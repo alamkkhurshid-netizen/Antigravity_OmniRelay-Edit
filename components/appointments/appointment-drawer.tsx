@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { MessageSquare, Send, CheckCircle2, Loader2, ArrowRight, ExternalLink } from "lucide-react";
+import { MessageSquare, Send, CheckCircle2, Loader2, ArrowRight, ExternalLink, PhoneCall, PhoneOutgoing, Sparkles } from "lucide-react";
 import { Appointment, Resource } from "@/app/app/appointments/types";
 import { dateKey, longDate, timeLabel, activeStatuses, addDays } from "@/app/app/appointments/utils";
 
@@ -50,6 +50,11 @@ export function AppointmentDrawer({
   const [chatSending, setChatSending] = useState(false);
   const [chatFeedback, setChatFeedback] = useState<{ success: boolean; text: string; mode?: string } | null>(null);
 
+  const [voiceCallOpen, setVoiceCallOpen] = useState(false);
+  const [voiceCallRole, setVoiceCallRole] = useState<"reminder" | "marketing">("reminder");
+  const [voiceCallCalling, setVoiceCallCalling] = useState(false);
+  const [voiceCallFeedback, setVoiceCallFeedback] = useState<{ success: boolean; text: string; callSid?: string } | null>(null);
+
   const cleanPhone = (activeAppointment.customer_phone || "").replace(/\D/g, "");
   const doctorName = activeAppointment.resource?.name ? `Dr. ${activeAppointment.resource.name}` : "our doctor";
   const slotTime = timeLabel(new Date(activeAppointment.starts_at));
@@ -78,21 +83,37 @@ export function AppointmentDrawer({
             <dd className="flex items-center justify-between gap-2">
               <span>{activeAppointment.customer_phone || activeAppointment.customer_email || "Not supplied"}</span>
               {activeAppointment.customer_phone && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setQuickChatOpen(true);
-                    setChatFeedback(null);
-                    if (!chatMessage) {
-                      setChatMessage(`Hello ${activeAppointment.customer_name}, reminder regarding your appointment with ${doctorName} scheduled for ${slotTime}.`);
-                    }
-                  }}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#25D366]/15 hover:bg-[#25D366]/25 text-[#075e54] font-bold text-xs transition-colors cursor-pointer border border-[#25D366]/30 shrink-0"
-                  title="Open WhatsApp Chat"
-                >
-                  <MessageSquare className="size-3" />
-                  <span>WhatsApp</span>
-                </button>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setVoiceCallOpen(true);
+                      setVoiceCallFeedback(null);
+                      setQuickChatOpen(false);
+                    }}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-800 font-bold text-xs transition-colors cursor-pointer border border-sky-300"
+                    title="Initiate AI Voice Call"
+                  >
+                    <PhoneOutgoing className="size-3 text-sky-600" />
+                    <span>AI Call</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setQuickChatOpen(true);
+                      setChatFeedback(null);
+                      setVoiceCallOpen(false);
+                      if (!chatMessage) {
+                        setChatMessage(`Hello ${activeAppointment.customer_name}, reminder regarding your appointment with ${doctorName} scheduled for ${slotTime}.`);
+                      }
+                    }}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#25D366]/15 hover:bg-[#25D366]/25 text-[#075e54] font-bold text-xs transition-colors cursor-pointer border border-[#25D366]/30"
+                    title="Open WhatsApp Chat"
+                  >
+                    <MessageSquare className="size-3" />
+                    <span>WhatsApp</span>
+                  </button>
+                </div>
               )}
             </dd>
           </div>
@@ -110,20 +131,35 @@ export function AppointmentDrawer({
             </div>
             <div className="drawer-actions">
               {activeAppointment.customer_phone && (
-                <button
-                  type="button"
-                  className="secondary-button !border-[#25D366]/50 !bg-[#25D366]/15 !text-[#075e54] hover:!bg-[#25D366]/25 flex items-center justify-center gap-1.5 font-bold"
-                  onClick={() => {
-                    setQuickChatOpen(!quickChatOpen);
-                    setChatFeedback(null);
-                    if (!chatMessage) {
-                      setChatMessage(`Hello ${activeAppointment.customer_name}, reminder regarding your appointment with ${doctorName} scheduled for ${slotTime}.`);
-                    }
-                  }}
-                >
-                  <MessageSquare className="size-3.5" />
-                  <span>WhatsApp Chat</span>
-                </button>
+                <>
+                  <button
+                    type="button"
+                    className="secondary-button !border-sky-500/50 !bg-sky-50 !text-sky-800 hover:!bg-sky-100 flex items-center justify-center gap-1.5 font-bold"
+                    onClick={() => {
+                      setVoiceCallOpen(!voiceCallOpen);
+                      setVoiceCallFeedback(null);
+                      setQuickChatOpen(false);
+                    }}
+                  >
+                    <PhoneCall className="size-3.5 text-sky-600" />
+                    <span>AI Outbound Call</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="secondary-button !border-[#25D366]/50 !bg-[#25D366]/15 !text-[#075e54] hover:!bg-[#25D366]/25 flex items-center justify-center gap-1.5 font-bold"
+                    onClick={() => {
+                      setQuickChatOpen(!quickChatOpen);
+                      setChatFeedback(null);
+                      setVoiceCallOpen(false);
+                      if (!chatMessage) {
+                        setChatMessage(`Hello ${activeAppointment.customer_name}, reminder regarding your appointment with ${doctorName} scheduled for ${slotTime}.`);
+                      }
+                    }}
+                  >
+                    <MessageSquare className="size-3.5" />
+                    <span>WhatsApp Chat</span>
+                  </button>
+                </>
               )}
               <button className="secondary-button" onClick={() => setRescheduling(!rescheduling)}>{rescheduling ? "Keep current time" : "Reschedule"}</button>
               {substituteResources.length > 0 && <button className="secondary-button" onClick={() => { setSubstituteOpen(!substituteOpen); setSubstituteResourceId(substituteResources[0]?.id ?? ""); setSubstituteDate(dateKey(new Date(activeAppointment.starts_at))); setSubstituteSlot("") }}>Offer substitute doctor</button>}
@@ -270,6 +306,145 @@ export function AppointmentDrawer({
                   </>
                 )}
               </div>
+            </div>
+          </section>
+        )}
+        {voiceCallOpen && activeAppointment.customer_phone && (
+          <section className="mt-4 rounded-2xl border border-sky-300 bg-[linear-gradient(180deg,#f0f9ff,#ffffff)] p-4 shadow-sm">
+            <div className="flex items-center justify-between pb-2 border-b border-sky-100">
+              <div className="flex items-center gap-2 text-sky-950 font-bold text-xs">
+                <PhoneCall className="size-4 text-sky-600" />
+                <span>AI Outbound Telephony: {activeAppointment.customer_name}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setVoiceCallOpen(false)}
+                className="text-slate-400 hover:text-slate-700 text-sm font-bold cursor-pointer"
+                aria-label="Close voice panel"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="mt-2.5 text-xs text-slate-600 flex items-center justify-between">
+              <span>Recipient: <b>{activeAppointment.customer_phone}</b></span>
+              <span className="text-[11px] text-sky-700 bg-sky-100/60 px-2 py-0.5 rounded-full border border-sky-200">
+                Caller DID: 08047283676
+              </span>
+            </div>
+
+            <div className="mt-3 space-y-1.5">
+              <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">Call Campaign & Persona:</span>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setVoiceCallRole("reminder")}
+                  className={`p-2.5 rounded-xl border text-left transition cursor-pointer flex flex-col gap-0.5 ${voiceCallRole === "reminder" ? "border-sky-500 bg-white ring-2 ring-sky-500/20 text-sky-950 shadow-sm" : "border-slate-200 bg-white/70 text-slate-600 hover:bg-white"}`}
+                >
+                  <span className="text-xs font-bold flex items-center gap-1">
+                    <span>⏰ Pre-Visit Reminder</span>
+                  </span>
+                  <span className="text-[10px] text-slate-500 line-clamp-2">
+                    Maya AI verifies attendance with {doctorName} for {slotTime}. Confirms, reschedules, or frees slot.
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setVoiceCallRole("marketing")}
+                  className={`p-2.5 rounded-xl border text-left transition cursor-pointer flex flex-col gap-0.5 ${voiceCallRole === "marketing" ? "border-sky-500 bg-white ring-2 ring-sky-500/20 text-sky-950 shadow-sm" : "border-slate-200 bg-white/70 text-slate-600 hover:bg-white"}`}
+                >
+                  <span className="text-xs font-bold flex items-center gap-1">
+                    <span>🌟 Health Wellness Promo</span>
+                  </span>
+                  <span className="text-[10px] text-slate-500 line-clamp-2">
+                    Maya AI pitches comprehensive checkup packages & wellness tests with instant booking.
+                  </span>
+                </button>
+              </div>
+            </div>
+
+            {voiceCallFeedback && (
+              <div className={`mt-3 p-2.5 rounded-xl text-xs font-medium flex items-start gap-2 ${voiceCallFeedback.success ? "bg-emerald-50 border border-emerald-200 text-emerald-900" : "bg-amber-50 border border-amber-200 text-amber-900"}`}>
+                {voiceCallFeedback.success ? (
+                  <CheckCircle2 className="size-4 shrink-0 text-emerald-600 mt-0.5" />
+                ) : (
+                  <span className="text-amber-600 font-bold shrink-0">ℹ️</span>
+                )}
+                <div className="flex-1">
+                  <p>{voiceCallFeedback.text}</p>
+                  {voiceCallFeedback.callSid && (
+                    <span className="text-[10px] font-mono text-slate-500 block mt-1">
+                      Call SID: {voiceCallFeedback.callSid}
+                    </span>
+                  )}
+                </div>
+              </div>
+            )}
+
+            <div className="mt-3.5 flex items-center justify-between gap-2 pt-2 border-t border-sky-100">
+              <span className="text-[10px] text-slate-400">
+                PSTN/SIP Telecom • Ultra-low latency (&lt;500ms)
+              </span>
+              <button
+                type="button"
+                disabled={voiceCallCalling || !activeAppointment.customer_phone}
+                onClick={async () => {
+                  if (!activeAppointment.customer_phone) return;
+                  setVoiceCallCalling(true);
+                  setVoiceCallFeedback(null);
+                  try {
+                    const res = await fetch("/api/voice/dial", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({
+                        phone: activeAppointment.customer_phone,
+                        patient_name: activeAppointment.customer_name,
+                        doctor_name: doctorName,
+                        appointment_time: slotTime,
+                        appointment_id: activeAppointment.id,
+                        campaign_type: voiceCallRole,
+                        offer_name: voiceCallRole === "marketing" ? "Comprehensive Master Health Checkup" : undefined,
+                        caller_id: "08047283676",
+                      }),
+                    });
+
+                    const data = await res.json();
+                    if (!res.ok) {
+                      setVoiceCallFeedback({
+                        success: false,
+                        text: data.error || "Failed to trigger voice call.",
+                      });
+                    } else {
+                      setVoiceCallFeedback({
+                        success: true,
+                        text: `Call initiated! Maya AI is dialing ${activeAppointment.customer_phone}. Call will connect in a few seconds.`,
+                        callSid: data.call_sid,
+                      });
+                    }
+                  } catch (err: any) {
+                    setVoiceCallFeedback({
+                      success: false,
+                      text: "Network error connecting to Voice AI cluster.",
+                    });
+                  } finally {
+                    setVoiceCallCalling(false);
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shadow-sm"
+              >
+                {voiceCallCalling ? (
+                  <>
+                    <Loader2 className="size-3.5 animate-spin" />
+                    <span>Dialing Carrier...</span>
+                  </>
+                ) : (
+                  <>
+                    <PhoneOutgoing className="size-3.5" />
+                    <span>Dial Patient with Maya AI</span>
+                  </>
+                )}
+              </button>
             </div>
           </section>
         )}

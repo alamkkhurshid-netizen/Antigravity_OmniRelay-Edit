@@ -147,6 +147,118 @@ export async function POST(req: NextRequest) {
         break;
       }
 
+      case "outbound.reminder_confirmed": {
+        const apptId = data?.appointment_id;
+        if (apptId && apptId !== "app_default") {
+          await supabaseAdmin
+            .from("appointments")
+            .update({
+              status: "confirmed",
+              notes: `[Voice AI Outbound] Confirmed by patient with Maya AI (${new Date().toLocaleTimeString()}).`,
+              updated_at: new Date().toISOString(),
+            })
+            .eq("id", apptId);
+        }
+        if (orgId) {
+          await supabaseAdmin.from("app_notifications").insert({
+            organization_id: orgId,
+            notification_type: "task_updated",
+            priority: "normal",
+            title: `Outbound AI: Appointment Confirmed (${data?.patient_name || "Patient"})`,
+            body: `Patient confirmed visit with Dr. ${data?.doctor_name || "Doctor"} for ${data?.appointment_time || "scheduled slot"}.`,
+            href: "/app/appointments",
+            entity_type: "voice_appointment_reminder",
+            entity_id: apptId || null,
+            escalation_level: 0,
+          });
+        }
+        break;
+      }
+
+      case "outbound.reminder_rescheduled": {
+        const apptId = data?.appointment_id;
+        if (apptId && apptId !== "app_default") {
+          await supabaseAdmin
+            .from("appointments")
+            .update({
+              status: "rescheduling_required",
+              notes: `[Voice AI Outbound] Patient requested rescheduling during reminder call.`,
+              updated_at: new Date().toISOString(),
+            })
+            .eq("id", apptId);
+        }
+        if (orgId) {
+          await supabaseAdmin.from("app_notifications").insert({
+            organization_id: orgId,
+            notification_type: "task_assigned",
+            priority: "high",
+            title: `Reschedule Requested: ${data?.patient_name || "Patient"}`,
+            body: `Patient requested new time during reminder call for Dr. ${data?.doctor_name || "Doctor"}. Action required.`,
+            href: "/app/appointments",
+            entity_type: "voice_appointment_reminder",
+            entity_id: apptId || null,
+            escalation_level: 1,
+          });
+        }
+        break;
+      }
+
+      case "outbound.reminder_cancelled": {
+        const apptId = data?.appointment_id;
+        if (apptId && apptId !== "app_default") {
+          await supabaseAdmin
+            .from("appointments")
+            .update({
+              status: "cancelled",
+              notes: `[Voice AI Outbound] Patient cancelled slot during reminder call.`,
+              updated_at: new Date().toISOString(),
+            })
+            .eq("id", apptId);
+        }
+        if (orgId) {
+          await supabaseAdmin.from("app_notifications").insert({
+            organization_id: orgId,
+            notification_type: "task_updated",
+            priority: "normal",
+            title: `Appointment Cancelled: ${data?.patient_name || "Patient"}`,
+            body: `Slot reopened. Patient cancelled visit with Dr. ${data?.doctor_name || "Doctor"}.`,
+            href: "/app/appointments",
+            entity_type: "voice_appointment_reminder",
+            entity_id: apptId || null,
+            escalation_level: 0,
+          });
+        }
+        break;
+      }
+
+      case "outbound.marketing_converted": {
+        if (orgId) {
+          await supabaseAdmin.from("app_notifications").insert({
+            organization_id: orgId,
+            notification_type: "serious_action",
+            priority: "high",
+            title: `🎯 Marketing Lead Won: ${data?.patient_name || "Prospect"}`,
+            body: `Interested in ${data?.offer_name || "Health Checkup Package"}. Slot reserved or callback requested.`,
+            href: "/app/conversations",
+            entity_type: "voice_marketing_lead",
+            entity_id: null,
+            escalation_level: 1,
+          });
+          if (data?.contact_phone) {
+            await supabaseAdmin.from("patient_care_tasks").insert({
+              organization_id: orgId,
+              title: `Hot Lead Callback: ${data.patient_name || "Prospect"} (${data.contact_phone})`,
+              task_type: "call",
+              priority: "high",
+              status: "pending",
+              due_at: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
+              notes: `Voice AI marketing campaign converted lead. Package: ${data?.offer_name || "Healthcare Package"}. Confirm booking and send payment link.`,
+            });
+          }
+        }
+        break;
+      }
+
       case "call.completed": {
         // Metering deduction trigger
         const callLogId = data?.call_log_id || data?.id;
