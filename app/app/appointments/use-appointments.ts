@@ -152,7 +152,23 @@ export function useAppointments(
       p_encounter_type: encounterType,
     });
     if (error) { setMessage(error.message); setBusy(false); return; }
-    setMessage("Visit documented, appointment completed and follow-up actions synchronized.");
+    if (activeAppointment.customer_phone) {
+      try {
+        await fetch("/api/patient/portal/send-link", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            appointmentId: activeAppointment.id,
+            phone: activeAppointment.customer_phone,
+            patientName: activeAppointment.customer_name,
+            doctorName: activeAppointment.resource?.name,
+          }),
+        });
+      } catch (linkErr) {
+        console.warn("Patient health vault link auto-dispatch:", linkErr);
+      }
+    }
+    setMessage("Visit documented, appointment completed and Digital Health Vault link sent on WhatsApp.");
     window.setTimeout(() => router.refresh(), 900);
   }
 

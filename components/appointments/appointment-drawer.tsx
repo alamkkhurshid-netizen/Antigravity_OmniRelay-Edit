@@ -1,8 +1,29 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
-import { MessageSquare, Send, CheckCircle2, Loader2, ArrowRight, ExternalLink, PhoneCall, PhoneOutgoing, Sparkles } from "lucide-react";
+import {
+  MessageSquare,
+  Send,
+  CheckCircle2,
+  Loader2,
+  ArrowRight,
+  ExternalLink,
+  PhoneCall,
+  PhoneOutgoing,
+  FolderArchive,
+  FileText,
+  Upload,
+  RefreshCw,
+  CheckCheck,
+  AlertCircle,
+  FilePlus,
+  Share2,
+  User,
+  Clock,
+  Sparkles,
+  Eye
+} from "lucide-react";
 import { Appointment, Resource } from "@/app/app/appointments/types";
 import { dateKey, longDate, timeLabel, activeStatuses, addDays } from "@/app/app/appointments/utils";
 
@@ -35,6 +56,27 @@ interface AppointmentDrawerProps {
   message: string;
 }
 
+interface VaultDocument {
+  id: string;
+  title: string;
+  document_type: string;
+  file_url: string;
+  mime_type: string;
+  file_size_bytes?: number;
+  uploaded_by_patient?: boolean;
+  created_at: string;
+}
+
+interface ChatMessage {
+  id: string;
+  direction: "incoming" | "outgoing";
+  text: string;
+  attachmentUrl?: string | null;
+  attachmentType?: string | null;
+  timestamp: string;
+  status?: string;
+}
+
 export function AppointmentDrawer({
   activeAppointment, setActiveAppointment, updateStatus, cancelAppointment,
   rescheduling, setRescheduling,
@@ -45,6 +87,9 @@ export function AppointmentDrawer({
   substituteResourceId, substituteDate, substituteSlot, substituteSlots, assignSubstitute,
   busy, message
 }: AppointmentDrawerProps) {
+  const [activeTab, setActiveTab] = useState<"details" | "vault" | "whatsapp">("details");
+
+  // Quick preset chat & voice AI panels in Overview
   const [quickChatOpen, setQuickChatOpen] = useState(false);
   const [chatMessage, setChatMessage] = useState("");
   const [chatSending, setChatSending] = useState(false);
@@ -55,442 +100,918 @@ export function AppointmentDrawer({
   const [voiceCallCalling, setVoiceCallCalling] = useState(false);
   const [voiceCallFeedback, setVoiceCallFeedback] = useState<{ success: boolean; text: string; callSid?: string } | null>(null);
 
+  // Health Vault state
+  const [vaultDocs, setVaultDocs] = useState<VaultDocument[]>([]);
+  const [loadingDocs, setLoadingDocs] = useState(false);
+  const [uploadingDoc, setUploadingDoc] = useState(false);
+  const [showUploadModal, setShowUploadModal] = useState(false);
+  const [uploadFile, setUploadFile] = useState<File | null>(null);
+  const [uploadType, setUploadType] = useState<string>("prescription");
+  const [uploadTitle, setUploadTitle] = useState("");
+  const [uploadFeedback, setUploadFeedback] = useState<{ success: boolean; text: string } | null>(null);
+
+  // Patient portal link dispatch
+  const [sendingLink, setSendingLink] = useState(false);
+  const [linkFeedback, setLinkFeedback] = useState<{ success: boolean; text: string; url?: string } | null>(null);
+
+  // Doctor WhatsApp Clinical Chat state
+  const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
+  const [loadingChat, setLoadingChat] = useState(false);
+  const [doctorReplyText, setDoctorReplyText] = useState("");
+  const [sendingDoctorReply, setSendingDoctorReply] = useState(false);
+  const [doctorChatFeedback, setDoctorChatFeedback] = useState<string | null>(null);
+  const chatScrollRef = useRef<HTMLDivElement>(null);
+
   const cleanPhone = (activeAppointment.customer_phone || "").replace(/\D/g, "");
   const doctorName = activeAppointment.resource?.name ? `Dr. ${activeAppointment.resource.name}` : "our doctor";
   const slotTime = timeLabel(new Date(activeAppointment.starts_at));
 
+  // Load Vault Documents
+  const fetchDocuments = async () => {
+    if (!activeAppointment.customer_phone && !activeAppointment.id) return;
+    setLoadingDocs(true);
+    try {
+      const q = new URLSearchParams({
+        appointmentId: activeAppointment.id,
+        phone: activeAppointment.customer_phone || "",
+      });
+      const res = await fetch(`/api/patient/documents?${q.toString()}`);
+      if (res.ok) {
+        const data = await res.json();
+        setVaultDocs(data.documents || []);
+      }
+    } catch (e) {
+      console.warn("Failed to load patient documents:", e);
+    } finally {
+      setLoadingDocs(false);
+    }
+  };
+
+  // Load Clinical WhatsApp Messages
+  const fetchMessages = async () => {
+    if (!activeAppointment.customer_phone) return;
+    setLoadingChat(true);
+    try {
+      const q = new URLSearchParams({ phone: activeAppointment.customer_phone });
+      const res = await fetch(`/api/patient/doctor-chat?${q.toString()}`);
+      if (res.ok) {
+        const data = await res.json();
+        setChatMessages(data.messages || []);
+      }
+    } catch (e) {
+      console.warn("Failed to load doctor clinical chat:", e);
+    } finally {
+      setLoadingChat(false);
+    }
+  };
+
+  useEffect(() => {
+    if (activeTab === "vault") {
+      fetchDocuments();
+    } else if (activeTab === "whatsapp") {
+      fetchMessages();
+    }
+  }, [activeTab, activeAppointment.id]);
+
+  useEffect(() => {
+    if (activeTab === "whatsapp" && chatScrollRef.current) {
+      chatScrollRef.current.scrollTop = chatScrollRef.current.scrollHeight;
+    }
+  }, [chatMessages, activeTab]);
+
+  // Handle staff/doctor document upload
+  const handleDocUpload = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!uploadFile) return;
+
+    setUploadingDoc(true);
+    setUploadFeedback(null);
+    try {
+      const fd = new FormData();
+      fd.append("file", uploadFile);
+      fd.append("documentType", uploadType);
+      fd.append("title", uploadTitle);
+      fd.append("appointmentId", activeAppointment.id);
+      fd.append("phone", activeAppointment.customer_phone || "");
+
+      const res = await fetch("/api/patient/documents", {
+        method: "POST",
+        body: fd,
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setUploadFeedback({ success: false, text: data.error || "Upload failed." });
+      } else {
+        setUploadFeedback({ success: true, text: "Record uploaded and linked to Patient Vault." });
+        setUploadFile(null);
+        setUploadTitle("");
+        setShowUploadModal(false);
+        fetchDocuments();
+      }
+    } catch (err: any) {
+      setUploadFeedback({ success: false, text: err?.message || "Network error uploading file." });
+    } finally {
+      setUploadingDoc(false);
+    }
+  };
+
+  // Send WhatsApp Vault Magic Link
+  const handleSendVaultLink = async () => {
+    if (!activeAppointment.customer_phone) return;
+    setSendingLink(true);
+    setLinkFeedback(null);
+    try {
+      const res = await fetch("/api/patient/portal/send-link", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          appointmentId: activeAppointment.id,
+          phone: activeAppointment.customer_phone,
+          patientName: activeAppointment.customer_name,
+          doctorName: activeAppointment.resource?.name,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setLinkFeedback({ success: false, text: data.error || "Failed to dispatch link." });
+      } else {
+        setLinkFeedback({
+          success: true,
+          text: data.deliveryStatus === "sent"
+            ? "Health Vault magic link delivered to patient on WhatsApp!"
+            : "Vault link generated and queued for delivery.",
+          url: data.portalUrl,
+        });
+      }
+    } catch (err: any) {
+      setLinkFeedback({ success: false, text: err?.message || "Network error." });
+    } finally {
+      setSendingLink(false);
+    }
+  };
+
+  // Send Doctor WhatsApp Clinical Reply
+  const handleSendDoctorReply = async (textToSend?: string) => {
+    const content = (textToSend || doctorReplyText).trim();
+    if (!content || !activeAppointment.customer_phone) return;
+
+    setSendingDoctorReply(true);
+    setDoctorChatFeedback(null);
+    try {
+      const res = await fetch("/api/patient/doctor-chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          phone: activeAppointment.customer_phone,
+          text: content,
+          patientName: activeAppointment.customer_name,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setDoctorChatFeedback(data.error || "Failed to send message.");
+      } else {
+        if (!textToSend) setDoctorReplyText("");
+        if (data.message) {
+          setChatMessages((prev) => [...prev, data.message]);
+        } else {
+          fetchMessages();
+        }
+      }
+    } catch (err: any) {
+      setDoctorChatFeedback(err?.message || "Network error sending reply.");
+    } finally {
+      setSendingDoctorReply(false);
+    }
+  };
+
   return (
     <div className="appointment-drawer-backdrop" onClick={() => setActiveAppointment(null)}>
-      <aside className="appointment-drawer" onClick={(e) => e.stopPropagation()}>
-        <header>
+      <aside className="appointment-drawer !max-w-xl flex flex-col" onClick={(e) => e.stopPropagation()}>
+        {/* Top Header */}
+        <header className="border-b border-slate-100 pb-3">
           <div>
-            <span className="app-eyebrow">APPOINTMENT</span>
-            <h3>{activeAppointment.customer_name}</h3>
+            <span className="app-eyebrow">PATIENT RECORD</span>
+            <h3 className="flex items-center gap-2">
+              <span>{activeAppointment.customer_name}</span>
+              {activeAppointment.customer_phone && (
+                <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-semibold border border-emerald-200">
+                  {activeAppointment.customer_phone}
+                </span>
+              )}
+            </h3>
           </div>
           <button onClick={() => setActiveAppointment(null)} aria-label="Close details">×</button>
         </header>
-        <div className="appointment-detail-time">
-          <b>{longDate(dateKey(new Date(activeAppointment.starts_at)))}</b>
-          <span>{timeLabel(new Date(activeAppointment.starts_at))}–{timeLabel(new Date(activeAppointment.ends_at))}</span>
+
+        {/* Navigation Tabs */}
+        <div className="flex items-center gap-1.5 p-1 bg-slate-100/80 rounded-xl my-2 border border-slate-200">
+          <button
+            type="button"
+            onClick={() => setActiveTab("details")}
+            className={`flex-1 py-1.5 px-3 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+              activeTab === "details"
+                ? "bg-white text-slate-900 shadow-xs"
+                : "text-slate-600 hover:text-slate-900"
+            }`}
+          >
+            <span>📋 Details</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab("vault")}
+            className={`flex-1 py-1.5 px-3 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+              activeTab === "vault"
+                ? "bg-white text-emerald-800 shadow-xs border border-emerald-200/50"
+                : "text-slate-600 hover:text-emerald-700"
+            }`}
+          >
+            <FolderArchive className="size-3.5 text-emerald-600" />
+            <span>Health Vault</span>
+            {vaultDocs.length > 0 && (
+              <span className="size-4 rounded-full bg-emerald-600 text-white text-[10px] flex items-center justify-center font-bold">
+                {vaultDocs.length}
+              </span>
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab("whatsapp")}
+            className={`flex-1 py-1.5 px-3 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+              activeTab === "whatsapp"
+                ? "bg-[#075E54] text-white shadow-xs"
+                : "text-slate-600 hover:text-[#075E54]"
+            }`}
+          >
+            <MessageSquare className="size-3.5" />
+            <span>Doctor Chat</span>
+          </button>
         </div>
-        <dl>
-          <div><dt>Status</dt><dd>{activeAppointment.status.replaceAll("_", " ")}</dd></div>
-          <div><dt>Service</dt><dd>{activeAppointment.service?.name}</dd></div>
-          <div><dt>Provider</dt><dd>{activeAppointment.resource?.name}</dd></div>
-          <div><dt>Location</dt><dd>{activeAppointment.location?.name}</dd></div>
-          <div>
-            <dt>Contact</dt>
-            <dd className="flex items-center justify-between gap-2">
-              <span>{activeAppointment.customer_phone || activeAppointment.customer_email || "Not supplied"}</span>
-              {activeAppointment.customer_phone && (
-                <div className="flex items-center gap-1.5 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setVoiceCallOpen(true);
-                      setVoiceCallFeedback(null);
-                      setQuickChatOpen(false);
-                    }}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-800 font-bold text-xs transition-colors cursor-pointer border border-sky-300"
-                    title="Initiate AI Voice Call"
-                  >
-                    <PhoneOutgoing className="size-3 text-sky-600" />
-                    <span>AI Call</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setQuickChatOpen(true);
-                      setChatFeedback(null);
-                      setVoiceCallOpen(false);
-                      if (!chatMessage) {
-                        setChatMessage(`Hello ${activeAppointment.customer_name}, reminder regarding your appointment with ${doctorName} scheduled for ${slotTime}.`);
-                      }
-                    }}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#25D366]/15 hover:bg-[#25D366]/25 text-[#075e54] font-bold text-xs transition-colors cursor-pointer border border-[#25D366]/30"
-                    title="Open WhatsApp Chat"
-                  >
-                    <MessageSquare className="size-3" />
-                    <span>WhatsApp</span>
-                  </button>
+
+        {/* Tab 1: Appointment Details & Actions */}
+        {activeTab === "details" && (
+          <div className="flex-1 overflow-y-auto pr-1">
+            <div className="appointment-detail-time">
+              <b>{longDate(dateKey(new Date(activeAppointment.starts_at)))}</b>
+              <span>{timeLabel(new Date(activeAppointment.starts_at))}–{timeLabel(new Date(activeAppointment.ends_at))}</span>
+            </div>
+            <dl>
+              <div><dt>Status</dt><dd>{activeAppointment.status.replaceAll("_", " ")}</dd></div>
+              <div><dt>Service</dt><dd>{activeAppointment.service?.name}</dd></div>
+              <div><dt>Provider</dt><dd>{activeAppointment.resource?.name}</dd></div>
+              <div><dt>Location</dt><dd>{activeAppointment.location?.name}</dd></div>
+              <div>
+                <dt>Contact</dt>
+                <dd className="flex items-center justify-between gap-2">
+                  <span>{activeAppointment.customer_phone || activeAppointment.customer_email || "Not supplied"}</span>
+                  {activeAppointment.customer_phone && (
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setVoiceCallOpen(true);
+                          setVoiceCallFeedback(null);
+                          setQuickChatOpen(false);
+                        }}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-800 font-bold text-xs transition-colors cursor-pointer border border-sky-300"
+                        title="Initiate AI Voice Call"
+                      >
+                        <PhoneOutgoing className="size-3 text-sky-600" />
+                        <span>AI Call</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab("whatsapp")}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#25D366]/15 hover:bg-[#25D366]/25 text-[#075e54] font-bold text-xs transition-colors cursor-pointer border border-[#25D366]/30"
+                        title="Open WhatsApp Clinical Chat"
+                      >
+                        <MessageSquare className="size-3" />
+                        <span>WhatsApp</span>
+                      </button>
+                    </div>
+                  )}
+                </dd>
+              </div>
+              <div><dt>Source</dt><dd>{activeAppointment.source}</dd></div>
+              {activeAppointment.notes && <div><dt>Notes</dt><dd>{activeAppointment.notes}</dd></div>}
+            </dl>
+
+            {(activeStatuses.includes(activeAppointment.status) || activeAppointment.status === "rescheduling_required") && (
+              <>
+                <div className="lifecycle-actions">
+                  {activeAppointment.status === "pending" && <button onClick={() => updateStatus(activeAppointment.id, "confirmed")} disabled={busy}>Confirm</button>}
+                  {activeAppointment.status === "confirmed" && <button onClick={() => updateStatus(activeAppointment.id, "arrived")} disabled={busy}>Mark arrived</button>}
+                  {activeAppointment.status === "arrived" && <button onClick={() => updateStatus(activeAppointment.id, "in_consultation")} disabled={busy}>Start consultation</button>}
+                  {["confirmed", "arrived", "in_consultation"].includes(activeAppointment.status) && <button onClick={() => updateStatus(activeAppointment.id, "completed")} disabled={busy}>Complete & document</button>}
+                  {["confirmed"].includes(activeAppointment.status) && <button onClick={() => updateStatus(activeAppointment.id, "no_show")} disabled={busy}>Mark no-show</button>}
                 </div>
-              )}
-            </dd>
-          </div>
-          <div><dt>Source</dt><dd>{activeAppointment.source}</dd></div>
-          {activeAppointment.notes && <div><dt>Notes</dt><dd>{activeAppointment.notes}</dd></div>}
-        </dl>
-        {(activeStatuses.includes(activeAppointment.status) || activeAppointment.status === "rescheduling_required") && (
-          <>
-            <div className="lifecycle-actions">
-              {activeAppointment.status === "pending" && <button onClick={() => updateStatus(activeAppointment.id, "confirmed")} disabled={busy}>Confirm</button>}
-              {activeAppointment.status === "confirmed" && <button onClick={() => updateStatus(activeAppointment.id, "arrived")} disabled={busy}>Mark arrived</button>}
-              {activeAppointment.status === "arrived" && <button onClick={() => updateStatus(activeAppointment.id, "in_consultation")} disabled={busy}>Start consultation</button>}
-              {["confirmed", "arrived", "in_consultation"].includes(activeAppointment.status) && <button onClick={() => updateStatus(activeAppointment.id, "completed")} disabled={busy}>Complete & document</button>}
-              {["confirmed"].includes(activeAppointment.status) && <button onClick={() => updateStatus(activeAppointment.id, "no_show")} disabled={busy}>Mark no-show</button>}
-            </div>
-            <div className="drawer-actions">
-              {activeAppointment.customer_phone && (
-                <>
-                  <button
-                    type="button"
-                    className="secondary-button !border-sky-500/50 !bg-sky-50 !text-sky-800 hover:!bg-sky-100 flex items-center justify-center gap-1.5 font-bold"
-                    onClick={() => {
-                      setVoiceCallOpen(!voiceCallOpen);
-                      setVoiceCallFeedback(null);
-                      setQuickChatOpen(false);
-                    }}
-                  >
-                    <PhoneCall className="size-3.5 text-sky-600" />
-                    <span>AI Outbound Call</span>
-                  </button>
-                  <button
-                    type="button"
-                    className="secondary-button !border-[#25D366]/50 !bg-[#25D366]/15 !text-[#075e54] hover:!bg-[#25D366]/25 flex items-center justify-center gap-1.5 font-bold"
-                    onClick={() => {
-                      setQuickChatOpen(!quickChatOpen);
-                      setChatFeedback(null);
-                      setVoiceCallOpen(false);
-                      if (!chatMessage) {
-                        setChatMessage(`Hello ${activeAppointment.customer_name}, reminder regarding your appointment with ${doctorName} scheduled for ${slotTime}.`);
-                      }
-                    }}
-                  >
-                    <MessageSquare className="size-3.5" />
-                    <span>WhatsApp Chat</span>
-                  </button>
-                </>
-              )}
-              <button className="secondary-button" onClick={() => setRescheduling(!rescheduling)}>{rescheduling ? "Keep current time" : "Reschedule"}</button>
-              {substituteResources.length > 0 && <button className="secondary-button" onClick={() => { setSubstituteOpen(!substituteOpen); setSubstituteResourceId(substituteResources[0]?.id ?? ""); setSubstituteDate(dateKey(new Date(activeAppointment.starts_at))); setSubstituteSlot("") }}>Offer substitute doctor</button>}
-              <button className="danger-button" onClick={() => cancelAppointment(activeAppointment.id)} disabled={busy}>Cancel appointment</button>
-            </div>
-          </>
-        )}
-        {quickChatOpen && activeAppointment.customer_phone && (
-          <section className="mt-4 rounded-2xl border border-[#25D366]/40 bg-[linear-gradient(180deg,#f0fdf4,#ffffff)] p-4 shadow-sm">
-            <div className="flex items-center justify-between pb-2 border-b border-emerald-100">
-              <div className="flex items-center gap-2 text-emerald-900 font-bold text-xs">
-                <MessageSquare className="size-4 text-[#25D366]" />
-                <span>Quick WhatsApp with {activeAppointment.customer_name}</span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setQuickChatOpen(false)}
-                className="text-slate-400 hover:text-slate-700 text-sm font-bold cursor-pointer"
-                aria-label="Close chat"
-              >
-                ✕
-              </button>
-            </div>
-
-            <div className="mt-2 text-xs text-slate-600">
-              Recipient: <b>{activeAppointment.customer_phone}</b>
-            </div>
-
-            <div className="mt-3 space-y-1.5">
-              <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">Quick Presets:</span>
-              <div className="flex flex-wrap gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setChatMessage(`Hello ${activeAppointment.customer_name}, this is a reminder for your appointment with ${doctorName} at ${slotTime}. Please arrive 15 minutes before your slot.`);
-                  }}
-                  className="text-[11px] px-2.5 py-1 rounded-md bg-white border border-slate-200 text-slate-700 hover:border-emerald-500 hover:text-emerald-700 transition cursor-pointer"
-                >
-                  ⏰ Reminder
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const loc = activeAppointment.location?.name ? `in ${activeAppointment.location.name}` : "";
-                    setChatMessage(`Hello ${activeAppointment.customer_name}, ${doctorName} is ready for you now ${loc}. Please proceed inside.`);
-                  }}
-                  className="text-[11px] px-2.5 py-1 rounded-md bg-white border border-slate-200 text-slate-700 hover:border-emerald-500 hover:text-emerald-700 transition cursor-pointer"
-                >
-                  👨‍⚕️ Doctor Ready
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setChatMessage(`Hello ${activeAppointment.customer_name}, ${doctorName} has a slight emergency delay today. We will call you shortly.`);
-                  }}
-                  className="text-[11px] px-2.5 py-1 rounded-md bg-white border border-slate-200 text-slate-700 hover:border-emerald-500 hover:text-emerald-700 transition cursor-pointer"
-                >
-                  ⚠️ Delay Update
-                </button>
-              </div>
-            </div>
-
-            <div className="mt-3">
-              <textarea
-                rows={3}
-                value={chatMessage}
-                onChange={(e) => setChatMessage(e.target.value)}
-                placeholder="Type a WhatsApp message to patient..."
-                className="w-full text-xs p-2.5 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 resize-none"
-              />
-            </div>
-
-            {chatFeedback && (
-              <div className={`mt-2 p-2 rounded-lg text-xs font-medium flex items-center gap-1.5 ${chatFeedback.success ? "bg-emerald-100 text-emerald-800" : "bg-rose-100 text-rose-800"}`}>
-                {chatFeedback.success ? <CheckCircle2 className="size-4 shrink-0 text-emerald-600" /> : null}
-                <span>{chatFeedback.text}</span>
-              </div>
+                <div className="drawer-actions">
+                  {activeAppointment.customer_phone && (
+                    <>
+                      <button
+                        type="button"
+                        className="secondary-button !border-sky-500/50 !bg-sky-50 !text-sky-800 hover:!bg-sky-100 flex items-center justify-center gap-1.5 font-bold"
+                        onClick={() => {
+                          setVoiceCallOpen(!voiceCallOpen);
+                          setVoiceCallFeedback(null);
+                        }}
+                      >
+                        <PhoneCall className="size-3.5 text-sky-600" />
+                        <span>AI Outbound Call</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="secondary-button !border-emerald-500/50 !bg-emerald-50 !text-emerald-800 hover:!bg-emerald-100 flex items-center justify-center gap-1.5 font-bold"
+                        onClick={() => setActiveTab("vault")}
+                      >
+                        <FolderArchive className="size-3.5 text-emerald-600" />
+                        <span>View Health Vault</span>
+                      </button>
+                    </>
+                  )}
+                  <button className="secondary-button" onClick={() => setRescheduling(!rescheduling)}>{rescheduling ? "Keep current time" : "Reschedule"}</button>
+                  {substituteResources.length > 0 && <button className="secondary-button" onClick={() => { setSubstituteOpen(!substituteOpen); setSubstituteResourceId(substituteResources[0]?.id ?? ""); setSubstituteDate(dateKey(new Date(activeAppointment.starts_at))); setSubstituteSlot("") }}>Offer substitute doctor</button>}
+                  <button className="danger-button" onClick={() => cancelAppointment(activeAppointment.id)} disabled={busy}>Cancel appointment</button>
+                </div>
+              </>
             )}
 
-            <div className="mt-3 flex items-center justify-between gap-2">
-              <button
-                type="button"
-                disabled={chatSending || !chatMessage.trim()}
-                onClick={async () => {
-                  if (!chatMessage.trim() || !activeAppointment.customer_phone) return;
-                  setChatSending(true);
-                  setChatFeedback(null);
-                  try {
-                    const res = await fetch("/api/conversations/quick-send", {
-                      method: "POST",
-                      headers: { "Content-Type": "application/json" },
-                      body: JSON.stringify({
-                        phone: activeAppointment.customer_phone,
-                        name: activeAppointment.customer_name,
-                        text: chatMessage.trim(),
-                      }),
-                    });
-                    const data = await res.json();
-                    if (!res.ok) {
-                      setChatFeedback({ success: false, text: data.error || "Message failed to send." });
-                    } else {
-                      setChatFeedback({
-                        success: true,
-                        text: data.mode === "template"
-                          ? "Delivered via approved Meta template (service window closed)."
-                          : "Message delivered directly to patient on WhatsApp!",
-                      });
-                      setChatMessage("");
-                    }
-                  } catch (err: any) {
-                    setChatFeedback({ success: false, text: err?.message || "Network error sending message." });
-                  } finally {
-                    setChatSending(false);
-                  }
-                }}
-                className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[#25D366] hover:bg-[#20bd5a] text-white font-bold text-xs transition-colors shadow-xs cursor-pointer disabled:opacity-50"
-              >
-                {chatSending ? <Loader2 className="size-3.5 animate-spin" /> : <Send className="size-3.5" />}
-                <span>{chatSending ? "Sending..." : "Send WhatsApp"}</span>
-              </button>
+            {/* AI Outbound Voice Panel */}
+            {voiceCallOpen && activeAppointment.customer_phone && (
+              <section className="mt-4 rounded-2xl border border-sky-300 bg-[linear-gradient(180deg,#f0f9ff,#ffffff)] p-4 shadow-sm">
+                <div className="flex items-center justify-between pb-2 border-b border-sky-100">
+                  <div className="flex items-center gap-2 text-sky-950 font-bold text-xs">
+                    <PhoneCall className="size-4 text-sky-600" />
+                    <span>AI Outbound Telephony: {activeAppointment.customer_name}</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setVoiceCallOpen(false)}
+                    className="text-slate-400 hover:text-slate-700 text-sm font-bold cursor-pointer"
+                    aria-label="Close voice panel"
+                  >
+                    ✕
+                  </button>
+                </div>
 
-              <div className="flex items-center gap-2 text-[11px]">
-                <Link
-                  href={`/app/conversations?phone=${encodeURIComponent(activeAppointment.customer_phone)}&name=${encodeURIComponent(activeAppointment.customer_name)}`}
-                  className="text-emerald-700 hover:underline font-semibold flex items-center gap-1"
-                  onClick={() => setActiveAppointment(null)}
+                <div className="mt-2.5 text-xs text-slate-600 flex items-center justify-between">
+                  <span>Recipient: <b>{activeAppointment.customer_phone}</b></span>
+                  <span className="text-[11px] text-sky-700 bg-sky-100/60 px-2 py-0.5 rounded-full border border-sky-200">
+                    Caller DID: 08047283676
+                  </span>
+                </div>
+
+                <div className="mt-3 space-y-1.5">
+                  <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">Call Campaign & Persona:</span>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setVoiceCallRole("reminder")}
+                      className={`p-2.5 rounded-xl border text-left transition cursor-pointer flex flex-col gap-0.5 ${voiceCallRole === "reminder" ? "border-sky-500 bg-white ring-2 ring-sky-500/20 text-sky-950 shadow-sm" : "border-slate-200 bg-white/70 text-slate-600 hover:bg-white"}`}
+                    >
+                      <span className="text-xs font-bold flex items-center gap-1">
+                        <span>⏰ Pre-Visit Reminder</span>
+                      </span>
+                      <span className="text-[10px] text-slate-500 line-clamp-2">
+                        Maya AI verifies attendance with {doctorName} for {slotTime}. Confirms or frees slot.
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setVoiceCallRole("marketing")}
+                      className={`p-2.5 rounded-xl border text-left transition cursor-pointer flex flex-col gap-0.5 ${voiceCallRole === "marketing" ? "border-sky-500 bg-white ring-2 ring-sky-500/20 text-sky-950 shadow-sm" : "border-slate-200 bg-white/70 text-slate-600 hover:bg-white"}`}
+                    >
+                      <span className="text-xs font-bold flex items-center gap-1">
+                        <span>🌟 Health Wellness Promo</span>
+                      </span>
+                      <span className="text-[10px] text-slate-500 line-clamp-2">
+                        Maya AI pitches checkup packages & wellness tests with instant booking.
+                      </span>
+                    </button>
+                  </div>
+                </div>
+
+                {voiceCallFeedback && (
+                  <div className={`mt-3 p-2.5 rounded-xl text-xs font-medium flex items-start gap-2 ${voiceCallFeedback.success ? "bg-emerald-50 border border-emerald-200 text-emerald-900" : "bg-amber-50 border border-amber-200 text-amber-900"}`}>
+                    {voiceCallFeedback.success ? (
+                      <CheckCircle2 className="size-4 shrink-0 text-emerald-600 mt-0.5" />
+                    ) : (
+                      <span className="text-amber-600 font-bold shrink-0">ℹ️</span>
+                    )}
+                    <div className="flex-1">
+                      <p>{voiceCallFeedback.text}</p>
+                      {voiceCallFeedback.callSid && (
+                        <span className="text-[10px] font-mono text-slate-500 block mt-1">
+                          Call SID: {voiceCallFeedback.callSid}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                <div className="mt-3.5 flex items-center justify-between gap-2 pt-2 border-t border-sky-100">
+                  <span className="text-[10px] text-slate-400">
+                    PSTN/SIP Telecom • Ultra-low latency (&lt;500ms)
+                  </span>
+                  <button
+                    type="button"
+                    disabled={voiceCallCalling || !activeAppointment.customer_phone}
+                    onClick={async () => {
+                      if (!activeAppointment.customer_phone) return;
+                      setVoiceCallCalling(true);
+                      setVoiceCallFeedback(null);
+                      try {
+                        const res = await fetch("/api/voice/dial", {
+                          method: "POST",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({
+                            phone: activeAppointment.customer_phone,
+                            patient_name: activeAppointment.customer_name,
+                            doctor_name: doctorName,
+                            appointment_time: slotTime,
+                            appointment_id: activeAppointment.id,
+                            campaign_type: voiceCallRole,
+                            offer_name: voiceCallRole === "marketing" ? "Comprehensive Master Health Checkup" : undefined,
+                            caller_id: "08047283676",
+                          }),
+                        });
+
+                        const data = await res.json();
+                        if (!res.ok) {
+                          setVoiceCallFeedback({
+                            success: false,
+                            text: data.error || "Failed to trigger voice call.",
+                          });
+                        } else {
+                          setVoiceCallFeedback({
+                            success: true,
+                            text: `Call initiated! Maya AI is dialing ${activeAppointment.customer_phone}.`,
+                            callSid: data.call_sid,
+                          });
+                        }
+                      } catch (err: any) {
+                        setVoiceCallFeedback({
+                          success: false,
+                          text: "Network error connecting to Voice AI cluster.",
+                        });
+                      } finally {
+                        setVoiceCallCalling(false);
+                      }
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shadow-sm"
+                  >
+                    {voiceCallCalling ? (
+                      <>
+                        <Loader2 className="size-3.5 animate-spin" />
+                        <span>Dialing Carrier...</span>
+                      </>
+                    ) : (
+                      <>
+                        <PhoneOutgoing className="size-3.5" />
+                        <span>Dial Patient with Maya AI</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              </section>
+            )}
+
+            {/* Reschedule and substitute sub-panels */}
+            {rescheduling && (
+              <section className="reschedule-panel">
+                <b>Choose a new time</b>
+                <div className="reschedule-dates">
+                  {Array.from({ length: 14 }, (_, index) => addDays(today, index)).map((key) => (
+                    <button className={rescheduleDate === key ? "selected" : ""} onClick={() => { setRescheduleDate(key); setRescheduleSlot(""); }} key={key}>
+                      <span>{new Intl.DateTimeFormat("en-IN", { weekday: "short" }).format(new Date(`${key}T00:00:00+05:30`))}</span>
+                      <b>{new Date(`${key}T00:00:00+05:30`).getDate()}</b>
+                    </button>
+                  ))}
+                </div>
+                <div className="reschedule-slots">
+                  {rescheduleSlots.length ? rescheduleSlots.map((slot) => (
+                    <button className={rescheduleSlot === slot.iso ? "selected" : ""} onClick={() => setRescheduleSlot(slot.iso)} key={slot.iso}>{slot.label}</button>
+                  )) : <span>No available times on this date.</span>}
+                </div>
+                <button className="primary-button" onClick={rescheduleAppointment} disabled={!rescheduleSlot || busy}>{busy ? "Checking…" : "Confirm new time"}</button>
+              </section>
+            )}
+
+            {substituteOpen && (
+              <section className="reschedule-panel">
+                <b>Offer a suitable colleague</b>
+                <p>Only doctors sharing this booking&apos;s department are shown.</p>
+                <select value={substituteResourceId} onChange={event => { setSubstituteResourceId(event.target.value); setSubstituteSlot("") }}>
+                  {substituteResources.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+                </select>
+                <div className="reschedule-dates">
+                  {Array.from({ length: 14 }, (_, index) => addDays(today, index)).map((key) => (
+                    <button className={substituteDate === key ? "selected" : ""} onClick={() => { setSubstituteDate(key); setSubstituteSlot(""); }} key={key}>
+                      <span>{new Intl.DateTimeFormat("en-IN", { weekday: "short" }).format(new Date(`${key}T00:00:00+05:30`))}</span>
+                      <b>{new Date(`${key}T00:00:00+05:30`).getDate()}</b>
+                    </button>
+                  ))}
+                </div>
+                <div className="reschedule-slots">
+                  {substituteSlots.length ? substituteSlots.map((slot) => (
+                    <button className={substituteSlot === slot.iso ? "selected" : ""} onClick={() => setSubstituteSlot(slot.iso)} key={slot.iso}>{slot.label}</button>
+                  )) : <span>No suitable slots on this date.</span>}
+                </div>
+                <button className="primary-button" onClick={assignSubstitute} disabled={!substituteSlot || busy}>{busy ? "Checking…" : "Confirm substitute doctor"}</button>
+              </section>
+            )}
+          </div>
+        )}
+
+        {/* Tab 2: Digital Patient Health Vault (Records, Scans, Uploads) */}
+        {activeTab === "vault" && (
+          <div className="flex-1 overflow-y-auto pr-1 space-y-4">
+            <div className="p-3.5 rounded-2xl bg-gradient-to-r from-emerald-50 via-teal-50 to-emerald-50 border border-emerald-200/80 shadow-xs">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <div className="size-8 rounded-xl bg-emerald-600 text-white flex items-center justify-center shadow-xs">
+                    <FolderArchive className="size-4" />
+                  </div>
+                  <div>
+                    <h4 className="text-xs font-bold text-emerald-950">Digital Patient Health Vault</h4>
+                    <p className="text-[11px] text-emerald-800">Unified prescriptions, diagnostics, and patient-uploaded records</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={fetchDocuments}
+                  disabled={loadingDocs}
+                  className="p-1.5 rounded-lg text-emerald-700 hover:bg-emerald-100 transition-colors"
+                  title="Refresh vault"
                 >
-                  <span>Open Full Chat</span>
-                  <ArrowRight className="size-3" />
-                </Link>
-                {cleanPhone && (
-                  <>
-                    <span className="text-slate-300">|</span>
+                  <RefreshCw className={`size-3.5 ${loadingDocs ? "animate-spin" : ""}`} />
+                </button>
+              </div>
+
+              {/* Action Bar */}
+              <div className="mt-3 flex items-center gap-2 pt-2 border-t border-emerald-200/50">
+                <button
+                  type="button"
+                  onClick={() => setShowUploadModal(true)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold shadow-xs transition-colors cursor-pointer"
+                >
+                  <FilePlus className="size-3.5" />
+                  <span>Upload Record</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSendVaultLink}
+                  disabled={sendingLink || !activeAppointment.customer_phone}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white hover:bg-emerald-100 text-emerald-900 border border-emerald-300 text-xs font-bold shadow-xs transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  {sendingLink ? <Loader2 className="size-3.5 animate-spin" /> : <Share2 className="size-3.5 text-emerald-600" />}
+                  <span>Send Link on WhatsApp</span>
+                </button>
+              </div>
+
+              {linkFeedback && (
+                <div className={`mt-2 p-2 rounded-xl text-xs font-medium flex items-center gap-2 ${linkFeedback.success ? "bg-emerald-100 text-emerald-900" : "bg-rose-100 text-rose-900"}`}>
+                  <CheckCircle2 className="size-3.5 shrink-0" />
+                  <span className="flex-1">{linkFeedback.text}</span>
+                  {linkFeedback.url && (
                     <a
-                      href={`https://wa.me/${cleanPhone}`}
+                      href={linkFeedback.url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-slate-500 hover:text-slate-800 flex items-center gap-0.5"
-                      title="Open in WhatsApp Web"
+                      className="text-emerald-700 font-bold hover:underline flex items-center gap-0.5 shrink-0"
                     >
-                      <span>Web</span>
-                      <ExternalLink className="size-2.5" />
+                      <span>Preview</span>
+                      <ExternalLink className="size-3" />
                     </a>
-                  </>
-                )}
-              </div>
-            </div>
-          </section>
-        )}
-        {voiceCallOpen && activeAppointment.customer_phone && (
-          <section className="mt-4 rounded-2xl border border-sky-300 bg-[linear-gradient(180deg,#f0f9ff,#ffffff)] p-4 shadow-sm">
-            <div className="flex items-center justify-between pb-2 border-b border-sky-100">
-              <div className="flex items-center gap-2 text-sky-950 font-bold text-xs">
-                <PhoneCall className="size-4 text-sky-600" />
-                <span>AI Outbound Telephony: {activeAppointment.customer_name}</span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setVoiceCallOpen(false)}
-                className="text-slate-400 hover:text-slate-700 text-sm font-bold cursor-pointer"
-                aria-label="Close voice panel"
-              >
-                ✕
-              </button>
-            </div>
-
-            <div className="mt-2.5 text-xs text-slate-600 flex items-center justify-between">
-              <span>Recipient: <b>{activeAppointment.customer_phone}</b></span>
-              <span className="text-[11px] text-sky-700 bg-sky-100/60 px-2 py-0.5 rounded-full border border-sky-200">
-                Caller DID: 08047283676
-              </span>
-            </div>
-
-            <div className="mt-3 space-y-1.5">
-              <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">Call Campaign & Persona:</span>
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => setVoiceCallRole("reminder")}
-                  className={`p-2.5 rounded-xl border text-left transition cursor-pointer flex flex-col gap-0.5 ${voiceCallRole === "reminder" ? "border-sky-500 bg-white ring-2 ring-sky-500/20 text-sky-950 shadow-sm" : "border-slate-200 bg-white/70 text-slate-600 hover:bg-white"}`}
-                >
-                  <span className="text-xs font-bold flex items-center gap-1">
-                    <span>⏰ Pre-Visit Reminder</span>
-                  </span>
-                  <span className="text-[10px] text-slate-500 line-clamp-2">
-                    Maya AI verifies attendance with {doctorName} for {slotTime}. Confirms, reschedules, or frees slot.
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setVoiceCallRole("marketing")}
-                  className={`p-2.5 rounded-xl border text-left transition cursor-pointer flex flex-col gap-0.5 ${voiceCallRole === "marketing" ? "border-sky-500 bg-white ring-2 ring-sky-500/20 text-sky-950 shadow-sm" : "border-slate-200 bg-white/70 text-slate-600 hover:bg-white"}`}
-                >
-                  <span className="text-xs font-bold flex items-center gap-1">
-                    <span>🌟 Health Wellness Promo</span>
-                  </span>
-                  <span className="text-[10px] text-slate-500 line-clamp-2">
-                    Maya AI pitches comprehensive checkup packages & wellness tests with instant booking.
-                  </span>
-                </button>
-              </div>
-            </div>
-
-            {voiceCallFeedback && (
-              <div className={`mt-3 p-2.5 rounded-xl text-xs font-medium flex items-start gap-2 ${voiceCallFeedback.success ? "bg-emerald-50 border border-emerald-200 text-emerald-900" : "bg-amber-50 border border-amber-200 text-amber-900"}`}>
-                {voiceCallFeedback.success ? (
-                  <CheckCircle2 className="size-4 shrink-0 text-emerald-600 mt-0.5" />
-                ) : (
-                  <span className="text-amber-600 font-bold shrink-0">ℹ️</span>
-                )}
-                <div className="flex-1">
-                  <p>{voiceCallFeedback.text}</p>
-                  {voiceCallFeedback.callSid && (
-                    <span className="text-[10px] font-mono text-slate-500 block mt-1">
-                      Call SID: {voiceCallFeedback.callSid}
-                    </span>
                   )}
                 </div>
-              </div>
+              )}
+            </div>
+
+            {/* Document Upload Form Modal/Drawer */}
+            {showUploadModal && (
+              <form onSubmit={handleDocUpload} className="p-3.5 rounded-2xl bg-white border border-slate-200 shadow-sm space-y-3">
+                <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+                  <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                    <Upload className="size-3.5 text-emerald-600" />
+                    <span>Upload Medical Document to Patient Vault</span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setShowUploadModal(false)}
+                    className="text-slate-400 hover:text-slate-600 text-xs font-bold"
+                  >
+                    ✕
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2 text-xs">
+                  <div>
+                    <label className="text-[11px] font-semibold text-slate-600 block mb-1">Record Type</label>
+                    <select
+                      value={uploadType}
+                      onChange={(e) => setUploadType(e.target.value)}
+                      className="w-full p-2 rounded-xl border border-slate-200 bg-white text-xs"
+                    >
+                      <option value="prescription">Prescription / Rx</option>
+                      <option value="lab_report">Lab Diagnostic Report</option>
+                      <option value="imaging">X-Ray / MRI / Imaging Scan</option>
+                      <option value="discharge_summary">Discharge Summary</option>
+                      <option value="other">Other Clinical Document</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="text-[11px] font-semibold text-slate-600 block mb-1">Custom Title (Optional)</label>
+                    <input
+                      type="text"
+                      placeholder="e.g. Complete Blood Count (CBC)"
+                      value={uploadTitle}
+                      onChange={(e) => setUploadTitle(e.target.value)}
+                      className="w-full p-2 rounded-xl border border-slate-200 bg-white text-xs"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="text-[11px] font-semibold text-slate-600 block mb-1">Select File (PDF, JPG, PNG)</label>
+                  <input
+                    type="file"
+                    accept="application/pdf,image/*"
+                    onChange={(e) => setUploadFile(e.target.files?.[0] || null)}
+                    className="w-full text-xs text-slate-600 file:mr-2 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-emerald-50 file:text-emerald-800 hover:file:bg-emerald-100"
+                  />
+                </div>
+
+                {uploadFeedback && (
+                  <div className={`p-2 rounded-xl text-xs font-medium ${uploadFeedback.success ? "bg-emerald-50 text-emerald-800" : "bg-rose-50 text-rose-800"}`}>
+                    {uploadFeedback.text}
+                  </div>
+                )}
+
+                <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                  <button
+                    type="button"
+                    onClick={() => setShowUploadModal(false)}
+                    className="px-3 py-1.5 rounded-xl border border-slate-200 text-xs text-slate-600 font-semibold"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={uploadingDoc || !uploadFile}
+                    className="px-4 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs disabled:opacity-50"
+                  >
+                    {uploadingDoc ? "Uploading..." : "Save to Vault"}
+                  </button>
+                </div>
+              </form>
             )}
 
-            <div className="mt-3.5 flex items-center justify-between gap-2 pt-2 border-t border-sky-100">
-              <span className="text-[10px] text-slate-400">
-                PSTN/SIP Telecom • Ultra-low latency (&lt;500ms)
+            {/* Document Listing */}
+            <div className="space-y-2">
+              <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block">
+                Vault Documents ({vaultDocs.length})
               </span>
+
+              {loadingDocs ? (
+                <div className="py-8 text-center text-xs text-slate-400 flex items-center justify-center gap-2">
+                  <Loader2 className="size-4 animate-spin text-emerald-600" />
+                  <span>Loading patient health vault...</span>
+                </div>
+              ) : vaultDocs.length === 0 ? (
+                <div className="p-6 text-center border-2 border-dashed border-slate-200 rounded-2xl">
+                  <FileText className="size-8 mx-auto text-slate-300 mb-1.5" />
+                  <p className="text-xs font-semibold text-slate-700">No medical documents yet</p>
+                  <p className="text-[11px] text-slate-400 mt-0.5">
+                    When the patient uploads lab reports via their PWA or WhatsApp, or when you attach prescriptions, they will be safely stored here.
+                  </p>
+                </div>
+              ) : (
+                vaultDocs.map((doc) => {
+                  const isPatientUpload = doc.uploaded_by_patient;
+                  const typeLabel = doc.document_type.replace(/_/g, " ");
+
+                  return (
+                    <div
+                      key={doc.id}
+                      className="p-3 rounded-2xl bg-white border border-slate-200/90 shadow-2xs hover:border-emerald-300 transition-all flex items-center justify-between gap-3"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div className={`size-9 rounded-xl flex items-center justify-center shrink-0 ${
+                          doc.document_type === "prescription"
+                            ? "bg-emerald-50 text-emerald-700"
+                            : doc.document_type === "lab_report"
+                            ? "bg-sky-50 text-sky-700"
+                            : "bg-purple-50 text-purple-700"
+                        }`}>
+                          <FileText className="size-4" />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="text-xs font-bold text-slate-900 truncate">
+                              {doc.title || "Clinical Document"}
+                            </span>
+                            <span className="text-[9px] uppercase px-1.5 py-0.5 rounded-full font-bold bg-slate-100 text-slate-700">
+                              {typeLabel}
+                            </span>
+                            {isPatientUpload ? (
+                              <span className="text-[9px] px-1.5 py-0.5 rounded-full font-bold bg-amber-50 text-amber-700 border border-amber-200">
+                                Patient Uploaded
+                              </span>
+                            ) : (
+                              <span className="text-[9px] px-1.5 py-0.5 rounded-full font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                Doctor Issued
+                              </span>
+                            )}
+                          </div>
+                          <span className="text-[10px] text-slate-400 block mt-0.5">
+                            {new Date(doc.created_at).toLocaleDateString("en-IN", {
+                              day: "numeric",
+                              month: "short",
+                              year: "numeric",
+                              hour: "2-digit",
+                              minute: "2-digit",
+                            })}
+                          </span>
+                        </div>
+                      </div>
+
+                      {doc.file_url ? (
+                        <a
+                          href={doc.file_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition flex items-center gap-1 shrink-0"
+                          title="Open document"
+                        >
+                          <Eye className="size-3.5" />
+                          <span>View</span>
+                        </a>
+                      ) : (
+                        <span className="text-[10px] text-slate-400 shrink-0">Archived</span>
+                      )}
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Tab 3: Authentic Doctor WhatsApp Clinical Chat */}
+        {activeTab === "whatsapp" && (
+          <div className="flex-1 flex flex-col min-h-[480px] rounded-2xl overflow-hidden border border-[#075E54]/30 shadow-sm">
+            {/* WhatsApp Top Green Bar */}
+            <div className="bg-[#075E54] px-4 py-2.5 text-white flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <div className="size-8 rounded-full bg-emerald-700 text-white font-bold text-xs flex items-center justify-center border border-white/20">
+                  {activeAppointment.customer_name.charAt(0).toUpperCase()}
+                </div>
+                <div>
+                  <h4 className="text-xs font-bold leading-tight">{activeAppointment.customer_name}</h4>
+                  <span className="text-[10px] text-emerald-200 flex items-center gap-1">
+                    <span className="size-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                    <span>Urgent Care Channel (Official WABA)</span>
+                  </span>
+                </div>
+              </div>
               <button
                 type="button"
-                disabled={voiceCallCalling || !activeAppointment.customer_phone}
-                onClick={async () => {
-                  if (!activeAppointment.customer_phone) return;
-                  setVoiceCallCalling(true);
-                  setVoiceCallFeedback(null);
-                  try {
-                    const res = await fetch("/api/voice/dial", {
-                      method: "POST",
-                      headers: { "Content-Type": "application/json" },
-                      body: JSON.stringify({
-                        phone: activeAppointment.customer_phone,
-                        patient_name: activeAppointment.customer_name,
-                        doctor_name: doctorName,
-                        appointment_time: slotTime,
-                        appointment_id: activeAppointment.id,
-                        campaign_type: voiceCallRole,
-                        offer_name: voiceCallRole === "marketing" ? "Comprehensive Master Health Checkup" : undefined,
-                        caller_id: "08047283676",
-                      }),
-                    });
-
-                    const data = await res.json();
-                    if (!res.ok) {
-                      setVoiceCallFeedback({
-                        success: false,
-                        text: data.error || "Failed to trigger voice call.",
-                      });
-                    } else {
-                      setVoiceCallFeedback({
-                        success: true,
-                        text: `Call initiated! Maya AI is dialing ${activeAppointment.customer_phone}. Call will connect in a few seconds.`,
-                        callSid: data.call_sid,
-                      });
-                    }
-                  } catch (err: any) {
-                    setVoiceCallFeedback({
-                      success: false,
-                      text: "Network error connecting to Voice AI cluster.",
-                    });
-                  } finally {
-                    setVoiceCallCalling(false);
-                  }
-                }}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shadow-sm"
+                onClick={fetchMessages}
+                disabled={loadingChat}
+                className="p-1 rounded-lg hover:bg-white/10 text-white/90 transition-colors"
+                title="Refresh chat"
               >
-                {voiceCallCalling ? (
-                  <>
-                    <Loader2 className="size-3.5 animate-spin" />
-                    <span>Dialing Carrier...</span>
-                  </>
-                ) : (
-                  <>
-                    <PhoneOutgoing className="size-3.5" />
-                    <span>Dial Patient with Maya AI</span>
-                  </>
-                )}
+                <RefreshCw className={`size-3.5 ${loadingChat ? "animate-spin" : ""}`} />
               </button>
             </div>
-          </section>
+
+            {/* WhatsApp Doodle Wallpaper Chat Area */}
+            <div
+              ref={chatScrollRef}
+              className="flex-1 p-3 overflow-y-auto space-y-2.5 bg-[#EFEAE2] min-h-[300px]"
+            >
+              {loadingChat ? (
+                <div className="py-12 text-center text-xs text-slate-500 flex items-center justify-center gap-2">
+                  <Loader2 className="size-4 animate-spin text-[#075E54]" />
+                  <span>Loading WhatsApp conversation...</span>
+                </div>
+              ) : chatMessages.length === 0 ? (
+                <div className="p-4 my-auto text-center rounded-2xl bg-white/70 max-w-xs mx-auto border border-emerald-100 shadow-2xs">
+                  <MessageSquare className="size-6 mx-auto text-[#075E54] mb-1.5" />
+                  <p className="text-xs font-bold text-slate-800">Direct Doctor-Patient Chat</p>
+                  <p className="text-[11px] text-slate-500 mt-1">
+                    Send an urgent follow-up, answer patient queries, or give clinical instructions. Your personal mobile number stays 100% private.
+                  </p>
+                </div>
+              ) : (
+                chatMessages.map((msg) => {
+                  const isDoctor = msg.direction === "outgoing";
+                  const timeStr = new Date(msg.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+
+                  return (
+                    <div
+                      key={msg.id}
+                      className={`flex ${isDoctor ? "justify-end" : "justify-start"}`}
+                    >
+                      <div
+                        className={`max-w-[85%] rounded-2xl px-3 py-2 text-xs shadow-2xs ${
+                          isDoctor
+                            ? "bg-[#D9FDD3] text-slate-900 rounded-tr-none border border-emerald-200/40"
+                            : "bg-white text-slate-900 rounded-tl-none border border-slate-200/50"
+                        }`}
+                      >
+                        <p className="whitespace-pre-wrap leading-relaxed">{msg.text}</p>
+
+                        {msg.attachmentUrl && (
+                          <div className="mt-1.5 pt-1.5 border-t border-black/10">
+                            <a
+                              href={msg.attachmentUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-emerald-800 hover:underline flex items-center gap-1 font-bold text-[11px]"
+                            >
+                              <FileText className="size-3" />
+                              <span>View Attached {msg.attachmentType || "File"}</span>
+                            </a>
+                          </div>
+                        )}
+
+                        <div className="flex items-center justify-end gap-1 mt-1 text-[9px] text-slate-500">
+                          <span>{timeStr}</span>
+                          {isDoctor && (
+                            <CheckCheck className="size-3 text-sky-500" />
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+
+            {/* Quick Clinical Presets */}
+            <div className="px-3 py-1.5 bg-[#F0F2F5] border-t border-slate-200/80 flex items-center gap-1.5 overflow-x-auto text-[11px]">
+              <span className="text-[10px] font-bold text-slate-500 shrink-0 uppercase tracking-wider">Presets:</span>
+              <button
+                type="button"
+                onClick={() => handleSendDoctorReply(`Hello ${activeAppointment.customer_name}, Dr. ${doctorName} has issued your prescription. Please check your Digital Health Vault.`)}
+                className="px-2 py-0.5 rounded-full bg-white border border-slate-200 text-slate-700 hover:border-emerald-500 hover:text-emerald-700 whitespace-nowrap cursor-pointer transition text-[11px]"
+              >
+                💊 Prescription Issued
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSendDoctorReply(`Hello ${activeAppointment.customer_name}, please upload your latest diagnostic report or blood test into your Health Vault.`)}
+                className="px-2 py-0.5 rounded-full bg-white border border-slate-200 text-slate-700 hover:border-emerald-500 hover:text-emerald-700 whitespace-nowrap cursor-pointer transition text-[11px]"
+              >
+                🧪 Request Lab Report
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSendDoctorReply(`Hello ${activeAppointment.customer_name}, please take the prescribed medicines with warm water after meals twice daily.`)}
+                className="px-2 py-0.5 rounded-full bg-white border border-slate-200 text-slate-700 hover:border-emerald-500 hover:text-emerald-700 whitespace-nowrap cursor-pointer transition text-[11px]"
+              >
+                🩺 Dosage Instructions
+              </button>
+            </div>
+
+            {/* Input & Send Bar */}
+            <div className="p-2.5 bg-[#F0F2F5] border-t border-slate-200 flex items-center gap-2">
+              <input
+                type="text"
+                placeholder="Type clinical instructions or reply..."
+                value={doctorReplyText}
+                onChange={(e) => setDoctorReplyText(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !e.shiftKey) {
+                    e.preventDefault();
+                    handleSendDoctorReply();
+                  }
+                }}
+                className="flex-1 px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs focus:outline-none focus:ring-1 focus:ring-emerald-500"
+              />
+              <button
+                type="button"
+                disabled={sendingDoctorReply || !doctorReplyText.trim()}
+                onClick={() => handleSendDoctorReply()}
+                className="size-9 rounded-xl bg-[#25D366] hover:bg-[#20bd5a] text-white flex items-center justify-center shadow-xs transition-colors cursor-pointer disabled:opacity-50 shrink-0"
+                title="Send WhatsApp message"
+              >
+                {sendingDoctorReply ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
+              </button>
+            </div>
+
+            {doctorChatFeedback && (
+              <div className="p-2 bg-rose-50 text-rose-800 text-[11px] font-medium border-t border-rose-200">
+                {doctorChatFeedback}
+              </div>
+            )}
+          </div>
         )}
-        {rescheduling && (
-          <section className="reschedule-panel">
-            <b>Choose a new time</b>
-            <div className="reschedule-dates">
-              {Array.from({ length: 14 }, (_, index) => addDays(today, index)).map((key) => (
-                <button className={rescheduleDate === key ? "selected" : ""} onClick={() => { setRescheduleDate(key); setRescheduleSlot(""); }} key={key}>
-                  <span>{new Intl.DateTimeFormat("en-IN", { weekday: "short" }).format(new Date(`${key}T00:00:00+05:30`))}</span>
-                  <b>{new Date(`${key}T00:00:00+05:30`).getDate()}</b>
-                </button>
-              ))}
-            </div>
-            <div className="reschedule-slots">
-              {rescheduleSlots.length ? rescheduleSlots.map((slot) => (
-                <button className={rescheduleSlot === slot.iso ? "selected" : ""} onClick={() => setRescheduleSlot(slot.iso)} key={slot.iso}>{slot.label}</button>
-              )) : <span>No available times on this date.</span>}
-            </div>
-            <button className="primary-button" onClick={rescheduleAppointment} disabled={!rescheduleSlot || busy}>{busy ? "Checking…" : "Confirm new time"}</button>
-          </section>
-        )}
-        {substituteOpen && (
-          <section className="reschedule-panel">
-            <b>Offer a suitable colleague</b>
-            <p>Only doctors sharing this booking&apos;s department are shown. OmniRelay rechecks chamber, service, schedule and slot availability before changing the appointment.</p>
-            <select value={substituteResourceId} onChange={event => { setSubstituteResourceId(event.target.value); setSubstituteSlot("") }}>
-              {substituteResources.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
-            </select>
-            <div className="reschedule-dates">
-              {Array.from({ length: 14 }, (_, index) => addDays(today, index)).map((key) => (
-                <button className={substituteDate === key ? "selected" : ""} onClick={() => { setSubstituteDate(key); setSubstituteSlot(""); }} key={key}>
-                  <span>{new Intl.DateTimeFormat("en-IN", { weekday: "short" }).format(new Date(`${key}T00:00:00+05:30`))}</span>
-                  <b>{new Date(`${key}T00:00:00+05:30`).getDate()}</b>
-                </button>
-              ))}
-            </div>
-            <div className="reschedule-slots">
-              {substituteSlots.length ? substituteSlots.map((slot) => (
-                <button className={substituteSlot === slot.iso ? "selected" : ""} onClick={() => setSubstituteSlot(slot.iso)} key={slot.iso}>{slot.label}</button>
-              )) : <span>No suitable slots on this date.</span>}
-            </div>
-            <button className="primary-button" onClick={assignSubstitute} disabled={!substituteSlot || busy}>{busy ? "Checking…" : "Confirm substitute doctor"}</button>
-          </section>
-        )}
-        {message && <p className="form-message" role="status">{message}</p>}
+
+        {message && <p className="form-message mt-2" role="status">{message}</p>}
       </aside>
     </div>
   );
