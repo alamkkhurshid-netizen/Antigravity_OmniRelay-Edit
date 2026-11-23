@@ -14,6 +14,7 @@ export default async function ConversationsPage() {
     { data: agents },
     { data: connection },
     { data: templates },
+    { data: voiceLogs },
   ] = await Promise.all([
     supabase
       .from("conversations")
@@ -53,13 +54,53 @@ export default async function ConversationsPage() {
       .eq("channel", "whatsapp")
       .eq("status", "approved")
       .order("event_type"),
+    supabase
+      .from("voice_call_logs")
+      .select("id,org_id,contact_phone,direction,agent_type,vertical,duration_seconds,cost_inr,outcome,exotel_call_sid,transcript,summary,created_at")
+      .eq("org_id", organization.id)
+      .order("created_at", { ascending: true })
+      .limit(300),
   ]);
+
+  // Phase 1: Unified Timeline Feed - Merge Voice AI Calls into Customer Conversations
+  const voiceMessages: any[] = (voiceLogs ?? []).flatMap((log) => {
+    const cleanLogPhone = (log.contact_phone || "").replace(/\D/g, "").slice(-10);
+    if (!cleanLogPhone) return [];
+    const conv = (conversations ?? []).find(
+      (c) => (c.contact_address || "").replace(/\D/g, "").slice(-10) === cleanLogPhone
+    );
+    if (!conv) return [];
+
+    return [{
+      id: `voice_${log.id}`,
+      conversation_id: conv.id,
+      external_id: log.exotel_call_sid || null,
+      direction: (log.direction === "outbound" ? "outgoing" : "incoming") as "outgoing" | "incoming",
+      content: {
+        kind: "voice_call",
+        duration_seconds: log.duration_seconds || 0,
+        outcome: log.outcome || "completed",
+        agent_type: log.agent_type || "receptionist",
+        summary: log.summary || "Voice consultation inquiry handled by Maya AI.",
+        transcript: log.transcript,
+        call_sid: log.exotel_call_sid,
+        cost_inr: log.cost_inr,
+      },
+      status: { delivery: "completed", voice: true },
+      timestamp: log.created_at || new Date().toISOString(),
+      agent_id: null,
+    }];
+  });
+
+  const allMessages = [...(messages ?? []), ...voiceMessages].sort(
+    (a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime()
+  );
 
   return (
     <ConversationWorkspace
       organizationId={organization.id}
       initialConversations={conversations ?? []}
-      initialMessages={messages ?? []}
+      initialMessages={allMessages}
       contactAddresses={contactAddresses ?? []}
       contacts={contacts ?? []}
       agents={agents ?? []}

@@ -1,7 +1,7 @@
 "use client";
 
 import { ChangeEvent, FormEvent, RefObject, useRef } from "react";
-import { Info, Paperclip, Phone, SendHorizontal, Smile, Video, X } from "lucide-react";
+import { Info, Paperclip, Phone, PhoneCall, PhoneIncoming, PhoneOutgoing, SendHorizontal, Smile, Video, X } from "lucide-react";
 import { Agent, AiSuggestion, Conversation, Message } from "@/app/app/conversations/types";
 import { ActiveAttachment } from "@/app/app/conversations/use-conversation-workspace";
 import { deliveryPresentation, messageOrigin, object, textFromContent, timeLabel } from "@/app/app/conversations/utils";
@@ -102,6 +102,51 @@ export function ThreadView({
             const showOriginTag = origin !== "Staff reply" && origin !== "Patient reply";
 
             const val = object(message.content);
+
+            // Phase 1: Unified Voice Call Card in Conversation Feed
+            if (val.kind === "voice_call") {
+              const durationSec = typeof val.duration_seconds === "number" ? val.duration_seconds : 0;
+              const mins = Math.floor(durationSec / 60);
+              const secs = durationSec % 60;
+              const durationLabel = mins > 0 ? `${mins}m ${secs}s` : `${secs}s`;
+              const isOutbound = outgoing || val.direction === "outbound";
+              const outcomeLabel = String(val.outcome || "completed").replace(/_/g, " ");
+              const summaryText = typeof val.summary === "string" && val.summary ? val.summary : "Voice call interaction recorded.";
+
+              return (
+                <div key={message.id} className="my-3 mx-auto max-w-md rounded-2xl border border-sky-400/40 bg-gradient-to-r from-sky-50/90 via-slate-50/90 to-emerald-50/90 p-3.5 shadow-xs text-slate-800 dark:from-sky-950/40 dark:via-slate-900/40 dark:to-emerald-950/40 dark:text-slate-100">
+                  <div className="flex items-center justify-between pb-2 border-b border-sky-200/50 dark:border-sky-800/50">
+                    <div className="flex items-center gap-2">
+                      <div className="size-7 rounded-lg bg-sky-500/15 text-sky-700 dark:text-sky-300 flex items-center justify-center border border-sky-400/30">
+                        {isOutbound ? <PhoneOutgoing className="size-3.5" /> : <PhoneIncoming className="size-3.5" />}
+                      </div>
+                      <div>
+                        <span className="text-xs font-bold text-slate-900 dark:text-white">
+                          {isOutbound ? "AI Outbound Call" : "Inbound Voice Call"}
+                        </span>
+                        <span className="text-[10px] text-slate-500 dark:text-slate-400 block">Maya Voice AI</span>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-sky-100 text-sky-800 dark:bg-sky-900/50 dark:text-sky-200 font-semibold border border-sky-200 dark:border-sky-700">
+                        {durationLabel}
+                      </span>
+                      <span className="text-[10px] uppercase tracking-wide px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-200 font-bold border border-emerald-200 dark:border-emerald-700">
+                        {outcomeLabel}
+                      </span>
+                    </div>
+                  </div>
+                  <p className="mt-2 text-xs text-slate-700 dark:text-slate-200 leading-relaxed font-medium">
+                    {summaryText}
+                  </p>
+                  <div className="mt-2.5 flex items-center justify-between text-[10px] text-slate-400 pt-1.5 border-t border-slate-200/60 dark:border-slate-800/60">
+                    <span>Carrier: Exotel SIP Telephony</span>
+                    <time>{timeLabel(message.timestamp)}</time>
+                  </div>
+                </div>
+              );
+            }
+
             const mediaUrl = typeof val.url === "string" ? val.url : null;
             const isImage = val.type === "image" || val.kind === "image";
             const isDoc = val.type === "document" || val.kind === "document";
