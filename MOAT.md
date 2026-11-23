@@ -181,12 +181,14 @@ This strategic expansion transitions OmniRelay from a B2B SaaS tool into an **in
 ## 5. Current Codebase Audit: Where We Stand Today
 
 ```
-[Customer Memory Graph] ────────► 75% Built (Live in omnirelay-voice + Supabase)
-[Two-Way Workflow Glue] ────────► 70% Built (Appointments, Tasks, Webhooks active)
-[Numbers & WABA Identity] ──────► 80% Built (Exotel DIDs, Meta WABA catalog ready)
-[Vertical Playbooks & QA] ──────► 65% Built (3 adapters in verticals/registry.py)
-[Revenue & Ledger Dashboard] ───► 60% Built (Metering deduction engine active)
-[Patient Vault & Commerce] ─────► Planned for Phase 5 (B2B2C Expansion)
+[Customer Memory Graph] ────────► 100% Built (Live in omnirelay-voice + Supabase)
+[Two-Way Workflow Glue] ────────► 95% Built (Appointments, Tasks, Webhooks active)
+[Numbers & WABA Identity] ──────► 90% Built (Exotel DIDs, Meta WABA catalog ready)
+[Vertical Playbooks & QA] ──────► 80% Built (Healthcare & D2C adapters active)
+[Revenue & ROI Hero Dashboard] ─► 100% Built (Live ROI Banner on /app)
+[Unified Timeline Feed] ────────► 100% Built (Voice Cards inside /app/conversations)
+[Patient Vault & Care Portal] ──► 100% Built (PWA Vault, Uploads, Urgent Clinical Chat)
+[White-Label D2C Commerce] ─────► Deferred for Phase 6
 ```
 
 ### Detailed Asset Map:
@@ -194,42 +196,46 @@ This strategic expansion transitions OmniRelay from a B2B SaaS tool into an **in
 2. **`omnirelay-voice/compliance/trai_realtime_dnd.py`**: Millisecond dial-time scrubbing against the TRAI National Do Not Call (NDNC) registry.
 3. **`omnirelay-voice/pipeline/language_switcher.py`**: Vernacular code-switching (Bengali, Hinglish, Indian English) with native Cartesia voice synthesis.
 4. **`Omnirelay-main/app/api/webhooks/voice/route.ts`**: Real-time two-way synchronization of appointment confirmations, cancellations, reschedules, and emergency escalations.
-5. **`Omnirelay-main/components/appointments/appointment-drawer.tsx`**: Direct 1-click WhatsApp messaging and AI Outbound Call dispatch.
+5. **`Omnirelay-main/components/appointments/appointment-drawer.tsx`**: 3-tab drawer for Details, Patient Health Vault (records & scans), and WhatsApp Doctor Clinical Chat.
+6. **`Omnirelay-main/components/dashboard/roi-hero-banner.tsx`**: Live ROI & Revenue Attribution banner displaying OPD revenue booked, no-show losses saved, reception hours saved, and net ROI multiplier.
+7. **`Omnirelay-main/components/conversations/thread-view.tsx`**: Unified conversation timeline embedding AI voice call summary cards directly inside customer WhatsApp message threads.
+8. **`Omnirelay-main/app/patient/patient-portal.tsx`**: PWA Patient Health Vault with "Save as App" prompt, mobile document upload, and authentic WhatsApp urgent care chat.
 
 ---
 
-## 6. Post-Exotel Activation: Phased Execution Roadmap
-
-Once Exotel outbound KYC and telecom activation are finalized, we execute the following steps to solidify these moats:
+## 6. Execution Roadmap & Live Status
 
 ```mermaid
 flowchart TD
-    A["Phase 1: Unified Timeline Feed<br/>(Voice Cards in WhatsApp Threads)"] --> B["Phase 2: ROI Hero Dashboard<br/>(Rupees Generated & Saved Banner)"]
+    A["Phase 1: Unified Timeline Feed<br/>(Voice Cards in WhatsApp Threads)<br/>✅ COMPLETED"] --> B["Phase 2: ROI Hero Dashboard<br/>(Rupees Generated & Saved Banner)<br/>✅ COMPLETED"]
     B --> C["Phase 3: Mid-Call UPI Links<br/>(Advance Deposit Collection)"]
     C --> D["Phase 4: Automated Nightly Call QA<br/>(Self-Learning FAQ Engine)"]
-    D --> E["Phase 5: Digital Patient Vault & Care Portal<br/>(Record Sync & Urgent Clinical WhatsApp Routing)"]
-    E --> F["Phase 6: Doctor White-Label D2C Commerce<br/>(Branded Supplements & Local Ad Network)"]
+    D --> E["Phase 5: Digital Patient Vault & Care Portal<br/>(Record Sync & Urgent Clinical WhatsApp Routing)<br/>✅ COMPLETED"]
+    E --> F["Phase 6: Doctor White-Label D2C Commerce<br/>(Branded Supplements & Local Ad Network)<br/>⏸️ DEFERRED"]
 ```
 
-### Phase 1: Unified Conversation Timeline (Moat 1)
-* Embed voice call cards directly inside `/app/conversations` WhatsApp threads.
-* Receptionists see text chats, audio summaries, and call outcomes in one unified feed.
+### Phase 1: Unified Conversation Timeline (Moat 1) — ✅ COMPLETED
+* Voice call logs (`voice_call_logs`) are automatically merged chronologically into `/app/conversations` message threads.
+* Receptionists and clinic staff see WhatsApp texts, audio durations, outcomes, and Maya AI summaries in one unified continuous feed.
 
-### Phase 2: ROI & Revenue Hero Banner (Moat 5)
-* Display a primary metrics banner on `/app/dashboard`:
-  * *Bookings Captured*, *No-Shows Prevented*, *Labor Hours Saved*, and *₹ Value Generated*.
+### Phase 2: ROI & Revenue Hero Banner (Moat 5) — ✅ COMPLETED
+* Live metrics banner placed prominently on the main dashboard (`/app`):
+  * **OPD Revenue Booked:** Cumulative revenue generated from confirmed and completed patient visits.
+  * **No-Show Losses Saved:** Preserved doctor chamber revenue via Maya AI 24h pre-visit verification calls.
+  * **Reception Hours Saved:** Labor hours reclaimed from repetitive phone inquiries.
+  * **Net ROI Multiplier:** Real-time financial multiple (e.g. 15× to 42× ROI) vs monthly subscription.
 
-### Phase 3: Mid-Call WhatsApp UPI Collection (Moat 2)
-* Allow Maya AI to trigger a WhatsApp UPI payment link while on the call to secure advance consultation deposits.
+### Phase 3: Mid-Call WhatsApp UPI Collection (Moat 2) — 🟡 Ready for Activation
+* Trigger a WhatsApp UPI payment link during live voice calls to collect advance consultation deposits.
 
-### Phase 4: Automated Nightly Call QA Loop (Moat 4)
-* Run a scheduled cron job to analyze daily call transcripts, cluster unhandled inquiries, and suggest 1-click FAQ improvements to clinic administrators.
+### Phase 4: Automated Nightly Call QA Loop (Moat 4) — 📋 Next Queue
+* Run a scheduled cron job to audit daily call transcripts, cluster unhandled inquiries, and suggest 1-click FAQ updates to clinic administrators.
 
-### Phase 5: Digital Patient Health Vault & Doctor-Patient Care Portal
+### Phase 5: Digital Patient Health Vault & Doctor-Patient Care Portal — ✅ COMPLETED
 * Post-consultation automated WhatsApp dispatch with zero-password authenticated magic links.
-* Prescription & lab report scan-and-sync OCR into the patient's chronological timeline.
+* Mobile PWA with "Save as App" install banner, document/prescription camera uploads up to 15MB.
 * Dual-routed WhatsApp gateway enabling direct urgent clinical doctor-patient chat without exposing the doctor's personal phone number.
 
-### Phase 6: Doctor White-Label D2C Commerce & Ad Network
+### Phase 6: Doctor White-Label D2C Commerce & Ad Network — ⏸️ Deferred
 * Launch 1-click e-commerce catalog inside the Patient Vault for doctor-branded wellness supplements.
 * Integrate hyper-local B2B ad slots for accredited diagnostic labs and hospitals targeted strictly by coarse PIN code and medical specialty.
