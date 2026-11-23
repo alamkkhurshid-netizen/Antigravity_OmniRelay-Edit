@@ -236,6 +236,82 @@ flowchart TD
 * Mobile PWA with "Save as App" install banner, document/prescription camera uploads up to 15MB.
 * Dual-routed WhatsApp gateway enabling direct urgent clinical doctor-patient chat without exposing the doctor's personal phone number.
 
-### Phase 6: Doctor White-Label D2C Commerce & Ad Network — ⏸️ Deferred
-* Launch 1-click e-commerce catalog inside the Patient Vault for doctor-branded wellness supplements.
-* Integrate hyper-local B2B ad slots for accredited diagnostic labs and hospitals targeted strictly by coarse PIN code and medical specialty.
+---
+
+## 7. Master Status Matrix: What We Have Built vs. What Is Pending
+
+| Moat Component / Feature | Category | Status | Code Anchors & Location | Capabilities Built Today | What Will Be Built Later / Pending Dependencies |
+| :--- | :--- | :---: | :--- | :--- | :--- |
+| **Unified Customer Memory Graph** | Memory / Data Gravity | ✅ **100% Built** | • `omnirelay-voice/pipeline/caller_memory.py`<br/>• `Omnirelay-main/components/conversations/thread-view.tsx`<br/>• `Omnirelay-main/app/app/conversations/page.tsx` | Phone-keyed context (`+91...`). Merges past voice calls directly as interactive **Voice Call Cards** inside WhatsApp message threads with durations, outcomes, and Maya AI summaries. | Multi-year semantic vector search across all historical consultation audio transcripts. |
+| **Two-Way Operational Workflow Glue** | Core Automation | ✅ **95% Built** | • `Omnirelay-main/app/app/appointments/use-appointments.ts`<br/>• `Omnirelay-main/app/api/webhooks/voice/route.ts`<br/>• `Omnirelay-main/app/api/patient/portal/send-link/route.ts` | Real-time calendar slot blocking, cancellation recovery, auto-dispatch of Vault WhatsApp magic links on "Complete & document", and dropped-call front-desk task escalations. | Real-time trigger of UPI deposit collection links mid-call during live audio conversation. |
+| **Telecom & DLT Carrier Integration** | Telephony / Identity | 🟡 **90% Built** | • `Omnirelay-main/app/api/voice/dial/route.ts`<br/>• `omnirelay-voice/compliance/trai_realtime_dnd.py`<br/>• `omnirelay-voice/server.py` | Full Exotel outbound dialer route, dual-persona calling (Pre-Visit Reminder vs. Health Marketing), sub-500ms WebSocket streaming, real-time TRAI NDNC scrubbing. | **Pending External KYC:** Submission of clinic enterprise KYC to Exotel for DLT entity ID and commercial SIP trunk activation. |
+| **Outcome-Linked ROI Dashboard** | Financial Moat | ✅ **100% Built** | • `Omnirelay-main/components/dashboard/roi-hero-banner.tsx`<br/>• `Omnirelay-main/app/app/page.tsx` | Live prominent glassmorphic ROI banner on `/app` tracking: OPD Revenue Booked, No-Show Losses Saved, Reception Hours Saved, and 38×+ net ROI multiple vs subscription. | Live auto-sync with third-party hospital accounting ledgers (Tally / Zoho Books). |
+| **Digital Patient Health Vault** | B2B2C Patient Vault | ✅ **100% Built** | • `Omnirelay-main/app/patient/patient-portal.tsx`<br/>• `Omnirelay-main/app/api/patient/portal/upload/route.ts`<br/>• `Omnirelay-main/supabase/migrations/20261123210000_*.sql` | Progressive Web App (PWA) with "Save as App" prompt, encrypted mobile camera upload for prescriptions and lab reports (PDF/JPG/PNG up to 15MB), persistent timeline. | Optical Character Recognition (OCR) to parse raw blood test values into visual trend charts. |
+| **Doctor-Patient Clinical Chat** | WhatsApp Care Portal | ✅ **100% Built** | • `Omnirelay-main/components/appointments/appointment-drawer.tsx`<br/>• `Omnirelay-main/app/api/patient/doctor-chat/route.ts`<br/>• `Omnirelay-main/app/api/patient/portal/chat/route.ts` | Dual-sided native WhatsApp interface (`#075E54` theme) for patient & doctor. Messages route via clinic WABA with **zero doctor phone number leakage**. Auto-pauses AI bot (`ai_paused = true`). | Voice note audio memo recording directly inside the drawer. |
+| **Doctor OPD Chamber Drawer** | Clinical Console | ✅ **100% Built** | • `Omnirelay-main/components/appointments/appointment-drawer.tsx`<br/>• `Omnirelay-main/app/api/patient/documents/route.ts` | 3-tab drawer: `📋 Details`, `📁 Health Vault` (view/upload patient prescriptions & diagnostic reports), and `💬 Doctor Chat` (WABA reply console). | 1-click printable PDF prescription generation from clinical modal notes. |
+| **Mid-Call WhatsApp UPI Collection** | Payment Engine | 🟡 **75% Built** | • `omnirelay-voice/tools/messaging_dispatcher.py`<br/>• `Omnirelay-main/app/api/payments/` | UPI QR and payment links generate reliably in booking concierge and messaging dispatcher. | Wire live function-call callback during ongoing Pipecat voice pipeline to fire payment link before call disconnects. |
+| **Automated Nightly Call QA Loop** | Self-Learning Engine | 📋 **20% Built** | • `Omnirelay-main/supabase/migrations/20261007000000_voice_ai_schema.sql` (transcripts logged) | Transcripts, summaries, and dropped call outcomes are captured in `voice_call_logs`. | Scheduled nightly LLM cron job to cluster unhandled objections and suggest 1-click knowledgebase updates to clinic admins. |
+| **Doctor White-Label D2C Commerce** | B2B2C Monetization | ⏸️ **Deferred** | • Planned for Phase 6 | Conceptualized and architected in Section 3.3. | Contract manufacturer integration, branded supplement catalog, inventory warehousing, 1-click checkout in Vault. |
+| **Hyper-Local Healthcare Ad Network** | B2B2C Monetization | ⏸️ **Deferred** | • Planned for Phase 6 | Conceptualized and architected in Section 3.4. | Coarse PIN-code sponsor bidding interface for diagnostic chains and hospitals. |
+
+---
+
+## 8. When We Restart: First-Hand Execution Blueprint
+
+When resuming work on OmniRelay, follow this sequential execution checklist to avoid any confusion or re-discovery:
+
+### Step 1: Verification Health Check (Run First)
+Verify that the existing test suites across all moat layers pass immediately:
+```powershell
+cd Omnirelay-main
+node --test tests/moat-phases-roi-and-timeline.test.mjs tests/patient-health-vault-and-chat.test.mjs tests/outbound-voice-ai-calling.test.mjs
+```
+*(Expected Result: 18/18 tests passing across all modules).*
+
+---
+
+### Step 2: Outbound Telecom Activation (External KYC Task)
+Once you receive your Exotel recharge and KYC sign-off:
+1. **Configure Environment Keys in `omnirelay-voice/.env`:**
+   ```env
+   EXOTEL_API_KEY=<your_exotel_subaccount_api_key>
+   EXOTEL_API_TOKEN=<your_exotel_subaccount_token>
+   EXOTEL_SUBACCOUNT_SID=<your_exotel_sid>
+   EXOTEL_VIRTUAL_NUMBER=08047283676
+   ```
+2. **Set Webhook Callback URL in Exotel Console:**
+   - Outbound Applet Stream URL: `wss://voice.omnirelay.in/ws/exotel`
+   - Status Webhook: `https://app.omnirelay.in/api/webhooks/voice`
+3. **Run In-Chamber Live Outbound Test:**
+   - In OmniRelay SaaS, open any appointment in `/app/appointments`.
+   - Click **AI Call** → Select **Pre-Visit Reminder** → Click **Dial Patient with Maya AI**.
+   - Maya will dial your phone via PSTN carrier and execute the live confirmation script.
+
+---
+
+### Step 3: Phase 3 Activation (Mid-Call WhatsApp UPI Collection)
+1. In `omnirelay-voice/verticals/healthcare/tools.py`, register a tool:
+   ```python
+   send_midcall_upi_deposit(amount_inr, reason)
+   ```
+2. When the caller agrees to book a specialist slot requiring an advance deposit, Maya AI calls `send_midcall_upi_deposit`.
+3. The tool triggers `MessagingDispatcher.send_whatsapp_message` with the payment link while maintaining the voice conversation:
+   > *"I have just sent a secure UPI payment link to your WhatsApp on this number. You can complete the 200 rupee advance deposit while I confirm your slot with Dr. Haroon."*
+
+---
+
+### Step 4: Phase 4 Activation (Automated Nightly Call QA Loop)
+1. Create a background cron job in `Omnirelay-main/app/api/cron/voice-qa/route.ts`.
+2. Every night at 02:00 AM IST:
+   - Query all calls from `voice_call_logs` where `outcome = 'caller_hung_up'` or `emergency_flag = false` and duration > 15s.
+   - Run Groq / OpenAI LLM to identify unhandled questions or customer objections (e.g., *"Does the clinic do cashless Bajaj Finserv Health EMI?"*).
+   - Insert suggested answers into `rag_knowledge_items` with `status = 'suggested'`.
+   - Clinic administrator receives a 1-click **"Approve & Add to Maya AI Knowledge"** card in their Action Centre.
+
+---
+
+### Step 5: Phase 6 Activation (When Ready for White-Label Commerce & Ads)
+* When you decide to activate physical doctor-branded products:
+  1. Build the white-label product catalog schema (`doctor_products`, `doctor_orders`).
+  2. Embed the 1-click checkout card directly into the **Patient Health Vault PWA** (`/patient?token=...`).
+  3. Wire delivery tracking and payout ledgers to give doctors their monthly passive retail profits.
