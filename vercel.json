@@ -2,6 +2,10 @@
   "regions": ["bom1"],
   "crons": [
     {
+      "path": "/api/cron/reminders",
+      "schedule": "* * * * *"
+    },
+    {
       "path": "/api/cron/token-health",
       "schedule": "0 0 * * *"
     },
