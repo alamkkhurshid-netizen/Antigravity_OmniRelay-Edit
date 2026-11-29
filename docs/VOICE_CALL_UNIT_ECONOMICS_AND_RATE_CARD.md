@@ -108,3 +108,36 @@ To drive the cost per booking call toward **₹1.00**, four engineering levers m
 3. **Dialogue Flow Optimization for 1-Pulse Completion (<60s):**
    * Structure Maya's prompt to finalize doctor and slot selection within 3 conversational turns.
    * Keeps total call duration under 55 seconds, ensuring every booking costs exactly **1 carrier pulse (₹0.45)**.
+
+---
+
+## 7. Updated 3-Stack Architecture, Cost Comparison & Activation Runbook (29 Nov 2026)
+
+Following the dual-pipeline implementation (`omnirelay-voice` @ `3cd132a`, `pipecat-ai==1.16.0`, `deepgram-sdk==7.19.0`), OmniRelay operates a **3-stack progressive cost-reduction & fallback architecture** (all figures below include **Exotel + STT + TTS + LLM + 18% GST** on the same apples-to-apples basis):
+
+### A. 3-Stack Cost Comparison (Single-Pulse Booking vs. 4-Minute Extended Call)
+
+| Stack | Status | ≤60s Booking Call (1 Pulse, incl. GST) | 4-Min Extended Call (4 Pulses, ~1,600 chars, ~50% cache, incl. GST) | Effective Rate / Min (4-Min Call) |
+|---|---|---|---|---|
+| **Stack 1 (Baseline):** Deepgram + Unwrapped Cartesia + `qwen/qwen3.8-27b` | **Live in Production** (`08047283676` / `08047291019`) | **₹4.37** *(82s / 2 pulses)* | **₹12.53** | **₹3.13 / min** |
+| **Stack 2 (Cached Cartesia):** Deepgram (`multi`, `bn/en`, `endpointing=100`) + Cartesia `CachedTTSService` (23 static phrases + carrier split) | **Deployed on Test** (`08047283678`) | **₹1.44 – ₹1.83** *(₹1.23 – ₹1.62 w/ `gpt-oss-20b`)* | **₹9.26** *(₹8.67 w/ `gpt-oss-20b`)* | **₹2.32 / min** *(₹2.17 / min)* |
+| **Stack 3 (Target Sub-₹1):** Sarvam Saaras (`₹0.49/m`) + Bulbul V4 Flash (`₹2.00/1k`) + `CachedTTSService` + `openai/gpt-oss-20b` | **Pending `SARVAM_API_KEY`** | **₹1.00** *(₹1.22 w/ `qwen3.8-27b`; ₹0.93 at Growth tier)* | **₹6.38** | **₹1.60 / min** |
+
+### B. 3-Tier Low-to-High Automatic Fallback Loop
+1. **Tier 1 (Primary once verified):** **Stack 3** (Sarvam Saaras + Bulbul V4 Flash + Cache + `openai/gpt-oss-20b`). On quota exhaustion (`402`) or vendor error, fails over to Tier 2.
+2. **Tier 2 (Active Fallback / Current Test):** **Stack 2** (Deepgram + Cartesia + `CachedTTSService`). On cache miss or split failure, `CachedTTSService` fails open to live Cartesia; `ResilientLLMService` fails over to backup Groq / OpenAI `gpt-4o-mini`.
+3. **Tier 3 (Baseline Safety Net):** **Stack 1** (Unwrapped Deepgram + Live Cartesia). Zero cache/split logic in the critical path.
+
+### C. Activation Checklist
+- **Stack 1:** Already live in production on `08047283676` / `08047291019` — no action required.
+- **Stack 2 Activation (`08047283678` → `08047283676`):**
+  1. Ensure Exotel balance is active for inbound calls.
+  2. Place a test call to `08047283678` and check audio smoothness at the carrier-split join.
+  3. Verify `chars_from_cache > 40%` in `docker logs omnirelay-voice-agent`.
+  4. *(Optional)* Set `GROQ_MODEL=openai/gpt-oss-20b` in `.env` for an immediate ₹0.18/call saving.
+  5. Promote by setting `use_cached_tts: True` on `08047283676`.
+- **Stack 3 Activation (Sarvam):**
+  1. Sign up at `sarvam.ai` (₹100 free starter credits) and generate `SARVAM_API_KEY`.
+  2. Add `SARVAM_API_KEY` and `GROQ_MODEL=openai/gpt-oss-20b` to `/home/ubuntu/omnirelay-voice/.env`.
+  3. Pre-render the 23 static phrases with `scripts/prerender_static_audio.py --vendor sarvam`.
+  4. Wire Sarvam STT/TTS onto test DID `08047283678`, test Banglish + English calls, and promote to primary once verified.
