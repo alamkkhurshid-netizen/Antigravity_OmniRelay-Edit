@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getWorkspace } from "@/lib/workspace";
+import { sendEmail } from "@/lib/email";
 import {
   buildDailyRosterData,
   generateDailyRosterCsv,
@@ -35,43 +36,17 @@ async function sendRosterEmail({
   csvAttachment: string;
   filename: string;
 }): Promise<{ success: boolean; simulated?: boolean; error?: string }> {
-  if (!apiKey) {
-    // In dev or test environments without an email API key configured, simulate cleanly
-    return { success: true, simulated: true };
-  }
-
-  try {
-    const base64Content = Buffer.from(csvAttachment, "utf-8").toString("base64");
-    const response = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        from: fromEmail,
-        to: [to],
-        subject,
-        html,
-        attachments: [
-          {
-            filename,
-            content: base64Content,
-          },
-        ],
-      }),
-    });
-
-    if (!response.ok) {
-      const errorText = await response.text();
-      return { success: false, error: `Email service error: ${response.status} ${errorText}` };
-    }
-
-    return { success: true };
-  } catch (err: unknown) {
-    const errorMsg = err instanceof Error ? err.message : String(err);
-    return { success: false, error: errorMsg };
-  }
+  return sendEmail(
+    {
+      from: fromEmail,
+      to,
+      subject,
+      html,
+      templateId: "roster_digest",
+      attachments: [{ filename, content: csvAttachment, encoding: "utf8" }],
+    },
+    { apiKey }
+  );
 }
 
 export async function POST(request: Request) {

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { supabasePublishableKey, supabaseUrl } from "@/lib/supabase/config";
+import { renderPaymentReceiptEmail, sendEmail } from "@/lib/email";
 
 async function signature(message:string,secret:string) {
   const key=await crypto.subtle.importKey("raw",new TextEncoder().encode(secret),{name:"HMAC",hash:"SHA-256"},false,["sign"]);
@@ -39,6 +40,26 @@ export async function POST(request:Request) {
       p_manage_token:String(input.manage_token??""),
       p_provider_order_id:orderId,p_provider_payment_id:paymentId,
     });
+    const receiptEmail = String(confirmation.customer_email ?? input.customer_email ?? "").trim();
+    const amountPaise = Number(confirmation.amount_paise ?? input.amount_paise ?? 0);
+    if (receiptEmail.includes("@") && amountPaise > 0) {
+      const rendered = renderPaymentReceiptEmail({
+        orgName: String(confirmation.organization_name ?? "OmniRelay Clinic"),
+        customerName: String(confirmation.customer_name ?? "Customer"),
+        amountInr: amountPaise / 100,
+        paymentId,
+        orderId,
+        bookingReference: String(input.booking_reference ?? ""),
+        paidAtLabel: new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }),
+      });
+      void sendEmail({
+        to: receiptEmail,
+        subject: rendered.subject,
+        html: rendered.html,
+        text: rendered.text,
+        templateId: "payment_receipt",
+      });
+    }
     return NextResponse.json(confirmation,{headers:{"Cache-Control":"no-store"}});
   } catch(error) {
     return NextResponse.json({error:error instanceof Error?error.message:"Unable to verify payment"},{status:400,headers:{"Cache-Control":"no-store"}});

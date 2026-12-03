@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { renderBookingConfirmationEmail, renderBookingReminderEmail, sendEmail } from "@/lib/email";
 
 const WHATSAPP_PHONE_ID = process.env.WHATSAPP_PHONE_ID || "1486286344562658";
 const WHATSAPP_SYSTEM_TOKEN = process.env.WHATSAPP_SYSTEM_TOKEN || "EAAN1nz22BFsBS4rWRx6Xv0xR39ken2D5zZC1IaJWvZAVsE9WcwSuLnwk0pLMbznJBeW5gPZCm5IWEidL2PaRZCZAYSL9y5ZBkimsjtHQcuhqPVs1CuLV0fqRoWp8SVE7sIr4OpFoagVQYuANDZBcf5MpZCFA0SfEtB1fcMco8ZBRjyaZBAgqqVHZBw1T44oskUvwKrtB9auW5frEkpl2ZCXQ59ntXVR3uu2qLE631FbiJO0MtLOfisa0O9aFtHZBTuZBRT5Do4PCA7tF3YdNGcF47VHmrnzIZAkN3BK4YmhUZCggxvNT7uhUhuKLLV6ojwzhMzoaP3MIg7uT8YX2XmIZD";
@@ -9,6 +10,7 @@ interface AppointmentRow {
   organization_id: string;
   customer_name: string;
   customer_phone: string | null;
+  customer_email?: string | null;
   starts_at: string;
   status: string;
   resource?: { name: string } | null;
@@ -127,7 +129,7 @@ async function handleReminderDispatch(request: Request) {
           const { data: apptData } = await admin
             .from("appointments")
             .select(`
-              id, organization_id, customer_name, customer_phone, starts_at, status,
+              id, organization_id, customer_name, customer_phone, customer_email, starts_at, status,
               resource:booking_resources(name),
               location:business_locations(name, address),
               organization:organizations(name),
@@ -218,6 +220,44 @@ async function handleReminderDispatch(request: Request) {
 
           const recipientPhone = item.recipient || appt.customer_phone || "";
           const metaResult = await sendMetaTemplate(recipientPhone, templatePayload);
+
+          // Companion / fallback email reminder when customer_email is present
+          if (appt.customer_email && appt.customer_email.includes("@")) {
+            const appUrl = process.env.NEXT_PUBLIC_APP_URL || "https://omnirelay.in";
+            const dateTimeLabel = `${dateStr} at ${timeStr}`;
+            const rendered =
+              item.event_type === "confirmation"
+                ? renderBookingConfirmationEmail({
+                    vertical: "healthcare",
+                    orgName: clinicName,
+                    customerName: patientName,
+                    providerName: rawDocName,
+                    serviceName,
+                    dateTimeLabel,
+                    bookingReference: ref,
+                    manageUrl: `${appUrl}/manage`,
+                  })
+                : renderBookingReminderEmail({
+                    vertical: "healthcare",
+                    orgName: clinicName,
+                    customerName: patientName,
+                    providerName: rawDocName,
+                    serviceName,
+                    dateTimeLabel,
+                    bookingReference: ref,
+                    windowLabel: item.event_type === "reminder_2h" ? "In 2 Hours" : "Tomorrow (24h)",
+                    manageUrl: `${appUrl}/manage`,
+                  });
+            void sendEmail({
+              to: appt.customer_email,
+              subject: rendered.subject,
+              html: rendered.html,
+              text: rendered.text,
+              organizationId: appt.organization_id,
+              vertical: "healthcare",
+              templateId: item.event_type === "confirmation" ? "booking_confirmation" : "booking_reminder",
+            });
+          }
 
           if (metaResult.success && metaResult.wamid) {
             await admin

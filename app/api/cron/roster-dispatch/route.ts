@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { sendEmail } from "@/lib/email";
 import { isWorkerPaused, recordWorkerPauseAudit } from "@/lib/runtime-controls";
 import {
   buildDailyRosterData,
@@ -115,23 +116,17 @@ export async function GET(request: Request) {
     if (dispatchConfig.send_to_clinic !== false && targetClinicEmail && targetClinicEmail.includes("@")) {
       const { subject, html } = generateRosterEmailHtml(rosterData);
       const csvAttachment = generateDailyRosterCsv(rosterData);
-      if (apiKey) {
-        try {
-          await fetch("https://api.resend.com/emails", {
-            method: "POST",
-            headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-            body: JSON.stringify({
-              from: fromEmail,
-              to: [targetClinicEmail],
-              subject,
-              html,
-              attachments: [{ filename: `daily-roster-${todayIST}.csv`, content: Buffer.from(csvAttachment, "utf-8").toString("base64") }],
-            }),
-          });
-        } catch (e) {
-          console.error("Failed to send clinic cron email:", e);
-        }
-      }
+      await sendEmail(
+        {
+          from: fromEmail,
+          to: targetClinicEmail,
+          subject,
+          html,
+          templateId: "roster_digest",
+          attachments: [{ filename: `daily-roster-${todayIST}.csv`, content: csvAttachment, encoding: "utf8" }],
+        },
+        { apiKey }
+      );
     }
 
     // Send to doctors
@@ -141,23 +136,17 @@ export async function GET(request: Request) {
           const { subject, html } = generateRosterEmailHtml(rosterData, doc.resourceId);
           const csvAttachment = generateDailyRosterCsv(rosterData, doc.resourceId);
           const docSlug = doc.doctorName.toLowerCase().replace(/[^a-z0-9_-]/g, "-");
-          if (apiKey) {
-            try {
-              await fetch("https://api.resend.com/emails", {
-                method: "POST",
-                headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-                body: JSON.stringify({
-                  from: fromEmail,
-                  to: [doc.contactEmail],
-                  subject,
-                  html,
-                  attachments: [{ filename: `roster-${docSlug}-${todayIST}.csv`, content: Buffer.from(csvAttachment, "utf-8").toString("base64") }],
-                }),
-              });
-            } catch (e) {
-              console.error("Failed to send doctor cron email:", e);
-            }
-          }
+          await sendEmail(
+            {
+              from: fromEmail,
+              to: doc.contactEmail,
+              subject,
+              html,
+              templateId: "roster_digest",
+              attachments: [{ filename: `roster-${docSlug}-${todayIST}.csv`, content: csvAttachment, encoding: "utf8" }],
+            },
+            { apiKey }
+          );
         }
       }
     }

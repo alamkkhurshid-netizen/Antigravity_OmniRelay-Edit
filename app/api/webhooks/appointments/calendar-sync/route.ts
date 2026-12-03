@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { google } from "googleapis";
 import ical from "ical-generator";
+import { renderBookingConfirmationEmail, sendEmail } from "@/lib/email";
 
 export async function POST(request: Request) {
   try {
@@ -43,7 +44,7 @@ export async function POST(request: Request) {
     const results = { patientSync: false, doctorSync: false, googleEventId: null as string | null };
 
     // --- 1. PATIENT SYNC (.ics via email) ---
-    if (record.customer_email && process.env.RESEND_API_KEY) {
+    if (record.customer_email) {
       const cal = ical({ name: `${clinicName} Appointments` });
       cal.createEvent({
         start: startTime,
@@ -51,50 +52,39 @@ export async function POST(request: Request) {
         summary: `Appointment with ${doctorName}`,
         description: `Service: ${serviceName}\nClinic: ${clinicName}`,
         location: clinicName,
-        url: `${process.env.NEXT_PUBLIC_APP_URL || 'https://omnirelay.in'}/manage`,
+        url: `${process.env.NEXT_PUBLIC_APP_URL || "https://omnirelay.in"}/manage`,
       });
 
       const icsString = cal.toString();
-      const fromEmail = process.env.NOTIFICATION_FROM_EMAIL || "OmniRelay <notifications@omnirelay.in>";
-      
-      const emailHtml = `
-        <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; color: #333;">
-          <h2>Appointment Confirmed</h2>
-          <p>Dear ${record.customer_name || 'Patient'},</p>
-          <p>Your appointment for <strong>${serviceName}</strong> with <strong>${doctorName}</strong> is confirmed.</p>
-          <p><strong>Date & Time:</strong> ${startTime.toLocaleString()}</p>
-          <p><strong>Clinic:</strong> ${clinicName}</p>
-          <br/>
-          <p>Please find the attached calendar invitation (.ics) to add this to your personal calendar (Apple Calendar, Gmail, Outlook).</p>
-          <br/>
-          <p>Regards,<br>${clinicName} via OmniRelay</p>
-        </div>
-      `;
+      const rendered = renderBookingConfirmationEmail({
+        vertical: (details?.organization?.vertical as any) || "healthcare",
+        orgName: clinicName,
+        customerName: record.customer_name || "Patient",
+        providerName: doctorName,
+        serviceName,
+        dateTimeLabel: startTime.toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }),
+        bookingReference: record.booking_reference || undefined,
+        manageUrl: `${process.env.NEXT_PUBLIC_APP_URL || "https://omnirelay.in"}/manage`,
+        hasIcsAttachment: true,
+      });
 
-      try {
-        await fetch("https://api.resend.com/emails", {
-          method: "POST",
-          headers: {
-            "Authorization": `Bearer ${process.env.RESEND_API_KEY}`,
-            "Content-Type": "application/json"
+      const emailRes = await sendEmail({
+        to: record.customer_email,
+        subject: rendered.subject,
+        html: rendered.html,
+        text: rendered.text,
+        organizationId: record.organization_id,
+        vertical: (details?.organization?.vertical as any) || "healthcare",
+        templateId: "booking_confirmation",
+        attachments: [
+          {
+            filename: "invite.ics",
+            content: icsString,
+            encoding: "utf8",
           },
-          body: JSON.stringify({
-            from: fromEmail,
-            to: [record.customer_email],
-            subject: `Confirmed: Appointment with ${doctorName}`,
-            html: emailHtml,
-            attachments: [
-              {
-                filename: "invite.ics",
-                content: Buffer.from(icsString, 'utf-8').toString("base64")
-              }
-            ]
-          })
-        });
-        results.patientSync = true;
-      } catch (err) {
-        console.error("Failed to send ics email", err);
-      }
+        ],
+      });
+      results.patientSync = emailRes.success && !emailRes.simulated;
     }
 
     // --- 2. DOCTOR SYNC (Google Calendar) ---

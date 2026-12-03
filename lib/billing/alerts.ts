@@ -1,4 +1,5 @@
 import { createAdminClient } from "../supabase/admin";
+import { renderLowWalletAlertEmail, sendEmail } from "../email";
 
 export interface ThresholdAlertResult {
   alertFired: boolean;
@@ -61,6 +62,35 @@ export async function dispatchThresholdAlertIfNeeded(
       dispatched_at: new Date().toISOString(),
     },
   });
+
+  // Non-blocking email alert to workspace billing contact
+  try {
+    const [{ data: org }, { data: profile }] = await Promise.all([
+      admin.from("organizations").select("name, extra").eq("id", organizationId).maybeSingle(),
+      admin.from("onboarding_profiles").select("email").eq("organization_id", organizationId).maybeSingle(),
+    ]);
+    const extra = (org?.extra || {}) as Record<string, any>;
+    const billingEmail = extra?.billing?.email || profile?.email;
+    if (billingEmail && String(billingEmail).includes("@")) {
+      const appUrl = process.env.NEXT_PUBLIC_APP_URL || "https://omnirelay.in";
+      const rendered = renderLowWalletAlertEmail({
+        orgName: org?.name || "OmniRelay Clinic",
+        alertType,
+        balanceInr,
+        billingUrl: `${appUrl}/app/billing`,
+      });
+      await sendEmail({
+        to: billingEmail,
+        subject: rendered.subject,
+        html: rendered.html,
+        text: rendered.text,
+        organizationId,
+        templateId: "low_wallet_alert",
+      });
+    }
+  } catch (emailErr) {
+    console.warn("[BillingAlert] Failed to dispatch low-wallet email:", emailErr);
+  }
 
   return {
     alertFired: true,
