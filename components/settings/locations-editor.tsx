@@ -196,6 +196,27 @@ export function LocationsEditor({
                 <input type="url" value={location.google_maps_url ?? ""} onChange={(e) => changeLocation(index, { google_maps_url: e.target.value })} placeholder="https://share.google/..." />
                 <small className="field-help">Shown in WhatsApp clinic timings and the public directory as a tappable map link.</small>
               </label>
+              <label>
+                Google Place ID (optional)
+                <input value={location.google_place_id ?? ""} onChange={(e) => changeLocation(index, { google_place_id: e.target.value })} placeholder="ChIJ..." />
+                <small className="field-help">Auto-generates the direct Google Review link.</small>
+              </label>
+              <label>
+                Direct Google Review URL (optional)
+                <input type="url" value={location.google_review_url ?? ""} onChange={(e) => changeLocation(index, { google_review_url: e.target.value })} placeholder="https://g.page/r/.../review" />
+                <small className="field-help">Overrides Place ID / Maps link for review invites.</small>
+              </label>
+              <label className="wide">
+                <span style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                  <input
+                    type="checkbox"
+                    checked={Boolean(location.review_automation_enabled)}
+                    onChange={(e) => changeLocation(index, { review_automation_enabled: e.target.checked })}
+                  />
+                  Auto-send Google Review invite after visit completes
+                </span>
+                <small className="field-help">Sends a WhatsApp + email review link {location.review_delay_minutes ?? 120} min after visit (90-day cooldown per customer).</small>
+              </label>
             </div>
           </article>
         ))}

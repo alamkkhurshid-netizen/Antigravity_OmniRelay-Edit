@@ -15,7 +15,8 @@ export type EmailTemplateId =
   | "gst_invoice"
   | "low_wallet_alert"
   | "roster_digest"
-  | "support_ticket";
+  | "support_ticket"
+  | "review_request";
 
 export interface EmailAttachment {
   filename: string;

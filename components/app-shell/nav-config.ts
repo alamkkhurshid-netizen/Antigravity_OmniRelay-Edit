@@ -22,6 +22,7 @@ import {
   ShieldCheck,
   ShoppingBag,
   Sparkles,
+  Star,
   Store,
   Target,
   TrendingUp,
@@ -66,6 +67,7 @@ export const navGroups: ReadonlyArray<NavGroup> = [
     items: [
       ["Care reminders", "/app/automations", BellRing],
       ["Campaigns", "/app/campaigns", Megaphone],
+      ["Google Reviews", "/app/reviews", Star],
       ["Knowledge base", "/app/knowledge", BookOpen],
       ["Integrations", "/app/integrations", PlugZap],
       ["AI agents", "/app/agents", Bot],
@@ -116,6 +118,7 @@ export const retailNavGroups: ReadonlyArray<NavGroup> = [
       ["Creative Engine", "/app/retail/creative", Sparkles],
       ["Content Calendar", "/app/retail/calendar", CalendarDays],
       ["Trend Radar", "/app/retail/trends", Radar],
+      ["Google Reviews", "/app/reviews", Star],
     ],
   },
   {
@@ -143,6 +146,7 @@ export const titles: Record<string, string> = {
   "/app/agents": "AI agents",
   "/app/automations": "Medication & follow-up reminders",
   "/app/campaigns": "Campaigns",
+  "/app/reviews": "Google Reviews & Local Growth",
   "/app/operations": "Operations centre",
   "/app/readiness": "Clinic go-live readiness",
   "/app/integrations": "Integrations",

@@ -1,0 +1,277 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { renderReviewRequestEmail, resolveEmailSender, sendEmail, type EmailVertical } from "@/lib/email";
+import { buildReviewLandingUrl, generateReviewShortCode, resolveGoogleReviewUrl } from "./links";
+
+export interface ReviewDispatchSummary {
+  swept: number;
+  enqueued: number;
+  dispatched: number;
+  skipped_cooldown: number;
+  failed: number;
+}
+
+function normalizePhoneForMeta(phone: string): string {
+  const clean = phone.replace(/\D/g, "");
+  if (clean.startsWith("91") && clean.length === 12) return clean;
+  if (clean.length === 10) return `91${clean}`;
+  return clean;
+}
+
+async function sendWhatsAppReviewMessage(params: {
+  phone: string;
+  customerName: string;
+  orgName: string;
+  landingUrl: string;
+}): Promise<{ success: boolean; wamid?: string; error?: string }> {
+  const phoneId = process.env.WHATSAPP_PHONE_ID;
+  const token = process.env.WHATSAPP_SYSTEM_TOKEN;
+  if (!phoneId || !token) {
+    return { success: false, error: "WhatsApp credentials not configured" };
+  }
+
+  const to = normalizePhoneForMeta(params.phone);
+  if (!to) return { success: false, error: "Invalid recipient phone" };
+
+  const templateName = process.env.WHATSAPP_REVIEW_TEMPLATE_NAME;
+  const payload = templateName
+    ? {
+        messaging_product: "whatsapp",
+        recipient_type: "individual",
+        to,
+        type: "template",
+        template: {
+          name: templateName,
+          language: { code: "en" },
+          components: [
+            {
+              type: "body",
+              parameters: [
+                { type: "text", text: params.customerName || "Valued Guest" },
+                { type: "text", text: params.orgName },
+                { type: "text", text: params.landingUrl },
+              ],
+            },
+          ],
+        },
+      }
+    : {
+        messaging_product: "whatsapp",
+        recipient_type: "individual",
+        to,
+        type: "text",
+        text: {
+          preview_url: true,
+          body: `Hi ${params.customerName || "there"}, thank you for visiting ${params.orgName}! Your 30-second feedback helps local patients & customers find us: ${params.landingUrl}`,
+        },
+      };
+
+  try {
+    const res = await fetch(`https://graph.facebook.com/v21.0/${phoneId}/messages`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json();
+    if (res.ok && data.messages?.[0]?.id) {
+      return { success: true, wamid: data.messages[0].id };
+    }
+    return { success: false, error: JSON.stringify(data) };
+  } catch (err) {
+    return { success: false, error: String(err) };
+  }
+}
+
+/**
+ * Sweeps recently ended appointments at review-enabled locations and queues
+ * post-visit review requests respecting each location's delay & cooldown.
+ */
+export async function sweepCompletedAppointmentsForReviews(
+  admin: SupabaseClient,
+  summary: ReviewDispatchSummary
+): Promise<void> {
+  const { data: enabledLocations } = await admin
+    .from("business_locations")
+    .select("id, organization_id, name, google_place_id, google_review_url, google_maps_url, review_delay_minutes, review_cooldown_days")
+    .eq("review_automation_enabled", true)
+    .eq("active", true);
+
+  if (!enabledLocations?.length) return;
+
+  const validLocations = enabledLocations.filter((loc) => Boolean(resolveGoogleReviewUrl(loc)));
+  if (!validLocations.length) return;
+
+  const locationMap = new Map(validLocations.map((l) => [l.id, l]));
+  const locationIds = validLocations.map((l) => l.id);
+
+  const now = Date.now();
+  const windowStart = new Date(now - 24 * 60 * 60 * 1000).toISOString();
+  const windowEnd = new Date(now).toISOString();
+
+  const { data: recentAppts } = await admin
+    .from("appointments")
+    .select("id, organization_id, location_id, customer_name, customer_phone, customer_email, ends_at, status")
+    .in("location_id", locationIds)
+    .in("status", ["completed", "confirmed", "checked_in"])
+    .gte("ends_at", windowStart)
+    .lte("ends_at", windowEnd)
+    .limit(100);
+
+  if (!recentAppts?.length) return;
+  summary.swept += recentAppts.length;
+
+  const apptIds = recentAppts.map((a) => a.id);
+  const { data: existingRows } = await admin
+    .from("review_requests")
+    .select("appointment_id")
+    .in("appointment_id", apptIds);
+
+  const alreadyQueued = new Set((existingRows || []).map((r) => r.appointment_id));
+
+  for (const appt of recentAppts) {
+    if (alreadyQueued.has(appt.id)) continue;
+    if (!appt.customer_phone && !appt.customer_email) continue;
+
+    const loc = locationMap.get(appt.location_id);
+    if (!loc) continue;
+
+    // Enforce per-customer cooldown
+    const cooldownDays = loc.review_cooldown_days ?? 90;
+    const cooldownCutoff = new Date(now - cooldownDays * 24 * 60 * 60 * 1000).toISOString();
+    if (appt.customer_phone) {
+      const { data: recentSent } = await admin
+        .from("review_requests")
+        .select("id")
+        .eq("organization_id", appt.organization_id)
+        .eq("customer_phone", appt.customer_phone)
+        .in("status", ["sent", "clicked", "feedback_submitted", "queued"])
+        .gte("created_at", cooldownCutoff)
+        .limit(1);
+      if (recentSent?.length) {
+        summary.skipped_cooldown++;
+        continue;
+      }
+    }
+
+    const delayMs = (loc.review_delay_minutes ?? 120) * 60 * 1000;
+    const scheduledFor = new Date(new Date(appt.ends_at).getTime() + delayMs).toISOString();
+    const channel =
+      appt.customer_phone && appt.customer_email
+        ? "whatsapp_and_email"
+        : appt.customer_phone
+          ? "whatsapp"
+          : "email";
+
+    const { error } = await admin.from("review_requests").insert({
+      organization_id: appt.organization_id,
+      location_id: appt.location_id,
+      appointment_id: appt.id,
+      customer_name: appt.customer_name || "",
+      customer_phone: appt.customer_phone || null,
+      customer_email: appt.customer_email || null,
+      channel,
+      status: "queued",
+      short_code: generateReviewShortCode("rv"),
+      scheduled_for: scheduledFor,
+    });
+
+    if (!error) summary.enqueued++;
+  }
+}
+
+/**
+ * Dispatches due review requests via WhatsApp and/or Email.
+ */
+export async function dispatchDueReviewRequests(
+  admin: SupabaseClient,
+  summary: ReviewDispatchSummary
+): Promise<void> {
+  const nowIso = new Date().toISOString();
+  const { data: dueRequests } = await admin
+    .from("review_requests")
+    .select(`
+      id, organization_id, location_id, customer_name, customer_phone, customer_email, channel, short_code,
+      location:business_locations(name),
+      organization:organizations(name, vertical, extra)
+    `)
+    .eq("status", "queued")
+    .lte("scheduled_for", nowIso)
+    .order("scheduled_for", { ascending: true })
+    .limit(25);
+
+  if (!dueRequests?.length) return;
+
+  for (const req of dueRequests) {
+    const org = (Array.isArray(req.organization) ? req.organization[0] : req.organization) as
+      | { name?: string; vertical?: string; extra?: Record<string, unknown> | null }
+      | null;
+    const loc = (Array.isArray(req.location) ? req.location[0] : req.location) as { name?: string } | null;
+
+    const orgName = org?.name || "Our Clinic";
+    const landingUrl = buildReviewLandingUrl(req.short_code);
+
+    let anySuccess = false;
+    const errors: string[] = [];
+
+    if (req.customer_phone && (req.channel === "whatsapp" || req.channel === "whatsapp_and_email")) {
+      const wa = await sendWhatsAppReviewMessage({
+        phone: req.customer_phone,
+        customerName: req.customer_name,
+        orgName,
+        landingUrl,
+      });
+      if (wa.success) anySuccess = true;
+      else if (wa.error) errors.push(`wa:${wa.error}`);
+    }
+
+    if (req.customer_email && (req.channel === "email" || req.channel === "whatsapp_and_email")) {
+      const vertical = (org?.vertical as EmailVertical) || "clinic";
+      const rendered = renderReviewRequestEmail({
+        vertical,
+        orgName,
+        locationName: loc?.name,
+        customerName: req.customer_name,
+        reviewLandingUrl: landingUrl,
+      });
+      const sender = resolveEmailSender({ orgName, orgExtra: org?.extra ?? null });
+      const mail = await sendEmail({
+        to: req.customer_email,
+        subject: rendered.subject,
+        html: rendered.html,
+        text: rendered.text,
+        from: sender.from,
+        replyTo: sender.replyTo,
+        organizationId: req.organization_id,
+        vertical,
+        templateId: "review_request",
+      });
+      if (mail.success) anySuccess = true;
+      else if (mail.error) errors.push(`email:${mail.error}`);
+    }
+
+    if (anySuccess) {
+      await admin
+        .from("review_requests")
+        .update({
+          status: "sent",
+          sent_at: new Date().toISOString(),
+          failure_reason: errors.length ? errors.join(" | ") : null,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", req.id);
+      summary.dispatched++;
+    } else {
+      await admin
+        .from("review_requests")
+        .update({
+          status: "failed",
+          failure_reason: errors.join(" | ") || "No valid delivery channel",
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", req.id);
+      summary.failed++;
+    }
+  }
+}

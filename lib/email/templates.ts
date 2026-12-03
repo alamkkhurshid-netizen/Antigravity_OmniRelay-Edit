@@ -201,3 +201,39 @@ export function renderLowWalletAlertEmail(p: LowWalletAlertEmailParams): { subje
     text: `${p.orgName}: OmniRelay wallet balance is INR ${p.balanceInr.toFixed(2)}. Top up at ${p.billingUrl}`,
   };
 }
+
+export interface ReviewRequestEmailParams {
+  vertical?: EmailVertical;
+  orgName: string;
+  locationName?: string;
+  customerName?: string;
+  reviewLandingUrl: string;
+}
+
+export function renderReviewRequestEmail(p: ReviewRequestEmailParams): { subject: string; html: string; text: string } {
+  const copy = getVerticalEmailCopy(p.vertical);
+  const customer = escapeHtml(p.customerName || "Valued Guest");
+  const place = escapeHtml(p.locationName ? `${p.orgName} — ${p.locationName}` : p.orgName);
+  const subject = `How was your visit to ${p.orgName}?`;
+
+  const bodyHtml = `
+    <p style="margin-top:0;">Dear ${customer},</p>
+    <p>Thank you for visiting <strong>${place}</strong>. Your feedback takes less than 30 seconds and helps other local families &amp; customers find us on Google Maps.</p>
+    <p style="margin:24px 0;">
+      <a href="${escapeHtml(p.reviewLandingUrl)}" style="display:inline-block;background:${escapeHtml(copy.accentColor)};color:#ffffff;text-decoration:none;padding:12px 22px;border-radius:8px;font-weight:600;font-size:15px;">Share Your Experience</a>
+    </p>
+    <p style="font-size:13px;color:#64748b;margin-bottom:0;">If the button doesn&apos;t work, open: <a href="${escapeHtml(p.reviewLandingUrl)}" style="color:#0f172a;">${escapeHtml(p.reviewLandingUrl)}</a></p>
+  `;
+
+  return {
+    subject,
+    html: wrapLayout({
+      orgName: p.orgName,
+      title: "We'd love your feedback",
+      accentColor: copy.accentColor,
+      bodyHtml,
+      footerNote: copy.defaultFooterNote,
+    }),
+    text: `Dear ${p.customerName || "Valued Guest"}, thank you for visiting ${p.locationName ? `${p.orgName} (${p.locationName})` : p.orgName}. Share your feedback in 30 seconds: ${p.reviewLandingUrl}`,
+  };
+}

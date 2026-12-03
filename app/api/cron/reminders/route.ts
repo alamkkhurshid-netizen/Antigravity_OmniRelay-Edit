@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { renderBookingConfirmationEmail, renderBookingReminderEmail, resolveEmailSender, sendEmail } from "@/lib/email";
+import { dispatchDueReviewRequests, sweepCompletedAppointmentsForReviews, type ReviewDispatchSummary } from "@/lib/reviews/dispatcher";
 
 const WHATSAPP_PHONE_ID = process.env.WHATSAPP_PHONE_ID || "1486286344562658";
 const WHATSAPP_SYSTEM_TOKEN = process.env.WHATSAPP_SYSTEM_TOKEN || "EAAN1nz22BFsBS4rWRx6Xv0xR39ken2D5zZC1IaJWvZAVsE9WcwSuLnwk0pLMbznJBeW5gPZCm5IWEidL2PaRZCZAYSL9y5ZBkimsjtHQcuhqPVs1CuLV0fqRoWp8SVE7sIr4OpFoagVQYuANDZBcf5MpZCFA0SfEtB1fcMco8ZBRjyaZBAgqqVHZBw1T44oskUvwKrtB9auW5frEkpl2ZCXQ59ntXVR3uu2qLE631FbiJO0MtLOfisa0O9aFtHZBTuZBRT5Do4PCA7tF3YdNGcF47VHmrnzIZAkN3BK4YmhUZCggxvNT7uhUhuKLLV6ojwzhMzoaP3MIg7uT8YX2XmIZD";
@@ -406,9 +407,30 @@ async function handleReminderDispatch(request: Request) {
     console.error("[Doctor Queue Cron] Unexpected error in doctor queue pipeline:", qErr);
   }
 
+  const reviewSummary: ReviewDispatchSummary = {
+    swept: 0,
+    enqueued: 0,
+    dispatched: 0,
+    skipped_cooldown: 0,
+    failed: 0,
+  };
+
+  // ==========================================
+  // PART 3: POST-VISIT GOOGLE REVIEW REQUESTS
+  // ==========================================
+  try {
+    await sweepCompletedAppointmentsForReviews(admin, reviewSummary);
+    await dispatchDueReviewRequests(admin, reviewSummary);
+  } catch (revErr) {
+    console.error("[Review Cron] Unexpected error in review pipeline:", revErr);
+  }
+
   return NextResponse.json({
     success: true,
     timestamp: new Date().toISOString(),
-    results
+    results: {
+      ...results,
+      reviews: reviewSummary,
+    },
   });
 }

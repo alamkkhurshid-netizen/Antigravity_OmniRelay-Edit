@@ -254,6 +254,7 @@ export function useWorkspaceSettings(
     if (invalidLocation) { setMessage(`Complete ${invalidLocation.name || "this location"}: name, address, city, state, 6-digit postal code and a valid phone number are required.`); return; }
     
     if (resolvedLocations.some((location) => !validHttps(location.google_maps_url ?? ""))) { setMessage("Use a complete https:// Google Maps link for each location."); return; }
+    if (resolvedLocations.some((location) => !validHttps(location.google_review_url ?? ""))) { setMessage("Use a complete https:// Google Review link for each location."); return; }
     if (!services.length || services.some((service) => !service.name.trim())) { setMessage("Add at least one service with a name before saving."); return; }
     
     const invalidIdentity = category === "Healthcare" && resources.find((item) => item.name.trim().length < 2 || /^(primary provider|provider|doctor\s*\d*)$/i.test(item.name.trim()));
@@ -327,11 +328,23 @@ export function useWorkspaceSettings(
       const locationResults = await Promise.all(resolvedLocations.map((location) => location.id
         ? supabase.from("business_locations").update({
           name: location.name, location_type: location.location_type, phone: location.phone || null,
-          address: location.address, google_maps_url: location.google_maps_url?.trim() || null, timezone: location.timezone, updated_at: new Date().toISOString(),
+          address: location.address, google_maps_url: location.google_maps_url?.trim() || null,
+          google_place_id: location.google_place_id?.trim() || null,
+          google_review_url: location.google_review_url?.trim() || null,
+          review_automation_enabled: Boolean(location.review_automation_enabled),
+          review_delay_minutes: location.review_delay_minutes ?? 120,
+          review_cooldown_days: location.review_cooldown_days ?? 90,
+          timezone: location.timezone, updated_at: new Date().toISOString(),
         }).eq("id", location.id).eq("organization_id", organization.id).select()
         : supabase.from("business_locations").insert({
           organization_id: organization.id, name: location.name, location_type: location.location_type,
-          phone: location.phone || null, address: location.address, google_maps_url: location.google_maps_url?.trim() || null, timezone: location.timezone,
+          phone: location.phone || null, address: location.address, google_maps_url: location.google_maps_url?.trim() || null,
+          google_place_id: location.google_place_id?.trim() || null,
+          google_review_url: location.google_review_url?.trim() || null,
+          review_automation_enabled: Boolean(location.review_automation_enabled),
+          review_delay_minutes: location.review_delay_minutes ?? 120,
+          review_cooldown_days: location.review_cooldown_days ?? 90,
+          timezone: location.timezone,
         }).select()));
       const locationFailure = locationResults.find((result) => result.error);
       if (locationFailure?.error) throw locationFailure.error;
