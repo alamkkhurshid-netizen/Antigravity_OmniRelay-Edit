@@ -54,6 +54,21 @@ export function useWorkspaceSettings(
   const [dispatchNotice, setDispatchNotice] = useState("");
   const [dispatchingTest, setDispatchingTest] = useState(false);
 
+  const emailSenderInitial = (extra.email_sender || {}) as {
+    mode?: "platform_reply_to" | "custom_domain";
+    senderName?: string;
+    replyToEmail?: string;
+    customFromEmail?: string;
+    customDomainVerified?: boolean;
+  };
+  const [emailSenderMode, setEmailSenderMode] = useState<"platform_reply_to" | "custom_domain">(
+    emailSenderInitial.mode === "custom_domain" ? "custom_domain" : "platform_reply_to"
+  );
+  const [emailSenderName, setEmailSenderName] = useState(emailSenderInitial.senderName || "");
+  const [emailReplyTo, setEmailReplyTo] = useState(emailSenderInitial.replyToEmail || "");
+  const [emailCustomFrom, setEmailCustomFrom] = useState(emailSenderInitial.customFromEmail || "");
+  const [emailCustomVerified, setEmailCustomVerified] = useState(Boolean(emailSenderInitial.customDomainVerified));
+
   async function testDispatch() {
     setDispatchingTest(true);
     setDispatchNotice("");
@@ -278,6 +293,14 @@ export function useWorkspaceSettings(
               send_to_clinic: sendToClinic,
               send_to_doctors: sendToDoctors,
             },
+            email_sender: {
+              ...emailSenderInitial,
+              mode: emailSenderMode,
+              senderName: emailSenderName.trim() || null,
+              replyToEmail: emailReplyTo.trim() || null,
+              customFromEmail: emailCustomFrom.trim() || null,
+              customDomainVerified: emailCustomVerified,
+            },
           },
           updated_at: new Date().toISOString(),
         }).eq("id", organization.id),
@@ -368,6 +391,9 @@ export function useWorkspaceSettings(
     dispatchEnabled, setDispatchEnabled, dispatchTime, setDispatchTime,
     dispatchClinicEmail, setDispatchClinicEmail, sendToClinic, setSendToClinic,
     sendToDoctors, setSendToDoctors, dispatchNotice, dispatchingTest, testDispatch,
+    emailSenderMode, setEmailSenderMode, emailSenderName, setEmailSenderName,
+    emailReplyTo, setEmailReplyTo, emailCustomFrom, setEmailCustomFrom,
+    emailCustomVerified, setEmailCustomVerified,
     changeLocation, changeAddress, changeService, chooseProvider, setProvider, renameProvider, addDoctor, deleteDoctor, uploadProviderPhoto, uploadClinicBrochure, save,
     deleteLocation, deleteDepartment,
     organizationId: organization.id

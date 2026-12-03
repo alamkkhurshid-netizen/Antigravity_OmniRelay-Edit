@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { supabasePublishableKey, supabaseUrl } from "@/lib/supabase/config";
-import { renderPaymentReceiptEmail, sendEmail } from "@/lib/email";
+import { renderPaymentReceiptEmail, resolveEmailSender, sendEmail } from "@/lib/email";
 
 async function signature(message:string,secret:string) {
   const key=await crypto.subtle.importKey("raw",new TextEncoder().encode(secret),{name:"HMAC",hash:"SHA-256"},false,["sign"]);
@@ -43,8 +43,13 @@ export async function POST(request:Request) {
     const receiptEmail = String(confirmation.customer_email ?? input.customer_email ?? "").trim();
     const amountPaise = Number(confirmation.amount_paise ?? input.amount_paise ?? 0);
     if (receiptEmail.includes("@") && amountPaise > 0) {
+      const orgName = String(confirmation.organization_name ?? "OmniRelay Clinic");
+      const sender = resolveEmailSender({
+        orgName,
+        orgExtra: (confirmation.organization_extra as Record<string, unknown> | null) || null,
+      });
       const rendered = renderPaymentReceiptEmail({
-        orgName: String(confirmation.organization_name ?? "OmniRelay Clinic"),
+        orgName,
         customerName: String(confirmation.customer_name ?? "Customer"),
         amountInr: amountPaise / 100,
         paymentId,
@@ -53,6 +58,8 @@ export async function POST(request:Request) {
         paidAtLabel: new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }),
       });
       void sendEmail({
+        from: sender.from,
+        replyTo: sender.replyTo,
         to: receiptEmail,
         subject: rendered.subject,
         html: rendered.html,

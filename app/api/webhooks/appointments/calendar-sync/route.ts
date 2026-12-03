@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { google } from "googleapis";
 import ical from "ical-generator";
-import { renderBookingConfirmationEmail, sendEmail } from "@/lib/email";
+import { renderBookingConfirmationEmail, resolveEmailSender, sendEmail } from "@/lib/email";
 
 export async function POST(request: Request) {
   try {
@@ -28,7 +28,7 @@ export async function POST(request: Request) {
         resource:booking_resources(name),
         service:organization_services(name),
         location:business_locations(name),
-        organization:organizations(name)
+        organization:organizations(name, extra)
       `)
       .eq("id", record.id)
       .single();
@@ -68,7 +68,14 @@ export async function POST(request: Request) {
         hasIcsAttachment: true,
       });
 
+      const sender = resolveEmailSender({
+        orgName: details?.organization?.name || clinicName,
+        orgExtra: details?.organization?.extra || null,
+      });
+
       const emailRes = await sendEmail({
+        from: sender.from,
+        replyTo: sender.replyTo,
         to: record.customer_email,
         subject: rendered.subject,
         html: rendered.html,

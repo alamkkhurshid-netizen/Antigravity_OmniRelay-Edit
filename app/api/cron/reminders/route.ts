@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { renderBookingConfirmationEmail, renderBookingReminderEmail, sendEmail } from "@/lib/email";
+import { renderBookingConfirmationEmail, renderBookingReminderEmail, resolveEmailSender, sendEmail } from "@/lib/email";
 
 const WHATSAPP_PHONE_ID = process.env.WHATSAPP_PHONE_ID || "1486286344562658";
 const WHATSAPP_SYSTEM_TOKEN = process.env.WHATSAPP_SYSTEM_TOKEN || "EAAN1nz22BFsBS4rWRx6Xv0xR39ken2D5zZC1IaJWvZAVsE9WcwSuLnwk0pLMbznJBeW5gPZCm5IWEidL2PaRZCZAYSL9y5ZBkimsjtHQcuhqPVs1CuLV0fqRoWp8SVE7sIr4OpFoagVQYuANDZBcf5MpZCFA0SfEtB1fcMco8ZBRjyaZBAgqqVHZBw1T44oskUvwKrtB9auW5frEkpl2ZCXQ59ntXVR3uu2qLE631FbiJO0MtLOfisa0O9aFtHZBTuZBRT5Do4PCA7tF3YdNGcF47VHmrnzIZAkN3BK4YmhUZCggxvNT7uhUhuKLLV6ojwzhMzoaP3MIg7uT8YX2XmIZD";
@@ -15,7 +15,7 @@ interface AppointmentRow {
   status: string;
   resource?: { name: string } | null;
   location?: { name: string; address?: unknown } | null;
-  organization?: { name: string } | null;
+  organization?: { name: string; extra?: Record<string, unknown> | null } | null;
   service?: { name: string } | null;
 }
 
@@ -132,7 +132,7 @@ async function handleReminderDispatch(request: Request) {
               id, organization_id, customer_name, customer_phone, customer_email, starts_at, status,
               resource:booking_resources(name),
               location:business_locations(name, address),
-              organization:organizations(name),
+              organization:organizations(name, extra),
               service:organization_services(name)
             `)
             .eq("id", item.appointment_id)
@@ -248,7 +248,13 @@ async function handleReminderDispatch(request: Request) {
                     windowLabel: item.event_type === "reminder_2h" ? "In 2 Hours" : "Tomorrow (24h)",
                     manageUrl: `${appUrl}/manage`,
                   });
+            const sender = resolveEmailSender({
+              orgName: clinicName,
+              orgExtra: appt.organization?.extra || null,
+            });
             void sendEmail({
+              from: sender.from,
+              replyTo: sender.replyTo,
               to: appt.customer_email,
               subject: rendered.subject,
               html: rendered.html,

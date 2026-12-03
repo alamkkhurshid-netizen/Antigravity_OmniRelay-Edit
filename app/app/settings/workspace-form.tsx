@@ -11,6 +11,7 @@ import { LocationsEditor } from "@/components/settings/locations-editor";
 import { ServicesEditor } from "@/components/settings/services-editor";
 import { IntegrationsPanel } from "@/components/settings/integrations-panel";
 import { RosterDispatchEditor } from "@/components/settings/roster-dispatch-editor";
+import { EmailSenderEditor } from "@/components/settings/email-sender-editor";
 import { Department, Location, ProviderProfile, Resource, Service } from "./types";
 
 export function WorkspaceForm({ organization, profile, locations: initialLocations, services: initialServices, resources: initialResources, providerProfiles, assignments, assignmentServices, chamberRules, paymentGateway, departments: initialDepartments, providerDepartments, calendarConnections }: {
@@ -100,6 +101,21 @@ export function WorkspaceForm({ organization, profile, locations: initialLocatio
         setDispatchClinicEmail={state.setDispatchClinicEmail} email={state.email} sendToClinic={state.sendToClinic}
         setSendToClinic={state.setSendToClinic} sendToDoctors={state.sendToDoctors} setSendToDoctors={state.setSendToDoctors}
         dispatchingTest={state.dispatchingTest} testDispatch={state.testDispatch} dispatchNotice={state.dispatchNotice}
+      />
+
+      <EmailSenderEditor
+        orgName={state.name}
+        primaryEmail={state.email}
+        emailSenderMode={state.emailSenderMode}
+        setEmailSenderMode={state.setEmailSenderMode}
+        emailSenderName={state.emailSenderName}
+        setEmailSenderName={state.setEmailSenderName}
+        emailReplyTo={state.emailReplyTo}
+        setEmailReplyTo={state.setEmailReplyTo}
+        emailCustomFrom={state.emailCustomFrom}
+        setEmailCustomFrom={state.setEmailCustomFrom}
+        emailCustomVerified={state.emailCustomVerified}
+        setEmailCustomVerified={state.setEmailCustomVerified}
       />
 
       <div className="save-bar">

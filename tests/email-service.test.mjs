@@ -9,6 +9,8 @@ import {
   renderBookingStatusEmail,
   renderPaymentReceiptEmail,
   renderLowWalletAlertEmail,
+  resolveEmailSender,
+  isFreeWebmailDomain,
   sendEmail,
 } from "../lib/email/index.ts";
 
@@ -142,4 +144,70 @@ test("sendEmail retries once on 5xx and succeeds with tags and utf8 attachments"
 test("escapeHtml handles nullish and numeric inputs safely", () => {
   assert.equal(escapeHtml(null), "");
   assert.equal(escapeHtml(42), "42");
+});
+
+test("resolveEmailSender supports Option 1 (Gmail Reply-To) and Option 2 (Verified Custom Domain) with safe fallback", () => {
+  assert.equal(isFreeWebmailDomain("clinic@gmail.com"), true);
+  assert.equal(isFreeWebmailDomain("care@apolloclinic.in"), false);
+
+  // Option 1: Clinic with Gmail Reply-To
+  const opt1 = resolveEmailSender({
+    orgName: "Neoclinic",
+    orgExtra: {
+      email_sender: {
+        mode: "platform_reply_to",
+        replyToEmail: "neoclinic@gmail.com",
+      },
+    },
+    platformFromEmail: "OmniRelay <notifications@omnirelay.in>",
+  });
+  assert.equal(opt1.mode, "platform_reply_to");
+  assert.equal(opt1.from, "Neoclinic via OmniRelay <notifications@omnirelay.in>");
+  assert.equal(opt1.replyTo, "neoclinic@gmail.com");
+
+  // Option 2 (unverified): fails open to Option 1
+  const unverified = resolveEmailSender({
+    orgName: "Apollo Care",
+    orgExtra: {
+      email_sender: {
+        mode: "custom_domain",
+        customFromEmail: "care@apolloclinic.in",
+        customDomainVerified: false,
+      },
+    },
+    platformFromEmail: "notifications@omnirelay.in",
+  });
+  assert.equal(unverified.mode, "platform_reply_to");
+  assert.equal(unverified.from, "Apollo Care via OmniRelay <notifications@omnirelay.in>");
+
+  // Option 2 (verified custom domain): uses clinic's own domain
+  const verified = resolveEmailSender({
+    orgName: "Apollo Care",
+    orgExtra: {
+      email_sender: {
+        mode: "custom_domain",
+        senderName: "Apollo Care Desk",
+        customFromEmail: "care@apolloclinic.in",
+        customDomainVerified: true,
+      },
+    },
+    platformFromEmail: "notifications@omnirelay.in",
+  });
+  assert.equal(verified.mode, "custom_domain");
+  assert.equal(verified.from, "Apollo Care Desk <care@apolloclinic.in>");
+  assert.equal(verified.replyTo, "care@apolloclinic.in");
+
+  // Guardrail: free webmail domain cannot be used even if customDomainVerified were true
+  const blockedGmail = resolveEmailSender({
+    orgName: "Neoclinic",
+    orgExtra: {
+      email_sender: {
+        mode: "custom_domain",
+        customFromEmail: "neoclinic@gmail.com",
+        customDomainVerified: true,
+      },
+    },
+    platformFromEmail: "notifications@omnirelay.in",
+  });
+  assert.equal(blockedGmail.mode, "platform_reply_to");
 });
