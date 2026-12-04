@@ -29,7 +29,7 @@ export function GroundingLab({
               Test before the agent talks to a patient.
             </h3>
             <p className="text-sm leading-relaxed text-slate-500">
-              Ask a real patient question. OmniRelay shows the exact approved sources and live clinic facts it can use—or hands the question to staff when evidence is missing.
+              Ask a real patient question. Synthycon shows the exact approved sources and live clinic facts it can use—or hands the question to staff when evidence is missing.
             </p>
           </div>
 

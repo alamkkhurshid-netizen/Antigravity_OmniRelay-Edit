@@ -5,7 +5,7 @@ import { CheckCircle2, UserCheck, BrainCircuit } from "lucide-react";
 import { Mark } from "./shared";
 
 const deliverables = [
-  ["DOCUMENT RAG", "Instant Document-Trained RAG", "Upload your menus, service catalogs, price lists, or operating schedules. OmniRelay ingests them instantly, training an AI agent that answers customer questions with absolute factual precision."],
+  ["DOCUMENT RAG", "Instant Document-Trained RAG", "Upload your menus, service catalogs, price lists, or operating schedules. Synthycon ingests them instantly, training an AI agent that answers customer questions with absolute factual precision."],
   ["META SIGNUP", "Meta Embedded Signup", "Connect your official WhatsApp Business Account (WABA) in one click. Zero complex API routing, full compliance, and customer-owned billing."],
   ["UNIFIED INBOX", "Unified Team Inbox & Handoff", "When a customer needs a human touch, the conversation flows seamlessly into a shared team inbox equipped with full context history and smart tagging."],
   ["ASYNC ONBOARDING", "Asynchronous Onboarding", "Drag and drop your data files; our backend parses and vectorizes everything automatically. No engineering required."]
@@ -59,7 +59,7 @@ export function DeliverablesSection() {
           
           <div className="max-w-[280px] mx-auto p-4 rounded-xl border border-slate-200 bg-slate-900 text-white shadow-md flex flex-col items-center text-center">
             <Mark />
-            <span className="text-[10px] font-semibold text-slate-400 tracking-wider mt-3 mb-0.5">OmniRelay Engine</span>
+            <span className="text-[10px] font-semibold text-slate-400 tracking-wider mt-3 mb-0.5">Synthycon Engine</span>
             <span className="text-sm font-medium">Understands. Routes. Acts.</span>
           </div>
           

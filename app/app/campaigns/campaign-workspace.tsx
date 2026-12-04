@@ -490,7 +490,7 @@ export function CampaignWorkspace({
               <span>🛡️</span> Quality Rating & Safety
             </b>
             <p className="text-[11px] text-slate-600 leading-relaxed">
-              Meta monitors user blocks. OmniRelay auto-applies a <strong>72-hour frequency cap</strong> and mandatory <strong>STOP opt-out</strong> to keep your number rating <em>High (Green)</em>.
+              Meta monitors user blocks. Synthycon auto-applies a <strong>72-hour frequency cap</strong> and mandatory <strong>STOP opt-out</strong> to keep your number rating <em>High (Green)</em>.
             </p>
           </div>
 
@@ -686,7 +686,7 @@ export function CampaignWorkspace({
             {f.campaignType === "emergency" && (
               <>
                 <p className="wide rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-900">
-                  Doctor-specific emergency only. OmniRelay will only notify scheduled patients for that specific doctor and chamber.
+                  Doctor-specific emergency only. Synthycon will only notify scheduled patients for that specific doctor and chamber.
                 </p>
                 <label>
                   Doctor

@@ -62,7 +62,7 @@ export default async function MarketingAutopilotPage() {
           </div>
           <div className="mt-4 text-sm text-slate-600">
             {hasCapi 
-              ? "OmniRelay is actively syncing your completed Kanban orders back to Facebook to train the algorithm."
+              ? "Synthycon is actively syncing your completed Kanban orders back to Facebook to train the algorithm."
               : "Please connect your Meta account to enable server-side tracking."}
           </div>
           <CapiSetupModal metaAppId={process.env.NEXT_PUBLIC_META_APP_ID} />

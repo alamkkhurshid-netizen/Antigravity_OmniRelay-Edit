@@ -37,7 +37,7 @@ function escapeHtml(value: string) {
 
 async function loadImage(source: string) {
   const image = new Image();
-  await new Promise<void>((resolve, reject) => { image.onload = () => resolve(); image.onerror = () => reject(new Error("Unable to load OmniRelay brand mark.")); image.src = source; });
+  await new Promise<void>((resolve, reject) => { image.onload = () => resolve(); image.onerror = () => reject(new Error("Unable to load Synthycon brand mark.")); image.src = source; });
   return image;
 }
 
@@ -68,7 +68,7 @@ async function createFramedQr(url: string, businessName: string, category: strin
   context.fillStyle = "rgba(255,255,255,.82)";
   context.fillText(mode === "whatsapp" ? "Scan to start booking in WhatsApp" : "Scan to book online", 114, 310);
   context.font = "600 28px Arial, sans-serif";
-  context.fillText("Powered securely by OmniRelay", 114, 430);
+  context.fillText("Powered securely by Synthycon", 114, 430);
 
   context.fillStyle = "#ffffff";
   context.shadowColor = "rgba(7, 20, 38, .16)";
@@ -137,7 +137,7 @@ export function BookingShare({ slug, whatsappNumber, businessName, businessCateg
       const poster = await createFramedQr(bookingUrl, businessName, businessCategory, "web");
       const safeBusinessName = escapeHtml(businessName);
       printWindow.document.open();
-      printWindow.document.write(`<!doctype html><html><head><title>${safeBusinessName} appointment QR</title><style>@page{size:A4 portrait;margin:0}*{box-sizing:border-box}body{margin:0;background:#edf5f6;font-family:Arial,sans-serif;color:#071426}.poster{width:210mm;min-height:297mm;padding:12mm 10mm 9mm;display:flex;flex-direction:column;align-items:center;text-align:center;background:linear-gradient(180deg,#eef8f8 0,#fff 38%)}h1{margin:0 0 4mm;font-size:8mm;letter-spacing:-.4mm}p{max-width:165mm;margin:0 0 7mm;font-size:3.8mm;line-height:1.45;color:#435b6d}.poster img{display:block;width:178mm;height:auto}.note{margin-top:4mm;font-size:3.2mm;color:#607487}@media screen{body{padding:20px}.poster{margin:auto;box-shadow:0 8px 40px #07142622}}</style></head><body><main class="poster"><h1>Book an appointment</h1><p>Scan this QR code anytime to view live availability and request an appointment with ${safeBusinessName}.</p><img src="${poster}" alt="Booking QR code for ${safeBusinessName}"><div class="note">Live availability only · Secure booking powered by OmniRelay</div></main><script>window.onload=()=>setTimeout(()=>window.print(),250)<\/script></body></html>`);
+      printWindow.document.write(`<!doctype html><html><head><title>${safeBusinessName} appointment QR</title><style>@page{size:A4 portrait;margin:0}*{box-sizing:border-box}body{margin:0;background:#edf5f6;font-family:Arial,sans-serif;color:#071426}.poster{width:210mm;min-height:297mm;padding:12mm 10mm 9mm;display:flex;flex-direction:column;align-items:center;text-align:center;background:linear-gradient(180deg,#eef8f8 0,#fff 38%)}h1{margin:0 0 4mm;font-size:8mm;letter-spacing:-.4mm}p{max-width:165mm;margin:0 0 7mm;font-size:3.8mm;line-height:1.45;color:#435b6d}.poster img{display:block;width:178mm;height:auto}.note{margin-top:4mm;font-size:3.2mm;color:#607487}@media screen{body{padding:20px}.poster{margin:auto;box-shadow:0 8px 40px #07142622}}</style></head><body><main class="poster"><h1>Book an appointment</h1><p>Scan this QR code anytime to view live availability and request an appointment with ${safeBusinessName}.</p><img src="${poster}" alt="Booking QR code for ${safeBusinessName}"><div class="note">Live availability only · Secure booking powered by Synthycon</div></main><script>window.onload=()=>setTimeout(()=>window.print(),250)<\/script></body></html>`);
       printWindow.document.close();
     } catch (printError) {
       printWindow.close();

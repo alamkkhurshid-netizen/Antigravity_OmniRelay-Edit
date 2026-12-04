@@ -302,7 +302,7 @@ export function WhatsAppConnect({
         clearDialogWatch();
         void completeMetaLogin(response).catch(() => {
           setState("error");
-          setMessage("Meta authorization completed, but OmniRelay could not finish the secure connection. No WhatsApp account was changed.");
+          setMessage("Meta authorization completed, but Synthycon could not finish the secure connection. No WhatsApp account was changed.");
         });
       }, {
         config_id: configurationId,
@@ -444,7 +444,7 @@ export function WhatsAppConnect({
         <div>
           <span className="text-[10px] font-bold uppercase tracking-wider text-teal-800">CONNECTED NUMBER</span>
           <b className="mt-0.5 block text-sm font-bold text-slate-900">{displayAddress || "WhatsApp Business"}</b>
-          <small className="mt-0.5 block text-xs font-medium text-slate-700">{coexistence ? "Coexistence active: WhatsApp Business app and OmniRelay inbox can work with this number." : "Cloud API active: webhooks and tenant routing are ready."}</small>
+          <small className="mt-0.5 block text-xs font-medium text-slate-700">{coexistence ? "Coexistence active: WhatsApp Business app and Synthycon inbox can work with this number." : "Cloud API active: webhooks and tenant routing are ready."}</small>
           <p className="mt-1 text-xs font-medium text-slate-600">This connection is tenant-scoped. Only the workspace owner can change it. Disconnecting an existing Business app number requires a guided support action so the clinic does not lose service.</p>
         </div>
         <span className="inline-flex shrink-0 items-center rounded-md bg-teal-600 px-2.5 py-1 text-xs font-bold text-white shadow-2xs">{coexistence ? "COEXISTENCE" : "LIVE"}</span>

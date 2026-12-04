@@ -336,8 +336,8 @@ export function TemplateReadiness({
         body: JSON.stringify({ action: "activate_group", group_key: key }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Failed to activate template in OmniRelay");
-      setNotice({ type: "success", text: `Template "${key}" activated in OmniRelay.` });
+      if (!res.ok) throw new Error(data.error || "Failed to activate template in Synthycon");
+      setNotice({ type: "success", text: `Template "${key}" activated in Synthycon.` });
       router.refresh();
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Error activating template";
@@ -360,7 +360,7 @@ export function TemplateReadiness({
       if (!res.ok) throw new Error(data.error || "Failed to activate templates");
       setNotice({
         type: "success",
-        text: "All 5 standard templates activated in OmniRelay & WhatsApp Booking Concierge verified active!",
+        text: "All 5 standard templates activated in Synthycon & WhatsApp Booking Concierge verified active!",
       });
       router.refresh();
     } catch (err: unknown) {
@@ -388,7 +388,7 @@ export function TemplateReadiness({
               <span>1. Inbound Patient Booking (Live Immediately)</span>
             </div>
             <p className="mt-1.5 text-xs text-slate-700 leading-relaxed font-medium">
-              When any patient sends <b className="text-slate-900 font-bold">&quot;Hi&quot;</b> or messages your clinic WhatsApp number, Meta opens a free <strong className="text-teal-800">24-hour service window</strong>. OmniRelay&apos;s interactive booking bot responds immediately with doctors, chambers, and slots. <strong className="text-teal-900 underline">NO Meta templates are needed for incoming patient chats!</strong>
+              When any patient sends <b className="text-slate-900 font-bold">&quot;Hi&quot;</b> or messages your clinic WhatsApp number, Meta opens a free <strong className="text-teal-800">24-hour service window</strong>. Synthycon&apos;s interactive booking bot responds immediately with doctors, chambers, and slots. <strong className="text-teal-900 underline">NO Meta templates are needed for incoming patient chats!</strong>
             </p>
             <div className="mt-2.5 flex items-center gap-2 text-[11px] font-semibold text-teal-800">
               <span className={`size-2 rounded-full ${bookingEnabled ? "bg-teal-500 animate-pulse" : "bg-amber-400"}`} />
@@ -402,11 +402,11 @@ export function TemplateReadiness({
               <span>2. Outbound Scheduled Alerts (Requires 5 Templates)</span>
             </div>
             <p className="mt-1.5 text-xs text-slate-700 leading-relaxed font-medium">
-              When OmniRelay sends scheduled alerts <strong className="text-slate-900">outside the 24h window</strong> (e.g. 24h & 2h before the visit, doctor shift queue), Meta requires pre-approved templates. Once created in WhatsApp Manager, confirm each card below to enable automated dispatch.
+              When Synthycon sends scheduled alerts <strong className="text-slate-900">outside the 24h window</strong> (e.g. 24h & 2h before the visit, doctor shift queue), Meta requires pre-approved templates. Once created in WhatsApp Manager, confirm each card below to enable automated dispatch.
             </p>
             <div className="mt-2.5 flex items-center gap-2 text-[11px] font-semibold text-sky-800">
               <span className="size-2 rounded-full bg-sky-500" />
-              <span>5 Standard OmniRelay Templates Configured</span>
+              <span>5 Standard Synthycon Templates Configured</span>
             </div>
           </div>
         </div>
@@ -418,7 +418,7 @@ export function TemplateReadiness({
           <span className="text-[10px] font-bold uppercase tracking-widest text-teal-800">PRODUCTION TEMPLATE HEALTH</span>
           <h3 className="mt-0.5 text-base font-bold text-slate-900 leading-snug">Meta Utility Templates & Dispatch Status</h3>
           <p className="mt-1 max-w-2xl text-xs font-medium text-slate-600 leading-relaxed">
-            Click <strong className="text-slate-800">&quot;Open WhatsApp Manager ↗&quot;</strong> to review or create templates on Meta, or use <strong className="text-slate-800">&quot;1-Click Activate&quot;</strong> once created in Meta to enable OmniRelay delivery.
+            Click <strong className="text-slate-800">&quot;Open WhatsApp Manager ↗&quot;</strong> to review or create templates on Meta, or use <strong className="text-slate-800">&quot;1-Click Activate&quot;</strong> once created in Meta to enable Synthycon delivery.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -429,7 +429,7 @@ export function TemplateReadiness({
               className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg bg-teal-700 px-3.5 text-xs font-bold text-white hover:bg-teal-800 shadow-2xs transition disabled:opacity-50"
             >
               <Sparkles size={13} />
-              {busy === "all" ? "Activating all…" : "⚡ 1-Click Activate All in OmniRelay"}
+              {busy === "all" ? "Activating all…" : "⚡ 1-Click Activate All in Synthycon"}
             </button>
           )}
           <a
@@ -596,7 +596,7 @@ export function TemplateReadiness({
                       disabled={!confirmed[group.key] || busy === group.key}
                       className="mt-2 w-full inline-flex h-7.5 items-center justify-center rounded-md bg-slate-900 px-2.5 text-[11px] font-bold text-white shadow-2xs transition hover:bg-slate-800 disabled:opacity-40"
                     >
-                      {busy === group.key ? "Activating…" : "Activate in OmniRelay"}
+                      {busy === group.key ? "Activating…" : "Activate in Synthycon"}
                     </button>
                   </div>
                 )}
@@ -610,7 +610,7 @@ export function TemplateReadiness({
       <footer className="flex items-start gap-2 border-t border-slate-100 bg-amber-50/40 px-4 py-2.5 text-xs text-amber-950">
         <b className="font-bold shrink-0 text-amber-800">Safety note:</b>
         <span className="text-[11px] font-medium text-amber-900 leading-relaxed">
-          &quot;Active in OmniRelay&quot; allows automated queues to attempt delivery. A green verification badge appears as soon as Meta confirms real patient delivery from your connected WhatsApp number.
+          &quot;Active in Synthycon&quot; allows automated queues to attempt delivery. A green verification badge appears as soon as Meta confirms real patient delivery from your connected WhatsApp number.
         </span>
       </footer>
     </section>

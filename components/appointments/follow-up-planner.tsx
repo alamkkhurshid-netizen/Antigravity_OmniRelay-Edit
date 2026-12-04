@@ -37,7 +37,7 @@ export function FollowUpPlanner({
           <h3>Schedule a revisit reminder</h3>
           <p>
             Choose a past or current patient visit, set the revisit date, and
-            OmniRelay queues the reminder using the patient’s consented channel.
+            Synthycon queues the reminder using the patient’s consented channel.
           </p>
         </div>
         {appointments.filter(

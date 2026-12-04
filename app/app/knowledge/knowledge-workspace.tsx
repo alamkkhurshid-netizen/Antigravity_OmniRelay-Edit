@@ -57,7 +57,7 @@ const CLINIC_STARTER_PACK = [
   {
     title: "Emergency Care & Non-Clinical Disclaimer",
     source_type: "faq" as const,
-    content: "OmniRelay WhatsApp Concierge provides administrative and booking support only. It does not provide medical diagnoses or prescription changes. For acute symptoms such as chest pain or breathing difficulty, please visit the emergency room immediately.",
+    content: "Synthycon Flow Concierge provides administrative and booking support only. It does not provide medical diagnoses or prescription changes. For acute symptoms such as chest pain or breathing difficulty, please visit the emergency room immediately.",
   },
 ];
 
@@ -499,7 +499,7 @@ export function KnowledgeWorkspace({
         <div className="space-y-6">
           <SectionCard
             title="AI Knowledge Retrieval Playground"
-            description="Test how the OmniRelay AI Concierge evaluates patient questions against your indexed documents. Inspect the generated answer, confidence score, and matching source citations."
+            description="Test how the Synthycon AI Concierge evaluates patient questions against your indexed documents. Inspect the generated answer, confidence score, and matching source citations."
           >
             <form onSubmit={handleTestSearch} className="flex gap-3">
               <Input

@@ -9,7 +9,7 @@ const steps = [
   { target: "[data-tour='action-centre']", title: "Action Centre", body: "This is where urgent work appears. Resolve these items first so bookings and reminders stay on track.", route: "/app" },
   { target: "[data-tour='conversations']", title: "Conversations", body: "Manage WhatsApp conversations here. Your team can reply, hand off and keep customer communication organised.", route: "/app/conversations" },
   { target: "[data-tour='appointments']", title: "Appointments", body: "Review, approve, reschedule and manage bookings from one place.", route: "/app/appointments" },
-  { target: "[data-tour='guide']", title: "Help is always available", body: "Open OmniRelay Guide whenever you need to understand a feature or decide what to do next.", route: "/app" },
+  { target: "[data-tour='guide']", title: "Help is always available", body: "Open Synthycon Guide whenever you need to understand a feature or decide what to do next.", route: "/app" },
 ];
 
 export function ProductTour() {

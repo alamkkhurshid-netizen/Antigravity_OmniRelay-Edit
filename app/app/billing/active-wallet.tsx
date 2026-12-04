@@ -96,7 +96,7 @@ export function ActiveWallet({ wallet, tier, organizationId }: ActiveWalletProps
         amount: data.total_payable_paise,
         currency: data.currency || "INR",
         order_id: data.order_id,
-        name: "OmniRelay Message Wallet",
+        name: "Synthycon Message Wallet",
         description: `Prepaid Wallet Top-up (₹${amount})`,
         theme: { color: "#168de2" },
         handler: () => {

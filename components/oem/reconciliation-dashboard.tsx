@@ -53,7 +53,7 @@ export function ReconciliationDashboard() {
             </span>
           </div>
           <p className="mt-1 text-xs text-slate-400">
-            Automated verification comparing Meta monthly invoice usage statements against OmniRelay immutable ledger.
+            Automated verification comparing Meta monthly invoice usage statements against Synthycon immutable ledger.
           </p>
         </div>
 

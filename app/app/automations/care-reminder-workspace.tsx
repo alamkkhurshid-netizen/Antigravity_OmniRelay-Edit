@@ -65,7 +65,7 @@ export function CareReminderWorkspace({
 
       <section className="care-safety-note">
         <span>CONTROLLED AUTOMATION</span>
-        <div><b>Schedules are operational—not medical advice.</b><p>The doctor defines every medicine, instruction and time. OmniRelay records consent, queues due reminders and tracks delivery.</p></div>
+        <div><b>Schedules are operational—not medical advice.</b><p>The doctor defines every medicine, instruction and time. Synthycon records consent, queues due reminders and tracks delivery.</p></div>
       </section>
 
       <CareDispatchPanel 

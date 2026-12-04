@@ -179,7 +179,7 @@ export function CapiSetupModal({ metaAppId }: { metaAppId?: string }) {
               {activeTab === "choose" && (
                 <div className="flex flex-col gap-4">
                   <p className="text-sm text-slate-500 mb-2">
-                    Choose how you want to connect your Meta Business Manager to OmniRelay for server-side tracking.
+                    Choose how you want to connect your Meta Business Manager to Synthycon for server-side tracking.
                   </p>
                   
                   {/* Option B: Automatic */}
@@ -196,7 +196,7 @@ export function CapiSetupModal({ metaAppId }: { metaAppId?: string }) {
                         <span className="rounded-full bg-blue-100 px-2 py-0.5 text-xs font-bold text-blue-700">Easiest</span>
                       </div>
                       <p className="mt-1 text-sm text-slate-600 leading-relaxed">
-                        Log in with Facebook and grant OmniRelay permission to automatically configure your Pixel and Server tokens. No technical knowledge required.
+                        Log in with Facebook and grant Synthycon permission to automatically configure your Pixel and Server tokens. No technical knowledge required.
                       </p>
                     </div>
                     <ChevronRight className="size-5 self-center text-slate-400 group-hover:text-blue-600" />
@@ -229,7 +229,7 @@ export function CapiSetupModal({ metaAppId }: { metaAppId?: string }) {
                   </div>
                   <h3 className="text-xl font-bold text-slate-900">Connect Meta Business Manager</h3>
                   <p className="mt-2 max-w-sm text-sm text-slate-500">
-                    You will be securely redirected to Facebook to authorize OmniRelay to manage your Conversions API.
+                    You will be securely redirected to Facebook to authorize Synthycon to manage your Conversions API.
                   </p>
                   
                   <div className="mt-8 w-full max-w-sm space-y-3 text-left bg-slate-50 rounded-xl p-4 text-sm border border-slate-100">
@@ -237,7 +237,7 @@ export function CapiSetupModal({ metaAppId }: { metaAppId?: string }) {
                       <ShieldCheck className="size-4 text-emerald-500" /> Secure OAuth 2.0 Connection
                     </div>
                     <div className="flex items-center gap-2 text-slate-700">
-                      <ShieldCheck className="size-4 text-emerald-500" /> OmniRelay never sees your password
+                      <ShieldCheck className="size-4 text-emerald-500" /> Synthycon never sees your password
                     </div>
                   </div>
 

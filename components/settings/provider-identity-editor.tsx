@@ -171,7 +171,7 @@ export function ProviderIdentityEditor({
               <section className="public-brochure-control">
                 <div>
                   <b>{category === "Healthcare" ? "Doctor directory & brochure" : "Provider directory & brochure"}</b>
-                  <span>Patients receive this custom brochure when set. Otherwise OmniRelay creates a current directory PDF from the {category === "Healthcare" ? "doctors" : "providers"} and locations below.</span>
+                  <span>Patients receive this custom brochure when set. Otherwise Synthycon creates a current directory PDF from the {category === "Healthcare" ? "doctors" : "providers"} and locations below.</span>
                 </div>
                 <div className="form-grid">
                   <label className="wide">

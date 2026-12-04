@@ -30,7 +30,7 @@ export function BusinessProfileEditor({
       <header>
         <div>
           <span className="app-eyebrow">{category === "Healthcare" ? "CLINIC & COMPANY PROFILE" : "BUSINESS & COMPANY PROFILE"}</span>
-          <h2>{category === "Healthcare" ? "Clinic brand and public identity" : "Tell OmniRelay how your business operates"}</h2>
+          <h2>{category === "Healthcare" ? "Clinic brand and public identity" : "Tell Synthycon how your business operates"}</h2>
           <p style={{ fontSize: "13px", color: "#64748b", marginTop: "4px" }}>
             This is your patient-facing organization identity ({category === "Healthcare" ? "Clinic/Hospital Name, Helpline, and Website" : "Company Name, Helpline, and Website"}) displayed at the top of booking pages, WhatsApp greetings, and receipts.
           </p>

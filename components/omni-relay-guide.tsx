@@ -7,10 +7,10 @@ import { guideContextForPath, guideSupport } from "@/lib/omni-relay-guide";
 
 type Message = { role: "user" | "model"; text: string };
 
-export function OmniRelayGuide() {
+export function SynthyconGuide() {
   const pathname = usePathname();
   const context = guideContextForPath(pathname);
-  const supportHref = `mailto:${guideSupport.email}?subject=${encodeURIComponent(`OmniRelay Guide support — ${context.title}`)}`;
+  const supportHref = `mailto:${guideSupport.email}?subject=${encodeURIComponent(`Synthycon Guide support — ${context.title}`)}`;
   const [open, setOpen] = useState(false);
   const [question, setQuestion] = useState("");
   const [messages, setMessages] = useState<Message[]>([]);
@@ -57,7 +57,7 @@ export function OmniRelayGuide() {
       });
       if (!response.ok || !response.body) {
         const result = await response.json().catch(() => ({})) as { error?: string };
-        throw new Error(result.error ?? "OmniRelay Guide could not answer right now.");
+        throw new Error(result.error ?? "Synthycon Guide could not answer right now.");
       }
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
@@ -69,7 +69,7 @@ export function OmniRelayGuide() {
       }
     } catch (caught) {
       setMessages((current) => current.slice(0, -1));
-      setError(caught instanceof Error ? caught.message : "OmniRelay Guide could not answer right now.");
+      setError(caught instanceof Error ? caught.message : "Synthycon Guide could not answer right now.");
     } finally {
       setBusy(false);
     }
@@ -119,7 +119,7 @@ export function OmniRelayGuide() {
         type="button" 
         className="fixed bottom-6 right-6 z-40 flex items-center gap-3 rounded-2xl bg-slate-900 px-4 py-3 text-white shadow-xl transition-all duration-300 hover:-translate-y-1 hover:bg-slate-800 hover:shadow-2xl cursor-pointer" 
         onClick={() => setOpen(true)} 
-        aria-label="Open OmniRelay Guide"
+        aria-label="Open Synthycon Guide"
       >
         <div className="grid size-8 place-items-center rounded-xl bg-gradient-to-br from-[#087fb9] to-[#18bfc5] shadow-[0_0_15px_rgba(24,191,197,0.4)]">
           <Sparkles aria-hidden="true" className="size-4 text-white" />
@@ -133,7 +133,7 @@ export function OmniRelayGuide() {
       {open && (
         <aside 
           className="fixed bottom-6 right-6 z-50 flex h-[620px] w-[390px] flex-col overflow-hidden rounded-[24px] border border-slate-200/80 bg-white/98 text-slate-900 shadow-2xl backdrop-blur-xl sm:bottom-6 sm:right-6" 
-          aria-label="OmniRelay Guide"
+          aria-label="Synthycon Guide"
         >
           {/* Header */}
           <header className="relative flex shrink-0 flex-col gap-3 border-b border-slate-100 bg-white/60 p-4 backdrop-blur-md">
@@ -141,7 +141,7 @@ export function OmniRelayGuide() {
               type="button" 
               className="absolute right-4 top-4 grid size-8 place-items-center rounded-full text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 cursor-pointer" 
               onClick={() => { setOpen(false); setTicketOpen(false); }} 
-              aria-label="Close OmniRelay Guide"
+              aria-label="Close Synthycon Guide"
             >
               <X className="size-5" />
             </button>
@@ -151,7 +151,7 @@ export function OmniRelayGuide() {
               </span>
               <div className="pr-8">
                 <span className="mb-0.5 block text-[10px] font-bold uppercase tracking-widest text-[#087fb9]">
-                  OmniRelay Guide
+                  Synthycon Guide
                 </span>
                 <h2 className="text-base font-bold leading-tight text-slate-900">Practical help, in context.</h2>
               </div>
@@ -270,7 +270,7 @@ export function OmniRelayGuide() {
                   <div>
                     <b className="mb-1 block text-sm font-bold text-indigo-900">Get unstuck quickly</b>
                     <p className="text-xs leading-relaxed text-indigo-700/80">
-                      Ask what this page does, why it matters, or how any OmniRelay function works.
+                      Ask what this page does, why it matters, or how any Synthycon function works.
                     </p>
                   </div>
                 </div>
@@ -334,7 +334,7 @@ export function OmniRelayGuide() {
                 <button 
                   type="submit" 
                   disabled={busy || question.trim().length < 2} 
-                  aria-label="Ask OmniRelay Guide"
+                  aria-label="Ask Synthycon Guide"
                   className="absolute right-1.5 grid size-7 place-items-center rounded-lg bg-[#087fb9] text-white transition-colors hover:bg-[#066d9c] disabled:bg-slate-200 disabled:text-slate-400 cursor-pointer"
                 >
                   <Send className="size-3.5 ml-0.5" />

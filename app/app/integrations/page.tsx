@@ -109,7 +109,7 @@ export default async function IntegrationsPage() {
       <WorkspaceHero
         tag="WHATSAPP INTEGRATION & CLOUD API"
         title="Turn every booking event into a reliable patient message."
-        subtitle="OmniRelay owns the appointment state, reminder schedule and retry history. Meta Cloud API delivers approved templates without exposing privileged credentials to the browser."
+        subtitle="Synthycon owns the appointment state, reminder schedule and retry history. Meta Cloud API delivers approved templates without exposing privileged credentials to the browser."
         action={
           <aside className="flex min-w-52 flex-col justify-center rounded-xl border border-white/10 bg-white/5 p-3.5 shadow-sm backdrop-blur-md z-10">
             <span className="text-[11px] font-medium text-slate-300">
@@ -244,7 +244,7 @@ export default async function IntegrationsPage() {
             <span className="grid size-6 shrink-0 place-items-center rounded-md bg-teal-600 text-xs font-bold text-white shadow-2xs">1</span>
             <div>
               <b className="block text-xs font-bold text-slate-900">Continue with Meta</b>
-              <small className="mt-0.5 block text-[11px] font-medium text-slate-600 leading-snug">Clinic owner signs in directly; OmniRelay never receives the Meta password.</small>
+              <small className="mt-0.5 block text-[11px] font-medium text-slate-600 leading-snug">Clinic owner signs in directly; Synthycon never receives the Meta password.</small>
             </div>
           </article>
           <article className="flex items-start gap-2.5 rounded-lg border border-slate-100 bg-slate-50/50 p-3">
@@ -265,13 +265,13 @@ export default async function IntegrationsPage() {
             <span className="grid size-6 shrink-0 place-items-center rounded-md bg-teal-600 text-xs font-bold text-white shadow-2xs">4</span>
             <div>
               <b className="block text-xs font-bold text-slate-900">Automatic verification</b>
-              <small className="mt-0.5 block text-[11px] font-medium text-slate-600 leading-snug">OmniRelay maps the tenant, subscribes webhooks and verifies the number before activation.</small>
+              <small className="mt-0.5 block text-[11px] font-medium text-slate-600 leading-snug">Synthycon maps the tenant, subscribes webhooks and verifies the number before activation.</small>
             </div>
           </article>
         </div>
 
         <p className="border-t border-slate-100 pt-3 text-xs font-medium text-slate-700 leading-relaxed">
-          <strong className="font-bold text-slate-900">Existing WhatsApp Business app number:</strong> choose Coexistence only when Meta offers it. If it is not offered, exit without changes and review eligibility; OmniRelay will never silently migrate or replace that number. <strong className="font-bold text-slate-900">New spare SIM:</strong> choose Meta&apos;s new-phone-number path instead—Coexistence is not required.
+          <strong className="font-bold text-slate-900">Existing WhatsApp Business app number:</strong> choose Coexistence only when Meta offers it. If it is not offered, exit without changes and review eligibility; Synthycon will never silently migrate or replace that number. <strong className="font-bold text-slate-900">New spare SIM:</strong> choose Meta&apos;s new-phone-number path instead—Coexistence is not required.
         </p>
       </section>
 
@@ -341,7 +341,7 @@ export default async function IntegrationsPage() {
             <code className="mt-0.5 text-xs font-semibold text-slate-900 font-mono select-all">{callbackUrl}</code>
           </div>
           <small className="text-[11px] font-medium text-slate-600 sm:max-w-md">
-            Customer accounts are subscribed automatically during Embedded Signup; no 24×7 OmniRelay operator action is needed.
+            Customer accounts are subscribed automatically during Embedded Signup; no 24×7 Synthycon operator action is needed.
           </small>
         </div>
       </section>
@@ -375,7 +375,7 @@ export default async function IntegrationsPage() {
         </div>
 
         <p className="border-t border-slate-100 pt-3 text-xs font-medium text-slate-600">
-          Templates stay in draft until their exact wording is reviewed and submitted in WhatsApp Manager. OmniRelay will dispatch only templates marked approved.
+          Templates stay in draft until their exact wording is reviewed and submitted in WhatsApp Manager. Synthycon will dispatch only templates marked approved.
         </p>
       </section>
 

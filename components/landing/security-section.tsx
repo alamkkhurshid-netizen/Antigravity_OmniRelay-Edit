@@ -6,7 +6,7 @@ export function SecuritySection() {
           Enterprise-Grade Security & Privacy
         </h2>
         <p className="text-sm text-slate-500 leading-relaxed">
-          Your business data belongs to you. OmniRelay enforces absolute tenant partitioning, zero-retention metadata logging, and complete alignment with data privacy standards. <strong>Your data never trains public models.</strong>
+          Your business data belongs to you. Synthycon enforces absolute tenant partitioning, zero-retention metadata logging, and complete alignment with data privacy standards. <strong>Your data never trains public models.</strong>
         </p>
       </div>
     </section>

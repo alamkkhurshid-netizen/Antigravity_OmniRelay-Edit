@@ -7,7 +7,7 @@ type Message = { role: "user" | "cto"; text: string; sources?: { title: string; 
 
 export function CtoWorkspace() {
   const [messages, setMessages] = useState<Message[]>([
-    { role: "cto", text: "I am the Super CTO for OmniRelay. I designed the Meta CAPI pipeline, the Action Centre, and the RAG bots. Ask me why we built a feature, how it works, or what value it delivers." }
+    { role: "cto", text: "I am the Super CTO for Synthycon. I designed the Meta CAPI pipeline, the Action Centre, and the RAG bots. Ask me why we built a feature, how it works, or what value it delivers." }
   ]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
@@ -71,7 +71,7 @@ export function CtoWorkspace() {
             Super CTO Architecture Bot
           </h1>
           <p className="mt-4 text-sm sm:text-base text-slate-400 font-medium tracking-wide">
-            Ask detailed questions about OmniRelay&apos;s architecture, AI pipelines, and business logic.
+            Ask detailed questions about Synthycon&apos;s architecture, AI pipelines, and business logic.
           </p>
         </div>
       </section>

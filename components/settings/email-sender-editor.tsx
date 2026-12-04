@@ -46,12 +46,12 @@ export function EmailSenderEditor({
   const [statusNotice, setStatusNotice] = useState("");
   const [dnsRecords, setDnsRecords] = useState<DnsRecordRow[]>([]);
 
-  const effectiveName = (emailSenderName || orgName || "OmniRelay").trim();
+  const effectiveName = (emailSenderName || orgName || "Synthycon").trim();
   const effectiveReplyTo = (emailReplyTo || primaryEmail || "").trim();
   const previewFrom =
     emailSenderMode === "custom_domain" && emailCustomVerified && emailCustomFrom.includes("@")
       ? `${effectiveName} <${emailCustomFrom.trim()}>`
-      : `${effectiveName} via OmniRelay <notifications@omnirelay.in>`;
+      : `${effectiveName} via Synthycon <notifications@omnirelay.in>`;
 
   async function handleVerifyDomain() {
     setVerifying(true);
@@ -128,7 +128,7 @@ export function EmailSenderEditor({
         >
           {emailSenderMode === "custom_domain" && emailCustomVerified
             ? "Custom Domain Verified"
-            : "OmniRelay Domain + Reply-To"}
+            : "Synthycon Domain + Reply-To"}
         </span>
       </header>
       <p className="required-note">
@@ -144,7 +144,7 @@ export function EmailSenderEditor({
               checked={emailSenderMode === "platform_reply_to"}
               onChange={() => setEmailSenderMode("platform_reply_to")}
             />
-            Option 1: OmniRelay Verified Domain + Reply-To (Recommended for Gmail / Zero DNS setup)
+            Option 1: Synthycon Verified Domain + Reply-To (Recommended for Gmail / Zero DNS setup)
           </label>
 
           <label className="wide inline-flex items-center gap-2 font-bold cursor-pointer">

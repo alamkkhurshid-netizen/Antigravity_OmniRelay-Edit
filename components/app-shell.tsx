@@ -42,7 +42,7 @@ import {
 import { Brand } from "./brand";
 import { createClient } from "@/lib/supabase/client";
 import { PwaRegistration } from "./pwa-registration";
-import { OmniRelayGuide } from "./omni-relay-guide";
+import { SynthyconGuide } from "./omni-relay-guide";
 import { ProductTour } from "./product-tour";
 import { WhatsAppCostCalculator } from "./whatsapp-cost-calculator";
 
@@ -313,8 +313,8 @@ export function AppShell({
         if (!isNew || pushDeliveryReady || !("Notification" in window) || Notification.permission !== "granted") {
           continue;
         }
-        const alert = new Notification(`OmniRelay: ${item.title}`, {
-          body: item.body ?? "A clinic action requires review in OmniRelay.",
+        const alert = new Notification(`Synthycon: ${item.title}`, {
+          body: item.body ?? "A clinic action requires review in Synthycon.",
           tag: `omnirelay-serious-action-${item.id}`,
           renotify: true,
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -428,7 +428,7 @@ export function AppShell({
             <img className="size-full object-contain p-1" src="/omnirelay-mark.png" alt="" />
           </span>
           <b className="hidden min-w-0 flex-1 flex-col pl-2 text-sm text-[#213548] group-hover:flex group-focus-within:flex max-lg:flex">
-            OmniRelay Workspace
+            Synthycon Workspace
             <small className="mt-0.5 text-xs font-medium text-[#77848b]">
               {isRetail ? "Retail store" : "Trial workspace"}
             </small>
@@ -705,7 +705,7 @@ export function AppShell({
         )}
 
         {children}
-        <div data-tour="guide"><OmniRelayGuide /></div>
+        <div data-tour="guide"><SynthyconGuide /></div>
         <ProductTour />
       </main>
 

@@ -28,7 +28,7 @@ export function WorkspaceHeader({
           Teach the agent what is true.
         </h2>
         <p className="mt-4 text-sm sm:text-base text-slate-400 font-medium tracking-wide">
-          Add only approved clinic information. OmniRelay will use this controlled library for grounded answers, while appointments and prices continue to come directly from the booking system.
+          Add only approved clinic information. Synthycon will use this controlled library for grounded answers, while appointments and prices continue to come directly from the booking system.
         </p>
       </div>
       

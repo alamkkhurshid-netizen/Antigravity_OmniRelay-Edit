@@ -32,7 +32,7 @@ export default async function DashboardPage() {
     return (
       <section className="mx-auto my-12 max-w-md rounded-xl border border-slate-200 bg-white p-8 text-center shadow-xs">
         <span className="text-[11px] font-bold tracking-widest text-slate-400 uppercase">First things first</span>
-        <h2 className="mt-2 text-lg font-bold text-slate-900">Build your OmniRelay workspace</h2>
+        <h2 className="mt-2 text-lg font-bold text-slate-900">Build your Synthycon workspace</h2>
         <p className="mt-2 text-xs text-slate-500 leading-relaxed">
           Tell us about your business. We’ll recommend channels, AI agents and workflows that fit your clinic.
         </p>
@@ -388,7 +388,7 @@ export default async function DashboardPage() {
               Automated Patient Booking Concierge
             </h3>
             <p className="mt-1.5 text-xs text-slate-500 leading-relaxed">
-              When patients message your WhatsApp number, OmniRelay automatically collects their preferred slot, checks doctor availability, and sends instant confirmation.
+              When patients message your WhatsApp number, Synthycon automatically collects their preferred slot, checks doctor availability, and sends instant confirmation.
             </p>
           </div>
 

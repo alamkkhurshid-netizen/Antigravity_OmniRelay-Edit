@@ -43,7 +43,7 @@ export default async function PrescriptionPage({params}:{params:Promise<{id:stri
         </div>
       </section>
       <section className="rx-notes">{prescription.tests_requested&&<div><span>Tests requested</span><p>{prescription.tests_requested}</p></div>}{prescription.advice&&<div><span>Advice</span><p>{prescription.advice}</p></div>}{prescription.follow_up_at&&<div><span>Follow-up</span><p>{new Intl.DateTimeFormat("en-IN",{dateStyle:"long",timeStyle:"short",timeZone:"Asia/Kolkata"}).format(new Date(prescription.follow_up_at))}</p></div>}</section>
-      <footer><div><span>Issued digitally</span><small>Version {prescription.version} · Clinical records are access-controlled within OmniRelay.</small></div><div><b>{business?.name||"Primary provider"}</b><span>Authorised clinician</span></div></footer>
+      <footer><div><span>Issued digitally</span><small>Version {prescription.version} · Clinical records are access-controlled within Synthycon.</small></div><div><b>{business?.name||"Primary provider"}</b><span>Authorised clinician</span></div></footer>
     </article>
   </main>;
 }

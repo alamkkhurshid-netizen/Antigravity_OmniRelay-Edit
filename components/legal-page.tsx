@@ -28,7 +28,7 @@ export function LegalPage({
           <Link href="/privacy">Privacy</Link>
           <Link href="/terms">Terms</Link>
           <Link href="/data-deletion">Data deletion</Link>
-          <Link className="legal-home-link" href="/">Return to OmniRelay</Link>
+          <Link className="legal-home-link" href="/">Return to Synthycon</Link>
         </nav>
       </header>
       <section className="legal-hero">
@@ -77,7 +77,7 @@ export function LegalPage({
       </div>
       <footer className="legal-footer">
         <Brand />
-        <p>OmniRelay · Connect. Automate. Grow.</p>
+        <p>Synthycon · Connect. Automate. Grow.</p>
         <div>
           <Link href="/privacy">Privacy Policy</Link>
           <Link href="/terms">Terms of Service</Link>

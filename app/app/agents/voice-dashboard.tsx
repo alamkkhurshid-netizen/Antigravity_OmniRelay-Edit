@@ -120,7 +120,7 @@ export function VoiceDashboard({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2.5">
-            <h2 className="text-2xl font-bold tracking-tight">OmniRelay Dual Voice AI Cluster</h2>
+            <h2 className="text-2xl font-bold tracking-tight">Synthycon Voice Cluster</h2>
             <Badge className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20">
               {config?.business_vertical === "retail" ? "🛍️ Retail & E-Commerce" : config?.business_vertical === "hospitality" ? "🏨 Hospitality" : "🏥 Healthcare"}
             </Badge>

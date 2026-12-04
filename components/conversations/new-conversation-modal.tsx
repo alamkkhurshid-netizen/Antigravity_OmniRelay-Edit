@@ -82,7 +82,7 @@ export function NewConversationModal({
         </label>
         <label className="contact-consent">
           <input name="consentConfirmed" type="checkbox" required />
-          <span><b>I confirm this person agreed to receive WhatsApp messages</b><small>OmniRelay records the source, time and team member for audit purposes.</small></span>
+          <span><b>I confirm this person agreed to receive WhatsApp messages</b><small>Synthycon records the source, time and team member for audit purposes.</small></span>
         </label>
         {error && <p>{error}</p>}
         <button className="contact-editor-save" disabled={startingConversation}>{startingConversation ? "Starting…" : "Send approved template"}</button>

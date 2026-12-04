@@ -39,7 +39,7 @@ export function CapiExplanation() {
                 </div>
                 <div>
                   <h2 className="text-xl font-bold text-slate-900">The Power of Server-Side Tracking</h2>
-                  <p className="text-sm text-slate-500">How OmniRelay makes your ads profitable</p>
+                  <p className="text-sm text-slate-500">How Synthycon makes your ads profitable</p>
                 </div>
               </div>
               <button 
@@ -59,7 +59,7 @@ export function CapiExplanation() {
                   <div className="flex gap-4">
                     <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-rose-100 text-rose-600 font-bold">1</div>
                     <div>
-                      <h4 className="font-semibold text-slate-900">The Problem (Without OmniRelay)</h4>
+                      <h4 className="font-semibold text-slate-900">The Problem (Without Synthycon)</h4>
                       <p className="mt-1 text-sm text-slate-600 leading-relaxed">
                         When a customer on an iPhone clicks your ad and buys, Apple blocks the tracking. Facebook thinks the ad failed and stops showing it to good buyers. You waste money on ineffective ads.
                       </p>
@@ -69,9 +69,9 @@ export function CapiExplanation() {
                   <div className="flex gap-4">
                     <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-600 font-bold">2</div>
                     <div>
-                      <h4 className="font-semibold text-slate-900">The Solution (With OmniRelay)</h4>
+                      <h4 className="font-semibold text-slate-900">The Solution (With Synthycon)</h4>
                       <p className="mt-1 text-sm text-slate-600 leading-relaxed">
-                        OmniRelay bypasses the iPhone entirely. Our secure backend servers talk directly to Facebook&apos;s servers to confirm the purchase details safely. 
+                        Synthycon bypasses the iPhone entirely. Our secure backend servers talk directly to Facebook&apos;s servers to confirm the purchase details safely. 
                       </p>
                     </div>
                   </div>
@@ -136,7 +136,7 @@ export function CapiExplanation() {
                         <div className="font-bold text-slate-200">{currentROAS.toFixed(2)}x</div>
                       </div>
                       <div>
-                        <div className="text-xs font-medium text-slate-400 mb-1">OmniRelay ROAS</div>
+                        <div className="text-xs font-medium text-slate-400 mb-1">Synthycon ROAS</div>
                         <div className="font-bold text-emerald-400">{optimizedROAS.toFixed(2)}x</div>
                       </div>
                     </div>

@@ -81,7 +81,7 @@ export function RateCardManager({ initialRateCards }: { initialRateCards?: RateC
         <div>
           <h2 className="text-base font-bold text-white">WhatsApp Cloud Rate Cards (India Region)</h2>
           <p className="mt-1 text-xs text-slate-400">
-            Official Meta base rates + OmniRelay platform processing fees per message category.
+            Official Meta base rates + Synthycon platform processing fees per message category.
           </p>
         </div>
         <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-3 py-1 text-xs font-bold text-emerald-400 ring-1 ring-inset ring-emerald-500/20">

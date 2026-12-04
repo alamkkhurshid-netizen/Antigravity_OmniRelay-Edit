@@ -5,7 +5,7 @@ export const clinicFaqStarter = [
   },
   {
     title: "Where is the clinic or chamber?",
-    content: "Please choose your preferred chamber during booking. OmniRelay will show its current address and contact details.",
+    content: "Please choose your preferred chamber during booking. Synthycon will show its current address and contact details.",
   },
   {
     title: "What are the clinic working days and hours?",
@@ -41,7 +41,7 @@ export const clinicFaqStarter = [
   },
   {
     title: "What should I do in a medical emergency?",
-    content: "OmniRelay is not an emergency service. For urgent or life-threatening symptoms, contact your local emergency service or go to the nearest emergency department immediately.",
+    content: "Synthycon is not an emergency service. For urgent or life-threatening symptoms, contact your local emergency service or go to the nearest emergency department immediately.",
   },
   {
     title: "Which services are available?",
@@ -69,7 +69,7 @@ export const clinicFaqStarter = [
   },
   {
     title: "When will I receive a follow-up reminder?",
-    content: "If the doctor or clinic schedules a follow-up, OmniRelay will send the reminder according to the approved follow-up date and your communication consent.",
+    content: "If the doctor or clinic schedules a follow-up, Synthycon will send the reminder according to the approved follow-up date and your communication consent.",
   },
   {
     title: "How can I collect my prescription or reports?",
@@ -77,6 +77,6 @@ export const clinicFaqStarter = [
   },
   {
     title: "How is my patient information protected?",
-    content: "OmniRelay uses your information to manage permitted clinic services such as appointments, communications and reminders. Contact the clinic for access, correction or deletion requests.",
+    content: "Synthycon uses your information to manage permitted clinic services such as appointments, communications and reminders. Contact the clinic for access, correction or deletion requests.",
   },
 ] as const;

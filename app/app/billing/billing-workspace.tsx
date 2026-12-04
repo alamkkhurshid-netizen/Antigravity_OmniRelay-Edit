@@ -140,7 +140,7 @@ export function BillingWorkspace({
         amount: order.amount,
         currency: order.currency,
         order_id: order.order_id,
-        name: "OmniRelay",
+        name: "Synthycon",
         description: `${order.plan_name} · one month`,
         theme: { color: "#168de2" },
         handler: async (result: unknown) => {

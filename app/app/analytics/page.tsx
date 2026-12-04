@@ -13,7 +13,7 @@ import {
 } from "@/lib/analytics-engine";
 
 export const metadata = {
-  title: "Analytics & Value Insights | OmniRelay",
+  title: "Analytics & Value Insights | Synthycon",
   description:
     "Clinic operational analytics, doctor capacity utilization, queue delay tracking, and AI-powered operations copilot.",
 };

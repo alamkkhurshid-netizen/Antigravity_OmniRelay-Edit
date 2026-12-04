@@ -60,7 +60,7 @@ export function RoiHeroBanner({ metrics }: { metrics: RoiMetrics }) {
               </span>
             </div>
             <p className="text-xs text-slate-300 mt-0.5">
-              Net financial return generated and protected by OmniRelay Voice & WhatsApp automation
+              Net financial return generated and protected by Synthycon Voice & WhatsApp automation
             </p>
           </div>
         </div>
@@ -144,7 +144,7 @@ export function RoiHeroBanner({ metrics }: { metrics: RoiMetrics }) {
           className="inline-flex items-center gap-1.5 text-[11px] text-slate-400 hover:text-white transition-colors cursor-pointer"
         >
           <HelpCircle className="size-3" />
-          <span>How OmniRelay calculates your return</span>
+          <span>How Synthycon calculates your return</span>
           {detailsOpen ? <ChevronUp className="size-3" /> : <ChevronDown className="size-3" />}
         </button>
 

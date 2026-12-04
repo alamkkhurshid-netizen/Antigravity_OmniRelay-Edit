@@ -53,7 +53,7 @@ export function parseCsv(text: string): ImportRow[] {
   ];
   if (required.some((key) => !headers.includes(key)))
     throw new Error(
-      "Use the OmniRelay template without changing its column names.",
+      "Use the Synthycon template without changing its column names.",
     );
   return records.map((values) => {
     const get = (key: string) =>

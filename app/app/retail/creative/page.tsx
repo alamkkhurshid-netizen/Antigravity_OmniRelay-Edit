@@ -40,7 +40,7 @@ export default async function CreativeVelocityPage() {
           <div className="col-span-full flex min-h-[300px] flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-slate-50 text-slate-400">
             <Video className="mb-3 size-10 opacity-20" />
             <p className="text-sm font-bold text-slate-600">No creatives yet.</p>
-            <p className="text-xs">Paste a product URL above to let OmniRelay generate your 4-Angle Matrix.</p>
+            <p className="text-xs">Paste a product URL above to let Synthycon generate your 4-Angle Matrix.</p>
           </div>
         ) : (
           safeCreatives.map((creative) => (

@@ -29,7 +29,7 @@ export function ActionCentreWorkspace({
   });
 
   const tourSteps: Step[] = [
-    { target: '.sandbox-step-intro', content: 'Welcome to your OmniRelay Sandbox! Let\'s see how your AI Employee manages your daily workflow.' },
+    { target: '.sandbox-step-intro', content: 'Welcome to your Synthycon Sandbox! Let\'s see how your AI Employee manages your daily workflow.' },
     { target: '.sandbox-step-queue', content: 'This is the Priority Review Queue. Hermes has prepared 3 actions for you based on the mock data.' },
     { target: '.sandbox-step-discuss', content: 'This is where the magic happens. Click "Discuss / Refine" to talk to the AI. Give it feedback (e.g. "make the discount 20%") and watch it rewrite the draft instantly!' }
   ];
@@ -44,7 +44,7 @@ export function ActionCentreWorkspace({
       <WorkspaceHero
         tag="WORKSPACE / ACTION CENTRE"
         title="One review. Routine work moves safely."
-        subtitle="OmniRelay separates safe operational actions from cases that need a person—without patient-by-patient checking."
+        subtitle="Synthycon separates safe operational actions from cases that need a person—without patient-by-patient checking."
         action={
           <aside className="flex min-w-48 flex-col justify-center rounded-xl border border-white/10 bg-white/5 p-3 shadow-sm backdrop-blur-md z-10">
             <div className="flex items-baseline gap-2">
