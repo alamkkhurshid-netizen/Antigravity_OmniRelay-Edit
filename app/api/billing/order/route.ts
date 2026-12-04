@@ -24,21 +24,43 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Only a workspace owner or admin can manage billing." }, { status: 403 });
   }
 
-  const input = await request.json().catch(() => ({})) as { plan_id?: string; billing_mode?: "monthly" | "autopay" };
+  const input = await request.json().catch(() => ({})) as { plan_id?: string; billing_mode?: "monthly" | "autopay"; gstin?: string };
   const billingMode = input.billing_mode || "monthly";
+  const customerGstin = input.gstin?.trim().toUpperCase().slice(0, 20) || null;
   const admin = createAdminClient(supabaseUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
-  const { data: plan } = await admin.from("saas_plans").select("id,name,monthly_price_paise,currency").eq("id", String(input.plan_id ?? "")).eq("active", true).maybeSingle();
+  const { data: plan } = await admin.from("saas_plans").select("id,name,monthly_price_paise,currency,conversations_quota").eq("id", String(input.plan_id ?? "")).eq("active", true).maybeSingle();
   if (!plan) return NextResponse.json({ error: "Select an available plan." }, { status: 400 });
+
+  // Free Hook Tier (₹0/mo — 50 inbound bookings/mo, no outbound templates)
+  if (plan.monthly_price_paise === 0) {
+    await admin
+      .from("entitlements")
+      .update({
+        plan_id: plan.id,
+        status: "active",
+        conversations_quota: plan.conversations_quota,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("organization_id", organization.id);
+    return NextResponse.json({ free_activated: true, plan_id: plan.id });
+  }
+
+  const baseAmountPaise = plan.monthly_price_paise;
+  const gstAmountPaise = Math.round(baseAmountPaise * 0.18);
+  const totalAmountPaise = baseAmountPaise + gstAmountPaise;
 
   const receipt = `OR-${organization.id.slice(0, 8)}-${Date.now().toString(36)}`.slice(0, 40);
   const { data: billingOrder, error: insertError } = await admin.from("saas_billing_orders").insert({
     organization_id: organization.id,
     plan_id: plan.id,
     created_by: user.id,
-    amount_paise: plan.monthly_price_paise,
+    amount_paise: totalAmountPaise,
+    base_amount_paise: baseAmountPaise,
+    gst_amount_paise: gstAmountPaise,
+    customer_gstin: customerGstin,
     currency: plan.currency,
     receipt,
-    metadata: { source: "workspace_checkout", gateway, billing_mode: billingMode },
+    metadata: { source: "workspace_checkout", gateway, billing_mode: billingMode, gst_rate: 0.18 },
   }).select("id").single();
 
   if (insertError || !billingOrder) {
@@ -53,7 +75,7 @@ export async function POST(request: Request) {
         const subResult = await createCashfreeSubscription({
           subscriptionId: `sub_${billingOrder.id.replace(/-/g, "").slice(0, 32)}`,
           planName: plan.name,
-          amountInr: plan.monthly_price_paise / 100,
+          amountInr: totalAmountPaise / 100,
           customerId: user.id,
           customerName: organization.name || "Clinic Owner",
           customerEmail: user.email || "billing@omnirelay.ai",
@@ -67,7 +89,7 @@ export async function POST(request: Request) {
           mode: (process.env.CASHFREE_MODE || "production").toLowerCase(),
           subscription_id: subResult.subscriptionId,
           auth_link: subResult.authLink,
-          amount: plan.monthly_price_paise,
+          amount: totalAmountPaise,
           currency: plan.currency,
           plan_name: plan.name,
           billing_order_id: billingOrder.id,
@@ -82,7 +104,7 @@ export async function POST(request: Request) {
     try {
       const cfOrder = await createCashfreeOrder({
         orderId: `cf_${billingOrder.id.replace(/-/g, "").slice(0, 32)}`,
-        amountInr: plan.monthly_price_paise / 100,
+        amountInr: totalAmountPaise / 100,
         customerId: user.id,
         customerEmail: user.email || "billing@omnirelay.ai",
         customerName: organization.name || "Clinic Owner",
@@ -101,7 +123,7 @@ export async function POST(request: Request) {
         mode: (process.env.CASHFREE_MODE || "production").toLowerCase(),
         order_id: cfOrder.orderId,
         payment_session_id: cfOrder.paymentSessionId,
-        amount: plan.monthly_price_paise,
+        amount: totalAmountPaise,
         currency: plan.currency,
         plan_name: plan.name,
         billing_order_id: billingOrder.id,

@@ -20,7 +20,7 @@ export default async function BillingPage() {
     { data: tier }
   ] = await Promise.all([
     supabase.from("entitlements").select("plan_id,status,trial_started_at,trial_ends_at,current_period_end,conversations_quota").eq("organization_id", organization.id).maybeSingle(),
-    supabase.from("saas_plans").select("id,name,monthly_price_paise,max_locations,max_seats,conversations_quota,features").eq("active",true).order("display_order"),
+    supabase.from("saas_plans").select("id,name,monthly_price_paise,max_locations,max_seats,conversations_quota,voice_minutes_quota,overage_rate_paise,monthly_booking_limit,features").eq("active",true).order("display_order"),
     supabase.from("saas_billing_orders").select("id,plan_id,amount_paise,status,paid_at,created_at,period_end").eq("organization_id",organization.id).order("created_at",{ascending:false}).limit(8),
     supabase.from("billing_notice_events").select("id,notice_type,status,scheduled_for").eq("organization_id",organization.id).lte("scheduled_for",new Date().toISOString()).order("scheduled_for",{ascending:false}).limit(5),
     supabase.from("saas_invoices").select("id,invoice_number,plan_id,total_paise,status,issued_at,period_start,period_end").eq("organization_id",organization.id).order("issued_at",{ascending:false}).limit(8),
