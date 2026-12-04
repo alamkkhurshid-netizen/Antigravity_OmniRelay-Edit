@@ -7,11 +7,15 @@ export const Mark = () => (
   </div>
 );
 
-export const Logo = () => (
+export const Logo = ({ reverse = false }: { reverse?: boolean }) => (
   <Link href="/" className="flex items-center gap-2 group">
-    <div className="relative w-[140px] h-[40px] overflow-hidden">
+    <div className="relative h-8 w-[148px] overflow-hidden flex items-center">
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/new-logo.png" alt="OmniRelay" className="object-contain w-full h-full mix-blend-multiply" />
+      <img
+        src={reverse ? "/brand/logos/synthycon-logo-reverse.svg" : "/brand/logos/synthycon-logo.svg"}
+        alt="Synthycon"
+        className="object-contain w-full h-full"
+      />
     </div>
   </Link>
 );

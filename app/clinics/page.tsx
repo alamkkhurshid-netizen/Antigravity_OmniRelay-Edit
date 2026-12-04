@@ -14,20 +14,20 @@ import { Navigation, FooterSection } from "@/components/landing";
 import { ClinicPricingSection } from "@/components/landing/clinic-pricing-section";
 
 export const metadata = {
-  title: "Agentic AI Support Platform for Clinics & Hospitals | OmniRelay",
+  title: "Synthycon for Clinics & Hospitals — Synthycon Voice & Synthycon Flow",
   description:
-    "Autonomous AI Voice & WhatsApp agents that support your clinic team 24/7 — OPD scheduling, patient care follow-ups, digital prescriptions, Google review growth, and GST billing.",
+    "Agentic AI support for Indian clinics and hospitals powered by Synthycon Voice and Synthycon Flow — OPD scheduling, patient care follow-ups, digital prescriptions, Google review growth, and GST billing.",
 };
 
 const CLINIC_MODULES = [
   {
     icon: PhoneCall,
-    title: "Agentic AI Voice Support",
+    title: "Synthycon Voice (Agentic AI Voice)",
     desc: "Autonomous voice agents answer patient calls 24/7 in natural Hindi, English, and regional languages—resolving queries and booking directly into doctor slots.",
   },
   {
     icon: CalendarCheck,
-    title: "Agentic WhatsApp Scheduling & Queue",
+    title: "Synthycon Flow (WhatsApp & OPD Queue)",
     desc: "Patients book, reschedule, and receive 24h/2h WhatsApp reminders automatically. Doctors get daily shift rosters dispatched without manual follow-up.",
   },
   {
@@ -79,9 +79,9 @@ export default function ClinicsPage() {
             </span>
           </h1>
           <p className="mt-5 max-w-2xl mx-auto text-lg text-slate-600">
-            Empower your doctors and care staff with autonomous <strong>AI Voice Support</strong>,{" "}
-            <strong>Agentic WhatsApp Scheduling</strong>, <strong>Digital Prescriptions</strong>, and{" "}
-            <strong>Automated Google Review Growth</strong>—with zero per-doctor fees.
+            Empower your doctors and care staff with <strong>Synthycon Voice</strong> (24/7 Agentic Voice),{" "}
+            <strong>Synthycon Flow</strong> (WhatsApp Scheduling &amp; Reviews), and{" "}
+            <strong>Digital Prescriptions</strong>—with zero per-doctor fees.
           </p>
 
           <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
@@ -144,7 +144,7 @@ export default function ClinicsPage() {
               <thead className="bg-slate-50 text-xs uppercase text-slate-500">
                 <tr>
                   <th className="py-3.5 px-4">Capability</th>
-                  <th className="py-3.5 px-4 text-[#087fb9] font-bold">Our Clinic OS</th>
+                  <th className="py-3.5 px-4 text-[#087fb9] font-bold">Synthycon</th>
                   <th className="py-3.5 px-4">Traditional Directories (e.g., Practo)</th>
                   <th className="py-3.5 px-4">Basic WhatsApp Tools</th>
                 </tr>

@@ -44,7 +44,7 @@ function wrapLayout(params: {
           <tr>
             <td style="padding:16px 24px;background:#f1f5f9;border-top:1px solid #e2e8f0;font-size:12px;color:#64748b;">
               ${footerNote ? `<p style="margin:0 0 6px;">${escapeHtml(footerNote)}</p>` : ""}
-              <p style="margin:0;">Sent securely by ${escapeHtml(orgName)} via OmniRelay</p>
+              <p style="margin:0;">Sent securely by ${escapeHtml(orgName)} via Synthycon</p>
             </td>
           </tr>
         </table>

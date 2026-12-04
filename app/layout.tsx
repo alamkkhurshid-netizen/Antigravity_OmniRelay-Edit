@@ -31,31 +31,48 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "https://synthycon.com"),
   title: {
-    default: "OmniRelay — Connect. Automate. Grow.",
-    template: "%s | OmniRelay",
+    default: "Synthycon — Agentic AI Support, Voice & Flow",
+    template: "%s | Synthycon",
   },
   description:
-    "Omnichannel conversations, AI agents, bookings and automation for modern service businesses.",
-  other: {
-    "codex-preview": "development",
-  },
+    "Agentic AI Voice, WhatsApp Flow, bookings, and local growth automation for clinics, retail, and hospitality.",
   icons: {
     icon: [
-      { url: "/icon-192.png", type: "image/png", sizes: "192x192" },
-      { url: "/omnirelay-favicon-square-v5.png", type: "image/png", sizes: "512x512" },
+      { url: "/favicon.ico", sizes: "any" },
+      { url: "/favicon.svg", type: "image/svg+xml" },
+      { url: "/favicon-32x32.png", type: "image/png", sizes: "32x32" },
     ],
-    shortcut: "/omnirelay-favicon-square-v5.png",
-    apple: [
-      { url: "/pwa-assets/apple-icon-180.png", sizes: "180x180", type: "image/png" },
-      { url: "/omnirelay-app-icon-v4.png", sizes: "512x512", type: "image/png" },
+    apple: [{ url: "/apple-touch-icon.png", sizes: "180x180" }],
+  },
+  manifest: "/site.webmanifest",
+  openGraph: {
+    type: "website",
+    siteName: "Synthycon",
+    title: "Synthycon — Agentic AI Support, Voice & Flow",
+    description:
+      "Agentic AI Voice, WhatsApp Flow, bookings, and local growth automation for modern service businesses.",
+    images: [
+      {
+        url: "/brand/social/og-image-1200x630.png",
+        width: 1200,
+        height: 630,
+        alt: "Synthycon",
+      },
     ],
   },
-  manifest: "/manifest.json",
+  twitter: {
+    card: "summary_large_image",
+    title: "Synthycon — Agentic AI Support, Voice & Flow",
+    description:
+      "Agentic AI Voice, WhatsApp Flow, bookings, and local growth automation.",
+    images: ["/brand/social/twitter-card-1200x600.png"],
+  },
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
-    title: "OmniRelay",
+    title: "Synthycon",
   },
 };
 

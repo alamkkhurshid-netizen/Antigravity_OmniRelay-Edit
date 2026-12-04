@@ -64,7 +64,7 @@ export function Sidebar({
           <img className="size-full object-contain p-1" src="/omnirelay-mark.png" alt="" />
         </span>
         <b className="hidden min-w-0 flex-1 flex-col pl-2 text-sm text-[#213548] group-hover:flex group-focus-within:flex max-lg:flex">
-          OmniRelay Workspace
+          Synthycon Workspace
           <small className="mt-0.5 text-xs font-medium text-[#77848b]">
             {isRetail ? "Retail store" : "Trial workspace"}
           </small>

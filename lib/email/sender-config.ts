@@ -46,13 +46,13 @@ export function isFreeWebmailDomain(email?: string | null): boolean {
 }
 
 function sanitizeDisplayName(name: string): string {
-  return name.replace(/[<>"]/g, "").trim() || "OmniRelay";
+  return name.replace(/[<>"]/g, "").trim() || "Synthycon";
 }
 
 /**
  * Resolves the safe `from` and `replyTo` headers for an organization:
- * - Option 1 (`platform_reply_to`, default): sends via OmniRelay's verified domain
- *   as `"<Clinic> via OmniRelay <notifications@omnirelay.in>"` with `replyTo` set
+ * - Option 1 (`platform_reply_to`, default): sends via platform's verified domain
+ *   as `"<Clinic> via Synthycon <notifications@omnirelay.in>"` with `replyTo` set
  *   to the clinic's Gmail/contact email.
  * - Option 2 (`custom_domain`): sends directly as `"<Sender> <customFromEmail>"`
  *   ONLY when verified and not a free webmail domain; otherwise fails open to Option 1.
@@ -68,7 +68,7 @@ export function resolveEmailSender(params: {
     "notifications@omnirelay.in";
 
   const cfg = ((params.orgExtra?.email_sender || {}) as Partial<EmailSenderConfig>) || {};
-  const displayOrg = sanitizeDisplayName(cfg.senderName || params.orgName || "OmniRelay");
+  const displayOrg = sanitizeDisplayName(cfg.senderName || params.orgName || "Synthycon");
   const replyToCandidate = extractEmailAddress(cfg.replyToEmail || params.fallbackReplyTo);
   const replyTo = replyToCandidate.includes("@") ? replyToCandidate : undefined;
 
@@ -89,7 +89,7 @@ export function resolveEmailSender(params: {
 
   return {
     mode: "platform_reply_to",
-    from: `${displayOrg} via OmniRelay <${platformAddr}>`,
+    from: `${displayOrg} via Synthycon <${platformAddr}>`,
     replyTo,
   };
 }

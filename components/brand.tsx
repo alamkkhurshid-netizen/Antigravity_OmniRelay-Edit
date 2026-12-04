@@ -6,8 +6,8 @@ export function Brand({ compact = false, className = "" }: { compact?: boolean; 
       {/* The supplied brand raster must be rendered directly in Sites/Vinext. */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
-        src={compact ? "/favicon.jpeg" : "/omnirelay-logo.jpeg"}
-        alt="OmniRelay"
+        src={compact ? "/brand/logos/synthycon-symbol.svg" : "/brand/logos/synthycon-logo.svg"}
+        alt="Synthycon"
       />
     </Link>
   );

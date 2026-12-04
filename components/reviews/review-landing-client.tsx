@@ -213,7 +213,7 @@ export function ReviewLandingClient({
         </div>
 
         <p className="mt-6 text-center text-[11px] text-slate-400">
-          Powered by OmniRelay
+          Powered by Synthycon
         </p>
       </div>
     </div>
