@@ -14,8 +14,8 @@ export async function POST(request: Request) {
 
     const { amount_inr, organization_id } = await request.json();
 
-    if (!amount_inr || amount_inr < 100) {
-      return NextResponse.json({ error: "Minimum top-up is ₹100" }, { status: 400 });
+    if (!amount_inr || amount_inr < 10) {
+      return NextResponse.json({ error: "Minimum top-up is ₹10" }, { status: 400 });
     }
 
     // Verify user is owner/admin of this organization

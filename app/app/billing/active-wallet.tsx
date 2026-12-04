@@ -152,6 +152,7 @@ export function ActiveWallet({ wallet, tier, organizationId }: ActiveWalletProps
           </div>
 
           <div className="mt-4 flex flex-wrap gap-2">
+            <button onClick={() => setAmount(10)} className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${amount === 10 ? 'bg-[#1bc5a8] text-white' : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50 dark:bg-slate-700 dark:border-slate-600 dark:text-slate-200'}`}>+ ₹10</button>
             <button onClick={() => setAmount(500)} className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${amount === 500 ? 'bg-[#1bc5a8] text-white' : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50 dark:bg-slate-700 dark:border-slate-600 dark:text-slate-200'}`}>+ ₹500</button>
             <button onClick={() => setAmount(1000)} className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${amount === 1000 ? 'bg-[#1bc5a8] text-white' : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50 dark:bg-slate-700 dark:border-slate-600 dark:text-slate-200'}`}>+ ₹1,000</button>
             <button onClick={() => setAmount(5000)} className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${amount === 5000 ? 'bg-[#1bc5a8] text-white' : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50 dark:bg-slate-700 dark:border-slate-600 dark:text-slate-200'}`}>+ ₹5,000</button>
