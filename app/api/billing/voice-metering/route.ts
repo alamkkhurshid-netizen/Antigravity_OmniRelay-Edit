@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import crypto from "crypto";
-import { recordAndDeduct } from "@/lib/billing/deduction-engine";
+import { consumeVoiceMinutes } from "@/lib/billing/voice-quota";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
@@ -142,21 +142,18 @@ export async function POST(req: NextRequest) {
     // Billable duration calculated in 60-second standard pulses (rounded up)
     const billableMinutes = Math.max(1, Math.ceil(durationSeconds / 60));
 
-    // 4. Perform atomic deduction with row-level lock and idempotency
-    const deduction = await recordAndDeduct(
+    // 4. Consume plan-included minutes first, then deduct overage minutes from prepaid wallet
+    const deduction = await consumeVoiceMinutes(
       trustedCall.org_id,
-      `call_${trustedCall.id}`,
-      "voice",
-      "voice",
-      "IN",
-      billableMinutes
+      String(trustedCall.id),
+      durationSeconds
     );
 
     // 5. Update voice call log with verified cost and deduction confirmation
     const { error: updateError } = await supabaseAdmin
       .from("voice_call_logs")
       .update({
-        cost_inr: deduction.deductedInr,
+        cost_inr: deduction.overageInr,
         billing_deducted: true,
         updated_at: new Date().toISOString(),
       })
@@ -171,20 +168,25 @@ export async function POST(req: NextRequest) {
     }
 
     console.log(
-      `[Voice Metering] Billed org ${trustedCall.org_id} ₹${deduction.deductedInr} ` +
-      `for ${billableMinutes}m call (${trustedCall.id}). Balance remaining: ₹${deduction.newBalanceInr}`
+      `[Voice Metering] Billed org ${trustedCall.org_id}: ${deduction.includedUsed}m included + ` +
+      `${deduction.overageMinutes}m overage (₹${deduction.overageInr}) for call ${trustedCall.id}. ` +
+      `Remaining included: ${deduction.remainingIncludedMinutes}m, Wallet: ₹${deduction.newBalanceInr}`
     );
 
     return NextResponse.json({
       success: true,
       log_id: trustedCall.id,
       already_billed: deduction.alreadyDeducted,
-      billed_minutes: billableMinutes,
-      cost_inr: deduction.deductedInr,
+      billed_minutes: deduction.billedMinutes,
+      included_minutes_used: deduction.includedUsed,
+      overage_minutes: deduction.overageMinutes,
+      remaining_included_minutes: deduction.remainingIncludedMinutes,
+      cost_inr: deduction.overageInr,
       balance_remaining_inr: deduction.newBalanceInr,
-      ledger_id: deduction.ledgerId,
       warning_triggered: deduction.warningTriggered,
       critical_triggered: deduction.criticalTriggered,
+      quota_80_crossed: deduction.quota80Crossed,
+      quota_100_crossed: deduction.quota100Crossed,
     });
   } catch (error: any) {
     console.error("[Voice Metering] Metering deduction failed:", error);
