@@ -61,7 +61,7 @@ insert into public.saas_plans (
   250,
   600,
   null,
-  '{"whatsapp_reminders":true,"ai_voice_enabled":true,"google_reviews_enabled":false,"email_campaigns_enabled":false,"badge":null,"role":"AI Call Reception"}'::jsonb,
+  '{"whatsapp_reminders":true,"ai_voice_enabled":true,"google_reviews_enabled":false,"email_campaigns_enabled":false,"badge":null,"role":"Agentic Voice Support"}'::jsonb,
   3,
   true
 ),
@@ -76,7 +76,7 @@ insert into public.saas_plans (
   0,
   null,
   null,
-  '{"whatsapp_reminders":true,"ai_voice_enabled":false,"google_reviews_enabled":false,"email_campaigns_enabled":false,"badge":null,"role":"WhatsApp Front Desk"}'::jsonb,
+  '{"whatsapp_reminders":true,"ai_voice_enabled":false,"google_reviews_enabled":false,"email_campaigns_enabled":false,"badge":null,"role":"Agentic WhatsApp CRM"}'::jsonb,
   4,
   true
 ),

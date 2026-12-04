@@ -14,26 +14,26 @@ import { Navigation, FooterSection } from "@/components/landing";
 import { ClinicPricingSection } from "@/components/landing/clinic-pricing-section";
 
 export const metadata = {
-  title: "Clinic & Hospital Automation Software (WhatsApp + AI Voice + Google Reviews) | OmniRelay",
+  title: "Agentic AI Support Platform for Clinics & Hospitals | OmniRelay",
   description:
-    "24/7 AI Voice Receptionist, WhatsApp OPD booking & walk-in queues, digital prescriptions, Google Maps review growth, and GST billing for Indian clinics and hospitals.",
+    "Autonomous AI Voice & WhatsApp agents that support your clinic team 24/7 — OPD scheduling, patient care follow-ups, digital prescriptions, Google review growth, and GST billing.",
 };
 
 const CLINIC_MODULES = [
   {
     icon: PhoneCall,
-    title: "24/7 AI Voice Receptionist",
-    desc: "Answers missed & after-hours clinic calls in natural Hindi, English, and regional languages—books directly into doctor slots with 1-minute pulse metering.",
+    title: "Agentic AI Voice Support",
+    desc: "Autonomous voice agents answer patient calls 24/7 in natural Hindi, English, and regional languages—resolving queries and booking directly into doctor slots.",
   },
   {
     icon: CalendarCheck,
-    title: "WhatsApp OPD Booking & Queue",
-    desc: "Patients book, reschedule, and get 24h/2h WhatsApp reminders without downloading any app. Doctors receive automated daily shift rosters.",
+    title: "Agentic WhatsApp Scheduling & Queue",
+    desc: "Patients book, reschedule, and receive 24h/2h WhatsApp reminders automatically. Doctors get daily shift rosters dispatched without manual follow-up.",
   },
   {
     icon: QrCode,
-    title: "Google Maps & Review Growth",
-    desc: "2 hours after every completed visit, patients get a polite WhatsApp & email review link, plus printable reception QR standees to climb Google Maps Top 3.",
+    title: "Autonomous Google Review & Growth Engine",
+    desc: "2 hours after every completed visit, AI agents trigger a polite WhatsApp & email review invite, paired with clinic-desk QR posters to climb Google Maps Top 3.",
   },
   {
     icon: FileText,
@@ -54,8 +54,8 @@ const CLINIC_MODULES = [
 
 const COMPARISON_ROWS = [
   { feature: "Flat Pricing (Unlimited Doctors)", omnirelay: "₹399 – ₹3,499/mo", practo: "₹1,499 – ₹5,000+/mo + commissions", whatsappOnly: "₹1,500 – ₹2,799/mo" },
-  { feature: "24/7 AI Voice Call Receptionist", omnirelay: "Included (250–1,500 mins)", practo: "Not included", whatsappOnly: "Not included" },
-  { feature: "WhatsApp Booking + OPD Queue", omnirelay: "Included", practo: "Limited", whatsappOnly: "Manual / No OPD Queue" },
+  { feature: "24/7 Agentic AI Voice Support", omnirelay: "Included (250–1,500 mins)", practo: "Not included", whatsappOnly: "Not included" },
+  { feature: "Agentic WhatsApp Booking + OPD Queue", omnirelay: "Included", practo: "Limited", whatsappOnly: "Manual / No OPD Queue" },
   { feature: "Post-Visit Google Review & QR Engine", omnirelay: "Included (Pro Growth+)", practo: "Not included", whatsappOnly: "Not included" },
   { feature: "Patient Data Ownership", omnirelay: "100% Yours (Zero marketplace poaching)", practo: "Shared marketplace", whatsappOnly: "Yours" },
 ];
@@ -73,14 +73,15 @@ export default function ClinicsPage() {
             Built for Indian Clinics, Polyclinics &amp; Hospitals
           </span>
           <h1 className="mt-5 text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-slate-900 leading-[1.1]">
-            Turn Missed Calls &amp; Walk-Ins Into{" "}
+            Agentic AI Support That Powers{" "}
             <span className="bg-gradient-to-r from-[#087fb9] to-[#18bfc5] bg-clip-text text-transparent">
-              Confirmed OPD Bookings &amp; 5★ Google Reviews
+              Every Patient Touchpoint &amp; 5★ Google Growth
             </span>
           </h1>
           <p className="mt-5 max-w-2xl mx-auto text-lg text-slate-600">
-            One unified Clinic OS combining <strong>AI Voice Reception</strong>, <strong>WhatsApp OPD Scheduling</strong>,{" "}
-            <strong>Digital Prescriptions</strong>, and <strong>Automated Google Review Growth</strong>—with zero per-doctor fees.
+            Empower your doctors and care staff with autonomous <strong>AI Voice Support</strong>,{" "}
+            <strong>Agentic WhatsApp Scheduling</strong>, <strong>Digital Prescriptions</strong>, and{" "}
+            <strong>Automated Google Review Growth</strong>—with zero per-doctor fees.
           </p>
 
           <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
@@ -110,9 +111,9 @@ export default function ClinicsPage() {
       <section className="py-16 px-6">
         <div className="max-w-6xl mx-auto">
           <div className="text-center max-w-2xl mx-auto">
-            <h2 className="text-3xl font-bold text-slate-900">Everything Your Reception Desk Needs in One Place</h2>
+            <h2 className="text-3xl font-bold text-slate-900">Agentic AI Support Built for Modern Care Teams</h2>
             <p className="mt-2 text-slate-600">
-              Replace disconnected WhatsApp tools, missed phone calls, and manual review chasing.
+              Autonomous AI agents handle routine calls, scheduling, follow-ups, and review requests so your staff can focus on patients.
             </p>
           </div>
           <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
