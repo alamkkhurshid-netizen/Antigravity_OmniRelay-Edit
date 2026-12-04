@@ -26,7 +26,7 @@ export async function GET() {
       .order("name"),
     admin
       .from("review_requests")
-      .select("id, location_id, customer_name, customer_phone, customer_email, channel, status, short_code, scheduled_for, sent_at, clicked_at, failure_reason, created_at, location:business_locations(name)")
+      .select("id, location_id, customer_name, customer_phone, customer_email, channel, status, short_code, scheduled_for, sent_at, clicked_at, failure_reason, metadata, created_at, location:business_locations(name)")
       .eq("organization_id", organization.id)
       .gte("created_at", thirtyDaysAgo)
       .order("created_at", { ascending: false })
@@ -48,6 +48,7 @@ export async function GET() {
 
   const sentCount = requests.filter((r) => ["sent", "clicked", "feedback_submitted"].includes(r.status)).length;
   const clickedCount = requests.filter((r) => Boolean(r.clicked_at) && r.channel !== "qr").length;
+  const googleCtaClicks = requests.filter((r) => Boolean((r.metadata as Record<string, unknown> | null)?.google_cta_clicked_at)).length;
   const qrScans = requests.filter((r) => r.channel === "qr").length;
   const ctrPercent = sentCount > 0 ? Math.round((clickedCount / sentCount) * 100) : 0;
 
@@ -60,6 +61,7 @@ export async function GET() {
     kpis: {
       sent30d: sentCount,
       clicks30d: clickedCount,
+      googleCtaClicks30d: googleCtaClicks,
       ctrPercent,
       qrScans30d: qrScans,
       privateFeedbackTotal: feedback.length,

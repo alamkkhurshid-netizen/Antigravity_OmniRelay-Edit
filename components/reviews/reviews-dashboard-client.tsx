@@ -37,6 +37,7 @@ interface ReviewRequestRow {
   short_code: string;
   sent_at: string | null;
   clicked_at: string | null;
+  metadata?: { google_cta_clicked_at?: string } | null;
   created_at: string;
   location?: { name: string } | { name: string }[] | null;
 }
@@ -58,6 +59,7 @@ interface DashboardPayload {
   kpis: {
     sent30d: number;
     clicks30d: number;
+    googleCtaClicks30d?: number;
     ctrPercent: number;
     qrScans30d: number;
     privateFeedbackTotal: number;
@@ -199,10 +201,10 @@ export function ReviewsDashboardClient() {
           <div className="mt-1 text-2xl font-bold text-slate-900">{data?.kpis.sent30d ?? 0}</div>
         </div>
         <div className="rounded-2xl border border-slate-200 bg-white p-4">
-          <div className="text-xs font-medium text-slate-500">Review Link Clicks (CTR)</div>
+          <div className="text-xs font-medium text-slate-500">Link Opens &amp; Google Taps (30d)</div>
           <div className="mt-1 text-2xl font-bold text-teal-700">
             {data?.kpis.clicks30d ?? 0}{" "}
-            <span className="text-sm font-medium text-slate-500">({data?.kpis.ctrPercent ?? 0}%)</span>
+            <span className="text-sm font-medium text-slate-500">({data?.kpis.ctrPercent ?? 0}% · {data?.kpis.googleCtaClicks30d ?? 0} Google taps)</span>
           </div>
         </div>
         <div className="rounded-2xl border border-slate-200 bg-white p-4">
@@ -416,6 +418,11 @@ export function ReviewsDashboardClient() {
                       <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700">
                         {row.status}
                       </span>
+                      {row.metadata?.google_cta_clicked_at && (
+                        <span className="ml-1.5 rounded-full bg-teal-50 px-2 py-0.5 text-[11px] font-medium text-teal-700">
+                          Google tapped
+                        </span>
+                      )}
                     </td>
                     <td className="py-2 text-xs text-slate-500">
                       {new Date(row.created_at).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}

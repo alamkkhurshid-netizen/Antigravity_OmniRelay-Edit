@@ -59,6 +59,22 @@ export function ReviewLandingClient({
     }
   }
 
+  function trackGoogleCtaClick() {
+    if (!reviewRequestId) return;
+    const payload = JSON.stringify({ reviewRequestId, event: "google_cta_click" });
+    if (typeof navigator !== "undefined" && typeof navigator.sendBeacon === "function") {
+      const blob = new Blob([payload], { type: "application/json" });
+      navigator.sendBeacon("/api/reviews/track", blob);
+    } else {
+      void fetch("/api/reviews/track", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: payload,
+        keepalive: true,
+      });
+    }
+  }
+
   return (
     <div className="min-h-screen bg-slate-50 px-4 py-10 text-slate-900">
       <div className="mx-auto max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
@@ -83,6 +99,7 @@ export function ReviewLandingClient({
             href={googleReviewUrl}
             target="_blank"
             rel="noopener noreferrer"
+            onClick={trackGoogleCtaClick}
             className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-teal-700 px-5 py-3.5 text-base font-semibold text-white shadow-sm transition hover:bg-teal-800"
           >
             <span>Leave a Google Review</span>

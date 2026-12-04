@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getWorkspace } from "@/lib/workspace";
 import { AnalyticsWorkspace } from "./analytics-workspace";
@@ -30,6 +31,7 @@ export default async function AnalyticsPage() {
   // Fetch initial 7d dataset for current organization
   const today = new Date();
   today.setHours(0, 0, 0, 0);
+  const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
 
   const [
     { data: appointments },
@@ -38,6 +40,7 @@ export default async function AnalyticsPage() {
     { data: careTasks },
     { data: resources },
     { data: usageEvents },
+    { data: reviewRequests },
   ] = await Promise.all([
     supabase
       .from("appointments")
@@ -66,7 +69,19 @@ export default async function AnalyticsPage() {
       .eq("organization_id", organization.id)
       .eq("channel", "whatsapp")
       .gte("occurred_at", today.toISOString()),
+    supabase
+      .from("review_requests")
+      .select("channel,status,clicked_at,metadata")
+      .eq("organization_id", organization.id)
+      .gte("created_at", thirtyDaysAgo),
   ]);
+
+  const revList = reviewRequests || [];
+  const reviewSent30d = revList.filter((r: any) => ["sent", "clicked", "feedback_submitted"].includes(r.status)).length;
+  const reviewLinkOpens30d = revList.filter((r: any) => Boolean(r.clicked_at) && r.channel !== "qr").length;
+  const reviewGoogleTaps30d = revList.filter((r: any) => Boolean(r.metadata?.google_cta_clicked_at)).length;
+  const reviewQrScans30d = revList.filter((r: any) => r.channel === "qr").length;
+  const reviewCtr30d = reviewSent30d > 0 ? Math.round((reviewLinkOpens30d / reviewSent30d) * 100) : 0;
 
   const initialWhatsappCounts = {
     messages: usageEvents?.length || 0,
@@ -131,13 +146,44 @@ export default async function AnalyticsPage() {
   );
 
   return (
-    <AnalyticsWorkspace
-      initialAnalytics={initialAnalytics}
-      initialAiPayload={initialAiPayload}
-      clinicName={organization.name}
-      doctors={doctorResources}
-      organizationId={organization.id}
-      initialWhatsappCounts={initialWhatsappCounts}
-    />
+    <div className="space-y-6">
+      <section className="rounded-2xl border border-slate-200 bg-white p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-base font-semibold text-slate-900">Google Reviews &amp; Local Growth (30d)</h2>
+            <p className="text-xs text-slate-500">Post-visit review invites, link opens, Google button taps, and reception QR scans.</p>
+          </div>
+          <Link href="/app/reviews" className="text-xs font-semibold text-teal-700 hover:underline">
+            Open Reviews Dashboard →
+          </Link>
+        </div>
+        <div className="mt-4 grid gap-3 sm:grid-cols-4">
+          <div className="rounded-xl bg-slate-50 p-3">
+            <div className="text-xs text-slate-500">Invites Sent</div>
+            <div className="mt-1 text-xl font-bold text-slate-900">{reviewSent30d}</div>
+          </div>
+          <div className="rounded-xl bg-slate-50 p-3">
+            <div className="text-xs text-slate-500">Link Opens (CTR)</div>
+            <div className="mt-1 text-xl font-bold text-teal-700">{reviewLinkOpens30d} <span className="text-xs font-medium text-slate-500">({reviewCtr30d}%)</span></div>
+          </div>
+          <div className="rounded-xl bg-slate-50 p-3">
+            <div className="text-xs text-slate-500">Google Button Taps</div>
+            <div className="mt-1 text-xl font-bold text-slate-900">{reviewGoogleTaps30d}</div>
+          </div>
+          <div className="rounded-xl bg-slate-50 p-3">
+            <div className="text-xs text-slate-500">Reception QR Scans</div>
+            <div className="mt-1 text-xl font-bold text-slate-900">{reviewQrScans30d}</div>
+          </div>
+        </div>
+      </section>
+      <AnalyticsWorkspace
+        initialAnalytics={initialAnalytics}
+        initialAiPayload={initialAiPayload}
+        clinicName={organization.name}
+        doctors={doctorResources}
+        organizationId={organization.id}
+        initialWhatsappCounts={initialWhatsappCounts}
+      />
+    </div>
   );
 }
