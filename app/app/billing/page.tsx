@@ -8,16 +8,28 @@ import { OperationalWallet } from "./operational-wallet";
 import { BillingControls } from "./billing-controls";
 import { ActiveWallet } from "./active-wallet";
 
-export default async function BillingPage() {
+export default async function BillingPage({
+  searchParams,
+}: {
+  searchParams?: Promise<{ order_id?: string }>;
+}) {
   const { supabase, organization } = await getWorkspace();
   if (!organization) redirect("/onboarding");
 
-  // Reconcile any recent pending Cashfree wallet top-ups (so return redirects & missed webhooks credit immediately)
-  if (isCashfreeConfigured()) {
+  const resolvedParams = searchParams ? await searchParams : {};
+  const queryOrderId = resolvedParams?.order_id?.trim() || "";
+  let adminClient: ReturnType<typeof createAdminClient> | null = null;
+  try {
+    adminClient = createAdminClient();
+  } catch {
+    adminClient = null;
+  }
+
+  // Reconcile any recent pending Cashfree wallet top-ups (or explicit ?order_id=topup_...)
+  if (isCashfreeConfigured() && adminClient) {
     try {
-      const admin = createAdminClient();
       const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
-      const { data: pendingTopups } = await admin
+      const { data: pendingTopups } = await adminClient
         .schema("billing")
         .from("wallet_transactions")
         .select("id, razorpay_order_id, amount_paise, gst_amount_paise")
@@ -27,18 +39,40 @@ export default async function BillingPage() {
         .gte("created_at", oneDayAgo)
         .limit(5);
 
+      const candidateOrderIds = new Map<string, { txId?: string; amountPaise?: number; gstPaise?: number }>();
       for (const tx of pendingTopups || []) {
-        const orderId = tx.razorpay_order_id;
-        if (!orderId) continue;
+        if (tx.razorpay_order_id) {
+          candidateOrderIds.set(tx.razorpay_order_id, {
+            txId: tx.id,
+            amountPaise: tx.amount_paise,
+            gstPaise: tx.gst_amount_paise ?? undefined,
+          });
+        }
+      }
+      if (queryOrderId.startsWith("topup_") && !candidateOrderIds.has(queryOrderId)) {
+        candidateOrderIds.set(queryOrderId, {});
+      }
+
+      for (const [orderId, meta] of candidateOrderIds.entries()) {
         try {
-          const cfOrder = (await getCashfreeOrder(orderId)) as { order_status?: string; order_amount?: number; cf_order_id?: string };
-          if (cfOrder.order_status === "PAID") {
+          const cfOrder = (await getCashfreeOrder(orderId)) as {
+            order_status?: string;
+            order_amount?: number;
+            cf_order_id?: string;
+            order_tags?: { organization_id?: string; base_amount_inr?: string; gst_amount_inr?: string };
+          };
+          if (
+            cfOrder.order_status === "PAID" &&
+            (!cfOrder.order_tags?.organization_id || cfOrder.order_tags.organization_id === organization.id)
+          ) {
             const payments = await getCashfreeOrderPayments(orderId);
             const successPayment = payments.find((p) => p.payment_status === "SUCCESS");
             const paymentId = String(successPayment?.cf_payment_id || cfOrder.cf_order_id || orderId);
             const totalPaise = Math.round(Number(cfOrder.order_amount ?? 0) * 100);
-            const basePaise = tx.amount_paise || Math.round(totalPaise / 1.18);
-            const gstPaise = tx.gst_amount_paise ?? (totalPaise - basePaise);
+            const basePaise =
+              meta.amountPaise ||
+              (cfOrder.order_tags?.base_amount_inr ? Math.round(Number(cfOrder.order_tags.base_amount_inr) * 100) : Math.round(totalPaise / 1.18));
+            const gstPaise = meta.gstPaise ?? (totalPaise - basePaise);
 
             const credited = await creditWallet(organization.id, basePaise, paymentId, orderId, gstPaise, {
               provider_payment_id: paymentId,
@@ -46,25 +80,27 @@ export default async function BillingPage() {
               gateway: "cashfree",
               reconciled_on_visit: true,
             });
-            await admin
-              .schema("billing")
-              .from("wallet_transactions")
-              .update({ status: "completed", invoice_number: `INV-${new Date().getFullYear()}-${paymentId.slice(-8).toUpperCase()}` })
-              .eq("id", tx.id);
+            if (meta.txId) {
+              await adminClient
+                .schema("billing")
+                .from("wallet_transactions")
+                .update({ status: "completed", invoice_number: `INV-${new Date().getFullYear()}-${paymentId.slice(-8).toUpperCase()}` })
+                .eq("id", meta.txId);
+            }
             if (credited.transactionId) {
-              await admin
+              await adminClient
                 .schema("billing")
                 .from("wallet_transactions")
                 .update({ status: "completed", invoice_number: `INV-${new Date().getFullYear()}-${paymentId.slice(-8).toUpperCase()}` })
                 .eq("id", credited.transactionId);
             }
           }
-        } catch {
-          // Ignore individual lookup errors
+        } catch (err) {
+          console.error("[BillingPage] Reconciliation error for order", orderId, err);
         }
       }
-    } catch {
-      // Non-blocking reconciliation
+    } catch (err) {
+      console.error("[BillingPage] Reconciliation outer error:", err);
     }
   }
   const [
@@ -85,8 +121,8 @@ export default async function BillingPage() {
     supabase.from("saas_invoices").select("id,invoice_number,plan_id,total_paise,status,issued_at,period_start,period_end").eq("organization_id",organization.id).order("issued_at",{ascending:false}).limit(8),
     supabase.from("operational_usage_events").select("id,source_type,message_category,delivery_status,estimated_total_paise,occurred_at,metadata").eq("organization_id",organization.id).order("occurred_at",{ascending:false}).limit(30),
     supabase.from("whatsapp_rate_cards").select("message_category,base_rate_paise,platform_fee_paise,source_version,verification_status").eq("channel","whatsapp").eq("country_code","IN").in("verification_status",["draft","verified"]),
-    supabase.schema("billing").from("tenant_wallets").select("balance_paise,warning_threshold_paise").eq("organization_id",organization.id).maybeSingle(),
-    supabase.schema("billing").from("tenant_pricing_tiers").select("tier_name,markup_percentage").eq("organization_id",organization.id).maybeSingle()
+    (adminClient ?? supabase).schema("billing").from("tenant_wallets").select("balance_paise,warning_threshold_paise").eq("organization_id",organization.id).maybeSingle(),
+    (adminClient ?? supabase).schema("billing").from("tenant_pricing_tiers").select("tier_name,markup_percentage").eq("organization_id",organization.id).maybeSingle()
   ]);
   const accessEnd=entitlement?.status==="active"?entitlement.current_period_end:entitlement?.trial_ends_at;
   const endLabel=accessEnd?new Intl.DateTimeFormat("en-IN",{day:"numeric",month:"long",year:"numeric"}).format(new Date(accessEnd)):"not scheduled";
