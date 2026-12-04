@@ -1,5 +1,6 @@
 import { createAdminClient } from "../supabase/admin";
-import { renderLowWalletAlertEmail, sendEmail } from "../email";
+import { renderLowWalletAlertEmail, resolveEmailSender, sendEmail } from "../email";
+import { buildGstInvoiceData, renderInvoiceHtml } from "./invoice";
 
 export interface ThresholdAlertResult {
   alertFired: boolean;
@@ -176,4 +177,94 @@ export async function dispatchVoiceQuotaAlertIfNeeded(
   }
 
   return { alertFired: true };
+}
+
+/**
+ * Sends a zero-storage GST Tax Invoice email when a wallet top-up or SaaS payment succeeds.
+ * Deduplicated via operational_events so webhook + return-URL reconciliation never double-emails.
+ */
+export async function sendGstInvoiceEmailIfNeeded(params: {
+  organizationId: string;
+  referenceId: string;
+  invoiceNumber: string;
+  baseAmountPaise: number;
+  gstAmountPaise: number;
+  paymentId: string;
+  orderId?: string | null;
+  customerGstin?: string | null;
+  description?: string;
+}): Promise<{ sent: boolean }> {
+  const admin = createAdminClient();
+  const errorCode = `INVOICE_EMAILED_${params.referenceId}`;
+
+  const { data: already } = await admin
+    .from("operational_events")
+    .select("id")
+    .eq("organization_id", params.organizationId)
+    .eq("error_code", errorCode)
+    .limit(1)
+    .maybeSingle();
+
+  if (already) return { sent: false };
+
+  const [{ data: org }, { data: profile }] = await Promise.all([
+    admin.from("organizations").select("name, vertical, extra").eq("id", params.organizationId).maybeSingle(),
+    admin.from("onboarding_profiles").select("email").eq("organization_id", params.organizationId).maybeSingle(),
+  ]);
+
+  const extra = (org?.extra || {}) as Record<string, any>;
+  const billingMeta = (extra.billing || {}) as Record<string, string>;
+  const toEmail = billingMeta.email || profile?.email;
+  if (!toEmail || !String(toEmail).includes("@")) return { sent: false };
+
+  const invoiceData = buildGstInvoiceData({
+    invoiceNumber: params.invoiceNumber,
+    organizationId: params.organizationId,
+    organizationName: org?.name || "Clinic",
+    amountPaise: params.baseAmountPaise,
+    gstAmountPaise: params.gstAmountPaise,
+    razorpayPaymentId: params.paymentId,
+    razorpayOrderId: params.orderId || undefined,
+    customerStateCode: billingMeta.state_code || "19",
+    customerGstin: params.customerGstin || billingMeta.gstin,
+    customerAddress: billingMeta.address,
+    issuedAt: new Date().toISOString().split("T")[0],
+  });
+
+  const invoiceHtml = renderInvoiceHtml(invoiceData);
+  const appUrl = (process.env.NEXT_PUBLIC_APP_URL || "https://omnirelay.in").replace(/\/+$/, "");
+  const invoiceUrl = `${appUrl}/api/billing/invoices/${encodeURIComponent(params.referenceId)}`;
+  const sender = resolveEmailSender({ orgName: "Synthycon Billing", orgExtra: null });
+
+  const mail = await sendEmail({
+    to: toEmail,
+    from: sender.from,
+    subject: `Tax Invoice ${params.invoiceNumber} — ₹${invoiceData.grandTotalInr.toFixed(2)} (Synthycon)`,
+    html: `<p>Dear ${org?.name || "Customer"},</p><p>Thank you for your payment of <strong>₹${invoiceData.grandTotalInr.toFixed(2)}</strong> (incl. 18% GST). Your Tax Invoice (<strong>${params.invoiceNumber}</strong>) is attached and also available anytime at <a href="${invoiceUrl}">${invoiceUrl}</a>.</p>`,
+    text: `Tax Invoice ${params.invoiceNumber} for ₹${invoiceData.grandTotalInr.toFixed(2)} (incl. 18% GST). View/Print PDF: ${invoiceUrl}`,
+    attachments: [
+      {
+        filename: `${params.invoiceNumber}.html`,
+        content: invoiceHtml,
+        encoding: "utf8",
+        contentType: "text/html",
+      },
+    ],
+    organizationId: params.organizationId,
+    templateId: "gst_invoice",
+  });
+
+  if (mail.success) {
+    await admin.from("operational_events").insert({
+      organization_id: params.organizationId,
+      event_source: "billing_invoice_mailer",
+      severity: "info",
+      error_code: errorCode,
+      safe_message: `Sent GST Invoice ${params.invoiceNumber} to ${toEmail}`,
+      metadata: { invoice_number: params.invoiceNumber, reference_id: params.referenceId },
+    });
+    return { sent: true };
+  }
+
+  return { sent: false };
 }

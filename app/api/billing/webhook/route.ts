@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import crypto from "crypto";
 import { creditWallet } from "@/lib/billing/wallet";
 import { verifyCashfreeWebhookSignature } from "@/lib/billing/cashfree";
+import { sendGstInvoiceEmailIfNeeded } from "@/lib/billing/alerts";
 
 export async function POST(request: Request) {
   try {
@@ -195,6 +196,16 @@ export async function POST(request: Request) {
           status: "completed",
         })
         .eq("id", creditResult.transactionId);
+
+      void sendGstInvoiceEmailIfNeeded({
+        organizationId,
+        referenceId: creditResult.transactionId,
+        invoiceNumber,
+        baseAmountPaise: basePaise,
+        gstAmountPaise: gstPaise,
+        paymentId,
+        orderId,
+      }).catch(() => {});
     }
 
     return NextResponse.json({

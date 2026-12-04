@@ -59,17 +59,17 @@ export interface InvoiceData {
 }
 
 export const OMNIRELAY_SUPPLIER_DEFAULT: InvoiceSupplierInfo = {
-  legalName: "OmniRelay Technologies Private Limited",
-  tradeName: "OmniRelay",
-  address: "Innov8 Hub, Building 4A, Tech Park Corridor",
-  city: "Bengaluru",
-  state: "Karnataka",
-  stateCode: "29",
-  pincode: "560103",
-  gstin: "29AABCO9999P1Z5",
-  pan: "AABCO9999P",
-  email: "billing@omnirelay.io",
-  website: "https://omnirelay.io",
+  legalName: process.env.SUPPLIER_LEGAL_NAME || "Therasynergy Biomedex LLP",
+  tradeName: "Synthycon",
+  address: process.env.SUPPLIER_ADDRESS || "India",
+  city: process.env.SUPPLIER_CITY || "Kolkata",
+  state: process.env.SUPPLIER_STATE || "West Bengal",
+  stateCode: process.env.SUPPLIER_STATE_CODE || "19",
+  pincode: process.env.SUPPLIER_PINCODE || "700001",
+  gstin: process.env.SUPPLIER_GSTIN || "Pending GSTIN",
+  pan: process.env.SUPPLIER_PAN || "Pending PAN",
+  email: process.env.SUPPLIER_EMAIL || "billing@synthycon.com",
+  website: "https://synthycon.com",
 };
 
 /**
@@ -321,6 +321,12 @@ export function renderInvoiceHtml(inv: InvoiceData): string {
         <p style="margin: 20px 0 0; font-weight: bold; color: #0f172a;">Authorized Signatory</p>
       </div>
     </div>
+    <div style="margin-top: 24px; text-align: center;" class="no-print">
+      <button onclick="window.print()" style="background:#0f172a;color:#fff;border:none;padding:10px 20px;border-radius:8px;font-weight:600;cursor:pointer;">
+        Print / Save as PDF
+      </button>
+    </div>
+    <style>@media print { .no-print { display: none !important; } body { background: #fff !important; } }</style>
   </div>
 </body>
 </html>`;

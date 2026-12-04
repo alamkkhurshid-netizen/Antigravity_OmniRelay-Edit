@@ -46,6 +46,32 @@ export async function GET(
         .or(`id.eq.${id},invoice_number.eq.${id},razorpay_order_id.eq.${id},razorpay_payment_id.eq.${id}`)
         .maybeSingle();
       tx = foundTx;
+
+      // Also support SaaS subscription order IDs from saas_billing_orders (zero extra storage)
+      if (!tx) {
+        const { data: saasOrder } = await admin
+          .from("saas_billing_orders")
+          .select("id, organization_id, plan_id, amount_paise, base_amount_paise, gst_amount_paise, customer_gstin, provider_order_id, provider_payment_id, status, paid_at, created_at")
+          .or(`id.eq.${id},provider_order_id.eq.${id}`)
+          .maybeSingle();
+        if (saasOrder) {
+          const totalPaise = saasOrder.amount_paise || 0;
+          const basePaise = saasOrder.base_amount_paise ?? Math.round(totalPaise / 1.18);
+          const gstPaise = saasOrder.gst_amount_paise ?? (totalPaise - basePaise);
+          tx = {
+            id: saasOrder.id,
+            organization_id: saasOrder.organization_id,
+            amount_paise: basePaise,
+            gst_amount_paise: gstPaise,
+            razorpay_payment_id: saasOrder.provider_payment_id || saasOrder.id,
+            razorpay_order_id: saasOrder.provider_order_id,
+            invoice_number: `INV-PLAN-${new Date(saasOrder.paid_at || saasOrder.created_at).getFullYear()}-${saasOrder.id.slice(0, 8).toUpperCase()}`,
+            status: saasOrder.status,
+            created_at: saasOrder.paid_at || saasOrder.created_at,
+            metadata: { customer_gstin: saasOrder.customer_gstin, plan_id: saasOrder.plan_id },
+          };
+        }
+      }
     }
 
     if (!tx) {
@@ -78,16 +104,17 @@ export async function GET(
     const extra = (org?.extra || {}) as Record<string, unknown>;
     const billingMeta = (extra.billing || {}) as Record<string, string>;
 
+    const txMeta = (tx.metadata || {}) as Record<string, string>;
     const invoiceData = buildGstInvoiceData({
       invoiceNumber: tx.invoice_number || `INV-${new Date(tx.created_at).getFullYear()}-${(tx.razorpay_payment_id || tx.id).slice(-8).toUpperCase()}`,
       organizationId: tx.organization_id,
-      organizationName: org?.name || "Demo Clinic",
+      organizationName: org?.name || "Clinic",
       amountPaise: tx.amount_paise,
       gstAmountPaise: tx.gst_amount_paise,
       razorpayPaymentId: tx.razorpay_payment_id || tx.id,
       razorpayOrderId: tx.razorpay_order_id,
-      customerStateCode: billingMeta.state_code || "29",
-      customerGstin: billingMeta.gstin,
+      customerStateCode: billingMeta.state_code || "19",
+      customerGstin: txMeta.customer_gstin || billingMeta.gstin,
       customerAddress: billingMeta.address,
       issuedAt: new Date(tx.created_at).toISOString().split("T")[0],
     });
