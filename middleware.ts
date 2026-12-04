@@ -63,7 +63,7 @@ export async function middleware(request: NextRequest) {
     frame-src 'self' https://api.razorpay.com https://checkout.razorpay.com https://www.facebook.com https://web.facebook.com https://*.cashfree.com;
     object-src 'none';
     base-uri 'self';
-    form-action 'self';
+    form-action 'self' https://*.cashfree.com;
     frame-ancestors 'none';
   `.replace(/\s{2,}/g, ' ').trim();
 

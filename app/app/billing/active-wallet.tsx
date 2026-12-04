@@ -69,6 +69,12 @@ export function ActiveWallet({ wallet, tier, organizationId }: ActiveWalletProps
         cf.checkout({
           paymentSessionId: data.payment_session_id,
           redirectTarget: "_self",
+        }).then((result) => {
+          if (result?.error) {
+            alert("Cashfree error: " + JSON.stringify(result.error));
+          }
+        }).catch((err) => {
+          alert(err instanceof Error ? err.message : "Cashfree checkout failed");
         });
         return;
       }

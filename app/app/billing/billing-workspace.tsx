@@ -101,6 +101,14 @@ export function BillingWorkspace({
         cf.checkout({
           paymentSessionId: order.payment_session_id,
           redirectTarget: "_self",
+        }).then((result) => {
+          if (result?.error) {
+            setBusy(null);
+            setMessage("Cashfree error: " + JSON.stringify(result.error));
+          }
+        }).catch((err) => {
+          setBusy(null);
+          setMessage(err instanceof Error ? err.message : "Cashfree checkout failed");
         });
         return;
       }
