@@ -118,10 +118,10 @@ export function ActiveWallet({ wallet, tier, organizationId }: ActiveWalletProps
         <div>
           <h2 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
             <MessageSquare className="size-5 text-[#1bc5a8]" />
-            WhatsApp Message Wallet
+            AI Voice &amp; Usage Wallet
           </h2>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            Prepaid balance for operational messages (Booking Confirmations & Reminders).
+            Prepaid balance for Synthycon Voice overage minutes &amp; usage. Direct Meta WhatsApp fees are billed separately by Meta.
           </p>
         </div>
         <div className="flex items-center gap-2 rounded-lg bg-slate-50 px-3 py-1.5 dark:bg-slate-800">
