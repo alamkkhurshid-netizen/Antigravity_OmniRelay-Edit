@@ -100,32 +100,7 @@ export function BillingWorkspace({
         const cf = CashfreeInit({ mode: order.mode || "production" });
         cf.checkout({
           paymentSessionId: order.payment_session_id,
-          redirectTarget: "_modal",
-        }).then(async (result) => {
-          if (result.error) {
-            setBusy(null);
-            setMessage("Payment window closed or cancelled.");
-            return;
-          }
-
-          // Verify with backend
-          setMessage("Verifying payment with Cashfree…");
-          const verify = await fetch("/api/billing/verify", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ order_id: order.order_id }),
-          });
-          const confirmed = await verify.json();
-          if (!verify.ok) {
-            setBusy(null);
-            setMessage(confirmed.error || "Payment verification failed");
-            return;
-          }
-          setMessage(`${order.plan_name} is active! Refreshing your workspace…`);
-          window.setTimeout(() => router.refresh(), 1000);
-        }).catch((err) => {
-          setBusy(null);
-          setMessage(err instanceof Error ? err.message : "Payment cancelled");
+          redirectTarget: "_self",
         });
         return;
       }

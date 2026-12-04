@@ -68,17 +68,7 @@ export function ActiveWallet({ wallet, tier, organizationId }: ActiveWalletProps
         const cf = CashfreeInit({ mode: data.mode || "production" });
         cf.checkout({
           paymentSessionId: data.payment_session_id,
-          redirectTarget: "_modal",
-        }).then((result) => {
-          if (result.error) {
-            alert("Payment window closed or cancelled.");
-            return;
-          }
-          alert("Payment completed! Updating wallet balance...");
-          window.setTimeout(() => router.refresh(), 1000);
-        }).catch((err) => {
-          console.error(err);
-          alert(err instanceof Error ? err.message : "Payment cancelled");
+          redirectTarget: "_self",
         });
         return;
       }
