@@ -1,5 +1,8 @@
 import { redirect } from "next/navigation";
 import { getWorkspace } from "@/lib/workspace";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { getCashfreeOrder, getCashfreeOrderPayments, isCashfreeConfigured } from "@/lib/billing/cashfree";
+import { creditWallet } from "@/lib/billing/wallet";
 import { BillingWorkspace } from "./billing-workspace";
 import { OperationalWallet } from "./operational-wallet";
 import { BillingControls } from "./billing-controls";
@@ -8,6 +11,62 @@ import { ActiveWallet } from "./active-wallet";
 export default async function BillingPage() {
   const { supabase, organization } = await getWorkspace();
   if (!organization) redirect("/onboarding");
+
+  // Reconcile any recent pending Cashfree wallet top-ups (so return redirects & missed webhooks credit immediately)
+  if (isCashfreeConfigured()) {
+    try {
+      const admin = createAdminClient();
+      const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+      const { data: pendingTopups } = await admin
+        .schema("billing")
+        .from("wallet_transactions")
+        .select("id, razorpay_order_id, amount_paise, gst_amount_paise")
+        .eq("organization_id", organization.id)
+        .eq("transaction_type", "top_up")
+        .eq("status", "pending")
+        .gte("created_at", oneDayAgo)
+        .limit(5);
+
+      for (const tx of pendingTopups || []) {
+        const orderId = tx.razorpay_order_id;
+        if (!orderId) continue;
+        try {
+          const cfOrder = (await getCashfreeOrder(orderId)) as { order_status?: string; order_amount?: number; cf_order_id?: string };
+          if (cfOrder.order_status === "PAID") {
+            const payments = await getCashfreeOrderPayments(orderId);
+            const successPayment = payments.find((p) => p.payment_status === "SUCCESS");
+            const paymentId = String(successPayment?.cf_payment_id || cfOrder.cf_order_id || orderId);
+            const totalPaise = Math.round(Number(cfOrder.order_amount ?? 0) * 100);
+            const basePaise = tx.amount_paise || Math.round(totalPaise / 1.18);
+            const gstPaise = tx.gst_amount_paise ?? (totalPaise - basePaise);
+
+            const credited = await creditWallet(organization.id, basePaise, paymentId, orderId, gstPaise, {
+              provider_payment_id: paymentId,
+              provider_order_id: orderId,
+              gateway: "cashfree",
+              reconciled_on_visit: true,
+            });
+            await admin
+              .schema("billing")
+              .from("wallet_transactions")
+              .update({ status: "completed", invoice_number: `INV-${new Date().getFullYear()}-${paymentId.slice(-8).toUpperCase()}` })
+              .eq("id", tx.id);
+            if (credited.transactionId) {
+              await admin
+                .schema("billing")
+                .from("wallet_transactions")
+                .update({ status: "completed", invoice_number: `INV-${new Date().getFullYear()}-${paymentId.slice(-8).toUpperCase()}` })
+                .eq("id", credited.transactionId);
+            }
+          }
+        } catch {
+          // Ignore individual lookup errors
+        }
+      }
+    } catch {
+      // Non-blocking reconciliation
+    }
+  }
   const [
     { data: entitlement }, 
     { data: plans }, 

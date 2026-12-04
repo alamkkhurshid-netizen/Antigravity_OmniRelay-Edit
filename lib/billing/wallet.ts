@@ -73,7 +73,7 @@ export async function creditWallet(
 
   const supabase = createAdminClient();
 
-  const { data, error } = await supabase.rpc("credit_wallet", {
+  const { data, error } = await supabase.schema("billing").rpc("credit_wallet", {
     p_organization_id: organizationId,
     p_amount_paise: amountPaise,
     p_razorpay_payment_id: razorpayPaymentId,
