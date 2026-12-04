@@ -48,6 +48,10 @@ export async function createCashfreeOrder(params: CashfreeOrderParams): Promise<
     ? params.customerEmail
     : "billing@omnirelay.ai";
 
+  const appBaseUrl = (process.env.NEXT_PUBLIC_APP_URL || "https://omnirelay.in").replace(/\/+$/, "");
+  const resolvedReturnUrl = params.returnUrl || `${appBaseUrl}/app/billing?order_id=${encodeURIComponent(params.orderId)}`;
+  const resolvedNotifyUrl = params.notifyUrl || `${appBaseUrl}/api/billing/webhook`;
+
   const payload = {
     order_id: params.orderId,
     order_amount: Number(params.amountInr.toFixed(2)),
@@ -59,8 +63,8 @@ export async function createCashfreeOrder(params: CashfreeOrderParams): Promise<
       customer_phone: validPhone,
     },
     order_meta: {
-      return_url: params.returnUrl || null,
-      notify_url: params.notifyUrl || null,
+      return_url: resolvedReturnUrl,
+      notify_url: resolvedNotifyUrl,
     },
     order_tags: params.notes || undefined,
   };
