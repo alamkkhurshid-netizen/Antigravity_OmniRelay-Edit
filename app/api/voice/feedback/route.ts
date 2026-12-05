@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { getWorkspace } from "@/lib/workspace";
+import { maskPhoneNumber } from "@/lib/voice/privacy";
+import { getActorVoiceRole, recordVoiceTranscriptAccessAudit } from "@/lib/voice/security";
 
 export const dynamic = "force-dynamic";
 
@@ -22,6 +24,10 @@ export async function GET(request: Request) {
 
     if (phoneFilter) {
       const cleanDigits = phoneFilter.replace(/\D/g, "").slice(-10);
+      if (!cleanDigits || cleanDigits.length < 4) {
+        return NextResponse.json({ error: "Provide at least 4 digits for phone search." }, { status: 400 });
+      }
+      const { canViewTranscripts } = await getActorVoiceRole(supabase, organization.id, user.id);
       const [feedbackRes, apptsRes, callsRes] = await Promise.all([
         supabase
           .from("patient_feedback")
@@ -46,12 +52,33 @@ export async function GET(request: Request) {
           .limit(20),
       ]);
 
+      const rawCalls = callsRes.data || [];
+      if (canViewTranscripts && rawCalls.length > 0) {
+        const callIds = rawCalls.map((c: any) => c.id).filter(Boolean);
+        await recordVoiceTranscriptAccessAudit(organization.id, user.id, callIds, request);
+      }
+
+      const safeCalls = rawCalls.map((c: any) => ({
+        ...c,
+        contact_phone: maskPhoneNumber(String(c.contact_phone || "")),
+        recording_path: canViewTranscripts ? c.recording_path : null,
+        transcript: canViewTranscripts
+          ? c.transcript
+          : [{ speaker: "system", text: "[TRANSCRIPT_RESTRICTED: Accessible only to clinical doctors and workspace owners]" }],
+      }));
+
       return NextResponse.json({
         patient_cross_view: {
-          phone: phoneFilter,
-          feedback: feedbackRes.data || [],
-          appointments: apptsRes.data || [],
-          calls: callsRes.data || [],
+          phone: maskPhoneNumber(phoneFilter),
+          feedback: (feedbackRes.data || []).map((f: any) => ({
+            ...f,
+            patient_phone: maskPhoneNumber(String(f.patient_phone || "")),
+          })),
+          appointments: (apptsRes.data || []).map((a: any) => ({
+            ...a,
+            customer_phone: maskPhoneNumber(String(a.customer_phone || "")),
+          })),
+          calls: safeCalls,
         },
       });
     }

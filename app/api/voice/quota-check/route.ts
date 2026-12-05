@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getWorkspace } from "@/lib/workspace";
 import { getVoiceQuotaStatus } from "@/lib/billing/voice-quota";
+import { timingSafeTokenEqual } from "@/lib/voice/security";
 
 export const dynamic = "force-dynamic";
 
@@ -8,7 +9,7 @@ function isVoiceEngineAuthorized(req: NextRequest): boolean {
   const authHeader = req.headers.get("authorization") || req.headers.get("x-api-key") || "";
   const token = authHeader.replace(/^Bearer\s+/i, "").trim();
   const apiKey = process.env.VOICE_ENGINE_API_KEY || process.env.OMNIRELAY_VOICE_API_KEY;
-  return Boolean(token && apiKey && token === apiKey);
+  return timingSafeTokenEqual(token, apiKey);
 }
 
 export async function GET(req: NextRequest) {

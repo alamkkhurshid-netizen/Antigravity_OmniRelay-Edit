@@ -1,5 +1,11 @@
 import { NextResponse } from "next/server";
 import { getWorkspace } from "@/lib/workspace";
+import { maskPhoneNumber } from "@/lib/voice/privacy";
+import {
+  escapeIlikePattern,
+  getActorVoiceRole,
+  recordVoiceTranscriptAccessAudit,
+} from "@/lib/voice/security";
 
 export const dynamic = "force-dynamic";
 
@@ -36,7 +42,7 @@ export async function GET(request: Request) {
       .limit(150);
 
     if (doctorFilter && doctorFilter !== "all") {
-      query = query.ilike("doctor_name", `%${doctorFilter}%`);
+      query = query.ilike("doctor_name", `%${escapeIlikePattern(doctorFilter)}%`);
     }
     if (outcomeFilter && outcomeFilter !== "all") {
       query = query.eq("outcome", outcomeFilter);
@@ -66,6 +72,8 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
 
+    const { canViewTranscripts } = await getActorVoiceRole(supabase, organization.id, user.id);
+
     let items = rows || [];
     if (searchQ) {
       items = items.filter(
@@ -76,6 +84,20 @@ export async function GET(request: Request) {
       );
     }
 
+    if (canViewTranscripts && items.length > 0) {
+      const ids = items.map((r: any) => r.id).filter(Boolean);
+      await recordVoiceTranscriptAccessAudit(organization.id, user.id, ids, request);
+    }
+
+    const safeItems = items.map((r: any) => ({
+      ...r,
+      contact_phone: maskPhoneNumber(String(r.contact_phone || "")),
+      recording_path: canViewTranscripts ? r.recording_path : null,
+      transcript: canViewTranscripts
+        ? r.transcript
+        : [{ speaker: "system", text: "[TRANSCRIPT_RESTRICTED: Accessible only to clinical doctors and workspace owners]" }],
+    }));
+
     const doctors = Array.from(
       new Set(
         (rows || [])
@@ -85,9 +107,10 @@ export async function GET(request: Request) {
     ).sort();
 
     return NextResponse.json({
-      recordings: items,
+      recordings: safeItems,
       doctors,
       retention_days: 60,
+      transcript_access_granted: canViewTranscripts,
     });
   } catch (err: any) {
     console.error("[VOICE_RECORDINGS_GET] Error:", err);

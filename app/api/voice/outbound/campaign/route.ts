@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { getWorkspace } from "@/lib/workspace";
+import { getActorVoiceRole, resolveAuthorizedCallerId } from "@/lib/voice/security";
+import { getVoiceQuotaStatus } from "@/lib/billing/voice-quota";
 
 export const dynamic = "force-dynamic";
 
@@ -56,11 +58,41 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
+    const { role, clinicRole } = await getActorVoiceRole(supabase, organization.id, user.id);
+    if (role !== "owner" && role !== "admin" && clinicRole !== "doctor") {
+      return NextResponse.json(
+        { error: "Forbidden: Bulk outbound campaigns require workspace owner, admin, or doctor role." },
+        { status: 403 }
+      );
+    }
+
     const body = await request.json();
     const offerName = String(body?.offer_name || "").trim();
-    const contacts = Array.isArray(body?.contacts) ? body.contacts : [];
+    const contacts = Array.isArray(body?.contacts) ? body.contacts.slice(0, 200) : [];
     if (!offerName || contacts.length === 0) {
       return NextResponse.json({ error: "Offer name and at least 1 contact are required." }, { status: 400 });
+    }
+
+    const callerCheck = await resolveAuthorizedCallerId(supabase, organization.id, body?.caller_id);
+    if (!callerCheck.authorized) {
+      return NextResponse.json(
+        { error: "Forbidden: caller_id is not registered to this workspace." },
+        { status: 403 }
+      );
+    }
+
+    if (!body?.dry_run) {
+      try {
+        const quota = await getVoiceQuotaStatus(organization.id);
+        if (!quota.allowed && quota.reason === "QUOTA_AND_WALLET_EXHAUSTED") {
+          return NextResponse.json(
+            { error: "Voice quota and wallet balance exhausted. Please top up before launching a campaign." },
+            { status: 402 }
+          );
+        }
+      } catch (qErr) {
+        console.warn("[VOICE_CAMPAIGN_POST] Non-fatal quota check skip:", qErr);
+      }
     }
 
     const engineUrl = (process.env.VOICE_ENGINE_URL || "https://130.210.29.75.sslip.io").replace(/\/$/, "");
@@ -82,6 +114,7 @@ export async function POST(request: Request) {
         campaign_type: body?.campaign_type || "marketing",
         contacts,
         tenant_id: organization.id,
+        caller_id: callerCheck.callerId,
         dry_run: Boolean(body?.dry_run),
       }),
     });

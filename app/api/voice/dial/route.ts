@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getWorkspace } from "@/lib/workspace";
+import { resolveAuthorizedCallerId } from "@/lib/voice/security";
 
 export const dynamic = "force-dynamic";
 
@@ -47,7 +48,14 @@ export async function POST(request: Request) {
     const appointmentTime = body.appointment_time || "your scheduled time";
     const appointmentId = body.appointment_id || undefined;
     const offerName = body.offer_name || undefined;
-    const callerId = body.caller_id || "08047283676";
+    const callerCheck = await resolveAuthorizedCallerId(supabase, organization.id, body.caller_id);
+    if (!callerCheck.authorized) {
+      return NextResponse.json(
+        { error: "Forbidden: caller_id is not registered to this workspace." },
+        { status: 403 }
+      );
+    }
+    const callerId = callerCheck.callerId;
 
     const voicePayload = {
       to_phone: phone,

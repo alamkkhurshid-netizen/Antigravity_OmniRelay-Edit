@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getWorkspace } from "@/lib/workspace";
+import { resolveAuthorizedCallerId } from "@/lib/voice/security";
 
 export const dynamic = "force-dynamic";
 
@@ -41,14 +42,27 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Phone number is required." }, { status: 400 });
     }
 
-    // Call Voice Engine /dial endpoint
+    const callerCheck = await resolveAuthorizedCallerId(supabase, organization.id, body.caller_id);
+    if (!callerCheck.authorized) {
+      return NextResponse.json(
+        { error: "Forbidden: caller_id is not registered to this workspace." },
+        { status: 403 }
+      );
+    }
+
+    // Call Voice Engine /dial endpoint bound strictly to authenticated workspace
     const voicePayload = {
       to_phone: phone,
       patient_name: body.tester_name || user.email?.split("@")[0] || "Doctor",
       doctor_name: body.bot_name || "Maya AI",
       appointment_time: "Now (Interactive Test)",
       campaign_type: body.campaign_type || (body.agent_role === "sales" ? "sales_package" : "demo_test"),
-      caller_id: body.caller_id || "08047291019",
+      caller_id: callerCheck.callerId,
+      tenant_id: organization.id,
+      custom_context: {
+        organization_id: organization.id,
+        user_id: user.id,
+      },
     };
 
     try {

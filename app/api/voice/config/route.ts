@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getWorkspace } from "@/lib/workspace";
+import { sanitizeGoogleReviewUrl } from "@/lib/voice/security";
 
 export const dynamic = "force-dynamic";
 
@@ -148,11 +149,24 @@ export async function POST(request: Request) {
       typeof (rawHoursForPayload as any)._persona_settings === "object" && (rawHoursForPayload as any)._persona_settings
         ? (rawHoursForPayload as any)._persona_settings
         : {};
+    const rawReviewUrl = typeof body.google_review_url === "string" ? body.google_review_url.trim() : "";
+    let validatedReviewUrl = existingPersonaSettings.google_review_url || "";
+    if (rawReviewUrl) {
+      const sanitized = sanitizeGoogleReviewUrl(rawReviewUrl);
+      if (!sanitized) {
+        return NextResponse.json(
+          { error: "Google Review URL must be a valid https:// Google or g.page URL." },
+          { status: 400 }
+        );
+      }
+      validatedReviewUrl = sanitized;
+    }
+
     const mergedOperatingHours = {
       ...rawHoursForPayload,
       _persona_settings: {
         ...existingPersonaSettings,
-        google_review_url: body.google_review_url?.trim() || existingPersonaSettings.google_review_url || "",
+        google_review_url: validatedReviewUrl,
         followup_language_mode: body.followup_language_mode || existingPersonaSettings.followup_language_mode || "auto_location",
         clinic_city: body.clinic_city?.trim() || existingPersonaSettings.clinic_city || "",
       },

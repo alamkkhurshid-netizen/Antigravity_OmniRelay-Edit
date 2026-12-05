@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { sanitizeGoogleReviewUrl } from "@/lib/voice/security";
 
 export const dynamic = "force-dynamic";
 
@@ -31,7 +32,8 @@ export async function GET(
         })
         .eq("id", row.id);
 
-      return NextResponse.redirect(row.google_review_url || FALLBACK_REVIEW_URL, 302);
+      const safeTarget = sanitizeGoogleReviewUrl(row.google_review_url) || FALLBACK_REVIEW_URL;
+      return NextResponse.redirect(safeTarget, 302);
     }
   } catch (err) {
     console.warn("[Review Redirect] Lookup failed, using fallback:", err);

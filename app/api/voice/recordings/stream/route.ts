@@ -1,5 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getWorkspace } from "@/lib/workspace";
+import {
+  getActorVoiceRole,
+  isValidRecordingRelPath,
+  recordVoiceTranscriptAccessAudit,
+} from "@/lib/voice/security";
 
 export const dynamic = "force-dynamic";
 
@@ -14,15 +19,27 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const relPath = request.nextUrl.searchParams.get("path")?.trim() || "";
-    if (!relPath || relPath.includes("..") || !relPath.endsWith(".mp3")) {
-      return NextResponse.json({ error: "Invalid recording path" }, { status: 400 });
+    const { canViewTranscripts } = await getActorVoiceRole(supabase, organization.id, user.id);
+    if (!canViewTranscripts) {
+      return NextResponse.json(
+        { error: "Forbidden: Clinical call recordings are restricted to workspace owners and doctors." },
+        { status: 403 }
+      );
     }
 
-    // Strict tenant isolation: clinic can only stream its own org_id recordings
-    const [pathOrg] = relPath.split("/");
-    if (pathOrg !== organization.id) {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    const relPath = request.nextUrl.searchParams.get("path")?.trim() || "";
+    if (!isValidRecordingRelPath(relPath, organization.id)) {
+      return NextResponse.json({ error: "Invalid or forbidden recording path" }, { status: 403 });
+    }
+
+    const { data: recRow } = await supabase
+      .from("voice_call_logs")
+      .select("id")
+      .eq("org_id", organization.id)
+      .eq("recording_path", relPath)
+      .maybeSingle();
+    if (recRow?.id) {
+      await recordVoiceTranscriptAccessAudit(organization.id, user.id, [recRow.id], request);
     }
 
     const engineUrl = (process.env.VOICE_ENGINE_URL || "https://130.210.29.75.sslip.io").replace(/\/$/, "");
