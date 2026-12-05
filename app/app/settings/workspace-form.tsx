@@ -60,6 +60,7 @@ export function WorkspaceForm({ organization, profile, locations: initialLocatio
         phone={state.phone} setPhone={state.setPhone}
         email={state.email} setEmail={state.setEmail}
         website={state.website} setWebsite={state.setWebsite}
+        logoUrl={state.logoUrl} setLogoUrl={state.setLogoUrl}
         businessPhoneError={state.businessPhoneError} websiteError={state.websiteError}
       />
 

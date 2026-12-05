@@ -40,9 +40,9 @@ export const metadata: Metadata = {
     "Agentic AI Voice, WhatsApp Flow, bookings, and local growth automation for clinics, retail, and hospitality.",
   icons: {
     icon: [
-      { url: "/favicon.ico", sizes: "any" },
       { url: "/favicon.svg", type: "image/svg+xml" },
       { url: "/favicon-32x32.png", type: "image/png", sizes: "32x32" },
+      { url: "/favicon.ico", sizes: "any" },
     ],
     apple: [{ url: "/apple-touch-icon.png", sizes: "180x180" }],
   },

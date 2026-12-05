@@ -7,10 +7,12 @@ import { CheckCircle2 } from "lucide-react";
 
 function LoginFormInner() {
   const searchParams = useSearchParams();
-  const initialMode = searchParams.get("mode") === "signup" ? "signup" : "signin";
-  const [mode, setMode] = useState<"signin" | "signup">(initialMode);
+  const initialMode = searchParams.get("mode") === "signup" ? "signup" : searchParams.get("mode") === "forgot" ? "forgot" : "signin";
+  const [mode, setMode] = useState<"signin" | "signup" | "forgot">(initialMode);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [phone, setPhone] = useState("");
+  const [website, setWebsite] = useState("");
   const [message, setMessage] = useState("");
   const [successNotice, setSuccessNotice] = useState("");
   const [busy, setBusy] = useState(false);
@@ -45,17 +47,36 @@ function LoginFormInner() {
 
     try {
       const supabase = createClient();
-      if (mode === "signup") {
+      if (mode === "forgot") {
+        const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+          redirectTo: `${window.location.origin}/auth/confirm?type=recovery&next=/auth/reset-password`,
+        });
+        if (error) {
+          setMessage(error.message);
+        } else {
+          setSuccessNotice(`Password reset link sent to ${email.trim()}. Check your inbox (and spam folder) to set a new password.`);
+        }
+      } else if (mode === "signup") {
         if (password.length < 6) {
           setMessage("Password must be at least 6 characters.");
           setBusy(false);
           return;
         }
+        const cleanPhone = phone.replace(/\D/g, "");
+        if (cleanPhone.length < 10) {
+          setMessage("Enter a valid 10-digit mobile number.");
+          setBusy(false);
+          return;
+        }
         const { data, error } = await supabase.auth.signUp({
-          email,
+          email: email.trim(),
           password,
           options: {
             emailRedirectTo: `${window.location.origin}/auth/callback?next=/onboarding`,
+            data: {
+              phone: cleanPhone.length === 10 ? `+91${cleanPhone}` : `+${cleanPhone}`,
+              website: website.trim() || null,
+            },
           },
         });
         if (error) {
@@ -133,14 +154,16 @@ function LoginFormInner() {
       </div>
 
       <span className="text-xs font-bold tracking-widest text-[#087fb9] uppercase mb-2 block">
-        {mode === "signup" ? "New Clinic Setup" : "Welcome to Synthycon"}
+        {mode === "signup" ? "New Clinic Setup" : mode === "forgot" ? "Password Recovery" : "Welcome to Synthycon"}
       </span>
       <h2 className="text-3xl font-semibold tracking-tight text-slate-900 mb-2">
-        {mode === "signup" ? "Create your workspace" : "Sign in to your workspace"}
+        {mode === "signup" ? "Create your workspace" : mode === "forgot" ? "Reset your password" : "Sign in to your workspace"}
       </h2>
       <p className="text-sm leading-relaxed text-slate-500 mb-6">
         {mode === "signup"
           ? "Start automating your clinic appointments, phone calls, and patient reminders."
+          : mode === "forgot"
+          ? "Enter your work email and we'll send you a secure reset link."
           : "Use your work account to open the clinic workspace."}
       </p>
 
@@ -156,7 +179,7 @@ function LoginFormInner() {
         </div>
       ) : (
         <>
-          {showGoogleAuth && (
+          {showGoogleAuth && mode !== "forgot" && (
             <>
               <button
                 onClick={googleSignIn}
@@ -188,24 +211,72 @@ function LoginFormInner() {
               />
             </div>
 
-            <div className="grid gap-1.5 text-sm font-semibold text-slate-700">
-              <label htmlFor="password">Password</label>
-              <input
-                id="password"
-                className="min-h-[48px] rounded-xl border border-slate-200 bg-white px-4 text-sm outline-none focus:border-[#18bfc5] focus:ring-4 focus:ring-[#18bfc5]/10 transition-all text-slate-900 placeholder:text-slate-400"
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder={mode === "signup" ? "Minimum 6 characters" : "••••••••"}
-                required
-              />
-            </div>
+            {mode !== "forgot" && (
+              <div className="grid gap-1.5 text-sm font-semibold text-slate-700">
+                <div className="flex items-center justify-between">
+                  <label htmlFor="password">Password</label>
+                  {mode === "signin" && (
+                    <button
+                      type="button"
+                      onClick={() => { setMode("forgot"); setMessage(""); setSuccessNotice(""); }}
+                      className="text-xs font-semibold text-[#087fb9] hover:underline"
+                    >
+                      Forgot password?
+                    </button>
+                  )}
+                </div>
+                <input
+                  id="password"
+                  className="min-h-[48px] rounded-xl border border-slate-200 bg-white px-4 text-sm outline-none focus:border-[#18bfc5] focus:ring-4 focus:ring-[#18bfc5]/10 transition-all text-slate-900 placeholder:text-slate-400"
+                  type="password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder={mode === "signup" ? "Minimum 6 characters" : "••••••••"}
+                  required
+                />
+              </div>
+            )}
+
+            {mode === "signup" && (
+              <>
+                <div className="grid gap-1.5 text-sm font-semibold text-slate-700">
+                  <label htmlFor="mobile">Mobile</label>
+                  <div className="flex min-h-[48px] overflow-hidden rounded-xl border border-slate-200 bg-white focus-within:border-[#18bfc5] focus-within:ring-4 focus-within:ring-[#18bfc5]/10 transition-all">
+                    <span className="flex items-center border-r border-slate-200 bg-slate-50 px-3 text-sm font-semibold text-slate-600">
+                      +91
+                    </span>
+                    <input
+                      id="mobile"
+                      className="w-full px-3 text-sm outline-none text-slate-900 placeholder:text-slate-400"
+                      type="tel"
+                      inputMode="tel"
+                      value={phone}
+                      onChange={(e) => setPhone(e.target.value)}
+                      placeholder="Enter your 10 digit mobile number"
+                      required
+                    />
+                  </div>
+                </div>
+
+                <div className="grid gap-1.5 text-sm font-semibold text-slate-700">
+                  <label htmlFor="website">Website URL <span className="font-normal text-slate-400">(optional)</span></label>
+                  <input
+                    id="website"
+                    className="min-h-[48px] rounded-xl border border-slate-200 bg-white px-4 text-sm outline-none focus:border-[#18bfc5] focus:ring-4 focus:ring-[#18bfc5]/10 transition-all text-slate-900 placeholder:text-slate-400"
+                    type="url"
+                    value={website}
+                    onChange={(e) => setWebsite(e.target.value)}
+                    placeholder="https://yourclinic.com"
+                  />
+                </div>
+              </>
+            )}
 
             <button
               className="mt-2 inline-flex min-h-[48px] items-center justify-center rounded-xl bg-gradient-to-r from-[#087fb9] to-[#18bfc5] px-4 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50 transition-all shadow-[0_4px_14px_rgba(8,127,185,0.2)] hover:shadow-[0_6px_20px_rgba(8,127,185,0.3)] hover:-translate-y-0.5"
               disabled={busy}
             >
-              {busy ? "Please wait…" : mode === "signup" ? "Create workspace" : "Sign in"}
+              {busy ? "Please wait…" : mode === "signup" ? "Create workspace" : mode === "forgot" ? "Send reset link" : "Sign in"}
             </button>
           </form>
         </>

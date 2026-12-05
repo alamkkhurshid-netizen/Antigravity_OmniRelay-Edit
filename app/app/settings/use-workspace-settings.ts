@@ -23,6 +23,7 @@ export function useWorkspaceSettings(
   const [phone, setPhone] = useState(String(profile?.primary_phone ?? ""));
   const [email, setEmail] = useState(String(profile?.email ?? ""));
   const [website, setWebsite] = useState(String(profile?.website ?? ""));
+  const [logoUrl, setLogoUrl] = useState(String(extra.logo_url ?? ""));
   const [customBrochureUrl, setCustomBrochureUrl] = useState(String(profile?.custom_brochure_url ?? ""));
   const [customBrochurePath, setCustomBrochurePath] = useState(String(profile?.custom_brochure_storage_path ?? ""));
   const [locations, setLocations] = useState<Location[]>(initialLocations);
@@ -285,6 +286,7 @@ export function useWorkspaceSettings(
           name,
           extra: {
             ...extra,
+            logo_url: logoUrl.trim() || null,
             business_category: category,
             onboarding_status: "foundation_complete",
             roster_dispatch: {
@@ -396,6 +398,7 @@ export function useWorkspaceSettings(
     clinicMode, setClinicMode, departments, setDepartments,
     providerDepartmentMap, setProviderDepartmentMap,
     phone, setPhone, email, setEmail, website, setWebsite,
+    logoUrl, setLogoUrl,
     customBrochureUrl, setCustomBrochureUrl, customBrochurePath,
     locations, setLocations, services, setServices, resources, setResources,
     providerId, setProviderId, providers, setProviders, provider,

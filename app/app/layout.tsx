@@ -22,7 +22,8 @@ export default async function DashboardLayout({ children }: { children: React.Re
     { data: criticalNotifications },
     { data: recentNotifications },
     { data: whatsappRates },
-    { data: profile }
+    { data: profile },
+    { data: subscription }
   ] = await Promise.all([
     supabase.rpc("is_oem_operator"),
     supabase.rpc("accept_workspace_invitations"),
@@ -32,6 +33,9 @@ export default async function DashboardLayout({ children }: { children: React.Re
     supabase.from("whatsapp_rate_cards").select("message_category,base_rate_paise,platform_fee_paise,source_version,verification_status").eq("channel","whatsapp").eq("country_code","IN").in("verification_status",["draft","verified"]),
     organization?.id
       ? supabase.from("onboarding_profiles").select("business_category").eq("organization_id", organization.id).maybeSingle()
+      : Promise.resolve({ data: null }),
+    organization?.id
+      ? supabase.from("saas_subscriptions").select("plan_id,status").eq("organization_id", organization.id).maybeSingle()
       : Promise.resolve({ data: null }),
     organization?.id
       ? Promise.all([
@@ -48,11 +52,26 @@ export default async function DashboardLayout({ children }: { children: React.Re
     (organization?.extra as { business_category?: string } | null)?.business_category ||
     "Healthcare";
 
+  const workspaceName = organization?.name || "Synthycon Workspace";
+  const workspaceLogoUrl = ((organization?.extra as { logo_url?: string } | null)?.logo_url) || null;
+  const planId = (subscription?.plan_id as string | undefined) || "free";
+  const planLabels: Record<string, string> = {
+    free: "Free Plan",
+    booking_starter: "Booking Starter",
+    whatsapp_pro: "WhatsApp Pro",
+    ai_clinic_growth: "AI Growth",
+    ai_voice_scale: "Voice Scale",
+  };
+  const workspacePlanLabel = planLabels[planId] || "Free Plan";
+
   return (
     <AppShell
       email={user.email ?? "member"}
       isOperator={isOperator === true}
       businessCategory={businessCategory}
+      workspaceName={workspaceName}
+      workspaceLogoUrl={workspaceLogoUrl}
+      workspacePlanLabel={workspacePlanLabel}
       unreadNotifications={unreadNotifications ?? 0}
       criticalNotifications={criticalNotifications ?? []}
       recentNotifications={recentNotifications ?? []}

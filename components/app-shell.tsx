@@ -212,6 +212,9 @@ export function AppShell({
   email,
   isOperator,
   businessCategory,
+  workspaceName = "Synthycon Workspace",
+  workspaceLogoUrl = null,
+  workspacePlanLabel = "Free Plan",
   unreadNotifications,
   criticalNotifications,
   recentNotifications,
@@ -221,6 +224,9 @@ export function AppShell({
   email: string;
   isOperator: boolean;
   businessCategory?: string;
+  workspaceName?: string;
+  workspaceLogoUrl?: string | null;
+  workspacePlanLabel?: string;
   unreadNotifications: number;
   criticalNotifications: NotificationItem[];
   recentNotifications: NotificationItem[];
@@ -419,22 +425,36 @@ export function AppShell({
           </div>
         )}
         <div className="mb-6 flex items-center justify-center group-hover:justify-start group-focus-within:justify-start">
-          <Brand compact className="group-hover:hidden group-focus-within:hidden max-lg:hidden" />
-          <Brand className="hidden h-11 w-44 group-hover:flex group-focus-within:flex max-lg:flex" />
+          <div className="hidden lg:block lg:group-hover:hidden lg:group-focus-within:hidden">
+            <Brand compact />
+          </div>
+          <div className="block lg:hidden lg:group-hover:block lg:group-focus-within:block">
+            <Brand className="h-11 w-44" />
+          </div>
         </div>
-        <div className="flex items-center justify-center rounded-2xl border border-[#deddd6] bg-white/70 p-2.5 shadow-[0_7px_18px_rgba(35,46,52,.05)] group-hover:justify-start group-focus-within:justify-start max-lg:justify-start">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <span className="grid size-8 shrink-0 place-items-center overflow-hidden rounded-xl bg-[linear-gradient(135deg,#d9f5ee,#bfe3fa)]">
-            <img className="size-full object-contain p-1" src="/omnirelay-mark.png" alt="" />
-          </span>
-          <b className="hidden min-w-0 flex-1 flex-col pl-2 text-sm text-[#213548] group-hover:flex group-focus-within:flex max-lg:flex">
-            Synthycon Workspace
-            <small className="mt-0.5 text-xs font-medium text-[#77848b]">
-              {isRetail ? "Retail store" : "Trial workspace"}
+        <Link
+          href="/app/settings"
+          title="Customize company logo & workspace profile"
+          className="flex items-center justify-center rounded-2xl border border-[#deddd6] bg-white/80 p-2.5 shadow-[0_7px_18px_rgba(35,46,52,.05)] transition hover:border-[#18bfc5]/50 group-hover:justify-start group-focus-within:justify-start max-lg:justify-start"
+        >
+          {workspaceLogoUrl ? (
+            <span className="grid size-8 shrink-0 place-items-center overflow-hidden rounded-xl border border-slate-200 bg-white">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img className="size-full object-contain p-0.5" src={workspaceLogoUrl} alt={workspaceName} />
+            </span>
+          ) : (
+            <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-[#087fb9] to-[#18bfc5] text-xs font-bold text-white shadow-sm">
+              {(workspaceName || "S").trim().charAt(0).toUpperCase()}
+            </span>
+          )}
+          <b className="hidden min-w-0 flex-1 flex-col pl-2.5 text-sm text-[#213548] group-hover:flex group-focus-within:flex max-lg:flex">
+            <span className="truncate">{workspaceName}</span>
+            <small className="mt-0.5 truncate text-xs font-medium text-[#77848b]">
+              {isRetail ? `Retail · ${workspacePlanLabel}` : workspacePlanLabel}
             </small>
           </b>
-          <ChevronDown className="hidden size-4 text-[#77848b] group-hover:block group-focus-within:block max-lg:block" aria-hidden="true" />
-        </div>
+          <ChevronDown className="hidden size-4 shrink-0 text-[#77848b] group-hover:block group-focus-within:block max-lg:block" aria-hidden="true" />
+        </Link>
         <nav className="mt-5 flex flex-col gap-2" aria-label="Workspace navigation">
           {activeNav.map((group) => {
             const containsCurrent = group.items.some(([, href]) => href === pathname);
