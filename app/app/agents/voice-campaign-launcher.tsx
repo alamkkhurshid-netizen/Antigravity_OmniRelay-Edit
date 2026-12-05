@@ -122,6 +122,9 @@ export function VoiceCampaignLauncher() {
             >
               <option value="marketing">Health Camp / Promo</option>
               <option value="sales">Preventive Checkup Package</option>
+              <option value="care_recall">Chronic Care / Vaccination Recall</option>
+              <option value="report_ready">Lab Report Ready → Follow-Up</option>
+              <option value="prep_reminder">Pre-Visit Fasting / Prep Reminder</option>
             </select>
           </div>
         </div>
