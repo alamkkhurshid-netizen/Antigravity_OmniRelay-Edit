@@ -75,6 +75,9 @@ export async function GET() {
       ],
       sales_campaign_type: "promotional_leads",
       outbound_calling_window: { start: "09:30", end: "19:30" },
+      google_review_url: "",
+      followup_language_mode: "auto_location",
+      clinic_city: "",
     };
 
     let effectiveConfig = config || defaultConfig;
@@ -137,6 +140,23 @@ export async function POST(request: Request) {
     }
 
     const businessVertical = body.business_vertical || "healthcare";
+    const rawHoursForPayload =
+      typeof body.operating_hours === "object" && body.operating_hours
+        ? body.operating_hours
+        : { mon_sat: "09:00 - 19:00", sunday: "closed" };
+    const existingPersonaSettings =
+      typeof (rawHoursForPayload as any)._persona_settings === "object" && (rawHoursForPayload as any)._persona_settings
+        ? (rawHoursForPayload as any)._persona_settings
+        : {};
+    const mergedOperatingHours = {
+      ...rawHoursForPayload,
+      _persona_settings: {
+        ...existingPersonaSettings,
+        google_review_url: body.google_review_url?.trim() || existingPersonaSettings.google_review_url || "",
+        followup_language_mode: body.followup_language_mode || existingPersonaSettings.followup_language_mode || "auto_location",
+        clinic_city: body.clinic_city?.trim() || existingPersonaSettings.clinic_city || "",
+      },
+    };
     const verticalSettings = body.vertical_settings || {
       vertical: businessVertical,
       enable_booking: true,
@@ -159,7 +179,7 @@ export async function POST(request: Request) {
       enabled_languages: Array.isArray(body.enabled_languages) && body.enabled_languages.length > 0
         ? body.enabled_languages
         : ["en-IN", "hi-IN", "kn-IN"],
-      operating_hours: body.operating_hours || { mon_sat: "09:00 - 19:00", sunday: "closed" },
+      operating_hours: mergedOperatingHours,
       emergency_instructions: body.emergency_instructions || "Call 108 or proceed to the nearest emergency hospital immediately.",
       sms_confirmation_enabled: body.sms_confirmation_enabled !== false,
       whatsapp_confirmation_enabled: body.whatsapp_confirmation_enabled !== false,
@@ -239,6 +259,9 @@ export async function POST(request: Request) {
             sales_packages: payload.sales_packages,
             sales_campaign_type: payload.sales_campaign_type,
             outbound_calling_window: payload.outbound_calling_window,
+            google_review_url: mergedOperatingHours._persona_settings.google_review_url,
+            followup_language_mode: mergedOperatingHours._persona_settings.followup_language_mode,
+            clinic_city: mergedOperatingHours._persona_settings.clinic_city,
           },
         };
 

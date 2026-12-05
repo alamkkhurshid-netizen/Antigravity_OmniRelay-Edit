@@ -18,8 +18,11 @@ import {
   Sparkles,
   Smartphone,
   CheckCircle2,
-  AlertCircle
+  AlertCircle,
+  Star,
+  MapPin
 } from "lucide-react";
+import { Input } from "@/components/ui/input";
 import { VoiceSetupWizard } from "./voice-setup-wizard";
 
 interface VoiceCallLog {
@@ -56,6 +59,43 @@ export function VoiceDashboard({
   });
   const [isWizardOpen, setIsWizardOpen] = useState(!initialConfig?.onboarding_completed);
   const [expandedLogId, setExpandedLogId] = useState<string | null>(null);
+  const [googleReviewUrl, setGoogleReviewUrl] = useState(initialConfig?.google_review_url || "");
+  const [followupLanguageMode, setFollowupLanguageMode] = useState(
+    initialConfig?.followup_language_mode || "auto_location"
+  );
+  const [clinicCity, setClinicCity] = useState(initialConfig?.clinic_city || "");
+  const [savingFollowup, setSavingFollowup] = useState(false);
+  const [followupSavedMsg, setFollowupSavedMsg] = useState<string | null>(null);
+
+  const handleSaveFollowupSettings = async () => {
+    setSavingFollowup(true);
+    setFollowupSavedMsg(null);
+    try {
+      const res = await fetch("/api/voice/config", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ...config,
+          clinic_name: config?.clinic_name || "My Clinic",
+          receptionist_phone: config?.receptionist_phone || "9831582626",
+          google_review_url: googleReviewUrl.trim(),
+          followup_language_mode: followupLanguageMode,
+          clinic_city: clinicCity.trim(),
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data?.config) {
+        setConfig(data.config);
+        setFollowupSavedMsg("Saved!");
+      } else {
+        setFollowupSavedMsg(data?.error || "Save failed");
+      }
+    } catch {
+      setFollowupSavedMsg("Network error");
+    } finally {
+      setSavingFollowup(false);
+    }
+  };
 
   const virtualNumber = (!config?.virtual_number || config?.virtual_number === "08047283676") ? "08047291019" : config.virtual_number;
 
@@ -327,6 +367,78 @@ export function VoiceDashboard({
         </Card>
       </div>
 
+      {/* Follow-Up Care, Regional Language & Google Review Settings */}
+      <Card className="border-amber-500/30 bg-card shadow-xs">
+        <CardHeader className="pb-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Star className="h-4 w-4 text-amber-500" />
+              <CardTitle className="text-sm font-bold">
+                Follow-Up Care, Regional Language &amp; Google Review Settings
+              </CardTitle>
+            </div>
+            <Badge variant="outline" className="text-[10px] w-fit">
+              Sentiment-Gated • Compassionate Pace (0.98x)
+            </Badge>
+          </div>
+          <CardDescription className="text-xs">
+            Day-after follow-up calls greet patients in your clinic&apos;s regional language (with an English option) and send your Google Review link on WhatsApp only after positive feedback.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="grid grid-cols-1 md:grid-cols-4 gap-3 items-end text-xs">
+          <div className="space-y-1">
+            <label className="text-[11px] font-medium text-muted-foreground flex items-center gap-1">
+              <MapPin className="h-3 w-3" /> Clinic City / Location
+            </label>
+            <Input
+              value={clinicCity}
+              onChange={(e) => setClinicCity(e.target.value)}
+              placeholder="e.g. Kolkata, Delhi, Chennai"
+              className="h-8 text-xs"
+            />
+          </div>
+          <div className="space-y-1">
+            <label className="text-[11px] font-medium text-muted-foreground flex items-center gap-1">
+              <Languages className="h-3 w-3" /> Follow-Up Language
+            </label>
+            <select
+              value={followupLanguageMode}
+              onChange={(e) => setFollowupLanguageMode(e.target.value)}
+              className="w-full h-8 rounded-md border border-input bg-background px-2.5 text-xs"
+            >
+              <option value="auto_location">Auto from City (with English option)</option>
+              <option value="english">Standard Indian English</option>
+            </select>
+          </div>
+          <div className="space-y-1 md:col-span-1">
+            <label className="text-[11px] font-medium text-muted-foreground flex items-center gap-1">
+              <Star className="h-3 w-3" /> Google Review URL
+            </label>
+            <Input
+              value={googleReviewUrl}
+              onChange={(e) => setGoogleReviewUrl(e.target.value)}
+              placeholder="https://g.page/r/.../review"
+              className="h-8 text-xs"
+            />
+          </div>
+          <div className="flex items-center gap-2">
+            <Button
+              size="sm"
+              onClick={handleSaveFollowupSettings}
+              disabled={savingFollowup}
+              className="h-8 text-xs"
+            >
+              {savingFollowup ? "Saving..." : "Save Follow-Up Settings"}
+            </Button>
+            {followupSavedMsg && (
+              <span className={`text-[11px] font-medium ${followupSavedMsg === "Saved!" ? "text-emerald-600" : "text-destructive"}`}>
+                {followupSavedMsg}
+              </span>
+            )}
+          </div>
+        </CardContent>
+      </Card>
+
       {/* Pilot Observability & Verified Safety Banner */}
       <div className="rounded-xl border border-primary/20 bg-primary/5 p-4 flex flex-col md:flex-row md:items-center justify-between gap-3 text-xs">
         <div className="flex items-center gap-2.5">
@@ -409,6 +521,78 @@ export function VoiceDashboard({
           </CardContent>
         </Card>
       </div>
+
+      {/* Follow-Up Care, Regional Language & Google Review Settings */}
+      <Card className="border-amber-500/30 bg-card shadow-xs">
+        <CardHeader className="pb-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Star className="h-4 w-4 text-amber-500" />
+              <CardTitle className="text-sm font-bold">
+                Follow-Up Care, Regional Language &amp; Google Review Settings
+              </CardTitle>
+            </div>
+            <Badge variant="outline" className="text-[10px] w-fit">
+              Sentiment-Gated • Compassionate Pace (0.98x)
+            </Badge>
+          </div>
+          <CardDescription className="text-xs">
+            Day-after follow-up calls greet patients in your clinic&apos;s regional language (with an English option) and send your Google Review link on WhatsApp only after positive feedback.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="grid grid-cols-1 md:grid-cols-4 gap-3 items-end text-xs">
+          <div className="space-y-1">
+            <label className="text-[11px] font-medium text-muted-foreground flex items-center gap-1">
+              <MapPin className="h-3 w-3" /> Clinic City / Location
+            </label>
+            <Input
+              value={clinicCity}
+              onChange={(e) => setClinicCity(e.target.value)}
+              placeholder="e.g. Kolkata, Delhi, Chennai"
+              className="h-8 text-xs"
+            />
+          </div>
+          <div className="space-y-1">
+            <label className="text-[11px] font-medium text-muted-foreground flex items-center gap-1">
+              <Languages className="h-3 w-3" /> Follow-Up Language
+            </label>
+            <select
+              value={followupLanguageMode}
+              onChange={(e) => setFollowupLanguageMode(e.target.value)}
+              className="w-full h-8 rounded-md border border-input bg-background px-2.5 text-xs"
+            >
+              <option value="auto_location">Auto from City (with English option)</option>
+              <option value="english">Standard Indian English</option>
+            </select>
+          </div>
+          <div className="space-y-1 md:col-span-1">
+            <label className="text-[11px] font-medium text-muted-foreground flex items-center gap-1">
+              <Star className="h-3 w-3" /> Google Review URL
+            </label>
+            <Input
+              value={googleReviewUrl}
+              onChange={(e) => setGoogleReviewUrl(e.target.value)}
+              placeholder="https://g.page/r/.../review"
+              className="h-8 text-xs"
+            />
+          </div>
+          <div className="flex items-center gap-2">
+            <Button
+              size="sm"
+              onClick={handleSaveFollowupSettings}
+              disabled={savingFollowup}
+              className="h-8 text-xs"
+            >
+              {savingFollowup ? "Saving..." : "Save Follow-Up Settings"}
+            </Button>
+            {followupSavedMsg && (
+              <span className={`text-[11px] font-medium ${followupSavedMsg === "Saved!" ? "text-emerald-600" : "text-destructive"}`}>
+                {followupSavedMsg}
+              </span>
+            )}
+          </div>
+        </CardContent>
+      </Card>
 
       {/* Telephony Usage & Minutes Analytics */}
       <Card className="bg-card/60 border shadow-xs">
