@@ -34,24 +34,14 @@ CREATE INDEX IF NOT EXISTS idx_patient_feedback_review_token
   WHERE review_token IS NOT NULL;
 
 ALTER TABLE public.patient_feedback ENABLE ROW LEVEL SECURITY;
+GRANT SELECT, UPDATE ON public.patient_feedback TO authenticated;
+GRANT ALL ON public.patient_feedback TO service_role;
 
-DO $$
-BEGIN
-  IF NOT EXISTS (
-    SELECT 1 FROM pg_policies
-    WHERE schemaname = 'public' AND tablename = 'patient_feedback' AND policyname = 'patient_feedback_org_read'
-  ) THEN
-    CREATE POLICY patient_feedback_org_read ON public.patient_feedback
-      FOR SELECT
-      USING (
-        EXISTS (
-          SELECT 1 FROM public.organization_members om
-          WHERE om.organization_id = patient_feedback.organization_id
-            AND om.user_id = auth.uid()
-        )
-      );
-  END IF;
-END $$;
+DROP POLICY IF EXISTS patient_feedback_org_read ON public.patient_feedback;
+CREATE POLICY patient_feedback_org_read ON public.patient_feedback
+  FOR ALL TO authenticated
+  USING (private.is_organization_member(organization_id, 'member'))
+  WITH CHECK (private.is_organization_member(organization_id, 'member'));
 
 ALTER TABLE public.voice_call_logs
   ADD COLUMN IF NOT EXISTS recording_path TEXT,
