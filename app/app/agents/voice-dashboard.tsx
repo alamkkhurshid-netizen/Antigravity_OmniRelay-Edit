@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { VoiceSetupWizard } from "./voice-setup-wizard";
+import { FeedbackAnalyticsPanel } from "./feedback-analytics-panel";
 
 interface VoiceCallLog {
   id: string;
@@ -593,6 +594,9 @@ export function VoiceDashboard({
           </div>
         </CardContent>
       </Card>
+
+      {/* Post-Visit Feedback Analytics & Patient Cross-View */}
+      <FeedbackAnalyticsPanel />
 
       {/* Telephony Usage & Minutes Analytics */}
       <Card className="bg-card/60 border shadow-xs">
