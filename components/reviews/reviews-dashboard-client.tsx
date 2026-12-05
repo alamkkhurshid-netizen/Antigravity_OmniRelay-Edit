@@ -13,6 +13,7 @@ import {
   Sparkles,
   Star,
 } from "lucide-react";
+import { GeoGridPanel } from "@/components/reviews/geo-grid-panel";
 
 interface LocationRow {
   id: string;
@@ -435,11 +436,17 @@ export function ReviewsDashboardClient() {
         )}
       </div>
 
-      {/* Phase 2 Preview */}
+      {/* Phase 2: Geo-Grid Rank Tracker (DataForSEO) */}
+      <GeoGridPanel
+        locationId={selectedLocId}
+        locationName={data.locations.find((l) => l.id === selectedLocId)?.name}
+      />
+
+      {/* Phase 2B Preview (Awaiting Google GBP Basic API Access) */}
       <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-5">
         <div className="flex items-center gap-2 text-sm font-semibold text-slate-800">
           <Sparkles className="h-4 w-4 text-teal-700" />
-          <span>Phase 2 Ready: Google Business Profile Sync, AI Reply Copilot &amp; Geo-Grid Rank Tracking</span>
+          <span>Awaiting Google GBP Approval: Google Business Profile OAuth, AI Reply Copilot &amp; Monthly ROI Report</span>
         </div>
         <p className="mt-1 text-xs text-slate-600">
           Once Google approves your GBP Basic API Access, you can connect each clinic&apos;s Google Business Profile via OAuth for 1-click AI review replies, weekly Google Posts, profile tamper alerts, and monthly Calls &amp; Direction Clicks ROI reports.

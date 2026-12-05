@@ -183,7 +183,7 @@ export async function POST(request: Request) {
         welcome_message: "Welcome. I can help you book an appointment, view an existing booking, or speak with our team.",
         session_timeout_minutes: 30,
         waitlist_offer_minutes: 30,
-        patient_portal_base_url: "https://omnirelay.in",
+        patient_portal_base_url: process.env.NEXT_PUBLIC_APP_URL || "https://omnirelay.in",
         updated_at: nowIso,
       },
       { onConflict: "organization_id" }
