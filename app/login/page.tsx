@@ -2,13 +2,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { LoginForm } from "./login-form";
 
-export const metadata: Metadata = { title: "Sign in - OmniRelay" };
+export const metadata: Metadata = { title: "Sign in - Synthycon" };
 
 const Logo = () => (
-  <Link href="/" className="flex items-center justify-center gap-3 mb-8 group">
-    <div className="relative w-[200px] h-[56px] overflow-hidden">
+  <Link href="/" className="inline-flex items-center justify-start gap-3 mb-8 group">
+    <div className="relative h-[44px]">
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/new-logo.png" alt="OmniRelay" className="object-contain w-full h-full mix-blend-multiply" />
+      <img src="/brand/logos/synthycon-logo.svg" alt="Synthycon" className="object-contain h-full w-auto" />
     </div>
   </Link>
 );

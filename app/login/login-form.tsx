@@ -133,7 +133,7 @@ function LoginFormInner() {
       </div>
 
       <span className="text-xs font-bold tracking-widest text-[#087fb9] uppercase mb-2 block">
-        {mode === "signup" ? "New Clinic Setup" : "Welcome to OmniRelay"}
+        {mode === "signup" ? "New Clinic Setup" : "Welcome to Synthycon"}
       </span>
       <h2 className="text-3xl font-semibold tracking-tight text-slate-900 mb-2">
         {mode === "signup" ? "Create your workspace" : "Sign in to your workspace"}
@@ -244,7 +244,7 @@ function LoginFormInner() {
       </div>
 
       <p className="mt-6 text-xs leading-relaxed text-slate-400 text-center">
-        By continuing, you agree to OmniRelay&apos;s{" "}
+        By continuing, you agree to Synthycon&apos;s{" "}
         <a href="/terms" className="hover:text-slate-600 underline underline-offset-2">
           Terms
         </a>{" "}
