@@ -54,4 +54,6 @@ BEGIN
 END $$;
 
 ALTER TABLE public.voice_call_logs
-  ADD COLUMN IF NOT EXISTS recording_path TEXT;
+  ADD COLUMN IF NOT EXISTS recording_path TEXT,
+  ADD COLUMN IF NOT EXISTS doctor_name TEXT,
+  ADD COLUMN IF NOT EXISTS patient_name TEXT;

@@ -25,6 +25,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { VoiceSetupWizard } from "./voice-setup-wizard";
 import { FeedbackAnalyticsPanel } from "./feedback-analytics-panel";
+import { CallRecordingsPanel } from "./call-recordings-panel";
 
 interface VoiceCallLog {
   id: string;
@@ -597,6 +598,9 @@ export function VoiceDashboard({
 
       {/* Post-Visit Feedback Analytics & Patient Cross-View */}
       <FeedbackAnalyticsPanel />
+
+      {/* Clinic-Scoped Call Recordings & Dispute Review */}
+      <CallRecordingsPanel />
 
       {/* Telephony Usage & Minutes Analytics */}
       <Card className="bg-card/60 border shadow-xs">
