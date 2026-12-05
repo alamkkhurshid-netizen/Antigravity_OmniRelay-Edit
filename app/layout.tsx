@@ -2,6 +2,8 @@ import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import { PwaRegistry } from "../components/pwa-registry";
+import { PwaInstallBanner } from "../components/pwa-install-banner";
+import { GoogleOneTap } from "../components/google-one-tap";
 import "./globals.css";
 import "./impact.css";
 import "./calendar.css";
@@ -86,6 +88,8 @@ export default function RootLayout({
       <body className="antialiased font-sans">
         {children}
         <PwaRegistry />
+        <PwaInstallBanner />
+        <GoogleOneTap />
         <SpeedInsights />
       </body>
     </html>

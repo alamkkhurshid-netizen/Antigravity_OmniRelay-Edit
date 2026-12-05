@@ -55,12 +55,12 @@ export async function middleware(request: NextRequest) {
   // Security Headers & Content Security Policy (S2-08, S2-09)
   const cspHeader = `
     default-src 'self';
-    script-src 'self' 'unsafe-eval' 'unsafe-inline' https://checkout.razorpay.com https://va.vercel-scripts.com https://connect.facebook.net https://sdk.cashfree.com;
-    style-src 'self' 'unsafe-inline' https://fonts.googleapis.com;
+    script-src 'self' 'unsafe-eval' 'unsafe-inline' https://checkout.razorpay.com https://va.vercel-scripts.com https://connect.facebook.net https://sdk.cashfree.com https://accounts.google.com;
+    style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com;
     font-src 'self' https://fonts.gstatic.com data:;
     img-src 'self' data: blob: https:;
-    connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.razorpay.com https://*.vercel-insights.com https://graph.facebook.com https://*.facebook.com https://connect.facebook.net https://*.cashfree.com;
-    frame-src 'self' https://api.razorpay.com https://checkout.razorpay.com https://www.facebook.com https://web.facebook.com https://*.cashfree.com;
+    connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.razorpay.com https://*.vercel-insights.com https://graph.facebook.com https://*.facebook.com https://connect.facebook.net https://*.cashfree.com https://accounts.google.com;
+    frame-src 'self' https://api.razorpay.com https://checkout.razorpay.com https://www.facebook.com https://web.facebook.com https://*.cashfree.com https://accounts.google.com;
     object-src 'none';
     base-uri 'self';
     form-action 'self' https://*.cashfree.com;
@@ -71,7 +71,7 @@ export async function middleware(request: NextRequest) {
   supabaseResponse.headers.set('X-Frame-Options', 'DENY');
   supabaseResponse.headers.set('X-Content-Type-Options', 'nosniff');
   supabaseResponse.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
-  supabaseResponse.headers.set('Permissions-Policy', 'camera=(), microphone=(self), geolocation=(), browsing-topics=()');
+  supabaseResponse.headers.set('Permissions-Policy', 'camera=(), microphone=(self), geolocation=(self), browsing-topics=()');
   supabaseResponse.headers.set('Strict-Transport-Security', 'max-age=63072000; includeSubDomains; preload');
 
   return supabaseResponse;
