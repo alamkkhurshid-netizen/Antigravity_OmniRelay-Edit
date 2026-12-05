@@ -26,7 +26,12 @@ export async function GET(request: NextRequest) {
     }
 
     const engineUrl = (process.env.VOICE_ENGINE_URL || "https://130.210.29.75.sslip.io").replace(/\/$/, "");
-    const apiKey = process.env.VOICE_API_KEY || process.env.OMNIRELAY_API_KEY || "";
+    const apiKey =
+      process.env.VOICE_ENGINE_API_KEY ||
+      process.env.OMNIRELAY_VOICE_API_KEY ||
+      process.env.VOICE_API_KEY ||
+      process.env.OMNIRELAY_API_KEY ||
+      "";
     const upstreamHeaders: Record<string, string> = {};
     if (apiKey) upstreamHeaders["X-API-Key"] = apiKey;
     const rangeHeader = request.headers.get("range");

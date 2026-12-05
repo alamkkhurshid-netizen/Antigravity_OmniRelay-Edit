@@ -39,8 +39,8 @@ export async function GET(request: Request) {
           .limit(20),
         supabase
           .from("voice_call_logs")
-          .select("id, call_sid, contact_phone, direction, agent_type, duration_seconds, outcome, summary, transcript, created_at")
-          .eq("organization_id", organization.id)
+          .select("id, exotel_call_sid, contact_phone, direction, agent_type, duration_seconds, outcome, summary, transcript, recording_path, doctor_name, patient_name, created_at")
+          .eq("org_id", organization.id)
           .ilike("contact_phone", `%${cleanDigits}%`)
           .order("created_at", { ascending: false })
           .limit(20),
