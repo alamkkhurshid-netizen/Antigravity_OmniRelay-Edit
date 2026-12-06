@@ -148,14 +148,26 @@ export function EditorialHero() {
   return (
     <>
       <section className="relative overflow-hidden bg-[#071426] text-white">
-        <div className="max-w-7xl mx-auto px-6 pt-12 pb-10 lg:pt-16 lg:pb-12">
+        {/* Full-bleed right-aligned hero artwork with seamless left/bottom navy fade */}
+        <div className="hidden lg:block absolute inset-y-0 right-0 w-[62%] pointer-events-none">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/images/home-v2/hero-dark-infinity.jpg"
+            alt="Synthycon AI Voice and WhatsApp Operating Layer"
+            className="w-full h-full object-cover object-center"
+          />
+          <div className="absolute inset-0 bg-gradient-to-r from-[#071426] via-[#071426]/65 to-transparent" />
+          <div className="absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-[#071426] to-transparent" />
+        </div>
+
+        <div className="relative z-10 max-w-7xl mx-auto px-6 pt-14 pb-10 lg:pt-20 lg:pb-12">
           <div className="grid lg:grid-cols-12 gap-8 items-center">
-            <div className="lg:col-span-6 relative z-10">
+            <div className="lg:col-span-6">
               <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-slate-300 mb-4">
                 The AI Communications Platform for Businesses
               </p>
               <h1
-                className={`${SERIF} text-4xl sm:text-5xl lg:text-[3.75rem] font-bold text-white leading-[1.06] tracking-tight mb-5`}
+                className={`${SERIF} text-4xl sm:text-5xl lg:text-[3.85rem] font-bold text-white leading-[1.05] tracking-tight mb-5`}
               >
                 Turn Every
                 <br />
@@ -187,68 +199,49 @@ export function EditorialHero() {
               </div>
             </div>
 
-            <div className="lg:col-span-6 relative">
-              <div className="relative rounded-3xl overflow-hidden border border-white/10 bg-[#0B1F3A] shadow-2xl">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src="/images/home-v2/hero-dark-infinity.jpg"
-                  alt="Synthycon AI Voice and WhatsApp Operating Layer"
-                  className="w-full h-[300px] sm:h-[360px] object-cover object-center"
-                />
-                <div className="absolute inset-0 bg-gradient-to-r from-[#071426]/65 via-transparent to-[#071426]/40" />
+            {/* Mobile artwork */}
+            <div className="lg:hidden relative rounded-2xl overflow-hidden border border-white/10">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/images/home-v2/hero-dark-infinity.jpg"
+                alt="Synthycon AI Voice and WhatsApp Operating Layer"
+                className="w-full h-60 object-cover object-center"
+              />
+            </div>
 
-                {/* Floating Glass Cards */}
-                <div className="hidden sm:flex flex-col gap-2.5 absolute right-4 top-4 w-56">
-                  <div className="rounded-xl bg-[#071426]/80 backdrop-blur-md border border-white/15 p-3 shadow-lg">
-                    <div className="flex items-center gap-2 text-[11px] font-bold text-[#4ADE80] mb-1">
-                      <MessageCircle className="w-3.5 h-3.5" /> WhatsApp Booking
-                    </div>
-                    <p className="text-[11px] text-slate-200 leading-snug">
-                      Your appointment is confirmed for Tue, 10 Jun at 10:00 AM.
-                    </p>
-                  </div>
+            {/* Right-edge non-overlapping status pills on desktop */}
+            <div className="hidden lg:flex lg:col-span-6 flex-col items-end justify-between min-h-[360px] py-2">
+              <div className="w-56 rounded-2xl bg-[#071426]/80 backdrop-blur-md border border-white/15 p-3.5 shadow-xl">
+                <div className="flex items-center gap-2 text-[11px] font-bold text-[#4ADE80] mb-1">
+                  <MessageCircle className="w-3.5 h-3.5" /> WhatsApp Booking
+                </div>
+                <p className="text-[11px] text-slate-200 leading-snug">
+                  Your appointment is confirmed for Tue, 10 Jun at 10:00 AM.
+                </p>
+              </div>
 
-                  <div className="rounded-xl bg-[#071426]/80 backdrop-blur-md border border-white/15 p-3 shadow-lg">
-                    <div className="flex items-center justify-between text-[11px] font-bold text-[#FB923C] mb-1.5">
-                      <span className="inline-flex items-center gap-1.5">
-                        <Mic className="w-3.5 h-3.5" /> Voice AI
-                      </span>
-                      <span className="font-mono text-slate-300">00:24</span>
-                    </div>
-                    <div className="flex items-center gap-1 h-4">
-                      {[40, 75, 100, 55, 85, 65, 95, 45, 70, 50, 80, 35].map((h, i) => (
-                        <span
-                          key={i}
-                          style={{ height: `${h}%` }}
-                          className="w-1 rounded-full bg-gradient-to-t from-[#F97316] to-[#FACC15]"
-                        />
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="rounded-xl bg-[#071426]/80 backdrop-blur-md border border-white/15 p-3 shadow-lg">
-                    <div className="flex items-center gap-2 text-[11px] font-bold text-[#60A5FA] mb-1">
-                      <CalendarCheck className="w-3.5 h-3.5" /> AI Agent
-                    </div>
-                    <ul className="space-y-0.5 text-[10px] text-slate-200">
-                      <li className="flex items-center gap-1.5">
-                        <Check className="w-3 h-3 text-[#4ADE80]" /> Booked appointment
-                      </li>
-                      <li className="flex items-center gap-1.5">
-                        <Check className="w-3 h-3 text-[#4ADE80]" /> Sent confirmation
-                      </li>
-                      <li className="flex items-center gap-1.5">
-                        <Check className="w-3 h-3 text-[#4ADE80]" /> Added to care plan
-                      </li>
-                    </ul>
-                  </div>
+              <div className="w-56 rounded-2xl bg-[#071426]/80 backdrop-blur-md border border-white/15 p-3.5 shadow-xl">
+                <div className="flex items-center justify-between text-[11px] font-bold text-[#FB923C] mb-1.5">
+                  <span className="inline-flex items-center gap-1.5">
+                    <Mic className="w-3.5 h-3.5" /> Voice AI
+                  </span>
+                  <span className="font-mono text-slate-300">00:24</span>
+                </div>
+                <div className="flex items-center gap-1 h-4">
+                  {[40, 75, 100, 55, 85, 65, 95, 45, 70, 50, 80, 35].map((h, i) => (
+                    <span
+                      key={i}
+                      style={{ height: `${h}%` }}
+                      className="w-1 rounded-full bg-gradient-to-t from-[#F97316] to-[#FACC15]"
+                    />
+                  ))}
                 </div>
               </div>
             </div>
           </div>
 
           {/* 3 Hero Proof Metrics */}
-          <div className="mt-10 pt-7 border-t border-white/10 grid sm:grid-cols-3 gap-6">
+          <div className="mt-12 pt-7 border-t border-white/10 grid sm:grid-cols-3 gap-6">
             <div className="flex items-center gap-3">
               <div className="w-9 h-9 rounded-lg bg-[#F97316]/15 text-[#FB923C] flex items-center justify-center shrink-0">
                 <Zap className="w-4 h-4" />
