@@ -416,6 +416,75 @@ export function ClinicDashboardPreview() {
   );
 }
 
+function JourneyVisual({ step }: { step: string }) {
+  if (step === "01") {
+    return (
+      <div className="h-24 w-full rounded-xl bg-gradient-to-br from-[#DCFCE7] via-[#ECFDF5] to-[#E0F2FE] border border-[#BBF7D0] p-2.5 flex flex-col justify-between mb-3">
+        <div className="flex items-center justify-between text-[10px] font-bold text-[#15803D]">
+          <span className="inline-flex items-center gap-1">
+            <MessageCircle className="w-3 h-3" /> WhatsApp / Call
+          </span>
+          <span className="px-1.5 py-0.5 rounded bg-white/80 text-[9px]">24/7</span>
+        </div>
+        <div className="bg-white rounded-lg px-2.5 py-1.5 shadow-sm text-[10px] text-slate-700 font-medium">
+          &ldquo;Need an appointment with Dr. Sen tomorrow.&rdquo;
+        </div>
+      </div>
+    );
+  }
+  if (step === "02") {
+    return (
+      <div className="h-24 w-full rounded-xl overflow-hidden border border-[#E8E1D5] mb-3">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/images/home-v2/journey-book.jpg"
+          alt="Book Appointment Online"
+          className="w-full h-full object-cover object-center"
+        />
+      </div>
+    );
+  }
+  if (step === "03") {
+    return (
+      <div className="h-24 w-full rounded-xl overflow-hidden border border-[#E8E1D5] mb-3">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/images/home-v2/journey-visit.jpg"
+          alt="Clinic Visit Consultation"
+          className="w-full h-full object-cover object-center"
+        />
+      </div>
+    );
+  }
+  if (step === "04") {
+    return (
+      <div className="h-24 w-full rounded-xl bg-gradient-to-br from-[#FEF3C7] via-[#FFFBEB] to-[#ECFDF5] border border-[#FDE68A] p-2.5 flex flex-col justify-between mb-3">
+        <div className="flex items-center justify-between text-[10px] font-bold text-[#B45309]">
+          <span>Patient Feedback</span>
+          <span>Google ★</span>
+        </div>
+        <div className="bg-white rounded-lg px-2.5 py-1.5 shadow-sm flex items-center justify-between">
+          <span className="text-[#F59E0B] text-xs tracking-wider">★★★★★</span>
+          <span className="text-[10px] font-bold text-[#15803D]">5.0</span>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div className="h-24 w-full rounded-xl bg-gradient-to-br from-[#ECFDF5] via-[#E0F2FE] to-[#FAF7F2] border border-[#A7F3D0] p-2.5 flex flex-col justify-between mb-3">
+      <div className="flex items-center justify-between text-[10px] font-bold text-[#065F46]">
+        <span className="inline-flex items-center gap-1">
+          <Syringe className="w-3 h-3" /> Follow-Up Due
+        </span>
+        <span className="px-1.5 py-0.5 rounded bg-[#16A34A] text-white text-[9px]">Auto</span>
+      </div>
+      <div className="bg-white rounded-lg px-2.5 py-1.5 shadow-sm text-[10px] text-slate-700 font-medium">
+        1-Month Revisit · Express Link Sent
+      </div>
+    </div>
+  );
+}
+
 export function ClinicPatientJourneySection() {
   return (
     <section className="bg-[#FAF7F2] border-b border-[#E8E1D5] py-16">
@@ -427,9 +496,10 @@ export function ClinicPatientJourneySection() {
           <div className="w-10 h-1 bg-[#F97316] rounded-full mt-4" />
         </div>
 
-        <div className="lg:col-span-9 grid sm:grid-cols-2 lg:grid-cols-5 gap-4">
+        <div className="lg:col-span-9 grid sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
           {PATIENT_JOURNEY_STEPS.map((item) => (
-            <div key={item.step} className="rounded-2xl bg-white border border-[#E8E1D5] p-4 shadow-sm">
+            <div key={item.step} className="rounded-2xl bg-white border border-[#E8E1D5] p-3.5 shadow-sm flex flex-col">
+              <JourneyVisual step={item.step} />
               <div className="text-[11px] font-extrabold text-[#F97316] mb-1">
                 {item.step}. {item.title}
               </div>
