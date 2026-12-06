@@ -36,47 +36,47 @@ export function EditorialNavbar() {
   const [menu, setMenu] = useState(false);
 
   return (
-    <header className="sticky top-0 z-50 bg-[#071426]/95 backdrop-blur-md border-b border-white/10">
+    <header className="sticky top-0 z-50 bg-[#071426]/95 text-white backdrop-blur-md border-b border-white/10">
       <div className="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between">
         <Logo reverse />
 
         <nav
-          className={`fixed inset-0 bg-[#071426] z-40 p-6 pt-24 lg:static lg:p-0 lg:bg-transparent lg:flex lg:items-center lg:gap-7 ${
+          className={`fixed inset-0 bg-[#071426] text-white z-40 p-6 pt-24 lg:static lg:p-0 lg:bg-transparent lg:flex lg:items-center lg:gap-7 ${
             menu ? "flex flex-col gap-3" : "hidden"
           }`}
         >
           <a
             href="#platform"
             onClick={() => setMenu(false)}
-            className="text-sm font-medium text-slate-300 hover:text-white transition-colors py-1.5 lg:py-0"
+            className="text-sm font-medium !text-slate-200 hover:!text-white transition-colors py-1.5 lg:py-0"
           >
             Platform
           </a>
           <a
             href="#industries"
             onClick={() => setMenu(false)}
-            className="text-sm font-medium text-slate-300 hover:text-white transition-colors py-1.5 lg:py-0"
+            className="text-sm font-medium !text-slate-200 hover:!text-white transition-colors py-1.5 lg:py-0"
           >
             Industries
           </a>
           <Link
             href="/clinics#pricing"
             onClick={() => setMenu(false)}
-            className="text-sm font-medium text-slate-300 hover:text-white transition-colors py-1.5 lg:py-0"
+            className="text-sm font-medium !text-slate-200 hover:!text-white transition-colors py-1.5 lg:py-0"
           >
             Pricing
           </Link>
           <a
             href="#capabilities"
             onClick={() => setMenu(false)}
-            className="text-sm font-medium text-slate-300 hover:text-white transition-colors py-1.5 lg:py-0"
+            className="text-sm font-medium !text-slate-200 hover:!text-white transition-colors py-1.5 lg:py-0"
           >
             Solutions
           </a>
           <Link
             href="/about"
             onClick={() => setMenu(false)}
-            className="text-sm font-medium text-slate-300 hover:text-white transition-colors py-1.5 lg:py-0"
+            className="text-sm font-medium !text-slate-200 hover:!text-white transition-colors py-1.5 lg:py-0"
           >
             About
           </Link>
@@ -84,13 +84,13 @@ export function EditorialNavbar() {
           <div className="lg:hidden flex flex-col gap-3 mt-4">
             <Link
               href="/login"
-              className="inline-flex items-center justify-center px-5 h-11 rounded-xl border border-white/20 text-sm font-semibold text-white"
+              className="inline-flex items-center justify-center px-5 h-11 rounded-xl border border-white/25 text-sm font-semibold !text-white"
             >
               Sign in
             </Link>
             <Link
               href="/login?mode=signup"
-              className="inline-flex items-center justify-center px-5 h-11 rounded-xl bg-[#F97316] text-white text-sm font-semibold"
+              className="inline-flex items-center justify-center px-5 h-11 rounded-xl bg-[#F97316] !text-white text-sm font-semibold"
             >
               Get Started
             </Link>
@@ -100,19 +100,19 @@ export function EditorialNavbar() {
         <div className="flex items-center gap-3 z-50">
           <Link
             href="/login"
-            className="hidden lg:inline-flex text-sm font-medium text-slate-300 hover:text-white px-2 transition-colors"
+            className="hidden lg:inline-flex text-sm font-medium !text-slate-200 hover:!text-white px-2 transition-colors"
           >
             Sign in
           </Link>
           <Link
             href="/clinics#pricing"
-            className="hidden sm:inline-flex items-center justify-center px-4 h-10 rounded-xl border border-white/25 bg-white/5 text-white text-sm font-semibold hover:bg-white/10 transition-colors"
+            className="hidden sm:inline-flex items-center justify-center px-4 h-10 rounded-xl border border-white/30 bg-white/10 !text-white text-sm font-semibold hover:bg-white/20 transition-colors"
           >
             Book a Demo
           </Link>
           <Link
             href="/login?mode=signup"
-            className="hidden lg:inline-flex items-center gap-1.5 justify-center px-4 h-10 rounded-xl bg-[#F97316] hover:bg-[#EA580C] text-white text-sm font-semibold transition-colors shadow-sm"
+            className="hidden lg:inline-flex items-center gap-1.5 justify-center px-4 h-10 rounded-xl bg-[#F97316] hover:bg-[#EA580C] !text-white text-sm font-semibold transition-colors shadow-sm"
           >
             Get Started
             <ArrowRight className="w-3.5 h-3.5" />
