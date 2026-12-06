@@ -9,3 +9,4 @@ export * from "./executive-agents-section";
 export * from "./security-section";
 export * from "./cta-section";
 export * from "./footer-section";
+export * from "./platform-pillars-section";

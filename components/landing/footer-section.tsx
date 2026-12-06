@@ -12,9 +12,12 @@ export function FooterSection() {
         </div>
         <div className="flex flex-col gap-3">
           <span className="text-[10px] font-bold text-slate-900 tracking-wider">PLATFORM</span>
-          <a href="/#platform" className="text-xs text-slate-500 hover:text-[#087fb9]">Overview</a>
-          <a href="/clinics" className="text-xs text-slate-500 hover:text-[#087fb9]">For Clinics</a>
+          <a href="/#platform-pillars" className="text-xs text-slate-500 hover:text-[#087fb9]">All Capabilities</a>
+          <a href="/clinics" className="text-xs text-slate-500 hover:text-[#087fb9]">For Clinics &amp; Hospitals</a>
           <a href="/clinics#pricing" className="text-xs text-slate-500 hover:text-[#087fb9]">Pricing</a>
+          <a href="/solutions/ai-voice-receptionist" className="text-xs text-slate-500 hover:text-[#087fb9]">AI Voice Receptionist</a>
+          <a href="/solutions/whatsapp-clinic-booking" className="text-xs text-slate-500 hover:text-[#087fb9]">WhatsApp Booking</a>
+          <a href="/solutions/vaccination-followup-automation" className="text-xs text-slate-500 hover:text-[#087fb9]">Follow-Up &amp; Vaccination</a>
         </div>
         <div className="flex flex-col gap-3">
           <span className="text-[10px] font-bold text-slate-900 tracking-wider">COMPANY</span>

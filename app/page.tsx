@@ -2,6 +2,7 @@ import {
   Navigation,
   HeroSection,
   VerticalsSection,
+  PlatformPillarsSection,
   DeliverablesSection,
   AgenticWorkflowSection,
   ComparisonSection,
@@ -78,6 +79,7 @@ export default function Home() {
       <Navigation />
       <HeroSection />
       <VerticalsSection />
+      <PlatformPillarsSection />
       <DeliverablesSection />
       <AgenticWorkflowSection />
       <ComparisonSection />
