@@ -7,7 +7,11 @@ export const metadata: Metadata = {
   referrer: "no-referrer",
 };
 
-export default async function PatientPage({ searchParams }: { searchParams: Promise<{ token?: string }> }) {
-  const { token = "" } = await searchParams;
-  return <PatientPortal token={token} />;
+export default async function PatientPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ token?: string; demo?: string }>;
+}) {
+  const { token = "", demo = "" } = await searchParams;
+  return <PatientPortal token={token} initialDemo={demo === "1"} />;
 }

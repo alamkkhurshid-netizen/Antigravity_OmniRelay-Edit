@@ -159,10 +159,11 @@ function dateKey(value: Date) {
   return `${get("year")}-${get("month")}-${get("day")}`;
 }
 
-export function PatientPortal({ token }: { token: string }) {
+export function PatientPortal({ token, initialDemo = false }: { token: string; initialDemo?: boolean }) {
   const [data, setData] = useState<Portal | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(true);
+  const [isDemo, setIsDemo] = useState(initialDemo);
 
   // App Navigation Tabs: "vault" | "chat" | "bookings"
   const [activeTab, setActiveTab] = useState<"vault" | "chat" | "bookings">("vault");
@@ -207,8 +208,69 @@ export function PatientPortal({ token }: { token: string }) {
     []
   );
 
+  const activateDemoPortal = useCallback(() => {
+    setIsDemo(true);
+    setError("");
+    setBusy(false);
+    setData({
+      patient: { id: "demo-pat", full_name: "Khursheed Alam", preferred_language: "en" },
+      organization: {
+        id: "demo-org",
+        name: "Synthycon Care Clinic",
+        slug: "demo-clinic",
+        locality: "Salt Lake, Kolkata",
+        pincode: "700001",
+      },
+      appointments: [
+        {
+          id: "demo-appt-1",
+          starts_at: new Date(Date.now() + 24 * 3600 * 1000).toISOString(),
+          ends_at: new Date(Date.now() + 24 * 3600 * 1000 + 1800 * 1000).toISOString(),
+          status: "confirmed",
+          payment_status: "paid",
+          payment: null,
+          service_id: "srv-1",
+          location_id: "loc-1",
+          resource_id: "res-1",
+          service: "General Medicine OPD",
+          location: "Main Clinic",
+          provider: "Dr. Ishita Sen",
+          slug: "demo-clinic",
+        },
+      ],
+      visits: [],
+      prescriptions: [
+        {
+          id: "rx-1",
+          prescription_number: "RX-2026-104",
+          issued_at: new Date(Date.now() - 7 * 24 * 3600 * 1000).toISOString(),
+          diagnosis: "Seasonal Viral & Vitamin D Deficiency",
+          advice: "Hydrate well, take medicines after meals.",
+          tests_requested: "CBC, Fasting Blood Sugar",
+          follow_up_at: new Date(Date.now() + 21 * 24 * 3600 * 1000).toISOString(),
+          items: [
+            {
+              medicine_name: "Paracetamol 650mg",
+              dosage: "1 tab",
+              frequency: "SOS for fever",
+              duration: "3 days",
+              instructions: "After food",
+            },
+          ],
+        },
+      ],
+      care_plans: [],
+      documents: [],
+      data_requests: [],
+    });
+  }, []);
+
   // 1. Initial Load & Session Fetch
   const load = useCallback(async () => {
+    if (isDemo || (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("demo") === "1")) {
+      activateDemoPortal();
+      return;
+    }
     setBusy(true);
     try {
       const response = await fetch(`/api/patient/portal?token=${encodeURIComponent(token)}`, {
@@ -513,11 +575,21 @@ export function PatientPortal({ token }: { token: string }) {
           <div className="flex-1 grid place-items-center p-8 text-center">
             <div className="space-y-3 max-w-xs">
               <div className="size-12 rounded-full bg-rose-100 text-rose-600 grid place-items-center mx-auto text-xl">
-                ⚠️
+                🔒
               </div>
-              <h2 className="text-sm font-bold text-slate-800">Secure link expired</h2>
+              <h2 className="text-sm font-bold text-slate-800">Open with your secure link</h2>
               <p className="text-xs text-slate-500">{error}</p>
-              <p className="text-[11px] text-slate-400">Return to WhatsApp and send any message to get an instant fresh login link.</p>
+              <p className="text-[11px] text-slate-400">
+                Patients receive this one-click link on WhatsApp right after booking. Want to
+                preview the Care Pass interface now?
+              </p>
+              <button
+                type="button"
+                onClick={activateDemoPortal}
+                className="w-full h-10 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition"
+              >
+                Preview Interactive Care Pass Demo
+              </button>
             </div>
           </div>
         ) : data && (
@@ -550,6 +622,7 @@ export function PatientPortal({ token }: { token: string }) {
                     doctorName={doctorName}
                     latestPrescriptionMedicines={data.prescriptions?.[0]?.items ?? []}
                     onOpenScheduleTab={() => setActiveTab("bookings")}
+                    demoMode={isDemo}
                   />
 
                   {/* Upload Medical Document Action Card */}

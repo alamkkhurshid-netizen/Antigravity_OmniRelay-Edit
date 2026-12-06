@@ -84,6 +84,7 @@ export function PatientWorkspaceEnhanced({
   doctorName,
   latestPrescriptionMedicines = [],
   onOpenScheduleTab,
+  demoMode = false,
 }: {
   defaultName: string;
   defaultPhone?: string;
@@ -92,6 +93,7 @@ export function PatientWorkspaceEnhanced({
   doctorName: string;
   latestPrescriptionMedicines?: Array<{ medicine_name: string; dosage: string }>;
   onOpenScheduleTab?: () => void;
+  demoMode?: boolean;
 }) {
   const [loading, setLoading] = useState(true);
   const [account, setAccount] = useState<PatientAccount | null>(null);
@@ -134,6 +136,64 @@ export function PatientWorkspaceEnhanced({
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
 
   const loadWorkspace = useCallback(async () => {
+    if (demoMode) {
+      setAccount({
+        id: "demo-acc",
+        phone_e164: defaultPhone || "+91 98315 82626",
+        full_name: defaultName,
+        age: 34,
+        gender: "Male",
+        email: defaultEmail || "patient@synthycon.com",
+        pin_code: "700001",
+        profile_completed: true,
+      });
+      setAge("34");
+      setGender("Male");
+      setEmail(defaultEmail || "patient@synthycon.com");
+      setPinCode("700001");
+      setFamily([
+        { id: "fam-1", full_name: "Amina Begum", relation: "parent", age: 62, gender: "Female" },
+        { id: "fam-2", full_name: "Zoya Alam", relation: "child", age: 6, gender: "Female" },
+      ]);
+      setReminders([
+        { id: "rem-1", medicine_name: "Metformin 500mg", dosage: "1 tab after dinner", schedule_times: ["20:30"], active: true },
+        { id: "rem-2", medicine_name: "Vitamin D3 60K", dosage: "Weekly Sunday morning", schedule_times: ["09:00"], active: true },
+      ]);
+      setCrossAppts([
+        {
+          id: "appt-1",
+          clinic_name: "Synthycon Care Clinic · Salt Lake",
+          clinic_slug: clinicSlug || "demo-clinic",
+          starts_at: new Date(Date.now() + 24 * 3600 * 1000).toISOString(),
+          status: "confirmed",
+        },
+        {
+          id: "appt-2",
+          clinic_name: "City Heart & Chest Clinic · Park Street",
+          clinic_slug: clinicSlug || "demo-clinic",
+          starts_at: new Date(Date.now() - 7 * 24 * 3600 * 1000).toISOString(),
+          status: "completed",
+        },
+      ]);
+      setResources([
+        {
+          id: "res-1",
+          title: "Winter AQI & Respiratory Care Camp (12 Dec)",
+          resource_type: "broadcast",
+          description: "Free spirometry screening for registered patients.",
+          external_link: "/clinics",
+        },
+        {
+          id: "res-2",
+          title: "Fasting Blood Sugar Prep Guide (PDF)",
+          resource_type: "prep_guide",
+          description: "8-10 hour fasting instructions before morning lab draw.",
+          file_url: "/clinics",
+        },
+      ]);
+      setLoading(false);
+      return;
+    }
     try {
       const res = await fetch("/api/patient/workspace", { credentials: "include" });
       if (!res.ok) return;
@@ -162,6 +222,64 @@ export function PatientWorkspaceEnhanced({
   }, [loadWorkspace]);
 
   async function postAction(payload: Record<string, unknown>) {
+    if (demoMode) {
+      if (payload.action === "medgemma_search") {
+        return {
+          ok: true,
+          data: {
+            answer:
+              "For mild seasonal fever or AQI-triggered throat irritation, stay well hydrated, rest, and avoid dusty outdoor exposure. If fever exceeds 101°F or lasts over 48 hours, book a consultation with your clinic doctor.",
+            disclaimer: "Informational only — not a medical diagnosis.",
+          },
+        };
+      }
+      if (payload.action === "save_profile") {
+        return {
+          ok: true,
+          data: {
+            account: {
+              id: "demo-acc",
+              phone_e164: defaultPhone || "+91 98315 82626",
+              full_name: String(payload.full_name || defaultName),
+              age: Number(payload.age || 34),
+              gender: String(payload.gender || "Male"),
+              email: String(payload.email || ""),
+              pin_code: String(payload.pin_code || "700001"),
+              profile_completed: true,
+            },
+          },
+        };
+      }
+      if (payload.action === "add_family_member") {
+        return {
+          ok: true,
+          data: {
+            member: {
+              id: `fam-${Date.now()}`,
+              full_name: String(payload.full_name || "Family"),
+              relation: String(payload.relation || "family"),
+              age: payload.age != null ? Number(payload.age) : null,
+              gender: "",
+            },
+          },
+        };
+      }
+      if (payload.action === "add_medicine_reminder") {
+        return {
+          ok: true,
+          data: {
+            reminder: {
+              id: `rem-${Date.now()}`,
+              medicine_name: String(payload.medicine_name || ""),
+              dosage: String(payload.dosage || ""),
+              schedule_times: ["08:00", "20:00"],
+              active: true,
+            },
+          },
+        };
+      }
+      return { ok: true, data: {} };
+    }
     const res = await fetch("/api/patient/workspace", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
