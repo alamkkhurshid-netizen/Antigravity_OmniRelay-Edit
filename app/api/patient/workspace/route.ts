@@ -134,7 +134,14 @@ export async function GET(request: Request) {
 
   const todayDate = new Date().toISOString().slice(0, 10);
 
-  const [familyRes, remRes, consentRes, habitRes, apptsRes, storeRes, vitalsRes, manualApptsRes, localAqi] = await Promise.all([
+  const weekKey = (() => {
+    const d = new Date();
+    const firstJan = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+    const days = Math.floor((d.getTime() - firstJan.getTime()) / 86400000);
+    return `${d.getUTCFullYear()}-W${String(Math.ceil((days + firstJan.getUTCDay() + 1) / 7)).padStart(2, "0")}`;
+  })();
+
+  const [familyRes, remRes, consentRes, habitRes, apptsRes, storeRes, vitalsRes, manualApptsRes, oemRes, inviteRes, refProgRes, localAqi] = await Promise.all([
     admin.from("patient_family_members").select("*").eq("account_id", account.id).order("created_at", { ascending: true }),
     admin.from("medicine_reminders").select("*").eq("account_id", account.id).order("created_at", { ascending: false }),
     admin.from("patient_consents").select("*").eq("account_id", account.id).maybeSingle(),
@@ -170,6 +177,23 @@ export async function GET(request: Request) {
       .eq("account_id", account.id)
       .order("starts_at", { ascending: false })
       .limit(20),
+    admin
+      .from("oem_wellness_offers")
+      .select("*")
+      .eq("is_active", true)
+      .order("created_at", { ascending: false })
+      .limit(6),
+    admin
+      .from("patient_share_invites")
+      .select("*")
+      .eq("account_id", account.id)
+      .eq("week_key", weekKey)
+      .maybeSingle(),
+    admin
+      .from("patient_referral_progress")
+      .select("*")
+      .eq("account_id", account.id)
+      .maybeSingle(),
     fetchLiveAqi(String(account.pin_code ?? "")),
   ]);
 
@@ -283,6 +307,27 @@ export async function GET(request: Request) {
         is_rest_day: Boolean(h.is_rest_day),
       })),
       vitals_logs: vitalsRes.data ?? [],
+      oem_offers: oemRes.data ?? [],
+      share_wallet: (() => {
+        const weeklyMissionsDone = habitRows.filter((h) => Boolean(h.mission_completed)).length;
+        const referralsDone = Number(refProgRes.data?.clinic_referrals_count ?? 0);
+        const currentScore = Number(latestHabit?.habit_score ?? 60);
+        const taskEligible = weeklyMissionsDone >= 5 || referralsDone >= 5 || currentScore >= 75;
+        const invite = inviteRes.data;
+        const maxUses = Number(invite?.max_uses ?? 2);
+        const usedCount = Number(invite?.used_count ?? 0);
+        return {
+          week_key: weekKey,
+          task_eligible: taskEligible,
+          weekly_missions_done: weeklyMissionsDone,
+          clinic_referrals_done: referralsDone,
+          habit_score: currentScore,
+          is_unlocked: Boolean(invite) && usedCount < maxUses,
+          invites_remaining: invite ? Math.max(0, maxUses - usedCount) : 0,
+          max_uses: maxUses,
+          invite_code: invite?.invite_code ?? null,
+        };
+      })(),
       consent: consentRes.data ?? {
         analytics_cookies: false,
         personalized_wellness_offers: false,
@@ -607,6 +652,65 @@ export async function POST(request: Request) {
       { ok: true, status: "confirmed", starts_at: parsedStart.toISOString(), organization_id: targetAppt.organization_id },
       { headers: HEADERS }
     );
+  }
+
+  if (action === "unlock_share_pass") {
+    const d = new Date();
+    const firstJan = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+    const days = Math.floor((d.getTime() - firstJan.getTime()) / 86400000);
+    const weekKey = `${d.getUTCFullYear()}-W${String(Math.ceil((days + firstJan.getUTCDay() + 1) / 7)).padStart(2, "0")}`;
+
+    const [{ data: habits7d }, { data: refRow }, { data: existingInvite }] = await Promise.all([
+      admin.from("patient_habit_logs").select("mission_completed, habit_score").eq("account_id", account.id).order("log_date", { ascending: false }).limit(7),
+      admin.from("patient_referral_progress").select("clinic_referrals_count").eq("account_id", account.id).maybeSingle(),
+      admin.from("patient_share_invites").select("*").eq("account_id", account.id).eq("week_key", weekKey).maybeSingle(),
+    ]);
+
+    if (existingInvite) {
+      return NextResponse.json({ ok: true, invite: existingInvite }, { headers: HEADERS });
+    }
+
+    const missions = (habits7d ?? []).filter((h) => Boolean(h.mission_completed)).length;
+    const score = Number(habits7d?.[0]?.habit_score ?? 0);
+    const refs = Number(refRow?.clinic_referrals_count ?? 0);
+    if (missions < 5 && refs < 5 && score < 75) {
+      return NextResponse.json(
+        { error: "Complete 5 morning missions, reach 75% Habit Score, or refer 5 clinic visits to unlock this week's 2 invites." },
+        { status: 403, headers: HEADERS }
+      );
+    }
+
+    const code = `SYNC-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
+    const reason = refs >= 5 ? "5_clinic_referrals" : missions >= 5 ? "5_morning_missions" : "habit_score_75";
+    const { data, error } = await admin
+      .from("patient_share_invites")
+      .insert({
+        account_id: account.id,
+        invite_code: code,
+        week_key: weekKey,
+        max_uses: 2,
+        used_count: 0,
+        unlocked_reason: reason,
+      })
+      .select("*")
+      .single();
+    if (error) return NextResponse.json({ error: error.message }, { status: 409, headers: HEADERS });
+    return NextResponse.json({ ok: true, invite: data }, { headers: HEADERS });
+  }
+
+  if (action === "log_clinic_referral") {
+    const { data: curr } = await admin
+      .from("patient_referral_progress")
+      .select("clinic_referrals_count")
+      .eq("account_id", account.id)
+      .maybeSingle();
+    const nextCount = Number(curr?.clinic_referrals_count ?? 0) + 1;
+    await admin.from("patient_referral_progress").upsert({
+      account_id: account.id,
+      clinic_referrals_count: nextCount,
+      updated_at: new Date().toISOString(),
+    });
+    return NextResponse.json({ ok: true, clinic_referrals_done: nextCount }, { headers: HEADERS });
   }
 
   if (action === "add_manual_appointment") {

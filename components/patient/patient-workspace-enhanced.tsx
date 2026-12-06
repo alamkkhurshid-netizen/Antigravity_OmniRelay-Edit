@@ -14,6 +14,7 @@ import {
   Check,
   ChevronRight,
   Cookie,
+  Copy,
   Download,
   Droplets,
   ExternalLink,
@@ -21,14 +22,18 @@ import {
   HeartPulse,
   Hospital,
   Loader2,
+  Lock,
   MapPin,
   MessageCircle,
   PhoneCall,
   Pill,
   Plus,
   Search,
+  Share2,
+  ShieldCheck,
   ShoppingBag,
   Sparkles,
+  Unlock,
   UserPlus,
   Users,
   Wind,
@@ -117,6 +122,28 @@ type StoreProduct = {
   title: string;
   price_inr: number;
   clinic_slug: string;
+};
+
+type OemOffer = {
+  id: string;
+  title: string;
+  subtitle: string;
+  category: string;
+  cta_label: string;
+  affiliate_url: string;
+  badge_text?: string;
+};
+
+type ShareWallet = {
+  week_key: string;
+  task_eligible: boolean;
+  weekly_missions_done: number;
+  clinic_referrals_done: number;
+  habit_score: number;
+  is_unlocked: boolean;
+  invites_remaining: number;
+  max_uses: number;
+  invite_code: string | null;
 };
 
 type ScannedRxItem = {
@@ -216,6 +243,11 @@ export function PatientWorkspaceEnhanced({
   const [discoveredClinics, setDiscoveredClinics] = useState<DiscoveredClinic[]>([]);
   const [searchingClinics, setSearchingClinics] = useState(false);
   const [storeProducts, setStoreProducts] = useState<StoreProduct[]>([]);
+  const [oemOffers, setOemOffers] = useState<OemOffer[]>([]);
+  const [shareWallet, setShareWallet] = useState<ShareWallet | null>(null);
+  const [unlockingShare, setUnlockingShare] = useState(false);
+  const [loggingReferral, setLoggingReferral] = useState(false);
+  const [shareCopied, setShareCopied] = useState(false);
 
   // Early Alarm & Healthy Habit Tracker state
   const [alarmTime, setAlarmTime] = useState("06:00");
@@ -369,6 +401,46 @@ export function PatientWorkspaceEnhanced({
         { id: "p-2", title: "N95 Pollution Mask (Pack of 5)", price_inr: 299, clinic_slug: clinicSlug || "demo-clinic" },
         { id: "p-3", title: "Vitamin D3 60K (4 Caps)", price_inr: 145, clinic_slug: clinicSlug || "demo-clinic" },
       ]);
+      setOemOffers([
+        {
+          id: "oem-1",
+          title: "Synthycon Omega-3 + CoQ10 Heart Blend",
+          subtitle: "Clinician-vetted daily cardiovascular & lipid support supplement.",
+          category: "supplement",
+          cta_label: "View Supplement",
+          affiliate_url: "https://synthycon.com/wellness/omega3",
+          badge_text: "OEM Partner Pick",
+        },
+        {
+          id: "oem-2",
+          title: "Plant Protein & Gut Probiotic Sachets",
+          subtitle: "Sugar-free morning nutrition for steady energy & digestion.",
+          category: "nutrition",
+          cta_label: "Claim 15% Off",
+          affiliate_url: "https://synthycon.com/wellness/gut-protein",
+          badge_text: "Affiliate Offer",
+        },
+        {
+          id: "oem-3",
+          title: "Full-Body Preventive Blood Panel",
+          subtitle: "72 biomarkers with home sample collection at 6:30 AM.",
+          category: "diagnostics",
+          cta_label: "Book Package",
+          affiliate_url: "https://synthycon.com/wellness/preventive-panel",
+          badge_text: "Synthycon OEM",
+        },
+      ]);
+      setShareWallet({
+        week_key: "2026-W49",
+        task_eligible: true,
+        weekly_missions_done: 5,
+        clinic_referrals_done: 3,
+        habit_score: 78,
+        is_unlocked: false,
+        invites_remaining: 2,
+        max_uses: 2,
+        invite_code: null,
+      });
       setHabitHistory7d(
         Array.from({ length: 7 }, (_, idx) => {
           const d = new Date(Date.now() - (6 - idx) * 24 * 3600 * 1000).toISOString().slice(0, 10);
@@ -432,6 +504,8 @@ export function PatientWorkspaceEnhanced({
       }
       if (Array.isArray(json.habit_history_7d)) setHabitHistory7d(json.habit_history_7d);
       if (Array.isArray(json.vitals_logs)) setVitalsLogs(json.vitals_logs);
+      if (Array.isArray(json.oem_offers)) setOemOffers(json.oem_offers);
+      if (json.share_wallet) setShareWallet(json.share_wallet);
       if (json.consent) setConsent(json.consent);
     } finally {
       setLoading(false);
@@ -514,6 +588,26 @@ export function PatientWorkspaceEnhanced({
           },
         };
       }
+      if (payload.action === "unlock_share_pass") {
+        return {
+          ok: true,
+          data: {
+            invite: {
+              invite_code: "SYNC-W49X2",
+              max_uses: 2,
+              used_count: 0,
+            },
+          },
+        };
+      }
+      if (payload.action === "log_clinic_referral") {
+        return {
+          ok: true,
+          data: {
+            clinic_referrals_done: (shareWallet?.clinic_referrals_done ?? 0) + 1,
+          },
+        };
+      }
       return { ok: true, data: {} };
     }
     const res = await fetch("/api/patient/workspace", {
@@ -538,6 +632,60 @@ export function PatientWorkspaceEnhanced({
     if (ok && Array.isArray(data.clinics)) {
       setDiscoveredClinics(data.clinics);
     }
+  }
+
+  async function handleUnlockSharePass() {
+    setUnlockingShare(true);
+    const { ok, data } = await postAction({ action: "unlock_share_pass" });
+    setUnlockingShare(false);
+    if (ok && data.invite) {
+      setShareWallet((prev) =>
+        prev
+          ? {
+              ...prev,
+              is_unlocked: true,
+              invite_code: data.invite.invite_code,
+              max_uses: Number(data.invite.max_uses ?? 2),
+              invites_remaining: Math.max(
+                0,
+                Number(data.invite.max_uses ?? 2) - Number(data.invite.used_count ?? 0)
+              ),
+            }
+          : prev
+      );
+      setStatusMsg("Exclusive Care Pass unlocked! You can share with up to 2 people this week.");
+    } else if (data?.error) {
+      setStatusMsg(String(data.error));
+    }
+  }
+
+  async function handleLogReferral() {
+    setLoggingReferral(true);
+    const { ok, data } = await postAction({ action: "log_clinic_referral" });
+    setLoggingReferral(false);
+    if (ok) {
+      const nextRefs = Number(data.clinic_referrals_done ?? (shareWallet?.clinic_referrals_done ?? 0) + 1);
+      setShareWallet((prev) =>
+        prev
+          ? {
+              ...prev,
+              clinic_referrals_done: nextRefs,
+              task_eligible:
+                prev.task_eligible || nextRefs >= 5 || prev.weekly_missions_done >= 5 || prev.habit_score >= 75,
+            }
+          : prev
+      );
+    }
+  }
+
+  function handleCopyShareLink(code: string) {
+    const origin = typeof window !== "undefined" ? window.location.origin : "https://synthycon.com";
+    const shareUrl = `${origin}/patient?invite=${encodeURIComponent(code)}`;
+    if (typeof navigator !== "undefined" && navigator.clipboard) {
+      void navigator.clipboard.writeText(shareUrl);
+    }
+    setShareCopied(true);
+    setTimeout(() => setShareCopied(false), 2500);
   }
 
   async function handleSaveProfile(e: React.FormEvent) {
@@ -2115,6 +2263,235 @@ export function PatientWorkspaceEnhanced({
           </p>
         )}
       </div>
+
+      {/* 10. Task Completion & Exclusive Non-Shareable Pass Gate */}
+      <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3 shadow-sm">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <span
+              className={`w-8 h-8 rounded-xl flex items-center justify-center ${
+                shareWallet?.is_unlocked
+                  ? "bg-emerald-100 text-emerald-700"
+                  : "bg-amber-100 text-amber-700"
+              }`}
+            >
+              {shareWallet?.is_unlocked ? <Unlock className="w-4 h-4" /> : <Lock className="w-4 h-4" />}
+            </span>
+            <div>
+              <div className="text-xs font-extrabold text-slate-900">
+                Exclusive Care Pass · Share Gate
+              </div>
+              <div className="text-[10px] text-slate-500">
+                Complete weekly tasks to unlock 2 limited family/friend invites ({shareWallet?.week_key || "This Week"})
+              </div>
+            </div>
+          </div>
+          <span
+            className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wide ${
+              shareWallet?.is_unlocked
+                ? "bg-emerald-100 text-emerald-800"
+                : "bg-slate-100 text-slate-600"
+            }`}
+          >
+            {shareWallet?.is_unlocked
+              ? `Unlocked · ${shareWallet.invites_remaining}/${shareWallet.max_uses} Left`
+              : "Locked"}
+          </span>
+        </div>
+
+        {/* Weekly Task Progress */}
+        <div className="grid grid-cols-3 gap-2">
+          <div className="rounded-xl bg-slate-50 border border-slate-100 p-2.5 space-y-1.5">
+            <div className="flex items-center justify-between text-[10px] font-bold text-slate-700">
+              <span>Clinic Referrals</span>
+              <span className="text-[#087fb9]">
+                {Math.min(5, shareWallet?.clinic_referrals_done ?? 0)}/5
+              </span>
+            </div>
+            <div className="h-1.5 rounded-full bg-slate-200 overflow-hidden">
+              <div
+                className="h-full bg-[#087fb9] rounded-full transition-all"
+                style={{
+                  width: `${Math.min(100, ((shareWallet?.clinic_referrals_done ?? 0) / 5) * 100)}%`,
+                }}
+              />
+            </div>
+            <button
+              type="button"
+              disabled={loggingReferral}
+              onClick={() => void handleLogReferral()}
+              className="w-full py-1 rounded-lg bg-white border border-slate-200 hover:border-[#087fb9] text-[10px] font-bold text-slate-700 transition"
+            >
+              {loggingReferral ? "Saving..." : "+1 Log Referral"}
+            </button>
+          </div>
+
+          <div className="rounded-xl bg-slate-50 border border-slate-100 p-2.5 space-y-1.5">
+            <div className="flex items-center justify-between text-[10px] font-bold text-slate-700">
+              <span>6 AM Missions</span>
+              <span className="text-[#F97316]">
+                {Math.min(5, shareWallet?.weekly_missions_done ?? 0)}/5
+              </span>
+            </div>
+            <div className="h-1.5 rounded-full bg-slate-200 overflow-hidden">
+              <div
+                className="h-full bg-[#F97316] rounded-full transition-all"
+                style={{
+                  width: `${Math.min(100, ((shareWallet?.weekly_missions_done ?? 0) / 5) * 100)}%`,
+                }}
+              />
+            </div>
+            <div className="text-[9px] text-slate-500">Wake-up &amp; morning walk</div>
+          </div>
+
+          <div className="rounded-xl bg-slate-50 border border-slate-100 p-2.5 space-y-1.5">
+            <div className="flex items-center justify-between text-[10px] font-bold text-slate-700">
+              <span>Habit Score</span>
+              <span className="text-emerald-700">{shareWallet?.habit_score ?? habitScore}%</span>
+            </div>
+            <div className="h-1.5 rounded-full bg-slate-200 overflow-hidden">
+              <div
+                className="h-full bg-emerald-500 rounded-full transition-all"
+                style={{ width: `${Math.min(100, shareWallet?.habit_score ?? habitScore)}%` }}
+              />
+            </div>
+            <div className="text-[9px] text-slate-500">Target: 75%+ weekly</div>
+          </div>
+        </div>
+
+        {/* Unlock / Share Action Box */}
+        {shareWallet?.is_unlocked && shareWallet.invite_code ? (
+          <div className="rounded-xl bg-gradient-to-r from-emerald-50 to-teal-50 border border-emerald-200 p-3 space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-700">
+                  Your Weekly Exclusive Invite Code
+                </div>
+                <div className="text-sm font-black font-mono text-slate-900 tracking-wide">
+                  {shareWallet.invite_code}
+                </div>
+              </div>
+              <span className="px-2 py-1 rounded-lg bg-white border border-emerald-200 text-[10px] font-bold text-emerald-800">
+                {shareWallet.invites_remaining} of {shareWallet.max_uses} uses left
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => handleCopyShareLink(shareWallet.invite_code!)}
+                className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold py-2 px-3 transition"
+              >
+                {shareCopied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                {shareCopied ? "Invite Link Copied!" : "Copy Invite Link"}
+              </button>
+              <a
+                href={`https://wa.me/?text=${encodeURIComponent(
+                  `I unlocked an exclusive Synthycon Care Pass invite for you! Join with my limited code ${shareWallet.invite_code}: ${
+                    typeof window !== "undefined" ? window.location.origin : "https://synthycon.com"
+                  }/patient?invite=${shareWallet.invite_code}`
+                )}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#25D366] hover:bg-[#1ebe5d] text-white text-xs font-bold py-2 px-3 transition"
+              >
+                <Share2 className="w-3.5 h-3.5" /> WhatsApp
+              </a>
+            </div>
+            <p className="text-[10px] text-emerald-800">
+              Complete next week&apos;s healthy habit or referral milestone to unlock 2 fresh invites next week.
+            </p>
+          </div>
+        ) : shareWallet?.task_eligible ? (
+          <button
+            type="button"
+            disabled={unlockingShare}
+            onClick={() => void handleUnlockSharePass()}
+            className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#087fb9] to-[#18bfc5] hover:opacity-95 text-white text-xs font-extrabold py-2.5 px-4 shadow-sm transition"
+          >
+            {unlockingShare ? (
+              <Loader2 className="w-4 h-4 animate-spin" />
+            ) : (
+              <Unlock className="w-4 h-4" />
+            )}
+            Milestone Reached! Unlock 2 Share Invites Now
+          </button>
+        ) : (
+          <div className="rounded-xl bg-slate-50 border border-dashed border-slate-300 p-3 flex items-center gap-2.5 text-[11px] text-slate-600">
+            <ShieldCheck className="w-4 h-4 text-slate-400 shrink-0" />
+            <span>
+              Pass sharing is locked by default. Complete <strong>5 clinic referrals</strong>,{" "}
+              <strong>5 morning 6 AM missions</strong>, or reach <strong>75%+ Habit Score</strong> to unlock 2 invites.
+            </span>
+          </div>
+        )}
+      </div>
+
+      {/* 11. Synthycon OEM Curated Wellness & Supplement Picks */}
+      {oemOffers.length > 0 && (
+        <div className="bg-gradient-to-br from-[#071426] via-[#0B2A4A] to-[#0E3A5D] text-white rounded-2xl p-4 space-y-3 shadow-sm">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-[#F97316]" />
+              <div>
+                <div className="text-xs font-extrabold text-white">
+                  Synthycon OEM Wellness &amp; Supplement Picks
+                </div>
+                <div className="text-[10px] text-slate-300">
+                  Curated supplements, nutrition &amp; preventive partner offers
+                </div>
+              </div>
+            </div>
+            <span className="px-2 py-0.5 rounded-full bg-white/10 text-[9px] font-bold uppercase tracking-wider text-[#18bfc5]">
+              Sponsored
+            </span>
+          </div>
+
+          {consent.personalized_wellness_offers ? (
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              {oemOffers.map((offer) => (
+                <a
+                  key={offer.id}
+                  href={offer.affiliate_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="rounded-xl bg-white/10 hover:bg-white/15 border border-white/10 p-3 flex flex-col justify-between gap-2 transition"
+                >
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="px-1.5 py-0.5 rounded bg-[#F97316]/20 text-[#FDBA74] text-[9px] font-bold uppercase">
+                        {offer.badge_text || offer.category}
+                      </span>
+                      <ExternalLink className="w-3 h-3 text-slate-300 shrink-0" />
+                    </div>
+                    <div className="text-xs font-bold text-white leading-snug">{offer.title}</div>
+                    <p className="text-[10px] text-slate-300 leading-relaxed line-clamp-2">
+                      {offer.subtitle}
+                    </p>
+                  </div>
+                  <div className="text-[11px] font-extrabold text-[#4ADE80]">
+                    {offer.cta_label || "Explore Offer"} →
+                  </div>
+                </a>
+              ))}
+            </div>
+          ) : (
+            <div className="rounded-xl bg-white/10 border border-white/10 p-3 flex items-center justify-between gap-3">
+              <span className="text-[11px] text-slate-200">
+                Enable &ldquo;Allow wellness &amp; daily essential offers&rdquo; below to view curated Synthycon supplement &amp; wellness partner links.
+              </span>
+              <button
+                type="button"
+                onClick={() =>
+                  void handleSaveConsent({ ...consent, personalized_wellness_offers: true })
+                }
+                className="shrink-0 px-3 py-1.5 rounded-lg bg-[#F97316] hover:bg-[#ea580c] text-white text-[10px] font-extrabold transition"
+              >
+                Enable Picks
+              </button>
+            </div>
+          )}
+        </div>
+      )}
 
       <div className="bg-white rounded-2xl p-3.5 border border-slate-200 space-y-2">
         <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
