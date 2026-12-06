@@ -5,7 +5,7 @@ import {
   Stethoscope,
   ArrowRight,
 } from "lucide-react";
-import { Navigation, FooterSection } from "@/components/landing";
+import { Navigation, FooterSection, SecuritySection } from "@/components/landing";
 import { ClinicPricingSection } from "@/components/landing/clinic-pricing-section";
 import { PillarExplorer } from "@/components/clinics/pillar-explorer";
 import {
@@ -166,6 +166,9 @@ export default function ClinicsPage() {
 
       {/* High-to-Low Anchored Pricing */}
       <ClinicPricingSection />
+
+      {/* Enterprise Tech Stack & Client Data Privacy */}
+      <SecuritySection />
 
       {/* Clinic FAQs + Deep Solution Links */}
       <section className="py-16 px-6 bg-slate-50 border-t border-slate-100">
