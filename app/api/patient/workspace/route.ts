@@ -141,7 +141,7 @@ export async function GET(request: Request) {
     return `${d.getUTCFullYear()}-W${String(Math.ceil((days + firstJan.getUTCDay() + 1) / 7)).padStart(2, "0")}`;
   })();
 
-  const [familyRes, remRes, consentRes, habitRes, apptsRes, storeRes, vitalsRes, manualApptsRes, oemRes, inviteRes, refProgRes, localAqi] = await Promise.all([
+  const [familyRes, remRes, consentRes, habitRes, apptsRes, storeRes, vitalsRes, manualApptsRes, oemRes, inviteRes, refProgRes, careCoinsRes, coinLedgerRes, localAqi] = await Promise.all([
     admin.from("patient_family_members").select("*").eq("account_id", account.id).order("created_at", { ascending: true }),
     admin.from("medicine_reminders").select("*").eq("account_id", account.id).order("created_at", { ascending: false }),
     admin.from("patient_consents").select("*").eq("account_id", account.id).maybeSingle(),
@@ -194,6 +194,17 @@ export async function GET(request: Request) {
       .select("*")
       .eq("account_id", account.id)
       .maybeSingle(),
+    admin
+      .from("patient_care_coins")
+      .select("*")
+      .eq("account_id", account.id)
+      .maybeSingle(),
+    admin
+      .from("patient_coin_ledger")
+      .select("*")
+      .eq("account_id", account.id)
+      .order("created_at", { ascending: false })
+      .limit(10),
     fetchLiveAqi(String(account.pin_code ?? "")),
   ]);
 
@@ -308,6 +319,20 @@ export async function GET(request: Request) {
       })),
       vitals_logs: vitalsRes.data ?? [],
       oem_offers: oemRes.data ?? [],
+      care_coins: (() => {
+        const c = careCoinsRes.data;
+        const streak = Number(c?.current_streak ?? 0);
+        const multiplier = streak >= 30 ? 2 : streak >= 7 ? 1.5 : 1;
+        return {
+          balance: Number(c?.balance ?? 0),
+          lifetime_earned: Number(c?.lifetime_earned ?? 0),
+          current_streak: streak,
+          multiplier,
+          checked_in_today: c?.last_checkin_date === todayDate,
+          daily_tip_claimed_today: c?.daily_tip_claimed_date === todayDate,
+          ledger: coinLedgerRes.data ?? [],
+        };
+      })(),
       share_wallet: (() => {
         const weeklyMissionsDone = habitRows.filter((h) => Boolean(h.mission_completed)).length;
         const referralsDone = Number(refProgRes.data?.clinic_referrals_count ?? 0);
@@ -790,7 +815,128 @@ export async function POST(request: Request) {
       .select("*")
       .single();
     if (error) return NextResponse.json({ error: error.message }, { status: 409, headers: HEADERS });
-    return NextResponse.json({ ok: true, vital: data }, { headers: HEADERS });
+    // Award +15 Health Coins for logging vitals
+    const { data: coinRow } = await admin.from("patient_care_coins").select("*").eq("account_id", account.id).maybeSingle();
+    const nextBal = Number(coinRow?.balance ?? 0) + 15;
+    await admin.from("patient_care_coins").upsert(
+      {
+        account_id: account.id,
+        balance: nextBal,
+        lifetime_earned: Number(coinRow?.lifetime_earned ?? 0) + 15,
+        current_streak: Number(coinRow?.current_streak ?? 0),
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: "account_id" }
+    );
+    await admin.from("patient_coin_ledger").insert({ account_id: account.id, delta: 15, reason: "Vitals logged" });
+    return NextResponse.json({ ok: true, vital: data, coins_awarded: 15, balance: nextBal }, { headers: HEADERS });
+  }
+
+  if (action === "daily_checkin") {
+    const todayDate = new Date().toISOString().slice(0, 10);
+    const yesterdayDate = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+    const { data: coinRow } = await admin.from("patient_care_coins").select("*").eq("account_id", account.id).maybeSingle();
+    if (coinRow?.last_checkin_date === todayDate) {
+      return NextResponse.json(
+        {
+          ok: true,
+          already_checked_in: true,
+          balance: Number(coinRow.balance ?? 0),
+          current_streak: Number(coinRow.current_streak ?? 1),
+        },
+        { headers: HEADERS }
+      );
+    }
+    const nextStreak = coinRow?.last_checkin_date === yesterdayDate ? Number(coinRow.current_streak ?? 0) + 1 : 1;
+    const multiplier = nextStreak >= 30 ? 2 : nextStreak >= 7 ? 1.5 : 1;
+    const reward = Math.round(20 * multiplier);
+    const nextBal = Number(coinRow?.balance ?? 0) + reward;
+    await admin.from("patient_care_coins").upsert(
+      {
+        account_id: account.id,
+        balance: nextBal,
+        lifetime_earned: Number(coinRow?.lifetime_earned ?? 0) + reward,
+        current_streak: nextStreak,
+        last_checkin_date: todayDate,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: "account_id" }
+    );
+    await admin.from("patient_coin_ledger").insert({
+      account_id: account.id,
+      delta: reward,
+      reason: `Daily Care Check-in (${nextStreak}d streak · ${multiplier}x)`,
+    });
+    return NextResponse.json(
+      { ok: true, coins_awarded: reward, balance: nextBal, current_streak: nextStreak, multiplier },
+      { headers: HEADERS }
+    );
+  }
+
+  if (action === "claim_daily_tip") {
+    const todayDate = new Date().toISOString().slice(0, 10);
+    const { data: coinRow } = await admin.from("patient_care_coins").select("*").eq("account_id", account.id).maybeSingle();
+    if (coinRow?.daily_tip_claimed_date === todayDate) {
+      return NextResponse.json({ ok: true, already_claimed: true, balance: Number(coinRow.balance ?? 0) }, { headers: HEADERS });
+    }
+    const nextBal = Number(coinRow?.balance ?? 0) + 10;
+    await admin.from("patient_care_coins").upsert(
+      {
+        account_id: account.id,
+        balance: nextBal,
+        lifetime_earned: Number(coinRow?.lifetime_earned ?? 0) + 10,
+        current_streak: Number(coinRow?.current_streak ?? 0),
+        daily_tip_claimed_date: todayDate,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: "account_id" }
+    );
+    await admin.from("patient_coin_ledger").insert({
+      account_id: account.id,
+      delta: 10,
+      reason: "Daily 60-sec Doctor Tip read",
+    });
+    return NextResponse.json({ ok: true, coins_awarded: 10, balance: nextBal }, { headers: HEADERS });
+  }
+
+  if (action === "mark_med_taken" || action === "family_care_checkin") {
+    const reward = action === "mark_med_taken" ? 10 : 5;
+    const label = String(body.label ?? (action === "mark_med_taken" ? "Medicine dose taken" : "Family care check-in")).slice(0, 80);
+    const { data: coinRow } = await admin.from("patient_care_coins").select("*").eq("account_id", account.id).maybeSingle();
+    const nextBal = Number(coinRow?.balance ?? 0) + reward;
+    await admin.from("patient_care_coins").upsert(
+      {
+        account_id: account.id,
+        balance: nextBal,
+        lifetime_earned: Number(coinRow?.lifetime_earned ?? 0) + reward,
+        current_streak: Number(coinRow?.current_streak ?? 0),
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: "account_id" }
+    );
+    await admin.from("patient_coin_ledger").insert({ account_id: account.id, delta: reward, reason: label });
+    return NextResponse.json({ ok: true, coins_awarded: reward, balance: nextBal }, { headers: HEADERS });
+  }
+
+  if (action === "redeem_coins") {
+    const cost = Math.max(1, Number(body.cost ?? 0));
+    const rewardTitle = String(body.reward_title ?? "Clinic Perk").slice(0, 80);
+    const { data: coinRow } = await admin.from("patient_care_coins").select("*").eq("account_id", account.id).maybeSingle();
+    const curBal = Number(coinRow?.balance ?? 0);
+    if (curBal < cost) {
+      return NextResponse.json({ error: `Need ${cost} Health Coins (you have ${curBal}).` }, { status: 400, headers: HEADERS });
+    }
+    const nextBal = curBal - cost;
+    await admin
+      .from("patient_care_coins")
+      .update({ balance: nextBal, updated_at: new Date().toISOString() })
+      .eq("account_id", account.id);
+    await admin.from("patient_coin_ledger").insert({
+      account_id: account.id,
+      delta: -cost,
+      reason: `Redeemed: ${rewardTitle}`,
+    });
+    return NextResponse.json({ ok: true, balance: nextBal, voucher_code: `CARE-${Math.random().toString(36).slice(2, 7).toUpperCase()}` }, { headers: HEADERS });
   }
 
   if (action === "save_consent") {

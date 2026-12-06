@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/client";
 import {
   AlarmClock,
   Ambulance,
+  Award,
   Bell,
   BookOpen,
   Calendar,
@@ -13,14 +14,17 @@ import {
   Camera,
   Check,
   ChevronRight,
+  Coins,
   Cookie,
   Copy,
   Download,
   Droplets,
   ExternalLink,
   Flame,
+  Gift,
   HeartPulse,
   Hospital,
+  Lightbulb,
   Loader2,
   Lock,
   MapPin,
@@ -33,6 +37,7 @@ import {
   ShieldCheck,
   ShoppingBag,
   Sparkles,
+  TrendingUp,
   Unlock,
   UserPlus,
   Users,
@@ -146,6 +151,37 @@ type ShareWallet = {
   invite_code: string | null;
 };
 
+type CareCoinsState = {
+  balance: number;
+  lifetime_earned: number;
+  current_streak: number;
+  multiplier: number;
+  checked_in_today: boolean;
+  daily_tip_claimed_today: boolean;
+  ledger: Array<{ id: string; delta: number; reason: string; created_at: string }>;
+};
+
+const DAILY_DOCTOR_TIPS = [
+  {
+    tag: "BP & Hydration",
+    title: "Drink 300ml plain water before morning BP meds",
+    body: "Mild overnight dehydration can temporarily raise systolic readings by 5–8 mmHg. Hydrate first, wait 10 minutes, then measure.",
+    doctor: "Dr. Ishita Sen · Internal Medicine",
+  },
+  {
+    tag: "AQI Protection",
+    title: "Keep morning walks indoors when PM2.5 > 90",
+    body: "High winter smog irritates airways at 6 AM. Switch to indoor mobility or wear an N95 mask when AQI is Moderate to Poor.",
+    doctor: "Dr. R. Mehta · Chest & Heart",
+  },
+  {
+    tag: "Metabolic Health",
+    title: "10-minute post-dinner walk flattens sugar spikes",
+    body: "Light walking within 20 minutes after dinner improves muscle glucose uptake by up to 25% without needing intense exercise.",
+    doctor: "Dr. Arnab Roy · Diabetology",
+  },
+];
+
 type ScannedRxItem = {
   medicine_name: string;
   dosage: string;
@@ -246,6 +282,19 @@ export function PatientWorkspaceEnhanced({
   const [storeProducts, setStoreProducts] = useState<StoreProduct[]>([]);
   const [oemOffers, setOemOffers] = useState<OemOffer[]>([]);
   const [shareWallet, setShareWallet] = useState<ShareWallet | null>(null);
+  const [careCoins, setCareCoins] = useState<CareCoinsState>({
+    balance: 0,
+    lifetime_earned: 0,
+    current_streak: 0,
+    multiplier: 1,
+    checked_in_today: false,
+    daily_tip_claimed_today: false,
+    ledger: [],
+  });
+  const [medsTakenToday, setMedsTakenToday] = useState<string[]>([]);
+  const [familyCheckedToday, setFamilyCheckedToday] = useState<string[]>([]);
+  const [redeemedVoucher, setRedeemedVoucher] = useState<{ title: string; code: string } | null>(null);
+  const [retentionBusy, setRetentionBusy] = useState(false);
   const [unlockingShare, setUnlockingShare] = useState(false);
   const [loggingReferral, setLoggingReferral] = useState(false);
   const [shareCopied, setShareCopied] = useState(false);
@@ -444,6 +493,18 @@ export function PatientWorkspaceEnhanced({
         max_uses: 2,
         invite_code: null,
       });
+      setCareCoins({
+        balance: 245,
+        lifetime_earned: 410,
+        current_streak: 8,
+        multiplier: 1.5,
+        checked_in_today: false,
+        daily_tip_claimed_today: false,
+        ledger: [
+          { id: "l-1", delta: 30, reason: "Daily Care Check-in (7d streak · 1.5x)", created_at: new Date().toISOString() },
+          { id: "l-2", delta: 15, reason: "Vitals logged", created_at: new Date().toISOString() },
+        ],
+      });
       setHabitHistory7d(
         Array.from({ length: 7 }, (_, idx) => {
           const d = new Date(Date.now() - (6 - idx) * 24 * 3600 * 1000).toISOString().slice(0, 10);
@@ -457,11 +518,27 @@ export function PatientWorkspaceEnhanced({
       setVitalsLogs([
         {
           id: "v-1",
-          bp_systolic: 122,
-          bp_diastolic: 80,
-          blood_sugar_mg_dl: 104,
+          bp_systolic: 120,
+          bp_diastolic: 78,
+          blood_sugar_mg_dl: 98,
+          weight_kg: 71.0,
+          recorded_at: new Date(Date.now() - 1 * 24 * 3600 * 1000).toISOString(),
+        },
+        {
+          id: "v-2",
+          bp_systolic: 124,
+          bp_diastolic: 82,
+          blood_sugar_mg_dl: 106,
           weight_kg: 71.5,
-          recorded_at: new Date(Date.now() - 2 * 24 * 3600 * 1000).toISOString(),
+          recorded_at: new Date(Date.now() - 3 * 24 * 3600 * 1000).toISOString(),
+        },
+        {
+          id: "v-3",
+          bp_systolic: 130,
+          bp_diastolic: 84,
+          blood_sugar_mg_dl: 112,
+          weight_kg: 72.1,
+          recorded_at: new Date(Date.now() - 6 * 24 * 3600 * 1000).toISOString(),
         },
       ]);
       setLoading(false);
@@ -510,6 +587,7 @@ export function PatientWorkspaceEnhanced({
       if (Array.isArray(json.vitals_logs)) setVitalsLogs(json.vitals_logs);
       if (Array.isArray(json.oem_offers)) setOemOffers(json.oem_offers);
       if (json.share_wallet) setShareWallet(json.share_wallet);
+      if (json.care_coins) setCareCoins(json.care_coins);
       if (json.consent) setConsent(json.consent);
     } finally {
       setLoading(false);
@@ -612,6 +690,46 @@ export function PatientWorkspaceEnhanced({
           },
         };
       }
+      if (payload.action === "daily_checkin") {
+        const nextStreak = careCoins.checked_in_today ? careCoins.current_streak : careCoins.current_streak + 1;
+        const mult = nextStreak >= 30 ? 2 : nextStreak >= 7 ? 1.5 : 1;
+        const reward = Math.round(20 * mult);
+        return {
+          ok: true,
+          data: {
+            coins_awarded: careCoins.checked_in_today ? 0 : reward,
+            balance: careCoins.checked_in_today ? careCoins.balance : careCoins.balance + reward,
+            current_streak: nextStreak,
+            multiplier: mult,
+          },
+        };
+      }
+      if (payload.action === "claim_daily_tip") {
+        return {
+          ok: true,
+          data: {
+            coins_awarded: careCoins.daily_tip_claimed_today ? 0 : 10,
+            balance: careCoins.daily_tip_claimed_today ? careCoins.balance : careCoins.balance + 10,
+          },
+        };
+      }
+      if (payload.action === "mark_med_taken" || payload.action === "family_care_checkin") {
+        const reward = payload.action === "mark_med_taken" ? 10 : 5;
+        return { ok: true, data: { coins_awarded: reward, balance: careCoins.balance + reward } };
+      }
+      if (payload.action === "redeem_coins") {
+        const cost = Number(payload.cost ?? 0);
+        if (careCoins.balance < cost) {
+          return { ok: false, data: { error: `Need ${cost} Health Coins (you have ${careCoins.balance}).` } };
+        }
+        return {
+          ok: true,
+          data: {
+            balance: careCoins.balance - cost,
+            voucher_code: `CARE-${Math.random().toString(36).slice(2, 7).toUpperCase()}`,
+          },
+        };
+      }
       return { ok: true, data: {} };
     }
     const res = await fetch("/api/patient/workspace", {
@@ -690,6 +808,80 @@ export function PatientWorkspaceEnhanced({
     }
     setShareCopied(true);
     setTimeout(() => setShareCopied(false), 2500);
+  }
+
+  async function handleDailyCheckin() {
+    if (careCoins.checked_in_today || retentionBusy) return;
+    setRetentionBusy(true);
+    const { ok, data } = await postAction({ action: "daily_checkin" });
+    setRetentionBusy(false);
+    if (ok) {
+      setCareCoins((prev) => ({
+        ...prev,
+        balance: Number(data.balance ?? prev.balance),
+        lifetime_earned: prev.lifetime_earned + Number(data.coins_awarded ?? 20),
+        current_streak: Number(data.current_streak ?? prev.current_streak + 1),
+        multiplier: Number(data.multiplier ?? prev.multiplier),
+        checked_in_today: true,
+      }));
+    }
+  }
+
+  async function handleClaimDailyTip() {
+    if (careCoins.daily_tip_claimed_today || retentionBusy) return;
+    setRetentionBusy(true);
+    const { ok, data } = await postAction({ action: "claim_daily_tip" });
+    setRetentionBusy(false);
+    if (ok) {
+      setCareCoins((prev) => ({
+        ...prev,
+        balance: Number(data.balance ?? prev.balance + 10),
+        lifetime_earned: prev.lifetime_earned + Number(data.coins_awarded ?? 10),
+        daily_tip_claimed_today: true,
+      }));
+    }
+  }
+
+  async function handleMarkMedTaken(medId: string, medLabel: string) {
+    if (medsTakenToday.includes(medId)) return;
+    setMedsTakenToday((prev) => [...prev, medId]);
+    const { ok, data } = await postAction({ action: "mark_med_taken", label: `Dose taken: ${medLabel}` });
+    if (ok) {
+      setCareCoins((prev) => ({
+        ...prev,
+        balance: Number(data.balance ?? prev.balance + 10),
+        lifetime_earned: prev.lifetime_earned + 10,
+      }));
+    }
+  }
+
+  async function handleFamilyCheckin(memberId: string, memberName: string) {
+    if (familyCheckedToday.includes(memberId)) return;
+    setFamilyCheckedToday((prev) => [...prev, memberId]);
+    const { ok, data } = await postAction({
+      action: "family_care_checkin",
+      label: `Family check-in: ${memberName}`,
+    });
+    if (ok) {
+      setCareCoins((prev) => ({
+        ...prev,
+        balance: Number(data.balance ?? prev.balance + 5),
+        lifetime_earned: prev.lifetime_earned + 5,
+      }));
+    }
+  }
+
+  async function handleRedeemCoins(title: string, cost: number) {
+    if (retentionBusy) return;
+    setRetentionBusy(true);
+    const { ok, data } = await postAction({ action: "redeem_coins", reward_title: title, cost });
+    setRetentionBusy(false);
+    if (ok) {
+      setCareCoins((prev) => ({ ...prev, balance: Number(data.balance ?? Math.max(0, prev.balance - cost)) }));
+      setRedeemedVoucher({ title, code: String(data.voucher_code || "CARE-VIP26") });
+    } else if (data?.error) {
+      setStatusMsg(String(data.error));
+    }
   }
 
   async function handleSaveProfile(e: React.FormEvent) {
@@ -1337,6 +1529,301 @@ export function PatientWorkspaceEnhanced({
             </div>
           </form>
         )}
+      </div>
+
+      {/* 1b. Daily Care Ring, Health Coins & 1-Tap Check-In */}
+      {(() => {
+        const habitsDone = habits.filter((h) => h.done).length;
+        const medsTotal = Math.max(1, reminders.length);
+        const medsDone = Math.min(medsTotal, medsTakenToday.length);
+        const totalTasks = habits.length + medsTotal + 1;
+        const doneTasks = habitsDone + medsDone + (careCoins.checked_in_today ? 1 : 0);
+        const ringPct = Math.min(100, Math.round((doneTasks / totalTasks) * 100));
+        const r = 22;
+        const c = 2 * Math.PI * r;
+        const offset = c - (ringPct / 100) * c;
+        return (
+          <div className="bg-gradient-to-br from-[#071426] via-[#0B2A4A] to-[#0E3A5D] text-white rounded-2xl p-4 space-y-3 shadow-md border border-[#18bfc5]/25">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="relative w-14 h-14 shrink-0 flex items-center justify-center">
+                  <svg className="w-14 h-14 -rotate-90" viewBox="0 0 56 56">
+                    <circle cx="28" cy="28" r={r} fill="none" stroke="rgba(255,255,255,0.12)" strokeWidth="5" />
+                    <circle
+                      cx="28"
+                      cy="28"
+                      r={r}
+                      fill="none"
+                      stroke="#4ADE80"
+                      strokeWidth="5"
+                      strokeLinecap="round"
+                      strokeDasharray={c}
+                      strokeDashoffset={offset}
+                    />
+                  </svg>
+                  <span className="absolute text-[11px] font-black text-white">{ringPct}%</span>
+                </div>
+                <div>
+                  <div className="text-xs font-extrabold text-white">Today&apos;s Care Ring</div>
+                  <div className="text-[10px] text-slate-300">
+                    {doneTasks}/{totalTasks} daily actions done · {careCoins.current_streak}d streak
+                  </div>
+                  <div className="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-full bg-amber-400/20 text-amber-300 text-[10px] font-extrabold">
+                    <Coins className="w-3 h-3" /> {careCoins.balance} Health Coins · {careCoins.multiplier}x
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={careCoins.checked_in_today || retentionBusy}
+                onClick={() => void handleDailyCheckin()}
+                className={`shrink-0 px-3 py-2 rounded-xl text-[11px] font-extrabold transition ${
+                  careCoins.checked_in_today
+                    ? "bg-emerald-500/20 text-emerald-300 border border-emerald-400/30"
+                    : "bg-[#F97316] hover:bg-[#ea580c] text-white shadow-sm"
+                }`}
+              >
+                {careCoins.checked_in_today
+                  ? "Checked In ✓"
+                  : `Check In +${Math.round(20 * careCoins.multiplier)}`}
+              </button>
+            </div>
+
+            {reminders.length > 0 && (
+              <div className="pt-2 border-t border-white/10 space-y-1.5">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-[#18bfc5]">
+                  1-Tap Medicine Check-In (+10 Coins each)
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {reminders.slice(0, 4).map((rem) => {
+                    const taken = medsTakenToday.includes(rem.id);
+                    return (
+                      <button
+                        key={rem.id}
+                        type="button"
+                        onClick={() => void handleMarkMedTaken(rem.id, rem.medicine_name)}
+                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-bold border transition ${
+                          taken
+                            ? "bg-emerald-500/20 border-emerald-400/40 text-emerald-200"
+                            : "bg-white/10 border-white/15 text-white hover:bg-white/15"
+                        }`}
+                      >
+                        {taken ? <Check className="w-3 h-3 text-[#4ADE80]" /> : <Pill className="w-3 h-3 text-[#18bfc5]" />}
+                        {rem.medicine_name} {taken ? "Taken" : "+10"}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
+        );
+      })()}
+
+      {/* 1c. Daily 60-Second Doctor Tip + Myth-Buster */}
+      {(() => {
+        const dayIdx = Math.floor(Date.now() / 86400000) % DAILY_DOCTOR_TIPS.length;
+        const tip = DAILY_DOCTOR_TIPS[dayIdx];
+        return (
+          <div className="bg-amber-50/70 rounded-2xl border border-amber-200 p-3.5 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wider text-amber-800">
+                <Lightbulb className="w-3.5 h-3.5 text-[#F97316]" /> Daily 60-Sec Doctor Tip · {tip.tag}
+              </span>
+              <button
+                type="button"
+                disabled={careCoins.daily_tip_claimed_today || retentionBusy}
+                onClick={() => void handleClaimDailyTip()}
+                className={`px-2.5 py-1 rounded-lg text-[10px] font-extrabold transition ${
+                  careCoins.daily_tip_claimed_today
+                    ? "bg-emerald-100 text-emerald-800"
+                    : "bg-[#071426] text-white hover:bg-[#0B2A4A]"
+                }`}
+              >
+                {careCoins.daily_tip_claimed_today ? "Claimed +10 ✓" : "Read & Claim +10"}
+              </button>
+            </div>
+            <div className="text-xs font-extrabold text-slate-900">{tip.title}</div>
+            <p className="text-[11px] text-slate-600 leading-relaxed">{tip.body}</p>
+            <div className="text-[10px] font-semibold text-slate-500">{tip.doctor}</div>
+          </div>
+        );
+      })()}
+
+      {/* 1d. Personal Care Score (0-1000) & Vitals Trend Sparklines */}
+      {(() => {
+        const careScore = Math.min(
+          1000,
+          Math.round(habitScore * 6.5 + Math.min(30, careCoins.current_streak) * 8 + (missionCompletedToday ? 75 : 25))
+        );
+        const bpValues = vitalsLogs
+          .map((v) => v.bp_systolic)
+          .filter((v): v is number => typeof v === "number")
+          .slice(0, 6)
+          .reverse();
+        const sugarValues = vitalsLogs
+          .map((v) => v.blood_sugar_mg_dl)
+          .filter((v): v is number => typeof v === "number")
+          .slice(0, 6)
+          .reverse();
+        const buildPoints = (vals: number[]) => {
+          if (vals.length < 2) return "";
+          const min = Math.min(...vals);
+          const max = Math.max(...vals);
+          const span = Math.max(1, max - min);
+          return vals
+            .map((v, i) => {
+              const x = (i / (vals.length - 1)) * 100;
+              const y = 24 - ((v - min) / span) * 18;
+              return `${x},${y}`;
+            })
+            .join(" ");
+        };
+        return (
+          <div className="bg-white rounded-2xl border border-slate-200 p-3.5 space-y-2.5 shadow-sm">
+            <div className="flex items-center justify-between">
+              <div>
+                <div className="text-xs font-extrabold text-slate-900 inline-flex items-center gap-1.5">
+                  <TrendingUp className="w-3.5 h-3.5 text-[#087fb9]" /> Personal Care Score
+                </div>
+                <div className="text-[10px] text-slate-500">Live 0–1000 index from habits, streaks &amp; vitals</div>
+              </div>
+              <div className="text-right">
+                <span className="text-lg font-black text-[#087fb9]">{careScore}</span>
+                <span className="text-[10px] font-bold text-slate-400"> / 1000</span>
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div className="rounded-xl bg-slate-50 border border-slate-100 p-2">
+                <div className="flex items-center justify-between text-[10px] font-bold text-slate-700">
+                  <span>BP Trend</span>
+                  <span className="text-emerald-700">
+                    {bpValues.length > 0 ? `${bpValues[bpValues.length - 1]} sys` : "No log"}
+                  </span>
+                </div>
+                {bpValues.length >= 2 ? (
+                  <svg viewBox="0 0 100 28" className="w-full h-7 mt-1 overflow-visible">
+                    <polyline fill="none" stroke="#087fb9" strokeWidth="2.5" points={buildPoints(bpValues)} />
+                  </svg>
+                ) : (
+                  <div className="text-[9px] text-slate-400 mt-2">Log 2+ BP readings for trend</div>
+                )}
+              </div>
+              <div className="rounded-xl bg-slate-50 border border-slate-100 p-2">
+                <div className="flex items-center justify-between text-[10px] font-bold text-slate-700">
+                  <span>Sugar Trend</span>
+                  <span className="text-[#F97316]">
+                    {sugarValues.length > 0 ? `${sugarValues[sugarValues.length - 1]} mg/dL` : "No log"}
+                  </span>
+                </div>
+                {sugarValues.length >= 2 ? (
+                  <svg viewBox="0 0 100 28" className="w-full h-7 mt-1 overflow-visible">
+                    <polyline fill="none" stroke="#F97316" strokeWidth="2.5" points={buildPoints(sugarValues)} />
+                  </svg>
+                ) : (
+                  <div className="text-[9px] text-slate-400 mt-2">Log 2+ sugar readings for trend</div>
+                )}
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* 1e. Family Care Hub (Parents & Kids Daily Check-In) */}
+      {family.length > 0 && (
+        <div className="bg-white rounded-2xl border border-slate-200 p-3.5 space-y-2.5 shadow-sm">
+          <div className="flex items-center justify-between">
+            <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-slate-900">
+              <Users className="w-3.5 h-3.5 text-emerald-600" /> Family Care Hub
+            </span>
+            <span className="text-[10px] font-semibold text-slate-500">
+              Check on parents &amp; kids (+5 Coins)
+            </span>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            {family.map((m) => {
+              const done = familyCheckedToday.includes(m.id);
+              return (
+                <div
+                  key={m.id}
+                  className="rounded-xl bg-slate-50 border border-slate-100 p-2.5 flex items-center justify-between gap-2"
+                >
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold text-slate-900 truncate">{m.full_name}</div>
+                    <div className="text-[10px] text-slate-500 capitalize">
+                      {m.relation}
+                      {m.age ? ` · ${m.age}y` : ""}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setActiveMemberId(m.id)}
+                      className="px-2 py-1 rounded-lg bg-white border border-slate-200 text-[10px] font-bold text-slate-700"
+                    >
+                      View
+                    </button>
+                    <button
+                      type="button"
+                      disabled={done}
+                      onClick={() => void handleFamilyCheckin(m.id, m.full_name)}
+                      className={`px-2 py-1 rounded-lg text-[10px] font-bold transition ${
+                        done ? "bg-emerald-100 text-emerald-800" : "bg-emerald-600 text-white hover:bg-emerald-700"
+                      }`}
+                    >
+                      {done ? "Checked ✓" : "Check +5"}
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* 1f. Health Coins Rewards & Clinic Perks */}
+      <div className="bg-white rounded-2xl border border-slate-200 p-3.5 space-y-2.5 shadow-sm">
+        <div className="flex items-center justify-between">
+          <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-slate-900">
+            <Gift className="w-3.5 h-3.5 text-[#F97316]" /> Redeem Health Coins
+          </span>
+          <span className="inline-flex items-center gap-1 text-[11px] font-extrabold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200">
+            <Award className="w-3 h-3" /> {careCoins.balance} Coins
+          </span>
+        </div>
+        {redeemedVoucher && (
+          <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-2.5 flex items-center justify-between text-[11px] text-emerald-900">
+            <span>
+              Unlocked <strong>{redeemedVoucher.title}</strong> · Code:{" "}
+              <strong className="font-mono">{redeemedVoucher.code}</strong>
+            </span>
+            <button type="button" onClick={() => setRedeemedVoucher(null)} className="text-emerald-700 font-bold">
+              ✕
+            </button>
+          </div>
+        )}
+        <div className="grid grid-cols-3 gap-2">
+          {[
+            { title: "15% OEM Supplement", cost: 150 },
+            { title: "₹100 Clinic Credit", cost: 200 },
+            { title: "Free Sugar Add-On", cost: 350 },
+          ].map((perk) => (
+            <button
+              key={perk.title}
+              type="button"
+              disabled={retentionBusy || careCoins.balance < perk.cost}
+              onClick={() => void handleRedeemCoins(perk.title, perk.cost)}
+              className={`rounded-xl p-2 text-left border transition ${
+                careCoins.balance >= perk.cost
+                  ? "bg-slate-50 hover:bg-orange-50 border-slate-200 hover:border-[#F97316]"
+                  : "bg-slate-50/50 border-slate-100 opacity-60 cursor-not-allowed"
+              }`}
+            >
+              <div className="text-[10px] font-extrabold text-slate-900 leading-snug">{perk.title}</div>
+              <div className="text-[10px] font-bold text-[#F97316] mt-1">{perk.cost} Coins</div>
+            </button>
+          ))}
+        </div>
       </div>
 
       {/* 2. DigiYatra-Style Swipeable Booking Deck (Latest First, Cross-Clinic) */}
