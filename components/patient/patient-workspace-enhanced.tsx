@@ -286,6 +286,7 @@ export function PatientWorkspaceEnhanced({
   // Broadcast Pop-Up Notification state
   const [popupBroadcast, setPopupBroadcast] = useState<ClinicResource | null>(null);
   const [dismissedBroadcastIds, setDismissedBroadcastIds] = useState<string[]>([]);
+  const [showWelcomeUnlock, setShowWelcomeUnlock] = useState(false);
   const [habits, setHabits] = useState<Array<{ id: string; label: string; done: boolean }>>([
     { id: "water", label: "Morning Water", done: true },
     { id: "walk", label: "30m Walk / Yoga", done: false },
@@ -962,6 +963,28 @@ export function PatientWorkspaceEnhanced({
     setPopupBroadcast(candidate ?? null);
   }, [resources, activeOrgId, dismissedBroadcastIds]);
 
+  useEffect(() => {
+    if (loading) return;
+    try {
+      const seenKey = "synthycon_welcome_unlocked_v1";
+      const alreadySeen = window.localStorage.getItem(seenKey);
+      if (!alreadySeen) {
+        setShowWelcomeUnlock(true);
+      }
+    } catch {
+      // ignore
+    }
+  }, [loading]);
+
+  function dismissWelcomeUnlock() {
+    setShowWelcomeUnlock(false);
+    try {
+      window.localStorage.setItem("synthycon_welcome_unlocked_v1", "1");
+    } catch {
+      // ignore
+    }
+  }
+
   function dismissBroadcastPopup(id: string) {
     const next = Array.from(new Set([...dismissedBroadcastIds, id]));
     setDismissedBroadcastIds(next);
@@ -1035,6 +1058,40 @@ export function PatientWorkspaceEnhanced({
 
   return (
     <div className="space-y-4">
+      {/* First-Time Clinic Welcome & Care Pass Unlock */}
+      {showWelcomeUnlock && (() => {
+        const welcomeClinic =
+          (crossAppts.find((a) => a.organization_id === activeOrgId) ?? crossAppts[0])?.clinic_name ||
+          "Synthycon Care Clinic";
+        return (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-sm p-4">
+            <div className="w-full max-w-sm rounded-3xl bg-gradient-to-br from-[#071426] via-[#0B2A4A] to-[#0E3A5D] text-white p-6 shadow-2xl border border-[#18bfc5]/40 space-y-4 text-center">
+              <div className="mx-auto w-14 h-14 rounded-2xl bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center">
+                <Unlock className="w-7 h-7 text-[#4ADE80] animate-pulse" />
+              </div>
+              <div className="space-y-1">
+                <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-[#18bfc5]/20 text-[#18bfc5] text-[10px] font-extrabold uppercase tracking-widest">
+                  <Sparkles className="w-3 h-3" /> Care Pass Unlocked
+                </div>
+                <h2 className="text-lg font-black text-white leading-snug pt-1">
+                  Welcome to {welcomeClinic}
+                </h2>
+                <p className="text-xs text-slate-300 leading-relaxed">
+                  Hi <strong className="text-white">{fullName || defaultName || "Patient"}</strong>, your exclusive Care Pass is now unlocked for instant bookings, prescriptions, and clinic updates.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={dismissWelcomeUnlock}
+                className="w-full h-10 rounded-xl bg-gradient-to-r from-[#18bfc5] to-[#087fb9] hover:opacity-95 text-white text-xs font-extrabold tracking-wide shadow-lg transition"
+              >
+                Open My Care Pass →
+              </button>
+            </div>
+          </div>
+        );
+      })()}
+
       {/* 1. Compact Profile Bar + Family Switcher */}
       <div className="bg-white rounded-2xl p-3.5 border border-slate-200 shadow-sm space-y-3">
         <div className="flex items-center justify-between gap-2">
@@ -1299,9 +1356,11 @@ export function PatientWorkspaceEnhanced({
             <div className="mb-2.5 grid grid-cols-2 gap-2">
               <a
                 href={`tel:${clinicPhone}`}
-                className="inline-flex items-center justify-center gap-1.5 h-9 rounded-xl bg-[#071426] text-white text-[11px] font-bold shadow-sm hover:bg-[#0B2A4A]"
+                style={{ color: "#ffffff" }}
+                className="inline-flex items-center justify-center gap-1.5 h-9 rounded-xl bg-gradient-to-r from-[#071426] to-[#0E3A5D] border border-[#18bfc5]/50 !text-white text-[11px] font-extrabold tracking-wide shadow-sm hover:opacity-95"
               >
-                <PhoneCall className="w-3.5 h-3.5 text-[#18bfc5]" /> Call to Book
+                <PhoneCall className="w-3.5 h-3.5 text-[#18bfc5] shrink-0" />
+                <span className="!text-white">Call to Book</span>
               </a>
               <a
                 href={`https://wa.me/${waDigits}?text=${encodeURIComponent(
@@ -1309,9 +1368,11 @@ export function PatientWorkspaceEnhanced({
                 )}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center justify-center gap-1.5 h-9 rounded-xl bg-[#16A34A] text-white text-[11px] font-bold shadow-sm hover:bg-[#15803D]"
+                style={{ color: "#ffffff" }}
+                className="inline-flex items-center justify-center gap-1.5 h-9 rounded-xl bg-[#16A34A] !text-white text-[11px] font-extrabold tracking-wide shadow-sm hover:bg-[#15803D]"
               >
-                <MessageCircle className="w-3.5 h-3.5" /> WhatsApp Booking
+                <MessageCircle className="w-3.5 h-3.5 text-white shrink-0" />
+                <span className="!text-white">WhatsApp Booking</span>
               </a>
             </div>
           );
