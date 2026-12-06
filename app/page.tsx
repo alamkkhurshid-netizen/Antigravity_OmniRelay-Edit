@@ -4,6 +4,7 @@ import {
   ProductExperienceSection,
   CapabilitiesGridSection,
   VerticalsShowcaseSection,
+  CarePassEditorialSection,
   ExecutiveTeamSection,
   HowItWorksSection,
   TrustAndStackSection,
@@ -80,6 +81,7 @@ export default function Home() {
       <ProductExperienceSection />
       <CapabilitiesGridSection />
       <VerticalsShowcaseSection />
+      <CarePassEditorialSection />
       <ExecutiveTeamSection />
       <HowItWorksSection />
       <TrustAndStackSection />
