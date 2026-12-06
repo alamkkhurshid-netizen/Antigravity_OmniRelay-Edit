@@ -26,6 +26,7 @@ import { Input } from "@/components/ui/input";
 import { VoiceSetupWizard } from "./voice-setup-wizard";
 import { FeedbackAnalyticsPanel } from "./feedback-analytics-panel";
 import { CallRecordingsPanel } from "./call-recordings-panel";
+import { VoiceAuditPanel } from "./voice-audit-panel";
 import { VoiceCampaignLauncher } from "./voice-campaign-launcher";
 
 interface VoiceCallLog {
@@ -599,6 +600,9 @@ export function VoiceDashboard({
 
       {/* Post-Visit Feedback Analytics & Patient Cross-View */}
       <FeedbackAnalyticsPanel />
+
+      {/* Weekly Voice Quality Audit & 1-Click Self-Improvement Loop */}
+      <VoiceAuditPanel />
 
       {/* Clinic-Scoped Call Recordings & Dispute Review */}
       <CallRecordingsPanel />
