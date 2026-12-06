@@ -207,6 +207,7 @@ export function PatientWorkspaceEnhanced({
   // Profile form state
   const [editingProfile, setEditingProfile] = useState(false);
   const [fullName, setFullName] = useState(defaultName);
+  const [phoneNumber, setPhoneNumber] = useState(defaultPhone ?? "");
   const [age, setAge] = useState("");
   const [gender, setGender] = useState("Female");
   const [email, setEmail] = useState(defaultEmail ?? "");
@@ -308,6 +309,7 @@ export function PatientWorkspaceEnhanced({
         pin_code: "700001",
         profile_completed: true,
       });
+      setPhoneNumber(defaultPhone || "+91 98315 82626");
       setAge("34");
       setGender("Male");
       setEmail(defaultEmail || "patient@synthycon.com");
@@ -472,6 +474,7 @@ export function PatientWorkspaceEnhanced({
       setAccount(json.account ?? null);
       if (json.account) {
         setFullName(json.account.full_name || defaultName);
+        setPhoneNumber(json.account.phone_e164 || defaultPhone || "");
         setAge(json.account.age != null ? String(json.account.age) : "");
         setGender(json.account.gender || "Female");
         setEmail(json.account.email || defaultEmail || "");
@@ -696,6 +699,7 @@ export function PatientWorkspaceEnhanced({
     const { ok, data } = await postAction({
       action: "save_profile",
       full_name: fullName,
+      phone_e164: phoneNumber,
       age: Number(age),
       gender,
       email,
@@ -1092,6 +1096,85 @@ export function PatientWorkspaceEnhanced({
         );
       })()}
 
+      {/* Mandatory Care Pass Signup Gate (Name, Phone, Email, Age, Gender) */}
+      {!showWelcomeUnlock && account && !account.profile_completed && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 backdrop-blur-sm p-4">
+          <form
+            onSubmit={handleSaveProfile}
+            className="w-full max-w-sm rounded-3xl bg-white p-5 shadow-2xl border border-slate-200 space-y-3.5"
+          >
+            <div className="space-y-1">
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-extrabold uppercase tracking-wider border border-emerald-200">
+                Care Pass Signup
+              </div>
+              <h2 className="text-base font-black text-slate-900">Complete Your Patient Profile</h2>
+              <p className="text-[11px] text-slate-500">
+                Please confirm your mandatory details to activate your permanent Care Pass (always signed in).
+              </p>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <input
+                value={fullName}
+                onChange={(e) => setFullName(e.target.value)}
+                placeholder="Full Name *"
+                required
+                className="col-span-2 rounded-xl border border-slate-200 px-3 py-2 text-xs"
+              />
+              <input
+                type="tel"
+                value={phoneNumber}
+                onChange={(e) => setPhoneNumber(e.target.value)}
+                placeholder="Phone Number *"
+                required
+                className="col-span-2 rounded-xl border border-slate-200 px-3 py-2 text-xs"
+              />
+              <input
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="Email Address *"
+                required
+                className="col-span-2 rounded-xl border border-slate-200 px-3 py-2 text-xs"
+              />
+              <input
+                type="number"
+                value={age}
+                onChange={(e) => setAge(e.target.value)}
+                placeholder="Age *"
+                required
+                min={0}
+                max={125}
+                className="rounded-xl border border-slate-200 px-3 py-2 text-xs"
+              />
+              <select
+                value={gender}
+                onChange={(e) => setGender(e.target.value)}
+                required
+                className="rounded-xl border border-slate-200 px-2.5 py-2 text-xs bg-white"
+              >
+                <option value="Female">Female</option>
+                <option value="Male">Male</option>
+                <option value="Other">Other</option>
+              </select>
+              <input
+                value={pinCode}
+                onChange={(e) => setPinCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                placeholder="6-Digit PIN Code (Optional)"
+                className="col-span-2 rounded-xl border border-slate-200 px-3 py-2 text-xs"
+              />
+            </div>
+            {statusMsg && <p className="text-[11px] text-rose-600 font-medium">{statusMsg}</p>}
+            <button
+              type="submit"
+              disabled={savingProfile}
+              className="w-full h-10 rounded-xl bg-[#071426] hover:bg-[#0B2A4A] text-white text-xs font-extrabold transition disabled:opacity-60"
+            >
+              {savingProfile ? "Creating Care Pass..." : "Complete Signup & Enter →"}
+            </button>
+          </form>
+        </div>
+      )}
+
       {/* 1. Compact Profile Bar + Family Switcher */}
       <div className="bg-white rounded-2xl p-3.5 border border-slate-200 shadow-sm space-y-3">
         <div className="flex items-center justify-between gap-2">
@@ -1179,15 +1262,17 @@ export function PatientWorkspaceEnhanced({
                 <option value="Other">Other</option>
               </select>
               <input
-                value={account?.phone_e164 || defaultPhone || "Verified Phone"}
-                disabled
-                className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-500"
+                type="tel"
+                value={phoneNumber}
+                onChange={(e) => setPhoneNumber(e.target.value)}
+                placeholder="Phone Number *"
+                required
+                className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs"
               />
               <input
                 value={pinCode}
                 onChange={(e) => setPinCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
-                placeholder="PIN Code *"
-                required
+                placeholder="PIN Code (Optional)"
                 className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs"
               />
               <input

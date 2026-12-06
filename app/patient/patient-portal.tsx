@@ -664,18 +664,6 @@ export function PatientPortal({
                     Install App on Home Screen
                   </button>
                 )}
-                {data && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setPortfolioOpen(false);
-                      void signOut();
-                    }}
-                    className="w-full h-9 rounded-xl border border-white/15 text-slate-300 hover:text-white text-xs font-semibold"
-                  >
-                    Sign Out
-                  </button>
-                )}
               </div>
             </aside>
           </div>
@@ -810,6 +798,7 @@ export function PatientPortal({
 
                   <PatientWorkspaceEnhanced
                     defaultName={data.patient.full_name}
+                    defaultPhone={data.patient.phone}
                     clinicSlug={data.organization.slug}
                     doctorName={doctorName}
                     latestPrescriptionMedicines={data.prescriptions?.[0]?.items ?? []}

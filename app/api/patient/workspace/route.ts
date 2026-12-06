@@ -435,14 +435,16 @@ export async function POST(request: Request) {
 
   if (action === "save_profile") {
     const fullName = String(body.full_name ?? "").trim();
+    const rawPhone = String(body.phone_e164 ?? account.phone_e164 ?? "").trim();
+    const normalizedPhone = rawPhone.replace(/[^\d+]/g, "");
     const age = Number(body.age);
     const gender = String(body.gender ?? "").trim();
     const email = String(body.email ?? "").trim();
     const pinCode = String(body.pin_code ?? "").replace(/\D/g, "").slice(0, 6);
 
-    if (!fullName || !Number.isFinite(age) || age < 0 || age > 125 || !gender || !email || pinCode.length < 6) {
+    if (!fullName || normalizedPhone.replace(/\D/g, "").length < 10 || !Number.isFinite(age) || age < 0 || age > 125 || !gender || !email) {
       return NextResponse.json(
-        { error: "Name, Age, Gender, Email, and 6-digit PIN Code are required." },
+        { error: "Name, Phone Number, Email, Age, and Gender are required." },
         { status: 400, headers: HEADERS }
       );
     }
@@ -451,10 +453,11 @@ export async function POST(request: Request) {
       .from("patient_accounts")
       .update({
         full_name: fullName,
+        phone_e164: normalizedPhone,
         age: Math.round(age),
         gender,
         email,
-        pin_code: pinCode,
+        ...(pinCode.length === 6 ? { pin_code: pinCode } : {}),
         profile_completed: true,
         updated_at: new Date().toISOString(),
       })
