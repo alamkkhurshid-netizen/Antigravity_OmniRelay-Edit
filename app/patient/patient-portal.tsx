@@ -29,6 +29,7 @@ import {
   ExternalLink,
   Activity,
   CheckCircle2,
+  Menu,
 } from "lucide-react";
 
 type Payment = {
@@ -164,6 +165,34 @@ export function PatientPortal({ token, initialDemo = false }: { token: string; i
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(true);
   const [isDemo, setIsDemo] = useState(initialDemo);
+  const [portfolioOpen, setPortfolioOpen] = useState(false);
+  const [avatarUrl, setAvatarUrl] = useState<string>("");
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem("synthycon_patient_avatar");
+      if (saved) setAvatarUrl(saved);
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+
+  function handleAvatarUpload(file?: File | null) {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = String(reader.result || "");
+      if (result) {
+        setAvatarUrl(result);
+        try {
+          window.localStorage.setItem("synthycon_patient_avatar", result);
+        } catch {
+          // ignore quota errors
+        }
+      }
+    };
+    reader.readAsDataURL(file);
+  }
 
   // App Navigation Tabs: "vault" | "chat" | "bookings"
   const [activeTab, setActiveTab] = useState<"vault" | "chat" | "bookings">("vault");
@@ -508,33 +537,183 @@ export function PatientPortal({ token, initialDemo = false }: { token: string; i
       {/* Mobile-First Application Container Frame */}
       <main className="w-full max-w-md min-h-screen bg-[#F8FAFC] flex flex-col shadow-2xl relative border-x border-slate-200/80">
         
+        {/* Left-Hand Portfolio & Profile Sidebar Drawer */}
+        {portfolioOpen && (
+          <div className="fixed inset-0 z-50 flex">
+            <div
+              className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs"
+              onClick={() => setPortfolioOpen(false)}
+            />
+            <aside className="relative z-10 w-72 max-w-[82vw] bg-[#071426] text-white h-full flex flex-col justify-between p-5 shadow-2xl border-r border-white/10">
+              <div className="space-y-5">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <div className="size-7 rounded-lg bg-gradient-to-br from-[#087fb9] to-[#18bfc5] p-1 flex items-center justify-center">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src="/brand/logos/synthycon-symbol-reverse.png"
+                        alt="Synthycon"
+                        className="w-full h-full object-contain"
+                      />
+                    </div>
+                    <span className="text-xs font-extrabold tracking-wide">Synthycon Care Pass</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setPortfolioOpen(false)}
+                    className="p-1 text-slate-400 hover:text-white"
+                  >
+                    <X className="size-4" />
+                  </button>
+                </div>
+
+                {/* Click-to-upload Patient Photo */}
+                <div className="rounded-2xl bg-white/[0.06] border border-white/10 p-4 flex items-center gap-3">
+                  <label className="relative cursor-pointer group shrink-0" title="Click to upload your photo">
+                    <div className="size-14 rounded-full overflow-hidden bg-gradient-to-br from-[#087fb9] to-[#18bfc5] grid place-items-center text-white font-bold text-lg border-2 border-white/25">
+                      {avatarUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={avatarUrl} alt="Patient" className="w-full h-full object-cover" />
+                      ) : (
+                        <span>{(data?.patient?.full_name || "P").slice(0, 1)}</span>
+                      )}
+                    </div>
+                    <span className="absolute -bottom-1 -right-1 size-6 rounded-full bg-[#F97316] text-white grid place-items-center shadow">
+                      <Camera className="size-3" />
+                    </span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => handleAvatarUpload(e.target.files?.[0])}
+                    />
+                  </label>
+                  <div className="min-w-0">
+                    <div className="text-sm font-bold text-white truncate">
+                      {data?.patient?.full_name || "Patient"}
+                    </div>
+                    <div className="text-[11px] text-[#18bfc5] truncate">
+                      {data?.organization?.name || "Synthycon Clinic"}
+                    </div>
+                    <div className="text-[10px] text-slate-400 mt-0.5">Tap photo to update</div>
+                  </div>
+                </div>
+
+                {/* Quick Portfolio Navigation */}
+                <nav className="space-y-1.5 text-xs font-semibold">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveTab("vault");
+                      setPortfolioOpen(false);
+                    }}
+                    className={`w-full text-left px-3 py-2.5 rounded-xl transition ${
+                      activeTab === "vault" ? "bg-[#087fb9] text-white" : "text-slate-300 hover:bg-white/10"
+                    }`}
+                  >
+                    Care Pass, Meds &amp; Alarms
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveTab("bookings");
+                      setPortfolioOpen(false);
+                    }}
+                    className={`w-full text-left px-3 py-2.5 rounded-xl transition ${
+                      activeTab === "bookings" ? "bg-[#087fb9] text-white" : "text-slate-300 hover:bg-white/10"
+                    }`}
+                  >
+                    Bookings &amp; Reschedule
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveTab("chat");
+                      setPortfolioOpen(false);
+                    }}
+                    className={`w-full text-left px-3 py-2.5 rounded-xl transition ${
+                      activeTab === "chat" ? "bg-[#087fb9] text-white" : "text-slate-300 hover:bg-white/10"
+                    }`}
+                  >
+                    Clinic WhatsApp Chat
+                  </button>
+                </nav>
+              </div>
+
+              <div className="pt-4 border-t border-white/10 space-y-2">
+                {deferredPrompt && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void handleInstallPwa();
+                      setPortfolioOpen(false);
+                    }}
+                    className="w-full h-9 rounded-xl bg-[#F97316] text-white text-xs font-bold"
+                  >
+                    Install App on Home Screen
+                  </button>
+                )}
+                {data && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPortfolioOpen(false);
+                      void signOut();
+                    }}
+                    className="w-full h-9 rounded-xl border border-white/15 text-slate-300 hover:text-white text-xs font-semibold"
+                  >
+                    Sign Out
+                  </button>
+                )}
+              </div>
+            </aside>
+          </div>
+        )}
+
         {/* Top App Header */}
-        <header className="bg-slate-950 text-white px-4 py-3.5 flex items-center justify-between sticky top-0 z-40 shadow-sm">
-          <div className="flex items-center gap-2">
-            <div className="size-8 rounded-xl bg-gradient-to-tr from-emerald-500 to-teal-400 grid place-items-center text-slate-950 font-black text-sm shadow-md">
-              🏥
+        <header className="bg-[#071426] text-white px-4 py-3 flex items-center justify-between sticky top-0 z-40 shadow-sm border-b border-white/10">
+          <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => setPortfolioOpen(true)}
+              aria-label="Open portfolio sidebar"
+              className="p-1.5 rounded-lg bg-white/10 hover:bg-white/15 text-slate-200 transition"
+            >
+              <Menu className="size-4" />
+            </button>
+            <div className="size-8 rounded-xl bg-gradient-to-br from-[#087fb9] to-[#18bfc5] p-1.5 flex items-center justify-center shadow-md shadow-[#087fb9]/25">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/brand/logos/synthycon-symbol-reverse.png"
+                alt="Synthycon Care"
+                className="w-full h-full object-contain"
+              />
             </div>
             <div>
               <h1 className="text-xs font-bold tracking-tight text-white flex items-center gap-1.5">
-                <span>{data?.business || "Health Vault"}</span>
-                <span className="text-[10px] bg-emerald-500/20 text-emerald-400 px-1.5 py-0.5 rounded-full font-medium border border-emerald-500/30">
+                <span>{data?.organization?.name || "Synthycon Care Pass"}</span>
+                <span className="text-[10px] bg-[#18bfc5]/20 text-[#18bfc5] px-1.5 py-0.5 rounded-full font-medium border border-[#18bfc5]/30">
                   Verified
                 </span>
               </h1>
-              <p className="text-[10px] text-slate-400">Digital Patient Care Portal</p>
+              <p className="text-[10px] text-slate-400">Care Pass · Bookings, Rx &amp; Alarms</p>
             </div>
           </div>
 
           <div className="flex items-center gap-2">
-            {data && (
-              <button
-                onClick={signOut}
-                className="text-[11px] text-slate-400 hover:text-rose-400 transition font-medium"
-                title="Sign out"
-              >
-                Sign out
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={() => setPortfolioOpen(true)}
+              className="size-7 rounded-full overflow-hidden bg-white/15 border border-white/25 grid place-items-center text-[11px] font-bold text-white"
+              title="Open Portfolio"
+            >
+              {avatarUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={avatarUrl} alt="Avatar" className="w-full h-full object-cover" />
+              ) : (
+                <span>{(data?.patient?.full_name || "P").slice(0, 1)}</span>
+              )}
+            </button>
           </div>
         </header>
 
