@@ -5,6 +5,7 @@ import {
   ClinicIntelligenceGrid,
   ClinicDashboardPreview,
   ClinicPatientJourneySection,
+  ClinicCarePassShowcase,
   ClinicEditorialPricing,
   ClinicTrustAndFaqSection,
 } from "@/components/clinics/clinics-editorial";
@@ -51,6 +52,7 @@ export default function ClinicsPage() {
       <ClinicIntelligenceGrid />
       <ClinicDashboardPreview />
       <ClinicPatientJourneySection />
+      <ClinicCarePassShowcase />
       <ClinicEditorialPricing />
       <ClinicTrustAndFaqSection />
       <FooterSection />
