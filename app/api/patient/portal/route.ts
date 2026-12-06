@@ -37,7 +37,7 @@ export async function GET(request: Request) {
   const { data: dataRequests } = await admin.rpc("get_patient_data_requests_from_portal", { p_token: sessionToken });
   const response = NextResponse.json({ ...data, data_requests: dataRequests ?? [] }, { headers });
   if (expiresAt) response.cookies.set(cookieName, sessionToken, {
-    httpOnly: true, secure: true, sameSite: "strict", path: "/api/patient/portal",
+    httpOnly: true, secure: true, sameSite: "strict", path: "/",
     expires: new Date(expiresAt),
   });
   return response;

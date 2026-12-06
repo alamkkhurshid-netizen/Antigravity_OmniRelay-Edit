@@ -1,0 +1,718 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import {
+  Bell,
+  BookOpen,
+  Calendar,
+  ChevronRight,
+  Cookie,
+  Download,
+  ExternalLink,
+  HeartPulse,
+  Loader2,
+  MapPin,
+  MessageCircle,
+  Pill,
+  Plus,
+  Search,
+  ShieldCheck,
+  ShoppingBag,
+  Sparkles,
+  UserPlus,
+  Users,
+  Wind,
+} from "lucide-react";
+
+type PatientAccount = {
+  id: string;
+  phone_e164: string;
+  full_name: string;
+  age: number | null;
+  gender: string;
+  email: string;
+  pin_code: string;
+  profile_completed: boolean;
+};
+
+type FamilyMember = {
+  id: string;
+  full_name: string;
+  relation: string;
+  age: number | null;
+  gender: string;
+};
+
+type MedicineReminder = {
+  id: string;
+  medicine_name: string;
+  dosage: string;
+  schedule_times: string[];
+  active: boolean;
+};
+
+type CrossClinicAppt = {
+  id: string;
+  clinic_name: string;
+  clinic_slug: string;
+  starts_at: string;
+  status: string;
+  notes?: string | null;
+};
+
+type ClinicResource = {
+  id: string;
+  title: string;
+  resource_type: string;
+  description: string;
+  file_url?: string | null;
+  external_link?: string | null;
+};
+
+type ConsentState = {
+  analytics_cookies: boolean;
+  personalized_wellness_offers: boolean;
+  whatsapp_reminders: boolean;
+};
+
+export function PatientWorkspaceEnhanced({
+  defaultName,
+  defaultPhone,
+  defaultEmail,
+  clinicSlug,
+  doctorName,
+  latestPrescriptionMedicines = [],
+  onOpenScheduleTab,
+}: {
+  defaultName: string;
+  defaultPhone?: string;
+  defaultEmail?: string;
+  clinicSlug?: string;
+  doctorName: string;
+  latestPrescriptionMedicines?: Array<{ medicine_name: string; dosage: string }>;
+  onOpenScheduleTab?: () => void;
+}) {
+  const [loading, setLoading] = useState(true);
+  const [account, setAccount] = useState<PatientAccount | null>(null);
+  const [family, setFamily] = useState<FamilyMember[]>([]);
+  const [activeMemberId, setActiveMemberId] = useState<string>("self");
+  const [reminders, setReminders] = useState<MedicineReminder[]>([]);
+  const [crossAppts, setCrossAppts] = useState<CrossClinicAppt[]>([]);
+  const [resources, setResources] = useState<ClinicResource[]>([]);
+  const [consent, setConsent] = useState<ConsentState>({
+    analytics_cookies: false,
+    personalized_wellness_offers: false,
+    whatsapp_reminders: true,
+  });
+
+  // Profile form state
+  const [editingProfile, setEditingProfile] = useState(false);
+  const [fullName, setFullName] = useState(defaultName);
+  const [age, setAge] = useState("");
+  const [gender, setGender] = useState("Female");
+  const [email, setEmail] = useState(defaultEmail ?? "");
+  const [pinCode, setPinCode] = useState("");
+  const [savingProfile, setSavingProfile] = useState(false);
+
+  // Add family modal state
+  const [showFamilyForm, setShowFamilyForm] = useState(false);
+  const [famName, setFamName] = useState("");
+  const [famRelation, setFamRelation] = useState("parent");
+  const [famAge, setFamAge] = useState("");
+
+  // Add medicine reminder state
+  const [showMedForm, setShowMedForm] = useState(false);
+  const [medName, setMedName] = useState("");
+  const [medDosage, setMedDosage] = useState("1 tab · Morning & Night");
+
+  // MedGemma search state
+  const [medQuery, setMedQuery] = useState("");
+  const [medAnswer, setMedAnswer] = useState<{ answer: string; disclaimer: string } | null>(null);
+  const [searchingMed, setSearchingMed] = useState(false);
+
+  const [statusMsg, setStatusMsg] = useState<string | null>(null);
+
+  const loadWorkspace = useCallback(async () => {
+    try {
+      const res = await fetch("/api/patient/workspace", { credentials: "include" });
+      if (!res.ok) return;
+      const json = await res.json();
+      setAccount(json.account ?? null);
+      if (json.account) {
+        setFullName(json.account.full_name || defaultName);
+        setAge(json.account.age != null ? String(json.account.age) : "");
+        setGender(json.account.gender || "Female");
+        setEmail(json.account.email || defaultEmail || "");
+        setPinCode(json.account.pin_code || "");
+        if (!json.account.profile_completed) setEditingProfile(true);
+      }
+      setFamily(json.family_members ?? []);
+      setReminders(json.medicine_reminders ?? []);
+      setCrossAppts(json.cross_clinic_appointments ?? []);
+      setResources(json.clinic_resources ?? []);
+      if (json.consent) setConsent(json.consent);
+    } finally {
+      setLoading(false);
+    }
+  }, [defaultEmail, defaultName]);
+
+  useEffect(() => {
+    void loadWorkspace();
+  }, [loadWorkspace]);
+
+  async function postAction(payload: Record<string, unknown>) {
+    const res = await fetch("/api/patient/workspace", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify(payload),
+    });
+    return { ok: res.ok, data: await res.json().catch(() => ({})) };
+  }
+
+  async function handleSaveProfile(e: React.FormEvent) {
+    e.preventDefault();
+    setSavingProfile(true);
+    setStatusMsg(null);
+    const { ok, data } = await postAction({
+      action: "save_profile",
+      full_name: fullName,
+      age: Number(age),
+      gender,
+      email,
+      pin_code: pinCode,
+    });
+    setSavingProfile(false);
+    if (ok && data.account) {
+      setAccount(data.account);
+      setEditingProfile(false);
+      setStatusMsg("Profile saved.");
+    } else {
+      setStatusMsg(data.error || "Please fill all required fields.");
+    }
+  }
+
+  async function handleAddFamily(e: React.FormEvent) {
+    e.preventDefault();
+    const { ok, data } = await postAction({
+      action: "add_family_member",
+      full_name: famName,
+      relation: famRelation,
+      age: famAge ? Number(famAge) : null,
+    });
+    if (ok && data.member) {
+      setFamily((prev) => [...prev, data.member]);
+      setFamName("");
+      setFamAge("");
+      setShowFamilyForm(false);
+    }
+  }
+
+  async function handleAddReminder(name: string, dosage: string) {
+    const { ok, data } = await postAction({
+      action: "add_medicine_reminder",
+      medicine_name: name,
+      dosage,
+      family_member_id: activeMemberId === "self" ? null : activeMemberId,
+      schedule_times: ["08:00", "20:00"],
+    });
+    if (ok && data.reminder) {
+      setReminders((prev) => [data.reminder, ...prev]);
+      setMedName("");
+      setShowMedForm(false);
+    }
+  }
+
+  async function handleToggleReminder(id: string, active: boolean) {
+    setReminders((prev) => prev.map((r) => (r.id === id ? { ...r, active } : r)));
+    await postAction({ action: "toggle_medicine_reminder", reminder_id: id, active });
+  }
+
+  async function handleMedGemmaSearch(e: React.FormEvent) {
+    e.preventDefault();
+    if (!medQuery.trim()) return;
+    setSearchingMed(true);
+    const { ok, data } = await postAction({
+      action: "medgemma_search",
+      query: medQuery,
+      pin_code: pinCode,
+    });
+    setSearchingMed(false);
+    if (ok) setMedAnswer(data);
+  }
+
+  async function handleSaveConsent(next: ConsentState) {
+    setConsent(next);
+    await postAction({ action: "save_consent", ...next });
+  }
+
+  if (loading) {
+    return (
+      <div className="p-4 flex items-center gap-2 text-xs text-slate-500">
+        <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-600" /> Loading Care Pass...
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      {/* 1. Compact Profile Bar + Family Switcher */}
+      <div className="bg-white rounded-2xl p-3.5 border border-slate-200 shadow-sm space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 rounded-md">
+              <MapPin className="w-3 h-3" /> {pinCode ? `PIN ${pinCode}` : "Set PIN"}
+            </span>
+            <button
+              type="button"
+              onClick={() => setEditingProfile((v) => !v)}
+              className="text-[11px] font-semibold text-[#087fb9] hover:underline"
+            >
+              {editingProfile ? "Hide Profile" : "Edit Profile"}
+            </button>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowFamilyForm((v) => !v)}
+            className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 px-2.5 py-1 rounded-lg"
+          >
+            <UserPlus className="w-3 h-3" /> Family
+          </button>
+        </div>
+
+        {/* Family Pill Switcher */}
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+          <button
+            type="button"
+            onClick={() => setActiveMemberId("self")}
+            className={`px-3 py-1 rounded-full text-xs font-semibold shrink-0 transition ${
+              activeMemberId === "self"
+                ? "bg-[#071426] text-white"
+                : "bg-slate-100 text-slate-600"
+            }`}
+          >
+            {fullName || "Self"}
+          </button>
+          {family.map((m) => (
+            <button
+              key={m.id}
+              type="button"
+              onClick={() => setActiveMemberId(m.id)}
+              className={`px-3 py-1 rounded-full text-xs font-semibold shrink-0 transition ${
+                activeMemberId === m.id
+                  ? "bg-[#071426] text-white"
+                  : "bg-slate-100 text-slate-600"
+              }`}
+            >
+              {m.full_name} ({m.relation})
+            </button>
+          ))}
+        </div>
+
+        {/* Mandatory 6-Field Onboarding Form */}
+        {editingProfile && (
+          <form onSubmit={handleSaveProfile} className="pt-2 border-t border-slate-100 space-y-2.5">
+            <div className="text-[11px] font-bold text-slate-700">
+              Complete your Care Pass profile (mandatory)
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <input
+                value={fullName}
+                onChange={(e) => setFullName(e.target.value)}
+                placeholder="Full Name *"
+                required
+                className="col-span-2 rounded-lg border border-slate-200 px-3 py-1.5 text-xs"
+              />
+              <input
+                type="number"
+                value={age}
+                onChange={(e) => setAge(e.target.value)}
+                placeholder="Age *"
+                required
+                min={0}
+                max={125}
+                className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs"
+              />
+              <select
+                value={gender}
+                onChange={(e) => setGender(e.target.value)}
+                className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs bg-white"
+              >
+                <option value="Female">Female</option>
+                <option value="Male">Male</option>
+                <option value="Other">Other</option>
+              </select>
+              <input
+                value={account?.phone_e164 || defaultPhone || "Verified Phone"}
+                disabled
+                className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-500"
+              />
+              <input
+                value={pinCode}
+                onChange={(e) => setPinCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                placeholder="PIN Code *"
+                required
+                className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs"
+              />
+              <input
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="Email *"
+                required
+                className="col-span-2 rounded-lg border border-slate-200 px-3 py-1.5 text-xs"
+              />
+            </div>
+            {statusMsg && <p className="text-[11px] text-emerald-700 font-medium">{statusMsg}</p>}
+            <button
+              type="submit"
+              disabled={savingProfile}
+              className="w-full h-9 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 disabled:opacity-60"
+            >
+              {savingProfile ? "Saving..." : "Save Care Pass Profile"}
+            </button>
+          </form>
+        )}
+
+        {/* Add Family Member Form */}
+        {showFamilyForm && (
+          <form onSubmit={handleAddFamily} className="pt-2 border-t border-slate-100 space-y-2">
+            <div className="text-[11px] font-bold text-slate-700 flex items-center gap-1">
+              <Users className="w-3.5 h-3.5 text-emerald-600" /> Add Family Member
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              <input
+                value={famName}
+                onChange={(e) => setFamName(e.target.value)}
+                placeholder="Name"
+                required
+                className="col-span-2 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs"
+              />
+              <input
+                type="number"
+                value={famAge}
+                onChange={(e) => setFamAge(e.target.value)}
+                placeholder="Age"
+                className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs"
+              />
+            </div>
+            <div className="flex gap-2">
+              <select
+                value={famRelation}
+                onChange={(e) => setFamRelation(e.target.value)}
+                className="flex-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs bg-white"
+              >
+                <option value="parent">Parent</option>
+                <option value="spouse">Spouse</option>
+                <option value="child">Child</option>
+                <option value="other">Other</option>
+              </select>
+              <button
+                type="submit"
+                className="px-4 rounded-lg bg-[#071426] text-white text-xs font-bold"
+              >
+                Add
+              </button>
+            </div>
+          </form>
+        )}
+      </div>
+
+      {/* 2. DigiYatra-Style Swipeable Booking Deck (Latest First, Cross-Clinic) */}
+      <div>
+        <div className="flex items-center justify-between mb-2 px-1">
+          <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
+            Synthycon Care Pass · Swipe Bookings
+          </h3>
+          {clinicSlug && (
+            <Link
+              href={`/book/${clinicSlug}`}
+              className="text-[11px] font-bold text-[#087fb9] hover:underline"
+            >
+              + Book New
+            </Link>
+          )}
+        </div>
+
+        <div className="flex gap-3 overflow-x-auto snap-x snap-mandatory pb-2">
+          {crossAppts.length === 0 ? (
+            <div className="min-w-full snap-center rounded-2xl bg-gradient-to-br from-[#071426] to-[#0B2A4A] text-white p-4 shadow-md">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-[#18bfc5]">
+                Active Clinic Pass
+              </div>
+              <div className="text-sm font-bold mt-1">{doctorName}</div>
+              <p className="text-xs text-slate-300 mt-1">
+                Your upcoming and past bookings across all Synthycon clinics will appear here.
+              </p>
+              {onOpenScheduleTab && (
+                <button
+                  type="button"
+                  onClick={onOpenScheduleTab}
+                  className="mt-3 px-3 py-1.5 rounded-lg bg-white/15 text-xs font-semibold"
+                >
+                  Manage Schedule →
+                </button>
+              )}
+            </div>
+          ) : (
+            crossAppts.map((appt, idx) => (
+              <div
+                key={appt.id}
+                className={`min-w-[88%] snap-center rounded-2xl p-4 shadow-md border ${
+                  idx === 0
+                    ? "bg-gradient-to-br from-[#071426] to-[#0B2A4A] text-white border-[#18bfc5]/40"
+                    : "bg-white text-slate-900 border-slate-200"
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span
+                    className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full ${
+                      idx === 0
+                        ? "bg-[#18bfc5]/20 text-[#18bfc5]"
+                        : "bg-slate-100 text-slate-600"
+                    }`}
+                  >
+                    {idx === 0 ? "Latest Pass" : "Past / History"}
+                  </span>
+                  <span className="text-[10px] font-bold uppercase">{appt.status}</span>
+                </div>
+                <div className="text-sm font-bold mt-2">{appt.clinic_name}</div>
+                <div className={`text-xs mt-0.5 ${idx === 0 ? "text-slate-300" : "text-slate-600"}`}>
+                  <Calendar className="w-3 h-3 inline mr-1" />
+                  {new Date(appt.starts_at).toLocaleString("en-IN", {
+                    dateStyle: "medium",
+                    timeStyle: "short",
+                  })}
+                </div>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {onOpenScheduleTab && (
+                    <button
+                      type="button"
+                      onClick={onOpenScheduleTab}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-bold ${
+                        idx === 0
+                          ? "bg-[#F97316] text-white"
+                          : "bg-slate-100 text-slate-800"
+                      }`}
+                    >
+                      Reschedule / Cancel
+                    </button>
+                  )}
+                  {appt.clinic_slug && (
+                    <Link
+                      href={`/book/${appt.clinic_slug}`}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-bold ${
+                        idx === 0
+                          ? "bg-white/15 text-white"
+                          : "bg-emerald-50 text-emerald-700"
+                      }`}
+                    >
+                      Book Again
+                    </Link>
+                  )}
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      </div>
+
+      {/* 3. Medicine Reminders */}
+      <div className="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-3">
+        <div className="flex items-center justify-between">
+          <h3 className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+            <Pill className="w-4 h-4 text-emerald-600" /> Medicine Reminders
+          </h3>
+          <button
+            type="button"
+            onClick={() => setShowMedForm((v) => !v)}
+            className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-lg"
+          >
+            <Plus className="w-3 h-3" /> Add Pill
+          </button>
+        </div>
+
+        {latestPrescriptionMedicines.length > 0 && reminders.length === 0 && (
+          <button
+            type="button"
+            onClick={() => {
+              const first = latestPrescriptionMedicines[0];
+              void handleAddReminder(first.medicine_name, first.dosage || "As prescribed");
+            }}
+            className="w-full text-left rounded-xl bg-emerald-50 border border-emerald-200 p-2.5 text-[11px] font-semibold text-emerald-800 flex items-center justify-between"
+          >
+            <span>1-Tap Import from Rx: {latestPrescriptionMedicines[0].medicine_name}</span>
+            <ChevronRight className="w-3.5 h-3.5" />
+          </button>
+        )}
+
+        {showMedForm && (
+          <div className="flex gap-2">
+            <input
+              value={medName}
+              onChange={(e) => setMedName(e.target.value)}
+              placeholder="Medicine name"
+              className="flex-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs"
+            />
+            <button
+              type="button"
+              onClick={() => medName.trim() && void handleAddReminder(medName, medDosage)}
+              className="px-3 rounded-lg bg-emerald-600 text-white text-xs font-bold"
+            >
+              Save
+            </button>
+          </div>
+        )}
+
+        {reminders.length === 0 ? (
+          <p className="text-[11px] text-slate-500">
+            No active pill reminders yet. Add a medicine or import from your prescription.
+          </p>
+        ) : (
+          <div className="space-y-2">
+            {reminders.map((r) => (
+              <div
+                key={r.id}
+                className="flex items-center justify-between rounded-xl bg-slate-50 px-3 py-2 border border-slate-100"
+              >
+                <div>
+                  <div className="text-xs font-bold text-slate-900">{r.medicine_name}</div>
+                  <div className="text-[10px] text-slate-500">
+                    <Bell className="w-2.5 h-2.5 inline mr-1" />
+                    {(r.schedule_times || []).join(" & ")} · {r.dosage}
+                  </div>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={r.active}
+                  onChange={(e) => void handleToggleReminder(r.id, e.target.checked)}
+                  className="h-4 w-4 accent-emerald-600"
+                />
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* 4. MedGemma Health Search & Local Health Radar */}
+      <div className="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-3">
+        <div className="flex items-center justify-between">
+          <h3 className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+            <Sparkles className="w-4 h-4 text-[#087fb9]" /> MedGemma Health Guide
+          </h3>
+          <span className="inline-flex items-center gap-1 text-[10px] font-semibold bg-amber-50 text-amber-800 px-2 py-0.5 rounded-full">
+            <Wind className="w-3 h-3" /> {pinCode ? `PIN ${pinCode} · Seasonal Watch` : "AQI & Viral Alert"}
+          </span>
+        </div>
+
+        <form onSubmit={handleMedGemmaSearch} className="flex gap-2">
+          <div className="relative flex-1">
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5" />
+            <input
+              value={medQuery}
+              onChange={(e) => setMedQuery(e.target.value)}
+              placeholder="Ask about fever, AQI precautions, diet..."
+              className="w-full rounded-xl border border-slate-200 pl-8 pr-3 py-2 text-xs"
+            />
+          </div>
+          <button
+            type="submit"
+            disabled={searchingMed}
+            className="px-3.5 rounded-xl bg-[#071426] text-white text-xs font-bold"
+          >
+            {searchingMed ? "..." : "Ask"}
+          </button>
+        </form>
+
+        {medAnswer && (
+          <div className="rounded-xl bg-slate-50 border border-slate-200 p-3 space-y-2">
+            <p className="text-xs text-slate-700 leading-relaxed">{medAnswer.answer}</p>
+            <div className="flex items-center justify-between text-[10px] text-slate-500">
+              <span>{medAnswer.disclaimer}</span>
+              {clinicSlug && (
+                <Link href={`/book/${clinicSlug}`} className="font-bold text-[#087fb9]">
+                  Book Doctor →
+                </Link>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* 5. Clinic Broadcasts, Downloads & Future Store Preview */}
+      {resources.length > 0 && (
+        <div className="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-2.5">
+          <h3 className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+            <BookOpen className="w-4 h-4 text-[#F97316]" /> Clinic Broadcasts &amp; Downloads
+          </h3>
+          {resources.map((res) => (
+            <div
+              key={res.id}
+              className="rounded-xl bg-slate-50 border border-slate-100 p-2.5 flex items-center justify-between gap-2"
+            >
+              <div>
+                <div className="text-xs font-bold text-slate-900">{res.title}</div>
+                <div className="text-[10px] text-slate-500">{res.description}</div>
+              </div>
+              {(res.file_url || res.external_link) && (
+                <a
+                  href={res.file_url || res.external_link || "#"}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="p-1.5 rounded-lg bg-white border border-slate-200 text-[#087fb9]"
+                >
+                  {res.file_url ? <Download className="w-3.5 h-3.5" /> : <ExternalLink className="w-3.5 h-3.5" />}
+                </a>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* 6. Future Store Preview & DPDP Cookie/Ad Consent */}
+      <div className="bg-gradient-to-r from-slate-900 to-[#0B2A4A] text-white rounded-2xl p-4 space-y-2">
+        <div className="flex items-center justify-between">
+          <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#18bfc5]">
+            <ShoppingBag className="w-4 h-4" /> Clinic Pharmacy &amp; Essentials
+          </span>
+          <span className="text-[10px] px-2 py-0.5 rounded-full bg-white/15 font-semibold">
+            Coming Soon
+          </span>
+        </div>
+        <p className="text-[11px] text-slate-300">
+          Order clinic-recommended refills, BP monitors, and seasonal wellness essentials directly
+          from your Care Pass.
+        </p>
+      </div>
+
+      <div className="bg-white rounded-2xl p-3.5 border border-slate-200 space-y-2">
+        <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
+          <Cookie className="w-3.5 h-3.5 text-[#F97316]" /> Privacy &amp; Offer Preferences (DPDP)
+        </div>
+        <label className="flex items-center justify-between text-[11px] text-slate-600">
+          <span>Allow wellness &amp; daily essential offers</span>
+          <input
+            type="checkbox"
+            checked={consent.personalized_wellness_offers}
+            onChange={(e) =>
+              void handleSaveConsent({ ...consent, personalized_wellness_offers: e.target.checked })
+            }
+            className="accent-emerald-600"
+          />
+        </label>
+        <label className="flex items-center justify-between text-[11px] text-slate-600">
+          <span>Allow analytics cookies</span>
+          <input
+            type="checkbox"
+            checked={consent.analytics_cookies}
+            onChange={(e) =>
+              void handleSaveConsent({ ...consent, analytics_cookies: e.target.checked })
+            }
+            className="accent-emerald-600"
+          />
+        </label>
+      </div>
+    </div>
+  );
+}

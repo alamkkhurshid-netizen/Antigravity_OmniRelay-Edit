@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Brand } from "@/components/brand";
+import { PatientWorkspaceEnhanced } from "@/components/patient/patient-workspace-enhanced";
 import { createClient } from "@/lib/supabase/client";
 import {
   FileText,
@@ -542,6 +543,14 @@ export function PatientPortal({ token }: { token: string }) {
                       </div>
                     </div>
                   </div>
+
+                  <PatientWorkspaceEnhanced
+                    defaultName={data.patient.full_name}
+                    clinicSlug={data.organization.slug}
+                    doctorName={doctorName}
+                    latestPrescriptionMedicines={data.prescriptions?.[0]?.items ?? []}
+                    onOpenScheduleTab={() => setActiveTab("bookings")}
+                  />
 
                   {/* Upload Medical Document Action Card */}
                   <div className="bg-gradient-to-r from-teal-50 to-emerald-50 rounded-2xl p-4 border border-emerald-200/60 shadow-sm flex items-center justify-between">

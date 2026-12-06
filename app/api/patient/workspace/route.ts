@@ -1,0 +1,348 @@
+import { NextResponse } from "next/server";
+import { createClient } from "@supabase/supabase-js";
+import { supabaseUrl } from "@/lib/supabase/config";
+
+const COOKIE_NAME = "omnirelay_patient_session";
+const HEADERS = { "Cache-Control": "no-store, max-age=0", "Referrer-Policy": "no-referrer" };
+
+function adminClient() {
+  const secret = process.env.SUPABASE_SECRET_KEY;
+  if (!secret) return null;
+  return createClient(supabaseUrl, secret, { auth: { persistSession: false, autoRefreshToken: false } });
+}
+
+function readSessionToken(request: Request): string {
+  const cookie = request.headers.get("cookie") ?? "";
+  const match = cookie
+    .split(";")
+    .map((p) => p.trim())
+    .find((p) => p.startsWith(`${COOKIE_NAME}=`));
+  return match ? decodeURIComponent(match.slice(COOKIE_NAME.length + 1)) : "";
+}
+
+function normalizePhone(raw: string): string {
+  const digits = String(raw || "").replace(/\D/g, "");
+  if (digits.length === 10) return `+91${digits}`;
+  if (digits.length >= 11) return `+${digits}`;
+  return "";
+}
+
+async function resolveSessionContext(request: Request) {
+  const token = readSessionToken(request);
+  if (!/^[a-f0-9]{64}$/.test(token)) return { error: "Session expired or invalid.", status: 401 as const };
+
+  const admin = adminClient();
+  if (!admin) return { error: "Service temporarily unavailable.", status: 503 as const };
+
+  const { data: portalData, error } = await admin.rpc("get_patient_portal", { p_token: token });
+  if (error || !portalData) return { error: "Invalid session.", status: 403 as const };
+
+  const patient = (portalData.patient ?? {}) as Record<string, unknown>;
+  const rawPhone = String(patient.phone ?? patient.customer_phone ?? "");
+  const phoneE164 = normalizePhone(rawPhone);
+  const fullName = String(patient.name ?? patient.full_name ?? "").trim();
+
+  if (!phoneE164) return { admin, portalData, account: null, phoneE164: "" };
+
+  const { data: existing } = await admin
+    .from("patient_accounts")
+    .select("*")
+    .eq("phone_e164", phoneE164)
+    .maybeSingle();
+
+  let account = existing;
+  if (!account) {
+    const { data: created } = await admin
+      .from("patient_accounts")
+      .insert({
+        phone_e164: phoneE164,
+        full_name: fullName,
+        email: String(patient.email ?? "").trim(),
+      })
+      .select("*")
+      .single();
+    account = created ?? null;
+  }
+
+  return { admin, portalData, account, phoneE164 };
+}
+
+export async function GET(request: Request) {
+  const ctx = await resolveSessionContext(request);
+  if ("error" in ctx) {
+    return NextResponse.json({ error: ctx.error }, { status: ctx.status, headers: HEADERS });
+  }
+  const { admin, account, phoneE164, portalData } = ctx;
+  if (!account) {
+    return NextResponse.json(
+      {
+        account: null,
+        family_members: [],
+        medicine_reminders: [],
+        cross_clinic_appointments: portalData.appointments ?? [],
+        clinic_resources: [],
+        consent: { analytics_cookies: false, personalized_wellness_offers: false, whatsapp_reminders: true },
+      },
+      { headers: HEADERS }
+    );
+  }
+
+  const last10 = phoneE164.replace(/\D/g, "").slice(-10);
+
+  const [familyRes, remRes, consentRes, apptsRes] = await Promise.all([
+    admin.from("patient_family_members").select("*").eq("account_id", account.id).order("created_at", { ascending: true }),
+    admin.from("medicine_reminders").select("*").eq("account_id", account.id).order("created_at", { ascending: false }),
+    admin.from("patient_consents").select("*").eq("account_id", account.id).maybeSingle(),
+    last10
+      ? admin
+          .from("appointments")
+          .select("id, organization_id, customer_name, customer_phone, starts_at, ends_at, status, notes")
+          .ilike("customer_phone", `%${last10}`)
+          .order("starts_at", { ascending: false })
+          .limit(30)
+      : Promise.resolve({ data: [] as Record<string, unknown>[] }),
+  ]);
+
+  const appts = apptsRes.data ?? [];
+  const orgIds = Array.from(new Set(appts.map((a) => String(a.organization_id || "")).filter(Boolean)));
+  const currentOrgId = String((portalData.organization as Record<string, unknown> | undefined)?.id ?? "");
+  if (currentOrgId && !orgIds.includes(currentOrgId)) orgIds.push(currentOrgId);
+
+  let orgMap: Record<string, { name: string; slug: string }> = {};
+  let resources: Record<string, unknown>[] = [];
+
+  if (orgIds.length > 0) {
+    const [orgsRes, resList] = await Promise.all([
+      admin.from("organizations").select("id, name, slug").in("id", orgIds),
+      admin
+        .from("clinic_patient_resources")
+        .select("*")
+        .in("organization_id", orgIds)
+        .order("published_at", { ascending: false })
+        .limit(20),
+    ]);
+    for (const o of orgsRes.data ?? []) {
+      orgMap[String(o.id)] = { name: String(o.name ?? "Clinic"), slug: String(o.slug ?? "") };
+    }
+    resources = resList.data ?? [];
+  }
+
+  const crossClinicAppointments = appts.map((a) => {
+    const org = orgMap[String(a.organization_id)] ?? { name: "Synthycon Clinic", slug: "" };
+    return {
+      id: a.id,
+      organization_id: a.organization_id,
+      clinic_name: org.name,
+      clinic_slug: org.slug,
+      starts_at: a.starts_at,
+      ends_at: a.ends_at,
+      status: a.status,
+      notes: a.notes,
+    };
+  });
+
+  return NextResponse.json(
+    {
+      account,
+      family_members: familyRes.data ?? [],
+      medicine_reminders: remRes.data ?? [],
+      cross_clinic_appointments: crossClinicAppointments,
+      clinic_resources: resources,
+      consent: consentRes.data ?? {
+        analytics_cookies: false,
+        personalized_wellness_offers: false,
+        whatsapp_reminders: true,
+      },
+    },
+    { headers: HEADERS }
+  );
+}
+
+export async function POST(request: Request) {
+  const ctx = await resolveSessionContext(request);
+  if ("error" in ctx) {
+    return NextResponse.json({ error: ctx.error }, { status: ctx.status, headers: HEADERS });
+  }
+  const { admin, account } = ctx;
+  const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+  const action = String(body.action ?? "");
+
+  if (action === "medgemma_search") {
+    const query = String(body.query ?? "").trim().slice(0, 300);
+    const pinCode = String(body.pin_code ?? account?.pin_code ?? "").trim();
+    if (!query) {
+      return NextResponse.json({ error: "Enter a health question." }, { status: 400, headers: HEADERS });
+    }
+
+    const geminiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
+    let answer =
+      "For accurate medical advice tailored to your history, please book a consultation with a doctor at your Synthycon clinic. Stay hydrated, monitor symptoms, and seek urgent 108 care for severe pain, high fever, or breathing difficulty.";
+
+    if (geminiKey) {
+      try {
+        const prompt = `You are MedGemma Health Guide inside a patient companion app (India, PIN code: ${pinCode || "India"}). Give a concise, 3-sentence educational answer for: "${query}". Never diagnose or prescribe medicines. End by suggesting booking a doctor consultation if symptoms persist.`;
+        const resp = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${geminiKey}`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] }),
+          }
+        );
+        if (resp.ok) {
+          const json = (await resp.json()) as {
+            candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+          };
+          const text = json.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+          if (text) answer = text;
+        }
+      } catch {
+        // Fallback informational message already set
+      }
+    }
+
+    return NextResponse.json(
+      {
+        answer,
+        disclaimer: "Informational only — not a medical diagnosis.",
+      },
+      { headers: HEADERS }
+    );
+  }
+
+  if (!account) {
+    return NextResponse.json({ error: "Patient account not linked." }, { status: 400, headers: HEADERS });
+  }
+
+  if (action === "save_profile") {
+    const fullName = String(body.full_name ?? "").trim();
+    const age = Number(body.age);
+    const gender = String(body.gender ?? "").trim();
+    const email = String(body.email ?? "").trim();
+    const pinCode = String(body.pin_code ?? "").replace(/\D/g, "").slice(0, 6);
+
+    if (!fullName || !Number.isFinite(age) || age < 0 || age > 125 || !gender || !email || pinCode.length < 6) {
+      return NextResponse.json(
+        { error: "Name, Age, Gender, Email, and 6-digit PIN Code are required." },
+        { status: 400, headers: HEADERS }
+      );
+    }
+
+    const { data: updated, error } = await admin
+      .from("patient_accounts")
+      .update({
+        full_name: fullName,
+        age: Math.round(age),
+        gender,
+        email,
+        pin_code: pinCode,
+        profile_completed: true,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", account.id)
+      .select("*")
+      .single();
+
+    if (error) return NextResponse.json({ error: error.message }, { status: 409, headers: HEADERS });
+    return NextResponse.json({ ok: true, account: updated }, { headers: HEADERS });
+  }
+
+  if (action === "add_family_member") {
+    const fullName = String(body.full_name ?? "").trim();
+    const relation = String(body.relation ?? "family").trim();
+    const age = body.age != null && body.age !== "" ? Number(body.age) : null;
+    const gender = String(body.gender ?? "").trim();
+    if (!fullName) {
+      return NextResponse.json({ error: "Family member name is required." }, { status: 400, headers: HEADERS });
+    }
+    const { data, error } = await admin
+      .from("patient_family_members")
+      .insert({
+        account_id: account.id,
+        full_name: fullName,
+        relation,
+        age: age !== null && Number.isFinite(age) ? Math.round(age) : null,
+        gender,
+      })
+      .select("*")
+      .single();
+    if (error) return NextResponse.json({ error: error.message }, { status: 409, headers: HEADERS });
+    return NextResponse.json({ ok: true, member: data }, { headers: HEADERS });
+  }
+
+  if (action === "remove_family_member") {
+    const memberId = String(body.member_id ?? "");
+    const { error } = await admin
+      .from("patient_family_members")
+      .delete()
+      .eq("id", memberId)
+      .eq("account_id", account.id);
+    if (error) return NextResponse.json({ error: error.message }, { status: 409, headers: HEADERS });
+    return NextResponse.json({ ok: true }, { headers: HEADERS });
+  }
+
+  if (action === "add_medicine_reminder") {
+    const medicineName = String(body.medicine_name ?? "").trim();
+    const dosage = String(body.dosage ?? "").trim();
+    const scheduleTimes = Array.isArray(body.schedule_times) ? body.schedule_times : ["08:00", "20:00"];
+    const familyMemberId = body.family_member_id ? String(body.family_member_id) : null;
+    if (!medicineName) {
+      return NextResponse.json({ error: "Medicine name is required." }, { status: 400, headers: HEADERS });
+    }
+    const { data, error } = await admin
+      .from("medicine_reminders")
+      .insert({
+        account_id: account.id,
+        family_member_id: familyMemberId,
+        medicine_name: medicineName,
+        dosage,
+        schedule_times: scheduleTimes,
+        channel: String(body.channel ?? "push"),
+      })
+      .select("*")
+      .single();
+    if (error) return NextResponse.json({ error: error.message }, { status: 409, headers: HEADERS });
+    return NextResponse.json({ ok: true, reminder: data }, { headers: HEADERS });
+  }
+
+  if (action === "toggle_medicine_reminder") {
+    const reminderId = String(body.reminder_id ?? "");
+    const active = Boolean(body.active);
+    const { error } = await admin
+      .from("medicine_reminders")
+      .update({ active, updated_at: new Date().toISOString() })
+      .eq("id", reminderId)
+      .eq("account_id", account.id);
+    if (error) return NextResponse.json({ error: error.message }, { status: 409, headers: HEADERS });
+    return NextResponse.json({ ok: true }, { headers: HEADERS });
+  }
+
+  if (action === "delete_medicine_reminder") {
+    const reminderId = String(body.reminder_id ?? "");
+    const { error } = await admin
+      .from("medicine_reminders")
+      .delete()
+      .eq("id", reminderId)
+      .eq("account_id", account.id);
+    if (error) return NextResponse.json({ error: error.message }, { status: 409, headers: HEADERS });
+    return NextResponse.json({ ok: true }, { headers: HEADERS });
+  }
+
+  if (action === "save_consent") {
+    const { data, error } = await admin
+      .from("patient_consents")
+      .upsert({
+        account_id: account.id,
+        analytics_cookies: Boolean(body.analytics_cookies),
+        personalized_wellness_offers: Boolean(body.personalized_wellness_offers),
+        whatsapp_reminders: Boolean(body.whatsapp_reminders),
+        updated_at: new Date().toISOString(),
+      })
+      .select("*")
+      .single();
+    if (error) return NextResponse.json({ error: error.message }, { status: 409, headers: HEADERS });
+    return NextResponse.json({ ok: true, consent: data }, { headers: HEADERS });
+  }
+
+  return NextResponse.json({ error: "Unsupported action." }, { status: 400, headers: HEADERS });
+}
