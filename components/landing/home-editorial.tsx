@@ -151,8 +151,8 @@ export function EditorialHero() {
         <div className="max-w-7xl mx-auto px-6 pt-8 pb-8 lg:pt-11 lg:pb-10">
           <div className="grid lg:grid-cols-12 gap-8 items-center">
             <div className="lg:col-span-6 relative z-10">
-              <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-slate-300 mb-3">
-                The AI Communications Platform for Businesses
+              <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#18bfc5] mb-3">
+                Featuring Synthycon Voice &amp; Synthycon Flow
               </p>
               <h1
                 className={`${SERIF} text-4xl sm:text-5xl lg:text-[3.4rem] font-bold text-white leading-[1.06] tracking-tight mb-4`}
@@ -162,8 +162,10 @@ export function EditorialHero() {
                 Conversation into <span className="italic text-[#FB923C]">Growth</span>
               </h1>
               <p className="text-sm sm:text-base text-slate-300 leading-relaxed max-w-lg mb-6">
-                Voice, WhatsApp and AI agents that automate bookings, care, service and business
-                operations — in English, Hindi, Bengali and regional languages.
+                Powered by <strong className="text-white">Synthycon Voice</strong> and{" "}
+                <strong className="text-white">Synthycon Flow</strong> — automating 24/7
+                multilingual calls, WhatsApp bookings, follow-ups, payments and growth across
+                industries.
               </p>
               <div className="flex flex-wrap items-center gap-4">
                 <Link
@@ -199,7 +201,7 @@ export function EditorialHero() {
                 <div className="absolute inset-x-3 bottom-3 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2">
                   <div className="flex-1 min-w-0 rounded-xl bg-[#071426]/85 backdrop-blur-md border border-white/15 px-3 py-2 shadow-lg">
                     <div className="flex items-center gap-1.5 text-[10px] font-bold text-[#4ADE80]">
-                      <MessageCircle className="w-3 h-3 shrink-0" /> WhatsApp Booking
+                      <MessageCircle className="w-3 h-3 shrink-0" /> Synthycon Flow
                     </div>
                     <p className="text-[10px] text-slate-200 truncate mt-0.5">
                       Confirmed · Tue, 10 Jun · 10:00 AM
@@ -207,8 +209,8 @@ export function EditorialHero() {
                   </div>
 
                   <div className="rounded-xl bg-[#071426]/85 backdrop-blur-md border border-white/15 px-3 py-2 shadow-lg shrink-0">
-                    <div className="flex items-center gap-2 text-[10px] font-bold text-[#FB923C]">
-                      <Mic className="w-3 h-3" /> Voice AI <span className="font-mono text-slate-300">00:24</span>
+                    <div className="flex items-center gap-2 text-[10px] font-bold text-[#18bfc5]">
+                      <Mic className="w-3 h-3" /> Synthycon Voice <span className="font-mono text-slate-300">00:24</span>
                     </div>
                     <div className="flex items-center gap-0.5 h-2.5 mt-1">
                       {[45, 80, 100, 60, 90, 70, 95, 50, 75, 40].map((h, i) => (
@@ -228,27 +230,27 @@ export function EditorialHero() {
           {/* 3 Hero Proof Metrics */}
           <div className="mt-8 pt-6 border-t border-white/10 grid sm:grid-cols-3 gap-6">
             <div className="flex items-center gap-3">
-              <div className="w-8 h-8 rounded-lg bg-[#F97316]/15 text-[#FB923C] flex items-center justify-center shrink-0">
-                <Zap className="w-4 h-4" />
+              <div className="w-8 h-8 rounded-lg bg-[#087fb9]/25 text-[#18bfc5] flex items-center justify-center shrink-0">
+                <Mic className="w-4 h-4" />
               </div>
               <div>
-                <div className="text-base font-bold text-white leading-none">50%</div>
-                <div className="text-xs text-slate-400 mt-0.5">Less Operational Effort</div>
+                <div className="text-sm font-bold text-white leading-none">Synthycon Voice</div>
+                <div className="text-xs text-slate-400 mt-0.5">24/7 Multilingual Calls · 50% Less Effort</div>
               </div>
             </div>
 
             <div className="flex items-center gap-3">
               <div className="w-8 h-8 rounded-lg bg-[#16A34A]/15 text-[#4ADE80] flex items-center justify-center shrink-0">
-                <TrendingUp className="w-4 h-4" />
+                <Zap className="w-4 h-4" />
               </div>
               <div>
-                <div className="text-base font-bold text-white leading-none">3x</div>
-                <div className="text-xs text-slate-400 mt-0.5">Higher Patient &amp; Customer Engagement</div>
+                <div className="text-sm font-bold text-white leading-none">Synthycon Flow</div>
+                <div className="text-xs text-slate-400 mt-0.5">WhatsApp &amp; Automation · 3x Engagement</div>
               </div>
             </div>
 
             <div className="flex items-center gap-3">
-              <div className="w-8 h-8 rounded-lg bg-[#087fb9]/20 text-[#60A5FA] flex items-center justify-center shrink-0">
+              <div className="w-8 h-8 rounded-lg bg-[#F97316]/15 text-[#FB923C] flex items-center justify-center shrink-0">
                 <ShieldCheck className="w-4 h-4" />
               </div>
               <div>
@@ -308,10 +310,10 @@ export function ProductExperienceSection() {
           <div className="bg-white rounded-2xl border border-[#E8E1D5] p-5 shadow-sm flex flex-col justify-between">
             <div>
               <div className="flex items-center gap-2 text-xs font-bold text-[#0B1F3A] mb-4">
-                <span className="w-6 h-6 rounded-md bg-[#F97316]/15 text-[#F97316] flex items-center justify-center">
+                <span className="w-6 h-6 rounded-md bg-[#087fb9]/15 text-[#087fb9] flex items-center justify-center">
                   <Mic className="w-3.5 h-3.5" />
                 </span>
-                Voice Call (AI)
+                Synthycon Voice
               </div>
               <div className="flex items-center justify-center gap-1 h-12 my-3">
                 {[38, 65, 92, 48, 84, 100, 56, 78, 44, 70, 90, 52, 64, 40, 55, 34].map((h, i) => (
@@ -341,7 +343,7 @@ export function ProductExperienceSection() {
                 <span className="w-6 h-6 rounded-md bg-[#16A34A]/15 text-[#16A34A] flex items-center justify-center">
                   <MessageCircle className="w-3.5 h-3.5" />
                 </span>
-                WhatsApp (AI Assistant)
+                Synthycon Flow (WhatsApp)
               </div>
               <div className="bg-[#DCFCE7] text-[#14532D] text-xs font-medium rounded-xl p-2.5 mb-3">
                 Sure! Here are live available slots with Dr. Mehta:
@@ -399,15 +401,15 @@ export function ProductExperienceSection() {
 const CAPABILITIES = [
   {
     icon: Mic,
-    color: "text-[#F97316] bg-[#F97316]/10",
-    title: "Voice AI",
+    color: "text-[#087fb9] bg-[#087fb9]/10",
+    title: "Synthycon Voice",
     desc: "Answer, qualify and book in real time across Hindi, Bengali & English.",
   },
   {
     icon: MessageCircle,
     color: "text-[#16A34A] bg-[#16A34A]/10",
-    title: "WhatsApp Booking",
-    desc: "Appointments, reschedule, reminders and 1-tap Express Booking.",
+    title: "Synthycon Flow",
+    desc: "Official WhatsApp & email booking, reminders and 1-tap Express Booking.",
   },
   {
     icon: CalendarCheck,
