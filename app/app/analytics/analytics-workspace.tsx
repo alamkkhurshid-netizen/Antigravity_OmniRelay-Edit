@@ -9,6 +9,7 @@ import { FunnelAndAutomation } from "@/components/analytics/funnel-and-automatio
 import { DoctorPerformanceMatrix } from "@/components/analytics/doctor-performance-matrix";
 import { CareAndAlerts } from "@/components/analytics/care-and-alerts";
 import { WhatsAppAnalyticsCard } from "@/components/analytics/whatsapp-analytics-card";
+import { FollowUpForecastCard } from "@/components/analytics/followup-forecast-card";
 
 export function AnalyticsWorkspace({
   initialAnalytics,
@@ -56,6 +57,8 @@ export function AnalyticsWorkspace({
         fin={state.analytics.financialAndCare}
         doctorUtilizationRate={state.analytics.doctorUtilizationRate}
       />
+
+      <FollowUpForecastCard />
 
       <WhatsAppAnalyticsCard
         initialCounts={initialWhatsappCounts}
