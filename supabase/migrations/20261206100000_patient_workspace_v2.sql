@@ -81,20 +81,8 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'clinic_patient_resources' AND policyname = 'clinic_resources_org_member_manage') THEN
     CREATE POLICY clinic_resources_org_member_manage
       ON public.clinic_patient_resources
-      FOR ALL
-      USING (
-        EXISTS (
-          SELECT 1 FROM public.organization_members om
-          WHERE om.organization_id = clinic_patient_resources.organization_id
-            AND om.user_id = auth.uid()
-        )
-      )
-      WITH CHECK (
-        EXISTS (
-          SELECT 1 FROM public.organization_members om
-          WHERE om.organization_id = clinic_patient_resources.organization_id
-            AND om.user_id = auth.uid()
-        )
-      );
+      FOR ALL TO authenticated
+      USING (private.is_organization_member(organization_id, 'member'))
+      WITH CHECK (private.is_organization_member(organization_id, 'member'));
   END IF;
 END $$;
