@@ -35,7 +35,33 @@ export async function GET(request: Request) {
   const { data, error } = await admin.rpc("get_patient_portal", { p_token: sessionToken });
   if (error || !data) return NextResponse.json({ error: "This secure link is invalid or has expired." }, { status: 403, headers });
   const { data: dataRequests } = await admin.rpc("get_patient_data_requests_from_portal", { p_token: sessionToken });
-  const response = NextResponse.json({ ...data, data_requests: dataRequests ?? [] }, { headers });
+  const patientId = String((data as Record<string, any>)?.patient?.id ?? "");
+  let enrichedDocs = (data as Record<string, any>)?.documents ?? [];
+  let doctorMessages: Array<Record<string, unknown>> = [];
+  if (patientId) {
+    const [docsRes, msgsRes] = await Promise.all([
+      admin
+        .from("patient_documents")
+        .select("id, title, document_type, storage_path, file_url, mime_type, file_size_bytes, uploaded_by_patient, doctor_remark, reviewed_by, reviewed_at, created_at")
+        .eq("patient_id", patientId)
+        .order("created_at", { ascending: false })
+        .limit(50),
+      admin
+        .from("patient_doctor_messages")
+        .select("id, document_id, doctor_name, message, is_read, created_at")
+        .eq("patient_id", patientId)
+        .order("created_at", { ascending: false })
+        .limit(30),
+    ]);
+    if (Array.isArray(docsRes.data) && docsRes.data.length > 0) {
+      enrichedDocs = docsRes.data;
+    }
+    doctorMessages = msgsRes.data ?? [];
+  }
+  const response = NextResponse.json(
+    { ...data, documents: enrichedDocs, doctor_messages: doctorMessages, data_requests: dataRequests ?? [] },
+    { headers }
+  );
   if (expiresAt) response.cookies.set(cookieName, sessionToken, {
     httpOnly: true, secure: true, sameSite: "strict", path: "/",
     expires: new Date(expiresAt),

@@ -112,6 +112,18 @@ type VaultDocument = {
   mime_type: string;
   file_size_bytes: number;
   uploaded_by_patient: boolean;
+  doctor_remark?: string | null;
+  reviewed_by?: string | null;
+  reviewed_at?: string | null;
+  created_at: string;
+};
+
+type DoctorMessage = {
+  id: string;
+  document_id?: string | null;
+  doctor_name: string;
+  message: string;
+  is_read?: boolean;
   created_at: string;
 };
 
@@ -143,6 +155,7 @@ type Portal = {
   prescriptions: Prescription[];
   care_plans: CarePlan[];
   documents?: VaultDocument[];
+  doctor_messages?: DoctorMessage[];
   data_requests: DataRequest[];
 };
 
@@ -202,8 +215,8 @@ export function PatientPortal({
     reader.readAsDataURL(file);
   }
 
-  // App Navigation Tabs: "vault" | "chat" | "bookings"
-  const [activeTab, setActiveTab] = useState<"vault" | "chat" | "bookings">("vault");
+  // App Navigation Tabs: "vault" | "reports" | "chat" | "bookings"
+  const [activeTab, setActiveTab] = useState<"vault" | "reports" | "chat" | "bookings">("vault");
 
   // PWA Install Prompt State
   const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
@@ -297,7 +310,44 @@ export function PatientPortal({
         },
       ],
       care_plans: [],
-      documents: [],
+      documents: [
+        {
+          id: "doc-demo-1",
+          title: "Fasting Blood Sugar & HbA1c Report",
+          document_type: "lab_report",
+          storage_path: "demo/hba1c.pdf",
+          file_url: null,
+          mime_type: "application/pdf",
+          file_size_bytes: 245000,
+          uploaded_by_patient: true,
+          doctor_remark: "HbA1c is 6.1% — good control! Continue Metformin 500mg after dinner and 20-min evening walk.",
+          reviewed_by: "Dr. Ishita Sen",
+          reviewed_at: new Date(Date.now() - 2 * 3600 * 1000).toISOString(),
+          created_at: new Date(Date.now() - 5 * 3600 * 1000).toISOString(),
+        },
+        {
+          id: "doc-demo-2",
+          title: "Chest X-Ray Scan (PA View)",
+          document_type: "imaging",
+          storage_path: "demo/xray.jpg",
+          file_url: null,
+          mime_type: "image/jpeg",
+          file_size_bytes: 410000,
+          uploaded_by_patient: true,
+          doctor_remark: null,
+          reviewed_by: null,
+          reviewed_at: null,
+          created_at: new Date(Date.now() - 48 * 3600 * 1000).toISOString(),
+        },
+      ],
+      doctor_messages: [
+        {
+          id: "dmsg-1",
+          doctor_name: "Dr. Ishita Sen",
+          message: "Reviewed your Fasting Blood Sugar & HbA1c report. Readings look stable — please repeat fasting lipid profile before next visit.",
+          created_at: new Date(Date.now() - 2 * 3600 * 1000).toISOString(),
+        },
+      ],
       data_requests: [],
     });
   }, []);
@@ -854,32 +904,40 @@ export function PatientPortal({
                     ) : (
                       <div className="space-y-2">
                         {data.documents.map((doc) => (
-                          <div key={doc.id} className="bg-white rounded-xl p-3 border border-slate-200 flex items-center justify-between shadow-xs">
-                            <div className="flex items-center gap-2.5 min-w-0">
-                              <div className="size-8 rounded-lg bg-teal-50 text-teal-700 grid place-items-center shrink-0">
-                                <FileText className="size-4" />
+                          <div key={doc.id} className="bg-white rounded-xl p-3 border border-slate-200 space-y-2 shadow-xs">
+                            <div className="flex items-center justify-between">
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                <div className="size-8 rounded-lg bg-teal-50 text-teal-700 grid place-items-center shrink-0">
+                                  <FileText className="size-4" />
+                                </div>
+                                <div className="min-w-0">
+                                  <h4 className="text-xs font-bold text-slate-900 truncate">{doc.title}</h4>
+                                  <p className="text-[10px] text-slate-400 flex items-center gap-1">
+                                    <span className="capitalize">{doc.document_type.replace("_", " ")}</span>
+                                    <span>•</span>
+                                    <span>{format(doc.created_at, true)}</span>
+                                  </p>
+                                </div>
                               </div>
-                              <div className="min-w-0">
-                                <h4 className="text-xs font-bold text-slate-900 truncate">{doc.title}</h4>
-                                <p className="text-[10px] text-slate-400 flex items-center gap-1">
-                                  <span className="capitalize">{doc.document_type.replace("_", " ")}</span>
-                                  <span>•</span>
-                                  <span>{format(doc.created_at, false)}</span>
-                                </p>
-                              </div>
-                            </div>
 
-                            {doc.file_url ? (
-                              <a
-                                href={doc.file_url}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="p-1.5 rounded-lg text-slate-500 hover:text-emerald-700 hover:bg-emerald-50 transition shrink-0"
-                                title="View/Download"
-                              >
-                                <ExternalLink className="size-4" />
-                              </a>
-                            ) : null}
+                              {doc.file_url ? (
+                                <a
+                                  href={doc.file_url}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="p-1.5 rounded-lg text-slate-500 hover:text-emerald-700 hover:bg-emerald-50 transition shrink-0"
+                                  title="View/Download"
+                                >
+                                  <ExternalLink className="size-4" />
+                                </a>
+                              ) : null}
+                            </div>
+                            {doc.doctor_remark && (
+                              <div className="rounded-lg bg-emerald-50 border border-emerald-200 px-2.5 py-1.5 text-[11px] text-emerald-900">
+                                <strong className="text-emerald-700">{doc.reviewed_by || "Doctor"} Remark:</strong>{" "}
+                                {doc.doctor_remark}
+                              </div>
+                            )}
                           </div>
                         ))}
                       </div>
@@ -971,6 +1029,104 @@ export function PatientPortal({
                       ))}
                     </div>
                   )}
+                </div>
+              )}
+
+              {/* TAB 1B: ALL UPLOADED REPORTS & DOCTOR REMARKS (DATE/TIME SORTED) */}
+              {activeTab === "reports" && (
+                <div className="p-4 space-y-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h2 className="text-sm font-extrabold text-slate-900">All Uploaded Reports &amp; Doctor Notes</h2>
+                      <p className="text-[11px] text-slate-500">
+                        Chronological history of your lab reports, scans &amp; doctor remarks
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setUploadModalOpen(true)}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs"
+                    >
+                      <UploadCloud className="size-3.5" /> Upload
+                    </button>
+                  </div>
+
+                  {/* Doctor Pushed Messages */}
+                  {(data.doctor_messages?.length ?? 0) > 0 && (
+                    <div className="space-y-2">
+                      <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#087fb9]">
+                        Messages from Your Doctor ({data.doctor_messages?.length})
+                      </div>
+                      {data.doctor_messages!.map((msg) => (
+                        <div key={msg.id} className="rounded-2xl bg-gradient-to-r from-[#071426] to-[#0B2A4A] text-white p-3.5 space-y-1 shadow-sm">
+                          <div className="flex items-center justify-between text-[10px]">
+                            <span className="font-extrabold text-[#18bfc5]">{msg.doctor_name}</span>
+                            <span className="text-slate-300">{format(msg.created_at, true)}</span>
+                          </div>
+                          <p className="text-xs text-slate-100 leading-relaxed">{msg.message}</p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Chronological Reports List */}
+                  <div className="space-y-2.5">
+                    <div className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
+                      Uploaded Reports ({data.documents?.length ?? 0})
+                    </div>
+                    {!data.documents || data.documents.length === 0 ? (
+                      <div className="bg-white rounded-2xl p-6 border border-dashed border-slate-200 text-center space-y-2">
+                        <FileText className="size-8 text-slate-300 mx-auto" />
+                        <p className="text-xs font-semibold text-slate-600">No reports uploaded yet</p>
+                        <p className="text-[11px] text-slate-400">
+                          Upload blood test reports or scans here so your doctor can review them in the CRM and send remarks.
+                        </p>
+                      </div>
+                    ) : (
+                      data.documents.map((doc) => (
+                        <div key={doc.id} className="bg-white rounded-2xl p-3.5 border border-slate-200 shadow-xs space-y-2">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <span className="text-xs font-extrabold text-slate-900">{doc.title}</span>
+                                <span
+                                  className={`px-1.5 py-0.5 rounded text-[9px] font-extrabold uppercase ${
+                                    doc.doctor_remark
+                                      ? "bg-emerald-100 text-emerald-800"
+                                      : "bg-amber-100 text-amber-800"
+                                  }`}
+                                >
+                                  {doc.doctor_remark ? "Doctor Reviewed" : "Pending Review"}
+                                </span>
+                              </div>
+                              <div className="text-[10px] text-slate-500 mt-0.5">
+                                {doc.document_type.replace("_", " ").toUpperCase()} • {format(doc.created_at, true)}
+                              </div>
+                            </div>
+                            {doc.file_url && (
+                              <a
+                                href={doc.file_url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-emerald-50 text-[11px] font-bold text-[#087fb9] shrink-0"
+                              >
+                                Open <ExternalLink className="size-3" />
+                              </a>
+                            )}
+                          </div>
+                          {doc.doctor_remark && (
+                            <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-2.5 text-xs text-emerald-900">
+                              <div className="text-[10px] font-extrabold text-emerald-700 mb-0.5">
+                                Remark by {doc.reviewed_by || "Doctor"}
+                                {doc.reviewed_at ? ` • ${format(doc.reviewed_at, true)}` : ""}
+                              </div>
+                              <p>{doc.doctor_remark}</p>
+                            </div>
+                          )}
+                        </div>
+                      ))
+                    )}
+                  </div>
                 </div>
               )}
 
@@ -1301,6 +1457,22 @@ export function PatientPortal({
                   <FileText className="size-5" />
                 </div>
                 <span className="text-[10px]">Vault</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveTab("reports")}
+                className={`flex flex-col items-center gap-1 transition relative ${
+                  activeTab === "reports" ? "text-emerald-700 font-bold" : "text-slate-400 hover:text-slate-700"
+                }`}
+              >
+                <div className={`p-1 rounded-xl ${activeTab === "reports" ? "bg-emerald-50" : ""}`}>
+                  <UploadCloud className="size-5" />
+                </div>
+                {(data.doctor_messages?.length ?? 0) > 0 && (
+                  <span className="absolute top-0 right-0 size-2 rounded-full bg-rose-500" />
+                )}
+                <span className="text-[10px]">Reports</span>
               </button>
 
               <button

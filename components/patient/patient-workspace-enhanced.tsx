@@ -270,9 +270,11 @@ export function PatientWorkspaceEnhanced({
   const [medQuery, setMedQuery] = useState("");
   const [medAnswer, setMedAnswer] = useState<{ answer: string; disclaimer: string } | null>(null);
   const [searchingMed, setSearchingMed] = useState(false);
+  const [medModalOpen, setMedModalOpen] = useState(false);
 
   // Emergency / Medical Google Search state
   const [locatorQuery, setLocatorQuery] = useState("");
+  const [emergencyPopupQuery, setEmergencyPopupQuery] = useState<string | null>(null);
 
   // Live AQI, Cross-Clinic Doctor Discovery & Store
   const [localAqi, setLocalAqi] = useState<AqiInfo | null>(null);
@@ -994,7 +996,10 @@ export function PatientWorkspaceEnhanced({
       pin_code: pinCode,
     });
     setSearchingMed(false);
-    if (ok) setMedAnswer(data);
+    if (ok) {
+      setMedAnswer(data);
+      setMedModalOpen(true);
+    }
   }
 
   async function syncHabitState(next: {
@@ -2307,8 +2312,7 @@ export function PatientWorkspaceEnhanced({
           onSubmit={(e) => {
             e.preventDefault();
             if (!locatorQuery.trim()) return;
-            const q = encodeURIComponent(`${locatorQuery.trim()} near ${pinCode || "India"}`);
-            window.open(`https://www.google.com/maps/search/${q}`, "_blank", "noopener,noreferrer");
+            setEmergencyPopupQuery(`${locatorQuery.trim()} near ${pinCode || "India"}`);
           }}
           className="flex gap-2"
         >
@@ -2337,20 +2341,66 @@ export function PatientWorkspaceEnhanced({
             { label: "24x7 Pharmacy", q: "24 hour pharmacy" },
             { label: "Lab / Diagnostics", q: "diagnostic lab" },
           ].map((chip) => (
-            <a
+            <button
               key={chip.label}
-              href={`https://www.google.com/maps/search/${encodeURIComponent(
-                `${chip.q} near ${pinCode || "India"}`
-              )}`}
-              target="_blank"
-              rel="noopener noreferrer"
+              type="button"
+              onClick={() => setEmergencyPopupQuery(`${chip.q} near ${pinCode || "India"}`)}
               className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-100 hover:bg-slate-200 text-[10px] font-semibold text-slate-700"
             >
               {chip.label === "Ambulance" && <Ambulance className="w-2.5 h-2.5 text-rose-600" />}
               {chip.label}
-            </a>
+            </button>
           ))}
         </div>
+
+        {/* Emergency & Medical Finder Pop-Up Modal */}
+        {emergencyPopupQuery && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-sm p-4">
+            <div className="w-full max-w-md rounded-3xl bg-white shadow-2xl border border-slate-200 overflow-hidden">
+              <div className="bg-rose-600 text-white px-4 py-3 flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Hospital className="w-4 h-4" />
+                  <span className="text-xs font-extrabold truncate max-w-[230px]">
+                    {emergencyPopupQuery}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setEmergencyPopupQuery(null)}
+                  className="text-white/80 hover:text-white text-sm font-bold"
+                >
+                  ✕
+                </button>
+              </div>
+              <div className="h-72 bg-slate-100">
+                <iframe
+                  title="Emergency Medical Map"
+                  src={`https://maps.google.com/maps?q=${encodeURIComponent(emergencyPopupQuery)}&output=embed`}
+                  className="w-full h-full border-0"
+                  loading="lazy"
+                />
+              </div>
+              <div className="p-3.5 flex items-center gap-2 bg-white">
+                <a
+                  href="tel:108"
+                  style={{ color: "#ffffff" }}
+                  className="inline-flex items-center justify-center gap-1.5 px-3.5 h-9 rounded-xl bg-rose-600 !text-white text-xs font-extrabold"
+                >
+                  <PhoneCall className="w-3.5 h-3.5" /> Call 108
+                </a>
+                <a
+                  href={`https://www.google.com/maps/search/${encodeURIComponent(emergencyPopupQuery)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  style={{ color: "#ffffff" }}
+                  className="flex-1 inline-flex items-center justify-center gap-1.5 h-9 rounded-xl bg-[#071426] !text-white text-xs font-extrabold"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" /> Open Full Google Maps
+                </a>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* 5. Early Wake-Up Alarm & Erly-Style Habit Tracker (Score + Hydration + 7-Day Matrix + Rest Day) */}
@@ -2681,14 +2731,75 @@ export function PatientWorkspaceEnhanced({
 
         {medAnswer && (
           <div className="rounded-xl bg-slate-50 border border-slate-200 p-3 space-y-2">
-            <p className="text-xs text-slate-700 leading-relaxed">{medAnswer.answer}</p>
+            <p className="text-xs text-slate-700 leading-relaxed line-clamp-2">{medAnswer.answer}</p>
             <div className="flex items-center justify-between text-[10px] text-slate-500">
-              <span>{medAnswer.disclaimer}</span>
+              <button
+                type="button"
+                onClick={() => setMedModalOpen(true)}
+                className="font-bold text-[#087fb9] hover:underline"
+              >
+                Open Pop-Up Answer →
+              </button>
               {clinicSlug && (
                 <Link href={`/book/${clinicSlug}`} className="font-bold text-[#087fb9]">
                   Book Doctor →
                 </Link>
               )}
+            </div>
+          </div>
+        )}
+
+        {/* MedGemma AI Result Pop-Up Modal */}
+        {medModalOpen && medAnswer && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-sm p-4">
+            <div className="w-full max-w-md rounded-3xl bg-white shadow-2xl border border-slate-200 overflow-hidden">
+              <div className="bg-gradient-to-r from-[#071426] to-[#0E3A5D] text-white px-4 py-3.5 flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Sparkles className="w-4 h-4 text-[#18bfc5]" />
+                  <span className="text-xs font-extrabold">MedGemma AI Health Guide</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setMedModalOpen(false)}
+                  className="text-white/80 hover:text-white text-sm font-bold"
+                >
+                  ✕
+                </button>
+              </div>
+              <div className="p-4 space-y-3">
+                <div className="rounded-xl bg-slate-100 px-3 py-2 text-xs font-bold text-slate-800">
+                  &ldquo;{medQuery}&rdquo;
+                </div>
+                {localAqi?.us_aqi != null && (
+                  <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-800 text-[10px] font-bold">
+                    <Wind className="w-3 h-3" /> Local AQI: {localAqi.us_aqi} ({localAqi.label})
+                  </div>
+                )}
+                <p className="text-xs text-slate-700 leading-relaxed whitespace-pre-line">
+                  {medAnswer.answer}
+                </p>
+                <div className="rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-[10px] text-amber-900">
+                  {medAnswer.disclaimer}
+                </div>
+                <div className="flex items-center gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setMedModalOpen(false)}
+                    className="flex-1 h-9 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50"
+                  >
+                    Close
+                  </button>
+                  {clinicSlug && (
+                    <Link
+                      href={`/book/${clinicSlug}`}
+                      style={{ color: "#ffffff" }}
+                      className="flex-1 h-9 rounded-xl bg-[#087fb9] !text-white text-xs font-extrabold inline-flex items-center justify-center"
+                    >
+                      Book Doctor →
+                    </Link>
+                  )}
+                </div>
+              </div>
             </div>
           </div>
         )}
