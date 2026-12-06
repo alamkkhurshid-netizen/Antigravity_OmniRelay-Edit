@@ -9,13 +9,47 @@ const verticals = [
 export function VerticalsSection() {
   return (
     <>
-      {/* Logos Strip */}
-      <section className="border-y border-slate-100 bg-white py-4">
+      {/* Powered By Real Infrastructure + Core Intelligence Strip */}
+      <section className="border-y border-slate-100 bg-white py-5">
         <div className="max-w-7xl mx-auto px-6 text-center">
-          <div className="flex flex-wrap justify-center gap-8 md:gap-16 items-center opacity-40 grayscale hover:grayscale-0 transition-all duration-500">
-            {["ACME", "NEXORA", "Vertex", "PULSAR", "gridline"].map((logo, i) => (
-              <span key={i} className="text-sm font-bold tracking-widest uppercase text-slate-500">{logo}</span>
+          <p className="text-[10px] font-bold tracking-widest uppercase text-slate-400 mb-3">
+            POWERED BY ENTERPRISE AI, TELECOM &amp; PAYMENT INFRASTRUCTURE
+          </p>
+          <div className="flex flex-wrap justify-center gap-x-8 gap-y-2 items-center text-slate-600">
+            {[
+              "Plivo",
+              "Exotel",
+              "Meta WhatsApp",
+              "Google Gemini",
+              "OpenAI",
+              "Groq",
+              "Sarvam AI",
+              "Razorpay",
+              "Cashfree",
+              "Supabase",
+            ].map((tech) => (
+              <a
+                key={tech}
+                href="#security-stack"
+                className="text-xs sm:text-sm font-bold tracking-wider uppercase text-slate-500 hover:text-[#087fb9] transition-colors"
+              >
+                {tech}
+              </a>
             ))}
+          </div>
+          <div className="mt-4 flex flex-wrap justify-center gap-3">
+            <a
+              href="#platform-pillars"
+              className="inline-flex items-center gap-2 rounded-full border border-teal-200 bg-teal-50/70 px-3.5 py-1 text-xs font-semibold text-teal-800 hover:bg-teal-100 transition"
+            >
+              ✦ Self-Improving AI Model (Continuous Learning Loop)
+            </a>
+            <a
+              href="#platform-pillars"
+              className="inline-flex items-center gap-2 rounded-full border border-blue-200 bg-blue-50/70 px-3.5 py-1 text-xs font-semibold text-blue-800 hover:bg-blue-100 transition"
+            >
+              ✦ Executive Analytical Dashboard &amp; AI Copilot
+            </a>
           </div>
         </div>
       </section>
