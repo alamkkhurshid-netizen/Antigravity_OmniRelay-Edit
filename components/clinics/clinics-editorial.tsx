@@ -188,7 +188,7 @@ const CLINIC_SIX_PILLARS = [
 ];
 
 export function ClinicIntelligenceGrid() {
-  const [selectedId, setSelectedId] = useState<string>("voice");
+  const [selectedId, setSelectedId] = useState<string>("");
   const activeCard = CLINIC_SIX_PILLARS.find((c) => c.id === selectedId) ?? null;
   const activePillar = CLINIC_PILLARS.find((p) => p.id === selectedId) ?? null;
 
@@ -552,6 +552,7 @@ const CLINIC_PLANS = [
 ];
 
 export function ClinicCarePassShowcase() {
+  const [expanded, setExpanded] = useState(false);
   const highlights = [
     {
       title: "Active-Clinic CRM Sync & Swipe Bookings",
@@ -596,12 +597,12 @@ export function ClinicCarePassShowcase() {
             </span>
             <h2 className={`${SERIF} text-3xl sm:text-4xl font-bold text-white leading-tight`}>
               Gift Every Patient a{" "}
-              <span className="text-[#FB923C] italic">₹199/Month Care Pass</span> — Free for 12 Months.
+              <span className="text-[#FB923C] italic">₹2,988/Year Care Pass</span> — Free for 12 Months.
             </h2>
             <p className="text-sm text-slate-300 leading-relaxed max-w-xl">
               Position your clinic above every competitor. Instead of sending patients home with a
               paper slip, gift them an exclusive, clinic-invited{" "}
-              <strong className="text-white">₹2,388/year digital Care Pass</strong> at zero cost to
+              <strong className="text-white">₹2,988/year digital Care Pass</strong> at zero cost to
               them — syncing prescriptions, lab reports, doctor remarks, daily habits, and bookings
               directly with your CRM.
             </p>
@@ -617,8 +618,16 @@ export function ClinicCarePassShowcase() {
                 href="#pricing"
                 className="inline-flex items-center gap-2 px-5 h-11 rounded-xl border border-white/20 bg-white/5 hover:bg-white/10 text-white text-xs font-bold transition"
               >
-                Included in All Clinic Plans
+                Included on Selected Plans
               </a>
+              <button
+                type="button"
+                onClick={() => setExpanded((v) => !v)}
+                className="inline-flex items-center gap-1.5 px-4 h-11 rounded-xl border border-[#18bfc5]/40 bg-[#18bfc5]/10 hover:bg-[#18bfc5]/20 text-[#18bfc5] text-xs font-extrabold transition"
+              >
+                {expanded ? "Hide Details" : "Know More"}
+                <ChevronDown className={`w-4 h-4 transition-transform ${expanded ? "rotate-180" : ""}`} />
+              </button>
             </div>
           </div>
 
@@ -634,7 +643,7 @@ export function ClinicCarePassShowcase() {
                   </div>
                 </div>
                 <div className="text-right shrink-0">
-                  <div className="text-xs text-slate-400 line-through">₹199 / mo</div>
+                  <div className="text-xs text-slate-400 line-through">₹2,988 / yr</div>
                   <div className="text-base font-black text-[#4ADE80]">₹0 · 12 Months</div>
                 </div>
               </div>
@@ -662,22 +671,24 @@ export function ClinicCarePassShowcase() {
           </div>
         </div>
 
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {highlights.map((item) => (
-            <div
-              key={item.title}
-              className="rounded-2xl bg-white/[0.04] border border-white/10 p-5 flex flex-col justify-between space-y-3 hover:border-[#18bfc5]/40 transition"
-            >
-              <div className="space-y-1.5">
-                <span className="inline-block px-2.5 py-0.5 rounded-full bg-[#18bfc5]/15 text-[#18bfc5] text-[10px] font-extrabold uppercase tracking-wider">
-                  {item.benefit}
-                </span>
-                <h3 className="text-sm font-bold text-white">{item.title}</h3>
-                <p className="text-xs text-slate-300 leading-relaxed">{item.desc}</p>
+        {expanded && (
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 pt-2">
+            {highlights.map((item) => (
+              <div
+                key={item.title}
+                className="rounded-2xl bg-white/[0.04] border border-white/10 p-5 flex flex-col justify-between space-y-3 hover:border-[#18bfc5]/40 transition"
+              >
+                <div className="space-y-1.5">
+                  <span className="inline-block px-2.5 py-0.5 rounded-full bg-[#18bfc5]/15 text-[#18bfc5] text-[10px] font-extrabold uppercase tracking-wider">
+                    {item.benefit}
+                  </span>
+                  <h3 className="text-sm font-bold text-white">{item.title}</h3>
+                  <p className="text-xs text-slate-300 leading-relaxed">{item.desc}</p>
+                </div>
               </div>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        )}
       </div>
     </section>
   );
@@ -693,8 +704,9 @@ export function ClinicEditorialPricing() {
           </h2>
           <div className="w-10 h-1 bg-[#F97316] rounded-full mt-4 mb-4" />
           <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-            Unlimited doctors included on every plan. Zero per-booking commissions. Includes the{" "}
-            <strong className="text-[#0B1F3A]">₹199/mo Synthycon Care Pass (Free for 12 Months)</strong>{" "}
+            Unlimited doctors included on every plan. Zero per-booking commissions. Selected plans
+            include the{" "}
+            <strong className="text-[#0B1F3A]">₹2,988/yr Synthycon Care Pass (Free for 12 Months)</strong>{" "}
             for all your patients. All prices + 18% GST.
           </p>
         </div>
