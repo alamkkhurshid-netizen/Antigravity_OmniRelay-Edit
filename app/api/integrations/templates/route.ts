@@ -222,6 +222,20 @@ export const STANDARD_TEMPLATES = [
     },
     body_text: "Hello {{1}}, this is a health update from {{2}}:\n{{3}}\n\nPlease reply if you need assistance.",
     sample_values: ["Rahul Sharma", "Neoclinic", "Regular blood sugar monitoring is recommended for diabetic care. Contact us to schedule your routine review."]
+  },
+  {
+    event_type: "care_pass_invite",
+    provider_template_name: "synthycon_care_pass_invite",
+    language_code: "en",
+    group_key: "care-pass",
+    category: "MARKETING",
+    variable_map: {
+      "1": "patient_name",
+      "2": "clinic_name",
+      "3": "portal_token"
+    },
+    body_text: "Hi {{1}}, thank you for booking with {{2}}. As an exclusive complimentary privilege from our clinic, your personal Synthycon Care Pass is now active — manage bookings, Rx, offline medicine alarms, family records, and more.",
+    sample_values: ["Somnath", "Neoclinic", "demo"]
   }
 ];
 

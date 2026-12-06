@@ -292,6 +292,7 @@ export async function POST(req: NextRequest) {
       admin,
       organizationId: org_id,
       clinicName: String(orgRow?.name || "Your Clinic"),
+      patientName: patient_name,
       phone: caller_phone,
       siteUrl: process.env.NEXT_PUBLIC_SITE_URL || "https://synthycon.com",
     });

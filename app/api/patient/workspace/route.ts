@@ -134,7 +134,7 @@ export async function GET(request: Request) {
 
   const todayDate = new Date().toISOString().slice(0, 10);
 
-  const [familyRes, remRes, consentRes, habitRes, apptsRes, storeRes, localAqi] = await Promise.all([
+  const [familyRes, remRes, consentRes, habitRes, apptsRes, storeRes, vitalsRes, localAqi] = await Promise.all([
     admin.from("patient_family_members").select("*").eq("account_id", account.id).order("created_at", { ascending: true }),
     admin.from("medicine_reminders").select("*").eq("account_id", account.id).order("created_at", { ascending: false }),
     admin.from("patient_consents").select("*").eq("account_id", account.id).maybeSingle(),
@@ -143,7 +143,7 @@ export async function GET(request: Request) {
       .select("*")
       .eq("account_id", account.id)
       .order("log_date", { ascending: false })
-      .limit(2),
+      .limit(7),
     last10
       ? admin
           .from("appointments")
@@ -158,6 +158,12 @@ export async function GET(request: Request) {
       .eq("is_active", true)
       .order("created_at", { ascending: false })
       .limit(6),
+    admin
+      .from("patient_vitals_logs")
+      .select("*")
+      .eq("account_id", account.id)
+      .order("recorded_at", { ascending: false })
+      .limit(10),
     fetchLiveAqi(String(account.pin_code ?? "")),
   ]);
 
@@ -225,8 +231,17 @@ export async function GET(request: Request) {
             completed_habits: todayHabit ? latestHabit.completed_habits : [],
             mission_completed: todayHabit ? latestHabit.mission_completed : false,
             streak_count: latestHabit.streak_count ?? 0,
+            water_glasses: todayHabit ? (latestHabit.water_glasses ?? 0) : 0,
+            is_rest_day: todayHabit ? Boolean(latestHabit.is_rest_day) : false,
+            habit_score: latestHabit.habit_score ?? 60,
           }
         : null,
+      habit_history_7d: habitRows.map((h) => ({
+        log_date: h.log_date,
+        completed_habits: Array.isArray(h.completed_habits) ? h.completed_habits : [],
+        is_rest_day: Boolean(h.is_rest_day),
+      })),
+      vitals_logs: vitalsRes.data ?? [],
       consent: consentRes.data ?? {
         analytics_cookies: false,
         personalized_wellness_offers: false,
@@ -450,7 +465,7 @@ export async function POST(request: Request) {
     const todayDate = new Date().toISOString().slice(0, 10);
     const { data: existingToday } = await admin
       .from("patient_habit_logs")
-      .select("streak_count, mission_completed")
+      .select("streak_count, mission_completed, habit_score")
       .eq("account_id", account.id)
       .eq("log_date", todayDate)
       .maybeSingle();
@@ -461,6 +476,15 @@ export async function POST(request: Request) {
       streak = streak + 1;
     }
 
+    const completedHabits = Array.isArray(body.completed_habits) ? body.completed_habits : [];
+    const isRestDay = Boolean(body.is_rest_day);
+    const waterGlasses = Math.max(0, Math.min(20, Number(body.water_glasses ?? 0)));
+    const prevScore = Number(body.habit_score ?? existingToday?.habit_score ?? 60);
+    const dailyRatio = isRestDay ? 1 : Math.min(1, completedHabits.length / 4);
+    const nextScore = isRestDay
+      ? prevScore
+      : Math.min(100, Math.max(0, Math.round(prevScore * 0.85 + dailyRatio * 100 * 0.15)));
+
     const { data, error } = await admin
       .from("patient_habit_logs")
       .upsert(
@@ -470,9 +494,12 @@ export async function POST(request: Request) {
           alarm_time: String(body.alarm_time ?? "06:00"),
           alarm_enabled: Boolean(body.alarm_enabled ?? true),
           mission_type: String(body.mission_type ?? "math"),
-          completed_habits: Array.isArray(body.completed_habits) ? body.completed_habits : [],
+          completed_habits: completedHabits,
           mission_completed: missionCompleted,
           streak_count: streak,
+          water_glasses: waterGlasses,
+          is_rest_day: isRestDay,
+          habit_score: nextScore,
           updated_at: new Date().toISOString(),
         },
         { onConflict: "account_id,log_date" }
@@ -481,6 +508,30 @@ export async function POST(request: Request) {
       .single();
     if (error) return NextResponse.json({ error: error.message }, { status: 409, headers: HEADERS });
     return NextResponse.json({ ok: true, habit_state: data }, { headers: HEADERS });
+  }
+
+  if (action === "add_vitals_log") {
+    const bpSys = body.bp_systolic ? Number(body.bp_systolic) : null;
+    const bpDia = body.bp_diastolic ? Number(body.bp_diastolic) : null;
+    const sugar = body.blood_sugar_mg_dl ? Number(body.blood_sugar_mg_dl) : null;
+    const weight = body.weight_kg ? Number(body.weight_kg) : null;
+    if (!bpSys && !sugar && !weight) {
+      return NextResponse.json({ error: "Enter at least one reading (BP, Sugar, or Weight)." }, { status: 400, headers: HEADERS });
+    }
+    const { data, error } = await admin
+      .from("patient_vitals_logs")
+      .insert({
+        account_id: account.id,
+        family_member_id: body.family_member_id ? String(body.family_member_id) : null,
+        bp_systolic: bpSys,
+        bp_diastolic: bpDia,
+        blood_sugar_mg_dl: sugar,
+        weight_kg: weight,
+      })
+      .select("*")
+      .single();
+    if (error) return NextResponse.json({ error: error.message }, { status: 409, headers: HEADERS });
+    return NextResponse.json({ ok: true, vital: data }, { headers: HEADERS });
   }
 
   if (action === "save_consent") {

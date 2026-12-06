@@ -283,6 +283,7 @@ async function handleReminderDispatch(request: Request) {
                 admin,
                 organizationId: appt.organization_id,
                 clinicName,
+                patientName,
                 phone: item.recipient,
                 siteUrl: process.env.NEXT_PUBLIC_SITE_URL || "https://synthycon.com",
               });

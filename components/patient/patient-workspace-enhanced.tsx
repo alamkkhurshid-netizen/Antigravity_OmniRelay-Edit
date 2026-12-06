@@ -17,6 +17,7 @@ import {
   Droplets,
   ExternalLink,
   Flame,
+  HeartPulse,
   Hospital,
   Loader2,
   MapPin,
@@ -114,6 +115,21 @@ type ScannedRxItem = {
   catalog_match?: string | null;
 };
 
+type HabitDayRow = {
+  log_date: string;
+  completed_habits: string[];
+  is_rest_day: boolean;
+};
+
+type VitalsLog = {
+  id: string;
+  bp_systolic: number | null;
+  bp_diastolic: number | null;
+  blood_sugar_mg_dl: number | null;
+  weight_kg: number | null;
+  recorded_at: string;
+};
+
 export function PatientWorkspaceEnhanced({
   defaultName,
   defaultPhone,
@@ -196,6 +212,14 @@ export function PatientWorkspaceEnhanced({
   const [mathNums, setMathNums] = useState<[number, number]>([14, 9]);
   const [mathInput, setMathInput] = useState("");
   const [missionError, setMissionError] = useState("");
+  const [habitScore, setHabitScore] = useState(78);
+  const [isRestDay, setIsRestDay] = useState(false);
+  const [waterGlasses, setWaterGlasses] = useState(4);
+  const [habitHistory7d, setHabitHistory7d] = useState<HabitDayRow[]>([]);
+  const [vitalsLogs, setVitalsLogs] = useState<VitalsLog[]>([]);
+  const [bpInput, setBpInput] = useState("");
+  const [sugarInput, setSugarInput] = useState("");
+  const [weightInput, setWeightInput] = useState("");
   const [habits, setHabits] = useState<Array<{ id: string; label: string; done: boolean }>>([
     { id: "water", label: "Morning Water", done: true },
     { id: "walk", label: "30m Walk / Yoga", done: false },
@@ -281,6 +305,26 @@ export function PatientWorkspaceEnhanced({
         { id: "p-2", title: "N95 Pollution Mask (Pack of 5)", price_inr: 299, clinic_slug: clinicSlug || "demo-clinic" },
         { id: "p-3", title: "Vitamin D3 60K (4 Caps)", price_inr: 145, clinic_slug: clinicSlug || "demo-clinic" },
       ]);
+      setHabitHistory7d(
+        Array.from({ length: 7 }, (_, idx) => {
+          const d = new Date(Date.now() - (6 - idx) * 24 * 3600 * 1000).toISOString().slice(0, 10);
+          return {
+            log_date: d,
+            completed_habits: idx % 2 === 0 ? ["water", "walk", "meds", "sleep"] : ["water", "meds"],
+            is_rest_day: idx === 3,
+          };
+        })
+      );
+      setVitalsLogs([
+        {
+          id: "v-1",
+          bp_systolic: 122,
+          bp_diastolic: 80,
+          blood_sugar_mg_dl: 104,
+          weight_kg: 71.5,
+          recorded_at: new Date(Date.now() - 2 * 24 * 3600 * 1000).toISOString(),
+        },
+      ]);
       setLoading(false);
       return;
     }
@@ -309,9 +353,14 @@ export function PatientWorkspaceEnhanced({
         setMissionType((json.habit_state.mission_type as "math" | "water" | "medicine") || "math");
         setStreakCount(Number(json.habit_state.streak_count ?? 0));
         setMissionCompletedToday(Boolean(json.habit_state.mission_completed));
+        setWaterGlasses(Number(json.habit_state.water_glasses ?? 0));
+        setIsRestDay(Boolean(json.habit_state.is_rest_day));
+        setHabitScore(Number(json.habit_state.habit_score ?? 60));
         const doneIds = new Set<string>(json.habit_state.completed_habits ?? []);
         setHabits((prev) => prev.map((h) => ({ ...h, done: doneIds.has(h.id) })));
       }
+      if (Array.isArray(json.habit_history_7d)) setHabitHistory7d(json.habit_history_7d);
+      if (Array.isArray(json.vitals_logs)) setVitalsLogs(json.vitals_logs);
       if (json.consent) setConsent(json.consent);
     } finally {
       setLoading(false);
@@ -373,8 +422,23 @@ export function PatientWorkspaceEnhanced({
               id: `rem-${Date.now()}`,
               medicine_name: String(payload.medicine_name || ""),
               dosage: String(payload.dosage || ""),
-              schedule_times: ["08:00", "20:00"],
+              schedule_times: Array.isArray(payload.schedule_times) ? payload.schedule_times : ["08:00", "20:00"],
               active: true,
+            },
+          },
+        };
+      }
+      if (payload.action === "add_vitals_log") {
+        return {
+          ok: true,
+          data: {
+            vital: {
+              id: `v-${Date.now()}`,
+              bp_systolic: payload.bp_systolic ?? null,
+              bp_diastolic: payload.bp_diastolic ?? null,
+              blood_sugar_mg_dl: payload.blood_sugar_mg_dl ?? null,
+              weight_kg: payload.weight_kg ?? null,
+              recorded_at: new Date().toISOString(),
             },
           },
         };
@@ -523,6 +587,8 @@ export function PatientWorkspaceEnhanced({
     mission_type?: "math" | "water" | "medicine";
     completed_habits?: string[];
     mission_completed?: boolean;
+    water_glasses?: number;
+    is_rest_day?: boolean;
   }) {
     const payload = {
       action: "save_habit_and_alarm",
@@ -532,11 +598,40 @@ export function PatientWorkspaceEnhanced({
       completed_habits: next.completed_habits ?? habits.filter((h) => h.done).map((h) => h.id),
       mission_completed: next.mission_completed ?? missionCompletedToday,
       streak_count: streakCount,
+      water_glasses: next.water_glasses ?? waterGlasses,
+      is_rest_day: next.is_rest_day ?? isRestDay,
+      habit_score: habitScore,
     };
     const { ok, data } = await postAction(payload);
     if (ok && data.habit_state) {
       setStreakCount(Number(data.habit_state.streak_count ?? streakCount));
       setMissionCompletedToday(Boolean(data.habit_state.mission_completed));
+      if (data.habit_state.habit_score != null) setHabitScore(Number(data.habit_state.habit_score));
+    }
+  }
+
+  async function handleAddVitals(e: React.FormEvent) {
+    e.preventDefault();
+    const bpParts = bpInput.split("/").map((n) => Number(n.trim()));
+    const bpSys = Number.isFinite(bpParts[0]) && bpParts[0] > 0 ? bpParts[0] : null;
+    const bpDia = Number.isFinite(bpParts[1]) && bpParts[1] > 0 ? bpParts[1] : null;
+    const sugar = sugarInput ? Number(sugarInput) : null;
+    const weight = weightInput ? Number(weightInput) : null;
+    if (!bpSys && !sugar && !weight) return;
+
+    const { ok, data } = await postAction({
+      action: "add_vitals_log",
+      bp_systolic: bpSys,
+      bp_diastolic: bpDia,
+      blood_sugar_mg_dl: sugar,
+      weight_kg: weight,
+      family_member_id: activeMemberId === "self" ? null : activeMemberId,
+    });
+    if (ok && data.vital) {
+      setVitalsLogs((prev) => [data.vital, ...prev]);
+      setBpInput("");
+      setSugarInput("");
+      setWeightInput("");
     }
   }
 
@@ -1069,15 +1164,18 @@ export function PatientWorkspaceEnhanced({
         </div>
       </div>
 
-      {/* 5. Early Wake-Up Alarm & Erly-Style Habit Tracker */}
+      {/* 5. Early Wake-Up Alarm & Erly-Style Habit Tracker (Score + Hydration + 7-Day Matrix + Rest Day) */}
       <div className="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-3">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 flex-wrap">
             <h3 className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
               <AlarmClock className="w-4 h-4 text-[#F97316]" /> Early Alarm &amp; Habits
             </h3>
             <span className="inline-flex items-center gap-1 text-[10px] font-bold bg-orange-50 text-[#EA580C] border border-orange-200 px-2 py-0.5 rounded-full">
-              <Flame className="w-2.5 h-2.5" /> {streakCount}d Streak
+              <Flame className="w-2.5 h-2.5" /> {streakCount}d
+            </span>
+            <span className="inline-flex items-center gap-1 text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 rounded-full">
+              {habitScore}% Score
             </span>
           </div>
           <div className="flex items-center gap-2">
@@ -1105,6 +1203,35 @@ export function PatientWorkspaceEnhanced({
           </div>
         </div>
 
+        {/* Hydration Quick Counter + Rest Day Toggle */}
+        <div className="rounded-xl bg-[#F0F9FF] border border-[#BAE6FD] p-2.5 flex items-center justify-between gap-2">
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center justify-between text-[11px] font-bold text-[#0369A1]">
+              <span className="inline-flex items-center gap-1">
+                <Droplets className="w-3.5 h-3.5" /> Hydration: {waterGlasses} / 8 glasses
+              </span>
+              <span>{Math.min(100, Math.round((waterGlasses / 8) * 100))}%</span>
+            </div>
+            <div className="w-full h-1.5 bg-white rounded-full overflow-hidden mt-1.5">
+              <div
+                className="h-full bg-[#087fb9] transition-all"
+                style={{ width: `${Math.min(100, Math.round((waterGlasses / 8) * 100))}%` }}
+              />
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              const next = Math.min(12, waterGlasses + 1);
+              setWaterGlasses(next);
+              void syncHabitState({ water_glasses: next });
+            }}
+            className="px-2.5 py-1 rounded-lg bg-[#087fb9] text-white text-[10px] font-bold shrink-0"
+          >
+            +1 Glass
+          </button>
+        </div>
+
         <div className="flex items-center justify-between gap-2 rounded-xl bg-slate-50 border border-slate-100 px-2.5 py-2">
           <div className="flex items-center gap-1.5 text-[11px]">
             <span className="font-semibold text-slate-600">Mission:</span>
@@ -1122,13 +1249,30 @@ export function PatientWorkspaceEnhanced({
               <option value="medicine">Morning Meds</option>
             </select>
           </div>
-          <button
-            type="button"
-            onClick={openWakeUpMission}
-            className="px-2.5 py-1 rounded-lg bg-[#F97316] hover:bg-[#EA580C] text-white text-[10px] font-bold"
-          >
-            {missionCompletedToday ? "Mission Done ✓" : "Start Mission"}
-          </button>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                const next = !isRestDay;
+                setIsRestDay(next);
+                void syncHabitState({ is_rest_day: next });
+              }}
+              className={`px-2 py-1 rounded-lg text-[10px] font-bold border ${
+                isRestDay
+                  ? "bg-amber-100 border-amber-300 text-amber-900"
+                  : "bg-white border-slate-200 text-slate-600"
+              }`}
+            >
+              {isRestDay ? "Rest Day ✓" : "Rest Day"}
+            </button>
+            <button
+              type="button"
+              onClick={openWakeUpMission}
+              className="px-2.5 py-1 rounded-lg bg-[#F97316] hover:bg-[#EA580C] text-white text-[10px] font-bold"
+            >
+              {missionCompletedToday ? "Mission Done ✓" : "Start Mission"}
+            </button>
+          </div>
         </div>
 
         <div className="grid grid-cols-2 gap-2">
@@ -1165,6 +1309,41 @@ export function PatientWorkspaceEnhanced({
             </button>
           ))}
         </div>
+
+        {/* 7-Day Compact Habit Matrix */}
+        {habitHistory7d.length > 0 && (
+          <div className="pt-2 border-t border-slate-100 space-y-1.5">
+            <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+              Last 7 Days Matrix
+            </div>
+            <div className="space-y-1">
+              {habits.map((h) => (
+                <div key={`m-${h.id}`} className="flex items-center justify-between text-[10px]">
+                  <span className="text-slate-600 font-medium w-28 truncate">{h.label}</span>
+                  <div className="flex items-center gap-1.5">
+                    {habitHistory7d.slice(0, 7).map((day) => {
+                      const done = day.completed_habits.includes(h.id);
+                      return (
+                        <span
+                          key={`${h.id}-${day.log_date}`}
+                          title={day.log_date}
+                          className={`w-3.5 h-3.5 rounded-sm ${
+                            day.is_rest_day
+                              ? "bg-amber-300"
+                              : done
+                                ? "bg-emerald-500"
+                                : "bg-slate-200"
+                          }`}
+                        />
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
         <div className="text-[10px] text-slate-500 flex items-center justify-between">
           <span>
             {habits.filter((h) => h.done).length}/{habits.length} daily habits completed
@@ -1214,6 +1393,64 @@ export function PatientWorkspaceEnhanced({
                 Cancel
               </button>
             </div>
+          </div>
+        )}
+      </div>
+
+      {/* 5b. Quick Vitals Log (BP, Blood Sugar, Weight) */}
+      <div className="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-3">
+        <div className="flex items-center justify-between">
+          <h3 className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+            <HeartPulse className="w-4 h-4 text-rose-600" /> Quick Vitals Log
+          </h3>
+          <span className="text-[10px] text-slate-500">Share at next OPD visit</span>
+        </div>
+        <form onSubmit={handleAddVitals} className="grid grid-cols-4 gap-1.5">
+          <input
+            value={bpInput}
+            onChange={(e) => setBpInput(e.target.value)}
+            placeholder="BP 120/80"
+            className="rounded-lg border border-slate-200 px-2 py-1.5 text-[11px]"
+          />
+          <input
+            type="number"
+            value={sugarInput}
+            onChange={(e) => setSugarInput(e.target.value)}
+            placeholder="Sugar"
+            className="rounded-lg border border-slate-200 px-2 py-1.5 text-[11px]"
+          />
+          <input
+            type="number"
+            step="0.1"
+            value={weightInput}
+            onChange={(e) => setWeightInput(e.target.value)}
+            placeholder="Kg"
+            className="rounded-lg border border-slate-200 px-2 py-1.5 text-[11px]"
+          />
+          <button
+            type="submit"
+            className="rounded-lg bg-[#071426] text-white text-[11px] font-bold"
+          >
+            Log
+          </button>
+        </form>
+        {vitalsLogs.length > 0 && (
+          <div className="space-y-1">
+            {vitalsLogs.slice(0, 3).map((v) => (
+              <div
+                key={v.id}
+                className="rounded-lg bg-slate-50 border border-slate-100 px-2.5 py-1.5 flex items-center justify-between text-[11px]"
+              >
+                <span className="font-semibold text-slate-800">
+                  {v.bp_systolic ? `BP ${v.bp_systolic}/${v.bp_diastolic ?? "-"}` : ""}
+                  {v.blood_sugar_mg_dl ? ` · Sugar ${v.blood_sugar_mg_dl} mg/dL` : ""}
+                  {v.weight_kg ? ` · ${v.weight_kg} kg` : ""}
+                </span>
+                <span className="text-[10px] text-slate-400">
+                  {new Date(v.recorded_at).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}
+                </span>
+              </div>
+            ))}
           </div>
         )}
       </div>

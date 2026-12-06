@@ -4,12 +4,14 @@ export async function sendCarePassInvite({
   admin,
   organizationId,
   clinicName,
+  patientName = "there",
   phone,
   siteUrl,
 }: {
   admin: SupabaseClient;
   organizationId: string;
   clinicName: string;
+  patientName?: string;
   phone: string;
   siteUrl: string;
 }): Promise<boolean> {
@@ -31,16 +33,52 @@ export async function sendCarePassInvite({
     const portalToken = String((access as Record<string, unknown> | null)?.token ?? "");
     if (error || !portalToken) return false;
 
+    const cleanName = patientName.trim() || "there";
+    const endpoint = `https://graph.facebook.com/v21.0/${phoneId}/messages`;
+    const headers = {
+      Authorization: `Bearer ${waToken}`,
+      "Content-Type": "application/json",
+    };
+
+    // 1. Primary: Approved Meta template with dynamic "Open Care Pass" CTA button
+    const templateResp = await fetch(endpoint, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        messaging_product: "whatsapp",
+        to: cleanPhone,
+        type: "template",
+        template: {
+          name: "synthycon_care_pass_invite",
+          language: { code: "en" },
+          components: [
+            {
+              type: "body",
+              parameters: [
+                { type: "text", text: cleanName },
+                { type: "text", text: clinicName },
+              ],
+            },
+            {
+              type: "button",
+              sub_type: "url",
+              index: "0",
+              parameters: [{ type: "text", text: portalToken }],
+            },
+          ],
+        },
+      }),
+    });
+    if (templateResp.ok) return true;
+
+    // 2. Fallback while template approval is pending (works inside 24h WhatsApp session)
     const base = siteUrl.replace(/\/$/, "");
     const portalUrl = `${base}/patient?token=${portalToken}`;
-    const bodyText = `${clinicName} offers you Synthycon Care Pass to manage bookings, Rx & alarms — tap to open & install: ${portalUrl}`;
+    const bodyText = `Hi ${cleanName}, thank you for booking with ${clinicName}. As an exclusive complimentary privilege from our clinic, your personal Synthycon Care Pass is active — manage bookings, Rx & alarms: ${portalUrl}`;
 
-    const resp = await fetch(`https://graph.facebook.com/v21.0/${phoneId}/messages`, {
+    const textResp = await fetch(endpoint, {
       method: "POST",
-      headers: {
-        Authorization: `Bearer ${waToken}`,
-        "Content-Type": "application/json",
-      },
+      headers,
       body: JSON.stringify({
         messaging_product: "whatsapp",
         to: cleanPhone,
@@ -48,7 +86,7 @@ export async function sendCarePassInvite({
         text: { body: bodyText },
       }),
     });
-    return resp.ok;
+    return textResp.ok;
   } catch {
     return false;
   }
