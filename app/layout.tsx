@@ -29,11 +29,26 @@ export const viewport: Viewport = {
   themeColor: "#071426",
   width: "device-width",
   initialScale: 1,
-  maximumScale: 1,
 };
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "https://synthycon.com"),
+  alternates: {
+    canonical: "/",
+  },
+  keywords: [
+    "AI voice receptionist India",
+    "clinic appointment automation",
+    "WhatsApp clinic booking",
+    "hospital AI phone agent",
+    "Synthycon Voice",
+    "Synthycon Flow",
+    "medical follow-up automation",
+  ],
+  robots: {
+    index: true,
+    follow: true,
+  },
   title: {
     default: "Synthycon — Agentic AI Support, Voice & Flow",
     template: "%s | Synthycon",

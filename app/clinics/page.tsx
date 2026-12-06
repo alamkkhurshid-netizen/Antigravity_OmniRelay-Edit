@@ -17,6 +17,16 @@ export const metadata = {
   title: "Synthycon for Clinics & Hospitals — Synthycon Voice & Synthycon Flow",
   description:
     "Agentic AI support for Indian clinics and hospitals powered by Synthycon Voice and Synthycon Flow — OPD scheduling, patient care follow-ups, digital prescriptions, Google review growth, and GST billing.",
+  alternates: {
+    canonical: "/clinics",
+  },
+  openGraph: {
+    title: "Synthycon for Clinics & Hospitals — AI Voice & WhatsApp OPD Automation",
+    description:
+      "24/7 multilingual AI voice receptionist, OPD booking, follow-up & vaccination reminders, and WhatsApp patient flow for Indian clinics.",
+    url: "/clinics",
+    type: "website",
+  },
 };
 
 const CLINIC_MODULES = [
