@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { createClient } from "@/lib/supabase/client";
 import {
   AlarmClock,
   Ambulance,
@@ -61,8 +62,13 @@ type MedicineReminder = {
 
 type CrossClinicAppt = {
   id: string;
+  organization_id: string;
   clinic_name: string;
   clinic_slug: string;
+  resource_id?: string | null;
+  location_id?: string | null;
+  service_id?: string | null;
+  doctor_name?: string;
   starts_at: string;
   status: string;
   notes?: string | null;
@@ -70,6 +76,7 @@ type CrossClinicAppt = {
 
 type ClinicResource = {
   id: string;
+  organization_id?: string;
   title: string;
   resource_type: string;
   description: string;
@@ -99,6 +106,7 @@ type DiscoveredClinic = {
 
 type StoreProduct = {
   id: string;
+  organization_id?: string;
   title: string;
   price_inr: number;
   clinic_slug: string;
@@ -220,6 +228,12 @@ export function PatientWorkspaceEnhanced({
   const [bpInput, setBpInput] = useState("");
   const [sugarInput, setSugarInput] = useState("");
   const [weightInput, setWeightInput] = useState("");
+  const [activeOrgId, setActiveOrgId] = useState<string>("");
+  const [rescheduleAppt, setRescheduleAppt] = useState<CrossClinicAppt | null>(null);
+  const [rescheduleDate, setRescheduleDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [rescheduleSlots, setRescheduleSlots] = useState<Array<{ starts_at: string; label: string }>>([]);
+  const [selectedNewSlot, setSelectedNewSlot] = useState("");
+  const [apptActionBusy, setApptActionBusy] = useState(false);
   const [habits, setHabits] = useState<Array<{ id: string; label: string; done: boolean }>>([
     { id: "water", label: "Morning Water", done: true },
     { id: "walk", label: "30m Walk / Yoga", done: false },
@@ -256,33 +270,48 @@ export function PatientWorkspaceEnhanced({
       setCrossAppts([
         {
           id: "appt-1",
+          organization_id: "org-saltlake",
           clinic_name: "Synthycon Care Clinic · Salt Lake",
           clinic_slug: clinicSlug || "demo-clinic",
+          doctor_name: "Dr. Ishita Sen",
           starts_at: new Date(Date.now() + 24 * 3600 * 1000).toISOString(),
           status: "confirmed",
         },
         {
           id: "appt-2",
+          organization_id: "org-parkstreet",
           clinic_name: "City Heart & Chest Clinic · Park Street",
           clinic_slug: clinicSlug || "demo-clinic",
+          doctor_name: "Dr. R. Mehta",
           starts_at: new Date(Date.now() - 7 * 24 * 3600 * 1000).toISOString(),
           status: "completed",
         },
       ]);
+      setActiveOrgId("org-saltlake");
       setResources([
         {
           id: "res-1",
+          organization_id: "org-saltlake",
           title: "Winter AQI & Respiratory Care Camp (12 Dec)",
           resource_type: "broadcast",
-          description: "Free spirometry screening for registered patients.",
+          description: "Free spirometry screening for registered patients at Salt Lake.",
           external_link: "/clinics",
         },
         {
           id: "res-2",
+          organization_id: "org-saltlake",
           title: "Fasting Blood Sugar Prep Guide (PDF)",
           resource_type: "prep_guide",
           description: "8-10 hour fasting instructions before morning lab draw.",
           file_url: "/clinics",
+        },
+        {
+          id: "res-3",
+          organization_id: "org-parkstreet",
+          title: "Cardiac Lipid & ECG Checkup Camp (Park Street)",
+          resource_type: "broadcast",
+          description: "Exclusive 20% privilege checkup at City Heart & Chest Clinic.",
+          external_link: "/clinics",
         },
       ]);
       setLocalAqi({ us_aqi: 94, pm2_5: 32, label: "Moderate", city: "Kolkata · 700001" });
@@ -345,6 +374,13 @@ export function PatientWorkspaceEnhanced({
       setReminders(json.medicine_reminders ?? []);
       setCrossAppts(json.cross_clinic_appointments ?? []);
       setResources(json.clinic_resources ?? []);
+      const apptsList = (json.cross_clinic_appointments ?? []) as CrossClinicAppt[];
+      const urlOrg = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("org") : null;
+      if (urlOrg && apptsList.some((a) => a.organization_id === urlOrg)) {
+        setActiveOrgId(urlOrg);
+      } else if (apptsList.length > 0) {
+        setActiveOrgId((prev) => prev || apptsList[0].organization_id);
+      }
       if (json.local_aqi) setLocalAqi(json.local_aqi);
       if (Array.isArray(json.store_products)) setStoreProducts(json.store_products);
       if (json.habit_state) {
@@ -656,6 +692,74 @@ export function PatientWorkspaceEnhanced({
     await syncHabitState({ mission_completed: true });
   }
 
+  async function handleCrossClinicCancel(appt: CrossClinicAppt) {
+    setApptActionBusy(true);
+    if (demoMode) {
+      setCrossAppts((prev) => prev.map((a) => (a.id === appt.id ? { ...a, status: "cancelled" } : a)));
+      setApptActionBusy(false);
+      return;
+    }
+    const { ok } = await postAction({ action: "cancel_appointment", appointment_id: appt.id });
+    if (ok) {
+      setCrossAppts((prev) => prev.map((a) => (a.id === appt.id ? { ...a, status: "cancelled" } : a)));
+    }
+    setApptActionBusy(false);
+  }
+
+  useEffect(() => {
+    if (!rescheduleAppt) return;
+    if (demoMode) {
+      setRescheduleSlots([
+        { starts_at: new Date(`${rescheduleDate}T10:00:00+05:30`).toISOString(), label: "10:00 AM" },
+        { starts_at: new Date(`${rescheduleDate}T11:30:00+05:30`).toISOString(), label: "11:30 AM" },
+        { starts_at: new Date(`${rescheduleDate}T16:30:00+05:30`).toISOString(), label: "04:30 PM" },
+      ]);
+      return;
+    }
+    if (!rescheduleAppt.clinic_slug || !rescheduleAppt.service_id || !rescheduleAppt.location_id || !rescheduleAppt.resource_id) {
+      setRescheduleSlots([]);
+      return;
+    }
+    createClient()
+      .rpc("get_public_booking_slots", {
+        p_slug: rescheduleAppt.clinic_slug,
+        p_service_id: rescheduleAppt.service_id,
+        p_location_id: rescheduleAppt.location_id,
+        p_resource_id: rescheduleAppt.resource_id,
+        p_date: rescheduleDate,
+      })
+      .then(({ data }) => {
+        setRescheduleSlots((data as Array<{ starts_at: string; label: string }>) ?? []);
+      });
+  }, [rescheduleAppt, rescheduleDate, demoMode]);
+
+  async function handleCrossClinicReschedule() {
+    if (!rescheduleAppt || !selectedNewSlot) return;
+    setApptActionBusy(true);
+    if (demoMode) {
+      setCrossAppts((prev) =>
+        prev.map((a) => (a.id === rescheduleAppt.id ? { ...a, starts_at: selectedNewSlot, status: "confirmed" } : a))
+      );
+      setRescheduleAppt(null);
+      setSelectedNewSlot("");
+      setApptActionBusy(false);
+      return;
+    }
+    const { ok } = await postAction({
+      action: "reschedule_appointment",
+      appointment_id: rescheduleAppt.id,
+      starts_at: selectedNewSlot,
+    });
+    if (ok) {
+      setCrossAppts((prev) =>
+        prev.map((a) => (a.id === rescheduleAppt.id ? { ...a, starts_at: selectedNewSlot, status: "confirmed" } : a))
+      );
+      setRescheduleAppt(null);
+      setSelectedNewSlot("");
+    }
+    setApptActionBusy(false);
+  }
+
   async function handleSaveConsent(next: ConsentState) {
     setConsent(next);
     await postAction({ action: "save_consent", ...next });
@@ -870,66 +974,154 @@ export function PatientWorkspaceEnhanced({
               )}
             </div>
           ) : (
-            crossAppts.map((appt, idx) => (
-              <div
-                key={appt.id}
-                className={`min-w-[88%] snap-center rounded-2xl p-4 shadow-md border ${
-                  idx === 0
-                    ? "bg-gradient-to-br from-[#071426] to-[#0B2A4A] text-white border-[#18bfc5]/40"
-                    : "bg-white text-slate-900 border-slate-200"
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span
-                    className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full ${
-                      idx === 0
-                        ? "bg-[#18bfc5]/20 text-[#18bfc5]"
-                        : "bg-slate-100 text-slate-600"
-                    }`}
-                  >
-                    {idx === 0 ? "Latest Pass" : "Past / History"}
-                  </span>
-                  <span className="text-[10px] font-bold uppercase">{appt.status}</span>
-                </div>
-                <div className="text-sm font-bold mt-2">{appt.clinic_name}</div>
-                <div className={`text-xs mt-0.5 ${idx === 0 ? "text-slate-300" : "text-slate-600"}`}>
-                  <Calendar className="w-3 h-3 inline mr-1" />
-                  {new Date(appt.starts_at).toLocaleString("en-IN", {
-                    dateStyle: "medium",
-                    timeStyle: "short",
-                  })}
-                </div>
-                <div className="mt-3 flex flex-wrap gap-2">
-                  {onOpenScheduleTab && (
-                    <button
-                      type="button"
-                      onClick={onOpenScheduleTab}
-                      className={`px-2.5 py-1 rounded-lg text-[11px] font-bold ${
-                        idx === 0
-                          ? "bg-[#F97316] text-white"
-                          : "bg-slate-100 text-slate-800"
+            crossAppts.map((appt, idx) => {
+              const isSelectedClinic = appt.organization_id === activeOrgId;
+              return (
+                <div
+                  key={appt.id}
+                  onClick={() => setActiveOrgId(appt.organization_id)}
+                  className={`min-w-[88%] snap-center rounded-2xl p-4 shadow-md border cursor-pointer transition ${
+                    idx === 0
+                      ? "bg-gradient-to-br from-[#071426] to-[#0B2A4A] text-white border-[#18bfc5]"
+                      : isSelectedClinic
+                        ? "bg-white text-slate-900 border-2 border-[#087fb9]"
+                        : "bg-white text-slate-900 border-slate-200"
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span
+                      className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full ${
+                        isSelectedClinic
+                          ? "bg-[#18bfc5]/20 text-[#18bfc5]"
+                          : "bg-slate-100 text-slate-600"
                       }`}
                     >
-                      Reschedule / Cancel
-                    </button>
+                      {isSelectedClinic ? "Active Clinic" : idx === 0 ? "Latest Pass" : "Tap to Switch"}
+                    </span>
+                    <span className="text-[10px] font-bold uppercase">{appt.status}</span>
+                  </div>
+                  <div className="text-sm font-bold mt-2">{appt.clinic_name}</div>
+                  {appt.doctor_name && (
+                    <div className={`text-[11px] font-medium ${idx === 0 ? "text-[#18bfc5]" : "text-[#087fb9]"}`}>
+                      {appt.doctor_name}
+                    </div>
                   )}
-                  {appt.clinic_slug && (
-                    <Link
-                      href={`/book/${appt.clinic_slug}`}
-                      className={`px-2.5 py-1 rounded-lg text-[11px] font-bold ${
-                        idx === 0
-                          ? "bg-white/15 text-white"
-                          : "bg-emerald-50 text-emerald-700"
-                      }`}
-                    >
-                      Book Again
-                    </Link>
-                  )}
+                  <div className={`text-xs mt-1 ${idx === 0 ? "text-slate-300" : "text-slate-600"}`}>
+                    <Calendar className="w-3 h-3 inline mr-1" />
+                    {new Date(appt.starts_at).toLocaleString("en-IN", {
+                      dateStyle: "medium",
+                      timeStyle: "short",
+                    })}
+                  </div>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {appt.status !== "cancelled" && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setActiveOrgId(appt.organization_id);
+                            setRescheduleAppt(appt);
+                            setSelectedNewSlot("");
+                          }}
+                          className={`px-2.5 py-1 rounded-lg text-[11px] font-bold ${
+                            idx === 0 ? "bg-[#F97316] text-white" : "bg-slate-100 text-slate-800"
+                          }`}
+                        >
+                          Reschedule
+                        </button>
+                        <button
+                          type="button"
+                          disabled={apptActionBusy}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setActiveOrgId(appt.organization_id);
+                            void handleCrossClinicCancel(appt);
+                          }}
+                          className={`px-2.5 py-1 rounded-lg text-[11px] font-bold ${
+                            idx === 0
+                              ? "bg-white/10 text-rose-200 hover:bg-rose-500/20"
+                              : "bg-rose-50 text-rose-700"
+                          }`}
+                        >
+                          Cancel
+                        </button>
+                      </>
+                    )}
+                    {appt.clinic_slug && (
+                      <Link
+                        href={`/book/${appt.clinic_slug}`}
+                        onClick={(e) => e.stopPropagation()}
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-bold ${
+                          idx === 0
+                            ? "bg-white/15 text-white"
+                            : "bg-emerald-50 text-emerald-700"
+                        }`}
+                      >
+                        Book Again
+                      </Link>
+                    )}
+                  </div>
                 </div>
-              </div>
-            ))
+              );
+            })
           )}
         </div>
+
+        {/* Inline Cross-Clinic Reschedule Drawer */}
+        {rescheduleAppt && (
+          <div className="mt-2 rounded-2xl bg-white border-2 border-[#087fb9] p-4 shadow-lg space-y-3">
+            <div className="flex items-center justify-between">
+              <div>
+                <div className="text-xs font-bold text-[#071426]">
+                  Reschedule · {rescheduleAppt.clinic_name}
+                </div>
+                <div className="text-[11px] text-slate-500">{rescheduleAppt.doctor_name}</div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setRescheduleAppt(null)}
+                className="text-xs font-semibold text-slate-500"
+              >
+                Close
+              </button>
+            </div>
+            <input
+              type="date"
+              value={rescheduleDate}
+              onChange={(e) => setRescheduleDate(e.target.value)}
+              className="w-full rounded-lg border border-slate-200 px-3 py-1.5 text-xs"
+            />
+            <div className="flex flex-wrap gap-1.5">
+              {rescheduleSlots.length === 0 ? (
+                <span className="text-[11px] text-slate-500">No free slots found for this date.</span>
+              ) : (
+                rescheduleSlots.map((slot) => (
+                  <button
+                    key={slot.starts_at}
+                    type="button"
+                    onClick={() => setSelectedNewSlot(slot.starts_at)}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border ${
+                      selectedNewSlot === slot.starts_at
+                        ? "bg-[#087fb9] text-white border-[#087fb9]"
+                        : "bg-slate-50 text-slate-700 border-slate-200"
+                    }`}
+                  >
+                    {slot.label}
+                  </button>
+                ))
+              )}
+            </div>
+            <button
+              type="button"
+              disabled={!selectedNewSlot || apptActionBusy}
+              onClick={() => void handleCrossClinicReschedule()}
+              className="w-full h-9 rounded-xl bg-emerald-600 text-white text-xs font-bold disabled:opacity-50"
+            >
+              {apptActionBusy ? "Updating CRM..." : "Confirm New Time"}
+            </button>
+          </div>
+        )}
       </div>
 
       {/* 3. Medicine Reminders + Offline .ics Alarm + Handwritten Rx Scanner */}
@@ -1562,35 +1754,48 @@ export function PatientWorkspaceEnhanced({
         )}
       </div>
 
-      {/* 8. Clinic Broadcasts, Downloads & Future Store Preview */}
-      {resources.length > 0 && (
-        <div className="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-2.5">
-          <h3 className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
-            <BookOpen className="w-4 h-4 text-[#F97316]" /> Clinic Broadcasts &amp; Downloads
-          </h3>
-          {resources.map((res) => (
-            <div
-              key={res.id}
-              className="rounded-xl bg-slate-50 border border-slate-100 p-2.5 flex items-center justify-between gap-2"
-            >
-              <div>
-                <div className="text-xs font-bold text-slate-900">{res.title}</div>
-                <div className="text-[10px] text-slate-500">{res.description}</div>
-              </div>
-              {(res.file_url || res.external_link) && (
-                <a
-                  href={res.file_url || res.external_link || "#"}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="p-1.5 rounded-lg bg-white border border-slate-200 text-[#087fb9]"
-                >
-                  {res.file_url ? <Download className="w-3.5 h-3.5" /> : <ExternalLink className="w-3.5 h-3.5" />}
-                </a>
-              )}
+      {/* 8. Clinic Broadcasts & Downloads (Strictly Scoped to Active Clinic Card) */}
+      {(() => {
+        const activeClinicName =
+          crossAppts.find((a) => a.organization_id === activeOrgId)?.clinic_name || "Active Clinic";
+        const scopedResources = resources.filter(
+          (res) => !activeOrgId || !res.organization_id || res.organization_id === activeOrgId
+        );
+        if (scopedResources.length === 0) return null;
+        return (
+          <div className="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+                <BookOpen className="w-4 h-4 text-[#F97316]" /> Broadcasts &amp; Downloads
+              </h3>
+              <span className="text-[10px] font-semibold text-[#087fb9] truncate max-w-[140px]">
+                {activeClinicName}
+              </span>
             </div>
-          ))}
-        </div>
-      )}
+            {scopedResources.map((res) => (
+              <div
+                key={res.id}
+                className="rounded-xl bg-slate-50 border border-slate-100 p-2.5 flex items-center justify-between gap-2"
+              >
+                <div>
+                  <div className="text-xs font-bold text-slate-900">{res.title}</div>
+                  <div className="text-[10px] text-slate-500">{res.description}</div>
+                </div>
+                {(res.file_url || res.external_link) && (
+                  <a
+                    href={res.file_url || res.external_link || "#"}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="p-1.5 rounded-lg bg-white border border-slate-200 text-[#087fb9]"
+                  >
+                    {res.file_url ? <Download className="w-3.5 h-3.5" /> : <ExternalLink className="w-3.5 h-3.5" />}
+                  </a>
+                )}
+              </div>
+            ))}
+          </div>
+        );
+      })()}
 
       {/* 9. Clinic Pharmacy & Health Essentials Store */}
       <div className="bg-gradient-to-r from-slate-900 to-[#0B2A4A] text-white rounded-2xl p-4 space-y-3">

@@ -147,7 +147,7 @@ export async function GET(request: Request) {
     last10
       ? admin
           .from("appointments")
-          .select("id, organization_id, customer_name, customer_phone, starts_at, ends_at, status, notes")
+          .select("id, organization_id, resource_id, location_id, service_id, customer_name, customer_phone, starts_at, ends_at, status, notes")
           .ilike("customer_phone", `%${last10}`)
           .order("starts_at", { ascending: false })
           .limit(30)
@@ -191,6 +191,15 @@ export async function GET(request: Request) {
     resources = resList.data ?? [];
   }
 
+  const resourceIds = Array.from(new Set(appts.map((a) => String(a.resource_id || "")).filter(Boolean)));
+  const docMap: Record<string, string> = {};
+  if (resourceIds.length > 0) {
+    const { data: docsData } = await admin.from("booking_resources").select("id, name").in("id", resourceIds);
+    for (const d of docsData ?? []) {
+      docMap[String(d.id)] = String(d.name ?? "Doctor");
+    }
+  }
+
   const crossClinicAppointments = appts.map((a) => {
     const org = orgMap[String(a.organization_id)] ?? { name: "Synthycon Clinic", slug: "" };
     return {
@@ -198,6 +207,10 @@ export async function GET(request: Request) {
       organization_id: a.organization_id,
       clinic_name: org.name,
       clinic_slug: org.slug,
+      resource_id: a.resource_id,
+      location_id: a.location_id,
+      service_id: a.service_id,
+      doctor_name: docMap[String(a.resource_id || "")] || "Clinic Doctor",
       starts_at: a.starts_at,
       ends_at: a.ends_at,
       status: a.status,
@@ -219,6 +232,7 @@ export async function GET(request: Request) {
       local_aqi: localAqi,
       store_products: (storeRes.data ?? []).map((p) => ({
         id: p.id,
+        organization_id: p.organization_id,
         title: p.title,
         price_inr: Math.round(Number(p.price_paise ?? 0) / 100),
         clinic_slug: orgMap[String(p.organization_id)]?.slug || "",
@@ -508,6 +522,64 @@ export async function POST(request: Request) {
       .single();
     if (error) return NextResponse.json({ error: error.message }, { status: 409, headers: HEADERS });
     return NextResponse.json({ ok: true, habit_state: data }, { headers: HEADERS });
+  }
+
+  if (action === "cancel_appointment" || action === "reschedule_appointment") {
+    const apptId = String(body.appointment_id ?? "").trim();
+    if (!/^[0-9a-f-]{36}$/i.test(apptId)) {
+      return NextResponse.json({ error: "Valid appointment_id is required." }, { status: 400, headers: HEADERS });
+    }
+    const { data: targetAppt } = await admin
+      .from("appointments")
+      .select("id, organization_id, customer_phone, starts_at, ends_at")
+      .eq("id", apptId)
+      .maybeSingle();
+
+    if (!targetAppt) {
+      return NextResponse.json({ error: "Appointment not found." }, { status: 404, headers: HEADERS });
+    }
+
+    const acctLast10 = String(account.phone_e164 || "").replace(/\D/g, "").slice(-10);
+    const apptLast10 = String(targetAppt.customer_phone || "").replace(/\D/g, "").slice(-10);
+    if (!acctLast10 || acctLast10 !== apptLast10) {
+      return NextResponse.json({ error: "Unauthorized for this appointment." }, { status: 403, headers: HEADERS });
+    }
+
+    if (action === "cancel_appointment") {
+      const { error } = await admin
+        .from("appointments")
+        .update({ status: "cancelled", updated_at: new Date().toISOString() })
+        .eq("id", apptId)
+        .eq("organization_id", targetAppt.organization_id);
+      if (error) return NextResponse.json({ error: error.message }, { status: 409, headers: HEADERS });
+      return NextResponse.json({ ok: true, status: "cancelled", organization_id: targetAppt.organization_id }, { headers: HEADERS });
+    }
+
+    const newStartsAt = String(body.starts_at ?? "").trim();
+    const parsedStart = new Date(newStartsAt);
+    if (!newStartsAt || Number.isNaN(parsedStart.getTime())) {
+      return NextResponse.json({ error: "Valid starts_at timestamp is required." }, { status: 400, headers: HEADERS });
+    }
+    const oldStart = new Date(String(targetAppt.starts_at)).getTime();
+    const oldEnd = new Date(String(targetAppt.ends_at || targetAppt.starts_at)).getTime();
+    const durationMs = Number.isFinite(oldEnd - oldStart) && oldEnd > oldStart ? oldEnd - oldStart : 30 * 60 * 1000;
+    const newEndsAt = new Date(parsedStart.getTime() + durationMs).toISOString();
+
+    const { error } = await admin
+      .from("appointments")
+      .update({
+        starts_at: parsedStart.toISOString(),
+        ends_at: newEndsAt,
+        status: "confirmed",
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", apptId)
+      .eq("organization_id", targetAppt.organization_id);
+    if (error) return NextResponse.json({ error: error.message }, { status: 409, headers: HEADERS });
+    return NextResponse.json(
+      { ok: true, status: "confirmed", starts_at: parsedStart.toISOString(), organization_id: targetAppt.organization_id },
+      { headers: HEADERS }
+    );
   }
 
   if (action === "add_vitals_log") {
