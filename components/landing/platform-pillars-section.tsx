@@ -6,6 +6,8 @@ import {
   Star,
   Mail,
   CreditCard,
+  Brain,
+  BarChart3,
   ArrowRight,
   CheckCircle2,
 } from "lucide-react";
@@ -53,6 +55,20 @@ const PLATFORM_PILLARS = [
     why: "High-value no-shows, manual invoicing, and webhook/bot abuse erode margins.",
     outcome: "Instant UPI collection, predictable AI spend, and enterprise-grade privacy.",
   },
+  {
+    icon: Brain,
+    title: "7. Self-Improving AI Model (Continuous Learning Loop)",
+    what: "Weekly automated call & chat audits detect missed phonetic names, pricing gaps, and escalation triggers—proposing 1-click approved rule updates.",
+    why: "Static bots repeat the same mistakes forever unless engineers manually rewrite prompts.",
+    outcome: "Higher booking accuracy and fewer human escalations every single week.",
+  },
+  {
+    icon: BarChart3,
+    title: "8. Executive Analytical Dashboard & AI Copilot",
+    what: "Real-time conversion funnel, staff/doctor utilization, queue delay tracking, AI operations copilot, and 30/60/90-day forward revenue forecasting.",
+    why: "Owners shouldn't fly blind on missed revenue, wait times, or upcoming follow-up cashflow.",
+    outcome: "Instant operational visibility down to individual dates, doctors, and customers.",
+  },
 ];
 
 export function PlatformPillarsSection() {
@@ -61,7 +77,7 @@ export function PlatformPillarsSection() {
       <div className="max-w-7xl mx-auto">
         <div className="max-w-3xl mx-auto text-center">
           <span className="inline-flex items-center rounded-full bg-[#087fb9]/10 px-3 py-1 text-[11px] font-bold uppercase tracking-widest text-[#087fb9]">
-            COMPLETE 6-PILLAR PLATFORM
+            COMPLETE 8-PILLAR PLATFORM
           </span>
           <h2 className="mt-3 text-3xl sm:text-4xl font-extrabold tracking-tight text-slate-900">
             Everything Synthycon Offers — Built for Clinics, Retail &amp; Service Brands

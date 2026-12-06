@@ -188,6 +188,15 @@ export const CLINIC_PILLARS: ClinicPillar[] = [
       },
       {
         id: "2.10",
+        name: "Executive Analytical Dashboard & AI Operations Copilot (/app/analytics)",
+        badge: "Live",
+        what: "Real-time clinic KPIs: booking conversion funnel, doctor utilization, OPD wait-time delays, WhatsApp spend, and AI Copilot insights.",
+        why: "Clinic owners need instant clarity on which doctors are under-booked, where patients drop off, and why queues slow down.",
+        how: "Aggregates appointments, queue tokens, reminders, and care tasks into /app/analytics with CSV export and AI Copilot.",
+        output: "Data-driven OPD staffing, faster queues, and measurable clinic ROI.",
+      },
+      {
+        id: "2.11",
         name: "30/60/90-Day Follow-Up & Revenue Forecast (/app/analytics)",
         badge: "Live",
         what: "Shows expected upcoming follow-up visits and projected INR revenue with doctor and date drill-downs.",
@@ -305,12 +314,12 @@ export const CLINIC_PILLARS: ClinicPillar[] = [
       },
       {
         id: "6.3",
-        name: "Weekly Self-Learning Voice Audit & Knowledge Base",
+        name: "Self-Improving AI Model (Continuous Voice Audit & Learning Loop)",
         badge: "Live",
-        what: "AI audits voice calls weekly to detect missed doctor aliases, fees, or FAQs for 1-click approval.",
-        why: "Voice accuracy should improve every week without manual prompt engineering.",
-        how: "Generates audit suggestions in /app/agents & /oem/voice-audit backed by custom clinic FAQs and phonetic aliases.",
-        output: "Continuously higher booking accuracy and fewer escalations.",
+        what: "Automated weekly AI audit reviews real call logs to spot missed phonetic doctor names, fee/FAQ gaps, and escalation triggers for 1-click admin approval.",
+        why: "Static AI agents repeat the same mistakes forever unless engineers manually rewrite prompts.",
+        how: "Generates structured improvement suggestions in /app/agents & /oem/voice-audit and pushes approved rules live into platform_voice_rules.",
+        output: "An AI receptionist that gets measurably smarter every week without prompt rewrites.",
       },
       {
         id: "6.4",
