@@ -663,7 +663,7 @@ export function ClinicCarePassShowcase() {
                 <div className="rounded-xl bg-white/10 border border-white/10 p-3">
                   <div className="font-extrabold text-[#FB923C]">For Clinics</div>
                   <p className="text-[11px] text-slate-200 mt-1">
-                    Higher repeat visits, task-gated viral referrals &amp; zero-cost camp pop-up alerts.
+                    Higher repeat visits, task-gated viral referrals, zero-cost camp pop-up alerts, and in-app broadcasts &amp; clinic promotions.
                   </p>
                 </div>
               </div>
