@@ -3,21 +3,24 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
+  AlarmClock,
+  Ambulance,
   Bell,
   BookOpen,
   Calendar,
+  Check,
   ChevronRight,
   Cookie,
   Download,
+  Droplets,
   ExternalLink,
-  HeartPulse,
+  Hospital,
   Loader2,
   MapPin,
-  MessageCircle,
+  PhoneCall,
   Pill,
   Plus,
   Search,
-  ShieldCheck,
   ShoppingBag,
   Sparkles,
   UserPlus,
@@ -132,6 +135,19 @@ export function PatientWorkspaceEnhanced({
   const [medQuery, setMedQuery] = useState("");
   const [medAnswer, setMedAnswer] = useState<{ answer: string; disclaimer: string } | null>(null);
   const [searchingMed, setSearchingMed] = useState(false);
+
+  // Emergency / Medical Google Search state
+  const [locatorQuery, setLocatorQuery] = useState("");
+
+  // Early Alarm & Healthy Habit Tracker state
+  const [alarmTime, setAlarmTime] = useState("06:00");
+  const [alarmEnabled, setAlarmEnabled] = useState(true);
+  const [habits, setHabits] = useState<Array<{ id: string; label: string; done: boolean }>>([
+    { id: "water", label: "Morning Water", done: true },
+    { id: "walk", label: "30m Walk / Yoga", done: false },
+    { id: "meds", label: "On-Time Meds", done: false },
+    { id: "sleep", label: "7h+ Sleep", done: false },
+  ]);
 
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
 
@@ -713,7 +729,132 @@ export function PatientWorkspaceEnhanced({
         )}
       </div>
 
-      {/* 4. MedGemma Health Search & Local Health Radar */}
+      {/* 4. Emergency & Medical Search Engine (Google-backed) */}
+      <div className="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+            <Hospital className="w-4 h-4 text-rose-600" /> Emergency &amp; Medical Finder
+          </h3>
+          <a
+            href="tel:108"
+            className="inline-flex items-center gap-1 text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200 px-2 py-0.5 rounded-full hover:bg-rose-100"
+          >
+            <PhoneCall className="w-2.5 h-2.5" /> Call 108
+          </a>
+        </div>
+
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!locatorQuery.trim()) return;
+            const q = encodeURIComponent(`${locatorQuery.trim()} near ${pinCode || "India"}`);
+            window.open(`https://www.google.com/maps/search/${q}`, "_blank", "noopener,noreferrer");
+          }}
+          className="flex gap-2"
+        >
+          <div className="relative flex-1">
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5" />
+            <input
+              value={locatorQuery}
+              onChange={(e) => setLocatorQuery(e.target.value)}
+              placeholder="Search hospital, ambulance, blood bank..."
+              className="w-full rounded-xl border border-slate-200 pl-8 pr-3 py-2 text-xs"
+            />
+          </div>
+          <button
+            type="submit"
+            className="px-3.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold"
+          >
+            Find
+          </button>
+        </form>
+
+        <div className="flex flex-wrap gap-1.5">
+          {[
+            { label: "Hospitals", q: "hospital" },
+            { label: "Ambulance", q: "ambulance service" },
+            { label: "Blood Banks", q: "blood bank" },
+            { label: "24x7 Pharmacy", q: "24 hour pharmacy" },
+            { label: "Lab / Diagnostics", q: "diagnostic lab" },
+          ].map((chip) => (
+            <a
+              key={chip.label}
+              href={`https://www.google.com/maps/search/${encodeURIComponent(
+                `${chip.q} near ${pinCode || "India"}`
+              )}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-100 hover:bg-slate-200 text-[10px] font-semibold text-slate-700"
+            >
+              {chip.label === "Ambulance" && <Ambulance className="w-2.5 h-2.5 text-rose-600" />}
+              {chip.label}
+            </a>
+          ))}
+        </div>
+      </div>
+
+      {/* 5. Early Wake-Up Alarm & Healthy Habit Tracker */}
+      <div className="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+            <AlarmClock className="w-4 h-4 text-[#F97316]" /> Early Alarm &amp; Habit Tracker
+          </h3>
+          <div className="flex items-center gap-2">
+            <input
+              type="time"
+              value={alarmTime}
+              onChange={(e) => setAlarmTime(e.target.value)}
+              className="rounded-lg border border-slate-200 px-2 py-0.5 text-[11px] font-mono text-slate-800"
+            />
+            <input
+              type="checkbox"
+              checked={alarmEnabled}
+              onChange={(e) => setAlarmEnabled(e.target.checked)}
+              aria-label="Enable early wake-up alarm"
+              className="h-4 w-4 accent-[#F97316]"
+            />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2">
+          {habits.map((h) => (
+            <button
+              key={h.id}
+              type="button"
+              onClick={() =>
+                setHabits((prev) =>
+                  prev.map((item) => (item.id === h.id ? { ...item, done: !item.done } : item))
+                )
+              }
+              className={`rounded-xl px-2.5 py-2 text-left text-[11px] font-semibold border flex items-center justify-between transition ${
+                h.done
+                  ? "bg-emerald-50 border-emerald-200 text-emerald-800"
+                  : "bg-slate-50 border-slate-200 text-slate-600"
+              }`}
+            >
+              <span className="inline-flex items-center gap-1.5 truncate">
+                {h.id === "water" && <Droplets className="w-3 h-3 text-[#087fb9] shrink-0" />}
+                {h.label}
+              </span>
+              <span
+                className={`w-4 h-4 rounded-full flex items-center justify-center shrink-0 ${
+                  h.done ? "bg-emerald-600 text-white" : "border border-slate-300"
+                }`}
+              >
+                {h.done && <Check className="w-2.5 h-2.5" />}
+              </span>
+            </button>
+          ))}
+        </div>
+        <div className="text-[10px] text-slate-500 flex items-center justify-between">
+          <span>
+            {habits.filter((h) => h.done).length}/{habits.length} daily habits completed
+          </span>
+          <span>{alarmEnabled ? `Wake-up set for ${alarmTime}` : "Alarm paused"}</span>
+        </div>
+      </div>
+
+      {/* 6. MedGemma Health Search & Local Health Radar */}
       <div className="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-3">
         <div className="flex items-center justify-between">
           <h3 className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
