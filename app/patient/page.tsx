@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { PatientPortal } from "./patient-portal";
 
 export const metadata: Metadata = {
-  title: "Secure patient portal",
+  title: "Synthycon Care Pass",
+  manifest: "/patient-manifest.webmanifest",
   robots: { index: false, follow: false },
   referrer: "no-referrer",
 };
