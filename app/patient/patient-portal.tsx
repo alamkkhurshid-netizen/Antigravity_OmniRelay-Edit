@@ -160,11 +160,19 @@ function dateKey(value: Date) {
   return `${get("year")}-${get("month")}-${get("day")}`;
 }
 
-export function PatientPortal({ token, initialDemo = false }: { token: string; initialDemo?: boolean }) {
+export function PatientPortal({
+  token,
+  initialDemo = false,
+  allowDemo = false,
+}: {
+  token: string;
+  initialDemo?: boolean;
+  allowDemo?: boolean;
+}) {
   const [data, setData] = useState<Portal | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(true);
-  const [isDemo, setIsDemo] = useState(initialDemo);
+  const [isDemo, setIsDemo] = useState(allowDemo && initialDemo);
   const [portfolioOpen, setPortfolioOpen] = useState(false);
   const [avatarUrl, setAvatarUrl] = useState<string>("");
 
@@ -296,7 +304,10 @@ export function PatientPortal({ token, initialDemo = false }: { token: string; i
 
   // 1. Initial Load & Session Fetch
   const load = useCallback(async () => {
-    if (isDemo || (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("demo") === "1")) {
+    if (
+      allowDemo &&
+      (isDemo || (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("demo") === "1"))
+    ) {
       activateDemoPortal();
       return;
     }
@@ -756,19 +767,21 @@ export function PatientPortal({ token, initialDemo = false }: { token: string; i
               <div className="size-12 rounded-full bg-rose-100 text-rose-600 grid place-items-center mx-auto text-xl">
                 🔒
               </div>
-              <h2 className="text-sm font-bold text-slate-800">Open with your secure link</h2>
+              <h2 className="text-sm font-bold text-slate-800">Exclusive Care Pass</h2>
               <p className="text-xs text-slate-500">{error}</p>
               <p className="text-[11px] text-slate-400">
-                Patients receive this one-click link on WhatsApp right after booking. Want to
-                preview the Care Pass interface now?
+                This Care Pass is private and non-shareable. Please open it using the personal link
+                sent to you by your clinic on WhatsApp.
               </p>
-              <button
-                type="button"
-                onClick={activateDemoPortal}
-                className="w-full h-10 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition"
-              >
-                Preview Interactive Care Pass Demo
-              </button>
+              {allowDemo && (
+                <button
+                  type="button"
+                  onClick={activateDemoPortal}
+                  className="w-full h-10 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition"
+                >
+                  Preview Interactive Care Pass Demo
+                </button>
+              )}
             </div>
           </div>
         ) : data && (

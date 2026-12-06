@@ -13,5 +13,6 @@ export default async function PatientPage({
   searchParams: Promise<{ token?: string; demo?: string }>;
 }) {
   const { token = "", demo = "" } = await searchParams;
-  return <PatientPortal token={token} initialDemo={demo === "1"} />;
+  const allowDemoPreview = process.env.VERCEL_ENV !== "production";
+  return <PatientPortal token={token} initialDemo={allowDemoPreview && demo === "1"} allowDemo={allowDemoPreview} />;
 }

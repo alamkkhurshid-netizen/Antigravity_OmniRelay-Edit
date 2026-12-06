@@ -22,6 +22,7 @@ import {
   Hospital,
   Loader2,
   MapPin,
+  MessageCircle,
   PhoneCall,
   Pill,
   Plus,
@@ -65,13 +66,17 @@ type CrossClinicAppt = {
   organization_id: string;
   clinic_name: string;
   clinic_slug: string;
+  clinic_phone?: string;
   resource_id?: string | null;
   location_id?: string | null;
   service_id?: string | null;
   doctor_name?: string;
+  department?: string;
+  fee_inr?: number | null;
   starts_at: string;
   status: string;
   notes?: string | null;
+  is_manual?: boolean;
 };
 
 type ClinicResource = {
@@ -79,6 +84,8 @@ type ClinicResource = {
   organization_id?: string;
   title: string;
   resource_type: string;
+  category?: string;
+  is_highlighted?: boolean;
   description: string;
   file_url?: string | null;
   external_link?: string | null;
@@ -234,6 +241,19 @@ export function PatientWorkspaceEnhanced({
   const [rescheduleSlots, setRescheduleSlots] = useState<Array<{ starts_at: string; label: string }>>([]);
   const [selectedNewSlot, setSelectedNewSlot] = useState("");
   const [apptActionBusy, setApptActionBusy] = useState(false);
+
+  // Manual / Local Appointment Feeding state
+  const [showManualForm, setShowManualForm] = useState(false);
+  const [manualClinic, setManualClinic] = useState("");
+  const [manualDoctor, setManualDoctor] = useState("");
+  const [manualDept, setManualDept] = useState("");
+  const [manualDateTime, setManualDateTime] = useState(() => new Date().toISOString().slice(0, 16));
+  const [manualFee, setManualFee] = useState("");
+  const [manualNotes, setManualNotes] = useState("");
+
+  // Broadcast Pop-Up Notification state
+  const [popupBroadcast, setPopupBroadcast] = useState<ClinicResource | null>(null);
+  const [dismissedBroadcastIds, setDismissedBroadcastIds] = useState<string[]>([]);
   const [habits, setHabits] = useState<Array<{ id: string; label: string; done: boolean }>>([
     { id: "water", label: "Morning Water", done: true },
     { id: "walk", label: "30m Walk / Yoga", done: false },
@@ -273,6 +293,7 @@ export function PatientWorkspaceEnhanced({
           organization_id: "org-saltlake",
           clinic_name: "Synthycon Care Clinic · Salt Lake",
           clinic_slug: clinicSlug || "demo-clinic",
+          clinic_phone: "+918031008500",
           doctor_name: "Dr. Ishita Sen",
           starts_at: new Date(Date.now() + 24 * 3600 * 1000).toISOString(),
           status: "confirmed",
@@ -282,6 +303,7 @@ export function PatientWorkspaceEnhanced({
           organization_id: "org-parkstreet",
           clinic_name: "City Heart & Chest Clinic · Park Street",
           clinic_slug: clinicSlug || "demo-clinic",
+          clinic_phone: "+918031008500",
           doctor_name: "Dr. R. Mehta",
           starts_at: new Date(Date.now() - 7 * 24 * 3600 * 1000).toISOString(),
           status: "completed",
@@ -294,11 +316,22 @@ export function PatientWorkspaceEnhanced({
           organization_id: "org-saltlake",
           title: "Winter AQI & Respiratory Care Camp (12 Dec)",
           resource_type: "broadcast",
-          description: "Free spirometry screening for registered patients at Salt Lake.",
-          external_link: "/clinics",
+          category: "camp",
+          is_highlighted: true,
+          description: "Free spirometry screening & special winter wellness package for registered patients.",
+          external_link: "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
         },
         {
           id: "res-2",
+          organization_id: "org-saltlake",
+          title: "Clinic Health Tips on Instagram",
+          resource_type: "broadcast",
+          category: "social",
+          description: "3 morning breathing exercises for winter smog protection.",
+          external_link: "https://www.instagram.com/",
+        },
+        {
+          id: "res-3",
           organization_id: "org-saltlake",
           title: "Fasting Blood Sugar Prep Guide (PDF)",
           resource_type: "prep_guide",
@@ -306,12 +339,14 @@ export function PatientWorkspaceEnhanced({
           file_url: "/clinics",
         },
         {
-          id: "res-3",
+          id: "res-4",
           organization_id: "org-parkstreet",
           title: "Cardiac Lipid & ECG Checkup Camp (Park Street)",
           resource_type: "broadcast",
+          category: "camp",
+          is_highlighted: true,
           description: "Exclusive 20% privilege checkup at City Heart & Chest Clinic.",
-          external_link: "/clinics",
+          external_link: "https://www.facebook.com/",
         },
       ]);
       setLocalAqi({ us_aqi: 94, pm2_5: 32, label: "Moderate", city: "Kolkata · 700001" });
@@ -760,6 +795,83 @@ export function PatientWorkspaceEnhanced({
     setApptActionBusy(false);
   }
 
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(window.localStorage.getItem("synthycon_dismissed_broadcasts") || "[]");
+      if (Array.isArray(saved)) setDismissedBroadcastIds(saved);
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  useEffect(() => {
+    const candidate = resources.find(
+      (r) =>
+        (!activeOrgId || !r.organization_id || r.organization_id === activeOrgId) &&
+        (r.is_highlighted || r.category === "camp" || r.category === "package" || r.category === "new_doctor") &&
+        !dismissedBroadcastIds.includes(r.id)
+    );
+    setPopupBroadcast(candidate ?? null);
+  }, [resources, activeOrgId, dismissedBroadcastIds]);
+
+  function dismissBroadcastPopup(id: string) {
+    const next = Array.from(new Set([...dismissedBroadcastIds, id]));
+    setDismissedBroadcastIds(next);
+    setPopupBroadcast(null);
+    try {
+      window.localStorage.setItem("synthycon_dismissed_broadcasts", JSON.stringify(next));
+    } catch {
+      // ignore
+    }
+  }
+
+  async function handleAddManualAppointment(e: React.FormEvent) {
+    e.preventDefault();
+    if (!manualClinic.trim() || !manualDoctor.trim() || !manualDateTime) return;
+    if (demoMode) {
+      const newLocal: CrossClinicAppt = {
+        id: `manual-${Date.now()}`,
+        organization_id: "manual",
+        clinic_name: manualClinic.trim(),
+        clinic_slug: "",
+        doctor_name: manualDoctor.trim(),
+        department: manualDept.trim(),
+        fee_inr: manualFee ? Number(manualFee) : null,
+        starts_at: new Date(manualDateTime).toISOString(),
+        status: "local",
+        notes: manualNotes.trim(),
+        is_manual: true,
+      };
+      setCrossAppts((prev) => [newLocal, ...prev]);
+      setManualClinic("");
+      setManualDoctor("");
+      setManualDept("");
+      setManualFee("");
+      setManualNotes("");
+      setShowManualForm(false);
+      return;
+    }
+    const { ok, data } = await postAction({
+      action: "add_manual_appointment",
+      clinic_name: manualClinic.trim(),
+      doctor_name: manualDoctor.trim(),
+      department: manualDept.trim(),
+      starts_at: manualDateTime,
+      fee_inr: manualFee ? Number(manualFee) : null,
+      notes: manualNotes.trim(),
+      family_member_id: activeMemberId === "self" ? null : activeMemberId,
+    });
+    if (ok && data.appointment) {
+      setCrossAppts((prev) => [data.appointment, ...prev]);
+      setManualClinic("");
+      setManualDoctor("");
+      setManualDept("");
+      setManualFee("");
+      setManualNotes("");
+      setShowManualForm(false);
+    }
+  }
+
   async function handleSaveConsent(next: ConsentState) {
     setConsent(next);
     await postAction({ action: "save_consent", ...next });
@@ -943,15 +1055,119 @@ export function PatientWorkspaceEnhanced({
           <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
             Synthycon Care Pass · Swipe Bookings
           </h3>
-          {clinicSlug && (
-            <Link
-              href={`/book/${clinicSlug}`}
-              className="text-[11px] font-bold text-[#087fb9] hover:underline"
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setShowManualForm((v) => !v)}
+              className="text-[11px] font-bold text-[#F97316] hover:underline"
             >
-              + Book New
-            </Link>
-          )}
+              + Add Local Visit
+            </button>
+            {clinicSlug && (
+              <Link
+                href={`/book/${clinicSlug}`}
+                className="text-[11px] font-bold text-[#087fb9] hover:underline"
+              >
+                + Book New
+              </Link>
+            )}
+          </div>
         </div>
+
+        {/* Manual / Local Appointment Entry Form */}
+        {showManualForm && (
+          <form
+            onSubmit={handleAddManualAppointment}
+            className="mb-3 rounded-2xl bg-white border border-[#F97316]/40 p-3.5 shadow-sm space-y-2"
+          >
+            <div className="text-xs font-bold text-[#071426]">Add Local / Offline Appointment</div>
+            <div className="grid grid-cols-2 gap-2">
+              <input
+                value={manualClinic}
+                onChange={(e) => setManualClinic(e.target.value)}
+                placeholder="Clinic / Hospital Name *"
+                required
+                className="col-span-2 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs"
+              />
+              <input
+                value={manualDoctor}
+                onChange={(e) => setManualDoctor(e.target.value)}
+                placeholder="Doctor Name *"
+                required
+                className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs"
+              />
+              <input
+                value={manualDept}
+                onChange={(e) => setManualDept(e.target.value)}
+                placeholder="Department"
+                className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs"
+              />
+              <input
+                type="datetime-local"
+                value={manualDateTime}
+                onChange={(e) => setManualDateTime(e.target.value)}
+                required
+                className="rounded-lg border border-slate-200 px-2 py-1.5 text-[11px]"
+              />
+              <input
+                type="number"
+                value={manualFee}
+                onChange={(e) => setManualFee(e.target.value)}
+                placeholder="Fee (₹)"
+                className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs"
+              />
+              <input
+                value={manualNotes}
+                onChange={(e) => setManualNotes(e.target.value)}
+                placeholder="Notes (optional)"
+                className="col-span-2 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs"
+              />
+            </div>
+            <div className="flex gap-2">
+              <button
+                type="submit"
+                className="px-3 py-1.5 rounded-lg bg-[#F97316] text-white text-xs font-bold"
+              >
+                Save Local Visit
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowManualForm(false)}
+                className="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-600"
+              >
+                Cancel
+              </button>
+            </div>
+          </form>
+        )}
+
+        {/* Active Clinic Quick Booking Bar (Call + WhatsApp) */}
+        {(() => {
+          const activeAppt = crossAppts.find((a) => a.organization_id === activeOrgId) ?? crossAppts[0];
+          const clinicPhone = (activeAppt?.clinic_phone || "+918031008500").replace(/[^\d+]/g, "");
+          const waDigits = clinicPhone.replace(/\D/g, "");
+          const clinicLabel = activeAppt?.clinic_name || "Clinic";
+          return (
+            <div className="mb-2.5 grid grid-cols-2 gap-2">
+              <a
+                href={`tel:${clinicPhone}`}
+                className="inline-flex items-center justify-center gap-1.5 h-9 rounded-xl bg-[#071426] text-white text-[11px] font-bold shadow-sm hover:bg-[#0B2A4A]"
+              >
+                <PhoneCall className="w-3.5 h-3.5 text-[#18bfc5]" /> Call to Book
+              </a>
+              <a
+                href={`https://wa.me/${waDigits}?text=${encodeURIComponent(
+                  `Hi ${clinicLabel}, I would like to book an appointment.`
+                )}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center justify-center gap-1.5 h-9 rounded-xl bg-[#16A34A] text-white text-[11px] font-bold shadow-sm hover:bg-[#15803D]"
+              >
+                <MessageCircle className="w-3.5 h-3.5" /> WhatsApp Booking
+              </a>
+            </div>
+          );
+        })()}
 
         <div className="flex gap-3 overflow-x-auto snap-x snap-mandatory pb-2">
           {crossAppts.length === 0 ? (
@@ -1754,7 +1970,40 @@ export function PatientWorkspaceEnhanced({
         )}
       </div>
 
-      {/* 8. Clinic Broadcasts & Downloads (Strictly Scoped to Active Clinic Card) */}
+      {/* Pop-Up Alert for Highlighted Clinic Camp / Package / New Doctor Broadcast */}
+      {popupBroadcast && (
+        <div className="rounded-2xl border-2 border-[#F97316] bg-gradient-to-r from-orange-50 via-white to-amber-50 p-3.5 shadow-md space-y-2">
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <span className="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase tracking-wider text-[#EA580C]">
+                <Bell className="w-3 h-3" /> Clinic Announcement
+              </span>
+              <h4 className="text-xs font-bold text-[#071426] mt-0.5">{popupBroadcast.title}</h4>
+              <p className="text-[11px] text-slate-600 mt-0.5">{popupBroadcast.description}</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => dismissBroadcastPopup(popupBroadcast.id)}
+              className="px-2 py-0.5 rounded-md border border-slate-200 bg-white text-[11px] font-bold text-slate-500 hover:text-slate-900 shrink-0"
+              aria-label="Quick close announcement"
+            >
+              ✕
+            </button>
+          </div>
+          {(popupBroadcast.external_link || popupBroadcast.file_url) && (
+            <a
+              href={popupBroadcast.external_link || popupBroadcast.file_url || "#"}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 text-[11px] font-bold text-[#F97316] hover:underline"
+            >
+              View Details <ExternalLink className="w-3 h-3" />
+            </a>
+          )}
+        </div>
+      )}
+
+      {/* 8. Clinic Broadcasts, Social Posts & Downloads (Strictly Scoped to Active Clinic Card) */}
       {(() => {
         const activeClinicName =
           crossAppts.find((a) => a.organization_id === activeOrgId)?.clinic_name || "Active Clinic";
@@ -1762,37 +2011,67 @@ export function PatientWorkspaceEnhanced({
           (res) => !activeOrgId || !res.organization_id || res.organization_id === activeOrgId
         );
         if (scopedResources.length === 0) return null;
+
+        function detectSocial(url?: string | null) {
+          const u = (url || "").toLowerCase();
+          if (u.includes("youtube.com") || u.includes("youtu.be")) {
+            return { label: "YouTube", badge: "bg-rose-600 text-white" };
+          }
+          if (u.includes("instagram.com")) {
+            return { label: "Instagram", badge: "bg-gradient-to-r from-pink-500 to-amber-500 text-white" };
+          }
+          if (u.includes("facebook.com") || u.includes("fb.watch")) {
+            return { label: "Facebook", badge: "bg-blue-600 text-white" };
+          }
+          return null;
+        }
+
         return (
           <div className="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-2.5">
             <div className="flex items-center justify-between gap-2">
               <h3 className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
                 <BookOpen className="w-4 h-4 text-[#F97316]" /> Broadcasts &amp; Downloads
+                <span className="px-1.5 py-0.5 rounded-full bg-orange-100 text-[#EA580C] text-[10px] font-extrabold">
+                  {scopedResources.length}
+                </span>
               </h3>
               <span className="text-[10px] font-semibold text-[#087fb9] truncate max-w-[140px]">
                 {activeClinicName}
               </span>
             </div>
-            {scopedResources.map((res) => (
-              <div
-                key={res.id}
-                className="rounded-xl bg-slate-50 border border-slate-100 p-2.5 flex items-center justify-between gap-2"
-              >
-                <div>
-                  <div className="text-xs font-bold text-slate-900">{res.title}</div>
-                  <div className="text-[10px] text-slate-500">{res.description}</div>
-                </div>
-                {(res.file_url || res.external_link) && (
-                  <a
-                    href={res.file_url || res.external_link || "#"}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="p-1.5 rounded-lg bg-white border border-slate-200 text-[#087fb9]"
-                  >
-                    {res.file_url ? <Download className="w-3.5 h-3.5" /> : <ExternalLink className="w-3.5 h-3.5" />}
-                  </a>
-                )}
-              </div>
-            ))}
+            {scopedResources.map((res) => {
+              const targetUrl = res.external_link || res.file_url || "#";
+              const social = detectSocial(res.external_link);
+              return (
+                <a
+                  key={res.id}
+                  href={targetUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="rounded-xl bg-slate-50 hover:bg-slate-100/80 border border-slate-100 p-2.5 flex items-center justify-between gap-2 transition"
+                >
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      {social && (
+                        <span className={`px-1.5 py-0.5 rounded text-[9px] font-extrabold ${social.badge}`}>
+                          {social.label}
+                        </span>
+                      )}
+                      {res.category && res.category !== "general" && res.category !== "social" && (
+                        <span className="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[9px] font-extrabold uppercase">
+                          {res.category.replace("_", " ")}
+                        </span>
+                      )}
+                      <span className="text-xs font-bold text-slate-900 truncate">{res.title}</span>
+                    </div>
+                    <div className="text-[10px] text-slate-500 mt-0.5">{res.description}</div>
+                  </div>
+                  <span className="p-1.5 rounded-lg bg-white border border-slate-200 text-[#087fb9] shrink-0">
+                    {res.file_url && !social ? <Download className="w-3.5 h-3.5" /> : <ExternalLink className="w-3.5 h-3.5" />}
+                  </span>
+                </a>
+              );
+            })}
           </div>
         );
       })()}

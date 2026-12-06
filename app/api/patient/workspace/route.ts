@@ -134,7 +134,7 @@ export async function GET(request: Request) {
 
   const todayDate = new Date().toISOString().slice(0, 10);
 
-  const [familyRes, remRes, consentRes, habitRes, apptsRes, storeRes, vitalsRes, localAqi] = await Promise.all([
+  const [familyRes, remRes, consentRes, habitRes, apptsRes, storeRes, vitalsRes, manualApptsRes, localAqi] = await Promise.all([
     admin.from("patient_family_members").select("*").eq("account_id", account.id).order("created_at", { ascending: true }),
     admin.from("medicine_reminders").select("*").eq("account_id", account.id).order("created_at", { ascending: false }),
     admin.from("patient_consents").select("*").eq("account_id", account.id).maybeSingle(),
@@ -164,6 +164,12 @@ export async function GET(request: Request) {
       .eq("account_id", account.id)
       .order("recorded_at", { ascending: false })
       .limit(10),
+    admin
+      .from("patient_manual_appointments")
+      .select("*")
+      .eq("account_id", account.id)
+      .order("starts_at", { ascending: false })
+      .limit(20),
     fetchLiveAqi(String(account.pin_code ?? "")),
   ]);
 
@@ -172,12 +178,12 @@ export async function GET(request: Request) {
   const currentOrgId = String((portalData.organization as Record<string, unknown> | undefined)?.id ?? "");
   if (currentOrgId && !orgIds.includes(currentOrgId)) orgIds.push(currentOrgId);
 
-  let orgMap: Record<string, { name: string; slug: string }> = {};
+  let orgMap: Record<string, { name: string; slug: string; phone: string }> = {};
   let resources: Record<string, unknown>[] = [];
 
   if (orgIds.length > 0) {
     const [orgsRes, resList] = await Promise.all([
-      admin.from("organizations").select("id, name, slug").in("id", orgIds),
+      admin.from("organizations").select("id, name, slug, extra").in("id", orgIds),
       admin
         .from("clinic_patient_resources")
         .select("*")
@@ -186,7 +192,9 @@ export async function GET(request: Request) {
         .limit(20),
     ]);
     for (const o of orgsRes.data ?? []) {
-      orgMap[String(o.id)] = { name: String(o.name ?? "Clinic"), slug: String(o.slug ?? "") };
+      const extra = (o.extra as Record<string, unknown> | null) ?? {};
+      const phone = String(extra.phone || extra.clinic_phone || extra.whatsapp_phone || "+918031008500");
+      orgMap[String(o.id)] = { name: String(o.name ?? "Clinic"), slug: String(o.slug ?? ""), phone };
     }
     resources = resList.data ?? [];
   }
@@ -201,12 +209,13 @@ export async function GET(request: Request) {
   }
 
   const crossClinicAppointments = appts.map((a) => {
-    const org = orgMap[String(a.organization_id)] ?? { name: "Synthycon Clinic", slug: "" };
+    const org = orgMap[String(a.organization_id)] ?? { name: "Synthycon Clinic", slug: "", phone: "+918031008500" };
     return {
       id: a.id,
       organization_id: a.organization_id,
       clinic_name: org.name,
       clinic_slug: org.slug,
+      clinic_phone: org.phone,
       resource_id: a.resource_id,
       location_id: a.location_id,
       service_id: a.service_id,
@@ -215,8 +224,24 @@ export async function GET(request: Request) {
       ends_at: a.ends_at,
       status: a.status,
       notes: a.notes,
+      is_manual: false,
     };
   });
+
+  const manualAppointments = (manualApptsRes.data ?? []).map((m) => ({
+    id: m.id,
+    organization_id: "manual",
+    clinic_name: m.clinic_name,
+    clinic_slug: "",
+    clinic_phone: "",
+    doctor_name: m.doctor_name,
+    department: m.department,
+    fee_inr: m.fee_inr,
+    starts_at: m.starts_at,
+    status: "local",
+    notes: m.notes,
+    is_manual: true,
+  }));
 
   const habitRows = habitRes.data ?? [];
   const todayHabit = habitRows.find((h) => String(h.log_date) === todayDate) ?? null;
@@ -227,7 +252,9 @@ export async function GET(request: Request) {
       account,
       family_members: familyRes.data ?? [],
       medicine_reminders: remRes.data ?? [],
-      cross_clinic_appointments: crossClinicAppointments,
+      cross_clinic_appointments: [...crossClinicAppointments, ...manualAppointments].sort(
+        (a, b) => new Date(String(b.starts_at)).getTime() - new Date(String(a.starts_at)).getTime()
+      ),
       clinic_resources: resources,
       local_aqi: localAqi,
       store_products: (storeRes.data ?? []).map((p) => ({
@@ -580,6 +607,59 @@ export async function POST(request: Request) {
       { ok: true, status: "confirmed", starts_at: parsedStart.toISOString(), organization_id: targetAppt.organization_id },
       { headers: HEADERS }
     );
+  }
+
+  if (action === "add_manual_appointment") {
+    const clinicName = String(body.clinic_name ?? "").trim();
+    const doctorName = String(body.doctor_name ?? "").trim();
+    const startsAt = String(body.starts_at ?? "").trim();
+    if (!clinicName || !doctorName || !startsAt) {
+      return NextResponse.json(
+        { error: "Clinic name, Doctor name, and Date/Time are required." },
+        { status: 400, headers: HEADERS }
+      );
+    }
+    const { data, error } = await admin
+      .from("patient_manual_appointments")
+      .insert({
+        account_id: account.id,
+        family_member_id: body.family_member_id ? String(body.family_member_id) : null,
+        clinic_name: clinicName,
+        doctor_name: doctorName,
+        department: String(body.department ?? "").trim(),
+        starts_at: new Date(startsAt).toISOString(),
+        fee_inr: body.fee_inr ? Number(body.fee_inr) : null,
+        notes: String(body.notes ?? "").trim(),
+      })
+      .select("*")
+      .single();
+    if (error) return NextResponse.json({ error: error.message }, { status: 409, headers: HEADERS });
+    return NextResponse.json(
+      {
+        ok: true,
+        appointment: {
+          id: data.id,
+          organization_id: "manual",
+          clinic_name: data.clinic_name,
+          clinic_slug: "",
+          clinic_phone: "",
+          doctor_name: data.doctor_name,
+          department: data.department,
+          fee_inr: data.fee_inr,
+          starts_at: data.starts_at,
+          status: "local",
+          notes: data.notes,
+          is_manual: true,
+        },
+      },
+      { headers: HEADERS }
+    );
+  }
+
+  if (action === "delete_manual_appointment") {
+    const id = String(body.appointment_id ?? "");
+    await admin.from("patient_manual_appointments").delete().eq("id", id).eq("account_id", account.id);
+    return NextResponse.json({ ok: true }, { headers: HEADERS });
   }
 
   if (action === "add_vitals_log") {
