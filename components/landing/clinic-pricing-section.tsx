@@ -84,7 +84,9 @@ export function ClinicPricingSection() {
             Simple Monthly Plans Built for Indian Clinics &amp; Hospitals
           </h2>
           <p className="mt-3 text-base text-slate-600">
-            No per-doctor fee multipliers. Pay via Cashfree (UPI, Cards, NetBanking). All prices exclusive of 18% GST.
+            No per-doctor fee multipliers. Selected plans include the{" "}
+            <strong className="text-slate-900">₹2,988/yr Synthycon Care Pass (Free for 12 Months)</strong>{" "}
+            for your patients. Pay via Cashfree (UPI, Cards, NetBanking). All prices exclusive of 18% GST.
           </p>
         </div>
 

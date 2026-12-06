@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import { Navigation, FooterSection, SecuritySection } from "@/components/landing";
 import { ClinicPricingSection } from "@/components/landing/clinic-pricing-section";
+import { CarePassShowcaseSection } from "@/components/landing/care-pass-showcase";
 import { PillarExplorer } from "@/components/clinics/pillar-explorer";
 import {
   CLINIC_COMPARISON_ROWS,
@@ -163,6 +164,9 @@ export default function ClinicsPage() {
           </div>
         </div>
       </section>
+
+      {/* Complimentary ₹2,988/Yr Care Pass Showcase */}
+      <CarePassShowcaseSection />
 
       {/* High-to-Low Anchored Pricing */}
       <ClinicPricingSection />

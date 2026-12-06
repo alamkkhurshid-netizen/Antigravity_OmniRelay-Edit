@@ -11,6 +11,7 @@ import {
   CtaSection,
   FooterSection,
 } from "@/components/landing";
+import { CarePassShowcaseSection } from "@/components/landing/care-pass-showcase";
 
 const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://synthycon.com").replace(/\/$/, "");
 
@@ -79,6 +80,7 @@ export default function Home() {
       <Navigation />
       <HeroSection />
       <VerticalsSection />
+      <CarePassShowcaseSection />
       <PlatformPillarsSection />
       <DeliverablesSection />
       <AgenticWorkflowSection />
