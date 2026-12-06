@@ -8,6 +8,8 @@ import {
   Bell,
   BookOpen,
   Calendar,
+  CalendarPlus,
+  Camera,
   Check,
   ChevronRight,
   Cookie,
@@ -101,6 +103,17 @@ type StoreProduct = {
   clinic_slug: string;
 };
 
+type ScannedRxItem = {
+  medicine_name: string;
+  dosage: string;
+  frequency: string;
+  meal_timing: "before_meal" | "after_meal" | "any";
+  schedule_times: string[];
+  confidence: number;
+  needs_verification: boolean;
+  catalog_match?: string | null;
+};
+
 export function PatientWorkspaceEnhanced({
   defaultName,
   defaultPhone,
@@ -152,6 +165,11 @@ export function PatientWorkspaceEnhanced({
   const [showMedForm, setShowMedForm] = useState(false);
   const [medName, setMedName] = useState("");
   const [medDosage, setMedDosage] = useState("1 tab · Morning & Night");
+
+  // Handwritten Rx Scanner state
+  const [scanningRx, setScanningRx] = useState(false);
+  const [scannedRxItems, setScannedRxItems] = useState<ScannedRxItem[]>([]);
+  const [rxScanError, setRxScanError] = useState("");
 
   // MedGemma search state
   const [medQuery, setMedQuery] = useState("");
@@ -425,18 +443,59 @@ export function PatientWorkspaceEnhanced({
     }
   }
 
-  async function handleAddReminder(name: string, dosage: string) {
+  async function handleAddReminder(
+    name: string,
+    dosage: string,
+    scheduleTimes: string[] = ["08:00", "20:00"]
+  ) {
     const { ok, data } = await postAction({
       action: "add_medicine_reminder",
       medicine_name: name,
       dosage,
       family_member_id: activeMemberId === "self" ? null : activeMemberId,
-      schedule_times: ["08:00", "20:00"],
+      schedule_times: scheduleTimes,
     });
     if (ok && data.reminder) {
       setReminders((prev) => [data.reminder, ...prev]);
       setMedName("");
       setShowMedForm(false);
+    }
+  }
+
+  async function handleRxFileSelected(file?: File | null) {
+    setScanningRx(true);
+    setRxScanError("");
+    try {
+      let payload: Record<string, unknown> = { demo: demoMode };
+      if (file && !demoMode) {
+        const base64 = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result || ""));
+          reader.onerror = () => reject(new Error("Read failed"));
+          reader.readAsDataURL(file);
+        });
+        payload = { image_base64: base64, mime_type: file.type || "image/jpeg" };
+      } else if (!file && !demoMode) {
+        setScanningRx(false);
+        return;
+      }
+
+      const res = await fetch("/api/patient/scan-prescription", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify(payload),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || json.error) {
+        setRxScanError(json.error || "Unable to read prescription.");
+      } else {
+        setScannedRxItems(Array.isArray(json.items) ? json.items : []);
+      }
+    } catch {
+      setRxScanError("Failed to scan prescription image.");
+    } finally {
+      setScanningRx(false);
     }
   }
 
@@ -778,20 +837,111 @@ export function PatientWorkspaceEnhanced({
         </div>
       </div>
 
-      {/* 3. Medicine Reminders */}
+      {/* 3. Medicine Reminders + Offline .ics Alarm + Handwritten Rx Scanner */}
       <div className="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-3">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
             <Pill className="w-4 h-4 text-emerald-600" /> Medicine Reminders
           </h3>
-          <button
-            type="button"
-            onClick={() => setShowMedForm((v) => !v)}
-            className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-lg"
-          >
-            <Plus className="w-3 h-3" /> Add Pill
-          </button>
+          <div className="flex items-center gap-1.5">
+            <a
+              href={`/api/patient/alarm-ics${demoMode ? "?demo=1" : ""}`}
+              download="synthycon-care-alarms.ics"
+              className="inline-flex items-center gap-1 text-[10px] font-bold text-[#087fb9] bg-[#087fb9]/10 px-2 py-1 rounded-lg hover:bg-[#087fb9]/20"
+            >
+              <CalendarPlus className="w-3 h-3" /> Offline Alarms (.ics)
+            </a>
+            <label className="cursor-pointer inline-flex items-center gap-1 text-[10px] font-bold text-[#F97316] bg-orange-50 px-2 py-1 rounded-lg hover:bg-orange-100">
+              <Camera className="w-3 h-3" /> Scan Rx
+              <input
+                type="file"
+                accept="image/*"
+                capture="environment"
+                className="hidden"
+                onChange={(e) => void handleRxFileSelected(e.target.files?.[0])}
+              />
+            </label>
+            {demoMode && (
+              <button
+                type="button"
+                onClick={() => void handleRxFileSelected(null)}
+                className="text-[10px] font-bold text-slate-700 bg-slate-100 px-2 py-1 rounded-lg"
+              >
+                Demo Scan
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setShowMedForm((v) => !v)}
+              className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-1 rounded-lg"
+            >
+              <Plus className="w-3 h-3" /> Add
+            </button>
+          </div>
         </div>
+
+        {scanningRx && (
+          <div className="text-[11px] text-slate-600 flex items-center gap-1.5">
+            <Loader2 className="w-3.5 h-3.5 animate-spin text-[#F97316]" /> Reading prescription &amp; checking meal timing...
+          </div>
+        )}
+        {rxScanError && <p className="text-[11px] text-rose-600 font-semibold">{rxScanError}</p>}
+
+        {scannedRxItems.length > 0 && (
+          <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-2">
+            <div className="text-[11px] font-bold text-slate-800">Extracted from Prescription</div>
+            {scannedRxItems.map((item, idx) => (
+              <div
+                key={`${item.medicine_name}-${idx}`}
+                className={`rounded-lg p-2 border text-[11px] flex items-center justify-between gap-2 ${
+                  item.needs_verification
+                    ? "bg-amber-50 border-amber-300 text-amber-900"
+                    : "bg-white border-emerald-200 text-slate-800"
+                }`}
+              >
+                <div className="min-w-0">
+                  <div className="font-bold truncate">
+                    {item.catalog_match || item.medicine_name} · {item.dosage}
+                  </div>
+                  <div className="text-[10px] opacity-80">
+                    {item.frequency} ·{" "}
+                    {item.meal_timing === "before_meal"
+                      ? "Before Meal"
+                      : item.meal_timing === "after_meal"
+                        ? "After Meal"
+                        : "Any Time"}{" "}
+                    ({item.schedule_times.join(", ")})
+                  </div>
+                </div>
+                {item.needs_verification ? (
+                  <span className="px-2 py-0.5 rounded bg-amber-200 text-amber-900 text-[9px] font-extrabold shrink-0">
+                    Unclear · Verify with Clinic
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const mealLabel =
+                        item.meal_timing === "before_meal"
+                          ? "Before Meal"
+                          : item.meal_timing === "after_meal"
+                            ? "After Meal"
+                            : "";
+                      void handleAddReminder(
+                        item.catalog_match || item.medicine_name,
+                        `${item.dosage}${mealLabel ? ` · ${mealLabel}` : ""}`,
+                        item.schedule_times
+                      );
+                    }}
+                    className="px-2 py-1 rounded bg-emerald-600 text-white text-[10px] font-bold shrink-0"
+                  >
+                    + Activate
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
 
         {latestPrescriptionMedicines.length > 0 && reminders.length === 0 && (
           <button
