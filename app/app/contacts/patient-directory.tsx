@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   MedicineLookup,
   type MedicineCatalogueSelection,
@@ -42,6 +42,17 @@ import {
 } from "./patient-types";
 
 const activeStatuses=["pending","payment_pending","confirmed","rescheduling_required"];
+type VoiceFollowUp = {
+  id: string;
+  followup_type: string;
+  doctor_name?: string | null;
+  vaccine_name?: string | null;
+  dose_number?: string | null;
+  reason?: string | null;
+  due_at: string;
+  priority: string;
+  status: string;
+};
 
 export function PatientDirectory({patients,appointments,encounters,prescriptions,documents,consentEvents,tasks,carePlans,carePlanReminders,staff,guardianLinks,canManageFamily,nowIso}:{patients:Patient[];appointments:PatientAppointment[];encounters:PatientEncounter[];prescriptions:Prescription[];documents:PatientDocument[];consentEvents:PatientConsentEvent[];tasks:PatientCareTask[];carePlans:PatientCarePlan[];carePlanReminders:CarePlanReminder[];staff:ClinicStaff[];guardianLinks:PatientGuardianLink[];canManageFamily:boolean;nowIso:string}) {
   const [patientRows,setPatientRows]=useState(patients);
@@ -64,6 +75,10 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
   const [creatingCarePlan,setCreatingCarePlan]=useState(false);
   const [carePlanTemplate,setCarePlanTemplate]=useState<keyof typeof carePlanTemplates>("custom");
   const [managingFamily,setManagingFamily]=useState(false);
+  const [schedulingVoiceFollowup,setSchedulingVoiceFollowup]=useState(false);
+  const [voiceFollowups,setVoiceFollowups]=useState<VoiceFollowUp[]>([]);
+  const [voiceFollowupType,setVoiceFollowupType]=useState("routine_followup");
+  const [voiceFollowupDueAt,setVoiceFollowupDueAt]=useState("");
   const [saving,setSaving]=useState(false);
   const [error,setError]=useState("");
   const [notice,setNotice]=useState("");
@@ -356,8 +371,65 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
     setSaving(false);
   }
 
-  function openMode(mode:"record"|"edit"|"prescribe"|"upload"|"task"|"care_plan"|"family"|"none") {
-    setRecording(mode==="record");setEditing(mode==="edit");setPrescribing(mode==="prescribe");setUploading(mode==="upload");setCreatingTask(mode==="task");setCreatingCarePlan(mode==="care_plan");if(mode==="care_plan")setCarePlanTemplate("custom");setManagingFamily(mode==="family");setError("");setNotice("");setIssuedPrescriptionId(null);
+  function openMode(mode:"record"|"edit"|"prescribe"|"upload"|"task"|"care_plan"|"family"|"voice_followup"|"none") {
+    setRecording(mode==="record");setEditing(mode==="edit");setPrescribing(mode==="prescribe");setUploading(mode==="upload");setCreatingTask(mode==="task");setCreatingCarePlan(mode==="care_plan");if(mode==="care_plan")setCarePlanTemplate("custom");setManagingFamily(mode==="family");setSchedulingVoiceFollowup(mode==="voice_followup");setError("");setNotice("");setIssuedPrescriptionId(null);
+  }
+
+  useEffect(()=>{
+    if(!activeId){setVoiceFollowups([]);return;}
+    let cancelled=false;
+    fetch(`/api/followups?patientId=${encodeURIComponent(activeId)}`).then(r=>r.json()).then(d=>{
+      if(!cancelled&&Array.isArray(d.followups))setVoiceFollowups(d.followups);
+    }).catch(()=>{});
+    return ()=>{cancelled=true;};
+  },[activeId]);
+
+  function chooseVoiceFollowupDays(days:number){
+    const d=new Date();
+    d.setDate(d.getDate()+days);
+    d.setHours(10,30,0,0);
+    setVoiceFollowupDueAt(new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16));
+  }
+
+  async function saveVoiceFollowup(event:React.FormEvent<HTMLFormElement>){
+    event.preventDefault();
+    if(!active||saving)return;
+    if(!active.phone){setError("Patient mobile number is required for outbound voice follow-up calls.");return;}
+    setSaving(true);setError("");setNotice("");
+    const data=new FormData(event.currentTarget);
+    const response=await fetch("/api/followups",{
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({
+        patientId:active.id,
+        patientName:active.full_name,
+        patientPhone:active.phone,
+        followupType:data.get("followupType"),
+        doctorName:data.get("doctorName"),
+        vaccineName:data.get("vaccineName"),
+        doseNumber:data.get("doseNumber"),
+        reason:data.get("reason"),
+        dueAt:data.get("dueAt"),
+        priority:data.get("priority"),
+      }),
+    });
+    const result=await response.json().catch(()=>({})) as {followup?:VoiceFollowUp;error?:string};
+    if(!response.ok||!result.followup)setError(result.error??"Could not schedule voice follow-up.");
+    else{
+      setVoiceFollowups((cur)=>[result.followup!,...cur]);
+      setSchedulingVoiceFollowup(false);
+      setVoiceFollowupDueAt("");
+      setNotice("Outbound voice follow-up scheduled. Maya will call automatically when due.");
+    }
+    setSaving(false);
+  }
+
+  async function updateVoiceFollowupStatus(id:string,status:string){
+    setSaving(true);
+    const r=await fetch("/api/followups",{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({id,status})});
+    const d=await r.json().catch(()=>({})) as {followup?:VoiceFollowUp};
+    if(r.ok&&d.followup)setVoiceFollowups((cur)=>cur.map((x)=>x.id===id?d.followup!:x));
+    setSaving(false);
   }
 
   return <main className="mx-auto grid max-w-[1400px] gap-5 pb-16 pt-5">
@@ -546,7 +618,7 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
         <label className="patient-check wide"><input name="marketingConsent" type="checkbox" defaultChecked={active.marketing_consent}/><span><b>Marketing consent</b><small>Health education and promotional broadcasts</small></span></label>
         {error&&<p className="patient-form-error wide">{error}</p>}
         <button className="patient-save wide" disabled={saving}>{saving?"Saving…":"Save patient profile"}</button>
-      </form>:!recording&&!prescribing&&!uploading&&!creatingTask&&!creatingCarePlan&&!managingFamily&&<>
+      </form>:!recording&&!prescribing&&!uploading&&!creatingTask&&!creatingCarePlan&&!managingFamily&&!schedulingVoiceFollowup&&<>
       <section className="patient-profile-grid">
         <div><span>Mobile</span><b>{active.phone||"Not supplied"}</b></div><div><span>Email</span><b>{active.email||"Not supplied"}</b></div>
         <div><span>Age</span><b>{active.age!=null?`${active.age} years`:"Not supplied"}</b></div><div><span>Location</span><b>{[active.locality,active.pincode].filter(Boolean).join(" · ")||"Not supplied"}</b></div>
@@ -560,7 +632,8 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
       <section className="patient-follow-up-board"><header><div><span className="app-eyebrow">CARE PLAN</span><h4>Active follow-ups</h4></div><strong>{activeFollowUps.length}</strong></header>{activeFollowUps.length===0?<p>No active follow-up is pending.</p>:activeFollowUps.map((item)=>{const overdue=new Date(item.follow_up_at!).getTime()<now;return <article key={item.id} className={overdue?"overdue":""}><div><span>{overdue?"OVERDUE":"PLANNED REVISIT"}</span><b>{dateLabel(item.follow_up_at!)}</b><small>{item.diagnosis||item.clinical_note}</small></div><div><button disabled={saving} onClick={()=>updateFollowUp(item.id,"completed")}>✓ Complete</button><button disabled={saving} onClick={()=>updateFollowUp(item.id,"cancelled")}>Cancel</button></div></article>})}</section>
       <section className="patient-care-plan-board"><header><div><span className="app-eyebrow">STRUCTURED CARE PLANS</span><h4>Goals, ownership and review dates</h4></div><div><strong>{activeCarePlans.length}</strong>{canManageFamily&&<button onClick={()=>openMode("care_plan")}>＋ New plan</button>}</div></header>{activeCarePlans.length===0?<p>No active structured care plan. Create one to coordinate continued care.</p>:activeCarePlans.map((item)=>{const assignee=staff.find((member)=>member.user_id===item.assigned_to);const reviewOverdue=Boolean(item.next_review_at&&new Date(item.next_review_at).getTime()<now);const reviewTask=taskRows.find((task)=>task.care_plan_id===item.id);const patientReminder=carePlanReminderRows.find((reminder)=>reminder.care_plan_id===item.id);return <article key={item.id} className={`${item.status} ${reviewOverdue?"overdue":""}`}><div><span>{item.plan_type.replaceAll("_"," ")} · {item.status}</span><b>{item.title}</b>{item.goal&&<small><strong>Goal:</strong> {item.goal}</small>}{item.instructions&&<small>{item.instructions}</small>}<time>{item.next_review_at?`${reviewOverdue?"Review overdue · ":"Next review · "}${dateLabel(item.next_review_at)}`:"No review date"}{assignee?` · ${assignee.name}`:" · Clinic queue"}</time>{item.next_review_at&&<small><strong>Clinic queue:</strong> {reviewTask?reviewTask.status.replaceAll("_"," "):"syncing review task"}</small>}{patientReminder&&<small className="care-plan-reminder-status"><strong>Patient WhatsApp:</strong> {patientReminder.status==="active"?`scheduled ${dateLabel(patientReminder.next_run_at)}`:patientReminder.status.replaceAll("_"," ")}</small>}</div>{canManageFamily&&<aside>{item.status==="paused"?<button disabled={saving} onClick={()=>updateCarePlan(item.id,"active")}>Resume</button>:<button disabled={saving} onClick={()=>updateCarePlan(item.id,"paused")}>Pause</button>}<button disabled={saving} onClick={()=>updateCarePlan(item.id,"completed")}>✓ Complete</button><button disabled={saving} onClick={()=>updateCarePlan(item.id,"cancelled")}>Cancel</button></aside>}</article>})}</section>
       <section className="patient-task-board"><header><div><span className="app-eyebrow">STAFF ACTION QUEUE</span><h4>Open care tasks</h4></div><strong>{activeTasks.length}</strong></header>{activeTasks.length===0?<p>No staff action is pending for this patient.</p>:activeTasks.map((item)=>{const overdue=Boolean(item.due_at&&new Date(item.due_at).getTime()<now);return <article key={item.id} className={`${overdue?"overdue ":""}priority-${item.priority}`}><div><span>{item.task_type.replaceAll("_"," ")} · {item.priority}</span><b>{item.title}</b>{item.details&&<small>{item.details}</small>}<time>{item.due_at?`${overdue?"Overdue · ":"Due · "}${dateLabel(item.due_at)}`:"No due date"}</time></div><aside>{item.status==="open"&&<button disabled={saving} onClick={()=>updateTask(item.id,"in_progress")}>Start</button>}<button disabled={saving} onClick={()=>updateTask(item.id,"completed")}>✓ Complete</button><button disabled={saving} onClick={()=>updateTask(item.id,"cancelled")}>Cancel</button></aside></article>})}</section>
-      <section className="patient-care-actions">{canManageFamily&&<button onClick={()=>openMode("care_plan")}><span>◎</span><b>Create care plan</b><small>Set goal, owner and next review</small></button>}<button onClick={()=>openMode("task")}><span>✓</span><b>Add care task</b><small>Calls, tests, documents or staff actions</small></button><button onClick={()=>openMode("prescribe")}><span>＋</span><b>Issue prescription</b><small>Create structured medicines and advice</small></button><button onClick={()=>openMode("upload")}><span>⇧</span><b>Upload clinical file</b><small>Private reports, scans or prescriptions</small></button></section>
+      <section className="patient-care-actions">{canManageFamily&&<button onClick={()=>openMode("care_plan")}><span>◎</span><b>Create care plan</b><small>Set goal, owner and next review</small></button>}<button onClick={()=>openMode("voice_followup")}><span>📞</span><b>Schedule Voice Follow-Up</b><small>1-month revisit, vaccination, lab review</small></button><button onClick={()=>openMode("task")}><span>✓</span><b>Add care task</b><small>Calls, tests, documents or staff actions</small></button><button onClick={()=>openMode("prescribe")}><span>＋</span><b>Issue prescription</b><small>Create structured medicines and advice</small></button><button onClick={()=>openMode("upload")}><span>⇧</span><b>Upload clinical file</b><small>Private reports, scans or prescriptions</small></button></section>
+      <section className="patient-follow-up-board"><header><div><span className="app-eyebrow">VOICE AI FOLLOW-UPS &amp; VACCINATIONS</span><h4>Automated outbound reminders</h4></div><strong>{voiceFollowups.length}</strong></header>{voiceFollowups.length===0?<p>No outbound voice follow-up or vaccination scheduled yet.</p>:voiceFollowups.map((item)=><article key={item.id}><div><span>{item.followup_type.replaceAll("_"," ")} · {item.priority} · {item.status}</span><b>{dateLabel(item.due_at)}{item.vaccine_name?` · ${item.vaccine_name}${item.dose_number?` (${item.dose_number})`:""}`:""}</b><small>{[item.doctor_name,item.reason].filter(Boolean).join(" · ")||"Automated reminder call"}</small></div><div>{item.status==="pending"&&<button disabled={saving} onClick={()=>updateVoiceFollowupStatus(item.id,"completed")}>✓ Done</button>}{item.status!=="cancelled"&&<button disabled={saving} onClick={()=>updateVoiceFollowupStatus(item.id,"cancelled")}>Cancel</button>}</div></article>)}</section>
       <section className="patient-timeline prescription-list"><header><div><span className="app-eyebrow">PRESCRIPTIONS</span><h4>{activePrescriptions.length} issued</h4></div></header>
         {activePrescriptions.length===0?<p>No digital prescription issued yet.</p>:activePrescriptions.map((item)=><article key={item.id}><time>{dateLabel(item.issued_at)}</time><div><b>{item.prescription_number}</b><span>{item.items.length} medicine{item.items.length===1?"":"s"}{item.diagnosis?` · ${item.diagnosis}`:""}</span></div><a className="patient-status" href={`/app/prescriptions/${item.id}`} target="_blank" rel="noreferrer">View / PDF</a></article>)}
       </section>
@@ -623,6 +696,17 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
         <label className="wide">Due date and time<input name="dueAt" type="datetime-local"/></label>
         {error&&<p className="patient-form-error wide">{error}</p>}
         <button className="patient-save wide" disabled={saving}>{saving?"Adding…":"Add to clinic queue"}</button>
+      </form>}
+      {schedulingVoiceFollowup&&<form className="patient-edit-form" onSubmit={saveVoiceFollowup}>
+        <header className="wide"><div><span className="app-eyebrow">VOICE AI REMINDER</span><h4>Schedule follow-up or vaccination call</h4></div><button type="button" onClick={()=>setSchedulingVoiceFollowup(false)}>×</button></header>
+        <label>Case type<select name="followupType" value={voiceFollowupType} onChange={(e)=>setVoiceFollowupType(e.target.value)}><option value="routine_followup">Routine Follow-Up (e.g. 1 month)</option><option value="critical_followup">Critical Clinical Follow-Up</option><option value="vaccination">Vaccination / Immunization Dose</option><option value="lab_review">Lab / Diagnostic Report Review</option><option value="chronic_care">Chronic Care Check-In</option><option value="post_procedure">Post-Procedure Recovery Check</option></select></label>
+        <label>Priority<select name="priority" defaultValue="high"><option value="normal">Normal</option><option value="high">High</option><option value="critical">Critical</option></select></label>
+        <label>Doctor<input name="doctorName" placeholder="e.g. Dr Suman Chatterjee"/></label>
+        <label className="wide follow-up-picker">Due date &amp; time<input name="dueAt" type="datetime-local" value={voiceFollowupDueAt} onChange={(e)=>setVoiceFollowupDueAt(e.target.value)} required/><span><button type="button" onClick={()=>chooseVoiceFollowupDays(7)}>1 Week</button><button type="button" onClick={()=>chooseVoiceFollowupDays(14)}>2 Weeks</button><button type="button" onClick={()=>chooseVoiceFollowupDays(30)}>1 Month</button><button type="button" onClick={()=>chooseVoiceFollowupDays(90)}>3 Months</button></span></label>
+        {voiceFollowupType==="vaccination"&&<><label>Vaccine name<input name="vaccineName" placeholder="e.g. DTP Booster / Flu Shot" required/></label><label>Dose number<input name="doseNumber" placeholder="e.g. 2nd dose"/></label></>}
+        <label className="wide">Clinical reason / notes<textarea name="reason" rows={2} placeholder="e.g. 1-month post-op review or blood report check"/></label>
+        {error&&<p className="patient-form-error wide">{error}</p>}
+        <button className="patient-save wide" disabled={saving}>{saving?"Scheduling…":"Schedule Voice AI Call"}</button>
       </form>}
       {uploading&&<form className="patient-edit-form document-upload-form" onSubmit={uploadDocument}>
         <header className="wide"><div><span className="app-eyebrow">PRIVATE DOCUMENT</span><h4>Upload a clinical file</h4></div><button type="button" onClick={()=>setUploading(false)}>×</button></header>

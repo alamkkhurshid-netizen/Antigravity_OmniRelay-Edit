@@ -106,6 +106,15 @@ export function CampaignWorkspace({
   const router = useRouter();
   const searchParams = useSearchParams();
   const [open, setOpen] = useState(false);
+  const [voiceOpen, setVoiceOpen] = useState(false);
+  const [voiceCampaignType, setVoiceCampaignType] = useState("care_recall");
+  const [voiceOfferName, setVoiceOfferName] = useState("");
+  const [voiceAudienceMode, setVoiceAudienceMode] = useState<"patients" | "csv">("patients");
+  const [voiceSegment, setVoiceSegment] = useState("all");
+  const [voiceKeyword, setVoiceKeyword] = useState("");
+  const [voiceCsvContacts, setVoiceCsvContacts] = useState<ParsedContact[]>([]);
+  const [voiceCsvName, setVoiceCsvName] = useState("");
+  const [voiceResult, setVoiceResult] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -385,6 +394,50 @@ export function CampaignWorkspace({
     setBusy(false);
   }
 
+  function handleVoiceCsvUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setVoiceCsvName(file.name);
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const parsed = parseCampaignCsv(String(ev.target?.result ?? ""));
+      setVoiceCsvContacts(parsed.validContacts);
+    };
+    reader.readAsText(file);
+  }
+
+  async function submitVoiceCampaign(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError("");
+    setVoiceResult(null);
+    if (voiceAudienceMode === "csv" && voiceCsvContacts.length === 0) {
+      setError("Please upload a valid CSV file with at least one contact.");
+      setBusy(false);
+      return;
+    }
+    const res = await fetch("/api/campaigns/voice", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        offerName: voiceOfferName,
+        campaignType: voiceCampaignType,
+        audienceMode: voiceAudienceMode,
+        segment: voiceSegment,
+        keyword: voiceKeyword,
+        csvContacts: voiceAudienceMode === "csv" ? voiceCsvContacts : undefined,
+      }),
+    });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      setError(d.error ?? "Voice campaign launch failed.");
+    } else {
+      setVoiceResult(`Voice AI campaign started: ${d.dispatched ?? 0} calls queued, ${d.skipped_dnd ?? 0} DND-skipped.`);
+      setVoiceOpen(false);
+    }
+    setBusy(false);
+  }
+
   return (
     <div className="mx-auto grid max-w-7xl gap-5 pb-12">
       <section className="relative flex flex-col gap-6 overflow-hidden rounded-2xl bg-slate-950 px-6 py-8 text-white shadow-xl sm:flex-row sm:items-center sm:justify-between sm:px-8 isolate mb-6">
@@ -417,6 +470,17 @@ export function CampaignWorkspace({
             📥 Download Sample CSV
           </button>
           <button
+            type="button"
+            className="inline-flex min-h-10 items-center justify-center rounded-xl border border-teal-400/40 bg-teal-500/15 px-4 text-[13px] font-bold text-teal-200 transition-all hover:bg-teal-500/25"
+            onClick={() => {
+              setError("");
+              setVoiceResult(null);
+              setVoiceOpen(true);
+            }}
+          >
+            📞 Launch Voice AI Campaign
+          </button>
+          <button
             className="inline-flex min-h-10 items-center justify-center rounded-xl bg-gradient-to-r from-teal-400 to-blue-500 px-5 text-[13px] font-bold text-slate-950 shadow-[0_0_20px_rgba(45,212,191,0.25)] transition-all hover:from-teal-300 hover:to-blue-400 hover:scale-[1.02]"
             onClick={() => {
               setError("");
@@ -427,6 +491,11 @@ export function CampaignWorkspace({
           </button>
         </div>
       </section>
+      {voiceResult && (
+        <div className="rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm font-medium text-teal-900">
+          {voiceResult}
+        </div>
+      )}
 
       <section className="campaign-metrics">
         <article>
@@ -971,6 +1040,99 @@ export function CampaignWorkspace({
               disabled={busy || !approved.length || eligibleCount === 0}
             >
               {busy ? "Scheduling Campaign…" : `Schedule Campaign (${eligibleCount} Patients)`}
+            </button>
+          </form>
+        </div>
+      )}
+
+      {voiceOpen && (
+        <div className="care-modal" onClick={() => setVoiceOpen(false)}>
+          <form className="care-form" onClick={(e) => e.stopPropagation()} onSubmit={submitVoiceCampaign}>
+            <header>
+              <div>
+                <span className="app-eyebrow">OUTBOUND VOICE AI</span>
+                <h3>Launch Voice AI Campaign</h3>
+              </div>
+              <button type="button" onClick={() => setVoiceOpen(false)}>×</button>
+            </header>
+
+            <label className="wide">
+              Campaign / Offer Title
+              <input
+                required
+                value={voiceOfferName}
+                onChange={(e) => setVoiceOfferName(e.target.value)}
+                placeholder="e.g. Seasonal Flu Vaccination Drive or Annual Health Checkup"
+              />
+            </label>
+
+            <label className="wide">
+              Voice Campaign Type
+              <select value={voiceCampaignType} onChange={(e) => setVoiceCampaignType(e.target.value)}>
+                <option value="care_recall">Care Recall / Periodic Checkup</option>
+                <option value="sales_package">Health Package / Preventive Screening</option>
+                <option value="report_ready">Lab / Diagnostic Report Ready</option>
+                <option value="promotional">Vaccination Drive / Clinic Camp (09:00–21:00 IST)</option>
+              </select>
+            </label>
+
+            <div className="wide flex gap-3">
+              <button
+                type="button"
+                onClick={() => setVoiceAudienceMode("patients")}
+                className={`flex-1 rounded-lg border px-3 py-2 text-xs font-semibold ${
+                  voiceAudienceMode === "patients" ? "border-teal-600 bg-teal-50 text-teal-900" : "border-slate-200"
+                }`}
+              >
+                All Listed Patients ({patients.filter((p) => p.phone).length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setVoiceAudienceMode("csv")}
+                className={`flex-1 rounded-lg border px-3 py-2 text-xs font-semibold ${
+                  voiceAudienceMode === "csv" ? "border-teal-600 bg-teal-50 text-teal-900" : "border-slate-200"
+                }`}
+              >
+                Upload CSV File ({voiceCsvContacts.length})
+              </button>
+            </div>
+
+            {voiceAudienceMode === "patients" ? (
+              <>
+                <label>
+                  Patient Filter
+                  <select value={voiceSegment} onChange={(e) => setVoiceSegment(e.target.value)}>
+                    <option value="all">All consented patients</option>
+                    <option value="health">Filter by health concern</option>
+                  </select>
+                </label>
+                {voiceSegment === "health" && (
+                  <label>
+                    Health Concern Keyword
+                    <input
+                      value={voiceKeyword}
+                      onChange={(e) => setVoiceKeyword(e.target.value)}
+                      placeholder="e.g. diabetes, cardiac"
+                    />
+                  </label>
+                )}
+              </>
+            ) : (
+              <label className="wide">
+                Upload CSV (name, phone, notes)
+                <input type="file" accept=".csv,text/csv" onChange={handleVoiceCsvUpload} />
+                {voiceCsvName && (
+                  <small className="text-teal-700">
+                    Loaded {voiceCsvContacts.length} valid contacts from {voiceCsvName}
+                  </small>
+                )}
+              </label>
+            )}
+
+            {error && <p className="care-error wide">{error}</p>}
+
+            <button type="submit" className="care-submit wide" disabled={busy}>
+              {busy ? "Launching Voice Calls…" : "Start Outbound Voice Campaign"}
             </button>
           </form>
         </div>
