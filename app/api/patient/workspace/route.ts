@@ -89,10 +89,18 @@ export async function GET(request: Request) {
 
   const last10 = phoneE164.replace(/\D/g, "").slice(-10);
 
-  const [familyRes, remRes, consentRes, apptsRes] = await Promise.all([
+  const todayDate = new Date().toISOString().slice(0, 10);
+
+  const [familyRes, remRes, consentRes, habitRes, apptsRes] = await Promise.all([
     admin.from("patient_family_members").select("*").eq("account_id", account.id).order("created_at", { ascending: true }),
     admin.from("medicine_reminders").select("*").eq("account_id", account.id).order("created_at", { ascending: false }),
     admin.from("patient_consents").select("*").eq("account_id", account.id).maybeSingle(),
+    admin
+      .from("patient_habit_logs")
+      .select("*")
+      .eq("account_id", account.id)
+      .order("log_date", { ascending: false })
+      .limit(2),
     last10
       ? admin
           .from("appointments")
@@ -141,6 +149,10 @@ export async function GET(request: Request) {
     };
   });
 
+  const habitRows = habitRes.data ?? [];
+  const todayHabit = habitRows.find((h) => String(h.log_date) === todayDate) ?? null;
+  const latestHabit = todayHabit ?? habitRows[0] ?? null;
+
   return NextResponse.json(
     {
       account,
@@ -148,6 +160,16 @@ export async function GET(request: Request) {
       medicine_reminders: remRes.data ?? [],
       cross_clinic_appointments: crossClinicAppointments,
       clinic_resources: resources,
+      habit_state: latestHabit
+        ? {
+            alarm_time: latestHabit.alarm_time,
+            alarm_enabled: latestHabit.alarm_enabled,
+            mission_type: latestHabit.mission_type,
+            completed_habits: todayHabit ? latestHabit.completed_habits : [],
+            mission_completed: todayHabit ? latestHabit.mission_completed : false,
+            streak_count: latestHabit.streak_count ?? 0,
+          }
+        : null,
       consent: consentRes.data ?? {
         analytics_cookies: false,
         personalized_wellness_offers: false,
@@ -326,6 +348,43 @@ export async function POST(request: Request) {
       .eq("account_id", account.id);
     if (error) return NextResponse.json({ error: error.message }, { status: 409, headers: HEADERS });
     return NextResponse.json({ ok: true }, { headers: HEADERS });
+  }
+
+  if (action === "save_habit_and_alarm") {
+    const todayDate = new Date().toISOString().slice(0, 10);
+    const { data: existingToday } = await admin
+      .from("patient_habit_logs")
+      .select("streak_count, mission_completed")
+      .eq("account_id", account.id)
+      .eq("log_date", todayDate)
+      .maybeSingle();
+
+    const missionCompleted = Boolean(body.mission_completed);
+    let streak = Number(body.streak_count ?? existingToday?.streak_count ?? 0);
+    if (missionCompleted && !existingToday?.mission_completed) {
+      streak = streak + 1;
+    }
+
+    const { data, error } = await admin
+      .from("patient_habit_logs")
+      .upsert(
+        {
+          account_id: account.id,
+          log_date: todayDate,
+          alarm_time: String(body.alarm_time ?? "06:00"),
+          alarm_enabled: Boolean(body.alarm_enabled ?? true),
+          mission_type: String(body.mission_type ?? "math"),
+          completed_habits: Array.isArray(body.completed_habits) ? body.completed_habits : [],
+          mission_completed: missionCompleted,
+          streak_count: streak,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: "account_id,log_date" }
+      )
+      .select("*")
+      .single();
+    if (error) return NextResponse.json({ error: error.message }, { status: 409, headers: HEADERS });
+    return NextResponse.json({ ok: true, habit_state: data }, { headers: HEADERS });
   }
 
   if (action === "save_consent") {

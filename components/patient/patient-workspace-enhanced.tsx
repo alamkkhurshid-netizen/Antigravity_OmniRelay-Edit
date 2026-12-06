@@ -14,6 +14,7 @@ import {
   Download,
   Droplets,
   ExternalLink,
+  Flame,
   Hospital,
   Loader2,
   MapPin,
@@ -142,6 +143,13 @@ export function PatientWorkspaceEnhanced({
   // Early Alarm & Healthy Habit Tracker state
   const [alarmTime, setAlarmTime] = useState("06:00");
   const [alarmEnabled, setAlarmEnabled] = useState(true);
+  const [missionType, setMissionType] = useState<"math" | "water" | "medicine">("math");
+  const [streakCount, setStreakCount] = useState(5);
+  const [missionCompletedToday, setMissionCompletedToday] = useState(false);
+  const [missionOpen, setMissionOpen] = useState(false);
+  const [mathNums, setMathNums] = useState<[number, number]>([14, 9]);
+  const [mathInput, setMathInput] = useState("");
+  const [missionError, setMissionError] = useState("");
   const [habits, setHabits] = useState<Array<{ id: string; label: string; done: boolean }>>([
     { id: "water", label: "Morning Water", done: true },
     { id: "walk", label: "30m Walk / Yoga", done: false },
@@ -227,6 +235,15 @@ export function PatientWorkspaceEnhanced({
       setReminders(json.medicine_reminders ?? []);
       setCrossAppts(json.cross_clinic_appointments ?? []);
       setResources(json.clinic_resources ?? []);
+      if (json.habit_state) {
+        setAlarmTime(json.habit_state.alarm_time || "06:00");
+        setAlarmEnabled(Boolean(json.habit_state.alarm_enabled));
+        setMissionType((json.habit_state.mission_type as "math" | "water" | "medicine") || "math");
+        setStreakCount(Number(json.habit_state.streak_count ?? 0));
+        setMissionCompletedToday(Boolean(json.habit_state.mission_completed));
+        const doneIds = new Set<string>(json.habit_state.completed_habits ?? []);
+        setHabits((prev) => prev.map((h) => ({ ...h, done: doneIds.has(h.id) })));
+      }
       if (json.consent) setConsent(json.consent);
     } finally {
       setLoading(false);
@@ -374,6 +391,50 @@ export function PatientWorkspaceEnhanced({
     });
     setSearchingMed(false);
     if (ok) setMedAnswer(data);
+  }
+
+  async function syncHabitState(next: {
+    alarm_time?: string;
+    alarm_enabled?: boolean;
+    mission_type?: "math" | "water" | "medicine";
+    completed_habits?: string[];
+    mission_completed?: boolean;
+  }) {
+    const payload = {
+      action: "save_habit_and_alarm",
+      alarm_time: next.alarm_time ?? alarmTime,
+      alarm_enabled: next.alarm_enabled ?? alarmEnabled,
+      mission_type: next.mission_type ?? missionType,
+      completed_habits: next.completed_habits ?? habits.filter((h) => h.done).map((h) => h.id),
+      mission_completed: next.mission_completed ?? missionCompletedToday,
+      streak_count: streakCount,
+    };
+    const { ok, data } = await postAction(payload);
+    if (ok && data.habit_state) {
+      setStreakCount(Number(data.habit_state.streak_count ?? streakCount));
+      setMissionCompletedToday(Boolean(data.habit_state.mission_completed));
+    }
+  }
+
+  function openWakeUpMission() {
+    const a = 11 + Math.floor(Math.random() * 15);
+    const b = 6 + Math.floor(Math.random() * 14);
+    setMathNums([a, b]);
+    setMathInput("");
+    setMissionError("");
+    setMissionOpen(true);
+  }
+
+  async function completeWakeUpMission() {
+    if (missionType === "math" && Number(mathInput) !== mathNums[0] + mathNums[1]) {
+      setMissionError("Incorrect answer — solve to stop the alarm!");
+      return;
+    }
+    const nextStreak = missionCompletedToday ? streakCount : streakCount + 1;
+    setStreakCount(nextStreak);
+    setMissionCompletedToday(true);
+    setMissionOpen(false);
+    await syncHabitState({ mission_completed: true });
   }
 
   async function handleSaveConsent(next: ConsentState) {
@@ -793,27 +854,66 @@ export function PatientWorkspaceEnhanced({
         </div>
       </div>
 
-      {/* 5. Early Wake-Up Alarm & Healthy Habit Tracker */}
+      {/* 5. Early Wake-Up Alarm & Erly-Style Habit Tracker */}
       <div className="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-3">
         <div className="flex items-center justify-between gap-2">
-          <h3 className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
-            <AlarmClock className="w-4 h-4 text-[#F97316]" /> Early Alarm &amp; Habit Tracker
-          </h3>
+          <div className="flex items-center gap-2">
+            <h3 className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+              <AlarmClock className="w-4 h-4 text-[#F97316]" /> Early Alarm &amp; Habits
+            </h3>
+            <span className="inline-flex items-center gap-1 text-[10px] font-bold bg-orange-50 text-[#EA580C] border border-orange-200 px-2 py-0.5 rounded-full">
+              <Flame className="w-2.5 h-2.5" /> {streakCount}d Streak
+            </span>
+          </div>
           <div className="flex items-center gap-2">
             <input
               type="time"
               value={alarmTime}
-              onChange={(e) => setAlarmTime(e.target.value)}
+              onChange={(e) => {
+                const val = e.target.value;
+                setAlarmTime(val);
+                void syncHabitState({ alarm_time: val });
+              }}
               className="rounded-lg border border-slate-200 px-2 py-0.5 text-[11px] font-mono text-slate-800"
             />
             <input
               type="checkbox"
               checked={alarmEnabled}
-              onChange={(e) => setAlarmEnabled(e.target.checked)}
+              onChange={(e) => {
+                const checked = e.target.checked;
+                setAlarmEnabled(checked);
+                void syncHabitState({ alarm_enabled: checked });
+              }}
               aria-label="Enable early wake-up alarm"
               className="h-4 w-4 accent-[#F97316]"
             />
           </div>
+        </div>
+
+        <div className="flex items-center justify-between gap-2 rounded-xl bg-slate-50 border border-slate-100 px-2.5 py-2">
+          <div className="flex items-center gap-1.5 text-[11px]">
+            <span className="font-semibold text-slate-600">Mission:</span>
+            <select
+              value={missionType}
+              onChange={(e) => {
+                const val = e.target.value as "math" | "water" | "medicine";
+                setMissionType(val);
+                void syncHabitState({ mission_type: val });
+              }}
+              className="rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-800"
+            >
+              <option value="math">Math Puzzle</option>
+              <option value="water">Drink Water</option>
+              <option value="medicine">Morning Meds</option>
+            </select>
+          </div>
+          <button
+            type="button"
+            onClick={openWakeUpMission}
+            className="px-2.5 py-1 rounded-lg bg-[#F97316] hover:bg-[#EA580C] text-white text-[10px] font-bold"
+          >
+            {missionCompletedToday ? "Mission Done ✓" : "Start Mission"}
+          </button>
         </div>
 
         <div className="grid grid-cols-2 gap-2">
@@ -821,11 +921,15 @@ export function PatientWorkspaceEnhanced({
             <button
               key={h.id}
               type="button"
-              onClick={() =>
-                setHabits((prev) =>
-                  prev.map((item) => (item.id === h.id ? { ...item, done: !item.done } : item))
-                )
-              }
+              onClick={() => {
+                const updated = habits.map((item) =>
+                  item.id === h.id ? { ...item, done: !item.done } : item
+                );
+                setHabits(updated);
+                void syncHabitState({
+                  completed_habits: updated.filter((item) => item.done).map((item) => item.id),
+                });
+              }}
               className={`rounded-xl px-2.5 py-2 text-left text-[11px] font-semibold border flex items-center justify-between transition ${
                 h.done
                   ? "bg-emerald-50 border-emerald-200 text-emerald-800"
@@ -852,6 +956,51 @@ export function PatientWorkspaceEnhanced({
           </span>
           <span>{alarmEnabled ? `Wake-up set for ${alarmTime}` : "Alarm paused"}</span>
         </div>
+
+        {missionOpen && (
+          <div className="rounded-xl border-2 border-[#F97316] bg-orange-50/70 p-3 space-y-2">
+            <div className="text-xs font-bold text-[#071426]">
+              Wake-Up Mission ({missionType === "math" ? "Solve to Stop Alarm" : "Confirm Habit"})
+            </div>
+            {missionType === "math" ? (
+              <div className="flex items-center gap-2">
+                <span className="text-sm font-extrabold text-[#071426] font-mono">
+                  {mathNums[0]} + {mathNums[1]} =
+                </span>
+                <input
+                  type="number"
+                  value={mathInput}
+                  onChange={(e) => setMathInput(e.target.value)}
+                  placeholder="?"
+                  className="w-20 rounded-lg border border-orange-300 bg-white px-2.5 py-1 text-xs font-bold"
+                />
+              </div>
+            ) : (
+              <p className="text-[11px] text-slate-700">
+                {missionType === "water"
+                  ? "Have you drunk 1 glass of morning water?"
+                  : "Have you taken your scheduled morning medicine?"}
+              </p>
+            )}
+            {missionError && <p className="text-[11px] font-semibold text-rose-600">{missionError}</p>}
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => void completeWakeUpMission()}
+                className="px-3 py-1.5 rounded-lg bg-[#071426] text-white text-xs font-bold"
+              >
+                Complete &amp; Log Streak
+              </button>
+              <button
+                type="button"
+                onClick={() => setMissionOpen(false)}
+                className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-600"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* 6. MedGemma Health Search & Local Health Radar */}
