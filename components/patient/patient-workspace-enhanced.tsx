@@ -80,6 +80,27 @@ type ConsentState = {
   whatsapp_reminders: boolean;
 };
 
+type AqiInfo = {
+  us_aqi: number | null;
+  pm2_5: number | null;
+  label: string;
+  city: string;
+};
+
+type DiscoveredClinic = {
+  id: string;
+  name: string;
+  slug: string;
+  doctors: string[];
+};
+
+type StoreProduct = {
+  id: string;
+  title: string;
+  price_inr: number;
+  clinic_slug: string;
+};
+
 export function PatientWorkspaceEnhanced({
   defaultName,
   defaultPhone,
@@ -139,6 +160,13 @@ export function PatientWorkspaceEnhanced({
 
   // Emergency / Medical Google Search state
   const [locatorQuery, setLocatorQuery] = useState("");
+
+  // Live AQI, Cross-Clinic Doctor Discovery & Store
+  const [localAqi, setLocalAqi] = useState<AqiInfo | null>(null);
+  const [clinicQuery, setClinicQuery] = useState("");
+  const [discoveredClinics, setDiscoveredClinics] = useState<DiscoveredClinic[]>([]);
+  const [searchingClinics, setSearchingClinics] = useState(false);
+  const [storeProducts, setStoreProducts] = useState<StoreProduct[]>([]);
 
   // Early Alarm & Healthy Habit Tracker state
   const [alarmTime, setAlarmTime] = useState("06:00");
@@ -215,6 +243,26 @@ export function PatientWorkspaceEnhanced({
           file_url: "/clinics",
         },
       ]);
+      setLocalAqi({ us_aqi: 94, pm2_5: 32, label: "Moderate", city: "Kolkata · 700001" });
+      setDiscoveredClinics([
+        {
+          id: "clinic-1",
+          name: "Synthycon Care Clinic · Salt Lake",
+          slug: clinicSlug || "demo-clinic",
+          doctors: ["Dr. Ishita Sen", "Dr. Arnab Roy"],
+        },
+        {
+          id: "clinic-2",
+          name: "City Heart & Chest Clinic · Park Street",
+          slug: clinicSlug || "demo-clinic",
+          doctors: ["Dr. R. Mehta"],
+        },
+      ]);
+      setStoreProducts([
+        { id: "p-1", title: "Digital BP Monitor", price_inr: 1899, clinic_slug: clinicSlug || "demo-clinic" },
+        { id: "p-2", title: "N95 Pollution Mask (Pack of 5)", price_inr: 299, clinic_slug: clinicSlug || "demo-clinic" },
+        { id: "p-3", title: "Vitamin D3 60K (4 Caps)", price_inr: 145, clinic_slug: clinicSlug || "demo-clinic" },
+      ]);
       setLoading(false);
       return;
     }
@@ -235,6 +283,8 @@ export function PatientWorkspaceEnhanced({
       setReminders(json.medicine_reminders ?? []);
       setCrossAppts(json.cross_clinic_appointments ?? []);
       setResources(json.clinic_resources ?? []);
+      if (json.local_aqi) setLocalAqi(json.local_aqi);
+      if (Array.isArray(json.store_products)) setStoreProducts(json.store_products);
       if (json.habit_state) {
         setAlarmTime(json.habit_state.alarm_time || "06:00");
         setAlarmEnabled(Boolean(json.habit_state.alarm_enabled));
@@ -320,6 +370,21 @@ export function PatientWorkspaceEnhanced({
       body: JSON.stringify(payload),
     });
     return { ok: res.ok, data: await res.json().catch(() => ({})) };
+  }
+
+  async function handleDiscoverClinics(e?: React.FormEvent) {
+    if (e) e.preventDefault();
+    if (demoMode) return;
+    setSearchingClinics(true);
+    const { ok, data } = await postAction({
+      action: "discover_clinics",
+      query: clinicQuery,
+      pin_code: pinCode,
+    });
+    setSearchingClinics(false);
+    if (ok && Array.isArray(data.clinics)) {
+      setDiscoveredClinics(data.clinics);
+    }
   }
 
   async function handleSaveProfile(e: React.FormEvent) {
@@ -1010,7 +1075,12 @@ export function PatientWorkspaceEnhanced({
             <Sparkles className="w-4 h-4 text-[#087fb9]" /> MedGemma Health Guide
           </h3>
           <span className="inline-flex items-center gap-1 text-[10px] font-semibold bg-amber-50 text-amber-800 px-2 py-0.5 rounded-full">
-            <Wind className="w-3 h-3" /> {pinCode ? `PIN ${pinCode} · Seasonal Watch` : "AQI & Viral Alert"}
+            <Wind className="w-3 h-3" />{" "}
+            {localAqi?.us_aqi != null
+              ? `AQI ${localAqi.us_aqi} (${localAqi.label})`
+              : pinCode
+                ? `PIN ${pinCode} · Seasonal Watch`
+                : "AQI & Viral Alert"}
           </span>
         </div>
 
@@ -1048,7 +1118,64 @@ export function PatientWorkspaceEnhanced({
         )}
       </div>
 
-      {/* 5. Clinic Broadcasts, Downloads & Future Store Preview */}
+      {/* 7. Cross-Clinic Synthycon Doctor Discovery */}
+      <div className="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-3">
+        <div className="flex items-center justify-between">
+          <h3 className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+            <MapPin className="w-4 h-4 text-[#087fb9]" /> Find Synthycon Doctors
+          </h3>
+          <button
+            type="button"
+            onClick={() => void handleDiscoverClinics()}
+            className="text-[11px] font-bold text-[#087fb9] hover:underline"
+          >
+            {searchingClinics ? "Loading..." : "Show All"}
+          </button>
+        </div>
+
+        <form onSubmit={handleDiscoverClinics} className="flex gap-2">
+          <input
+            value={clinicQuery}
+            onChange={(e) => setClinicQuery(e.target.value)}
+            placeholder={`Search clinic or specialty${pinCode ? ` near ${pinCode}` : ""}...`}
+            className="flex-1 rounded-xl border border-slate-200 px-3 py-1.5 text-xs"
+          />
+          <button
+            type="submit"
+            className="px-3 rounded-xl bg-[#087fb9] text-white text-xs font-bold"
+          >
+            Search
+          </button>
+        </form>
+
+        {discoveredClinics.length > 0 && (
+          <div className="space-y-2">
+            {discoveredClinics.map((c) => (
+              <div
+                key={c.id}
+                className="rounded-xl bg-slate-50 border border-slate-100 p-2.5 flex items-center justify-between gap-2"
+              >
+                <div className="min-w-0">
+                  <div className="text-xs font-bold text-slate-900 truncate">{c.name}</div>
+                  <div className="text-[10px] text-slate-500 truncate">
+                    {c.doctors.length > 0 ? c.doctors.slice(0, 3).join(", ") : "OPD & Teleconsultation"}
+                  </div>
+                </div>
+                {c.slug && (
+                  <Link
+                    href={`/book/${c.slug}`}
+                    className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[10px] font-bold shrink-0"
+                  >
+                    Book →
+                  </Link>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* 8. Clinic Broadcasts, Downloads & Future Store Preview */}
       {resources.length > 0 && (
         <div className="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-2.5">
           <h3 className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
@@ -1078,20 +1205,44 @@ export function PatientWorkspaceEnhanced({
         </div>
       )}
 
-      {/* 6. Future Store Preview & DPDP Cookie/Ad Consent */}
-      <div className="bg-gradient-to-r from-slate-900 to-[#0B2A4A] text-white rounded-2xl p-4 space-y-2">
+      {/* 9. Clinic Pharmacy & Health Essentials Store */}
+      <div className="bg-gradient-to-r from-slate-900 to-[#0B2A4A] text-white rounded-2xl p-4 space-y-3">
         <div className="flex items-center justify-between">
           <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#18bfc5]">
             <ShoppingBag className="w-4 h-4" /> Clinic Pharmacy &amp; Essentials
           </span>
-          <span className="text-[10px] px-2 py-0.5 rounded-full bg-white/15 font-semibold">
-            Coming Soon
-          </span>
+          {clinicSlug && (
+            <Link
+              href={`/${clinicSlug}/store`}
+              className="text-[10px] px-2.5 py-0.5 rounded-full bg-[#F97316] text-white font-bold"
+            >
+              Open Store →
+            </Link>
+          )}
         </div>
-        <p className="text-[11px] text-slate-300">
-          Order clinic-recommended refills, BP monitors, and seasonal wellness essentials directly
-          from your Care Pass.
-        </p>
+        {storeProducts.length > 0 ? (
+          <div className="grid grid-cols-3 gap-2">
+            {storeProducts.slice(0, 3).map((item) => (
+              <Link
+                key={item.id}
+                href={`/${item.clinic_slug || clinicSlug || "demo-clinic"}/store`}
+                className="rounded-xl bg-white/10 hover:bg-white/15 border border-white/10 p-2.5 flex flex-col justify-between"
+              >
+                <div className="text-[11px] font-semibold text-white leading-snug line-clamp-2">
+                  {item.title}
+                </div>
+                <div className="text-xs font-extrabold text-[#4ADE80] mt-1.5">
+                  ₹{item.price_inr}
+                </div>
+              </Link>
+            ))}
+          </div>
+        ) : (
+          <p className="text-[11px] text-slate-300">
+            Order clinic-recommended refills, BP monitors, and seasonal wellness essentials directly
+            from your Care Pass.
+          </p>
+        )}
       </div>
 
       <div className="bg-white rounded-2xl p-3.5 border border-slate-200 space-y-2">

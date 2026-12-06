@@ -27,6 +27,49 @@ function normalizePhone(raw: string): string {
   return "";
 }
 
+async function fetchLiveAqi(pinCode: string): Promise<{
+  us_aqi: number | null;
+  pm2_5: number | null;
+  label: string;
+  city: string;
+} | null> {
+  const cleanPin = pinCode.replace(/\D/g, "").slice(0, 6);
+  if (cleanPin.length < 6) return null;
+  try {
+    const geoResp = await fetch(
+      `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(cleanPin)}&count=1&countryCode=IN`,
+      { signal: AbortSignal.timeout(2500) }
+    );
+    if (!geoResp.ok) return null;
+    const geoJson = (await geoResp.json()) as {
+      results?: Array<{ latitude: number; longitude: number; name?: string }>;
+    };
+    const loc = geoJson.results?.[0];
+    if (!loc) return null;
+
+    const aqiResp = await fetch(
+      `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${loc.latitude}&longitude=${loc.longitude}&current=us_aqi,pm2_5`,
+      { signal: AbortSignal.timeout(2500) }
+    );
+    if (!aqiResp.ok) return null;
+    const aqiJson = (await aqiResp.json()) as {
+      current?: { us_aqi?: number; pm2_5?: number };
+    };
+    const usAqi = aqiJson.current?.us_aqi ?? null;
+    const pm25 = aqiJson.current?.pm2_5 ?? null;
+    let label = "Good";
+    if (usAqi != null) {
+      if (usAqi > 200) label = "Very Unhealthy";
+      else if (usAqi > 150) label = "Unhealthy";
+      else if (usAqi > 100) label = "Sensitive";
+      else if (usAqi > 50) label = "Moderate";
+    }
+    return { us_aqi: usAqi, pm2_5: pm25, label, city: loc.name || `PIN ${cleanPin}` };
+  } catch {
+    return null;
+  }
+}
+
 async function resolveSessionContext(request: Request) {
   const token = readSessionToken(request);
   if (!/^[a-f0-9]{64}$/.test(token)) return { error: "Session expired or invalid.", status: 401 as const };
@@ -91,7 +134,7 @@ export async function GET(request: Request) {
 
   const todayDate = new Date().toISOString().slice(0, 10);
 
-  const [familyRes, remRes, consentRes, habitRes, apptsRes] = await Promise.all([
+  const [familyRes, remRes, consentRes, habitRes, apptsRes, storeRes, localAqi] = await Promise.all([
     admin.from("patient_family_members").select("*").eq("account_id", account.id).order("created_at", { ascending: true }),
     admin.from("medicine_reminders").select("*").eq("account_id", account.id).order("created_at", { ascending: false }),
     admin.from("patient_consents").select("*").eq("account_id", account.id).maybeSingle(),
@@ -109,6 +152,13 @@ export async function GET(request: Request) {
           .order("starts_at", { ascending: false })
           .limit(30)
       : Promise.resolve({ data: [] as Record<string, unknown>[] }),
+    admin
+      .from("retail_products")
+      .select("id, organization_id, title, price_paise, currency, image_url")
+      .eq("is_active", true)
+      .order("created_at", { ascending: false })
+      .limit(6),
+    fetchLiveAqi(String(account.pin_code ?? "")),
   ]);
 
   const appts = apptsRes.data ?? [];
@@ -160,6 +210,13 @@ export async function GET(request: Request) {
       medicine_reminders: remRes.data ?? [],
       cross_clinic_appointments: crossClinicAppointments,
       clinic_resources: resources,
+      local_aqi: localAqi,
+      store_products: (storeRes.data ?? []).map((p) => ({
+        id: p.id,
+        title: p.title,
+        price_inr: Math.round(Number(p.price_paise ?? 0) / 100),
+        clinic_slug: orgMap[String(p.organization_id)]?.slug || "",
+      })),
       habit_state: latestHabit
         ? {
             alarm_time: latestHabit.alarm_time,
@@ -188,6 +245,45 @@ export async function POST(request: Request) {
   const { admin, account } = ctx;
   const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
   const action = String(body.action ?? "");
+
+  if (action === "discover_clinics") {
+    const q = String(body.query ?? "").trim();
+    const { data: orgs } = await admin
+      .from("organizations")
+      .select("id, name, slug")
+      .order("created_at", { ascending: false })
+      .limit(20);
+    const orgList = (orgs ?? []).filter((o) =>
+      q ? String(o.name || "").toLowerCase().includes(q.toLowerCase()) : true
+    );
+    const ids = orgList.map((o) => o.id);
+    const { data: docs } = ids.length
+      ? await admin
+          .from("booking_resources")
+          .select("id, organization_id, name, specialty")
+          .in("organization_id", ids)
+          .eq("is_active", true)
+      : { data: [] as Record<string, unknown>[] };
+
+    const docsByOrg: Record<string, string[]> = {};
+    for (const d of docs ?? []) {
+      const oid = String(d.organization_id);
+      if (!docsByOrg[oid]) docsByOrg[oid] = [];
+      docsByOrg[oid].push(String(d.name || "Doctor"));
+    }
+
+    return NextResponse.json(
+      {
+        clinics: orgList.slice(0, 8).map((o) => ({
+          id: o.id,
+          name: o.name,
+          slug: o.slug,
+          doctors: docsByOrg[String(o.id)] ?? [],
+        })),
+      },
+      { headers: HEADERS }
+    );
+  }
 
   if (action === "medgemma_search") {
     const query = String(body.query ?? "").trim().slice(0, 300);
