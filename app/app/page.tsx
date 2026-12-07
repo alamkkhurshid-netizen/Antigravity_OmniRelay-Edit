@@ -51,6 +51,16 @@ export default async function DashboardPage() {
   }
 
   const organization = organizations[0];
+  const istKey = (d: Date) =>
+    new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Kolkata",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(d);
+  const todayIst = istKey(new Date());
+  const monthStartIso = new Date(`${todayIst.slice(0, 7)}-01T00:00:00+05:30`).toISOString();
+
   const [
     { data: entitlements },
     { count: locationCount },
@@ -64,6 +74,8 @@ export default async function DashboardPage() {
     { data: unreadNotifRows },
     { data: unreviewedDocRows },
     { count: pendingFollowupsCount },
+    { data: waMsgRows },
+    { data: waRemRows },
   ] = await Promise.all([
     supabase
       .from("entitlements")
@@ -106,7 +118,7 @@ export default async function DashboardPage() {
       .eq("organization_id", organization.id),
     supabase
       .from("voice_call_logs")
-      .select("id,duration_seconds")
+      .select("id,direction,duration_seconds,outcome,created_at")
       .eq("org_id", organization.id),
     supabase
       .from("app_notifications")
@@ -127,6 +139,19 @@ export default async function DashboardPage() {
       .select("id", { count: "exact", head: true })
       .eq("organization_id", organization.id)
       .eq("status", "scheduled"),
+    supabase
+      .from("messages")
+      .select("id,status,timestamp")
+      .eq("organization_id", organization.id)
+      .eq("service", "whatsapp")
+      .eq("direction", "outgoing")
+      .gte("timestamp", monthStartIso),
+    supabase
+      .from("reminder_events")
+      .select("id,event_type,status,sent_at")
+      .eq("organization_id", organization.id)
+      .eq("channel", "whatsapp")
+      .gte("sent_at", monthStartIso),
   ]);
 
   const trialEndsLabel = entitlements?.trial_ends_at
@@ -212,14 +237,6 @@ export default async function DashboardPage() {
   };
 
   // 4-Cube Executive Dashboard Computations
-  const istKey = (d: Date) =>
-    new Intl.DateTimeFormat("en-CA", {
-      timeZone: "Asia/Kolkata",
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-    }).format(d);
-  const todayIst = istKey(new Date());
   const todayAppts = (apptRows ?? []).filter(
     (a) => a.starts_at && istKey(new Date(String(a.starts_at))) === todayIst && a.status !== "cancelled"
   );
@@ -272,6 +289,37 @@ export default async function DashboardPage() {
     (a: any) => a.source === "Voice" || a.source === "WhatsApp"
   ).length;
 
+  // Monthly WhatsApp & Voice Agent Usage Computations
+  const waDirectList = waMsgRows ?? [];
+  const waRemList = waRemRows ?? [];
+  const waTotalMonth = waDirectList.length + waRemList.length;
+  const waDirectSuccess = waDirectList.filter((m: any) => m.status?.accepted !== false).length;
+  const waRemSuccess = waRemList.filter((r: any) =>
+    ["sent", "delivered", "read"].includes(String(r.status ?? ""))
+  ).length;
+  const waSuccessRatePct =
+    waTotalMonth > 0 ? Math.round(((waDirectSuccess + waRemSuccess) / waTotalMonth) * 100) : null;
+
+  const remByTypeMap = new Map<string, number>();
+  for (const r of waRemList as any[]) {
+    const label = String(r.event_type ?? "reminder").replace(/_/g, " ");
+    remByTypeMap.set(label, (remByTypeMap.get(label) ?? 0) + 1);
+  }
+
+  const monthVoiceRows = (voiceRows ?? []).filter(
+    (v: any) => v.created_at && String(v.created_at) >= monthStartIso
+  );
+  const inboundVoice = monthVoiceRows.filter((v: any) => v.direction === "inbound");
+  const outboundVoice = monthVoiceRows.filter((v: any) => v.direction === "outbound");
+  const toMins = (rows: any[]) =>
+    Math.round((rows.reduce((acc, r) => acc + Number(r.duration_seconds ?? 0), 0) / 60) * 10) / 10;
+  const voiceSuccessOutcomes = new Set(["booked", "completed", "confirmed", "resolved", "answered"]);
+  const voiceSuccessCount = monthVoiceRows.filter((v: any) =>
+    voiceSuccessOutcomes.has(String(v.outcome ?? "").toLowerCase())
+  ).length;
+  const voiceSuccessRatePct =
+    monthVoiceRows.length > 0 ? Math.round((voiceSuccessCount / monthVoiceRows.length) * 100) : null;
+
   const executiveData: ExecutiveDashboardData = {
     organizationName: organization.name,
     todayBookingsCount: todayAppts.length,
@@ -287,6 +335,22 @@ export default async function DashboardPage() {
     noShowRatePct: totalAppts > 0 ? Math.round((noShowCount / totalAppts) * 100) : 0,
     pendingFollowupsCount: pendingFollowupsCount ?? 0,
     voiceWhatsappBookingsCount: voiceWhatsappCount,
+    whatsappMonth: {
+      totalSent: waTotalMonth,
+      directChatsSent: waDirectList.length,
+      remindersSent: waRemList.length,
+      successRatePct: waSuccessRatePct,
+      reminderBreakdown: Array.from(remByTypeMap.entries()).map(([label, count]) => ({ label, count })),
+    },
+    voiceMonth: {
+      totalMinutes: toMins(monthVoiceRows),
+      totalCalls: monthVoiceRows.length,
+      inboundMinutes: toMins(inboundVoice),
+      inboundCalls: inboundVoice.length,
+      outboundMinutes: toMins(outboundVoice),
+      outboundCalls: outboundVoice.length,
+      successRatePct: voiceSuccessRatePct,
+    },
   };
 
   return (

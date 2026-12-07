@@ -12,7 +12,9 @@ import {
   IndianRupee,
   LayoutGrid,
   List,
+  MessageCircle,
   MessageSquare,
+  PhoneCall,
   RotateCw,
   Stethoscope,
   UsersRound,
@@ -40,9 +42,25 @@ export interface ExecutiveDashboardData {
   noShowRatePct: number;
   pendingFollowupsCount: number;
   voiceWhatsappBookingsCount: number;
+  whatsappMonth: {
+    totalSent: number;
+    directChatsSent: number;
+    remindersSent: number;
+    successRatePct: number | null;
+    reminderBreakdown: Array<{ label: string; count: number }>;
+  };
+  voiceMonth: {
+    totalMinutes: number;
+    totalCalls: number;
+    inboundMinutes: number;
+    inboundCalls: number;
+    outboundMinutes: number;
+    outboundCalls: number;
+    successRatePct: number | null;
+  };
 }
 
-type SquareKey = "bookings" | "revenue" | "alarms" | "analytics";
+type SquareKey = "bookings" | "revenue" | "alarms" | "analytics" | "whatsapp" | "voice";
 
 export function ExecutiveDashboardSwitcher({
   data,
@@ -306,6 +324,101 @@ export function ExecutiveDashboardSwitcher({
               </div>
             </button>
           </div>
+
+          {/* Bottom Monthly Channel Usage Row (WhatsApp + Voice AI) */}
+          <div className="mt-3 sm:mt-5 grid grid-cols-2 gap-3 sm:gap-5">
+            {/* Card 5: WhatsApp Messages Sent (Current Month) */}
+            <button
+              type="button"
+              onClick={() => openSquare("whatsapp")}
+              className="group rounded-3xl border border-emerald-200 bg-gradient-to-br from-emerald-50/70 via-white to-teal-50/60 p-4 sm:p-5 text-left shadow-md transition-all duration-300 hover:-translate-y-0.5 hover:border-emerald-400 hover:shadow-lg flex flex-col justify-between space-y-3"
+            >
+              <div className="flex items-center justify-between w-full">
+                <span className="text-[10px] sm:text-xs font-extrabold uppercase tracking-wider text-emerald-700">
+                  WhatsApp · This Month
+                </span>
+                <span className="size-8 rounded-xl bg-emerald-100 text-emerald-700 grid place-items-center">
+                  <MessageCircle className="size-4" />
+                </span>
+              </div>
+
+              <div>
+                <div className="flex items-baseline gap-2">
+                  <span className="text-2xl sm:text-4xl font-black tracking-tight text-slate-900">
+                    {data.whatsappMonth.totalSent}
+                  </span>
+                  {data.whatsappMonth.successRatePct !== null && (
+                    <span className="px-1.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-extrabold">
+                      {data.whatsappMonth.successRatePct}% OK
+                    </span>
+                  )}
+                </div>
+                <div className="mt-1.5 space-y-0.5 text-[10px] sm:text-xs text-slate-600">
+                  <div className="flex items-center justify-between">
+                    <span>Reminders</span>
+                    <strong className="text-slate-900">{data.whatsappMonth.remindersSent}</strong>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span>Inbox Replies</span>
+                    <strong className="text-slate-900">{data.whatsappMonth.directChatsSent}</strong>
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between w-full pt-2 border-t border-emerald-200/60 text-[10px] sm:text-xs font-bold text-emerald-700">
+                <span>Flip for Breakup</span>
+                <RotateCw className="size-3.5 group-hover:rotate-90 transition-transform" />
+              </div>
+            </button>
+
+            {/* Card 6: Voice Agent Minutes Used (Current Month) */}
+            <button
+              type="button"
+              onClick={() => openSquare("voice")}
+              className="group rounded-3xl border border-sky-200 bg-gradient-to-br from-sky-50/70 via-white to-indigo-50/60 p-4 sm:p-5 text-left shadow-md transition-all duration-300 hover:-translate-y-0.5 hover:border-[#087fb9] hover:shadow-lg flex flex-col justify-between space-y-3"
+            >
+              <div className="flex items-center justify-between w-full">
+                <span className="text-[10px] sm:text-xs font-extrabold uppercase tracking-wider text-[#087fb9]">
+                  Voice Mins · This Month
+                </span>
+                <span className="size-8 rounded-xl bg-sky-100 text-[#087fb9] grid place-items-center">
+                  <PhoneCall className="size-4" />
+                </span>
+              </div>
+
+              <div>
+                <div className="flex items-baseline gap-2">
+                  <span className="text-2xl sm:text-4xl font-black tracking-tight text-slate-900">
+                    {data.voiceMonth.totalMinutes}m
+                  </span>
+                  {data.voiceMonth.successRatePct !== null && (
+                    <span className="px-1.5 py-0.5 rounded-full bg-sky-100 text-[#087fb9] text-[10px] font-extrabold">
+                      {data.voiceMonth.successRatePct}% OK
+                    </span>
+                  )}
+                </div>
+                <div className="mt-1.5 space-y-0.5 text-[10px] sm:text-xs text-slate-600">
+                  <div className="flex items-center justify-between">
+                    <span>Inbound</span>
+                    <strong className="text-slate-900">
+                      {data.voiceMonth.inboundMinutes}m ({data.voiceMonth.inboundCalls})
+                    </strong>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span>Outbound</span>
+                    <strong className="text-slate-900">
+                      {data.voiceMonth.outboundMinutes}m ({data.voiceMonth.outboundCalls})
+                    </strong>
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between w-full pt-2 border-t border-sky-200/60 text-[10px] sm:text-xs font-bold text-[#087fb9]">
+                <span>Flip for Breakup</span>
+                <RotateCw className="size-3.5 group-hover:rotate-90 transition-transform" />
+              </div>
+            </button>
+          </div>
         </div>
       ) : (
         /* FLIPPED FULL-PAGE SUMMARY VIEW */
@@ -333,6 +446,8 @@ export function ExecutiveDashboardSwitcher({
                     { key: "revenue", label: "Revenue" },
                     { key: "alarms", label: `Alarms (${data.alarmsCount})` },
                     { key: "analytics", label: "Analytics" },
+                    { key: "whatsapp", label: "WhatsApp" },
+                    { key: "voice", label: "Voice AI" },
                   ] as Array<{ key: SquareKey; label: string }>
                 ).map((tab) => (
                   <button
@@ -599,6 +714,150 @@ export function ExecutiveDashboardSwitcher({
                     className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-4 py-2.5 text-xs font-bold text-slate-800"
                   >
                     Broadcast Campaigns <ArrowRight className="size-3.5" />
+                  </Link>
+                </div>
+              </div>
+            )}
+
+            {flippedSquare === "whatsapp" && (
+              <div className="space-y-5">
+                <div>
+                  <div className="text-xs font-extrabold uppercase tracking-wider text-emerald-700">
+                    Current Month WhatsApp Cloud Usage
+                  </div>
+                  <h2 className="text-2xl sm:text-3xl font-black text-slate-900 mt-1">
+                    {data.whatsappMonth.totalSent} WhatsApp Messages Sent This Month
+                  </h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Category breakup across automated clinic reminders and direct inbox replies.
+                  </p>
+                </div>
+
+                <div className="grid sm:grid-cols-3 gap-3">
+                  <div className="rounded-2xl bg-emerald-50 border border-emerald-200 p-4">
+                    <div className="text-[11px] font-bold uppercase text-emerald-700">Automated Reminders</div>
+                    <div className="text-2xl font-black text-emerald-950 mt-1">
+                      {data.whatsappMonth.remindersSent}
+                    </div>
+                  </div>
+                  <div className="rounded-2xl bg-teal-50 border border-teal-200 p-4">
+                    <div className="text-[11px] font-bold uppercase text-teal-700">Direct Inbox Replies</div>
+                    <div className="text-2xl font-black text-teal-950 mt-1">
+                      {data.whatsappMonth.directChatsSent}
+                    </div>
+                  </div>
+                  <div className="rounded-2xl bg-[#071426] text-white p-4">
+                    <div className="text-[11px] font-bold uppercase text-[#18bfc5]">Delivery Success Rate</div>
+                    <div className="text-2xl font-black text-white mt-1">
+                      {data.whatsappMonth.successRatePct !== null
+                        ? `${data.whatsappMonth.successRatePct}%`
+                        : "—"}
+                    </div>
+                  </div>
+                </div>
+
+                {data.whatsappMonth.reminderBreakdown.length > 0 && (
+                  <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 space-y-2">
+                    <div className="text-xs font-extrabold text-slate-800">Reminder Category Breakup</div>
+                    <div className="grid sm:grid-cols-3 gap-2">
+                      {data.whatsappMonth.reminderBreakdown.map((item) => (
+                        <div
+                          key={item.label}
+                          className="rounded-xl bg-white border border-slate-200 px-3 py-2 flex items-center justify-between text-xs"
+                        >
+                          <span className="capitalize text-slate-600 font-medium">{item.label}</span>
+                          <strong className="text-slate-900">{item.count}</strong>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                <div className="pt-2 flex flex-wrap gap-2.5">
+                  <Link
+                    href="/app/conversations"
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 px-4 py-2.5 text-xs font-extrabold text-white"
+                  >
+                    Open WhatsApp Inbox <ArrowRight className="size-3.5" />
+                  </Link>
+                  <Link
+                    href="/app/campaigns"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-4 py-2.5 text-xs font-bold text-slate-800"
+                  >
+                    Broadcast Campaigns <ArrowRight className="size-3.5" />
+                  </Link>
+                  <Link
+                    href="/app/appointments"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-4 py-2.5 text-xs font-bold text-slate-800"
+                  >
+                    Reminder Queue <ArrowRight className="size-3.5" />
+                  </Link>
+                </div>
+              </div>
+            )}
+
+            {flippedSquare === "voice" && (
+              <div className="space-y-5">
+                <div>
+                  <div className="text-xs font-extrabold uppercase tracking-wider text-[#087fb9]">
+                    Current Month Voice Agent (Maya) Usage
+                  </div>
+                  <h2 className="text-2xl sm:text-3xl font-black text-slate-900 mt-1">
+                    {data.voiceMonth.totalMinutes} Voice Minutes Used ({data.voiceMonth.totalCalls} Calls)
+                  </h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Inbound vs Outbound minute breakup and call outcome success rate for this month.
+                  </p>
+                </div>
+
+                <div className="grid sm:grid-cols-3 gap-3">
+                  <div className="rounded-2xl bg-sky-50 border border-sky-200 p-4">
+                    <div className="text-[11px] font-bold uppercase text-[#087fb9]">Inbound Minutes</div>
+                    <div className="text-2xl font-black text-slate-900 mt-1">
+                      {data.voiceMonth.inboundMinutes}m
+                    </div>
+                    <div className="text-[11px] text-slate-600 mt-1">
+                      Across {data.voiceMonth.inboundCalls} inbound calls
+                    </div>
+                  </div>
+                  <div className="rounded-2xl bg-indigo-50 border border-indigo-200 p-4">
+                    <div className="text-[11px] font-bold uppercase text-indigo-700">Outbound Minutes</div>
+                    <div className="text-2xl font-black text-slate-900 mt-1">
+                      {data.voiceMonth.outboundMinutes}m
+                    </div>
+                    <div className="text-[11px] text-slate-600 mt-1">
+                      Across {data.voiceMonth.outboundCalls} outbound calls
+                    </div>
+                  </div>
+                  <div className="rounded-2xl bg-[#071426] text-white p-4">
+                    <div className="text-[11px] font-bold uppercase text-[#18bfc5]">Call Success Rate</div>
+                    <div className="text-2xl font-black text-white mt-1">
+                      {data.voiceMonth.successRatePct !== null
+                        ? `${data.voiceMonth.successRatePct}%`
+                        : "—"}
+                    </div>
+                    <div className="text-[11px] text-slate-300 mt-1">Booked / completed / resolved</div>
+                  </div>
+                </div>
+
+                <div className="pt-2 flex flex-wrap gap-2.5">
+                  <Link
+                    href="/app/agents"
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#087fb9] hover:bg-[#076da0] px-4 py-2.5 text-xs font-extrabold text-white"
+                  >
+                    Open Voice AI Logs &amp; Config <ArrowRight className="size-3.5" />
+                  </Link>
+                  <Link
+                    href="/app/analytics"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-4 py-2.5 text-xs font-bold text-slate-800"
+                  >
+                    Voice Analytics <ArrowRight className="size-3.5" />
+                  </Link>
+                  <Link
+                    href="/app/campaigns"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-4 py-2.5 text-xs font-bold text-slate-800"
+                  >
+                    Outbound Voice Campaigns <ArrowRight className="size-3.5" />
                   </Link>
                 </div>
               </div>
