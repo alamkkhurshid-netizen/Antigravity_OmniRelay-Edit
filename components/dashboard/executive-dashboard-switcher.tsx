@@ -4,17 +4,18 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   Activity,
+  ArrowLeft,
   ArrowRight,
   Bell,
   CalendarDays,
-  ChevronDown,
   FileText,
   IndianRupee,
   LayoutGrid,
   List,
   MessageSquare,
+  RotateCw,
   Stethoscope,
-  X,
+  UsersRound,
 } from "lucide-react";
 
 export interface ExecutiveDashboardData {
@@ -41,7 +42,7 @@ export interface ExecutiveDashboardData {
   voiceWhatsappBookingsCount: number;
 }
 
-type CubeKey = "bookings" | "revenue" | "alarms" | "analytics";
+type SquareKey = "bookings" | "revenue" | "alarms" | "analytics";
 
 export function ExecutiveDashboardSwitcher({
   data,
@@ -51,7 +52,8 @@ export function ExecutiveDashboardSwitcher({
   children: React.ReactNode;
 }) {
   const [viewMode, setViewMode] = useState<"executive" | "crm">("executive");
-  const [activeCube, setActiveCube] = useState<CubeKey | null>("bookings");
+  const [flippedSquare, setFlippedSquare] = useState<SquareKey | null>(null);
+  const [flipping, setFlipping] = useState(false);
 
   useEffect(() => {
     try {
@@ -66,11 +68,18 @@ export function ExecutiveDashboardSwitcher({
 
   function switchMode(mode: "executive" | "crm") {
     setViewMode(mode);
+    setFlippedSquare(null);
     try {
       window.localStorage.setItem("synthycon_dashboard_view_mode", mode);
     } catch {
       // ignore
     }
+  }
+
+  function openSquare(key: SquareKey) {
+    setFlipping(true);
+    setFlippedSquare(key);
+    setTimeout(() => setFlipping(false), 380);
   }
 
   const formatInr = (amt: number) =>
@@ -80,15 +89,37 @@ export function ExecutiveDashboardSwitcher({
       maximumFractionDigits: 0,
     }).format(amt);
 
+  const onlinePct =
+    data.totalRevenueTodayInr > 0
+      ? Math.round((data.onlineRevenueTodayInr / data.totalRevenueTodayInr) * 100)
+      : 0;
+  const cashPct = data.totalRevenueTodayInr > 0 ? 100 - onlinePct : 0;
+
   return (
     <div className="space-y-4">
-      {/* View Mode Switcher Bar */}
+      <style jsx global>{`
+        @keyframes synthyconFlipExpand {
+          0% {
+            opacity: 0.35;
+            transform: perspective(1100px) rotateY(-85deg) scale(0.95);
+          }
+          100% {
+            opacity: 1;
+            transform: perspective(1100px) rotateY(0deg) scale(1);
+          }
+        }
+        .synthycon-flip-page {
+          animation: synthyconFlipExpand 0.36s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+      `}</style>
+
+      {/* Top View Mode Switcher */}
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 shadow-2xs">
         <div className="flex items-center gap-2">
           <span className="text-xs font-bold text-slate-900">{data.organizationName}</span>
           <span className="text-[11px] text-slate-400">·</span>
           <span className="text-[11px] font-medium text-slate-500">
-            {viewMode === "executive" ? "4-Cube Executive View" : "Normal CRM View"}
+            {viewMode === "executive" ? "4-Square Executive View" : "Normal CRM View"}
           </span>
         </div>
         <div className="inline-flex rounded-lg bg-slate-100 p-0.5">
@@ -101,7 +132,7 @@ export function ExecutiveDashboardSwitcher({
                 : "text-slate-600 hover:text-slate-900"
             }`}
           >
-            <LayoutGrid className="size-3.5" /> 4-Cube View
+            <LayoutGrid className="size-3.5" /> 4-Square View
           </button>
           <button
             type="button"
@@ -119,391 +150,474 @@ export function ExecutiveDashboardSwitcher({
 
       {viewMode === "crm" ? (
         <>{children}</>
-      ) : (
-        <div className="space-y-4">
-          {/* 4 Executive Cubes */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            {/* Cube 1: Total Bookings Today */}
-            <div
-              onClick={() => setActiveCube(activeCube === "bookings" ? null : "bookings")}
-              role="button"
-              tabIndex={0}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") setActiveCube(activeCube === "bookings" ? null : "bookings");
-              }}
-              className={`cursor-pointer rounded-2xl border p-4 transition shadow-xs flex flex-col justify-between bg-white ${
-                activeCube === "bookings"
-                  ? "border-[#087fb9] ring-2 ring-[#087fb9]/20"
-                  : "border-slate-200 hover:border-slate-300"
-              }`}
+      ) : flippedSquare === null ? (
+        /* 2x2 SQUARE-IN-SQUARE GRID */
+        <div className="mx-auto w-full max-w-3xl">
+          <div className="grid grid-cols-2 gap-3 sm:gap-5">
+            {/* Square 1: Total Bookings Today */}
+            <button
+              type="button"
+              onClick={() => openSquare("bookings")}
+              className="group aspect-square rounded-3xl border border-slate-200 bg-gradient-to-br from-[#071426] via-[#0B2A4A] to-[#0E3A5D] p-4 sm:p-6 text-left text-white shadow-lg transition-all duration-300 hover:-translate-y-1 hover:shadow-xl flex flex-col justify-between"
             >
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
-                  Total Bookings Today
+              <div className="flex items-center justify-between w-full">
+                <span className="text-[10px] sm:text-xs font-extrabold uppercase tracking-wider text-[#18bfc5]">
+                  Bookings Today
                 </span>
-                <span className="size-8 rounded-xl bg-[#087fb9]/10 text-[#087fb9] grid place-items-center">
-                  <CalendarDays className="size-4" />
+                <span className="size-8 sm:size-9 rounded-xl bg-white/10 text-[#18bfc5] grid place-items-center">
+                  <CalendarDays className="size-4 sm:size-5" />
                 </span>
               </div>
-              <div className="mt-3">
-                <div className="text-3xl font-black text-slate-900">{data.todayBookingsCount}</div>
-                <div className="text-[11px] text-slate-500 mt-0.5">
-                  {data.doctorsToday.length} {data.doctorsToday.length === 1 ? "doctor" : "doctors"} in OPD today
+
+              <div>
+                <div className="text-3xl sm:text-5xl font-black tracking-tight text-white">
+                  {data.todayBookingsCount}
+                </div>
+                <div className="mt-1.5 space-y-1 text-[11px] sm:text-xs text-slate-300">
+                  <div className="font-semibold text-white/90">
+                    {data.doctorsToday.length} {data.doctorsToday.length === 1 ? "Doctor" : "Doctors"} in OPD
+                  </div>
+                  {data.doctorsToday.slice(0, 2).map((doc) => (
+                    <div key={doc.doctorName} className="truncate text-[10px] sm:text-[11px] text-slate-300">
+                      • {doc.doctorName}: <strong className="text-white">{doc.count}</strong>
+                    </div>
+                  ))}
                 </div>
               </div>
-              <div className="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between text-[11px] font-bold">
-                <span className="text-[#087fb9] inline-flex items-center gap-1">
-                  OPD Breakdown <ChevronDown className={`size-3 transition-transform ${activeCube === "bookings" ? "rotate-180" : ""}`} />
-                </span>
-                <Link
-                  href="/app/appointments"
-                  onClick={(e) => e.stopPropagation()}
-                  className="text-slate-700 hover:text-[#087fb9] inline-flex items-center gap-0.5"
-                >
-                  Open OPD <ArrowRight className="size-3" />
-                </Link>
-              </div>
-            </div>
 
-            {/* Cube 2: Total Revenue Today (Cash vs Online) */}
-            <div
-              onClick={() => setActiveCube(activeCube === "revenue" ? null : "revenue")}
-              role="button"
-              tabIndex={0}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") setActiveCube(activeCube === "revenue" ? null : "revenue");
-              }}
-              className={`cursor-pointer rounded-2xl border p-4 transition shadow-xs flex flex-col justify-between bg-white ${
-                activeCube === "revenue"
-                  ? "border-emerald-600 ring-2 ring-emerald-600/20"
-                  : "border-slate-200 hover:border-slate-300"
-              }`}
+              <div className="flex items-center justify-between w-full pt-2 border-t border-white/10 text-[10px] sm:text-xs font-bold text-[#18bfc5]">
+                <span>Flip for OPD Summary</span>
+                <RotateCw className="size-3.5 group-hover:rotate-90 transition-transform" />
+              </div>
+            </button>
+
+            {/* Square 2: Total Revenue Today */}
+            <button
+              type="button"
+              onClick={() => openSquare("revenue")}
+              className="group aspect-square rounded-3xl border border-emerald-200 bg-white p-4 sm:p-6 text-left shadow-lg transition-all duration-300 hover:-translate-y-1 hover:border-emerald-400 hover:shadow-xl flex flex-col justify-between"
             >
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
-                  Total Revenue Today
+              <div className="flex items-center justify-between w-full">
+                <span className="text-[10px] sm:text-xs font-extrabold uppercase tracking-wider text-emerald-700">
+                  Revenue Today
                 </span>
-                <span className="size-8 rounded-xl bg-emerald-50 text-emerald-700 grid place-items-center">
-                  <IndianRupee className="size-4" />
+                <span className="size-8 sm:size-9 rounded-xl bg-emerald-50 text-emerald-700 grid place-items-center">
+                  <IndianRupee className="size-4 sm:size-5" />
                 </span>
               </div>
-              <div className="mt-3">
-                <div className="text-3xl font-black text-slate-900">
+
+              <div>
+                <div className="text-2xl sm:text-4xl font-black tracking-tight text-slate-900">
                   {formatInr(data.totalRevenueTodayInr)}
                 </div>
-                <div className="text-[11px] text-slate-500 mt-0.5">
-                  Online {formatInr(data.onlineRevenueTodayInr)} · Cash {formatInr(data.cashRevenueTodayInr)}
+                <div className="mt-2 space-y-1 text-[10px] sm:text-xs text-slate-600">
+                  <div className="flex items-center justify-between">
+                    <span>Online (UPI/Card)</span>
+                    <strong className="text-emerald-700">{formatInr(data.onlineRevenueTodayInr)}</strong>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span>Cash (At Clinic)</span>
+                    <strong className="text-amber-700">{formatInr(data.cashRevenueTodayInr)}</strong>
+                  </div>
                 </div>
               </div>
-              <div className="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between text-[11px] font-bold">
-                <span className="text-emerald-700 inline-flex items-center gap-1">
-                  Cash / Online <ChevronDown className={`size-3 transition-transform ${activeCube === "revenue" ? "rotate-180" : ""}`} />
-                </span>
-                <Link
-                  href="/app/billing"
-                  onClick={(e) => e.stopPropagation()}
-                  className="text-slate-700 hover:text-emerald-700 inline-flex items-center gap-0.5"
-                >
-                  Billing <ArrowRight className="size-3" />
-                </Link>
-              </div>
-            </div>
 
-            {/* Cube 3: Key Important Alarms */}
-            <div
-              onClick={() => setActiveCube(activeCube === "alarms" ? null : "alarms")}
-              role="button"
-              tabIndex={0}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") setActiveCube(activeCube === "alarms" ? null : "alarms");
-              }}
-              className={`cursor-pointer rounded-2xl border p-4 transition shadow-xs flex flex-col justify-between bg-white ${
-                activeCube === "alarms"
-                  ? "border-rose-500 ring-2 ring-rose-500/20"
-                  : "border-slate-200 hover:border-slate-300"
-              }`}
+              <div className="flex items-center justify-between w-full pt-2 border-t border-slate-100 text-[10px] sm:text-xs font-bold text-emerald-700">
+                <span>Flip for Breakup</span>
+                <RotateCw className="size-3.5 group-hover:rotate-90 transition-transform" />
+              </div>
+            </button>
+
+            {/* Square 3: Key Important Alarms */}
+            <button
+              type="button"
+              onClick={() => openSquare("alarms")}
+              className="group aspect-square rounded-3xl border border-rose-200 bg-white p-4 sm:p-6 text-left shadow-lg transition-all duration-300 hover:-translate-y-1 hover:border-rose-400 hover:shadow-xl flex flex-col justify-between"
             >
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
-                  Key Important Alarms
+              <div className="flex items-center justify-between w-full">
+                <span className="text-[10px] sm:text-xs font-extrabold uppercase tracking-wider text-rose-600">
+                  Key Alarms
                 </span>
                 <span
-                  className={`size-8 rounded-xl grid place-items-center ${
+                  className={`size-8 sm:size-9 rounded-xl grid place-items-center ${
                     data.alarmsCount > 0 ? "bg-rose-50 text-rose-600" : "bg-slate-100 text-slate-500"
                   }`}
                 >
-                  <Bell className="size-4" />
+                  <Bell className="size-4 sm:size-5" />
                 </span>
               </div>
-              <div className="mt-3">
-                <div className="text-3xl font-black text-slate-900">{data.alarmsCount}</div>
-                <div className="text-[11px] text-slate-500 mt-0.5">
-                  {data.unreviewedReportsCount} reports · {data.unreadNotifsCount} messages/alerts
+
+              <div>
+                <div className="text-3xl sm:text-5xl font-black tracking-tight text-slate-900">
+                  {data.alarmsCount}
+                </div>
+                <div className="mt-2 space-y-1 text-[10px] sm:text-xs text-slate-600">
+                  <div className="flex items-center justify-between">
+                    <span>Uploaded Reports</span>
+                    <strong className="text-teal-700">{data.unreviewedReportsCount}</strong>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span>Patient Messages</span>
+                    <strong className="text-rose-600">{data.unreadNotifsCount}</strong>
+                  </div>
                 </div>
               </div>
-              <div className="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between text-[11px] font-bold">
-                <span className="text-rose-600 inline-flex items-center gap-1">
-                  View Alarms <ChevronDown className={`size-3 transition-transform ${activeCube === "alarms" ? "rotate-180" : ""}`} />
-                </span>
-                <Link
-                  href="/app/conversations"
-                  onClick={(e) => e.stopPropagation()}
-                  className="text-slate-700 hover:text-rose-600 inline-flex items-center gap-0.5"
-                >
-                  Inbox <ArrowRight className="size-3" />
-                </Link>
-              </div>
-            </div>
 
-            {/* Cube 4: Quick Analytical Numbers */}
-            <div
-              onClick={() => setActiveCube(activeCube === "analytics" ? null : "analytics")}
-              role="button"
-              tabIndex={0}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") setActiveCube(activeCube === "analytics" ? null : "analytics");
-              }}
-              className={`cursor-pointer rounded-2xl border p-4 transition shadow-xs flex flex-col justify-between bg-white ${
-                activeCube === "analytics"
-                  ? "border-[#F97316] ring-2 ring-[#F97316]/20"
-                  : "border-slate-200 hover:border-slate-300"
-              }`}
+              <div className="flex items-center justify-between w-full pt-2 border-t border-slate-100 text-[10px] sm:text-xs font-bold text-rose-600">
+                <span>Flip for Alerts</span>
+                <RotateCw className="size-3.5 group-hover:rotate-90 transition-transform" />
+              </div>
+            </button>
+
+            {/* Square 4: Quick Analytical Numbers */}
+            <button
+              type="button"
+              onClick={() => openSquare("analytics")}
+              className="group aspect-square rounded-3xl border border-orange-200 bg-gradient-to-br from-orange-50 via-white to-amber-50 p-4 sm:p-6 text-left shadow-lg transition-all duration-300 hover:-translate-y-1 hover:border-[#F97316] hover:shadow-xl flex flex-col justify-between"
             >
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
+              <div className="flex items-center justify-between w-full">
+                <span className="text-[10px] sm:text-xs font-extrabold uppercase tracking-wider text-[#C2410C]">
                   Quick Analytics
                 </span>
-                <span className="size-8 rounded-xl bg-orange-50 text-[#F97316] grid place-items-center">
-                  <Activity className="size-4" />
+                <span className="size-8 sm:size-9 rounded-xl bg-[#F97316]/15 text-[#F97316] grid place-items-center">
+                  <Activity className="size-4 sm:size-5" />
                 </span>
               </div>
-              <div className="mt-3">
-                <div className="text-3xl font-black text-slate-900">{data.completionRatePct}%</div>
-                <div className="text-[11px] text-slate-500 mt-0.5">
-                  Completed · {data.pendingFollowupsCount} follow-ups due
+
+              <div>
+                <div className="text-3xl sm:text-5xl font-black tracking-tight text-slate-900">
+                  {data.completionRatePct}%
+                </div>
+                <div className="mt-2 space-y-1 text-[10px] sm:text-xs text-slate-600">
+                  <div className="flex items-center justify-between">
+                    <span>No-Show Rate</span>
+                    <strong className="text-rose-600">{data.noShowRatePct}%</strong>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span>Follow-Ups Due</span>
+                    <strong className="text-[#087fb9]">{data.pendingFollowupsCount}</strong>
+                  </div>
                 </div>
               </div>
-              <div className="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between text-[11px] font-bold">
-                <span className="text-[#F97316] inline-flex items-center gap-1">
-                  Key Metrics <ChevronDown className={`size-3 transition-transform ${activeCube === "analytics" ? "rotate-180" : ""}`} />
-                </span>
-                <Link
-                  href="/app/analytics"
-                  onClick={(e) => e.stopPropagation()}
-                  className="text-slate-700 hover:text-[#F97316] inline-flex items-center gap-0.5"
-                >
-                  Analytics <ArrowRight className="size-3" />
-                </Link>
+
+              <div className="flex items-center justify-between w-full pt-2 border-t border-orange-200/60 text-[10px] sm:text-xs font-bold text-[#C2410C]">
+                <span>Flip for KPIs</span>
+                <RotateCw className="size-3.5 group-hover:rotate-90 transition-transform" />
+              </div>
+            </button>
+          </div>
+        </div>
+      ) : (
+        /* FLIPPED FULL-PAGE SUMMARY VIEW */
+        <div
+          key={flippedSquare}
+          className={`synthycon-flip-page rounded-3xl border border-slate-200 bg-white p-5 sm:p-7 shadow-xl min-h-[70vh] flex flex-col justify-between space-y-6 ${
+            flipping ? "pointer-events-none" : ""
+          }`}
+        >
+          {/* Top Navigation inside Flipped Full Page */}
+          <div className="space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-100">
+              <button
+                type="button"
+                onClick={() => setFlippedSquare(null)}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 px-3.5 py-2 text-xs font-extrabold text-white transition"
+              >
+                <ArrowLeft className="size-3.5" /> Back to 4 Squares
+              </button>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                {(
+                  [
+                    { key: "bookings", label: "Bookings" },
+                    { key: "revenue", label: "Revenue" },
+                    { key: "alarms", label: `Alarms (${data.alarmsCount})` },
+                    { key: "analytics", label: "Analytics" },
+                  ] as Array<{ key: SquareKey; label: string }>
+                ).map((tab) => (
+                  <button
+                    key={tab.key}
+                    type="button"
+                    onClick={() => openSquare(tab.key)}
+                    className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                      flippedSquare === tab.key
+                        ? "bg-[#087fb9] text-white"
+                        : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
               </div>
             </div>
-          </div>
 
-          {/* Inline Drill-Down Panel */}
-          {activeCube === "bookings" && (
-            <div className="rounded-2xl border border-[#087fb9]/30 bg-white p-4 shadow-sm space-y-3">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <Stethoscope className="size-4 text-[#087fb9]" />
-                  <h3 className="text-sm font-extrabold text-slate-900">
-                    Multi-Specialty OPD Today — Doctor-Wise Breakdown
-                  </h3>
+            {/* FULL SUMMARY CONTENT BY SQUARE */}
+            {flippedSquare === "bookings" && (
+              <div className="space-y-5">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <div className="text-xs font-extrabold uppercase tracking-wider text-[#087fb9]">
+                      Multi-Specialty OPD Summary Today
+                    </div>
+                    <h2 className="text-2xl sm:text-3xl font-black text-slate-900 mt-1">
+                      {data.todayBookingsCount} Total Bookings Today
+                    </h2>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      Doctor-wise patient load across {data.doctorsToday.length} active OPD{" "}
+                      {data.doctorsToday.length === 1 ? "doctor" : "doctors"}.
+                    </p>
+                  </div>
                 </div>
-                <div className="flex items-center gap-2">
+
+                {data.doctorsToday.length === 0 ? (
+                  <div className="rounded-2xl border border-dashed border-slate-200 p-8 text-center text-xs text-slate-500">
+                    No OPD bookings scheduled for today yet.
+                  </div>
+                ) : (
+                  <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                    {data.doctorsToday.map((doc) => (
+                      <Link
+                        key={doc.doctorName}
+                        href="/app/appointments"
+                        className="rounded-2xl border border-slate-200 bg-slate-50 hover:bg-slate-100 p-4 flex items-center justify-between transition"
+                      >
+                        <div className="flex items-center gap-3">
+                          <span className="size-10 rounded-xl bg-[#087fb9]/10 text-[#087fb9] grid place-items-center">
+                            <Stethoscope className="size-5" />
+                          </span>
+                          <div>
+                            <div className="text-sm font-extrabold text-slate-900">{doc.doctorName}</div>
+                            <div className="text-xs text-slate-500">{doc.completed} completed today</div>
+                          </div>
+                        </div>
+                        <span className="px-3 py-1 rounded-xl bg-[#071426] text-white text-xs font-black">
+                          {doc.count}
+                        </span>
+                      </Link>
+                    ))}
+                  </div>
+                )}
+
+                <div className="pt-2 flex flex-wrap gap-2.5">
                   <Link
                     href="/app/appointments"
-                    className="inline-flex items-center gap-1 rounded-lg bg-[#087fb9] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#076da0]"
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#087fb9] hover:bg-[#076da0] px-4 py-2.5 text-xs font-extrabold text-white"
                   >
                     Open Appointments Queue <ArrowRight className="size-3.5" />
                   </Link>
-                  <button
-                    type="button"
-                    onClick={() => setActiveCube(null)}
-                    className="p-1 text-slate-400 hover:text-slate-700"
+                  <Link
+                    href="/app/clinic-operations"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-4 py-2.5 text-xs font-bold text-slate-800"
                   >
-                    <X className="size-4" />
-                  </button>
+                    Doctor OPD Roster <ArrowRight className="size-3.5" />
+                  </Link>
+                  <Link
+                    href="/app/contacts"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-4 py-2.5 text-xs font-bold text-slate-800"
+                  >
+                    Patient Directory <ArrowRight className="size-3.5" />
+                  </Link>
                 </div>
               </div>
-              {data.doctorsToday.length === 0 ? (
-                <p className="text-xs text-slate-500 py-2">
-                  No OPD appointments scheduled for today yet.
-                </p>
-              ) : (
-                <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-                  {data.doctorsToday.map((doc) => (
-                    <Link
-                      key={doc.doctorName}
-                      href="/app/appointments"
-                      className="rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 p-3 flex items-center justify-between transition"
-                    >
-                      <div>
-                        <div className="text-xs font-extrabold text-slate-900">{doc.doctorName}</div>
-                        <div className="text-[11px] text-slate-500">{doc.completed} completed today</div>
-                      </div>
-                      <span className="px-2.5 py-1 rounded-lg bg-[#087fb9]/10 text-[#087fb9] text-xs font-black">
-                        {doc.count} {doc.count === 1 ? "visit" : "visits"}
-                      </span>
-                    </Link>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
+            )}
 
-          {activeCube === "revenue" && (
-            <div className="rounded-2xl border border-emerald-500/30 bg-white p-4 shadow-sm space-y-3">
-              <div className="flex items-center justify-between">
-                <h3 className="text-sm font-extrabold text-slate-900">
-                  Today&apos;s Revenue Breakup (Cash vs Online)
-                </h3>
-                <div className="flex items-center gap-2">
+            {flippedSquare === "revenue" && (
+              <div className="space-y-5">
+                <div>
+                  <div className="text-xs font-extrabold uppercase tracking-wider text-emerald-700">
+                    Daily Financial Collection Summary
+                  </div>
+                  <h2 className="text-2xl sm:text-3xl font-black text-slate-900 mt-1">
+                    {formatInr(data.totalRevenueTodayInr)} Total Revenue Today
+                  </h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Real-time split between Online (UPI/Razorpay/Cashfree) and Cash (Pay at Clinic).
+                  </p>
+                </div>
+
+                <div className="grid sm:grid-cols-3 gap-4">
+                  <div className="rounded-2xl bg-emerald-50 border border-emerald-200 p-4">
+                    <div className="text-xs font-bold text-emerald-700 uppercase">Online Payments ({onlinePct}%)</div>
+                    <div className="text-2xl font-black text-emerald-950 mt-1">
+                      {formatInr(data.onlineRevenueTodayInr)}
+                    </div>
+                    <div className="text-[11px] text-emerald-700 mt-1">UPI, Cards &amp; NetBanking</div>
+                  </div>
+                  <div className="rounded-2xl bg-amber-50 border border-amber-200 p-4">
+                    <div className="text-xs font-bold text-amber-800 uppercase">Cash at Clinic ({cashPct}%)</div>
+                    <div className="text-2xl font-black text-amber-950 mt-1">
+                      {formatInr(data.cashRevenueTodayInr)}
+                    </div>
+                    <div className="text-[11px] text-amber-800 mt-1">Front-desk collected</div>
+                  </div>
+                  <div className="rounded-2xl bg-[#071426] text-white p-4">
+                    <div className="text-xs font-bold text-[#18bfc5] uppercase">Gross Today</div>
+                    <div className="text-2xl font-black text-white mt-1">
+                      {formatInr(data.totalRevenueTodayInr)}
+                    </div>
+                    <div className="text-[11px] text-slate-300 mt-1">Across {data.todayBookingsCount} OPD visits</div>
+                  </div>
+                </div>
+
+                <div className="pt-2 flex flex-wrap gap-2.5">
                   <Link
                     href="/app/billing"
-                    className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-700"
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 px-4 py-2.5 text-xs font-extrabold text-white"
                   >
                     Open Billing &amp; Invoices <ArrowRight className="size-3.5" />
                   </Link>
-                  <button
-                    type="button"
-                    onClick={() => setActiveCube(null)}
-                    className="p-1 text-slate-400 hover:text-slate-700"
-                  >
-                    <X className="size-4" />
-                  </button>
-                </div>
-              </div>
-              <div className="grid sm:grid-cols-3 gap-3">
-                <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-3">
-                  <div className="text-[11px] font-bold text-emerald-700 uppercase">Online (UPI / Card)</div>
-                  <div className="text-xl font-black text-emerald-950 mt-1">
-                    {formatInr(data.onlineRevenueTodayInr)}
-                  </div>
-                </div>
-                <div className="rounded-xl bg-amber-50 border border-amber-200 p-3">
-                  <div className="text-[11px] font-bold text-amber-800 uppercase">Cash (Pay at Clinic)</div>
-                  <div className="text-xl font-black text-amber-950 mt-1">
-                    {formatInr(data.cashRevenueTodayInr)}
-                  </div>
-                </div>
-                <div className="rounded-xl bg-slate-900 text-white p-3">
-                  <div className="text-[11px] font-bold text-slate-300 uppercase">Total Today</div>
-                  <div className="text-xl font-black text-white mt-1">
-                    {formatInr(data.totalRevenueTodayInr)}
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {activeCube === "alarms" && (
-            <div className="rounded-2xl border border-rose-300 bg-white p-4 shadow-sm space-y-3">
-              <div className="flex items-center justify-between">
-                <h3 className="text-sm font-extrabold text-slate-900">
-                  Key Alarms — Patient Reports &amp; Messages
-                </h3>
-                <div className="flex items-center gap-2">
                   <Link
                     href="/app/appointments"
-                    className="inline-flex items-center gap-1 rounded-lg bg-[#071426] px-3 py-1.5 text-xs font-bold text-white"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-4 py-2.5 text-xs font-bold text-slate-800"
                   >
-                    Reports Queue <ArrowRight className="size-3.5" />
+                    View Appointment Payments <ArrowRight className="size-3.5" />
+                  </Link>
+                </div>
+              </div>
+            )}
+
+            {flippedSquare === "alarms" && (
+              <div className="space-y-5">
+                <div>
+                  <div className="text-xs font-extrabold uppercase tracking-wider text-rose-600">
+                    Urgent Clinic Attention Required
+                  </div>
+                  <h2 className="text-2xl sm:text-3xl font-black text-slate-900 mt-1">
+                    {data.alarmsCount} Key Alarms &amp; Patient Alerts
+                  </h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Click any uploaded patient report or message below to jump straight to the action screen.
+                  </p>
+                </div>
+
+                {data.alarms.length === 0 ? (
+                  <div className="rounded-2xl border border-dashed border-slate-200 p-8 text-center text-xs text-slate-500">
+                    All caught up! No unreviewed patient reports or unread messages right now.
+                  </div>
+                ) : (
+                  <div className="space-y-2.5">
+                    {data.alarms.map((alarm) => (
+                      <Link
+                        key={alarm.id}
+                        href={alarm.href}
+                        className="rounded-2xl border border-slate-200 bg-slate-50 hover:bg-slate-100 p-3.5 flex items-center justify-between gap-3 transition"
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <span
+                            className={`size-9 rounded-xl grid place-items-center shrink-0 ${
+                              alarm.kind === "report"
+                                ? "bg-teal-100 text-teal-700"
+                                : "bg-rose-100 text-rose-700"
+                            }`}
+                          >
+                            {alarm.kind === "report" ? (
+                              <FileText className="size-4" />
+                            ) : (
+                              <MessageSquare className="size-4" />
+                            )}
+                          </span>
+                          <div className="min-w-0">
+                            <div className="text-xs sm:text-sm font-extrabold text-slate-900 truncate">
+                              {alarm.title}
+                            </div>
+                            <div className="text-[11px] text-slate-500 truncate">{alarm.subtitle}</div>
+                          </div>
+                        </div>
+                        <span className="px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-bold text-[#087fb9] shrink-0 inline-flex items-center gap-1">
+                          Open <ArrowRight className="size-3" />
+                        </span>
+                      </Link>
+                    ))}
+                  </div>
+                )}
+
+                <div className="pt-2 flex flex-wrap gap-2.5">
+                  <Link
+                    href="/app/appointments"
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#071426] px-4 py-2.5 text-xs font-extrabold text-white"
+                  >
+                    Open Follow-Up Reports Queue <ArrowRight className="size-3.5" />
                   </Link>
                   <Link
                     href="/app/conversations"
-                    className="inline-flex items-center gap-1 rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-bold text-white"
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 px-4 py-2.5 text-xs font-extrabold text-white"
                   >
-                    Patient Inbox <ArrowRight className="size-3.5" />
+                    Open Patient Inbox <ArrowRight className="size-3.5" />
                   </Link>
-                  <button
-                    type="button"
-                    onClick={() => setActiveCube(null)}
-                    className="p-1 text-slate-400 hover:text-slate-700"
-                  >
-                    <X className="size-4" />
-                  </button>
                 </div>
               </div>
-              {data.alarms.length === 0 ? (
-                <p className="text-xs text-slate-500 py-2">
-                  All clear! No unreviewed patient reports or unread alerts right now.
-                </p>
-              ) : (
-                <div className="space-y-2">
-                  {data.alarms.map((alarm) => (
-                    <Link
-                      key={alarm.id}
-                      href={alarm.href}
-                      className="rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 p-3 flex items-center justify-between gap-3 transition"
-                    >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <span
-                          className={`size-8 rounded-lg grid place-items-center shrink-0 ${
-                            alarm.kind === "report"
-                              ? "bg-teal-100 text-teal-700"
-                              : "bg-rose-100 text-rose-700"
-                          }`}
-                        >
-                          {alarm.kind === "report" ? (
-                            <FileText className="size-4" />
-                          ) : (
-                            <MessageSquare className="size-4" />
-                          )}
-                        </span>
-                        <div className="min-w-0">
-                          <div className="text-xs font-extrabold text-slate-900 truncate">{alarm.title}</div>
-                          <div className="text-[11px] text-slate-500 truncate">{alarm.subtitle}</div>
-                        </div>
-                      </div>
-                      <span className="text-xs font-bold text-[#087fb9] shrink-0 inline-flex items-center gap-1">
-                        Open <ArrowRight className="size-3" />
-                      </span>
-                    </Link>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
+            )}
 
-          {activeCube === "analytics" && (
-            <div className="rounded-2xl border border-[#F97316]/30 bg-white p-4 shadow-sm space-y-3">
-              <div className="flex items-center justify-between">
-                <h3 className="text-sm font-extrabold text-slate-900">Quick Clinical &amp; Funnel Analytics</h3>
-                <div className="flex items-center gap-2">
+            {flippedSquare === "analytics" && (
+              <div className="space-y-5">
+                <div>
+                  <div className="text-xs font-extrabold uppercase tracking-wider text-[#C2410C]">
+                    Clinical &amp; Automation Performance
+                  </div>
+                  <h2 className="text-2xl sm:text-3xl font-black text-slate-900 mt-1">
+                    {data.completionRatePct}% Consultation Completion Rate
+                  </h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Live operational ratios across OPD visits, follow-ups, Voice AI, and WhatsApp.
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  <div className="rounded-2xl bg-emerald-50 border border-emerald-200 p-4">
+                    <div className="text-[11px] font-bold uppercase text-emerald-700">Completion Rate</div>
+                    <div className="text-2xl font-black text-emerald-950 mt-1">{data.completionRatePct}%</div>
+                  </div>
+                  <div className="rounded-2xl bg-rose-50 border border-rose-200 p-4">
+                    <div className="text-[11px] font-bold uppercase text-rose-700">No-Show Rate</div>
+                    <div className="text-2xl font-black text-rose-950 mt-1">{data.noShowRatePct}%</div>
+                  </div>
+                  <div className="rounded-2xl bg-sky-50 border border-sky-200 p-4">
+                    <div className="text-[11px] font-bold uppercase text-[#087fb9]">Follow-Ups Due</div>
+                    <div className="text-2xl font-black text-slate-900 mt-1">{data.pendingFollowupsCount}</div>
+                  </div>
+                  <div className="rounded-2xl bg-orange-50 border border-orange-200 p-4">
+                    <div className="text-[11px] font-bold uppercase text-[#C2410C]">Voice / WhatsApp</div>
+                    <div className="text-2xl font-black text-slate-900 mt-1">{data.voiceWhatsappBookingsCount}</div>
+                  </div>
+                </div>
+
+                <div className="pt-2 flex flex-wrap gap-2.5">
                   <Link
                     href="/app/analytics"
-                    className="inline-flex items-center gap-1 rounded-lg bg-[#F97316] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#ea580c]"
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#F97316] hover:bg-[#ea580c] px-4 py-2.5 text-xs font-extrabold text-white"
                   >
                     Open Deep Analytics <ArrowRight className="size-3.5" />
                   </Link>
-                  <button
-                    type="button"
-                    onClick={() => setActiveCube(null)}
-                    className="p-1 text-slate-400 hover:text-slate-700"
+                  <Link
+                    href="/app/care-plans"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-4 py-2.5 text-xs font-bold text-slate-800"
                   >
-                    <X className="size-4" />
-                  </button>
+                    Follow-Up Care Plans <ArrowRight className="size-3.5" />
+                  </Link>
+                  <Link
+                    href="/app/campaigns"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-4 py-2.5 text-xs font-bold text-slate-800"
+                  >
+                    Broadcast Campaigns <ArrowRight className="size-3.5" />
+                  </Link>
                 </div>
               </div>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                <div className="rounded-xl bg-slate-50 border border-slate-200 p-3">
-                  <div className="text-[10px] font-bold uppercase text-slate-500">Completion Rate</div>
-                  <div className="text-xl font-black text-emerald-700 mt-1">{data.completionRatePct}%</div>
-                </div>
-                <div className="rounded-xl bg-slate-50 border border-slate-200 p-3">
-                  <div className="text-[10px] font-bold uppercase text-slate-500">No-Show Rate</div>
-                  <div className="text-xl font-black text-rose-600 mt-1">{data.noShowRatePct}%</div>
-                </div>
-                <div className="rounded-xl bg-slate-50 border border-slate-200 p-3">
-                  <div className="text-[10px] font-bold uppercase text-slate-500">Follow-Ups Due</div>
-                  <div className="text-xl font-black text-[#087fb9] mt-1">{data.pendingFollowupsCount}</div>
-                </div>
-                <div className="rounded-xl bg-slate-50 border border-slate-200 p-3">
-                  <div className="text-[10px] font-bold uppercase text-slate-500">Voice / WhatsApp</div>
-                  <div className="text-xl font-black text-slate-900 mt-1">{data.voiceWhatsappBookingsCount}</div>
-                </div>
-              </div>
-            </div>
-          )}
+            )}
+          </div>
+
+          {/* Connected Footer Links Bar */}
+          <div className="pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+            <span className="inline-flex items-center gap-1.5">
+              <UsersRound className="size-3.5 text-[#087fb9]" /> Connected to live {data.organizationName} CRM
+            </span>
+            <button
+              type="button"
+              onClick={() => switchMode("crm")}
+              className="font-bold text-[#087fb9] hover:underline"
+            >
+              Switch to Normal CRM View →
+            </button>
+          </div>
         </div>
       )}
     </div>
