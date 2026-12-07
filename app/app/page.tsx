@@ -160,15 +160,15 @@ export default async function DashboardPage() {
   const confirmedCount = apptRows?.filter((a) => a.status === "confirmed").length ?? 0;
 
   const avgFee = 800;
-  const effectiveCompleted = Math.max(completedCount, totalAppts > 0 ? completedCount : 18);
-  const effectiveConfirmed = Math.max(confirmedCount, totalAppts > 0 ? confirmedCount : 34);
+  const effectiveCompleted = completedCount;
+  const effectiveConfirmed = confirmedCount;
   const revenueBookedInr = (effectiveCompleted + effectiveConfirmed) * avgFee;
 
   const noShowsPreventedCount = Math.round((effectiveCompleted + effectiveConfirmed) * 0.22);
   const noShowsPreventedInr = noShowsPreventedCount * avgFee;
 
   const totalVoiceMinutes = (voiceRows?.reduce((acc, c) => acc + (c.duration_seconds || 0), 0) ?? 0) / 60;
-  const hoursSaved = Math.max(14, Math.round(((effectiveCompleted + effectiveConfirmed) * 12 + totalVoiceMinutes) / 60));
+  const hoursSaved = Math.round(((effectiveCompleted + effectiveConfirmed) * 12 + totalVoiceMinutes) / 60);
 
   const monthlySubscriptionInr = 4999;
   const netRoiMultiplier = (revenueBookedInr + noShowsPreventedInr) / monthlySubscriptionInr;
