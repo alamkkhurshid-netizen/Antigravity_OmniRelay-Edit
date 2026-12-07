@@ -2,6 +2,7 @@ import {NextResponse} from "next/server";
 import {getWorkspace} from "@/lib/workspace";
 import {isWorkerPaused, recordWorkerPauseAudit} from "@/lib/runtime-controls";
 import {executeCampaignDispatch, executeCampaignTestDispatch} from "@/lib/campaign-dispatcher";
+import {parseServiceControls} from "@/lib/service-controls";
 const eventByType:Record<string,string>={care:"care_campaign",marketing:"marketing_campaign",emergency:"emergency_notice"};
 const normalizeAddress=(value:string)=>value.replace(/\D/g,"");
 export async function POST(request:Request){
@@ -132,6 +133,10 @@ export async function PATCH(request:Request){
   return NextResponse.json({ ok: true, testDelivered: true, messageId: testResult.messageId });
  }
  if(action==="send_now"||action==="resume"){
+  const svcControls = parseServiceControls(organization.extra);
+  if (!svcControls.whatsapp_enabled) {
+   return NextResponse.json({error:"WhatsApp Automation is currently OFF in Settings Kill Switch."},{status:403});
+  }
   const pauseCheck=await isWorkerPaused("campaign_dispatch",organization.id);
   if(pauseCheck.paused){
    await recordWorkerPauseAudit("campaign_dispatch",{organizationId:organization.id,controlKey:pauseCheck.controlKey||"WORKER_ENABLED",message:`Campaign dispatch paused via ${pauseCheck.controlKey}: ${pauseCheck.reason}`,metadata:{campaignId:id,action}});

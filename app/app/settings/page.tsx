@@ -1,6 +1,8 @@
 import { redirect } from "next/navigation";
 import { getWorkspace } from "@/lib/workspace";
 import { WorkspaceForm } from "./workspace-form";
+import { ServiceKillSwitchCard } from "@/components/settings/service-kill-switch-card";
+import { parseServiceControls } from "@/lib/service-controls";
 
 export default async function BusinessSetupPage() {
   const { supabase, organization } = await getWorkspace();
@@ -21,5 +23,10 @@ export default async function BusinessSetupPage() {
     supabase.from("google_calendar_connections").select("resource_id,expires_at").eq("organization_id",organization.id)
   ]);
 
-  return <WorkspaceForm organization={organization} profile={profile} locations={locations ?? []} services={services ?? []} resources={resources ?? []} providerProfiles={providerProfiles ?? []} assignments={assignments ?? []} assignmentServices={assignmentServices ?? []} chamberRules={chamberRules ?? []} paymentGateway={paymentGateway} departments={departments??[]} providerDepartments={providerDepartments??[]} calendarConnections={calendarConnections??[]} />;
+  return (
+    <>
+      <ServiceKillSwitchCard initialControls={parseServiceControls(organization.extra)} />
+      <WorkspaceForm organization={organization} profile={profile} locations={locations ?? []} services={services ?? []} resources={resources ?? []} providerProfiles={providerProfiles ?? []} assignments={assignments ?? []} assignmentServices={assignmentServices ?? []} chamberRules={chamberRules ?? []} paymentGateway={paymentGateway} departments={departments??[]} providerDepartments={providerDepartments??[]} calendarConnections={calendarConnections??[]} />
+    </>
+  );
 }
