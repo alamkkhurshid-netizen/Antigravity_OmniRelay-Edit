@@ -7,6 +7,7 @@ type NetworkLink = {
   id: string;
   doctor_id: string;
   organization_id: string;
+  resource_id?: string | null;
   role: "owner" | "visiting";
   status: "pending" | "active" | "revoked";
   payment_mode: "online_and_offline" | "pay_at_clinic";
@@ -21,10 +22,12 @@ export function ConnectedNetworkCard() {
   const [myDoctor, setMyDoctor] = useState<{ id: string; doc_code: string; full_name: string; specialty?: string; personal_bot_active?: boolean } | null>(null);
   const [clinicLinks, setClinicLinks] = useState<NetworkLink[]>([]);
   const [myDoctorLinks, setMyDoctorLinks] = useState<NetworkLink[]>([]);
+  const [clinicResources, setClinicResources] = useState<Array<{ id: string; name: string; resource_type: string }>>([]);
 
   // Forms
   const [docCodeInput, setDocCodeInput] = useState("");
   const [inviteRole, setInviteRole] = useState<"visiting" | "owner">("visiting");
+  const [inviteResourceId, setInviteResourceId] = useState("");
   const [travelBuffer, setTravelBuffer] = useState("30");
   const [clnCodeInput, setClnCodeInput] = useState("");
   const [bufferWarningOpen, setBufferWarningOpen] = useState(false);
@@ -48,6 +51,7 @@ export function ConnectedNetworkCard() {
       setMyDoctor(json.my_doctor ?? null);
       setClinicLinks(Array.isArray(json.clinic_links) ? json.clinic_links : []);
       setMyDoctorLinks(Array.isArray(json.my_doctor_links) ? json.my_doctor_links : []);
+      setClinicResources(Array.isArray(json.clinic_resources) ? json.clinic_resources : []);
     } finally {
       setLoading(false);
     }
@@ -89,6 +93,7 @@ export function ConnectedNetworkCard() {
       action: "invite_doc_by_code",
       doc_code: docCodeInput.trim().toUpperCase(),
       role: inviteRole,
+      resource_id: inviteResourceId || null,
       travel_buffer_mins: Number(travelBuffer),
     });
     if (res?.ok) {
@@ -211,6 +216,20 @@ export function ConnectedNetworkCard() {
               className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
             />
           </div>
+          {clinicResources.length > 0 && (
+            <select
+              value={inviteResourceId}
+              onChange={(e) => setInviteResourceId(e.target.value)}
+              className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
+            >
+              <option value="">Map to local chamber / doctor calendar (optional)…</option>
+              {clinicResources.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.name} ({r.resource_type})
+                </option>
+              ))}
+            </select>
+          )}
           <button
             type="button"
             disabled={busy || !docCodeInput.trim()}
@@ -225,26 +244,49 @@ export function ConnectedNetworkCard() {
               {clinicLinks.map((lnk) => (
                 <div
                   key={lnk.id}
-                  className="rounded-lg bg-white border border-slate-200 px-2.5 py-2 flex items-center justify-between text-[11px]"
+                  className="rounded-lg bg-white border border-slate-200 px-2.5 py-2 space-y-1.5 text-[11px]"
                 >
-                  <div>
-                    <strong className="text-slate-900">{lnk.doctor?.full_name || "Doctor"}</strong>{" "}
-                    <span className="font-mono text-slate-400">{lnk.doctor?.doc_code}</span>
-                    <div className="text-[10px] text-slate-500">
-                      {lnk.role === "owner" ? "Owner · Online+Offline" : "Visiting · Pay at Clinic"} · {lnk.travel_buffer_mins}m buffer
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <strong className="text-slate-900">{lnk.doctor?.full_name || "Doctor"}</strong>{" "}
+                      <span className="font-mono text-slate-400">{lnk.doctor?.doc_code}</span>
+                      <div className="text-[10px] text-slate-500">
+                        {lnk.role === "owner" ? "Owner · Online+Offline" : "Visiting · Pay at Clinic"} · {lnk.travel_buffer_mins}m buffer
+                      </div>
                     </div>
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                        lnk.status === "active"
+                          ? "bg-emerald-100 text-emerald-800"
+                          : lnk.status === "pending"
+                            ? "bg-amber-100 text-amber-800"
+                            : "bg-slate-100 text-slate-500"
+                      }`}
+                    >
+                      {lnk.status}
+                    </span>
                   </div>
-                  <span
-                    className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
-                      lnk.status === "active"
-                        ? "bg-emerald-100 text-emerald-800"
-                        : lnk.status === "pending"
-                          ? "bg-amber-100 text-amber-800"
-                          : "bg-slate-100 text-slate-500"
-                    }`}
-                  >
-                    {lnk.status}
-                  </span>
+                  {clinicResources.length > 0 && (
+                    <select
+                      value={lnk.resource_id ?? ""}
+                      disabled={busy}
+                      onChange={(e) =>
+                        void postNetwork({
+                          action: "map_resource",
+                          link_id: lnk.id,
+                          resource_id: e.target.value || null,
+                        })
+                      }
+                      className="w-full rounded border border-slate-200 bg-slate-50 px-2 py-1 text-[10px] text-slate-700"
+                    >
+                      <option value="">Unmapped — select local calendar to enable auto-sync</option>
+                      {clinicResources.map((r) => (
+                        <option key={r.id} value={r.id}>
+                          Calendar: {r.name}
+                        </option>
+                      ))}
+                    </select>
+                  )}
                 </div>
               ))}
             </div>
@@ -305,9 +347,24 @@ export function ConnectedNetworkCard() {
                       </button>
                     </div>
                   ) : (
-                    <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold uppercase">
-                      {lnk.status}
-                    </span>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {lnk.status === "active" && lnk.organization_id !== orgInfo?.id && (
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={async () => {
+                            const res = await postNetwork({ action: "switch_clinic", organization_id: lnk.organization_id });
+                            if (res?.ok) window.location.reload();
+                          }}
+                          className="px-2 py-0.5 rounded bg-[#071426] hover:bg-[#0B2A4A] text-white text-[10px] font-bold"
+                        >
+                          Switch
+                        </button>
+                      )}
+                      <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold uppercase">
+                        {lnk.organization_id === orgInfo?.id ? "current" : lnk.status}
+                      </span>
+                    </div>
                   )}
                 </div>
               ))}
