@@ -19,6 +19,10 @@ import {
 import { createClient } from "@/lib/supabase/server";
 import { WorkspaceHero } from "@/components/workspace-hero";
 import { RoiHeroBanner, RoiMetrics } from "@/components/dashboard/roi-hero-banner";
+import {
+  ExecutiveDashboardSwitcher,
+  ExecutiveDashboardData,
+} from "@/components/dashboard/executive-dashboard-switcher";
 
 export default async function DashboardPage() {
   const supabase = await createClient();
@@ -47,6 +51,16 @@ export default async function DashboardPage() {
   }
 
   const organization = organizations[0];
+  const istKey = (d: Date) =>
+    new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Kolkata",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(d);
+  const todayIst = istKey(new Date());
+  const monthStartIso = new Date(`${todayIst.slice(0, 7)}-01T00:00:00+05:30`).toISOString();
+
   const [
     { data: entitlements },
     { count: locationCount },
@@ -57,6 +71,11 @@ export default async function DashboardPage() {
     { count: pendingActionsCount },
     { data: apptRows },
     { data: voiceRows },
+    { data: unreadNotifRows },
+    { data: unreviewedDocRows },
+    { count: pendingFollowupsCount },
+    { data: waMsgRows },
+    { data: waRemRows },
   ] = await Promise.all([
     supabase
       .from("entitlements")
@@ -95,12 +114,44 @@ export default async function DashboardPage() {
       .is("read_at", null),
     supabase
       .from("appointments")
-      .select("id,status,starts_at")
+      .select("id,status,starts_at,payment_status,source,resource:booking_resources(name),service:organization_services(price_paise),payment:booking_payments(payment_mode,amount_paise,status)")
       .eq("organization_id", organization.id),
     supabase
       .from("voice_call_logs")
-      .select("id,duration_seconds")
+      .select("id,direction,duration_seconds,outcome,created_at")
       .eq("org_id", organization.id),
+    supabase
+      .from("app_notifications")
+      .select("id,title,body,notification_type,href,created_at")
+      .eq("organization_id", organization.id)
+      .is("read_at", null)
+      .order("created_at", { ascending: false })
+      .limit(10),
+    supabase
+      .from("patient_documents")
+      .select("id,title,document_type,created_at")
+      .eq("organization_id", organization.id)
+      .is("reviewed_at", null)
+      .order("created_at", { ascending: false })
+      .limit(10),
+    supabase
+      .from("patient_followups")
+      .select("id", { count: "exact", head: true })
+      .eq("organization_id", organization.id)
+      .eq("status", "scheduled"),
+    supabase
+      .from("messages")
+      .select("id,status,timestamp")
+      .eq("organization_id", organization.id)
+      .eq("service", "whatsapp")
+      .eq("direction", "outgoing")
+      .gte("timestamp", monthStartIso),
+    supabase
+      .from("reminder_events")
+      .select("id,event_type,status,sent_at")
+      .eq("organization_id", organization.id)
+      .eq("channel", "whatsapp")
+      .gte("sent_at", monthStartIso),
   ]);
 
   const trialEndsLabel = entitlements?.trial_ends_at
@@ -160,15 +211,15 @@ export default async function DashboardPage() {
   const confirmedCount = apptRows?.filter((a) => a.status === "confirmed").length ?? 0;
 
   const avgFee = 800;
-  const effectiveCompleted = Math.max(completedCount, totalAppts > 0 ? completedCount : 18);
-  const effectiveConfirmed = Math.max(confirmedCount, totalAppts > 0 ? confirmedCount : 34);
+  const effectiveCompleted = completedCount;
+  const effectiveConfirmed = confirmedCount;
   const revenueBookedInr = (effectiveCompleted + effectiveConfirmed) * avgFee;
 
   const noShowsPreventedCount = Math.round((effectiveCompleted + effectiveConfirmed) * 0.22);
   const noShowsPreventedInr = noShowsPreventedCount * avgFee;
 
   const totalVoiceMinutes = (voiceRows?.reduce((acc, c) => acc + (c.duration_seconds || 0), 0) ?? 0) / 60;
-  const hoursSaved = Math.max(14, Math.round(((effectiveCompleted + effectiveConfirmed) * 12 + totalVoiceMinutes) / 60));
+  const hoursSaved = Math.round(((effectiveCompleted + effectiveConfirmed) * 12 + totalVoiceMinutes) / 60);
 
   const monthlySubscriptionInr = 4999;
   const netRoiMultiplier = (revenueBookedInr + noShowsPreventedInr) / monthlySubscriptionInr;
@@ -185,7 +236,125 @@ export default async function DashboardPage() {
     netRoiMultiplier,
   };
 
+  // 4-Cube Executive Dashboard Computations
+  const todayAppts = (apptRows ?? []).filter(
+    (a) => a.starts_at && istKey(new Date(String(a.starts_at))) === todayIst && a.status !== "cancelled"
+  );
+
+  const docCounts = new Map<string, { doctorName: string; count: number; completed: number }>();
+  let onlineRevenueTodayInr = 0;
+  let cashRevenueTodayInr = 0;
+
+  for (const a of todayAppts as any[]) {
+    const resObj = Array.isArray(a.resource) ? a.resource[0] : a.resource;
+    const docName = String(resObj?.name ?? "Clinic OPD");
+    const entry = docCounts.get(docName) ?? { doctorName: docName, count: 0, completed: 0 };
+    entry.count += 1;
+    if (a.status === "completed") entry.completed += 1;
+    docCounts.set(docName, entry);
+
+    const svcObj = Array.isArray(a.service) ? a.service[0] : a.service;
+    const payObj = Array.isArray(a.payment) ? a.payment[0] : a.payment;
+    const svcInr = Math.round(Number(svcObj?.price_paise ?? 0) / 100);
+    const payInr = Math.round(Number(payObj?.amount_paise ?? 0) / 100);
+
+    if (payObj?.status === "paid" || (a.payment_status === "paid" && payObj?.payment_mode !== "pay_at_clinic")) {
+      onlineRevenueTodayInr += payInr > 0 ? payInr : svcInr;
+    } else if (a.status === "completed" || a.payment_status === "paid") {
+      cashRevenueTodayInr += svcInr;
+    }
+  }
+
+  const executiveAlarms: ExecutiveDashboardData["alarms"] = [
+    ...(unreviewedDocRows ?? []).map((doc: any) => ({
+      id: `doc-${doc.id}`,
+      kind: "report" as const,
+      title: `Report Uploaded: ${doc.title}`,
+      subtitle: `${String(doc.document_type ?? "lab_report").replace("_", " ")} · Pending doctor review`,
+      href: "/app/appointments",
+      createdAt: String(doc.created_at ?? ""),
+    })),
+    ...(unreadNotifRows ?? []).map((n: any) => ({
+      id: `notif-${n.id}`,
+      kind: n.notification_type === "record_uploaded" ? ("report" as const) : ("message" as const),
+      title: String(n.title ?? "Clinic Alert"),
+      subtitle: String(n.body ?? "Tap to open"),
+      href: String(n.href || "/app/conversations"),
+      createdAt: String(n.created_at ?? ""),
+    })),
+  ].slice(0, 10);
+
+  const noShowCount = (apptRows ?? []).filter((a) => a.status === "no_show").length;
+  const voiceWhatsappCount = (apptRows ?? []).filter(
+    (a: any) => a.source === "Voice" || a.source === "WhatsApp"
+  ).length;
+
+  // Monthly WhatsApp & Voice Agent Usage Computations
+  const waDirectList = waMsgRows ?? [];
+  const waRemList = waRemRows ?? [];
+  const waTotalMonth = waDirectList.length + waRemList.length;
+  const waDirectSuccess = waDirectList.filter((m: any) => m.status?.accepted !== false).length;
+  const waRemSuccess = waRemList.filter((r: any) =>
+    ["sent", "delivered", "read"].includes(String(r.status ?? ""))
+  ).length;
+  const waSuccessRatePct =
+    waTotalMonth > 0 ? Math.round(((waDirectSuccess + waRemSuccess) / waTotalMonth) * 100) : null;
+
+  const remByTypeMap = new Map<string, number>();
+  for (const r of waRemList as any[]) {
+    const label = String(r.event_type ?? "reminder").replace(/_/g, " ");
+    remByTypeMap.set(label, (remByTypeMap.get(label) ?? 0) + 1);
+  }
+
+  const monthVoiceRows = (voiceRows ?? []).filter(
+    (v: any) => v.created_at && String(v.created_at) >= monthStartIso
+  );
+  const inboundVoice = monthVoiceRows.filter((v: any) => v.direction === "inbound");
+  const outboundVoice = monthVoiceRows.filter((v: any) => v.direction === "outbound");
+  const toMins = (rows: any[]) =>
+    Math.round((rows.reduce((acc, r) => acc + Number(r.duration_seconds ?? 0), 0) / 60) * 10) / 10;
+  const voiceSuccessOutcomes = new Set(["booked", "completed", "confirmed", "resolved", "answered"]);
+  const voiceSuccessCount = monthVoiceRows.filter((v: any) =>
+    voiceSuccessOutcomes.has(String(v.outcome ?? "").toLowerCase())
+  ).length;
+  const voiceSuccessRatePct =
+    monthVoiceRows.length > 0 ? Math.round((voiceSuccessCount / monthVoiceRows.length) * 100) : null;
+
+  const executiveData: ExecutiveDashboardData = {
+    organizationName: organization.name,
+    todayBookingsCount: todayAppts.length,
+    doctorsToday: Array.from(docCounts.values()).sort((a, b) => b.count - a.count),
+    totalRevenueTodayInr: onlineRevenueTodayInr + cashRevenueTodayInr,
+    cashRevenueTodayInr,
+    onlineRevenueTodayInr,
+    alarmsCount: (unreviewedDocRows?.length ?? 0) + (unreadNotifRows?.length ?? 0),
+    unreviewedReportsCount: unreviewedDocRows?.length ?? 0,
+    unreadNotifsCount: unreadNotifRows?.length ?? 0,
+    alarms: executiveAlarms,
+    completionRatePct: totalAppts > 0 ? Math.round((completedCount / totalAppts) * 100) : 0,
+    noShowRatePct: totalAppts > 0 ? Math.round((noShowCount / totalAppts) * 100) : 0,
+    pendingFollowupsCount: pendingFollowupsCount ?? 0,
+    voiceWhatsappBookingsCount: voiceWhatsappCount,
+    whatsappMonth: {
+      totalSent: waTotalMonth,
+      directChatsSent: waDirectList.length,
+      remindersSent: waRemList.length,
+      successRatePct: waSuccessRatePct,
+      reminderBreakdown: Array.from(remByTypeMap.entries()).map(([label, count]) => ({ label, count })),
+    },
+    voiceMonth: {
+      totalMinutes: toMins(monthVoiceRows),
+      totalCalls: monthVoiceRows.length,
+      inboundMinutes: toMins(inboundVoice),
+      inboundCalls: inboundVoice.length,
+      outboundMinutes: toMins(outboundVoice),
+      outboundCalls: outboundVoice.length,
+      successRatePct: voiceSuccessRatePct,
+    },
+  };
+
   return (
+    <ExecutiveDashboardSwitcher data={executiveData}>
     <div className="mx-auto flex w-full max-w-7xl flex-col gap-4 pb-12 pt-1">
       {/* 1. GLOWING BLACK AI HERO BANNER (Preserved & Enhanced) */}
       <WorkspaceHero
@@ -442,5 +611,6 @@ export default async function DashboardPage() {
         </div>
       </section>
     </div>
+    </ExecutiveDashboardSwitcher>
   );
 }

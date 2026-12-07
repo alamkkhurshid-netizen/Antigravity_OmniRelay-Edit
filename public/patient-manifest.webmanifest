@@ -1,0 +1,31 @@
+{
+  "name": "Synthycon Care Pass",
+  "short_name": "Care Pass",
+  "description": "Your personal Synthycon Care Pass for bookings, prescriptions, alarms, and clinic updates.",
+  "start_url": "/patient",
+  "scope": "/patient",
+  "display": "standalone",
+  "background_color": "#071426",
+  "theme_color": "#071426",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/pwa-assets/manifest-icon-192.maskable.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-assets/manifest-icon-512.maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-assets/manifest-icon-512.maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

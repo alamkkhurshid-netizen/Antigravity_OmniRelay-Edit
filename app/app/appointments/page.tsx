@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { getWorkspace } from "@/lib/workspace";
 import { AppointmentManager } from "./appointment-manager";
 import { ReceptionBoard } from "./reception-board";
+import { FollowUpReportsPanel } from "@/components/clinic-operations/follow-up-reports-panel";
 
 export default async function AppointmentsPage() {
   const { supabase, organization } = await getWorkspace();
@@ -26,5 +27,5 @@ export default async function AppointmentsPage() {
   ]);
   // The server timestamp keeps the first render deterministic for the client calendar.
   const nowIso = new Date().toISOString();
-  return <><ReceptionBoard organizationId={organization.id} appointments={appointments as any ?? []} resources={resources ?? []} locations={locations ?? []} queueEntries={queueEntries ?? []} nowIso={nowIso}/><AppointmentManager organizationId={organization.id} organizationName={organization.name} businessCategory={(organization as any).category ?? "Clinic"} locations={locations ?? []} services={(services ?? []).filter((service) => service.booking_enabled)} resources={resources ?? []} appointments={appointments as any ?? []} availability={availability ?? []} exceptions={exceptions ?? []} reminders={reminders as any ?? []} bookingSlug={bookingPage?.active ? bookingPage.slug : ""} whatsappNumber={whatsappConnection?.display_address??""} reminderCount={reminderCount ?? 0} nowIso={nowIso} providerDepartments={providerDepartments??[]} /></>;
+  return <><FollowUpReportsPanel /><ReceptionBoard organizationId={organization.id} appointments={appointments as any ?? []} resources={resources ?? []} locations={locations ?? []} queueEntries={queueEntries ?? []} nowIso={nowIso}/><AppointmentManager organizationId={organization.id} organizationName={organization.name} businessCategory={(organization as any).category ?? "Clinic"} locations={locations ?? []} services={(services ?? []).filter((service) => service.booking_enabled)} resources={resources ?? []} appointments={appointments as any ?? []} availability={availability ?? []} exceptions={exceptions ?? []} reminders={reminders as any ?? []} bookingSlug={bookingPage?.active ? bookingPage.slug : ""} whatsappNumber={whatsappConnection?.display_address??""} reminderCount={reminderCount ?? 0} nowIso={nowIso} providerDepartments={providerDepartments??[]} /></>;
 }
