@@ -137,7 +137,7 @@ export function ExecutiveDashboardSwitcher({
           <span className="text-xs font-bold text-slate-900">{data.organizationName}</span>
           <span className="text-[11px] text-slate-400">·</span>
           <span className="text-[11px] font-medium text-slate-500">
-            {viewMode === "executive" ? "4-Square Executive View" : "Normal CRM View"}
+            {viewMode === "executive" ? "Executive Dashboard" : "Normal CRM View"}
           </span>
         </div>
         <div className="inline-flex rounded-lg bg-slate-100 p-0.5">
@@ -150,7 +150,7 @@ export function ExecutiveDashboardSwitcher({
                 : "text-slate-600 hover:text-slate-900"
             }`}
           >
-            <LayoutGrid className="size-3.5" /> 4-Square View
+            <LayoutGrid className="size-3.5" /> Executive Dashboard
           </button>
           <button
             type="button"
