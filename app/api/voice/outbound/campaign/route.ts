@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getWorkspace } from "@/lib/workspace";
 import { getActorVoiceRole, resolveAuthorizedCallerId } from "@/lib/voice/security";
 import { getVoiceQuotaStatus } from "@/lib/billing/voice-quota";
+import { parseServiceControls } from "@/lib/service-controls";
 
 export const dynamic = "force-dynamic";
 
@@ -14,6 +15,14 @@ export async function GET() {
 
     if (!user || !organization) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const controls = parseServiceControls(organization.extra);
+    if (!controls.outbound_voice_enabled) {
+      return NextResponse.json(
+        { error: "Outbound Voice AI is currently OFF in Settings Kill Switch." },
+        { status: 403 }
+      );
     }
 
     const { data: appts, error } = await supabase
@@ -56,6 +65,14 @@ export async function POST(request: Request) {
 
     if (!user || !organization) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const controls = parseServiceControls(organization.extra);
+    if (!controls.outbound_voice_enabled) {
+      return NextResponse.json(
+        { error: "Outbound Voice AI is currently OFF in Settings Kill Switch." },
+        { status: 403 }
+      );
     }
 
     const { role, clinicRole } = await getActorVoiceRole(supabase, organization.id, user.id);

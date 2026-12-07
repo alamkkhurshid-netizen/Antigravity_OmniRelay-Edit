@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getWorkspace } from "@/lib/workspace";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { parseServiceControls } from "@/lib/service-controls";
 
 export async function POST(request: Request) {
   try {
@@ -8,6 +9,14 @@ export async function POST(request: Request) {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
     if (!organization) return NextResponse.json({ error: "Workspace not found." }, { status: 409 });
+
+    const controls = parseServiceControls(organization.extra);
+    if (!controls.whatsapp_enabled) {
+      return NextResponse.json(
+        { error: "WhatsApp Automation is currently OFF in Settings Kill Switch." },
+        { status: 403 }
+      );
+    }
 
     const payload = await request.json().catch(() => ({})) as {
       phone?: string;
