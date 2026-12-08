@@ -379,10 +379,18 @@ export function generateDailyRosterCsv(
 /**
  * Generates responsive HTML email content for the Daily Roster dispatch.
  */
+export function shouldSendDoctorOnboardingNudge(claimStatus?: string | null, lastActiveAt?: string | null): boolean {
+  if (claimStatus !== "claimed") return true;
+  if (!lastActiveAt) return true;
+  const lastMs = Date.parse(lastActiveAt);
+  if (!Number.isFinite(lastMs)) return true;
+  return Date.now() - lastMs > 14 * 24 * 60 * 60 * 1000;
+}
+
 export function generateRosterEmailHtml(
   roster: DailyRosterData,
   doctorResourceId?: string,
-  networkDoc?: { docCode: string; claimStatus?: string; appUrl?: string }
+  networkDoc?: { docCode: string; claimStatus?: string; lastActiveAt?: string | null; appUrl?: string }
 ): { subject: string; html: string; recipientDoctorName?: string } {
   const isDoctorEmail = Boolean(doctorResourceId);
   const targetDoctor = isDoctorEmail
@@ -406,15 +414,20 @@ export function generateRosterEmailHtml(
     : `Here is the daily patient booking summary and end-of-day roster for <strong>${roster.organizationName}</strong> on <strong>${roster.date}</strong>. A full spreadsheet is also attached for your records.`;
 
   const baseAppUrl = (networkDoc?.appUrl || "https://omnirelay-main.vercel.app").replace(/\/+$/, "");
+  const showOnboardingNudge = shouldSendDoctorOnboardingNudge(networkDoc?.claimStatus, networkDoc?.lastActiveAt);
   const docIdBanner =
     isDoctorEmail && networkDoc?.docCode
       ? `<div style="margin: 16px 0; padding: 12px 14px; border-radius: 10px; background: #ecfeff; border: 1px solid #a5f3fc; color: #0f172a; font-size: 13px;">
           <div><strong>Your Synthycon Doctor ID:</strong> <code style="background:#071426;color:#18bfc5;padding:2px 8px;border-radius:6px;font-weight:700;">${networkDoc.docCode}</code></div>
-          <div style="margin-top:6px;font-size:12px;color:#334155;">${
-            networkDoc.claimStatus === "unclaimed"
-              ? `Claim your ID to sync all your clinics &amp; manage leave in one app: <a href="${baseAppUrl}/onboarding?doc=${encodeURIComponent(networkDoc.docCode)}" style="color:#087fb9;font-weight:700;">Claim ${networkDoc.docCode}</a>`
-              : `View your multi-chamber booking link: <a href="${baseAppUrl}/doc/${encodeURIComponent(networkDoc.docCode)}" style="color:#087fb9;font-weight:700;">${baseAppUrl}/doc/${networkDoc.docCode}</a>`
-          }</div>
+          ${
+            showOnboardingNudge
+              ? `<div style="margin-top:6px;font-size:12px;color:#334155;">${
+                  networkDoc.claimStatus === "unclaimed"
+                    ? `Onboard once to view all your clinics &amp; manage leave in one app:`
+                    : `We noticed you haven't checked your Synthycon workspace recently — reopen anytime:`
+                } <a href="${baseAppUrl}/onboarding?doc=${encodeURIComponent(networkDoc.docCode)}" style="color:#087fb9;font-weight:700;">Open Synthycon (${networkDoc.docCode})</a></div>`
+              : ""
+          }
         </div>`
       : "";
 
@@ -531,14 +544,15 @@ export function generateRosterEmailHtml(
 export function buildDoctorWhatsAppRosterText(
   roster: DailyRosterData,
   doc: DoctorSummary,
-  networkDoc?: { docCode?: string | null; claimStatus?: string | null; appUrl?: string }
+  networkDoc?: { docCode?: string | null; claimStatus?: string | null; lastActiveAt?: string | null; appUrl?: string }
 ): string {
   const baseAppUrl = (networkDoc?.appUrl || "https://omnirelay-main.vercel.app").replace(/\/+$/, "");
+  const showOnboardingNudge = shouldSendDoctorOnboardingNudge(networkDoc?.claimStatus, networkDoc?.lastActiveAt);
   const docCodeLine = networkDoc?.docCode
-    ? `\nYour Synthycon Doctor ID: *${networkDoc.docCode}*\n${
-        networkDoc.claimStatus === "unclaimed"
-          ? `Claim & sync all clinics: ${baseAppUrl}/onboarding?doc=${encodeURIComponent(networkDoc.docCode)}`
-          : `Chamber link: ${baseAppUrl}/doc/${encodeURIComponent(networkDoc.docCode)}`
+    ? `\nYour Synthycon Doctor ID: *${networkDoc.docCode}*${
+        showOnboardingNudge
+          ? `\nOpen Synthycon to sync all clinics: ${baseAppUrl}/onboarding?doc=${encodeURIComponent(networkDoc.docCode)}`
+          : ""
       }`
     : "";
   return `Hello Dr. ${doc.doctorName},\n${roster.organizationName} OPD Summary (${roster.date}):\nTotal Bookings: ${doc.totalBookings} | Confirmed: ${doc.confirmedCount} | Seen: ${doc.arrivedCount + doc.completedCount} | Cancelled: ${doc.cancelledCount}${docCodeLine}`;

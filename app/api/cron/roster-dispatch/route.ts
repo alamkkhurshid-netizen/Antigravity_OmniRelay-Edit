@@ -8,6 +8,7 @@ import {
   generateDailyRosterCsv,
   generateRosterEmailHtml,
   formatKolkataDate,
+  shouldSendDoctorOnboardingNudge,
 } from "@/lib/daily-roster";
 
 export async function GET(request: Request) {
@@ -142,18 +143,19 @@ export async function GET(request: Request) {
       const [{ data: netLinks }] = await Promise.all([
         admin
           .from("doctor_clinic_links")
-          .select("resource_id, doctor:network_doctors(doc_code, claim_status, phone_e164)")
+          .select("resource_id, doctor:network_doctors(doc_code, claim_status, last_active_at, phone_e164)")
           .eq("organization_id", org.id)
           .eq("status", "active"),
       ]);
 
-      const netByResource = new Map<string, { docCode: string; claimStatus?: string; phoneE164?: string | null }>();
+      const netByResource = new Map<string, { docCode: string; claimStatus?: string; lastActiveAt?: string | null; phoneE164?: string | null }>();
       for (const l of (netLinks ?? []) as any[]) {
         const docObj = Array.isArray(l.doctor) ? l.doctor[0] : l.doctor;
         if (l.resource_id && docObj?.doc_code) {
           netByResource.set(String(l.resource_id), {
             docCode: String(docObj.doc_code),
             claimStatus: String(docObj.claim_status ?? "claimed"),
+            lastActiveAt: docObj.last_active_at ? String(docObj.last_active_at) : null,
             phoneE164: docObj.phone_e164 ? String(docObj.phone_e164) : null,
           });
         }
@@ -165,7 +167,7 @@ export async function GET(request: Request) {
           const { subject, html } = generateRosterEmailHtml(
             rosterData,
             doc.resourceId,
-            netDoc ? { docCode: netDoc.docCode, claimStatus: netDoc.claimStatus, appUrl } : undefined
+            netDoc ? { docCode: netDoc.docCode, claimStatus: netDoc.claimStatus, lastActiveAt: netDoc.lastActiveAt, appUrl } : undefined
           );
           const csvAttachment = generateDailyRosterCsv(rosterData, doc.resourceId);
           const docSlug = doc.doctorName.toLowerCase().replace(/[^a-z0-9_-]/g, "-");
@@ -193,13 +195,14 @@ export async function GET(request: Request) {
           const waText = buildDoctorWhatsAppRosterText(rosterData, doc, {
             docCode: netDoc?.docCode,
             claimStatus: netDoc?.claimStatus,
+            lastActiveAt: netDoc?.lastActiveAt,
             appUrl,
           });
-          const actionUrl = netDoc?.docCode
-            ? netDoc.claimStatus === "unclaimed"
+          const sendNudge = shouldSendDoctorOnboardingNudge(netDoc?.claimStatus, netDoc?.lastActiveAt);
+          const actionUrl =
+            netDoc?.docCode && sendNudge
               ? `${appUrl}/onboarding?doc=${encodeURIComponent(netDoc.docCode)}`
-              : `${appUrl}/doc/${encodeURIComponent(netDoc.docCode)}`
-            : appUrl;
+              : "Active on Synthycon App";
           await queueDoctorWhatsAppMessage({
             admin,
             organizationId: org.id,

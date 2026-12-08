@@ -40,11 +40,17 @@ export async function GET() {
 
   let myDoctorLinks: Array<Record<string, unknown>> = [];
   if (myDocRes.data?.id) {
-    const { data } = await db
-      .from("doctor_clinic_links")
-      .select("id, doctor_id, organization_id, resource_id, role, status, payment_mode, travel_buffer_mins, schedule_json, org:organizations(id, name, cln_code)")
-      .eq("doctor_id", myDocRes.data.id)
-      .order("created_at", { ascending: false });
+    const [{ data }] = await Promise.all([
+      db
+        .from("doctor_clinic_links")
+        .select("id, doctor_id, organization_id, resource_id, role, status, payment_mode, travel_buffer_mins, schedule_json, org:organizations(id, name, cln_code)")
+        .eq("doctor_id", myDocRes.data.id)
+        .order("created_at", { ascending: false }),
+      db
+        .from("network_doctors")
+        .update({ last_active_at: new Date().toISOString() })
+        .eq("id", myDocRes.data.id),
+    ]);
     myDoctorLinks = (data as Array<Record<string, unknown>>) ?? [];
   }
 

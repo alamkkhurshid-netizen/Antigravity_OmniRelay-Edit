@@ -55,6 +55,10 @@ export default async function MyChambersPage() {
       .lte("starts_at", weekAheadIso)
       .order("starts_at", { ascending: true })
       .limit(100),
+    admin
+      .from("network_doctors")
+      .update({ last_active_at: new Date().toISOString() })
+      .eq("id", myDoc.id),
   ]);
 
   const linkByOrg = new Map<string, { clinicName: string; clnCode: string | null; role: string; paymentMode: string }>();
