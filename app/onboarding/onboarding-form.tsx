@@ -30,7 +30,8 @@ function getDraftField(field: "name" | "primaryDoctorName" | "locations" | "clin
   }
 }
 
-export function OnboardingForm() {
+export function OnboardingForm({ initialDocCode = "" }: { initialDocCode?: string }) {
+  const [mode, setMode] = useState<"clinic" | "claim_doc">(initialDocCode ? "claim_doc" : "clinic");
   const [step, setStep] = useState(1);
   const [tier, setTier] = useState<"standard" | "premium">("standard");
 
@@ -39,6 +40,20 @@ export function OnboardingForm() {
   const [locations, setLocations] = useState(() => getDraftField("locations", "1"));
   const [clinicMode, setClinicMode] = useState(() => getDraftField("clinicMode", "solo_practitioner"));
   const [primaryDoctorName, setPrimaryDoctorName] = useState(() => getDraftField("primaryDoctorName", ""));
+  const [isPracticingDoctor, setIsPracticingDoctor] = useState(true);
+  const [doctorSpecialty, setDoctorSpecialty] = useState("General Medicine");
+  const [doctorPhone, setDoctorPhone] = useState("");
+
+  // Claim DOC-ID states
+  const [claimDocCode, setClaimDocCode] = useState(initialDocCode);
+  const [claimLookup, setClaimLookup] = useState<{
+    doctor: { doc_code: string; full_name: string; specialty?: string; claim_status?: string; masked_phone?: string | null; masked_email?: string | null; direct_match?: boolean; requires_phone_confirm?: boolean; already_yours?: boolean };
+    linked_clinics: Array<{ link_id: string; organization_id: string; clinic_name: string; cln_code?: string | null; role: string; status: string }>;
+  } | null>(null);
+  const [claimConfirmPhone, setClaimConfirmPhone] = useState("");
+  const [claimOtp, setClaimOtp] = useState("");
+  const [claimSuccess, setClaimSuccess] = useState<{ doc_code: string; full_name: string; linked_clinics: Array<{ clinic_name: string; cln_code?: string | null }> } | null>(null);
+  const [claimBusy, setClaimBusy] = useState(false);
   
   // Double-confirmation gate states
   const [confirmHealthcare, setConfirmHealthcare] = useState(false);
@@ -107,6 +122,9 @@ export function OnboardingForm() {
       p_clinic_mode: clinicMode,
       p_primary_provider_name: primaryDoctorName.trim(),
       p_subscription_tier: selectedTier,
+      p_is_practicing_doctor: isPracticingDoctor,
+      p_doctor_specialty: doctorSpecialty.trim() || "General Medicine",
+      p_doctor_phone: doctorPhone.trim() || null,
     });
 
     if (insertError) {
@@ -173,8 +191,218 @@ export function OnboardingForm() {
       {/* Subtle top accent */}
       <div className="absolute top-0 inset-x-0 h-1 bg-[#18bfc5]" />
       
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4">
         <span className="text-[10px] font-bold tracking-widest text-[#087fb9] uppercase">WORKSPACE FOUNDATION</span>
+        <div className="inline-flex rounded-xl border border-slate-200 bg-slate-100 p-1 text-xs font-bold">
+          <button
+            type="button"
+            onClick={() => setMode("clinic")}
+            className={`px-3 py-1.5 rounded-lg transition ${
+              mode === "clinic" ? "bg-white text-slate-900 shadow-sm" : "text-slate-600 hover:text-slate-900"
+            }`}
+          >
+            Create Clinic (CLN-ID)
+          </button>
+          <button
+            type="button"
+            onClick={() => setMode("claim_doc")}
+            className={`px-3 py-1.5 rounded-lg transition ${
+              mode === "claim_doc" ? "bg-[#071426] text-white shadow-sm" : "text-slate-600 hover:text-slate-900"
+            }`}
+          >
+            I have a Doctor ID
+          </button>
+        </div>
+      </div>
+
+      {mode === "claim_doc" ? (
+        <div className="space-y-5">
+          <div>
+            <h2 className="text-2xl font-semibold tracking-tight text-slate-900">
+              Claim your Synthycon Doctor ID
+            </h2>
+            <p className="mt-2 text-sm text-slate-500">
+              Enter your <code className="font-mono font-bold text-[#087fb9]">DOC-XXXXXX</code> ID to link all clinics &amp; hospitals that already added your OPD schedule.
+            </p>
+          </div>
+
+          <div className="flex gap-2">
+            <input
+              type="text"
+              value={claimDocCode}
+              onChange={(e) => {
+                setClaimDocCode(e.target.value.toUpperCase());
+                setClaimLookup(null);
+              }}
+              placeholder="DOC-XXXXXX"
+              className="flex-1 min-h-[48px] rounded-xl border border-slate-200 bg-white px-4 text-sm font-mono uppercase outline-none focus:border-[#18bfc5]"
+            />
+            <button
+              type="button"
+              disabled={claimBusy || !claimDocCode.trim()}
+              onClick={async () => {
+                setClaimBusy(true);
+                setError("");
+                try {
+                  const res = await fetch("/api/network/claim", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ action: "lookup", doc_code: claimDocCode.trim() }),
+                  });
+                  const json = await res.json();
+                  if (!res.ok) setError(json.error || "Doctor ID not found.");
+                  else setClaimLookup(json);
+                } finally {
+                  setClaimBusy(false);
+                }
+              }}
+              className="px-5 rounded-xl bg-[#071426] hover:bg-[#0B2A4A] text-white text-xs font-bold disabled:opacity-50"
+            >
+              {claimBusy ? "Checking…" : "Find My Clinics"}
+            </button>
+          </div>
+
+          {error && (
+            <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-700">
+              {error}
+            </div>
+          )}
+
+          {claimLookup && !claimSuccess && (
+            <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 space-y-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <div className="text-sm font-bold text-slate-900">{claimLookup.doctor.full_name}</div>
+                  <div className="text-xs text-slate-500">
+                    {claimLookup.doctor.specialty || "Consultant"} · <span className="font-mono">{claimLookup.doctor.doc_code}</span>
+                  </div>
+                </div>
+                <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] font-bold uppercase text-emerald-800">
+                  {claimLookup.linked_clinics.length} linked clinic{claimLookup.linked_clinics.length === 1 ? "" : "s"}
+                </span>
+              </div>
+
+              {claimLookup.linked_clinics.length > 0 && (
+                <div className="space-y-1.5">
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Clinics &amp; Hospitals Waiting for You</div>
+                  {claimLookup.linked_clinics.map((c) => (
+                    <div key={c.link_id} className="rounded-lg border border-slate-200 bg-white px-3 py-2 flex items-center justify-between text-xs">
+                      <span className="font-semibold text-slate-900">{c.clinic_name}</span>
+                      <span className="font-mono text-[11px] text-slate-500">{c.cln_code || c.role}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {claimLookup.doctor.requires_phone_confirm && (
+                <div className="space-y-2">
+                  <label className="block text-xs font-semibold text-slate-700">
+                    Confirm registered phone ({claimLookup.doctor.masked_phone || "10 digits"})
+                  </label>
+                  <input
+                    type="tel"
+                    value={claimConfirmPhone}
+                    onChange={(e) => setClaimConfirmPhone(e.target.value)}
+                    placeholder="Enter 10-digit mobile number"
+                    className="w-full min-h-[42px] rounded-xl border border-slate-200 bg-white px-3 text-xs"
+                  />
+                </div>
+              )}
+
+              {claimLookup.doctor.masked_email && !claimLookup.doctor.direct_match && (
+                <div className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    value={claimOtp}
+                    onChange={(e) => setClaimOtp(e.target.value)}
+                    placeholder="Optional 6-digit email OTP"
+                    className="flex-1 min-h-[40px] rounded-xl border border-slate-200 bg-white px-3 text-xs"
+                  />
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await fetch("/api/network/claim", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ action: "request_otp", doc_code: claimLookup.doctor.doc_code }),
+                      });
+                    }}
+                    className="px-3 py-2 rounded-xl border border-slate-300 bg-white text-[11px] font-bold text-slate-700"
+                  >
+                    Email OTP
+                  </button>
+                </div>
+              )}
+
+              <button
+                type="button"
+                disabled={claimBusy}
+                onClick={async () => {
+                  setClaimBusy(true);
+                  setError("");
+                  try {
+                    const res = await fetch("/api/network/claim", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({
+                        action: "claim",
+                        doc_code: claimLookup.doctor.doc_code,
+                        confirm_phone: claimConfirmPhone,
+                        otp_code: claimOtp,
+                      }),
+                    });
+                    const json = await res.json();
+                    if (!res.ok) setError(json.error || "Unable to verify Doctor ID.");
+                    else setClaimSuccess({ doc_code: json.doctor.doc_code, full_name: json.doctor.full_name, linked_clinics: json.linked_clinics ?? [] });
+                  } finally {
+                    setClaimBusy(false);
+                  }
+                }}
+                className="w-full min-h-[46px] rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold"
+              >
+                {claimBusy ? "Activating…" : `Claim ${claimLookup.doctor.doc_code} & Sync Clinics`}
+              </button>
+            </div>
+          )}
+
+          {claimSuccess && (
+            <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5 space-y-4">
+              <div className="flex items-center gap-2 text-emerald-800 font-bold text-sm">
+                <CheckCircle2 className="size-5" /> {claimSuccess.doc_code} Claimed &amp; Synced!
+              </div>
+              <p className="text-xs text-emerald-900">
+                Welcome, Dr. {claimSuccess.full_name}. Your {claimSuccess.linked_clinics.length} linked clinic(s) are now active on your account.
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {claimSuccess.linked_clinics.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      window.location.href = "/app";
+                    }}
+                    className="px-4 py-2.5 rounded-xl bg-[#071426] text-white text-xs font-bold"
+                  >
+                    Enter Doctor Dashboard
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPrimaryDoctorName(claimSuccess.full_name);
+                    setMode("clinic");
+                  }}
+                  className="px-4 py-2.5 rounded-xl border border-emerald-600 bg-white text-emerald-800 text-xs font-bold"
+                >
+                  + Also Create My Own Clinic (CLN-ID)
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      ) : (
+      <>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+        <span className="text-[10px] font-bold tracking-widest text-[#087fb9] uppercase">NEW CLINIC SETUP</span>
         {category === "Healthcare" && (
         <span className="inline-flex items-center justify-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1.5 text-[10px] font-bold tracking-wider text-emerald-700 border border-emerald-200 shadow-sm">
           <Stethoscope className="size-3.5" /> CLINIC & HEALTHCARE ONLY
@@ -309,6 +537,35 @@ export function OnboardingForm() {
             />
           </label>
         </div>
+        <div className="grid gap-3 sm:grid-cols-2 pt-2">
+          <label className="grid gap-1.5 text-xs font-semibold text-slate-700">
+            Primary specialty
+            <input
+              className="min-h-[42px] rounded-xl border border-slate-200 bg-white px-3 text-xs text-slate-900"
+              value={doctorSpecialty}
+              onChange={(e) => setDoctorSpecialty(e.target.value)}
+              placeholder="e.g. General Medicine, Dental"
+            />
+          </label>
+          <label className="grid gap-1.5 text-xs font-semibold text-slate-700">
+            Doctor WhatsApp / Mobile (for DOC-ID sync)
+            <input
+              className="min-h-[42px] rounded-xl border border-slate-200 bg-white px-3 text-xs text-slate-900"
+              value={doctorPhone}
+              onChange={(e) => setDoctorPhone(e.target.value)}
+              placeholder="+91..."
+            />
+          </label>
+        </div>
+        <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 pt-1 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={isPracticingDoctor}
+            onChange={(e) => setIsPracticingDoctor(e.target.checked)}
+            className="size-4 accent-[#087fb9]"
+          />
+          I am this practicing doctor (auto-assign &amp; link my personal DOC-ID with my CLN-ID)
+        </label>
         <p className="text-xs leading-relaxed text-slate-500 border-t border-slate-200 pt-4 mt-2">
           This is the patient-facing medical booking identity. You can add additional doctors, visiting consultants, and OPD timings once inside.
         </p>
@@ -399,6 +656,8 @@ export function OnboardingForm() {
         <p className="mt-6 rounded-xl bg-red-50 p-4 text-sm font-medium text-red-800 border border-red-100" role="status">
           {error}
         </p>
+      )}
+      </>
       )}
     </form>
   );

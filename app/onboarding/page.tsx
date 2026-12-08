@@ -4,12 +4,21 @@ import { createClient } from "@/lib/supabase/server";
 import { Brand } from "@/components/brand";
 import { OnboardingForm } from "./onboarding-form";
 
-export default async function OnboardingPage() {
+export default async function OnboardingPage({
+  searchParams,
+}: {
+  searchParams?: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const params = (await searchParams) ?? {};
+  const rawDoc = typeof params.doc === "string" ? params.doc.trim().toUpperCase() : "";
+
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
-  if (!user) redirect("/login");
+  if (!user) {
+    redirect(rawDoc ? `/login?next=${encodeURIComponent(`/onboarding?doc=${rawDoc}`)}` : "/login");
+  }
 
-  // A user email is permanently locked to their single clinic profile
+  // A user email is permanently locked to their single clinic profile unless claiming a DOC-ID
   const { data: existingAgent } = await supabase
     .from("agents")
     .select("organization_id")
@@ -18,7 +27,7 @@ export default async function OnboardingPage() {
     .limit(1)
     .maybeSingle();
 
-  if (existingAgent?.organization_id) {
+  if (existingAgent?.organization_id && !rawDoc) {
     redirect("/app");
   }
 
@@ -69,7 +78,7 @@ export default async function OnboardingPage() {
         </div>
         
         <div className="lg:mt-4">
-          <OnboardingForm />
+          <OnboardingForm initialDocCode={rawDoc} />
         </div>
       </section>
     </main>

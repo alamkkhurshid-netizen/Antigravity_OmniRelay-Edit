@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { verifyVoiceServiceAuth } from "@/lib/voice/auth";
+import { sendCarePassInvite } from "@/lib/patient/send-care-pass-invite";
 
 export const dynamic = "force-dynamic";
 
@@ -280,6 +281,21 @@ export async function POST(req: NextRequest) {
     });
 
     const confirmationSpeech = `Thank you ${patient_name}! Your appointment with Dr. ${doctorName} is confirmed for ${readableDate} at ${readableTime}. We have sent confirmation details to your phone.`;
+
+    const { data: orgRow } = await admin
+      .from("organizations")
+      .select("name")
+      .eq("id", org_id)
+      .maybeSingle();
+
+    void sendCarePassInvite({
+      admin,
+      organizationId: org_id,
+      clinicName: String(orgRow?.name || "Your Clinic"),
+      patientName: patient_name,
+      phone: caller_phone,
+      siteUrl: process.env.NEXT_PUBLIC_SITE_URL || "https://synthycon.com",
+    });
 
     return NextResponse.json({
       success: true,

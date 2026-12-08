@@ -222,6 +222,69 @@ export const STANDARD_TEMPLATES = [
     },
     body_text: "Hello {{1}}, this is a health update from {{2}}:\n{{3}}\n\nPlease reply if you need assistance.",
     sample_values: ["Rahul Sharma", "Neoclinic", "Regular blood sugar monitoring is recommended for diabetic care. Contact us to schedule your routine review."]
+  },
+  {
+    event_type: "care_pass_invite",
+    provider_template_name: "synthycon_care_pass_invite",
+    language_code: "en",
+    group_key: "care-pass",
+    category: "UTILITY",
+    variable_map: {
+      "1": "patient_name",
+      "2": "clinic_name"
+    },
+    body_text: "Hi {{1}}, thank you for booking with {{2}}. As an exclusive complimentary privilege from our clinic, your personal Synthycon Care Pass is now active — manage bookings, Rx, offline medicine alarms, family records, and more.",
+    sample_values: ["Somnath Das", "Neoclinic"]
+  },
+  {
+    event_type: "express_followup_reminder",
+    provider_template_name: "omnirelay_express_followup_reminder",
+    language_code: "en",
+    group_key: "follow-up",
+    category: "UTILITY",
+    variable_map: {
+      "1": "patient_name",
+      "2": "clinic_name",
+      "3": "followup_reason",
+      "4": "doctor_name",
+      "5": "due_date"
+    },
+    body_text: "Hello {{1}}, this is a reminder from {{2}} for your {{3}} with Dr {{4}} due on {{5}}.\nTap below to complete your express appointment in 10 seconds, or reply to confirm.",
+    sample_values: ["Mr Rahul Sharma", "Neoclinic", "DTP Booster (2nd dose) / 1-month follow-up", "Ishita Sen", "Monday, 07 December"]
+  },
+  {
+    event_type: "doctor_doc_id_welcome",
+    provider_template_name: "doctor_doc_id_welcome",
+    language_code: "en",
+    group_key: "network-doctor",
+    category: "UTILITY",
+    variable_map: {
+      "1": "doctor_name",
+      "2": "clinic_name",
+      "3": "cln_code",
+      "4": "doc_code",
+      "5": "claim_url"
+    },
+    body_text: "Hello Dr. {{1}}, {{2}} ({{3}}) has added your OPD schedule on Synthycon. Your portable Doctor ID is {{4}}. Claim & sync all your clinics here: {{5}}",
+    sample_values: ["Khurshid Alam", "Neoclinic", "CLN-8821", "DOC-1042", "https://omnirelay-main.vercel.app/onboarding?doc=DOC-1042"]
+  },
+  {
+    event_type: "doctor_daily_roster_summary",
+    provider_template_name: "doctor_daily_roster_summary",
+    language_code: "en",
+    group_key: "network-doctor",
+    category: "UTILITY",
+    variable_map: {
+      "1": "doctor_name",
+      "2": "date",
+      "3": "clinic_name",
+      "4": "total_bookings",
+      "5": "confirmed_count",
+      "6": "doc_code",
+      "7": "action_url"
+    },
+    body_text: "Hello Dr. {{1}}, your OPD summary for {{2}} at {{3}}: {{4}} patient(s) scheduled ({{5}} confirmed). Your Synthycon Doctor ID: {{6}}. View/Manage: {{7}}",
+    sample_values: ["Khurshid Alam", "08 Dec 2026", "Neoclinic", "10", "9", "DOC-1042", "https://omnirelay-main.vercel.app/onboarding?doc=DOC-1042"]
   }
 ];
 
@@ -323,7 +386,7 @@ export async function POST(request: Request) {
           welcome_message: "Welcome. I can help you book an appointment, view an existing booking, or speak with our team.",
           session_timeout_minutes: 30,
           waitlist_offer_minutes: 30,
-          patient_portal_base_url: process.env.NEXT_PUBLIC_APP_URL || "https://omnirelay.in",
+          patient_portal_base_url: "https://omnirelay.in",
         });
       } else if (!existingSettings.enabled) {
         await supabase
@@ -374,7 +437,7 @@ export async function POST(request: Request) {
             allow_secure_history: true,
             session_timeout_minutes: 30,
             waitlist_offer_minutes: 30,
-            patient_portal_base_url: process.env.NEXT_PUBLIC_APP_URL || "https://omnirelay.in",
+            patient_portal_base_url: "https://omnirelay.in",
             updated_at: nowIso,
           },
           { onConflict: "organization_id" }

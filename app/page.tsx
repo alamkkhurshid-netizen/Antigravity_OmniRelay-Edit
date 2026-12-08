@@ -1,17 +1,16 @@
 import {
-  Navigation,
-  HeroSection,
-  VerticalsSection,
-  PlatformPillarsSection,
-  DeliverablesSection,
-  AgenticWorkflowSection,
-  ComparisonSection,
-  ExecutiveAgentsSection,
-  SecuritySection,
-  CtaSection,
-  FooterSection,
-} from "@/components/landing";
-import { CarePassShowcaseSection } from "@/components/landing/care-pass-showcase";
+  EditorialNavbar,
+  EditorialHero,
+  ProductExperienceSection,
+  CapabilitiesGridSection,
+  VerticalsShowcaseSection,
+  CarePassEditorialSection,
+  ExecutiveTeamSection,
+  HowItWorksSection,
+  TrustAndStackSection,
+  FinalCtaBand,
+} from "@/components/landing/home-editorial";
+import { FooterSection } from "@/components/landing";
 
 const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://synthycon.com").replace(/\/$/, "");
 
@@ -72,22 +71,21 @@ const homeJsonLd = {
 
 export default function Home() {
   return (
-    <main className="min-h-screen bg-white text-slate-900 font-sans selection:bg-[#087fb9]/20 selection:text-[#087fb9]">
+    <main className="min-h-screen bg-[#FAF7F2] text-[#0B1F3A] font-sans selection:bg-[#F97316]/20 selection:text-[#0B1F3A]">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(homeJsonLd) }}
       />
-      <Navigation />
-      <HeroSection />
-      <VerticalsSection />
-      <CarePassShowcaseSection />
-      <PlatformPillarsSection />
-      <DeliverablesSection />
-      <AgenticWorkflowSection />
-      <ComparisonSection />
-      <ExecutiveAgentsSection />
-      <SecuritySection />
-      <CtaSection />
+      <EditorialNavbar />
+      <EditorialHero />
+      <ProductExperienceSection />
+      <CapabilitiesGridSection />
+      <VerticalsShowcaseSection />
+      <CarePassEditorialSection />
+      <ExecutiveTeamSection />
+      <HowItWorksSection />
+      <TrustAndStackSection />
+      <FinalCtaBand />
       <FooterSection />
     </main>
   );

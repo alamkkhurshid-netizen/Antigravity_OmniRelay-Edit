@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { renderBookingConfirmationEmail, renderBookingReminderEmail, resolveEmailSender, sendEmail } from "@/lib/email";
 import { dispatchDueReviewRequests, sweepCompletedAppointmentsForReviews, type ReviewDispatchSummary } from "@/lib/reviews/dispatcher";
+import { sendCarePassInvite } from "@/lib/patient/send-care-pass-invite";
 
 const WHATSAPP_PHONE_ID = process.env.WHATSAPP_PHONE_ID || "1486286344562658";
 const WHATSAPP_SYSTEM_TOKEN = process.env.WHATSAPP_SYSTEM_TOKEN || "EAAN1nz22BFsBS4rWRx6Xv0xR39ken2D5zZC1IaJWvZAVsE9WcwSuLnwk0pLMbznJBeW5gPZCm5IWEidL2PaRZCZAYSL9y5ZBkimsjtHQcuhqPVs1CuLV0fqRoWp8SVE7sIr4OpFoagVQYuANDZBcf5MpZCFA0SfEtB1fcMco8ZBRjyaZBAgqqVHZBw1T44oskUvwKrtB9auW5frEkpl2ZCXQ59ntXVR3uu2qLE631FbiJO0MtLOfisa0O9aFtHZBTuZBRT5Do4PCA7tF3YdNGcF47VHmrnzIZAkN3BK4YmhUZCggxvNT7uhUhuKLLV6ojwzhMzoaP3MIg7uT8YX2XmIZD";
@@ -277,6 +278,16 @@ async function handleReminderDispatch(request: Request) {
               })
               .eq("id", item.id);
             results.reminders_sent++;
+            if (item.event_type === "confirmation" && item.recipient) {
+              await sendCarePassInvite({
+                admin,
+                organizationId: appt.organization_id,
+                clinicName,
+                patientName,
+                phone: item.recipient,
+                siteUrl: process.env.NEXT_PUBLIC_SITE_URL || "https://synthycon.com",
+              });
+            }
           } else {
             await admin
               .from("reminder_events")

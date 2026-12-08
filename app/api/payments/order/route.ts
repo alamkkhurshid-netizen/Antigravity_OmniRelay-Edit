@@ -26,6 +26,23 @@ export async function POST(request:Request) {
   if(!keyId||!keySecret)return NextResponse.json({error:"Online payment is not configured"},{status:503});
   try {
     const input=await request.json() as Record<string,unknown>;
+    const resourceId = String(input.resource_id ?? "").trim();
+    if (resourceId) {
+      const { data: visitingLink } = await createAdminClient()
+        .from("doctor_clinic_links")
+        .select("id")
+        .eq("resource_id", resourceId)
+        .eq("status", "active")
+        .eq("payment_mode", "pay_at_clinic")
+        .limit(1)
+        .maybeSingle();
+      if (visitingLink) {
+        return NextResponse.json(
+          { error: "Visiting doctor consultations are Pay at Clinic only. Please select Pay at Clinic." },
+          { status: 403 }
+        );
+      }
+    }
     const intentArgs={
       p_slug:String(input.slug??""),p_resource_id:String(input.resource_id??""),
       p_location_id:String(input.location_id??""),p_service_id:String(input.service_id??""),

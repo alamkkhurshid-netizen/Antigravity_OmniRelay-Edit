@@ -3,7 +3,7 @@
   "crons": [
     {
       "path": "/api/cron/reminders",
-      "schedule": "0 3 * * *"
+      "schedule": "* * * * *"
     },
     {
       "path": "/api/cron/token-health",
@@ -18,8 +18,8 @@
       "schedule": "0 2 * * *"
     },
     {
-      "path": "/api/cron/voice-audit",
-      "schedule": "30 20 * * 6"
+      "path": "/api/cron/doctor-shift-alerts",
+      "schedule": "30 2 * * *"
     }
   ]
 }

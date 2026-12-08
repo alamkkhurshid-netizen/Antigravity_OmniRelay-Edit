@@ -154,7 +154,7 @@ export async function GET(request: Request) {
     last10
       ? admin
           .from("appointments")
-          .select("id, organization_id, resource_id, location_id, service_id, customer_name, customer_phone, starts_at, ends_at, status, notes")
+          .select("id, organization_id, resource_id, location_id, service_id, customer_name, customer_phone, starts_at, ends_at, status, reschedule_status, notes")
           .ilike("customer_phone", `%${last10}`)
           .order("starts_at", { ascending: false })
           .limit(30)
@@ -456,6 +456,54 @@ export async function POST(request: Request) {
 
   if (!account) {
     return NextResponse.json({ error: "Patient account not linked." }, { status: 400, headers: HEADERS });
+  }
+
+  if (action === "update_broadcast_prefs") {
+    const clinicOptIn = typeof body.clinic_broadcast_opt_in === "boolean" ? body.clinic_broadcast_opt_in : Boolean(account.clinic_broadcast_opt_in ?? true);
+    const doctorOptIn = typeof body.doctor_broadcast_opt_in === "boolean" ? body.doctor_broadcast_opt_in : Boolean(account.doctor_broadcast_opt_in ?? true);
+
+    const { data: updated, error } = await admin
+      .from("patient_accounts")
+      .update({
+        clinic_broadcast_opt_in: clinicOptIn,
+        doctor_broadcast_opt_in: doctorOptIn,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", account.id)
+      .select("*")
+      .single();
+
+    if (error) return NextResponse.json({ error: error.message }, { status: 409, headers: HEADERS });
+    return NextResponse.json({ ok: true, account: updated }, { headers: HEADERS });
+  }
+
+  if (action === "request_holiday_refund") {
+    const appointmentId = String(body.appointment_id ?? "").trim();
+    if (!appointmentId) {
+      return NextResponse.json({ error: "Appointment ID is required." }, { status: 400, headers: HEADERS });
+    }
+    const last10 = String(account.phone_e164 ?? "").replace(/\D/g, "").slice(-10);
+    const { data: appt } = await admin
+      .from("appointments")
+      .select("id, customer_phone")
+      .eq("id", appointmentId)
+      .maybeSingle();
+
+    if (!appt || (last10 && !String(appt.customer_phone ?? "").replace(/\D/g, "").endsWith(last10))) {
+      return NextResponse.json({ error: "Appointment not found for this Care Pass." }, { status: 404, headers: HEADERS });
+    }
+
+    const { error } = await admin
+      .from("appointments")
+      .update({
+        reschedule_status: "refund_initiated",
+        status: "cancelled",
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", appointmentId);
+
+    if (error) return NextResponse.json({ error: error.message }, { status: 409, headers: HEADERS });
+    return NextResponse.json({ ok: true }, { headers: HEADERS });
   }
 
   if (action === "save_profile") {

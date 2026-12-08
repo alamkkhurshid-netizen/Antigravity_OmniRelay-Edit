@@ -1,4 +1,5 @@
 import {NextResponse} from "next/server";
+import {createAdminClient} from "@/lib/supabase/admin";
 import {getWorkspace} from "@/lib/workspace";
 import {isWorkerPaused, recordWorkerPauseAudit} from "@/lib/runtime-controls";
 import {executeCampaignDispatch, executeCampaignTestDispatch} from "@/lib/campaign-dispatcher";
@@ -20,7 +21,7 @@ export async function POST(request:Request){
   const [{data:patients},{data:outs},{data:appointments}]=await Promise.all([
    supabase.from("patient_profiles").select("id,phone,health_concern,care_communications_consent,marketing_consent").eq("organization_id",organization.id),
    supabase.from("communication_opt_outs").select("address,scope").eq("organization_id",organization.id).eq("channel","whatsapp"),
-   supabase.from("appointments").select("id,patient_id,service_name,status,starts_at").eq("organization_id",organization.id)
+   supabase.from("appointments").select("id,patient_id,service_name,status,starts_at,network_doctor_id").eq("organization_id",organization.id)
   ]);
 
   let eligible: Array<{ id: string; phone: string | null }> = [];
@@ -96,9 +97,40 @@ export async function POST(request:Request){
   }
 
  if(type==="emergency"&&!affectedRows.length)return NextResponse.json({error:"No active appointments match that doctor, chamber and date."},{status:400});
+
+ const networkDoctorId = typeof b.networkDoctorId === "string" && b.networkDoctorId.trim() ? b.networkDoctorId.trim() : null;
+ if (networkDoctorId) {
+   const docPatientIds = new Set(
+     allAppointments
+       .filter((a) => (a as { network_doctor_id?: string | null }).network_doctor_id === networkDoctorId && a.patient_id)
+       .map((a) => a.patient_id)
+   );
+   eligible = eligible.filter((p) => docPatientIds.has(p.id));
+ }
+
+ // Layer 3 Broadcast Ownership: respect patient_accounts Care Pass opt-in toggles
+ if (type !== "emergency" && eligible.length > 0) {
+   const admin = createAdminClient();
+   const { data: careAccounts } = await admin
+     .from("patient_accounts")
+     .select("phone_e164, clinic_broadcast_opt_in, doctor_broadcast_opt_in");
+   const optedOutCarePhones = new Set<string>();
+   for (const acc of careAccounts ?? []) {
+     const last10 = normalizeAddress(String(acc.phone_e164 ?? "")).slice(-10);
+     if (!last10) continue;
+     const allowed = networkDoctorId
+       ? acc.doctor_broadcast_opt_in !== false
+       : acc.clinic_broadcast_opt_in !== false;
+     if (!allowed) optedOutCarePhones.add(last10);
+   }
+   if (optedOutCarePhones.size > 0) {
+     eligible = eligible.filter((p) => !optedOutCarePhones.has(normalizeAddress(String(p.phone ?? "")).slice(-10)));
+   }
+ }
+
  if(!eligible.length)return NextResponse.json({error:"No patients remain after consent and audience safeguards."},{status:400});
  const scheduled=b.scheduledFor?new Date(b.scheduledFor).toISOString():new Date().toISOString();
- const {data:c,error}=await supabase.from("campaigns").insert({organization_id:organization.id,name,campaign_type:type,template_id:template.id,status:"scheduled",scheduled_for:scheduled,message_note:messageNote,audience_filter:{segment:b.segment,department:b.department||null,keyword:b.keyword||null,mediaType:b.mediaType||"none",mediaUrl:b.mediaUrl||null,storagePath:b.storagePath||null,storageBucket:b.storageBucket||null,actionLink:b.actionLink||null,location_id:b.locationId,resource_id:b.resourceId,appointment_date:b.appointmentDate,action:emergencyAction},created_by:user.id}).select("id").single();
+ const {data:c,error}=await supabase.from("campaigns").insert({organization_id:organization.id,name,campaign_type:type,template_id:template.id,status:"scheduled",scheduled_for:scheduled,message_note:messageNote,network_doctor_id:networkDoctorId,audience_filter:{segment:b.segment,department:b.department||null,keyword:b.keyword||null,mediaType:b.mediaType||"none",mediaUrl:b.mediaUrl||null,storagePath:b.storagePath||null,storageBucket:b.storageBucket||null,actionLink:b.actionLink||null,location_id:b.locationId,resource_id:b.resourceId,appointment_date:b.appointmentDate,action:emergencyAction},created_by:user.id}).select("id").single();
  if(error||!c)return NextResponse.json({error:error?.message??"Creation failed."},{status:400});
  const {error:re}=await supabase.from("campaign_recipients").insert(eligible.map(p=>({campaign_id:c.id,organization_id:organization.id,patient_id:p.id,recipient_address:p.phone,consent_basis:type,scheduled_for:scheduled,status:"approved"})));
  if(re)return NextResponse.json({error:re.message},{status:400});
