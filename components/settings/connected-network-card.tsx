@@ -133,9 +133,19 @@ export function ConnectedNetworkCard() {
             </span>
           )}
           {myDoctor?.doc_code ? (
-            <span className="px-3 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-mono font-extrabold">
-              {myDoctor.doc_code} ({myDoctor.personal_bot_active ? "₹399+ Bot" : "₹0 Visiting"})
-            </span>
+            <div className="flex items-center gap-1.5">
+              <span className="px-3 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-mono font-extrabold">
+                {myDoctor.doc_code} ({myDoctor.personal_bot_active ? "₹399+ Bot" : "₹0 Visiting"})
+              </span>
+              <a
+                href={`/doc/${myDoctor.doc_code}`}
+                target="_blank"
+                rel="noreferrer"
+                className="px-2.5 py-1 rounded-lg bg-[#087fb9] text-white text-[11px] font-bold hover:bg-[#076da0]"
+              >
+                My Chamber Link
+              </a>
+            </div>
           ) : (
             <button
               type="button"
