@@ -1,8 +1,6 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { renderBookingConfirmationEmail, renderBookingReminderEmail, resolveEmailSender, sendEmail } from "@/lib/email";
-import { dispatchDueReviewRequests, sweepCompletedAppointmentsForReviews, type ReviewDispatchSummary } from "@/lib/reviews/dispatcher";
-import { sendCarePassInvite } from "@/lib/patient/send-care-pass-invite";
+import { GET as runDoctorShiftAlerts } from "../doctor-shift-alerts/route";
 
 const WHATSAPP_PHONE_ID = process.env.WHATSAPP_PHONE_ID || "1486286344562658";
 const WHATSAPP_SYSTEM_TOKEN = process.env.WHATSAPP_SYSTEM_TOKEN || "EAAN1nz22BFsBS4rWRx6Xv0xR39ken2D5zZC1IaJWvZAVsE9WcwSuLnwk0pLMbznJBeW5gPZCm5IWEidL2PaRZCZAYSL9y5ZBkimsjtHQcuhqPVs1CuLV0fqRoWp8SVE7sIr4OpFoagVQYuANDZBcf5MpZCFA0SfEtB1fcMco8ZBRjyaZBAgqqVHZBw1T44oskUvwKrtB9auW5frEkpl2ZCXQ59ntXVR3uu2qLE631FbiJO0MtLOfisa0O9aFtHZBTuZBRT5Do4PCA7tF3YdNGcF47VHmrnzIZAkN3BK4YmhUZCggxvNT7uhUhuKLLV6ojwzhMzoaP3MIg7uT8YX2XmIZD";
@@ -12,12 +10,11 @@ interface AppointmentRow {
   organization_id: string;
   customer_name: string;
   customer_phone: string | null;
-  customer_email?: string | null;
   starts_at: string;
   status: string;
   resource?: { name: string } | null;
   location?: { name: string; address?: unknown } | null;
-  organization?: { name: string; extra?: Record<string, unknown> | null } | null;
+  organization?: { name: string } | null;
   service?: { name: string } | null;
 }
 
@@ -131,10 +128,10 @@ async function handleReminderDispatch(request: Request) {
           const { data: apptData } = await admin
             .from("appointments")
             .select(`
-              id, organization_id, customer_name, customer_phone, customer_email, starts_at, status,
+              id, organization_id, customer_name, customer_phone, starts_at, status,
               resource:booking_resources(name),
               location:business_locations(name, address),
-              organization:organizations(name, extra),
+              organization:organizations(name),
               service:organization_services(name)
             `)
             .eq("id", item.appointment_id)
@@ -223,50 +220,6 @@ async function handleReminderDispatch(request: Request) {
           const recipientPhone = item.recipient || appt.customer_phone || "";
           const metaResult = await sendMetaTemplate(recipientPhone, templatePayload);
 
-          // Companion / fallback email reminder when customer_email is present
-          if (appt.customer_email && appt.customer_email.includes("@")) {
-            const appUrl = process.env.NEXT_PUBLIC_APP_URL || "https://omnirelay.in";
-            const dateTimeLabel = `${dateStr} at ${timeStr}`;
-            const rendered =
-              item.event_type === "confirmation"
-                ? renderBookingConfirmationEmail({
-                    vertical: "healthcare",
-                    orgName: clinicName,
-                    customerName: patientName,
-                    providerName: rawDocName,
-                    serviceName,
-                    dateTimeLabel,
-                    bookingReference: ref,
-                    manageUrl: `${appUrl}/manage`,
-                  })
-                : renderBookingReminderEmail({
-                    vertical: "healthcare",
-                    orgName: clinicName,
-                    customerName: patientName,
-                    providerName: rawDocName,
-                    serviceName,
-                    dateTimeLabel,
-                    bookingReference: ref,
-                    windowLabel: item.event_type === "reminder_2h" ? "In 2 Hours" : "Tomorrow (24h)",
-                    manageUrl: `${appUrl}/manage`,
-                  });
-            const sender = resolveEmailSender({
-              orgName: clinicName,
-              orgExtra: appt.organization?.extra || null,
-            });
-            void sendEmail({
-              from: sender.from,
-              replyTo: sender.replyTo,
-              to: appt.customer_email,
-              subject: rendered.subject,
-              html: rendered.html,
-              text: rendered.text,
-              organizationId: appt.organization_id,
-              vertical: "healthcare",
-              templateId: item.event_type === "confirmation" ? "booking_confirmation" : "booking_reminder",
-            });
-          }
-
           if (metaResult.success && metaResult.wamid) {
             await admin
               .from("reminder_events")
@@ -278,16 +231,6 @@ async function handleReminderDispatch(request: Request) {
               })
               .eq("id", item.id);
             results.reminders_sent++;
-            if (item.event_type === "confirmation" && item.recipient) {
-              await sendCarePassInvite({
-                admin,
-                organizationId: appt.organization_id,
-                clinicName,
-                patientName,
-                phone: item.recipient,
-                siteUrl: process.env.NEXT_PUBLIC_SITE_URL || "https://synthycon.com",
-              });
-            }
           } else {
             await admin
               .from("reminder_events")
@@ -418,30 +361,28 @@ async function handleReminderDispatch(request: Request) {
     console.error("[Doctor Queue Cron] Unexpected error in doctor queue pipeline:", qErr);
   }
 
-  const reviewSummary: ReviewDispatchSummary = {
-    swept: 0,
-    enqueued: 0,
-    dispatched: 0,
-    skipped_cooldown: 0,
-    failed: 0,
-  };
-
-  // ==========================================
-  // PART 3: POST-VISIT GOOGLE REVIEW REQUESTS
-  // ==========================================
+  // Trigger 8:00 AM IST sitting-day doctor shift alerts (without adding a 5th vercel.json cron)
   try {
-    await sweepCompletedAppointmentsForReviews(admin, reviewSummary);
-    await dispatchDueReviewRequests(admin, reviewSummary);
-  } catch (revErr) {
-    console.error("[Review Cron] Unexpected error in review pipeline:", revErr);
+    const istParts = new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Asia/Kolkata",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+    }).format(new Date());
+    if (istParts === "08:00") {
+      await runDoctorShiftAlerts(
+        new Request("https://internal/api/cron/doctor-shift-alerts", {
+          headers: process.env.CRON_SECRET ? { authorization: `Bearer ${process.env.CRON_SECRET}` } : {},
+        })
+      ).catch((e) => console.error("[Doctor Shift Alerts 8AM]", e));
+    }
+  } catch (shiftErr) {
+    console.error("[Doctor Shift Alerts 8AM] Error:", shiftErr);
   }
 
   return NextResponse.json({
     success: true,
     timestamp: new Date().toISOString(),
-    results: {
-      ...results,
-      reviews: reviewSummary,
-    },
+    results
   });
 }

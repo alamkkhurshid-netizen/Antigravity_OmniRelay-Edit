@@ -16,10 +16,6 @@
     {
       "path": "/api/cron/voice-retention",
       "schedule": "0 2 * * *"
-    },
-    {
-      "path": "/api/cron/doctor-shift-alerts",
-      "schedule": "30 2 * * *"
     }
   ]
 }
