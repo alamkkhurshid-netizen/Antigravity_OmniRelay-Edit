@@ -13,6 +13,18 @@ function adminClient() {
 
 const cookieName = "omnirelay_patient_session";
 
+function normalizePhoneVariants(raw?: string | null) {
+  const digits = String(raw ?? "").replace(/\D/g, "");
+  if (!digits) return { canonical: "", filter: "" };
+  const last10 = digits.length >= 10 ? digits.slice(-10) : digits;
+  const canonical = digits.length === 10 ? `91${digits}` : digits.length === 11 && digits.startsWith("0") ? `91${digits.slice(1)}` : digits;
+  const variants = Array.from(new Set([canonical, `+${canonical}`, last10, `+91${last10}`, `0${last10}`]));
+  return {
+    canonical,
+    filter: variants.map((v) => `contact_address.eq.${v}`).join(","),
+  };
+}
+
 function cookieValue(request: Request) {
   const cookie = request.headers.get("cookie") ?? "";
   const value = cookie.split(";").map((part) => part.trim()).find((part) => part.startsWith(`${cookieName}=`));
@@ -50,7 +62,7 @@ export async function GET(request: Request) {
     const session = await resolvePatientSession(request, admin);
     if (!session) return NextResponse.json({ error: "Unauthorized session." }, { status: 401 });
 
-    const phone = session.patient.phone?.replace(/\D/g, "");
+    const { canonical: phone, filter: phoneFilter } = normalizePhoneVariants(session.patient.phone);
     if (!phone) {
       return NextResponse.json({ messages: [], primaryDoctor: session.primaryDoctor });
     }
@@ -60,7 +72,7 @@ export async function GET(request: Request) {
       .from("conversations")
       .select("id")
       .eq("organization_id", session.organizationId)
-      .or(`contact_address.eq.${phone},contact_address.eq.+${phone},contact_address.eq.0${phone}`)
+      .or(phoneFilter)
       .order("last_message_at", { ascending: false })
       .limit(1)
       .maybeSingle();
@@ -139,7 +151,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Please type a message or attach a file." }, { status: 400 });
     }
 
-    const phone = session.patient.phone?.replace(/\D/g, "");
+    const { canonical: phone, filter: phoneFilter } = normalizePhoneVariants(session.patient.phone);
     if (!phone) {
       return NextResponse.json({ error: "Patient phone number is not available for chat routing." }, { status: 400 });
     }
@@ -149,18 +161,28 @@ export async function POST(request: Request) {
       .from("conversations")
       .select("id")
       .eq("organization_id", session.organizationId)
-      .or(`contact_address.eq.${phone},contact_address.eq.+${phone},contact_address.eq.0${phone}`)
+      .or(phoneFilter)
       .order("last_message_at", { ascending: false })
       .limit(1)
       .maybeSingle();
 
     if (!conversation) {
+      const { data: waConn } = await admin
+        .from("channel_connections")
+        .select("external_phone_number_id")
+        .eq("organization_id", session.organizationId)
+        .eq("channel", "whatsapp")
+        .limit(1)
+        .maybeSingle();
+
       const { data: newConv, error: convErr } = await admin
         .from("conversations")
         .insert({
           organization_id: session.organizationId,
           service: "whatsapp",
+          organization_address: waConn?.external_phone_number_id || "whatsapp_phone",
           contact_address: phone,
+          name: session.patient.full_name || "Patient",
           status: "active",
           ai_paused: true, // Urgent clinical query pauses AI bot to ensure human doctor takeover
           last_message_at: new Date().toISOString(),
@@ -218,19 +240,34 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Failed to record message in conversation thread." }, { status: 500 });
     }
 
-    // 3. High-Priority Floating Notification for Doctor
+    // 3. High-Priority Floating Notification for Clinic Staff / Doctors
     try {
-      await admin.from("app_notifications").insert({
-        organization_id: session.organizationId,
-        notification_type: "urgent_clinical_chat",
-        priority: "high",
-        title: `🚨 Urgent Query: ${session.patient.full_name}`,
-        body: text || "Patient shared an urgent clinical document / report.",
-        href: `/app/conversations?phone=${phone}`,
-        entity_type: "patient_urgent_message",
-        entity_id: newMsg.id,
-        escalation_level: 2,
-      });
+      const { data: humanAgents } = await admin
+        .from("agents")
+        .select("user_id")
+        .eq("organization_id", session.organizationId)
+        .eq("ai", false);
+
+      const recipientIds = Array.from(
+        new Set((humanAgents ?? []).map((a: any) => a.user_id).filter((id: unknown): id is string => typeof id === "string" && id.length > 0))
+      );
+
+      if (recipientIds.length > 0) {
+        await admin.from("app_notifications").insert(
+          recipientIds.map((recipientUserId) => ({
+            organization_id: session.organizationId,
+            recipient_user_id: recipientUserId,
+            notification_type: "urgent_clinical_chat",
+            priority: "high",
+            title: `🚨 Urgent Query: ${session.patient.full_name}`,
+            body: text || "Patient shared an urgent clinical document / report.",
+            href: `/app/conversations?phone=${phone}`,
+            entity_type: "patient_urgent_message",
+            entity_id: newMsg.id,
+            escalation_level: 2,
+          }))
+        );
+      }
 
       // Create urgent patient care task
       await admin.from("patient_care_tasks").insert({
