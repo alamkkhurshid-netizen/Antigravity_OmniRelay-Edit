@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { ACTIVE_ORG_COOKIE, getWorkspace } from "@/lib/workspace";
+import { queueDoctorWhatsAppMessage } from "@/lib/network/doctor-whatsapp";
 import { supabaseUrl } from "@/lib/supabase/config";
 
 export const dynamic = "force-dynamic";
@@ -280,9 +281,30 @@ export async function POST(request: Request) {
         { onConflict: "doctor_id,organization_id" }
       );
 
+      const claimUrl = `${appUrl}/onboarding?doc=${encodeURIComponent(docRow.doc_code)}`;
+      const clnCode = String((organization as { cln_code?: string | null }).cln_code ?? "");
+
+      if (normalizedPhone) {
+        await queueDoctorWhatsAppMessage({
+          admin: db,
+          organizationId: organization.id,
+          doctorName: displayName,
+          doctorPhone: normalizedPhone,
+          eventType: "doctor_doc_id_welcome",
+          bodyParams: [
+            displayName,
+            organization.name || "Synthycon Clinic",
+            clnCode || "Synthycon Network",
+            docRow.doc_code,
+            claimUrl,
+          ],
+          fallbackText: `Hello Dr. ${displayName}, ${organization.name} has onboarded you on Synthycon.\nYour Portable Doctor ID: *${docRow.doc_code}*\nClaim & sync all your clinics: ${claimUrl}`,
+          source: "doctor_doc_id_welcome",
+        }).catch(() => false);
+      }
+
       if (apiKey && (rawEmail || docRow.email)) {
         const recipient = rawEmail || String(docRow.email);
-        const claimUrl = `${appUrl}/onboarding?doc=${encodeURIComponent(docRow.doc_code)}`;
         await fetch("https://api.resend.com/emails", {
           method: "POST",
           headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
@@ -290,7 +312,7 @@ export async function POST(request: Request) {
             from: fromEmail,
             to: [recipient],
             subject: `Your Synthycon Doctor ID: ${docRow.doc_code} (${organization.name})`,
-            html: `<p>Hello Dr. ${displayName},</p><p><strong>${organization.name}</strong> has added your OPD schedule on Synthycon.</p><p><strong>Your Portable Doctor ID:</strong> <code>${docRow.doc_code}</code></p><p><a href="${claimUrl}">Click here to claim your Doctor ID &amp; manage all your clinics</a></p>`,
+            html: `<p>Hello Dr. ${displayName},</p><p><strong>${organization.name}</strong> has added your OPD schedule on Synthycon.</p><p><strong>Your Portable Doctor ID:</strong> <code>${docRow.doc_code}</code></p><p><a href="${claimUrl}">Click here to open Synthycon &amp; claim your Doctor ID</a> (you can also install the app from the browser menu).</p>`,
           }),
         }).catch(() => null);
       }

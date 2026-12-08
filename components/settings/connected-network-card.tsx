@@ -148,6 +148,12 @@ export function ConnectedNetworkCard() {
                 {myDoctor.doc_code} ({myDoctor.personal_bot_active ? "₹399+ Bot" : "₹0 Visiting"})
               </span>
               <a
+                href="/app/my-chambers"
+                className="px-2.5 py-1 rounded-lg bg-slate-900 text-white text-[11px] font-bold hover:bg-slate-800"
+              >
+                All Chambers Today
+              </a>
+              <a
                 href={`/doc/${myDoctor.doc_code}`}
                 target="_blank"
                 rel="noreferrer"
@@ -479,7 +485,16 @@ export function ConnectedNetworkCard() {
                   className="rounded-lg bg-white border border-slate-200 px-2.5 py-2 flex items-center justify-between gap-2 text-[11px]"
                 >
                   <div className="min-w-0">
-                    <strong className="text-slate-900 truncate block">{lnk.org?.name || "Clinic"}</strong>
+                    <div className="flex items-center gap-1.5">
+                      <strong className="text-slate-900 truncate block">{lnk.org?.name || "Clinic"}</strong>
+                      <span
+                        className={`px-1.5 py-0.5 rounded text-[9px] font-bold uppercase shrink-0 ${
+                          lnk.role === "owner" ? "bg-indigo-100 text-indigo-800" : "bg-amber-100 text-amber-800"
+                        }`}
+                      >
+                        {lnk.role === "owner" ? "My Clinic" : "Visiting"}
+                      </span>
+                    </div>
                     <span className="text-[10px] text-slate-500 font-mono">{lnk.org?.cln_code}</span>
                   </div>
                   {lnk.status === "pending" ? (

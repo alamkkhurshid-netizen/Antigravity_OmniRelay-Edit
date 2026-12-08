@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { queueDoctorWhatsAppMessage } from "@/lib/network/doctor-whatsapp";
 import { isWorkerPaused, recordWorkerPauseAudit } from "@/lib/runtime-controls";
 import {
   buildDailyRosterData,
@@ -138,20 +139,12 @@ export async function GET(request: Request) {
     // Send to doctors (Email + WhatsApp with DOC-ID)
     if (dispatchConfig.send_to_doctors !== false) {
       const appUrl = (process.env.NEXT_PUBLIC_APP_URL || "https://omnirelay-main.vercel.app").replace(/\/+$/, "");
-      const [{ data: netLinks }, { data: waConn }] = await Promise.all([
+      const [{ data: netLinks }] = await Promise.all([
         admin
           .from("doctor_clinic_links")
           .select("resource_id, doctor:network_doctors(doc_code, claim_status, phone_e164)")
           .eq("organization_id", org.id)
           .eq("status", "active"),
-        admin
-          .from("channel_connections")
-          .select("external_phone_number_id")
-          .eq("organization_id", org.id)
-          .eq("channel", "whatsapp")
-          .eq("status", "active")
-          .limit(1)
-          .maybeSingle(),
       ]);
 
       const netByResource = new Map<string, { docCode: string; claimStatus?: string; phoneE164?: string | null }>();
@@ -196,51 +189,35 @@ export async function GET(request: Request) {
         }
 
         const waPhone = netDoc?.phoneE164 || doc.contactPhone;
-        const waDigits = String(waPhone ?? "").replace(/\D/g, "");
-        if (waConn?.external_phone_number_id && waDigits.length >= 10) {
+        if (waPhone) {
           const waText = buildDoctorWhatsAppRosterText(rosterData, doc, {
             docCode: netDoc?.docCode,
             claimStatus: netDoc?.claimStatus,
             appUrl,
           });
-          const { data: conv } = await admin
-            .from("conversations")
-            .select("id")
-            .eq("organization_id", org.id)
-            .eq("service", "whatsapp")
-            .eq("contact_address", waDigits)
-            .limit(1)
-            .maybeSingle();
-          let convId = conv?.id;
-          if (!convId) {
-            const made = await admin
-              .from("conversations")
-              .insert({
-                organization_id: org.id,
-                service: "whatsapp",
-                organization_address: waConn.external_phone_number_id,
-                contact_address: waDigits,
-                name: `Dr. ${doc.doctorName}`,
-                status: "active",
-                ai_paused: true,
-                extra: { source: "doctor_daily_roster" },
-              })
-              .select("id")
-              .single();
-            convId = made.data?.id;
-          }
-          if (convId) {
-            await admin.from("messages").insert({
-              organization_id: org.id,
-              conversation_id: convId,
-              service: "whatsapp",
-              organization_address: waConn.external_phone_number_id,
-              contact_address: waDigits,
-              direction: "outgoing",
-              content: { version: "1", type: "text", text: waText },
-              status: { status: "queued", source: "doctor_daily_roster" },
-            });
-          }
+          const actionUrl = netDoc?.docCode
+            ? netDoc.claimStatus === "unclaimed"
+              ? `${appUrl}/onboarding?doc=${encodeURIComponent(netDoc.docCode)}`
+              : `${appUrl}/doc/${encodeURIComponent(netDoc.docCode)}`
+            : appUrl;
+          await queueDoctorWhatsAppMessage({
+            admin,
+            organizationId: org.id,
+            doctorName: doc.doctorName,
+            doctorPhone: waPhone,
+            eventType: "doctor_daily_roster_summary",
+            bodyParams: [
+              doc.doctorName,
+              todayIST,
+              org.name || "Synthycon Clinic",
+              String(doc.totalBookings),
+              String(doc.confirmedCount),
+              netDoc?.docCode || "N/A",
+              actionUrl,
+            ],
+            fallbackText: waText,
+            source: "doctor_daily_roster",
+          });
         }
       }
     }

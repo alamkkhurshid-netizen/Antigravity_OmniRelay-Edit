@@ -23,7 +23,6 @@ export function useWorkspaceSettings(
   const [phone, setPhone] = useState(String(profile?.primary_phone ?? ""));
   const [email, setEmail] = useState(String(profile?.email ?? ""));
   const [website, setWebsite] = useState(String(profile?.website ?? ""));
-  const [logoUrl, setLogoUrl] = useState(String(extra.logo_url ?? ""));
   const [customBrochureUrl, setCustomBrochureUrl] = useState(String(profile?.custom_brochure_url ?? ""));
   const [customBrochurePath, setCustomBrochurePath] = useState(String(profile?.custom_brochure_storage_path ?? ""));
   const [locations, setLocations] = useState<Location[]>(initialLocations);
@@ -54,21 +53,6 @@ export function useWorkspaceSettings(
   const [sendToDoctors, setSendToDoctors] = useState(rosterDispatchInitial.send_to_doctors !== false);
   const [dispatchNotice, setDispatchNotice] = useState("");
   const [dispatchingTest, setDispatchingTest] = useState(false);
-
-  const emailSenderInitial = (extra.email_sender || {}) as {
-    mode?: "platform_reply_to" | "custom_domain";
-    senderName?: string;
-    replyToEmail?: string;
-    customFromEmail?: string;
-    customDomainVerified?: boolean;
-  };
-  const [emailSenderMode, setEmailSenderMode] = useState<"platform_reply_to" | "custom_domain">(
-    emailSenderInitial.mode === "custom_domain" ? "custom_domain" : "platform_reply_to"
-  );
-  const [emailSenderName, setEmailSenderName] = useState(emailSenderInitial.senderName || "");
-  const [emailReplyTo, setEmailReplyTo] = useState(emailSenderInitial.replyToEmail || "");
-  const [emailCustomFrom, setEmailCustomFrom] = useState(emailSenderInitial.customFromEmail || "");
-  const [emailCustomVerified, setEmailCustomVerified] = useState(Boolean(emailSenderInitial.customDomainVerified));
 
   async function testDispatch() {
     setDispatchingTest(true);
@@ -255,7 +239,6 @@ export function useWorkspaceSettings(
     if (invalidLocation) { setMessage(`Complete ${invalidLocation.name || "this location"}: name, address, city, state, 6-digit postal code and a valid phone number are required.`); return; }
     
     if (resolvedLocations.some((location) => !validHttps(location.google_maps_url ?? ""))) { setMessage("Use a complete https:// Google Maps link for each location."); return; }
-    if (resolvedLocations.some((location) => !validHttps(location.google_review_url ?? ""))) { setMessage("Use a complete https:// Google Review link for each location."); return; }
     if (!services.length || services.some((service) => !service.name.trim())) { setMessage("Add at least one service with a name before saving."); return; }
     
     const invalidIdentity = category === "Healthcare" && resources.find((item) => item.name.trim().length < 2 || /^(primary provider|provider|doctor\s*\d*)$/i.test(item.name.trim()));
@@ -286,7 +269,6 @@ export function useWorkspaceSettings(
           name,
           extra: {
             ...extra,
-            logo_url: logoUrl.trim() || null,
             business_category: category,
             onboarding_status: "foundation_complete",
             roster_dispatch: {
@@ -295,14 +277,6 @@ export function useWorkspaceSettings(
               clinic_email: dispatchClinicEmail.trim() || null,
               send_to_clinic: sendToClinic,
               send_to_doctors: sendToDoctors,
-            },
-            email_sender: {
-              ...emailSenderInitial,
-              mode: emailSenderMode,
-              senderName: emailSenderName.trim() || null,
-              replyToEmail: emailReplyTo.trim() || null,
-              customFromEmail: emailCustomFrom.trim() || null,
-              customDomainVerified: emailCustomVerified,
             },
           },
           updated_at: new Date().toISOString(),
@@ -330,23 +304,11 @@ export function useWorkspaceSettings(
       const locationResults = await Promise.all(resolvedLocations.map((location) => location.id
         ? supabase.from("business_locations").update({
           name: location.name, location_type: location.location_type, phone: location.phone || null,
-          address: location.address, google_maps_url: location.google_maps_url?.trim() || null,
-          google_place_id: location.google_place_id?.trim() || null,
-          google_review_url: location.google_review_url?.trim() || null,
-          review_automation_enabled: Boolean(location.review_automation_enabled),
-          review_delay_minutes: location.review_delay_minutes ?? 120,
-          review_cooldown_days: location.review_cooldown_days ?? 90,
-          timezone: location.timezone, updated_at: new Date().toISOString(),
+          address: location.address, google_maps_url: location.google_maps_url?.trim() || null, timezone: location.timezone, updated_at: new Date().toISOString(),
         }).eq("id", location.id).eq("organization_id", organization.id).select()
         : supabase.from("business_locations").insert({
           organization_id: organization.id, name: location.name, location_type: location.location_type,
-          phone: location.phone || null, address: location.address, google_maps_url: location.google_maps_url?.trim() || null,
-          google_place_id: location.google_place_id?.trim() || null,
-          google_review_url: location.google_review_url?.trim() || null,
-          review_automation_enabled: Boolean(location.review_automation_enabled),
-          review_delay_minutes: location.review_delay_minutes ?? 120,
-          review_cooldown_days: location.review_cooldown_days ?? 90,
-          timezone: location.timezone,
+          phone: location.phone || null, address: location.address, google_maps_url: location.google_maps_url?.trim() || null, timezone: location.timezone,
         }).select()));
       const locationFailure = locationResults.find((result) => result.error);
       if (locationFailure?.error) throw locationFailure.error;
@@ -382,6 +344,27 @@ export function useWorkspaceSettings(
       const departmentLinks = Object.entries(providerDepartmentMap).flatMap(([resourceId, departmentIds]) => departmentIds.map((departmentId, index) => ({ organization_id: organization.id, resource_id: resourceId, department_id: departmentId, primary_department: index === 0 })));
       if (departmentLinks.length) { const { error: linkError } = await supabase.from("provider_departments").insert(departmentLinks); if (linkError) throw linkError; }
 
+      const newlyAddedDoctors = resources.filter((r) => r.isNew);
+      if (newlyAddedDoctors.length > 0) {
+        void fetch("/api/network", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "bulk_provision_doctors",
+            doctors: newlyAddedDoctors.map((r) => {
+              const prof = providers.find((p) => p.resource_id === r.id);
+              return {
+                full_name: r.name.trim(),
+                phone_e164: prof?.contact_phone || null,
+                email: prof?.contact_email || null,
+                specialty: prof?.qualifications || "General Medicine",
+                role: "visiting",
+              };
+            }),
+          }),
+        }).catch(() => null);
+      }
+
       setLocations(savedLocations);
       setServices(savedServices);
       setResources((current) => current.map((item) => ({ ...item, isNew: false })));
@@ -398,7 +381,6 @@ export function useWorkspaceSettings(
     clinicMode, setClinicMode, departments, setDepartments,
     providerDepartmentMap, setProviderDepartmentMap,
     phone, setPhone, email, setEmail, website, setWebsite,
-    logoUrl, setLogoUrl,
     customBrochureUrl, setCustomBrochureUrl, customBrochurePath,
     locations, setLocations, services, setServices, resources, setResources,
     providerId, setProviderId, providers, setProviders, provider,
@@ -407,9 +389,6 @@ export function useWorkspaceSettings(
     dispatchEnabled, setDispatchEnabled, dispatchTime, setDispatchTime,
     dispatchClinicEmail, setDispatchClinicEmail, sendToClinic, setSendToClinic,
     sendToDoctors, setSendToDoctors, dispatchNotice, dispatchingTest, testDispatch,
-    emailSenderMode, setEmailSenderMode, emailSenderName, setEmailSenderName,
-    emailReplyTo, setEmailReplyTo, emailCustomFrom, setEmailCustomFrom,
-    emailCustomVerified, setEmailCustomVerified,
     changeLocation, changeAddress, changeService, chooseProvider, setProvider, renameProvider, addDoctor, deleteDoctor, uploadProviderPhoto, uploadClinicBrochure, save,
     deleteLocation, deleteDepartment,
     organizationId: organization.id
