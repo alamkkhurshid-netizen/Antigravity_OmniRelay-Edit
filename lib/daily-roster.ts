@@ -384,7 +384,7 @@ export function shouldSendDoctorOnboardingNudge(claimStatus?: string | null, las
   if (!lastActiveAt) return true;
   const lastMs = Date.parse(lastActiveAt);
   if (!Number.isFinite(lastMs)) return true;
-  return Date.now() - lastMs > 14 * 24 * 60 * 60 * 1000;
+  return Date.now() - lastMs > 15 * 24 * 60 * 60 * 1000;
 }
 
 export function generateRosterEmailHtml(
