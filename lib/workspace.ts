@@ -57,6 +57,26 @@ export const getWorkspace = cache(async () => {
     activeOrgId = agent?.organization_id ?? null;
   }
 
+  // Fallback for visiting-only doctors who claimed a DOC-ID without owning a clinic
+  if (!activeOrgId) {
+    const { data: doc } = await supabase
+      .from("network_doctors")
+      .select("id")
+      .eq("user_id", user.id)
+      .maybeSingle();
+    if (doc?.id) {
+      const { data: activeLink } = await supabase
+        .from("doctor_clinic_links")
+        .select("organization_id")
+        .eq("doctor_id", doc.id)
+        .eq("status", "active")
+        .order("created_at", { ascending: true })
+        .limit(1)
+        .maybeSingle();
+      activeOrgId = activeLink?.organization_id ?? null;
+    }
+  }
+
   if (!activeOrgId) {
     return { supabase, organization: null, user, workspace: null };
   }

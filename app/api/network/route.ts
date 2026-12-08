@@ -114,6 +114,198 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: true, doctor: created });
   }
 
+  if (action === "lookup_doc_by_code") {
+    const docCode = String(body.doc_code ?? "").trim().toUpperCase();
+    if (!docCode) return NextResponse.json({ error: "DOC-ID is required." }, { status: 400 });
+
+    const { data: doc } = await db
+      .from("network_doctors")
+      .select("id, doc_code, full_name, specialty, claim_status")
+      .eq("doc_code", docCode)
+      .maybeSingle();
+
+    if (!doc) {
+      return NextResponse.json({ error: `Doctor ID ${docCode} not found on Synthycon Network.` }, { status: 404 });
+    }
+
+    return NextResponse.json({ ok: true, doctor: doc });
+  }
+
+  if (action === "bulk_provision_doctors") {
+    const items = Array.isArray(body.doctors) ? (body.doctors as Array<Record<string, unknown>>) : [];
+    if (items.length === 0) {
+      return NextResponse.json({ error: "At least one doctor entry is required." }, { status: 400 });
+    }
+
+    const appUrl = (process.env.NEXT_PUBLIC_APP_URL || "https://omnirelay-main.vercel.app").replace(/\/+$/, "");
+    const apiKey = process.env.RESEND_API_KEY;
+    const fromEmail = process.env.NOTIFICATION_FROM_EMAIL || "Synthycon <notifications@omnirelay.in>";
+    const provisioned: Array<{ full_name: string; doc_code: string; status: string; reused_existing: boolean }> = [];
+
+    for (const raw of items.slice(0, 50)) {
+      const inputCode = String(raw.doc_code ?? "").trim().toUpperCase();
+      const rawName = String(raw.full_name ?? "").trim();
+      const rawSpecialty = String(raw.specialty ?? "General Medicine").trim() || "General Medicine";
+      const rawEmail = String(raw.email ?? "").trim().toLowerCase() || null;
+      const digits = String(raw.phone_e164 ?? "").replace(/\D/g, "");
+      const normalizedPhone = digits.length === 10 ? `+91${digits}` : digits.length > 10 ? `+${digits}` : null;
+      const role = raw.role === "owner" ? "owner" : "visiting";
+      const paymentMode = role === "owner" ? "online_and_offline" : "pay_at_clinic";
+      const travelBuffer = Math.max(0, Math.min(180, Number(raw.travel_buffer_mins ?? 30)));
+      const startTime = String(raw.start_time ?? "10:00").trim();
+      const endTime = String(raw.end_time ?? "18:00").trim();
+      const weekdays = Array.isArray(raw.weekdays) && raw.weekdays.length > 0
+        ? raw.weekdays.map(Number).filter((d) => d >= 0 && d <= 6)
+        : [1, 2, 3, 4, 5, 6];
+
+      let docRow: { id: string; doc_code: string; full_name: string; claim_status?: string; email?: string | null } | null = null;
+      let reusedExisting = false;
+
+      if (inputCode) {
+        const { data } = await db
+          .from("network_doctors")
+          .select("id, doc_code, full_name, claim_status, email")
+          .eq("doc_code", inputCode)
+          .maybeSingle();
+        if (data) {
+          docRow = data;
+          reusedExisting = true;
+        }
+      }
+
+      if (!docRow && normalizedPhone) {
+        const { data } = await db
+          .from("network_doctors")
+          .select("id, doc_code, full_name, claim_status, email")
+          .eq("phone_e164", normalizedPhone)
+          .maybeSingle();
+        if (data) {
+          docRow = data;
+          reusedExisting = true;
+        }
+      }
+
+      if (!docRow) {
+        if (!rawName) continue;
+        const { data: inserted, error: docErr } = await db
+          .from("network_doctors")
+          .insert({
+            user_id: null,
+            doc_code: "",
+            full_name: rawName,
+            specialty: rawSpecialty,
+            phone_e164: normalizedPhone,
+            email: rawEmail,
+            claim_status: "unclaimed",
+          })
+          .select("id, doc_code, full_name, claim_status, email")
+          .single();
+        if (docErr || !inserted) continue;
+        docRow = inserted;
+      }
+
+      const displayName = rawName || docRow.full_name;
+      const { data: existingRes } = await db
+        .from("booking_resources")
+        .select("id")
+        .eq("organization_id", organization.id)
+        .ilike("name", displayName)
+        .limit(1)
+        .maybeSingle();
+
+      let resourceId = existingRes?.id ? String(existingRes.id) : null;
+      if (!resourceId) {
+        const { data: createdRes } = await db
+          .from("booking_resources")
+          .insert({
+            organization_id: organization.id,
+            name: displayName,
+            resource_type: "doctor",
+            timezone: "Asia/Kolkata",
+            active: true,
+          })
+          .select("id")
+          .single();
+        resourceId = createdRes?.id ? String(createdRes.id) : null;
+      }
+
+      if (resourceId && (rawEmail || normalizedPhone)) {
+        await db.from("provider_profiles").upsert(
+          {
+            organization_id: organization.id,
+            resource_id: resourceId,
+            display_name: displayName,
+            specialty: rawSpecialty,
+            email: rawEmail,
+            phone: normalizedPhone,
+          },
+          { onConflict: "resource_id" }
+        );
+      }
+
+      if (resourceId && startTime && endTime && startTime < endTime) {
+        const { data: existingRules } = await db
+          .from("availability_rules")
+          .select("id")
+          .eq("resource_id", resourceId)
+          .limit(1);
+        if (!existingRules || existingRules.length === 0) {
+          await db.from("availability_rules").insert(
+            weekdays.map((weekday) => ({
+              organization_id: organization.id,
+              resource_id: resourceId,
+              location_id: null,
+              weekday,
+              start_time: startTime,
+              end_time: endTime,
+              slot_interval_minutes: 15,
+              active: true,
+            }))
+          );
+        }
+      }
+
+      const linkStatus = docRow.claim_status === "claimed" && reusedExisting ? "pending" : "active";
+      await db.from("doctor_clinic_links").upsert(
+        {
+          doctor_id: docRow.id,
+          organization_id: organization.id,
+          resource_id: resourceId,
+          role,
+          status: linkStatus,
+          payment_mode: paymentMode,
+          travel_buffer_mins: travelBuffer,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: "doctor_id,organization_id" }
+      );
+
+      if (apiKey && (rawEmail || docRow.email)) {
+        const recipient = rawEmail || String(docRow.email);
+        const claimUrl = `${appUrl}/onboarding?doc=${encodeURIComponent(docRow.doc_code)}`;
+        await fetch("https://api.resend.com/emails", {
+          method: "POST",
+          headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+          body: JSON.stringify({
+            from: fromEmail,
+            to: [recipient],
+            subject: `Your Synthycon Doctor ID: ${docRow.doc_code} (${organization.name})`,
+            html: `<p>Hello Dr. ${displayName},</p><p><strong>${organization.name}</strong> has added your OPD schedule on Synthycon.</p><p><strong>Your Portable Doctor ID:</strong> <code>${docRow.doc_code}</code></p><p><a href="${claimUrl}">Click here to claim your Doctor ID &amp; manage all your clinics</a></p>`,
+          }),
+        }).catch(() => null);
+      }
+
+      provisioned.push({
+        full_name: displayName,
+        doc_code: docRow.doc_code,
+        status: linkStatus,
+        reused_existing: reusedExisting,
+      });
+    }
+
+    return NextResponse.json({ ok: true, provisioned });
+  }
+
   if (action === "invite_doc_by_code") {
     const docCode = String(body.doc_code ?? "").trim().toUpperCase();
     const role = body.role === "owner" ? "owner" : "visiting";

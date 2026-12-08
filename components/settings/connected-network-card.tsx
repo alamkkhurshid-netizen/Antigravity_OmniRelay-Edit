@@ -26,11 +26,21 @@ export function ConnectedNetworkCard() {
 
   // Forms
   const [docCodeInput, setDocCodeInput] = useState("");
+  const [lookedUpDoc, setLookedUpDoc] = useState<{ doc_code: string; full_name: string; specialty?: string; claim_status?: string } | null>(null);
   const [inviteRole, setInviteRole] = useState<"visiting" | "owner">("visiting");
   const [inviteResourceId, setInviteResourceId] = useState("");
   const [travelBuffer, setTravelBuffer] = useState("30");
   const [clnCodeInput, setClnCodeInput] = useState("");
   const [bufferWarningOpen, setBufferWarningOpen] = useState(false);
+
+  // New / CSV doctor auto-provisioning state
+  const [showAddDoctor, setShowAddDoctor] = useState(false);
+  const [newDocName, setNewDocName] = useState("");
+  const [newDocPhone, setNewDocPhone] = useState("");
+  const [newDocEmail, setNewDocEmail] = useState("");
+  const [newDocSpecialty, setNewDocSpecialty] = useState("General Medicine");
+  const [newDocStart, setNewDocStart] = useState("10:00");
+  const [newDocEnd, setNewDocEnd] = useState("18:00");
 
   // Holiday Cascade state
   const [holidayScope, setHolidayScope] = useState<"all" | "selected">("all");
@@ -201,12 +211,28 @@ export function ConnectedNetworkCard() {
             <Building2 className="size-3.5 text-[#087fb9]" /> Link a Doctor to {orgInfo?.name}
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-            <input
-              value={docCodeInput}
-              onChange={(e) => setDocCodeInput(e.target.value)}
-              placeholder="DOC-XXXXXX"
-              className="col-span-2 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-mono uppercase"
-            />
+            <div className="col-span-2 flex gap-1.5">
+              <input
+                value={docCodeInput}
+                onChange={(e) => {
+                  setDocCodeInput(e.target.value);
+                  setLookedUpDoc(null);
+                }}
+                placeholder="DOC-XXXXXX"
+                className="flex-1 min-w-0 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-mono uppercase"
+              />
+              <button
+                type="button"
+                disabled={busy || !docCodeInput.trim()}
+                onClick={async () => {
+                  const res = await postNetwork({ action: "lookup_doc_by_code", doc_code: docCodeInput.trim().toUpperCase() });
+                  if (res?.doctor) setLookedUpDoc(res.doctor);
+                }}
+                className="px-2.5 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-800 text-[11px] font-bold disabled:opacity-50"
+              >
+                Fetch
+              </button>
+            </div>
             <select
               value={inviteRole}
               onChange={(e) => setInviteRole(e.target.value as "visiting" | "owner")}
@@ -226,6 +252,14 @@ export function ConnectedNetworkCard() {
               className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
             />
           </div>
+          {lookedUpDoc && (
+            <div className="rounded-lg bg-emerald-50 border border-emerald-200 px-2.5 py-1.5 text-[11px] text-emerald-900 flex items-center justify-between">
+              <span>
+                <strong>{lookedUpDoc.full_name}</strong> · {lookedUpDoc.specialty || "Consultant"}
+              </span>
+              <span className="font-mono text-[10px] uppercase">{lookedUpDoc.claim_status || "claimed"}</span>
+            </div>
+          )}
           {clinicResources.length > 0 && (
             <select
               value={inviteResourceId}
@@ -240,14 +274,123 @@ export function ConnectedNetworkCard() {
               ))}
             </select>
           )}
-          <button
-            type="button"
-            disabled={busy || !docCodeInput.trim()}
-            onClick={() => void handleInviteDoctor(false)}
-            className="w-full h-8 rounded-lg bg-[#071426] hover:bg-[#0B2A4A] text-white text-xs font-bold disabled:opacity-50"
-          >
-            Send Doctor Link Invite
-          </button>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              disabled={busy || !docCodeInput.trim()}
+              onClick={() => void handleInviteDoctor(false)}
+              className="flex-1 h-8 rounded-lg bg-[#071426] hover:bg-[#0B2A4A] text-white text-xs font-bold disabled:opacity-50"
+            >
+              Send Doctor Link Invite
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowAddDoctor((v) => !v)}
+              className="px-3 h-8 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-800 text-[11px] font-bold"
+            >
+              {showAddDoctor ? "Hide New/CSV" : "+ New / CSV"}
+            </button>
+          </div>
+
+          {showAddDoctor && (
+            <div className="rounded-lg border border-sky-200 bg-white p-3 space-y-2">
+              <div className="text-[11px] font-bold text-slate-800">
+                Auto-Assign DOC-ID for New Doctors (Manual or CSV)
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <input
+                  value={newDocName}
+                  onChange={(e) => setNewDocName(e.target.value)}
+                  placeholder="Dr. Full Name"
+                  className="rounded border border-slate-200 px-2 py-1 text-xs"
+                />
+                <input
+                  value={newDocPhone}
+                  onChange={(e) => setNewDocPhone(e.target.value)}
+                  placeholder="Phone (+91...)"
+                  className="rounded border border-slate-200 px-2 py-1 text-xs"
+                />
+                <input
+                  value={newDocEmail}
+                  onChange={(e) => setNewDocEmail(e.target.value)}
+                  placeholder="Email (optional)"
+                  className="rounded border border-slate-200 px-2 py-1 text-xs"
+                />
+                <input
+                  value={newDocSpecialty}
+                  onChange={(e) => setNewDocSpecialty(e.target.value)}
+                  placeholder="Specialty"
+                  className="rounded border border-slate-200 px-2 py-1 text-xs"
+                />
+                <input
+                  type="time"
+                  value={newDocStart}
+                  onChange={(e) => setNewDocStart(e.target.value)}
+                  className="rounded border border-slate-200 px-2 py-1 text-xs"
+                />
+                <input
+                  type="time"
+                  value={newDocEnd}
+                  onChange={(e) => setNewDocEnd(e.target.value)}
+                  className="rounded border border-slate-200 px-2 py-1 text-xs"
+                />
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                <button
+                  type="button"
+                  disabled={busy || !newDocName.trim()}
+                  onClick={async () => {
+                    const res = await postNetwork({
+                      action: "bulk_provision_doctors",
+                      doctors: [
+                        {
+                          full_name: newDocName.trim(),
+                          phone_e164: newDocPhone.trim(),
+                          email: newDocEmail.trim(),
+                          specialty: newDocSpecialty.trim(),
+                          start_time: newDocStart,
+                          end_time: newDocEnd,
+                          role: "visiting",
+                        },
+                      ],
+                    });
+                    if (res?.ok && Array.isArray(res.provisioned) && res.provisioned[0]) {
+                      setStatusMsg(`Auto-assigned ${res.provisioned[0].doc_code} to ${res.provisioned[0].full_name}!`);
+                      setNewDocName("");
+                      setNewDocPhone("");
+                      setNewDocEmail("");
+                    }
+                  }}
+                  className="px-3 py-1.5 rounded bg-[#087fb9] text-white text-[11px] font-bold disabled:opacity-50"
+                >
+                  Add &amp; Auto-Assign DOC-ID
+                </button>
+                <label className="cursor-pointer px-2.5 py-1.5 rounded border border-slate-300 bg-slate-50 hover:bg-slate-100 text-[11px] font-semibold text-slate-700">
+                  Upload CSV (name,phone,email,specialty,start,end)
+                  <input
+                    type="file"
+                    accept=".csv,text/csv"
+                    className="hidden"
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      const text = await file.text();
+                      const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+                      const rows = lines.slice(lines[0]?.toLowerCase().includes("name") ? 1 : 0).map((line) => {
+                        const [full_name, phone_e164, email, specialty, start_time, end_time] = line.split(",").map((c) => c.trim());
+                        return { full_name, phone_e164, email, specialty, start_time, end_time, role: "visiting" };
+                      });
+                      const res = await postNetwork({ action: "bulk_provision_doctors", doctors: rows });
+                      if (res?.ok && Array.isArray(res.provisioned)) {
+                        setStatusMsg(`Imported ${res.provisioned.length} doctor(s) with auto-assigned DOC-IDs.`);
+                      }
+                      e.target.value = "";
+                    }}
+                  />
+                </label>
+              </div>
+            </div>
+          )}
 
           {clinicLinks.length > 0 && (
             <div className="space-y-1.5 pt-1">

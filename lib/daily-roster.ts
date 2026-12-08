@@ -381,7 +381,8 @@ export function generateDailyRosterCsv(
  */
 export function generateRosterEmailHtml(
   roster: DailyRosterData,
-  doctorResourceId?: string
+  doctorResourceId?: string,
+  networkDoc?: { docCode: string; claimStatus?: string; appUrl?: string }
 ): { subject: string; html: string; recipientDoctorName?: string } {
   const isDoctorEmail = Boolean(doctorResourceId);
   const targetDoctor = isDoctorEmail
@@ -403,6 +404,19 @@ export function generateRosterEmailHtml(
   const summaryIntro = isDoctorEmail
     ? `Here is your scheduled patient roster for <strong>${roster.date}</strong> at ${targetDoctor?.chamberName || "your consultation chamber"}. You have <strong>${targetAppointments.length} appointment(s)</strong> scheduled.`
     : `Here is the daily patient booking summary and end-of-day roster for <strong>${roster.organizationName}</strong> on <strong>${roster.date}</strong>. A full spreadsheet is also attached for your records.`;
+
+  const baseAppUrl = (networkDoc?.appUrl || "https://omnirelay-main.vercel.app").replace(/\/+$/, "");
+  const docIdBanner =
+    isDoctorEmail && networkDoc?.docCode
+      ? `<div style="margin: 16px 0; padding: 12px 14px; border-radius: 10px; background: #ecfeff; border: 1px solid #a5f3fc; color: #0f172a; font-size: 13px;">
+          <div><strong>Your Synthycon Doctor ID:</strong> <code style="background:#071426;color:#18bfc5;padding:2px 8px;border-radius:6px;font-weight:700;">${networkDoc.docCode}</code></div>
+          <div style="margin-top:6px;font-size:12px;color:#334155;">${
+            networkDoc.claimStatus === "unclaimed"
+              ? `Claim your ID to sync all your clinics &amp; manage leave in one app: <a href="${baseAppUrl}/onboarding?doc=${encodeURIComponent(networkDoc.docCode)}" style="color:#087fb9;font-weight:700;">Claim ${networkDoc.docCode}</a>`
+              : `View your multi-chamber booking link: <a href="${baseAppUrl}/doc/${encodeURIComponent(networkDoc.docCode)}" style="color:#087fb9;font-weight:700;">${baseAppUrl}/doc/${networkDoc.docCode}</a>`
+          }</div>
+        </div>`
+      : "";
 
   // HTML Table Rows for Doctor Summary (only on Clinic Master Email)
   const doctorSummaryRows = roster.doctorSummaries.map((doc) => `
@@ -448,6 +462,7 @@ export function generateRosterEmailHtml(
     <div style="padding: 24px;">
       <p style="font-size: 15px; margin-top: 0;">${greeting}</p>
       <p style="font-size: 14px; line-height: 1.5; color: #334155;">${summaryIntro}</p>
+      ${docIdBanner}
 
       ${!isDoctorEmail ? `
       <h3 style="font-size: 15px; font-weight: 700; margin: 24px 0 12px 0; color: #0f172a;">Doctor-wise Booking Summary</h3>
@@ -511,4 +526,20 @@ export function generateRosterEmailHtml(
     html,
     recipientDoctorName: targetDoctor?.doctorName,
   };
+}
+
+export function buildDoctorWhatsAppRosterText(
+  roster: DailyRosterData,
+  doc: DoctorSummary,
+  networkDoc?: { docCode?: string | null; claimStatus?: string | null; appUrl?: string }
+): string {
+  const baseAppUrl = (networkDoc?.appUrl || "https://omnirelay-main.vercel.app").replace(/\/+$/, "");
+  const docCodeLine = networkDoc?.docCode
+    ? `\nYour Synthycon Doctor ID: *${networkDoc.docCode}*\n${
+        networkDoc.claimStatus === "unclaimed"
+          ? `Claim & sync all clinics: ${baseAppUrl}/onboarding?doc=${encodeURIComponent(networkDoc.docCode)}`
+          : `Chamber link: ${baseAppUrl}/doc/${encodeURIComponent(networkDoc.docCode)}`
+      }`
+    : "";
+  return `Hello Dr. ${doc.doctorName},\n${roster.organizationName} OPD Summary (${roster.date}):\nTotal Bookings: ${doc.totalBookings} | Confirmed: ${doc.confirmedCount} | Seen: ${doc.arrivedCount + doc.completedCount} | Cancelled: ${doc.cancelledCount}${docCodeLine}`;
 }

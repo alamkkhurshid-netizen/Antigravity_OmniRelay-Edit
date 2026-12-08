@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { sendEmail } from "@/lib/email";
 import { isWorkerPaused, recordWorkerPauseAudit } from "@/lib/runtime-controls";
 import {
   buildDailyRosterData,
+  buildDoctorWhatsAppRosterText,
   generateDailyRosterCsv,
   generateRosterEmailHtml,
   formatKolkataDate,
@@ -116,37 +116,131 @@ export async function GET(request: Request) {
     if (dispatchConfig.send_to_clinic !== false && targetClinicEmail && targetClinicEmail.includes("@")) {
       const { subject, html } = generateRosterEmailHtml(rosterData);
       const csvAttachment = generateDailyRosterCsv(rosterData);
-      await sendEmail(
-        {
-          from: fromEmail,
-          to: targetClinicEmail,
-          subject,
-          html,
-          templateId: "roster_digest",
-          attachments: [{ filename: `daily-roster-${todayIST}.csv`, content: csvAttachment, encoding: "utf8" }],
-        },
-        { apiKey }
-      );
-    }
-
-    // Send to doctors
-    if (dispatchConfig.send_to_doctors !== false) {
-      for (const doc of rosterData.doctorSummaries) {
-        if (doc.contactEmail && doc.contactEmail.includes("@")) {
-          const { subject, html } = generateRosterEmailHtml(rosterData, doc.resourceId);
-          const csvAttachment = generateDailyRosterCsv(rosterData, doc.resourceId);
-          const docSlug = doc.doctorName.toLowerCase().replace(/[^a-z0-9_-]/g, "-");
-          await sendEmail(
-            {
+      if (apiKey) {
+        try {
+          await fetch("https://api.resend.com/emails", {
+            method: "POST",
+            headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+            body: JSON.stringify({
               from: fromEmail,
-              to: doc.contactEmail,
+              to: [targetClinicEmail],
               subject,
               html,
-              templateId: "roster_digest",
-              attachments: [{ filename: `roster-${docSlug}-${todayIST}.csv`, content: csvAttachment, encoding: "utf8" }],
-            },
-            { apiKey }
+              attachments: [{ filename: `daily-roster-${todayIST}.csv`, content: Buffer.from(csvAttachment, "utf-8").toString("base64") }],
+            }),
+          });
+        } catch (e) {
+          console.error("Failed to send clinic cron email:", e);
+        }
+      }
+    }
+
+    // Send to doctors (Email + WhatsApp with DOC-ID)
+    if (dispatchConfig.send_to_doctors !== false) {
+      const appUrl = (process.env.NEXT_PUBLIC_APP_URL || "https://omnirelay-main.vercel.app").replace(/\/+$/, "");
+      const [{ data: netLinks }, { data: waConn }] = await Promise.all([
+        admin
+          .from("doctor_clinic_links")
+          .select("resource_id, doctor:network_doctors(doc_code, claim_status, phone_e164)")
+          .eq("organization_id", org.id)
+          .eq("status", "active"),
+        admin
+          .from("channel_connections")
+          .select("external_phone_number_id")
+          .eq("organization_id", org.id)
+          .eq("channel", "whatsapp")
+          .eq("status", "active")
+          .limit(1)
+          .maybeSingle(),
+      ]);
+
+      const netByResource = new Map<string, { docCode: string; claimStatus?: string; phoneE164?: string | null }>();
+      for (const l of (netLinks ?? []) as any[]) {
+        const docObj = Array.isArray(l.doctor) ? l.doctor[0] : l.doctor;
+        if (l.resource_id && docObj?.doc_code) {
+          netByResource.set(String(l.resource_id), {
+            docCode: String(docObj.doc_code),
+            claimStatus: String(docObj.claim_status ?? "claimed"),
+            phoneE164: docObj.phone_e164 ? String(docObj.phone_e164) : null,
+          });
+        }
+      }
+
+      for (const doc of rosterData.doctorSummaries) {
+        const netDoc = netByResource.get(doc.resourceId);
+        if (doc.contactEmail && doc.contactEmail.includes("@")) {
+          const { subject, html } = generateRosterEmailHtml(
+            rosterData,
+            doc.resourceId,
+            netDoc ? { docCode: netDoc.docCode, claimStatus: netDoc.claimStatus, appUrl } : undefined
           );
+          const csvAttachment = generateDailyRosterCsv(rosterData, doc.resourceId);
+          const docSlug = doc.doctorName.toLowerCase().replace(/[^a-z0-9_-]/g, "-");
+          if (apiKey) {
+            try {
+              await fetch("https://api.resend.com/emails", {
+                method: "POST",
+                headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  from: fromEmail,
+                  to: [doc.contactEmail],
+                  subject,
+                  html,
+                  attachments: [{ filename: `roster-${docSlug}-${todayIST}.csv`, content: Buffer.from(csvAttachment, "utf-8").toString("base64") }],
+                }),
+              });
+            } catch (e) {
+              console.error("Failed to send doctor cron email:", e);
+            }
+          }
+        }
+
+        const waPhone = netDoc?.phoneE164 || doc.contactPhone;
+        const waDigits = String(waPhone ?? "").replace(/\D/g, "");
+        if (waConn?.external_phone_number_id && waDigits.length >= 10) {
+          const waText = buildDoctorWhatsAppRosterText(rosterData, doc, {
+            docCode: netDoc?.docCode,
+            claimStatus: netDoc?.claimStatus,
+            appUrl,
+          });
+          const { data: conv } = await admin
+            .from("conversations")
+            .select("id")
+            .eq("organization_id", org.id)
+            .eq("service", "whatsapp")
+            .eq("contact_address", waDigits)
+            .limit(1)
+            .maybeSingle();
+          let convId = conv?.id;
+          if (!convId) {
+            const made = await admin
+              .from("conversations")
+              .insert({
+                organization_id: org.id,
+                service: "whatsapp",
+                organization_address: waConn.external_phone_number_id,
+                contact_address: waDigits,
+                name: `Dr. ${doc.doctorName}`,
+                status: "active",
+                ai_paused: true,
+                extra: { source: "doctor_daily_roster" },
+              })
+              .select("id")
+              .single();
+            convId = made.data?.id;
+          }
+          if (convId) {
+            await admin.from("messages").insert({
+              organization_id: org.id,
+              conversation_id: convId,
+              service: "whatsapp",
+              organization_address: waConn.external_phone_number_id,
+              contact_address: waDigits,
+              direction: "outgoing",
+              content: { version: "1", type: "text", text: waText },
+              status: { status: "queued", source: "doctor_daily_roster" },
+            });
+          }
         }
       }
     }
