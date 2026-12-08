@@ -102,3 +102,17 @@ OmniRelay is an enterprise-grade clinical workflow and patient communication pla
 
 - **Executive High-Density UI:** Purpose-built for high-speed receptionists and clinicians—high contrast typography, compact data tables, zero layout shift.
 - **OmniRelay Trademark Card (`.or-trademark-card`):** Distinctive 4px top highlight accent line (`linear-gradient(90deg, #49dbc4, #4d9af5)`) providing unified visual identity across all metric and operational cards.
+
+---
+
+## 7. Connected Healthcare Network (`DOC-ID` · `CLN-ID` · `PAT-ID`) *(Staging MVP)*
+
+*Shifts Synthycon from isolated single-clinic software into a many-to-many healthcare network across clinics, visiting doctors, Voice AI, and Care Pass patients.*
+
+- **Purpose & Ecosystem Value:** Solves cross-chamber double-booking for visiting specialists, enables one-login multi-clinic switching for clinic owners and hospitals, enforces RBI-safe `pay_at_clinic` settlement for visiting consultations, and gives patients portable Care Pass identity (`PAT-ID`) with granular broadcast consent.
+- **Core Capabilities:**
+  - **Portable Unique IDs:** Auto-generated `CLN-XXXXXX` (`organizations`), `DOC-XXXXXX` (`network_doctors`), and `PAT-XXXXXX` (`patient_accounts`).
+  - **Consent-Based Linking & Resource Mapping (`/app/settings`, `/api/network`):** Invite/link by `DOC-ID` or `CLN-ID` with Accept/Revoke handshake, local `booking_resources` mapping, and `< 30`-minute cross-chamber travel buffer warnings.
+  - **Cross-Clinic Atomic Slot Sync:** `sync_appointment_network_doctor()` trigger + `appointments_network_doctor_no_overlap` GIST constraint + `get_doctor_busy_slots(..., p_exclude_org_id)` (zero patient/clinic leakage) wired into `get_public_booking_slots` and `omnirelay-voice` Maya.
+  - **Multi-Chamber Router & Care Pass:** Public `/doc/[doc_code]` chamber booking page, `pay_at_clinic` checkout guard, Holiday Cascade (`schedule_exceptions` + Care Pass Reschedule/Refund prompt), and 3-layer broadcast opt-in filtering.
+- **Full Specification:** See [CONNECTED_HEALTHCARE_NETWORK.md](docs/CONNECTED_HEALTHCARE_NETWORK.md).
