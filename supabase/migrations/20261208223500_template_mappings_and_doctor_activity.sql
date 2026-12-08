@@ -6,7 +6,20 @@ update public.network_doctors
    set last_active_at = coalesce(last_active_at, updated_at, now())
  where claim_status = 'claimed' and user_id is not null;
 
--- 2. Mark the 3 newly Meta-approved WhatsApp templates as approved (constraint-safe upsert)
+-- 2. Expand channel_message_templates_event_type_check to allow Care Pass, Express Follow-Up & Doctor Network events
+alter table public.channel_message_templates
+  drop constraint if exists channel_message_templates_event_type_check;
+
+alter table public.channel_message_templates
+  add constraint channel_message_templates_event_type_check
+  check (event_type in (
+    'confirmation', 'reminder_24h', 'reminder_2h', 'follow_up', 'cancellation', 'reschedule',
+    'care_campaign', 'marketing_campaign', 'emergency_notice', 'booking_otp', 'doctor_queue',
+    'care_reminder', 'payment_action', 'payment_confirmation',
+    'care_pass_invite', 'express_followup_reminder', 'doctor_doc_id_welcome', 'doctor_daily_roster_summary'
+  ));
+
+-- 3. Mark the 3 newly Meta-approved WhatsApp templates as approved (constraint-safe upsert)
 with desired(event_type, provider_template_name) as (
   values
     ('confirmation', 'omnirelay_booking_confirmation'),
