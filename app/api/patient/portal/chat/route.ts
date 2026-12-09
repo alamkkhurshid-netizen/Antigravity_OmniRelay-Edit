@@ -54,6 +54,71 @@ async function resolvePatientSession(request: Request, admin: any) {
   };
 }
 
+async function resolveVisitChatContext(admin: any, organizationId: string, rawPhone?: string | null, fallbackDoctorName?: string) {
+  const digits = String(rawPhone ?? "").replace(/\D/g, "");
+  const last10 = digits.length >= 10 ? digits.slice(-10) : digits;
+  let latestAppt: any = null;
+  if (last10) {
+    const { data } = await admin
+      .from("appointments")
+      .select("id, resource_id, network_doctor_id, starts_at, ends_at, status, resource:booking_resources(name)")
+      .eq("organization_id", organizationId)
+      .neq("status", "cancelled")
+      .ilike("customer_phone", `%${last10}`)
+      .order("starts_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    latestAppt = data;
+  }
+
+  let networkDoctorId: string | null = latestAppt?.network_doctor_id ?? null;
+  let doctorUserId: string | null = null;
+  let doctorCode: string | null = null;
+  const resObj = Array.isArray(latestAppt?.resource) ? latestAppt.resource[0] : latestAppt?.resource;
+  let doctorName = String(resObj?.name ?? fallbackDoctorName ?? "Doctor");
+
+  if (!networkDoctorId && latestAppt?.resource_id) {
+    const { data: link } = await admin
+      .from("doctor_clinic_links")
+      .select("doctor_id")
+      .eq("organization_id", organizationId)
+      .eq("resource_id", latestAppt.resource_id)
+      .eq("status", "active")
+      .limit(1)
+      .maybeSingle();
+    networkDoctorId = link?.doctor_id ?? null;
+  }
+
+  if (networkDoctorId) {
+    const { data: netDoc } = await admin
+      .from("network_doctors")
+      .select("user_id, doc_code, full_name")
+      .eq("id", networkDoctorId)
+      .maybeSingle();
+    if (netDoc) {
+      doctorUserId = netDoc.user_id ?? null;
+      doctorCode = netDoc.doc_code ?? null;
+      if (netDoc.full_name) doctorName = String(netDoc.full_name);
+    }
+  }
+
+  const anchorIso = latestAppt?.ends_at || latestAppt?.starts_at || null;
+  const freeWindowExpiresAt = anchorIso
+    ? new Date(new Date(anchorIso).getTime() + 24 * 3600 * 1000).toISOString()
+    : null;
+  const isWithinFreeWindow = freeWindowExpiresAt ? Date.now() <= Date.parse(freeWindowExpiresAt) : false;
+
+  return {
+    appointmentId: latestAppt?.id ?? null,
+    networkDoctorId,
+    doctorUserId,
+    doctorCode,
+    doctorName,
+    freeWindowExpiresAt,
+    isWithinFreeWindow,
+  };
+}
+
 export async function GET(request: Request) {
   try {
     const admin = adminClient();
@@ -67,15 +132,28 @@ export async function GET(request: Request) {
       return NextResponse.json({ messages: [], primaryDoctor: session.primaryDoctor });
     }
 
-    // Resolve or find conversation
-    const { data: conversation } = await admin
-      .from("conversations")
-      .select("id")
-      .eq("organization_id", session.organizationId)
-      .or(phoneFilter)
-      .order("last_message_at", { ascending: false })
-      .limit(1)
-      .maybeSingle();
+    const [{ data: conversation }, visitCtx] = await Promise.all([
+      admin
+        .from("conversations")
+        .select("id, emergency_post_window_count, free_window_expires_at, chat_scope")
+        .eq("organization_id", session.organizationId)
+        .or(phoneFilter)
+        .order("last_message_at", { ascending: false })
+        .limit(1)
+        .maybeSingle(),
+      resolveVisitChatContext(admin, session.organizationId, session.patient.phone, session.primaryDoctor),
+    ]);
+
+    const emergencyRemaining = Math.max(0, 3 - Number(conversation?.emergency_post_window_count ?? 0));
+    const chatContext = {
+      appointment_id: visitCtx.appointmentId,
+      network_doctor_id: visitCtx.networkDoctorId,
+      doctor_code: visitCtx.doctorCode,
+      doctor_name: visitCtx.doctorName,
+      free_window_expires_at: visitCtx.freeWindowExpiresAt ?? conversation?.free_window_expires_at ?? null,
+      is_within_free_window: visitCtx.isWithinFreeWindow,
+      emergency_remaining: emergencyRemaining,
+    };
 
     if (!conversation) {
       return NextResponse.json({
@@ -83,12 +161,18 @@ export async function GET(request: Request) {
           {
             id: "welcome_msg",
             direction: "outgoing",
-            text: `Hello ${session.patient.full_name}, this is the verified clinical care channel for ${session.businessName}. You can send urgent follow-up queries or share symptoms directly with Dr. ${session.primaryDoctor} here.`,
+            text: `Hello ${session.patient.full_name}, this is the verified clinical care channel for ${session.businessName} with Dr. ${visitCtx.doctorName}. ${
+              visitCtx.isWithinFreeWindow
+                ? "Your 24-hour free post-visit doctor chat window is active."
+                : "Your 24-hour free doctor window has ended — you can message Clinic Reception or use Emergency (Free)."
+            }`,
             timestamp: new Date().toISOString(),
             status: "delivered",
           },
         ],
-        primaryDoctor: session.primaryDoctor,
+        primaryDoctor: visitCtx.doctorName,
+        businessName: session.businessName,
+        chatContext,
       });
     }
 
@@ -125,8 +209,9 @@ export async function GET(request: Request) {
 
     return NextResponse.json({
       messages,
-      primaryDoctor: session.primaryDoctor,
+      primaryDoctor: visitCtx.doctorName,
       businessName: session.businessName,
+      chatContext,
     });
   } catch (err: any) {
     console.error("[PATIENT_CHAT_GET] Error:", err);
@@ -146,6 +231,7 @@ export async function POST(request: Request) {
     const text = body.text?.trim() || "";
     const attachmentUrl = body.attachmentUrl?.trim() || null;
     const attachmentType = body.attachmentType || null;
+    const requestedScope = body.chatScope === "emergency" ? "emergency" : body.chatScope === "clinic_desk" ? "clinic_desk" : "doctor_direct";
 
     if (!text && !attachmentUrl) {
       return NextResponse.json({ error: "Please type a message or attach a file." }, { status: 400 });
@@ -156,15 +242,41 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Patient phone number is not available for chat routing." }, { status: 400 });
     }
 
-    // 1. Find or create active conversation
-    let { data: conversation } = await admin
-      .from("conversations")
-      .select("id")
-      .eq("organization_id", session.organizationId)
-      .or(phoneFilter)
-      .order("last_message_at", { ascending: false })
-      .limit(1)
-      .maybeSingle();
+    const [{ data: existingConv }, visitCtx] = await Promise.all([
+      admin
+        .from("conversations")
+        .select("id, emergency_post_window_count")
+        .eq("organization_id", session.organizationId)
+        .or(phoneFilter)
+        .order("last_message_at", { ascending: false })
+        .limit(1)
+        .maybeSingle(),
+      resolveVisitChatContext(admin, session.organizationId, session.patient.phone, session.primaryDoctor),
+    ]);
+
+    if (!visitCtx.isWithinFreeWindow && requestedScope === "doctor_direct") {
+      return NextResponse.json(
+        {
+          error: "Your 24-hour free direct doctor follow-up window has ended. Choose Emergency (Free) or Message Clinic Reception.",
+          code: "WINDOW_EXPIRED",
+        },
+        { status: 402 }
+      );
+    }
+
+    const postWindowEmergencyCount = Number(existingConv?.emergency_post_window_count ?? 0);
+    if (!visitCtx.isWithinFreeWindow && requestedScope === "emergency" && postWindowEmergencyCount >= 3) {
+      return NextResponse.json(
+        {
+          error: "Emergency free message limit (3) reached for this visit. Please contact the clinic directly or call 108 in a medical emergency.",
+          code: "EMERGENCY_LIMIT_REACHED",
+        },
+        { status: 429 }
+      );
+    }
+
+    // 1. Find or create active visit-anchored conversation
+    let conversation = existingConv;
 
     if (!conversation) {
       const { data: waConn } = await admin
@@ -184,10 +296,15 @@ export async function POST(request: Request) {
           contact_address: phone,
           name: session.patient.full_name || "Patient",
           status: "active",
-          ai_paused: true, // Urgent clinical query pauses AI bot to ensure human doctor takeover
+          ai_paused: requestedScope !== "clinic_desk",
+          appointment_id: visitCtx.appointmentId,
+          network_doctor_id: requestedScope === "clinic_desk" ? null : visitCtx.networkDoctorId,
+          chat_scope: requestedScope,
+          free_window_expires_at: visitCtx.freeWindowExpiresAt,
+          emergency_post_window_count: !visitCtx.isWithinFreeWindow && requestedScope === "emergency" ? 1 : 0,
           last_message_at: new Date().toISOString(),
         })
-        .select("id")
+        .select("id, emergency_post_window_count")
         .single();
 
       if (convErr || !newConv) {
@@ -196,11 +313,18 @@ export async function POST(request: Request) {
       }
       conversation = newConv;
     } else {
-      // Pause AI to ensure doctor receives the follow-up
       await admin
         .from("conversations")
         .update({
-          ai_paused: true,
+          ai_paused: requestedScope !== "clinic_desk",
+          appointment_id: visitCtx.appointmentId ?? undefined,
+          network_doctor_id: requestedScope === "clinic_desk" ? null : visitCtx.networkDoctorId,
+          chat_scope: requestedScope,
+          free_window_expires_at: visitCtx.freeWindowExpiresAt ?? undefined,
+          emergency_post_window_count:
+            !visitCtx.isWithinFreeWindow && requestedScope === "emergency"
+              ? postWindowEmergencyCount + 1
+              : postWindowEmergencyCount,
           last_message_at: new Date().toISOString(),
         })
         .eq("id", conversation.id);
@@ -240,31 +364,42 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Failed to record message in conversation thread." }, { status: 500 });
     }
 
-    // 3. High-Priority Floating Notification for Clinic Staff / Doctors
+    // 3. Targeted Notification Routing:
+    // - doctor_direct / emergency -> notify ONLY the consulted doctor (DOC-ID user_id) when claimed
+    // - clinic_desk (or unclaimed doctor) -> notify clinic human agents
     try {
-      const { data: humanAgents } = await admin
-        .from("agents")
-        .select("user_id")
-        .eq("organization_id", session.organizationId)
-        .eq("ai", false);
+      let recipientIds: string[] = [];
+      let targetHref = `/app/conversations?phone=${phone}`;
 
-      const recipientIds = Array.from(
-        new Set((humanAgents ?? []).map((a: any) => a.user_id).filter((id: unknown): id is string => typeof id === "string" && id.length > 0))
-      );
+      if (requestedScope !== "clinic_desk" && visitCtx.doctorUserId) {
+        recipientIds = [visitCtx.doctorUserId];
+        targetHref = "/app/my-chambers";
+      } else {
+        const { data: humanAgents } = await admin
+          .from("agents")
+          .select("user_id")
+          .eq("organization_id", session.organizationId)
+          .eq("ai", false);
+
+        recipientIds = Array.from(
+          new Set((humanAgents ?? []).map((a: any) => a.user_id).filter((id: unknown): id is string => typeof id === "string" && id.length > 0))
+        );
+      }
 
       if (recipientIds.length > 0) {
+        const prefix = requestedScope === "emergency" ? "🚨 Emergency" : requestedScope === "clinic_desk" ? "🏥 Clinic Desk" : "💬 Doctor Chat";
         await admin.from("app_notifications").insert(
           recipientIds.map((recipientUserId) => ({
             organization_id: session.organizationId,
             recipient_user_id: recipientUserId,
             notification_type: "urgent_clinical_chat",
-            priority: "high",
-            title: `🚨 Urgent Query: ${session.patient.full_name}`,
-            body: text || "Patient shared an urgent clinical document / report.",
-            href: `/app/conversations?phone=${phone}`,
+            priority: requestedScope === "clinic_desk" ? "normal" : "high",
+            title: `${prefix}: ${session.patient.full_name}`,
+            body: text || "Patient shared a clinical document / report.",
+            href: targetHref,
             entity_type: "patient_urgent_message",
             entity_id: newMsg.id,
-            escalation_level: 2,
+            escalation_level: requestedScope === "emergency" ? 2 : 1,
           }))
         );
       }

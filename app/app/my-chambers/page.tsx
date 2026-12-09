@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { Building2, Calendar, Clock, ExternalLink, Stethoscope } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { DoctorChambersInbox } from "@/components/network/doctor-chambers-inbox";
 
 export const dynamic = "force-dynamic";
 
@@ -131,6 +132,8 @@ export default async function MyChambersPage() {
           </div>
         ))}
       </section>
+
+      <DoctorChambersInbox />
 
       <section className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 shadow-sm space-y-3">
         <div className="flex items-center justify-between">

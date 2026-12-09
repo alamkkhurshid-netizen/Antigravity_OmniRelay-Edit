@@ -195,6 +195,15 @@ export function PatientPortal({ token }: { token: string }) {
   const [chatDraft, setChatDraft] = useState("");
   const [chatSending, setChatSending] = useState(false);
   const [chatLoading, setChatLoading] = useState(false);
+  const [chatScope, setChatScope] = useState<"doctor_direct" | "clinic_desk" | "emergency">("doctor_direct");
+  const [chatError, setChatError] = useState("");
+  const [chatContext, setChatContext] = useState<{
+    doctor_name?: string;
+    doctor_code?: string | null;
+    is_within_free_window?: boolean;
+    free_window_expires_at?: string | null;
+    emergency_remaining?: number;
+  } | null>(null);
   const chatEndRef = useRef<HTMLDivElement>(null);
 
   const dates = useMemo(
@@ -285,6 +294,12 @@ export function PatientPortal({ token }: { token: string }) {
       if (res.ok) {
         const body = await res.json();
         setChatMessages(body.messages || []);
+        if (body.chatContext) {
+          setChatContext(body.chatContext);
+          if (body.chatContext.is_within_free_window === false) {
+            setChatScope((prev) => (prev === "doctor_direct" ? "clinic_desk" : prev));
+          }
+        }
       }
     } catch {
       // Non-blocking
@@ -315,6 +330,7 @@ export function PatientPortal({ token }: { token: string }) {
 
     const text = chatDraft.trim();
     setChatDraft("");
+    setChatError("");
     setChatSending(true);
 
     const tempMsg: ChatMessage = {
@@ -330,12 +346,15 @@ export function PatientPortal({ token }: { token: string }) {
       const res = await fetch("/api/patient/portal/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text }),
+        body: JSON.stringify({ text, chatScope }),
         credentials: "same-origin",
       });
       const body = await res.json();
       if (res.ok && body.message) {
         setChatMessages((prev) => prev.map((m) => (m.id === tempMsg.id ? body.message : m)));
+      } else {
+        setChatMessages((prev) => prev.filter((m) => m.id !== tempMsg.id));
+        setChatError(body.error || "Unable to send message.");
       }
     } catch {
       setChatMessages((prev) => prev.map((m) => (m.id === tempMsg.id ? { ...m, status: "failed" } : m)));
@@ -713,13 +732,20 @@ export function PatientPortal({ token }: { token: string }) {
                         👨‍⚕️
                       </div>
                       <div>
-                        <h2 className="text-xs font-bold text-white flex items-center gap-1">
-                          <span>{doctorName}</span>
+                        <h2 className="text-xs font-bold text-white flex items-center gap-1.5">
+                          <span>{chatContext?.doctor_name || doctorName}</span>
+                          {chatContext?.doctor_code && (
+                            <span className="font-mono text-[9px] bg-white/15 px-1.5 py-0.5 rounded">{chatContext.doctor_code}</span>
+                          )}
                           <CheckCircle2 className="size-3 text-emerald-300 fill-emerald-300" />
                         </h2>
                         <p className="text-[10px] text-emerald-100/90 flex items-center gap-1">
                           <span className="size-1.5 rounded-full bg-emerald-300 animate-pulse"></span>
-                          <span>Verified Urgent Care Follow-up</span>
+                          <span>
+                            {chatContext?.is_within_free_window
+                              ? "24h Free Post-Visit Doctor Window Active"
+                              : "24h Window Ended · Clinic Desk & Emergency Open"}
+                          </span>
                         </p>
                       </div>
                     </div>
@@ -787,6 +813,59 @@ export function PatientPortal({ token }: { token: string }) {
                       })
                     )}
                     <div ref={chatEndRef} />
+                  </div>
+
+                  {/* Scope Selector: Direct to Consulted Doctor (24h Free) vs Clinic Reception vs Emergency (Always Free) */}
+                  <div className="bg-white border-t border-slate-200 px-2.5 py-2 space-y-1.5">
+                    <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
+                      <button
+                        type="button"
+                        disabled={chatContext?.is_within_free_window === false}
+                        onClick={() => {
+                          setChatScope("doctor_direct");
+                          setChatError("");
+                        }}
+                        className={`px-2.5 py-1 rounded-full font-bold transition ${
+                          chatScope === "doctor_direct"
+                            ? "bg-[#075E54] text-white"
+                            : "bg-slate-100 text-slate-700 disabled:opacity-40"
+                        }`}
+                      >
+                        Dr. {chatContext?.doctor_name || doctorName} {chatContext?.is_within_free_window === false ? "(24h Expired)" : "(24h Free)"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setChatScope("clinic_desk");
+                          setChatError("");
+                        }}
+                        className={`px-2.5 py-1 rounded-full font-bold transition ${
+                          chatScope === "clinic_desk" ? "bg-[#087fb9] text-white" : "bg-slate-100 text-slate-700"
+                        }`}
+                      >
+                        Clinic Reception (Free)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setChatScope("emergency");
+                          setChatError("");
+                        }}
+                        className={`px-2.5 py-1 rounded-full font-bold transition ${
+                          chatScope === "emergency" ? "bg-rose-600 text-white" : "bg-rose-50 text-rose-700"
+                        }`}
+                      >
+                        🚨 Emergency (Free)
+                      </button>
+                    </div>
+                    {chatScope === "emergency" && (
+                      <div className="text-[10px] text-rose-700 font-medium">
+                        Routes directly to Dr. {chatContext?.doctor_name || doctorName}. For life-threatening emergencies, call 108 or visit the nearest ER.
+                      </div>
+                    )}
+                    {chatError && (
+                      <div className="text-[10px] text-rose-700 font-semibold">{chatError}</div>
+                    )}
                   </div>
 
                   {/* WhatsApp-Style Bottom Chat Input Bar */}
