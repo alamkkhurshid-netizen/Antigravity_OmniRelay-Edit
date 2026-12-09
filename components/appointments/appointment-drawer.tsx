@@ -148,12 +148,12 @@ export function AppointmentDrawer({
   };
 
   // Load Clinical WhatsApp Messages
-  const fetchMessages = async () => {
+  const loadMessages = async (silent: boolean) => {
     if (!activeAppointment.customer_phone) return;
-    setLoadingChat(true);
+    if (!silent) setLoadingChat(true);
     try {
       const q = new URLSearchParams({ phone: activeAppointment.customer_phone });
-      const res = await fetch(`/api/patient/doctor-chat?${q.toString()}`);
+      const res = await fetch(`/api/patient/doctor-chat?${q.toString()}`, { cache: "no-store" });
       if (res.ok) {
         const data = await res.json();
         setChatMessages(data.messages || []);
@@ -161,15 +161,20 @@ export function AppointmentDrawer({
     } catch (e) {
       console.warn("Failed to load doctor clinical chat:", e);
     } finally {
-      setLoadingChat(false);
+      if (!silent) setLoadingChat(false);
     }
   };
+  const fetchMessages = () => loadMessages(false);
 
   useEffect(() => {
     if (activeTab === "vault") {
       fetchDocuments();
     } else if (activeTab === "whatsapp") {
-      fetchMessages();
+      void loadMessages(false);
+      const timer = window.setInterval(() => {
+        void loadMessages(true);
+      }, 3000);
+      return () => window.clearInterval(timer);
     }
   }, [activeTab, activeAppointment.id]);
 
