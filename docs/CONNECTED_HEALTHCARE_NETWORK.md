@@ -93,3 +93,24 @@ Traditional clinic software treats every clinic as an isolated silo. In real-wor
 3. **Consolidated Doctor Analytics View:** Single combined OPD & revenue view across all linked chambers.
 4. **Automated Holiday WhatsApp & Gateway Refund Execution:** Automatic WhatsApp template dispatch and Cashfree/Razorpay refund API calls on `awaiting_patient_choice` / `refund_initiated`.
 5. **Subscription Tier Gate & Campaign UI Doctor Dropdown:** Enforce `₹0 Visiting` vs `₹399+ Personal Bot` billing entitlements and add a `DOC-ID` selector to the Campaign Creator UI.
+
+---
+
+## 6. Care Pass Chat Routing & 24h Window Roadmap (`PAT-ID → CLN-ID → DOC-ID`) *(Planned)*
+
+### 6.1 Routing & Window Rules
+* **Visit-Anchored Routing:** Every chat thread binds to `(appointment_id, organization_id, network_doctor_id)`. In multispecialty clinics, patient chats route directly to the **consulted Doctor (`DOC-ID`)** + Clinic CRM (never other doctors).
+* **Free 24-Hour Post-Visit Window:** Patients can freely chat with their consulted Doctor (`DOC-ID`) and Clinic (`CLN-ID`) for **24 hours** after their visit.
+* **Post-24h Rules:**
+  * **General Doctor Chat (`doctor_direct`):** Locked after 24h unless unlocked via Paid Extended Chat.
+  * **Clinic Reception Desk (`clinic_desk`):** Remains open for bookings, billing, and general clinic queries.
+  * **Emergency Override (`emergency`):** **Always Free** after 24h with high-priority bell alert (`ai_paused = true`), emergency disclaimer, and per-visit spam rate limit.
+
+### 6.2 Phased Delivery Plan
+1. **Phase 1 — Visit-Anchored Schema:** Add `appointment_id`, `network_doctor_id`, `chat_scope`, and `free_window_expires_at` on `conversations` / `messages`.
+2. **Phase 2 — Server Window Gate:** Enforce the 24h window, `clinic_desk` pass-through, and free `emergency` lane in `POST /api/patient/portal/chat`.
+3. **Phase 3 — Multispecialty CRM & Doctor Inbox:** Route `doctor_direct` & `emergency` threads to both the clinic's `/app/appointments` drawer and the consulted doctor's `/app/my-chambers` inbox.
+4. **Phase 4 — Patient Care Pass UI:** Display live 24h countdown pill + post-24h action choices (**Clinic Reception**, **🚨 Emergency (Free)**, **Book Follow-Up / Unlock Paid Chat**).
+5. **Phase 5 — Configurable Paid Extended Chat (5% Platform Commission):**
+   * Clinic/doctor chooses in **Business Setup (`/app/settings`)** whether to enable paid post-24h doctor chat and sets their own fee.
+   * Synthycon retains a **5% platform commission** on paid extended chat unlocks (subject to clinic/doctor KYC / split-settlement setup for visiting vs owned clinics).
