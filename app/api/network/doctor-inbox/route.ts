@@ -70,21 +70,27 @@ export async function POST(request: Request) {
   const admin = createAdminClient();
   const { data: myDoc } = await admin
     .from("network_doctors")
-    .select("id")
+    .select("id, full_name")
     .eq("user_id", user.id)
     .maybeSingle();
   if (!myDoc) return NextResponse.json({ error: "Doctor profile required." }, { status: 403 });
 
-  const body = (await request.json().catch(() => ({}))) as { conversation_id?: string; text?: string };
+  const body = (await request.json().catch(() => ({}))) as {
+    action?: string;
+    conversation_id?: string;
+    text?: string;
+  };
+  const action = String(body.action ?? "reply");
   const conversationId = String(body.conversation_id ?? "").trim();
   const text = String(body.text ?? "").trim();
-  if (!conversationId || !text) {
-    return NextResponse.json({ error: "Conversation ID and reply text are required." }, { status: 400 });
+
+  if (!conversationId) {
+    return NextResponse.json({ error: "Conversation ID is required." }, { status: 400 });
   }
 
   const { data: conv } = await admin
     .from("conversations")
-    .select("id, organization_id, network_doctor_id, contact_address")
+    .select("id, organization_id, network_doctor_id, contact_address, name")
     .eq("id", conversationId)
     .maybeSingle();
 
@@ -93,6 +99,90 @@ export async function POST(request: Request) {
   }
 
   const nowIso = new Date().toISOString();
+
+  if (action === "handoff_to_clinic") {
+    const handoffMsg =
+      text ||
+      `Dr. ${myDoc.full_name} has handed this request to Clinic Reception so our front-desk team can assist you.`;
+
+    // Ensure a dedicated clinic_desk thread exists for this patient
+    const { data: existingDesk } = await admin
+      .from("conversations")
+      .select("id")
+      .eq("organization_id", conv.organization_id)
+      .eq("contact_address", conv.contact_address)
+      .eq("chat_scope", "clinic_desk")
+      .limit(1)
+      .maybeSingle();
+
+    let deskConvId = existingDesk?.id;
+    if (!deskConvId) {
+      const { data: createdDesk } = await admin
+        .from("conversations")
+        .insert({
+          organization_id: conv.organization_id,
+          service: "whatsapp",
+          organization_address: "whatsapp_phone",
+          contact_address: conv.contact_address,
+          name: conv.name || "Patient",
+          status: "active",
+          ai_paused: true,
+          chat_scope: "clinic_desk",
+          network_doctor_id: null,
+          last_message_at: nowIso,
+        })
+        .select("id")
+        .single();
+      deskConvId = createdDesk?.id;
+    }
+
+    if (deskConvId) {
+      await admin.from("messages").insert({
+        organization_id: conv.organization_id,
+        conversation_id: deskConvId,
+        direction: "outgoing",
+        type: "text",
+        content: { text: handoffMsg, body: handoffMsg, sender_role: "clinic", sender_label: "Clinic Desk (Handoff)" },
+        timestamp: nowIso,
+        status: "sent",
+      });
+    }
+
+    // Notify clinic reception staff
+    const { data: humanAgents } = await admin
+      .from("agents")
+      .select("user_id")
+      .eq("organization_id", conv.organization_id)
+      .eq("ai", false);
+
+    const recipientIds = Array.from(
+      new Set((humanAgents ?? []).map((a: any) => a.user_id).filter((id: unknown): id is string => typeof id === "string" && id.length > 0))
+    );
+    if (recipientIds.length > 0) {
+      await admin.from("app_notifications").insert(
+        recipientIds.map((recipientUserId) => ({
+          organization_id: conv.organization_id,
+          recipient_user_id: recipientUserId,
+          notification_type: "urgent_clinical_chat",
+          priority: "high",
+          title: `🏥 Handoff from Dr. ${myDoc.full_name}: ${conv.name || "Patient"}`,
+          body: "Doctor requested Clinic Reception assistance on this patient thread.",
+          href: `/app/conversations?phone=${conv.contact_address}`,
+          entity_type: "doctor_clinic_handoff",
+          entity_id: conv.id,
+          escalation_level: 1,
+        }))
+      );
+    }
+
+    return NextResponse.json({ ok: true, handed_off: true });
+  }
+
+  if (!text) {
+    return NextResponse.json({ error: "Reply text is required." }, { status: 400 });
+  }
+
+  const senderLabel = `Dr. ${myDoc.full_name}`;
   const { data: inserted, error } = await admin
     .from("messages")
     .insert({
@@ -100,7 +190,7 @@ export async function POST(request: Request) {
       conversation_id: conv.id,
       direction: "outgoing",
       type: "text",
-      content: { text, body: text },
+      content: { text, body: text, sender_role: "doctor", sender_label: senderLabel },
       timestamp: nowIso,
       status: "sent",
     })
