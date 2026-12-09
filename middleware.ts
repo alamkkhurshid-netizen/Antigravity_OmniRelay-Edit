@@ -32,6 +32,18 @@ export async function middleware(request: NextRequest) {
   const { data: { user } } = await supabase.auth.getUser();
 
   const url = request.nextUrl.clone();
+  const host = (request.headers.get("host") ?? "").toLowerCase();
+
+  // Dedicated CRM subdomain routing (e.g. care.synthycon.com)
+  if (host.startsWith("care.") && url.pathname === "/") {
+    if (user) {
+      url.pathname = "/app";
+      return NextResponse.redirect(url);
+    }
+    url.pathname = "/login";
+    url.searchParams.set("next", "/app");
+    return NextResponse.redirect(url);
+  }
   
   // Protect specific UI directories
   const isProtectedRoute = 
@@ -55,15 +67,15 @@ export async function middleware(request: NextRequest) {
   // Security Headers & Content Security Policy (S2-08, S2-09)
   const cspHeader = `
     default-src 'self';
-    script-src 'self' 'unsafe-eval' 'unsafe-inline' https://checkout.razorpay.com https://va.vercel-scripts.com https://connect.facebook.net https://sdk.cashfree.com https://accounts.google.com;
-    style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com;
+    script-src 'self' 'unsafe-eval' 'unsafe-inline' https://checkout.razorpay.com https://va.vercel-scripts.com https://connect.facebook.net https://sdk.cashfree.com;
+    style-src 'self' 'unsafe-inline' https://fonts.googleapis.com;
     font-src 'self' https://fonts.gstatic.com data:;
     img-src 'self' data: blob: https:;
-    connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.razorpay.com https://*.vercel-insights.com https://graph.facebook.com https://*.facebook.com https://connect.facebook.net https://*.cashfree.com https://accounts.google.com;
-    frame-src 'self' https://api.razorpay.com https://checkout.razorpay.com https://www.facebook.com https://web.facebook.com https://*.cashfree.com https://accounts.google.com;
+    connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.razorpay.com https://*.vercel-insights.com https://graph.facebook.com https://*.facebook.com https://connect.facebook.net https://*.cashfree.com;
+    frame-src 'self' https://api.razorpay.com https://checkout.razorpay.com https://www.facebook.com https://web.facebook.com https://*.cashfree.com;
     object-src 'none';
     base-uri 'self';
-    form-action 'self' https://*.cashfree.com;
+    form-action 'self';
     frame-ancestors 'none';
   `.replace(/\s{2,}/g, ' ').trim();
 
@@ -71,7 +83,7 @@ export async function middleware(request: NextRequest) {
   supabaseResponse.headers.set('X-Frame-Options', 'DENY');
   supabaseResponse.headers.set('X-Content-Type-Options', 'nosniff');
   supabaseResponse.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
-  supabaseResponse.headers.set('Permissions-Policy', 'camera=(), microphone=(self), geolocation=(self), browsing-topics=()');
+  supabaseResponse.headers.set('Permissions-Policy', 'camera=(), microphone=(self), geolocation=(), browsing-topics=()');
   supabaseResponse.headers.set('Strict-Transport-Security', 'max-age=63072000; includeSubDomains; preload');
 
   return supabaseResponse;

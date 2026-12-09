@@ -2,8 +2,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 export const metadata: Metadata = {
-  title: "About OmniRelay",
-  description: "The people, principles and impact pledge behind OmniRelay.",
+  title: "About Synthycon",
+  description:
+    "The mission, leadership, and trust-by-design architecture powering Synthycon's AI Voice, WhatsApp Flow, and Connected Healthcare Network.",
+  alternates: {
+    canonical: "/about",
+  },
 };
 
 export default function AboutPage(){
