@@ -30,6 +30,7 @@ export async function GET(request: Request) {
       .select("id, status, ai_paused")
       .eq("organization_id", organization.id)
       .eq("service", "whatsapp")
+      .eq("chat_scope", "clinic_desk")
       .or(`contact_address.eq.${cleanPhone},contact_address.eq.+${cleanPhone},contact_address.eq.${rawPhone}`)
       .order("last_message_at", { ascending: false })
       .limit(1)
@@ -119,6 +120,7 @@ export async function POST(request: Request) {
       .select("id, organization_id, service, organization_address, contact_address, status")
       .eq("organization_id", organization.id)
       .eq("service", "whatsapp")
+      .eq("chat_scope", "clinic_desk")
       .or(`contact_address.eq.${cleanPhone},contact_address.eq.+${cleanPhone},contact_address.eq.${rawPhone}`)
       .order("created_at", { ascending: false })
       .limit(1)
@@ -144,6 +146,8 @@ export async function POST(request: Request) {
           name: patientName,
           status: "active",
           ai_paused: true,
+          chat_scope: "clinic_desk",
+          network_doctor_id: null,
         })
         .select()
         .single();

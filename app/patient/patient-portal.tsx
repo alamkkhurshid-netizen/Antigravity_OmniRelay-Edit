@@ -197,6 +197,8 @@ export function PatientPortal({ token }: { token: string }) {
   const [chatSending, setChatSending] = useState(false);
   const [chatLoading, setChatLoading] = useState(false);
   const [chatScope, setChatScope] = useState<"doctor_direct" | "clinic_desk" | "emergency">("doctor_direct");
+  const [selectedChatOrgId, setSelectedChatOrgId] = useState<string>("");
+  const [availableChatClinics, setAvailableChatClinics] = useState<Array<{ id: string; name: string }>>([]);
   const [chatError, setChatError] = useState("");
   const [chatContext, setChatContext] = useState<{
     doctor_name?: string;
@@ -288,7 +290,8 @@ export function PatientPortal({ token }: { token: string }) {
     if (!silent) setChatLoading(true);
     try {
       const scopeParam = chatScope === "clinic_desk" ? "clinic_desk" : "doctor";
-      const res = await fetch(`/api/patient/portal/chat?scope=${scopeParam}`, {
+      const orgParam = selectedChatOrgId ? `&org_id=${encodeURIComponent(selectedChatOrgId)}` : "";
+      const res = await fetch(`/api/patient/portal/chat?scope=${scopeParam}${orgParam}`, {
         headers: { "Content-Type": "application/json" },
         credentials: "same-origin",
         cache: "no-store",
@@ -296,6 +299,12 @@ export function PatientPortal({ token }: { token: string }) {
       if (res.ok) {
         const body = await res.json();
         setChatMessages(body.messages || []);
+        if (Array.isArray(body.availableClinics)) {
+          setAvailableChatClinics(body.availableClinics);
+        }
+        if (!selectedChatOrgId && typeof body.activeOrgId === "string" && body.activeOrgId) {
+          setSelectedChatOrgId(body.activeOrgId);
+        }
         if (body.chatContext) {
           setChatContext(body.chatContext);
           if (body.chatContext.is_within_free_window === false) {
@@ -308,7 +317,7 @@ export function PatientPortal({ token }: { token: string }) {
     } finally {
       if (!silent) setChatLoading(false);
     }
-  }, [chatScope]);
+  }, [chatScope, selectedChatOrgId]);
 
   useEffect(() => {
     if (activeTab !== "chat" || !data) return;
@@ -348,7 +357,7 @@ export function PatientPortal({ token }: { token: string }) {
       const res = await fetch("/api/patient/portal/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text, chatScope }),
+        body: JSON.stringify({ text, chatScope, org_id: selectedChatOrgId || undefined }),
         credentials: "same-origin",
       });
       const body = await res.json();
@@ -752,8 +761,27 @@ export function PatientPortal({ token }: { token: string }) {
                       </div>
                     </div>
 
-                    <div className="text-[10px] text-emerald-200 bg-emerald-900/40 px-2 py-1 rounded-full border border-emerald-400/20">
-                      Encrypted
+                    <div className="flex items-center gap-2">
+                      {availableChatClinics.length > 1 && (
+                        <select
+                          aria-label="Switch Clinic"
+                          value={selectedChatOrgId}
+                          onChange={(e) => {
+                            setSelectedChatOrgId(e.target.value);
+                            setChatError("");
+                          }}
+                          className="max-w-[140px] truncate rounded-full bg-emerald-950/60 text-[10px] font-semibold text-emerald-100 border border-emerald-400/30 px-2 py-1 focus:outline-none"
+                        >
+                          {availableChatClinics.map((clinic) => (
+                            <option key={clinic.id} value={clinic.id} className="bg-slate-900 text-white">
+                              {clinic.name}
+                            </option>
+                          ))}
+                        </select>
+                      )}
+                      <div className="text-[10px] text-emerald-200 bg-emerald-900/40 px-2 py-1 rounded-full border border-emerald-400/20">
+                        Encrypted
+                      </div>
                     </div>
                   </div>
 

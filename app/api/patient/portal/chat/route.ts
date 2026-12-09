@@ -54,6 +54,73 @@ async function resolvePatientSession(request: Request, admin: any) {
   };
 }
 
+async function resolveActiveOrgContext(
+  admin: any,
+  session: NonNullable<Awaited<ReturnType<typeof resolvePatientSession>>>,
+  requestedOrgId?: string | null
+) {
+  const cleanRequested = String(requestedOrgId ?? "").trim();
+  if (!cleanRequested || cleanRequested === session.organizationId) {
+    return { organizationId: session.organizationId, businessName: session.businessName };
+  }
+
+  const digits = String(session.patient.phone ?? "").replace(/\D/g, "");
+  const last10 = digits.length >= 10 ? digits.slice(-10) : digits;
+  if (!last10) return null;
+
+  const { data: appt } = await admin
+    .from("appointments")
+    .select("id")
+    .eq("organization_id", cleanRequested)
+    .ilike("customer_phone", `%${last10}`)
+    .limit(1)
+    .maybeSingle();
+
+  if (!appt) return null;
+
+  const { data: orgRow } = await admin
+    .from("organizations")
+    .select("name")
+    .eq("id", cleanRequested)
+    .maybeSingle();
+
+  return {
+    organizationId: cleanRequested,
+    businessName: orgRow?.name || session.businessName,
+  };
+}
+
+async function resolveAvailableClinics(
+  admin: any,
+  session: NonNullable<Awaited<ReturnType<typeof resolvePatientSession>>>
+): Promise<Array<{ id: string; name: string }>> {
+  const map = new Map<string, string>();
+  map.set(session.organizationId, session.businessName);
+
+  const digits = String(session.patient.phone ?? "").replace(/\D/g, "");
+  const last10 = digits.length >= 10 ? digits.slice(-10) : digits;
+  if (last10) {
+    const { data: appts } = await admin
+      .from("appointments")
+      .select("organization_id, organization:organizations(id, name)")
+      .neq("status", "cancelled")
+      .ilike("customer_phone", `%${last10}`)
+      .order("starts_at", { ascending: false })
+      .limit(30);
+
+    for (const row of appts ?? []) {
+      const orgObj = Array.isArray((row as any).organization) ? (row as any).organization[0] : (row as any).organization;
+      const oid = String((row as any).organization_id ?? orgObj?.id ?? "").trim();
+      const oname = String(orgObj?.name ?? "").trim();
+      if (oid && !map.has(oid)) {
+        map.set(oid, oname || "Clinic");
+      }
+    }
+  }
+
+  return Array.from(map.entries()).map(([id, name]) => ({ id, name }));
+}
+
 async function resolveVisitChatContext(admin: any, organizationId: string, rawPhone?: string | null, fallbackDoctorName?: string) {
   const digits = String(rawPhone ?? "").replace(/\D/g, "");
   const last10 = digits.length >= 10 ? digits.slice(-10) : digits;
@@ -133,12 +200,19 @@ export async function GET(request: Request) {
     }
 
     const url = new URL(request.url);
+    const activeOrg = await resolveActiveOrgContext(admin, session, url.searchParams.get("org_id"));
+    if (!activeOrg) {
+      return NextResponse.json({ error: "Selected clinic is not linked to your Care Pass." }, { status: 403 });
+    }
+    const activeOrgId = activeOrg.organizationId;
+    const activeBusinessName = activeOrg.businessName;
+
     const viewScope = url.searchParams.get("scope") === "clinic_desk" ? "clinic_desk" : "doctor";
 
     let convQuery = admin
       .from("conversations")
       .select("id, emergency_post_window_count, free_window_expires_at, chat_scope")
-      .eq("organization_id", session.organizationId)
+      .eq("organization_id", activeOrgId)
       .or(phoneFilter);
 
     convQuery =
@@ -146,9 +220,10 @@ export async function GET(request: Request) {
         ? convQuery.eq("chat_scope", "clinic_desk")
         : convQuery.in("chat_scope", ["doctor_direct", "emergency"]);
 
-    const [{ data: conversation }, visitCtx] = await Promise.all([
+    const [{ data: conversation }, visitCtx, availableClinics] = await Promise.all([
       convQuery.order("last_message_at", { ascending: false }).limit(1).maybeSingle(),
-      resolveVisitChatContext(admin, session.organizationId, session.patient.phone, session.primaryDoctor),
+      resolveVisitChatContext(admin, activeOrgId, session.patient.phone, session.primaryDoctor),
+      resolveAvailableClinics(admin, session),
     ]);
 
     const emergencyRemaining = Math.max(0, 3 - Number(conversation?.emergency_post_window_count ?? 0));
@@ -168,7 +243,7 @@ export async function GET(request: Request) {
           {
             id: "welcome_msg",
             direction: "outgoing",
-            text: `Hello ${session.patient.full_name}, this is the verified clinical care channel for ${session.businessName} with Dr. ${visitCtx.doctorName}. ${
+            text: `Hello ${session.patient.full_name}, this is the verified clinical care channel for ${activeBusinessName} with Dr. ${visitCtx.doctorName}. ${
               visitCtx.isWithinFreeWindow
                 ? "Your 24-hour free post-visit doctor chat window is active."
                 : "Your 24-hour free doctor window has ended — you can message Clinic Reception or use Emergency (Free)."
@@ -178,7 +253,9 @@ export async function GET(request: Request) {
           },
         ],
         primaryDoctor: visitCtx.doctorName,
-        businessName: session.businessName,
+        businessName: activeBusinessName,
+        activeOrgId,
+        availableClinics,
         chatContext,
       });
     }
@@ -206,7 +283,7 @@ export async function GET(request: Request) {
       }
 
       if (m.direction === "outgoing" && !senderLabel) {
-        senderLabel = viewScope === "clinic_desk" ? `${session.businessName} Desk` : `Dr. ${visitCtx.doctorName}`;
+        senderLabel = viewScope === "clinic_desk" ? `${activeBusinessName} Desk` : `Dr. ${visitCtx.doctorName}`;
       }
 
       return {
@@ -224,7 +301,9 @@ export async function GET(request: Request) {
     return NextResponse.json({
       messages,
       primaryDoctor: visitCtx.doctorName,
-      businessName: session.businessName,
+      businessName: activeBusinessName,
+      activeOrgId,
+      availableClinics,
       chatContext,
     });
   } catch (err: any) {
@@ -247,6 +326,12 @@ export async function POST(request: Request) {
     const attachmentType = body.attachmentType || null;
     const requestedScope = body.chatScope === "emergency" ? "emergency" : body.chatScope === "clinic_desk" ? "clinic_desk" : "doctor_direct";
 
+    const activeOrg = await resolveActiveOrgContext(admin, session, body.org_id);
+    if (!activeOrg) {
+      return NextResponse.json({ error: "Selected clinic is not linked to your Care Pass." }, { status: 403 });
+    }
+    const activeOrgId = activeOrg.organizationId;
+
     if (!text && !attachmentUrl) {
       return NextResponse.json({ error: "Please type a message or attach a file." }, { status: 400 });
     }
@@ -259,7 +344,7 @@ export async function POST(request: Request) {
     let existingConvQuery = admin
       .from("conversations")
       .select("id, emergency_post_window_count")
-      .eq("organization_id", session.organizationId)
+      .eq("organization_id", activeOrgId)
       .or(phoneFilter);
 
     existingConvQuery =
@@ -269,7 +354,7 @@ export async function POST(request: Request) {
 
     const [{ data: existingConv }, visitCtx] = await Promise.all([
       existingConvQuery.order("last_message_at", { ascending: false }).limit(1).maybeSingle(),
-      resolveVisitChatContext(admin, session.organizationId, session.patient.phone, session.primaryDoctor),
+      resolveVisitChatContext(admin, activeOrgId, session.patient.phone, session.primaryDoctor),
     ]);
 
     if (!visitCtx.isWithinFreeWindow && requestedScope === "doctor_direct") {
@@ -300,7 +385,7 @@ export async function POST(request: Request) {
       const { data: waConn } = await admin
         .from("channel_connections")
         .select("external_phone_number_id")
-        .eq("organization_id", session.organizationId)
+        .eq("organization_id", activeOrgId)
         .eq("channel", "whatsapp")
         .limit(1)
         .maybeSingle();
@@ -308,7 +393,7 @@ export async function POST(request: Request) {
       const { data: newConv, error: convErr } = await admin
         .from("conversations")
         .insert({
-          organization_id: session.organizationId,
+          organization_id: activeOrgId,
           service: "whatsapp",
           organization_address: waConn?.external_phone_number_id || "whatsapp_phone",
           contact_address: phone,
@@ -366,7 +451,7 @@ export async function POST(request: Request) {
     const { data: newMsg, error: msgErr } = await admin
       .from("messages")
       .insert({
-        organization_id: session.organizationId,
+        organization_id: activeOrgId,
         conversation_id: conversation.id,
         direction: "incoming", // Patient is sending
         type: messageType,
@@ -396,7 +481,7 @@ export async function POST(request: Request) {
         const { data: humanAgents } = await admin
           .from("agents")
           .select("user_id")
-          .eq("organization_id", session.organizationId)
+          .eq("organization_id", activeOrgId)
           .eq("ai", false);
 
         recipientIds = Array.from(

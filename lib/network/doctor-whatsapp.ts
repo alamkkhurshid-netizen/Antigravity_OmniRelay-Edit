@@ -1,6 +1,83 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-export type DoctorWhatsAppEvent = "doctor_doc_id_welcome" | "doctor_daily_roster_summary";
+export type DoctorWhatsAppEvent = "doctor_doc_id_welcome" | "doctor_daily_roster_summary" | "doctor_queue";
+
+export async function dispatchMetaWhatsApp({
+  admin,
+  organizationId,
+  phoneId,
+  toDigits,
+  templateName,
+  languageCode,
+  bodyParams,
+  fallbackText,
+}: {
+  admin: SupabaseClient;
+  organizationId: string;
+  phoneId: string;
+  toDigits: string;
+  templateName?: string | null;
+  languageCode?: string | null;
+  bodyParams?: string[];
+  fallbackText: string;
+}): Promise<boolean> {
+  let accessToken: string | null = null;
+  try {
+    const { data: vaultToken } = await admin.rpc("get_whatsapp_access_token", {
+      p_organization_id: organizationId,
+      p_phone_number_id: phoneId,
+    });
+    if (typeof vaultToken === "string" && vaultToken.trim()) {
+      accessToken = vaultToken.trim();
+    }
+  } catch {
+    // fallback below
+  }
+  if (!accessToken) {
+    accessToken = process.env.META_SYSTEM_USER_ACCESS_TOKEN || process.env.WHATSAPP_SYSTEM_TOKEN || null;
+  }
+  if (!accessToken) return false;
+
+  const graphVersion = process.env.WHATSAPP_CLOUD_API_VERSION || "v24.0";
+  const payload = templateName
+    ? {
+        messaging_product: "whatsapp",
+        recipient_type: "individual",
+        to: toDigits,
+        type: "template",
+        template: {
+          name: templateName,
+          language: { code: languageCode || "en" },
+          components: [
+            {
+              type: "body",
+              parameters: (bodyParams ?? []).map((text) => ({ type: "text", text: String(text) })),
+            },
+          ],
+        },
+      }
+    : {
+        messaging_product: "whatsapp",
+        recipient_type: "individual",
+        to: toDigits,
+        type: "text",
+        text: { preview_url: false, body: fallbackText },
+      };
+
+  try {
+    const res = await fetch(`https://graph.facebook.com/${graphVersion}/${phoneId}/messages`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${accessToken}`,
+      },
+      body: JSON.stringify(payload),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
 
 export async function queueDoctorWhatsAppMessage({
   admin,
@@ -21,8 +98,9 @@ export async function queueDoctorWhatsAppMessage({
   fallbackText: string;
   source: string;
 }): Promise<boolean> {
-  const waDigits = String(doctorPhone ?? "").replace(/\D/g, "");
-  if (waDigits.length < 10) return false;
+  const digits = String(doctorPhone ?? "").replace(/\D/g, "");
+  if (digits.length < 10) return false;
+  const waDigits = digits.length === 10 ? `91${digits}` : digits.length === 11 && digits.startsWith("0") ? `91${digits.slice(1)}` : digits;
 
   const [{ data: waConn }, { data: tpl }] = await Promise.all([
     admin
@@ -46,6 +124,7 @@ export async function queueDoctorWhatsAppMessage({
 
   if (!waConn?.external_phone_number_id) return false;
 
+  const phoneId = waConn.external_phone_number_id;
   const { data: conv } = await admin
     .from("conversations")
     .select("id")
@@ -62,7 +141,7 @@ export async function queueDoctorWhatsAppMessage({
       .insert({
         organization_id: organizationId,
         service: "whatsapp",
-        organization_address: waConn.external_phone_number_id,
+        organization_address: phoneId,
         contact_address: waDigits,
         name: `Dr. ${doctorName}`,
         status: "active",
@@ -74,8 +153,20 @@ export async function queueDoctorWhatsAppMessage({
     convId = made.data?.id;
   }
 
-  if (!convId) return false;
+  const delivered = await dispatchMetaWhatsApp({
+    admin,
+    organizationId,
+    phoneId,
+    toDigits: waDigits,
+    templateName: tpl?.provider_template_name,
+    languageCode: tpl?.language_code,
+    bodyParams,
+    fallbackText,
+  });
 
+  if (!convId) return delivered;
+
+  const nowIso = new Date().toISOString();
   const content = tpl?.provider_template_name
     ? {
         version: "1",
@@ -99,16 +190,18 @@ export async function queueDoctorWhatsAppMessage({
         text: fallbackText,
       };
 
-  const { error } = await admin.from("messages").insert({
+  await admin.from("messages").insert({
     organization_id: organizationId,
     conversation_id: convId,
     service: "whatsapp",
-    organization_address: waConn.external_phone_number_id,
+    organization_address: phoneId,
     contact_address: waDigits,
     direction: "outgoing",
+    type: tpl?.provider_template_name ? "template" : "text",
     content,
-    status: { status: "queued", source },
+    timestamp: nowIso,
+    status: delivered ? "sent" : "failed",
   });
 
-  return !error;
+  return delivered;
 }

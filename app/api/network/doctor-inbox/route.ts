@@ -1,8 +1,44 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { dispatchMetaWhatsApp } from "@/lib/network/doctor-whatsapp";
 
 export const dynamic = "force-dynamic";
+
+async function pushWhatsAppCopyToPatient(
+  admin: ReturnType<typeof createAdminClient>,
+  organizationId: string,
+  contactAddress: string | null | undefined,
+  fallbackText: string
+) {
+  try {
+    const toDigits = String(contactAddress ?? "").replace(/\D/g, "");
+    if (!toDigits) return false;
+
+    const { data: waConn } = await admin
+      .from("channel_connections")
+      .select("external_phone_number_id")
+      .eq("organization_id", organizationId)
+      .eq("channel", "whatsapp")
+      .eq("status", "active")
+      .limit(1)
+      .maybeSingle();
+
+    const phoneId = String(waConn?.external_phone_number_id ?? "").trim();
+    if (!phoneId) return false;
+
+    return await dispatchMetaWhatsApp({
+      admin,
+      organizationId,
+      phoneId,
+      toDigits,
+      fallbackText,
+    });
+  } catch (err) {
+    console.warn("[DOCTOR_INBOX_WA_PUSH] Non-blocking dispatch error:", err);
+    return false;
+  }
+}
 
 export async function GET() {
   const supabase = await createClient();
@@ -175,6 +211,8 @@ export async function POST(request: Request) {
       );
     }
 
+    await pushWhatsAppCopyToPatient(admin, conv.organization_id, conv.contact_address, handoffMsg);
+
     return NextResponse.json({ ok: true, handed_off: true });
   }
 
@@ -200,9 +238,16 @@ export async function POST(request: Request) {
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
   await admin.from("conversations").update({ last_message_at: nowIso, ai_paused: true }).eq("id", conv.id);
+  const whatsappDelivered = await pushWhatsAppCopyToPatient(
+    admin,
+    conv.organization_id,
+    conv.contact_address,
+    `${senderLabel}: ${text}`
+  );
 
   return NextResponse.json({
     ok: true,
+    whatsapp_delivered: whatsappDelivered,
     message: { id: inserted.id, direction: "outgoing", text, timestamp: nowIso },
   });
 }
