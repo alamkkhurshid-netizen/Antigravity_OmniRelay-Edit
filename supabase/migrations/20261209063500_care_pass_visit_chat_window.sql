@@ -6,7 +6,8 @@ alter table public.conversations
   add column if not exists chat_scope text not null default 'clinic_desk'
     check (chat_scope in ('doctor_direct', 'clinic_desk', 'emergency')),
   add column if not exists free_window_expires_at timestamptz,
-  add column if not exists emergency_post_window_count integer not null default 0;
+  add column if not exists emergency_post_window_count integer not null default 0,
+  add column if not exists last_message_at timestamptz not null default now();
 
 create index if not exists idx_conversations_network_doctor
   on public.conversations (network_doctor_id, last_message_at desc)
