@@ -109,12 +109,12 @@ export function DoctorChambersInbox() {
                 ))}
               </div>
 
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 <input
                   value={drafts[t.conversation_id] ?? ""}
                   onChange={(e) => setDrafts((prev) => ({ ...prev, [t.conversation_id]: e.target.value }))}
                   placeholder="Reply directly to patient…"
-                  className="flex-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs"
+                  className="flex-1 min-w-[160px] rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs"
                 />
                 <button
                   type="button"
@@ -123,6 +123,31 @@ export function DoctorChambersInbox() {
                   className="inline-flex items-center gap-1 rounded-lg bg-[#087fb9] px-3 py-1.5 text-xs font-bold text-white disabled:opacity-50"
                 >
                   <Send className="size-3" /> Reply
+                </button>
+                <button
+                  type="button"
+                  disabled={sendingId === t.conversation_id}
+                  onClick={async () => {
+                    setSendingId(t.conversation_id);
+                    try {
+                      await fetch("/api/network/doctor-inbox", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                          action: "handoff_to_clinic",
+                          conversation_id: t.conversation_id,
+                          text: (drafts[t.conversation_id] ?? "").trim() || undefined,
+                        }),
+                      });
+                      await loadThreads();
+                    } finally {
+                      setSendingId(null);
+                    }
+                  }}
+                  className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 px-2.5 py-1.5 text-[11px] font-bold text-slate-700 disabled:opacity-50"
+                  title="Forward this query to Clinic Reception"
+                >
+                  Hand off to Clinic
                 </button>
               </div>
             </div>

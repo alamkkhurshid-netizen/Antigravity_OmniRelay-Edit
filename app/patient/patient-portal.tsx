@@ -117,6 +117,7 @@ type ChatMessage = {
   id: string;
   direction: "incoming" | "outgoing";
   text: string;
+  senderLabel?: string | null;
   attachmentUrl?: string | null;
   attachmentType?: string | null;
   timestamp: string;
@@ -286,7 +287,8 @@ export function PatientPortal({ token }: { token: string }) {
   const loadChat = useCallback(async (silent = false) => {
     if (!silent) setChatLoading(true);
     try {
-      const res = await fetch("/api/patient/portal/chat", {
+      const scopeParam = chatScope === "clinic_desk" ? "clinic_desk" : "doctor";
+      const res = await fetch(`/api/patient/portal/chat?scope=${scopeParam}`, {
         headers: { "Content-Type": "application/json" },
         credentials: "same-origin",
         cache: "no-store",
@@ -306,7 +308,7 @@ export function PatientPortal({ token }: { token: string }) {
     } finally {
       if (!silent) setChatLoading(false);
     }
-  }, []);
+  }, [chatScope]);
 
   useEffect(() => {
     if (activeTab !== "chat" || !data) return;
@@ -798,6 +800,11 @@ export function PatientPortal({ token }: { token: string }) {
                                       <span>View Attached Medical Report</span>
                                     </a>
                                   )}
+                                </div>
+                              )}
+                              {!isPatient && msg.senderLabel && (
+                                <div className="text-[10px] font-extrabold text-[#087fb9] mb-0.5">
+                                  {msg.senderLabel}
                                 </div>
                               )}
                               <p className="leading-relaxed whitespace-pre-wrap">{msg.text}</p>

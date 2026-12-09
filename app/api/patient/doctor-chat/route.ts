@@ -170,7 +170,7 @@ export async function POST(request: Request) {
         conversation_id: conversation.id,
         direction: "outgoing",
         type: "text",
-        content: { text, body: text },
+        content: { text, body: text, sender_role: "clinic", sender_label: `${organization.name || "Clinic"} Desk` },
         timestamp: nowIso,
         status: "sent",
       })

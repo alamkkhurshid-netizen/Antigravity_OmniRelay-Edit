@@ -132,15 +132,22 @@ export async function GET(request: Request) {
       return NextResponse.json({ messages: [], primaryDoctor: session.primaryDoctor });
     }
 
+    const url = new URL(request.url);
+    const viewScope = url.searchParams.get("scope") === "clinic_desk" ? "clinic_desk" : "doctor";
+
+    let convQuery = admin
+      .from("conversations")
+      .select("id, emergency_post_window_count, free_window_expires_at, chat_scope")
+      .eq("organization_id", session.organizationId)
+      .or(phoneFilter);
+
+    convQuery =
+      viewScope === "clinic_desk"
+        ? convQuery.eq("chat_scope", "clinic_desk")
+        : convQuery.in("chat_scope", ["doctor_direct", "emergency"]);
+
     const [{ data: conversation }, visitCtx] = await Promise.all([
-      admin
-        .from("conversations")
-        .select("id, emergency_post_window_count, free_window_expires_at, chat_scope")
-        .eq("organization_id", session.organizationId)
-        .or(phoneFilter)
-        .order("last_message_at", { ascending: false })
-        .limit(1)
-        .maybeSingle(),
+      convQuery.order("last_message_at", { ascending: false }).limit(1).maybeSingle(),
       resolveVisitChatContext(admin, session.organizationId, session.patient.phone, session.primaryDoctor),
     ]);
 
@@ -187,6 +194,7 @@ export async function GET(request: Request) {
       let text = "";
       let attachmentUrl = null;
       let attachmentType = null;
+      let senderLabel: string | null = null;
 
       if (typeof m.content === "string") {
         text = m.content;
@@ -194,12 +202,18 @@ export async function GET(request: Request) {
         text = m.content.text || m.content.caption || m.content.body || "";
         attachmentUrl = m.content.url || m.content.file_url || null;
         attachmentType = m.content.mime_type?.startsWith("image/") ? "image" : m.content.mime_type ? "document" : null;
+        senderLabel = typeof m.content.sender_label === "string" ? m.content.sender_label : null;
+      }
+
+      if (m.direction === "outgoing" && !senderLabel) {
+        senderLabel = viewScope === "clinic_desk" ? `${session.businessName} Desk` : `Dr. ${visitCtx.doctorName}`;
       }
 
       return {
         id: m.id,
         direction: m.direction, // 'incoming' = from patient, 'outgoing' = from doctor/clinic
         text,
+        senderLabel,
         attachmentUrl,
         attachmentType,
         timestamp: m.timestamp,
@@ -242,15 +256,19 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Patient phone number is not available for chat routing." }, { status: 400 });
     }
 
+    let existingConvQuery = admin
+      .from("conversations")
+      .select("id, emergency_post_window_count")
+      .eq("organization_id", session.organizationId)
+      .or(phoneFilter);
+
+    existingConvQuery =
+      requestedScope === "clinic_desk"
+        ? existingConvQuery.eq("chat_scope", "clinic_desk")
+        : existingConvQuery.in("chat_scope", ["doctor_direct", "emergency"]);
+
     const [{ data: existingConv }, visitCtx] = await Promise.all([
-      admin
-        .from("conversations")
-        .select("id, emergency_post_window_count")
-        .eq("organization_id", session.organizationId)
-        .or(phoneFilter)
-        .order("last_message_at", { ascending: false })
-        .limit(1)
-        .maybeSingle(),
+      existingConvQuery.order("last_message_at", { ascending: false }).limit(1).maybeSingle(),
       resolveVisitChatContext(admin, session.organizationId, session.patient.phone, session.primaryDoctor),
     ]);
 
