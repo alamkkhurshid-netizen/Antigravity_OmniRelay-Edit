@@ -274,12 +274,13 @@ export function PatientPortal({ token }: { token: string }) {
   }
 
   // 3. Clinical Chat Messages Fetch
-  const loadChat = useCallback(async () => {
-    setChatLoading(true);
+  const loadChat = useCallback(async (silent = false) => {
+    if (!silent) setChatLoading(true);
     try {
       const res = await fetch("/api/patient/portal/chat", {
         headers: { "Content-Type": "application/json" },
         credentials: "same-origin",
+        cache: "no-store",
       });
       if (res.ok) {
         const body = await res.json();
@@ -288,16 +289,16 @@ export function PatientPortal({ token }: { token: string }) {
     } catch {
       // Non-blocking
     } finally {
-      setChatLoading(false);
+      if (!silent) setChatLoading(false);
     }
   }, []);
 
   useEffect(() => {
     if (activeTab !== "chat" || !data) return;
-    void loadChat();
+    void loadChat(false);
     const timer = window.setInterval(() => {
-      void loadChat();
-    }, 10000);
+      void loadChat(true);
+    }, 3000);
     return () => window.clearInterval(timer);
   }, [activeTab, data, loadChat]);
 
