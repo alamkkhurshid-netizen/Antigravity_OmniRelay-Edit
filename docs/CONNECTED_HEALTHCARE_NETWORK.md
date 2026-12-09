@@ -111,6 +111,13 @@ Traditional clinic software treats every clinic as an isolated silo. In real-wor
 2. **Phase 2 — Server Window Gate:** Enforce the 24h window, `clinic_desk` pass-through, and free `emergency` lane in `POST /api/patient/portal/chat`.
 3. **Phase 3 — Multispecialty CRM & Doctor Inbox:** Route `doctor_direct` & `emergency` threads to both the clinic's `/app/appointments` drawer and the consulted doctor's `/app/my-chambers` inbox.
 4. **Phase 4 — Patient Care Pass UI:** Display live 24h countdown pill + post-24h action choices (**Clinic Reception**, **🚨 Emergency (Free)**, **Book Follow-Up / Unlock Paid Chat**).
-5. **Phase 5 — Configurable Paid Extended Chat (5% Platform Commission):**
-   * Clinic/doctor chooses in **Business Setup (`/app/settings`)** whether to enable paid post-24h doctor chat and sets their own fee.
-   * Synthycon retains a **5% platform commission** on paid extended chat unlocks (subject to clinic/doctor KYC / split-settlement setup for visiting vs owned clinics).
+5. **Phase 5 — Configurable Paid Extended Chat, Behavioral Rules & Future Store *(Later Stage)*:**
+   * **CRM Owner Controls (`/app/settings`):**
+     * Toggle `free_emergency_enabled` (`ON` / `OFF` per clinic).
+     * Configure `post_window_chat_fee` (per-session fee or doctor-specific subscription pass) and `doctor_clinic_split_pct` (`100%` doctor, `100%` clinic, or custom split), with **5% Synthycon platform commission**.
+   * **Doctor Protection Rules (Zero Headache):**
+     * **10-Minute Active Session Timer:** The 10-minute live chat clock starts **when the doctor sends their first reply** (not while the doctor is in OPD/surgery), auto-closing cleanly after 10 minutes of active session.
+     * **Doctor Block / Soft-Route Brake:** Any doctor can mute/block a patient from direct `DOC-ID` chat; the patient is softly routed to **Clinic Reception (`clinic_desk`)** without harsh confrontation.
+     * **Emergency Triage Tag:** When `free_emergency_enabled` is ON, patients select a quick symptom category before sending to deter casual non-emergency misuse.
+   * **Later-Stage Clinic Store & Chronic Subscriptions:**
+     * Doctor-specific monthly/annual Care Pass subscriptions for chronic patients, plus a full in-app **Clinic Store** (medicines, lab packages, wellness kits) inside `/patient`.
