@@ -1,74 +1,170 @@
-export type SubscriptionPlanId = "plan_launchpad" | "plan_growth" | "plan_pro";
+export type SubscriptionPlanId =
+  | "free"
+  | "starter"
+  | "voice_starter"
+  | "pro_growth"
+  | "hospital";
 
 export interface PlanDefinition {
   id: SubscriptionPlanId;
   name: string;
   monthlyPriceInr: number;
   monthlyPricePaise: number;
+  voiceMinutesQuota: number;
+  overageRatePaise: number | null;
   features: string[];
-  maxProviders: number;
+  maxProviders: number; // -1 = unlimited doctors
   maxLocations: number;
 }
 
 export const SAAS_PLANS: Record<SubscriptionPlanId, PlanDefinition> = {
-  plan_launchpad: {
-    id: "plan_launchpad",
-    name: "OmniRelay Launchpad",
-    monthlyPriceInr: 499,
-    monthlyPricePaise: 49900,
+  free: {
+    id: "free",
+    name: "Visiting Doctor / Free Hook",
+    monthlyPriceInr: 0,
+    monthlyPricePaise: 0,
+    voiceMinutesQuota: 0,
+    overageRatePaise: null,
     features: [
       "basic_booking",
-      "whatsapp_concierge",
-      "standard_templates",
-      "patient_inbox",
+      "network_ids",
+      "holiday_cascade",
     ],
     maxProviders: 1,
     maxLocations: 1,
   },
-  plan_growth: {
-    id: "plan_growth",
-    name: "Clinic Growth",
-    monthlyPriceInr: 2400,
-    monthlyPricePaise: 240000,
+  starter: {
+    id: "starter",
+    name: "Clinic CRM",
+    monthlyPriceInr: 399,
+    monthlyPricePaise: 39900,
+    voiceMinutesQuota: 0,
+    overageRatePaise: null,
     features: [
       "basic_booking",
+      "network_ids",
+      "holiday_cascade",
       "whatsapp_concierge",
+      "whatsapp_reminders",
       "standard_templates",
       "patient_inbox",
+      "patient_portal",
+      "care_pass",
       "doctor_roster",
       "reminders_24h_2h",
       "google_calendar_sync",
-      "patient_portal",
+      "multi_doctor_queue",
       "rag_knowledge",
     ],
-    maxProviders: 5,
-    maxLocations: 2,
+    maxProviders: -1,
+    maxLocations: 1,
   },
-  plan_pro: {
-    id: "plan_pro",
-    name: "Clinic Operations Pro",
-    monthlyPriceInr: 6500,
-    monthlyPricePaise: 650000,
+  voice_starter: {
+    id: "voice_starter",
+    name: "Voice Starter",
+    monthlyPriceInr: 2499,
+    monthlyPricePaise: 249900,
+    voiceMinutesQuota: 250,
+    overageRatePaise: 600,
     features: [
       "basic_booking",
+      "network_ids",
+      "holiday_cascade",
       "whatsapp_concierge",
+      "whatsapp_reminders",
       "standard_templates",
       "patient_inbox",
+      "patient_portal",
+      "care_pass",
       "doctor_roster",
       "reminders_24h_2h",
       "google_calendar_sync",
-      "patient_portal",
+      "multi_doctor_queue",
       "rag_knowledge",
       "voice_ai_agent",
-      "campaigns_broadcast",
+      "outbound_voice_recall",
+    ],
+    maxProviders: -1,
+    maxLocations: 2,
+  },
+  pro_growth: {
+    id: "pro_growth",
+    name: "Pro Growth Suite",
+    monthlyPriceInr: 3499,
+    monthlyPricePaise: 349900,
+    voiceMinutesQuota: 500,
+    overageRatePaise: 500,
+    features: [
+      "basic_booking",
+      "network_ids",
+      "holiday_cascade",
+      "whatsapp_concierge",
+      "whatsapp_reminders",
+      "standard_templates",
+      "patient_inbox",
+      "patient_portal",
+      "care_pass",
+      "doctor_roster",
+      "reminders_24h_2h",
+      "google_calendar_sync",
       "multi_doctor_queue",
-      "custom_branding",
+      "rag_knowledge",
+      "voice_ai_agent",
+      "outbound_voice_recall",
+      "google_reviews_enabled",
+      "email_campaigns_enabled",
+      "campaigns_broadcast",
       "priority_support",
     ],
-    maxProviders: 20,
-    maxLocations: 10,
+    maxProviders: -1,
+    maxLocations: 5,
+  },
+  hospital: {
+    id: "hospital",
+    name: "Hospital / Chain",
+    monthlyPriceInr: 8000,
+    monthlyPricePaise: 800000,
+    voiceMinutesQuota: 1500,
+    overageRatePaise: 400,
+    features: [
+      "basic_booking",
+      "network_ids",
+      "holiday_cascade",
+      "whatsapp_concierge",
+      "whatsapp_reminders",
+      "standard_templates",
+      "patient_inbox",
+      "patient_portal",
+      "care_pass",
+      "doctor_roster",
+      "reminders_24h_2h",
+      "google_calendar_sync",
+      "multi_doctor_queue",
+      "rag_knowledge",
+      "voice_ai_agent",
+      "outbound_voice_recall",
+      "google_reviews_enabled",
+      "email_campaigns_enabled",
+      "campaigns_broadcast",
+      "custom_branding",
+      "priority_support",
+      "oem_control_plane",
+    ],
+    maxProviders: -1,
+    maxLocations: 25,
   },
 };
+
+export function normalizePlanId(rawPlanId?: string | null): SubscriptionPlanId {
+  const key = String(rawPlanId ?? "").trim().toLowerCase();
+  if (key === "hospital" || key === "plan_pro" || key === "pro") return "hospital";
+  if (key === "pro_growth" || key === "plan_growth" || key === "growth") return "pro_growth";
+  if (key === "voice_starter") return "voice_starter";
+  if (key === "starter" || key === "clinic_crm" || key === "plan_launchpad" || key === "launchpad" || key === "launch") {
+    return "starter";
+  }
+  return "free";
+}
 
 export interface EntitlementCheckResult {
   allowed: boolean;
@@ -133,15 +229,25 @@ export async function checkFeatureEntitlement(
     };
   }
 
-  // Map database plan_id to normalized plan definition
-  const rawPlanId = ent.plan_id || "plan_growth";
-  const planKey = (
-    rawPlanId.startsWith("plan_") ? rawPlanId : `plan_${rawPlanId}`
-  ) as SubscriptionPlanId;
+  // Map database plan_id to normalized Synthycon plan definition
+  const planKey = normalizePlanId(ent.plan_id);
+  const planDef = SAAS_PLANS[planKey];
 
-  const planDef = SAAS_PLANS[planKey] || SAAS_PLANS.plan_growth;
+  let dbFeatureOverride: boolean | undefined;
+  const { data: dbPlan } = await admin
+    .from("saas_plans")
+    .select("features")
+    .eq("id", planKey)
+    .maybeSingle();
+  const dbFeatures = (dbPlan?.features as Record<string, unknown> | null) || null;
+  if (dbFeatures && typeof dbFeatures[requiredFeature] === "boolean") {
+    dbFeatureOverride = Boolean(dbFeatures[requiredFeature]);
+  }
 
-  const hasFeature = planDef.features.includes(requiredFeature);
+  const hasFeature =
+    dbFeatureOverride !== undefined
+      ? dbFeatureOverride
+      : planDef.features.includes(requiredFeature);
   if (!hasFeature) {
     return {
       allowed: false,

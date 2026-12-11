@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getWorkspace } from "@/lib/workspace";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { checkFeatureEntitlement } from "@/lib/billing/subscription";
 import { runGeoGridScan, type GridSize } from "@/lib/reviews/geo-grid";
 
 export async function GET(request: Request) {
@@ -11,6 +12,14 @@ export async function GET(request: Request) {
 
   if (!user || !organization) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const ent = await checkFeatureEntitlement(organization.id, "google_reviews_enabled");
+  if (!ent.allowed) {
+    return NextResponse.json(
+      { error: ent.reason || "Local Geo-Grid SEO requires Pro Growth Suite or higher.", code: "UPGRADE_REQUIRED", required_plan: "pro_growth" },
+      { status: 402 }
+    );
   }
 
   const { searchParams } = new URL(request.url);

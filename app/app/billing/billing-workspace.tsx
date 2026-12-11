@@ -9,17 +9,9 @@ type Plan = {
   max_locations: number;
   max_seats: number;
   conversations_quota: number;
-  voice_minutes_quota?: number | null;
+  voice_minutes_quota?: number;
   overage_rate_paise?: number | null;
-  monthly_booking_limit?: number | null;
-  features?: {
-    badge?: string | null;
-    strike_price_paise?: number | null;
-    hidden_hook?: boolean;
-    role?: string | null;
-    google_reviews_enabled?: boolean;
-    email_campaigns_enabled?: boolean;
-  } | null;
+  features?: Record<string, unknown> | null;
 };
 
 export function BillingWorkspace({
@@ -39,7 +31,6 @@ export function BillingWorkspace({
   const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState("");
   const [billingMode, setBillingMode] = useState<"autopay" | "monthly">("autopay");
-  const [gstin, setGstin] = useState("");
 
   async function loadRazorpay(): Promise<void> {
     if ((window as unknown as { Razorpay?: unknown }).Razorpay) return;
@@ -73,17 +64,10 @@ export function BillingWorkspace({
       const response = await fetch("/api/billing/order", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ plan_id: plan.id, billing_mode: billingMode, gstin }),
+        body: JSON.stringify({ plan_id: plan.id, billing_mode: billingMode }),
       });
       const order = await response.json();
       if (!response.ok) throw new Error(order.error || "Checkout could not start");
-
-      if (order.free_activated) {
-        setMessage("Free Hook plan activated (50 inbound bookings/month).");
-        setBusy(null);
-        router.refresh();
-        return;
-      }
 
       // --- BRANCH 0: CASHFREE RECURRING SUBSCRIPTION (AUTOPAY) ---
       if (order.gateway === "cashfree_subscription" && order.auth_link) {
@@ -100,15 +84,32 @@ export function BillingWorkspace({
         const cf = CashfreeInit({ mode: order.mode || "production" });
         cf.checkout({
           paymentSessionId: order.payment_session_id,
-          redirectTarget: "_self",
-        }).then((result) => {
-          if (result?.error) {
+          redirectTarget: "_modal",
+        }).then(async (result) => {
+          if (result.error) {
             setBusy(null);
-            setMessage("Cashfree error: " + JSON.stringify(result.error));
+            setMessage("Payment window closed or cancelled.");
+            return;
           }
+
+          // Verify with backend
+          setMessage("Verifying payment with Cashfree…");
+          const verify = await fetch("/api/billing/verify", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ order_id: order.order_id }),
+          });
+          const confirmed = await verify.json();
+          if (!verify.ok) {
+            setBusy(null);
+            setMessage(confirmed.error || "Payment verification failed");
+            return;
+          }
+          setMessage(`${order.plan_name} is active! Refreshing your workspace…`);
+          window.setTimeout(() => router.refresh(), 1000);
         }).catch((err) => {
           setBusy(null);
-          setMessage(err instanceof Error ? err.message : "Cashfree checkout failed");
+          setMessage(err instanceof Error ? err.message : "Payment cancelled");
         });
         return;
       }
@@ -123,7 +124,7 @@ export function BillingWorkspace({
         amount: order.amount,
         currency: order.currency,
         order_id: order.order_id,
-        name: "Synthycon",
+        name: "OmniRelay",
         description: `${order.plan_name} · one month`,
         theme: { color: "#168de2" },
         handler: async (result: unknown) => {
@@ -202,66 +203,31 @@ export function BillingWorkspace({
       </div>
 
       {message && <div className="billing-message" role="status">{message}</div>}
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs">
-        <span className="text-slate-600">
-          All subscription prices are exclusive of <strong>18% GST</strong> (added automatically at Cashfree checkout).
-        </span>
-        <input
-          type="text"
-          value={gstin}
-          onChange={(e) => setGstin(e.target.value.toUpperCase())}
-          placeholder="Optional Clinic GSTIN (for B2B tax invoice)"
-          maxLength={20}
-          className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-800"
-        />
-      </div>
       <div className="plan-grid">
-        {plans.filter((p) => !p.features?.hidden_hook && p.id !== "free").map((plan) => {
-          const baseInr = plan.monthly_price_paise / 100;
-          const totalWithGst = Math.round(baseInr * 1.18);
-          const voiceMins = plan.voice_minutes_quota ?? 0;
-          const overageInr = plan.overage_rate_paise ? (plan.overage_rate_paise / 100).toFixed(2) : null;
-          return (
-            <article className={plan.id === currentPlan ? "current" : ""} key={plan.id}>
-              <span>{plan.id === currentPlan ? status.toUpperCase() : plan.features?.badge || "MONTHLY"}</span>
-              <h3>{plan.name}</h3>
-              <b>
-                ₹{baseInr.toLocaleString("en-IN")}
-                <small>/mo + GST (₹{totalWithGst.toLocaleString("en-IN")} total)</small>
-              </b>
-              <ul>
-                <li>{voiceMins > 0 ? `${voiceMins.toLocaleString("en-IN")} AI Voice mins / mo${overageInr ? ` (₹${overageInr}/min overage)` : ""}` : "AI Voice not included"}</li>
-                <li>{plan.max_locations} locations · {plan.max_seats} team seats</li>
-                <li>{plan.conversations_quota.toLocaleString("en-IN")} conversations / mo</li>
-                {plan.features?.google_reviews_enabled && <li>Google Reviews &amp; QR Engine included</li>}
-                {plan.features?.email_campaigns_enabled && <li>Automated Email Reminders &amp; Reviews</li>}
-              </ul>
-              <button disabled={busy !== null} onClick={() => choose(plan)}>
-                {busy === plan.id ? "Opening secure checkout…" : plan.id === currentPlan && status === "active" ? "Renew this plan" : `Choose ${plan.name}`}
-              </button>
-            </article>
-          );
-        })}
+        {plans.map((plan) => (
+          <article className={plan.id === currentPlan ? "current" : ""} key={plan.id}>
+            <span>{plan.id === currentPlan ? status.toUpperCase() : "MONTHLY"}</span>
+            <h3>{plan.name}</h3>
+            <b>₹{plan.monthly_price_paise / 100}<small>/month</small></b>
+            <ul>
+              <li>{plan.max_locations} locations · Unlimited doctors</li>
+              <li>{plan.conversations_quota.toLocaleString("en-IN")} WhatsApp conversations</li>
+              <li>
+                {(plan.voice_minutes_quota ?? 0) > 0
+                  ? `${plan.voice_minutes_quota} Voice AI mins/mo${plan.overage_rate_paise ? ` (₹${(plan.overage_rate_paise / 100).toFixed(0)}/min overage)` : ""}`
+                  : "Voice AI not included"}
+              </li>
+              {Boolean(plan.features?.google_reviews_enabled) && <li>Google Reviews &amp; Geo-Grid SEO</li>}
+              {Boolean(plan.features?.email_campaigns_enabled) && <li>Branded Email &amp; Roster Dispatch</li>}
+            </ul>
+            <button disabled={busy !== null} onClick={() => choose(plan)}>
+              {busy === plan.id ? "Opening secure checkout…" : plan.id === currentPlan && status === "active" ? "Renew this plan" : `Choose ${plan.name}`}
+            </button>
+          </article>
+        ))}
       </div>
-      {plans.find((p) => p.id === "free" || p.features?.hidden_hook) && (
-        <p className="mt-4 text-center text-xs text-slate-500">
-          Just testing?{" "}
-          <button
-            type="button"
-            disabled={busy !== null}
-            onClick={() => {
-              const freePlan = plans.find((p) => p.id === "free" || p.features?.hidden_hook);
-              if (freePlan) void choose(freePlan);
-            }}
-            className="font-semibold text-[#087fb9] hover:underline"
-          >
-            Start with basic WhatsApp booking for ₹0
-          </button>{" "}
-          (up to 50 inbound bookings/month, outbound templates disabled).
-        </p>
-      )}
       <p className="billing-footnote">
-        {business} is charged for one month (incl. 18% GST) after verified payment.
+        {business} is charged for one month after verified payment.
       </p>
     </>
   );

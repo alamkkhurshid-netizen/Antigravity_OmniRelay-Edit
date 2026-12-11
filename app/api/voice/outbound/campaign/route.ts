@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getWorkspace } from "@/lib/workspace";
 import { getActorVoiceRole, resolveAuthorizedCallerId } from "@/lib/voice/security";
 import { getVoiceQuotaStatus } from "@/lib/billing/voice-quota";
+import { checkFeatureEntitlement } from "@/lib/billing/subscription";
 import { parseServiceControls } from "@/lib/service-controls";
 
 export const dynamic = "force-dynamic";
@@ -15,6 +16,14 @@ export async function GET() {
 
     if (!user || !organization) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const ent = await checkFeatureEntitlement(organization.id, "voice_ai_agent");
+    if (!ent.allowed) {
+      return NextResponse.json(
+        { error: ent.reason || "Outbound Voice AI requires Voice Starter or higher.", code: "UPGRADE_REQUIRED", required_plan: "voice_starter" },
+        { status: 402 }
+      );
     }
 
     const controls = parseServiceControls(organization.extra);
@@ -65,6 +74,14 @@ export async function POST(request: Request) {
 
     if (!user || !organization) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const ent = await checkFeatureEntitlement(organization.id, "voice_ai_agent");
+    if (!ent.allowed) {
+      return NextResponse.json(
+        { error: ent.reason || "Outbound Voice AI requires Voice Starter or higher.", code: "UPGRADE_REQUIRED", required_plan: "voice_starter" },
+        { status: 402 }
+      );
     }
 
     const controls = parseServiceControls(organization.extra);

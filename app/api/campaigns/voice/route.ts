@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getWorkspace } from "@/lib/workspace";
+import { checkFeatureEntitlement } from "@/lib/billing/subscription";
 import { resolveAuthorizedCallerId } from "@/lib/voice/security";
 import { normalizePhoneNumber } from "@/lib/campaign-csv";
 
@@ -25,6 +26,14 @@ export async function POST(request: Request) {
     } = await supabase.auth.getUser();
     if (!user || !organization) {
       return NextResponse.json({ error: "Authentication required." }, { status: 401 });
+    }
+
+    const ent = await checkFeatureEntitlement(organization.id, "voice_ai_agent");
+    if (!ent.allowed) {
+      return NextResponse.json(
+        { error: ent.reason || "Voice Broadcast Campaigns require Voice Starter or higher.", code: "UPGRADE_REQUIRED", required_plan: "voice_starter" },
+        { status: 402 }
+      );
     }
 
     const body = await request.json().catch(() => ({}));
