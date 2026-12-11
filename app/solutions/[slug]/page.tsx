@@ -48,6 +48,19 @@ export default async function SolutionDetailPage({
     "@context": "https://schema.org",
     "@graph": [
       {
+        "@type": "SoftwareApplication",
+        name: `Synthycon — ${page.title}`,
+        applicationCategory: "BusinessApplication",
+        operatingSystem: "Web, Android, iOS",
+        url: `${siteUrl}/solutions/${page.slug}`,
+        description: page.metaDescription,
+        offers: {
+          "@type": "Offer",
+          price: "399",
+          priceCurrency: "INR",
+        },
+      },
+      {
         "@type": "Service",
         name: page.title,
         provider: {
