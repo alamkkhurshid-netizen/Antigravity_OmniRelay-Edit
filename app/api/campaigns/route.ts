@@ -3,6 +3,7 @@ import {createAdminClient} from "@/lib/supabase/admin";
 import {getWorkspace} from "@/lib/workspace";
 import {isWorkerPaused, recordWorkerPauseAudit} from "@/lib/runtime-controls";
 import {executeCampaignDispatch, executeCampaignTestDispatch} from "@/lib/campaign-dispatcher";
+import {canSendMessage} from "@/lib/billing/deduction-engine";
 import {parseServiceControls} from "@/lib/service-controls";
 const eventByType:Record<string,string>={care:"care_campaign",marketing:"marketing_campaign",emergency:"emergency_notice"};
 const normalizeAddress=(value:string)=>value.replace(/\D/g,"");
@@ -168,6 +169,14 @@ export async function PATCH(request:Request){
   const svcControls = parseServiceControls(organization.extra);
   if (!svcControls.whatsapp_enabled) {
    return NextResponse.json({error:"WhatsApp Automation is currently OFF in Settings Kill Switch."},{status:403});
+  }
+  try {
+   const walletCheck = await canSendMessage(organization.id, "marketing", "whatsapp", "IN");
+   if (walletCheck && walletCheck.allowed === false) {
+    return NextResponse.json({error:walletCheck.reason || "Insufficient wallet balance for WhatsApp campaigns. Top up in Billing."},{status:402});
+   }
+  } catch {
+   // Allow if wallet RPC is not provisioned
   }
   const pauseCheck=await isWorkerPaused("campaign_dispatch",organization.id);
   if(pauseCheck.paused){
