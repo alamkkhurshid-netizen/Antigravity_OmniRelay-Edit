@@ -42,7 +42,7 @@ export function EcosystemTrustStrip({
       <div className="mx-auto max-w-6xl space-y-6">
         <div className="text-center">
           <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-slate-500">
-            Powered By Official Messaging, Voice AI, Cloud &amp; Payment Infrastructure
+            POWERED BY ENTERPRISE AI, TELECOM &amp; PAYMENT INFRASTRUCTURE
           </p>
           <div className="mt-5 flex flex-wrap items-center justify-center gap-x-7 gap-y-4 sm:gap-x-9">
             {techPartners.map((logo) =>
@@ -73,6 +73,21 @@ export function EcosystemTrustStrip({
                 </span>
               )
             )}
+          </div>
+
+          <div className="mt-5 flex flex-wrap justify-center gap-3">
+            <a
+              href="#platform-pillars"
+              className="inline-flex items-center gap-2 rounded-full border border-teal-200 bg-teal-50/70 px-3.5 py-1 text-xs font-semibold text-teal-800 hover:bg-teal-100 transition"
+            >
+              ✦ Self-Improving AI Model (Continuous Learning Loop)
+            </a>
+            <a
+              href="#platform-pillars"
+              className="inline-flex items-center gap-2 rounded-full border border-blue-200 bg-blue-50/70 px-3.5 py-1 text-xs font-semibold text-blue-800 hover:bg-blue-100 transition"
+            >
+              ✦ Executive Analytical Dashboard &amp; AI Copilot
+            </a>
           </div>
         </div>
 
