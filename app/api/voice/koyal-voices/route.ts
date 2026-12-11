@@ -39,7 +39,7 @@ export async function GET() {
     if (authId && authToken) {
       try {
         const basic = Buffer.from(`${authId}:${authToken}`).toString("base64");
-        const res = await fetch(`https://api.plivo.com/v1/Account/${authId}/TTS/Voices/?limit=50`, {
+        const res = await fetch(`https://api.plivo.com/v1/Account/${authId}/TTS/Voices/`, {
           headers: { Authorization: `Basic ${basic}` },
           cache: "no-store",
         });
