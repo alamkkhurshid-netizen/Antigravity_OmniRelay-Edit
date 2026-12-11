@@ -144,7 +144,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "At least one doctor entry is required." }, { status: 400 });
     }
 
-    const appUrl = (process.env.NEXT_PUBLIC_APP_URL || "https://omnirelay-main.vercel.app").replace(/\/+$/, "");
+    const appUrl = (process.env.NEXT_PUBLIC_APP_URL || "https://care.synthycon.com").replace(/\/+$/, "");
     const apiKey = process.env.RESEND_API_KEY;
     const fromEmail = process.env.NOTIFICATION_FROM_EMAIL || "Synthycon <notifications@omnirelay.in>";
     const provisioned: Array<{ full_name: string; doc_code: string; status: string; reused_existing: boolean }> = [];
@@ -289,6 +289,7 @@ export async function POST(request: Request) {
 
       const claimUrl = `${appUrl}/onboarding?doc=${encodeURIComponent(docRow.doc_code)}`;
       const clnCode = String((organization as { cln_code?: string | null }).cln_code ?? "");
+      const doctorNameWithoutPrefix = displayName.replace(/^dr\.?\s+/i, "").trim() || displayName;
 
       if (normalizedPhone) {
         await queueDoctorWhatsAppMessage({
@@ -298,13 +299,13 @@ export async function POST(request: Request) {
           doctorPhone: normalizedPhone,
           eventType: "doctor_doc_id_welcome",
           bodyParams: [
-            displayName,
+            doctorNameWithoutPrefix,
             organization.name || "Synthycon Clinic",
             clnCode || "Synthycon Network",
             docRow.doc_code,
             claimUrl,
           ],
-          fallbackText: `Hello Dr. ${displayName}, ${organization.name} has onboarded you on Synthycon.\nYour Portable Doctor ID: *${docRow.doc_code}*\nClaim & sync all your clinics: ${claimUrl}`,
+          fallbackText: `Hello Dr. ${doctorNameWithoutPrefix}, ${organization.name} has onboarded you on Synthycon.\nYour Portable Doctor ID: *${docRow.doc_code}*\nClaim & sync all your clinics: ${claimUrl}`,
           source: "doctor_doc_id_welcome",
         }).catch(() => false);
       }
@@ -318,7 +319,7 @@ export async function POST(request: Request) {
             from: fromEmail,
             to: [recipient],
             subject: `Your Synthycon Doctor ID: ${docRow.doc_code} (${organization.name})`,
-            html: `<p>Hello Dr. ${displayName},</p><p><strong>${organization.name}</strong> has added your OPD schedule on Synthycon.</p><p><strong>Your Portable Doctor ID:</strong> <code>${docRow.doc_code}</code></p><p><a href="${claimUrl}">Click here to open Synthycon &amp; claim your Doctor ID</a> (you can also install the app from the browser menu).</p>`,
+            html: `<p>Hello Dr. ${doctorNameWithoutPrefix},</p><p><strong>${organization.name}</strong> has added your OPD schedule on Synthycon.</p><p><strong>Your Portable Doctor ID:</strong> <code>${docRow.doc_code}</code></p><p><a href="${claimUrl}">Click here to open Synthycon &amp; claim your Doctor ID</a> (you can also install the app from the browser menu).</p>`,
           }),
         }).catch(() => null);
       }
