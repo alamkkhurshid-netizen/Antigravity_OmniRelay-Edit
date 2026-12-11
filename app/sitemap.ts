@@ -1,6 +1,7 @@
 import type { MetadataRoute } from "next";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { SEO_SOLUTIONS } from "@/lib/seo-solutions";
+import { SEO_ALTERNATIVES } from "@/lib/seo-alternatives";
 
 export const revalidate = 3600;
 
@@ -21,6 +22,24 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: "weekly",
       priority: 0.9,
     },
+    {
+      url: `${siteUrl}/pricing`,
+      lastModified: now,
+      changeFrequency: "weekly",
+      priority: 0.9,
+    },
+    {
+      url: `${siteUrl}/alternatives`,
+      lastModified: now,
+      changeFrequency: "weekly",
+      priority: 0.85,
+    },
+    ...Object.keys(SEO_ALTERNATIVES).map((slug) => ({
+      url: `${siteUrl}/alternatives/${slug}`,
+      lastModified: now,
+      changeFrequency: "weekly" as const,
+      priority: 0.85,
+    })),
     ...Object.keys(SEO_SOLUTIONS).map((slug) => ({
       url: `${siteUrl}/solutions/${slug}`,
       lastModified: now,
