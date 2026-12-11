@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { CheckCircle2, ArrowRight, ShieldCheck } from "lucide-react";
-import { Navigation, FooterSection } from "@/components/landing";
+import { Navigation, EcosystemTrustStrip, FooterSection } from "@/components/landing";
 import {
   SITE,
   ORG_ID,
@@ -272,6 +272,7 @@ export default function PricingPage() {
         </div>
       </section>
 
+      <EcosystemTrustStrip />
       <FooterSection />
     </main>
   );
