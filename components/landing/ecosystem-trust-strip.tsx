@@ -21,6 +21,7 @@ export function EcosystemTrustStrip({
     { name: "Google Antigravity" },
     { name: "Sarvam AI", src: "/logos/sarvam.svg", heightClass: "h-4" },
     { name: "Pipecat", src: "/logos/pipecat.svg", showLabel: true, heightClass: "h-4" },
+    { name: "LiveKit", src: "/logos/livekit.svg", heightClass: "h-4" },
     { name: "Deepgram", src: "/logos/deepgram.svg", showLabel: true, heightClass: "h-4" },
     { name: "Cartesia" },
     { name: "Groq" },
