@@ -87,6 +87,133 @@ export function parseDurationDays(duration: string): number {
   return Math.min(365, Math.max(1, n));
 }
 
+export function numberToWords(num: number): string {
+  const n = Math.max(0, Math.floor(num));
+  const ones = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"];
+  const tens = ["", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"];
+  if (n < 20) return ones[n];
+  if (n < 100) return `${tens[Math.floor(n / 10)]}${n % 10 ? " " + ones[n % 10] : ""}`;
+  if (n < 1000) {
+    const rem = n % 100;
+    return `${ones[Math.floor(n / 100)]} hundred${rem ? " " + numberToWords(rem) : ""}`;
+  }
+  return String(n);
+}
+
+export function parseScheduleSlots(
+  freq: string | null | undefined,
+  dosage: string | null | undefined,
+  instructions?: string | null,
+): { morning: string; noon: string; evening: string; bedtime: string; asNeeded: string; dailyCount: number } {
+  const rawFreq = (freq || "").trim().toUpperCase();
+  const unitLabel = (dosage || "").trim() || "1 dose";
+  const inst = (instructions || "").toLowerCase();
+  const atBedtime = inst.includes("bedtime") || inst.includes("sleep");
+
+  const dashMatch = rawFreq.match(/^(\d+(?:\.\d+)?)\s*-\s*(\d+(?:\.\d+)?)\s*-\s*(\d+(?:\.\d+)?)(?:\s*-\s*(\d+(?:\.\d+)?))?$/);
+  const scaleDose = (valStr: string) => {
+    const num = Number(valStr);
+    if (!num) return "";
+    if (dosage && /^\d/.test(dosage.trim())) return num === 1 ? dosage.trim() : `${num}× ${dosage.trim()}`;
+    return num === 1 ? "1 unit" : `${num} units`;
+  };
+
+  if (dashMatch) {
+    const m = Number(dashMatch[1]);
+    const a = Number(dashMatch[2]);
+    const n = Number(dashMatch[3]);
+    const b = Number(dashMatch[4] || 0);
+    const hasExplicitBed = Boolean(dashMatch[4]);
+    return {
+      morning: m > 0 ? scaleDose(dashMatch[1]) : "",
+      noon: a > 0 ? scaleDose(dashMatch[2]) : "",
+      evening: n > 0 && (!atBedtime || hasExplicitBed) ? scaleDose(dashMatch[3]) : "",
+      bedtime: hasExplicitBed ? (b > 0 ? scaleDose(dashMatch[4]) : "") : (n > 0 && atBedtime ? scaleDose(dashMatch[3]) : ""),
+      asNeeded: "",
+      dailyCount: m + a + n + b,
+    };
+  }
+
+  if (rawFreq === "OD" || rawFreq === "ONCE DAILY") {
+    return { morning: unitLabel, noon: "", evening: "", bedtime: "", asNeeded: "", dailyCount: 1 };
+  }
+  if (rawFreq === "BD" || rawFreq === "TWICE DAILY") {
+    return { morning: unitLabel, noon: "", evening: unitLabel, bedtime: "", asNeeded: "", dailyCount: 2 };
+  }
+  if (rawFreq === "TDS" || rawFreq === "THREE TIMES DAILY") {
+    return { morning: unitLabel, noon: unitLabel, evening: unitLabel, bedtime: "", asNeeded: "", dailyCount: 3 };
+  }
+  if (rawFreq === "QID" || rawFreq === "FOUR TIMES DAILY") {
+    return { morning: unitLabel, noon: unitLabel, evening: unitLabel, bedtime: unitLabel, asNeeded: "", dailyCount: 4 };
+  }
+  if (rawFreq === "HS") {
+    return { morning: "", noon: "", evening: "", bedtime: unitLabel, asNeeded: "", dailyCount: 1 };
+  }
+  if (rawFreq === "SOS" || rawFreq === "PRN") {
+    return { morning: "", noon: "", evening: "", bedtime: "", asNeeded: `${unitLabel} as needed`, dailyCount: 0 };
+  }
+  return { morning: "", noon: "", evening: "", bedtime: "", asNeeded: expandIndianDose(freq), dailyCount: 1 };
+}
+
+export function buildIndianSigSentence(
+  dosage: string | null | undefined,
+  freq: string | null | undefined,
+  duration: string | null | undefined,
+  instructions: string | null | undefined,
+): string {
+  const slots = parseScheduleSlots(freq, dosage, instructions);
+  const doseText = (dosage || "").trim() || "1 dose";
+  const inst = (instructions || "").trim();
+  const timingClause = inst ? ` (${inst.charAt(0).toLowerCase() + inst.slice(1)})` : "";
+  const durClause = duration?.trim() ? ` for ${duration.trim()}` : "";
+
+  if (slots.asNeeded) {
+    return `Take ${doseText} as needed${timingClause}${durClause}.`;
+  }
+  const parts: string[] = [];
+  if (slots.morning) parts.push(`${slots.morning} in the morning`);
+  if (slots.noon) parts.push(`${slots.noon} in the afternoon`);
+  if (slots.evening) parts.push(`${slots.evening} in the evening`);
+  if (slots.bedtime) parts.push(`${slots.bedtime} at bedtime`);
+  if (parts.length > 0) {
+    return `Take ${parts.join(", ")}${timingClause}${durClause}.`.replace(/, ([^,]+)$/, " and $1");
+  }
+  return `Take ${doseText} — ${expandIndianDose(freq)}${timingClause}${durClause}.`;
+}
+
+export function computeDispenseSummary(
+  medicineName: string,
+  dosage: string | null | undefined,
+  freq: string | null | undefined,
+  duration: string | null | undefined,
+): string {
+  const nameL = (medicineName + " " + (dosage || "")).toLowerCase();
+  const slots = parseScheduleSlots(freq, dosage);
+  if (nameL.includes("syrup") || nameL.includes("syp") || nameL.includes("suspension") || nameL.includes("liquid") || nameL.includes("drop")) {
+    return "1 (one) bottle";
+  }
+  if (nameL.includes("cream") || nameL.includes("ointment") || nameL.includes("gel")) {
+    return "1 (one) tube";
+  }
+  if (nameL.includes("inhaler") || nameL.includes("spray")) {
+    return "1 (one) unit";
+  }
+  if (slots.dailyCount === 0) return "As needed (SOS)";
+  const days = duration?.trim() ? parseDurationDays(duration) : 0;
+  if (!days) return "As prescribed";
+  const total = Math.max(1, Math.round(slots.dailyCount * days));
+  const unit = nameL.includes("cap") ? "capsules" : nameL.includes("sachet") ? "sachets" : "tablets";
+  return `${total} (${numberToWords(total)}) ${unit}`;
+}
+
+export function computeCourseEndLabel(issuedAtIso: string, duration: string | null | undefined): string {
+  if (!duration?.trim()) return "";
+  const days = parseDurationDays(duration);
+  const endDt = new Date(new Date(issuedAtIso).getTime() + days * 24 * 60 * 60 * 1000);
+  const formatted = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" }).format(endDt);
+  return `${days}-day course, until ${formatted}`;
+}
+
 const RECENT_STORAGE_KEY = "synthycon_rx_recent_v1";
 
 export function loadFrequentMedicines(): RecentMedicineMemory[] {
