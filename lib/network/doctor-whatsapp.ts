@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { canSendMessage, recordAndDeduct } from "@/lib/billing/deduction-engine";
 
 export type DoctorWhatsAppEvent = "doctor_doc_id_welcome" | "doctor_daily_roster_summary" | "doctor_queue";
 
@@ -65,6 +66,17 @@ export async function dispatchMetaWhatsApp({
       };
 
   try {
+    const category = templateName ? "utility" : "service";
+    try {
+      const check = await canSendMessage(organizationId, category, "whatsapp", "IN");
+      if (check && check.allowed === false) {
+        console.warn(`[WhatsAppMeter] Blocked ${category} send for org=${organizationId}: ${check.reason}`);
+        return false;
+      }
+    } catch {
+      // Fail open on missing wallet RPC in legacy test workspaces
+    }
+
     const res = await fetch(`https://graph.facebook.com/${graphVersion}/${phoneId}/messages`, {
       method: "POST",
       headers: {
@@ -73,6 +85,12 @@ export async function dispatchMetaWhatsApp({
       },
       body: JSON.stringify(payload),
     });
+    if (res.ok) {
+      const eventId = `wa_${organizationId.slice(0, 8)}_${toDigits}_${Date.now()}`;
+      void recordAndDeduct(organizationId, eventId, category, "whatsapp", "IN", 1).catch((err) => {
+        console.warn("[WhatsAppMeter] Non-blocking deduction skipped:", err);
+      });
+    }
     return res.ok;
   } catch {
     return false;
