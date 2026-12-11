@@ -493,6 +493,83 @@ Deno.serve(async (req) => {
     await db.from("conversations").update({ai_paused:false,paused_at:null}).eq("id",message.conversation_id).eq("organization_id",message.organization_id);
   }
 
+  const pkgPrefixMatch = inbound.match(/^PKG_(BOOK_TOMORROW|BOOK_WEEKEND|CALLBACK):([a-z0-9_]+)$/i);
+  const pkgAction = pkgPrefixMatch
+    ? pkgPrefixMatch[1].toUpperCase()
+    : (lower === "book tomorrow" ? "BOOK_TOMORROW" : (lower === "book weekend" ? "BOOK_WEEKEND" : null));
+  if (pkgAction) {
+    const pkgKey = (pkgPrefixMatch?.[2] || "master_checkup").toLowerCase();
+    const pkgCatalog: Record<string, { name: string; priceInr: number }> = {
+      master_checkup: { name: "Comprehensive Master Health Checkup", priceInr: 2499 },
+      cardiac: { name: "Cardiac Screening Package", priceInr: 3999 },
+      child_wellness: { name: "Child Wellness & Growth Package", priceInr: 1499 },
+      dental_cleaning: { name: "Comprehensive Dental Cleaning & Polishing", priceInr: 999 },
+      senior_citizen: { name: "Senior Citizen Care Package", priceInr: 2999 },
+    };
+    const pkgInfo = pkgCatalog[pkgKey] ?? pkgCatalog.master_checkup;
+    const [{ data: clinicProfile }, { data: defaultLoc }, { data: defaultRes }, { data: defaultSvc }] = await Promise.all([
+      db.from("onboarding_profiles").select("business_name").eq("organization_id", message.organization_id).maybeSingle(),
+      db.from("business_locations").select("id,name,timezone").eq("organization_id", message.organization_id).eq("active", true).order("created_at").limit(1).maybeSingle(),
+      db.from("booking_resources").select("id,name").eq("organization_id", message.organization_id).eq("active", true).limit(1).maybeSingle(),
+      db.from("organization_services").select("id,name").eq("organization_id", message.organization_id).eq("active", true).limit(1).maybeSingle(),
+    ]);
+    const clinicName = clinicProfile?.business_name || "the clinic";
+
+    if (pkgAction === "CALLBACK") {
+      await db.from("conversations").update({ ai_paused: true, paused_at: new Date().toISOString() }).eq("id", message.conversation_id).eq("organization_id", message.organization_id);
+      await send(`Thank you! A wellness coordinator from ${clinicName} will call you back shortly regarding the ${pkgInfo.name} (₹${pkgInfo.priceInr}).`);
+      await update("human", {});
+      return json({ ok: true, package_callback: true, package_key: pkgKey });
+    }
+
+    // Compute 8:30 AM IST (+05:30) for tomorrow or upcoming Saturday (next weekend)
+    const istOffsetMs = 5.5 * 3600 * 1000;
+    const nowIst = new Date(Date.now() + istOffsetMs);
+    let daysAhead = 1;
+    if (pkgAction === "BOOK_WEEKEND") {
+      const dow = nowIst.getUTCDay(); // 0=Sun..6=Sat
+      daysAhead = dow === 6 ? 7 : ((6 - dow + 7) % 7) || 1;
+    }
+    const targetIst = new Date(Date.UTC(nowIst.getUTCFullYear(), nowIst.getUTCMonth(), nowIst.getUTCDate() + daysAhead, 8, 30, 0) - istOffsetMs);
+    const endsAt = new Date(targetIst.getTime() + 30 * 60_000);
+    const patientName = context.patient_profile?.full_name || context.booking_contact_name || "Valued Patient";
+    const pkgRef = `PKG-${crypto.randomUUID().slice(0, 6).toUpperCase()}`;
+
+    const insertPayload: Record<string, unknown> = {
+      organization_id: message.organization_id,
+      customer_name: patientName,
+      customer_phone: contactPhone,
+      starts_at: targetIst.toISOString(),
+      ends_at: endsAt.toISOString(),
+      status: "confirmed",
+      source: "whatsapp",
+      notes: `[1-Click WhatsApp Package] ${pkgInfo.name} (₹${pkgInfo.priceInr}) · Ref ${pkgRef}`,
+    };
+    if (defaultLoc?.id) insertPayload.location_id = defaultLoc.id;
+    if (defaultRes?.id) insertPayload.resource_id = defaultRes.id;
+    if (defaultSvc?.id) insertPayload.service_id = defaultSvc.id;
+
+    const { error: bookErr } = await db.from("appointments").insert(insertPayload);
+    if (bookErr) {
+      console.error("1-click package booking insert failed:", bookErr);
+      await send(`We received your request for ${pkgInfo.name}. Our team at ${clinicName} will confirm your exact morning slot shortly.`);
+      await update("welcome", identityContext());
+      return json({ ok: false, error: bookErr.message });
+    }
+
+    const slotLabel = fullAppointment(targetIst.toISOString(), String(defaultLoc?.timezone || "Asia/Kolkata"));
+    await sendButtons(
+      `✅ Package Slot Confirmed — ${patientName}\n*${pkgInfo.name}* (₹${pkgInfo.priceInr})\n${slotLabel}${defaultLoc?.name ? `\nChamber: ${defaultLoc.name}` : ""}\nRef: ${pkgRef}\n\nNote: Please arrive with 8–10 hours overnight fasting for blood sample collection.`,
+      [
+        { id: "main_menu", title: "Main menu" },
+        { id: "9", title: "Speak to team" },
+      ],
+      "Reply MENU anytime to manage bookings"
+    );
+    await update("welcome", identityContext());
+    return json({ ok: true, one_click_package_booked: true, package_key: pkgKey, reference: pkgRef });
+  }
+
   if (lower === "accept" || lower === "decline") {
     const { data: waitlistResponse, error: waitlistError } = await db.rpc("respond_waitlist_offer", {
       p_organization_id: message.organization_id,
