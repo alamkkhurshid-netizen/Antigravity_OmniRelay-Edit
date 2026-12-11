@@ -1,3 +1,10 @@
+type PartnerLogo = {
+  name: string;
+  src?: string;
+  showLabel?: boolean;
+  heightClass?: string;
+};
+
 export function EcosystemTrustStrip({
   variant = "light",
 }: {
@@ -5,13 +12,23 @@ export function EcosystemTrustStrip({
 }) {
   const bg = variant === "warm" ? "bg-[#FAF7F2] border-amber-200/50" : "bg-slate-50/70 border-slate-100";
 
-  const techPartners = [
-    { name: "Meta WhatsApp Cloud API", src: "/logos/meta.svg", width: "h-5 sm:h-6" },
-    { name: "Plivo Telephony", src: "/logos/plivo.svg", width: "h-5 sm:h-6" },
-    { name: "Sarvam AI", src: "/logos/sarvam.svg", width: "h-4 sm:h-5" },
-    { name: "Pipecat Voice AI", src: "/logos/pipecat.svg", width: "h-5 sm:h-6" },
-    { name: "Google Gemini", src: "/logos/gemini.svg", width: "h-5 sm:h-6" },
-    { name: "Razorpay", src: "/logos/razorpay.svg", width: "h-5 sm:h-6" },
+  const techPartners: PartnerLogo[] = [
+    { name: "Meta", src: "/logos/meta.svg", heightClass: "h-5" },
+    { name: "WhatsApp", src: "/logos/whatsapp.svg", showLabel: true, heightClass: "h-5" },
+    { name: "Plivo", src: "/logos/plivo.svg", heightClass: "h-5" },
+    { name: "Exotel" },
+    { name: "Google Gemini", src: "/logos/gemini.svg", heightClass: "h-5" },
+    { name: "Google Antigravity" },
+    { name: "Sarvam AI", src: "/logos/sarvam.svg", heightClass: "h-4" },
+    { name: "Pipecat", src: "/logos/pipecat.svg", showLabel: true, heightClass: "h-4" },
+    { name: "Deepgram", src: "/logos/deepgram.svg", showLabel: true, heightClass: "h-4" },
+    { name: "Cartesia" },
+    { name: "Groq" },
+    { name: "Claude", src: "/logos/claude.svg", showLabel: true, heightClass: "h-4" },
+    { name: "ChatGPT", src: "/logos/chatgpt.svg", showLabel: true, heightClass: "h-5" },
+    { name: "Razorpay", src: "/logos/razorpay.svg", heightClass: "h-5" },
+    { name: "Cashfree" },
+    { name: "Supabase", src: "/logos/supabase.svg", showLabel: true, heightClass: "h-5" },
   ];
 
   const indiaRecognition = [
@@ -25,19 +42,37 @@ export function EcosystemTrustStrip({
       <div className="mx-auto max-w-6xl space-y-6">
         <div className="text-center">
           <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-slate-500">
-            Powered By Official Messaging, Voice AI &amp; Payment Infrastructure
+            Powered By Official Messaging, Voice AI, Cloud &amp; Payment Infrastructure
           </p>
-          <div className="mt-4 flex flex-wrap items-center justify-center gap-x-8 gap-y-4 sm:gap-x-12">
-            {techPartners.map((logo) => (
-              <img
-                key={logo.name}
-                src={logo.src}
-                alt={logo.name}
-                title={logo.name}
-                loading="lazy"
-                className={`${logo.width} w-auto object-contain opacity-80 grayscale transition hover:opacity-100 hover:grayscale-0`}
-              />
-            ))}
+          <div className="mt-5 flex flex-wrap items-center justify-center gap-x-7 gap-y-4 sm:gap-x-9">
+            {techPartners.map((logo) =>
+              logo.src ? (
+                <div
+                  key={logo.name}
+                  title={logo.name}
+                  className="inline-flex items-center gap-2 opacity-80 grayscale transition hover:opacity-100 hover:grayscale-0"
+                >
+                  <img
+                    src={logo.src}
+                    alt={logo.name}
+                    loading="lazy"
+                    className={`${logo.heightClass ?? "h-5"} w-auto object-contain`}
+                  />
+                  {logo.showLabel && (
+                    <span className="text-xs font-bold tracking-tight text-slate-800">
+                      {logo.name}
+                    </span>
+                  )}
+                </div>
+              ) : (
+                <span
+                  key={logo.name}
+                  className="rounded-lg border border-slate-200/80 bg-white/80 px-2.5 py-1 text-xs font-bold tracking-tight text-slate-700"
+                >
+                  {logo.name}
+                </span>
+              )
+            )}
           </div>
         </div>
 
