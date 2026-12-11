@@ -12,6 +12,10 @@ export type CampaignItem = {
   read_count: number;
   failed_count: number;
   skipped_count: number;
+  audience_filter?: {
+    dailyBatchLimit?: number | null;
+    totalWaves?: number | null;
+  } | null;
 };
 
 export interface CampaignListProps {
@@ -44,7 +48,12 @@ export function CampaignList({ campaigns, busy, error, onAction }: CampaignListP
               <div>
                 <b>{c.name}</b>
                 <span>
-                  {c.campaign_type} · {c.scheduled_for ? new Date(c.scheduled_for).toLocaleString() : "Draft"}
+                  {c.campaign_type}
+                  {c.audience_filter?.totalWaves && c.audience_filter.totalWaves > 1
+                    ? ` · ${c.audience_filter.totalWaves} daily waves (${c.audience_filter.dailyBatchLimit}/day)`
+                    : ""}
+                  {" · "}
+                  {c.scheduled_for ? new Date(c.scheduled_for).toLocaleString() : "Draft"}
                 </span>
                 <small>
                   {c.sent_count} sent · {c.read_count} read · {c.failed_count} failed · {c.skipped_count} excluded
@@ -83,7 +92,9 @@ export function CampaignList({ campaigns, busy, error, onAction }: CampaignListP
                       Test
                     </button>
                     <button disabled={busy} onClick={() => onAction(c.id, "send_now")}>
-                      Send now
+                      {c.audience_filter?.totalWaves && c.audience_filter.totalWaves > 1 && c.sent_count < c.eligible_count
+                        ? "Send next wave"
+                        : "Send now"}
                     </button>
                   </>
                 )}

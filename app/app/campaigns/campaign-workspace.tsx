@@ -6,8 +6,8 @@ import { parseCampaignCsv, generateSampleCampaignCsv, ParsedContact } from "@/li
 import { CampaignList } from "./campaign-list";
 import { Check, Send, AlertCircle, Users, FileSpreadsheet, Sparkles, PhoneCall, Calendar, Upload, X, Trash2, Paperclip, FileText } from "lucide-react";
 
-type P = { id: string; full_name: string; phone: string | null; health_concern: string | null; care_communications_consent: boolean; marketing_consent: boolean };
-type C = { id: string; name: string; campaign_type: string; status: string; scheduled_for: string | null; eligible_count: number; sent_count: number; delivered_count: number; read_count: number; failed_count: number; skipped_count: number };
+type P = { id: string; full_name: string; phone: string | null; health_concern: string | null; care_communications_consent: boolean; marketing_consent: boolean; last_seen_at?: string | null };
+type C = { id: string; name: string; campaign_type: string; status: string; scheduled_for: string | null; eligible_count: number; sent_count: number; delivered_count: number; read_count: number; failed_count: number; skipped_count: number; audience_filter?: { dailyBatchLimit?: number | null; totalWaves?: number | null } | null };
 type T = { id: string; event_type: string; provider_template_name: string; language_code: string; status: string };
 type L = { id: string; name: string };
 type A = { patient_id: string | null; location_id: string | null; resource_id: string | null; service_name?: string | null; starts_at: string; status: string };
@@ -133,6 +133,7 @@ export function CampaignWorkspace({
     appointmentDate: "",
     action: "reschedule_required",
     scheduledFor: "",
+    dailyBatchLimit: 250,
     messageNote: "",
     mediaType: "none",
     mediaUrl: "",
@@ -339,6 +340,22 @@ export function CampaignWorkspace({
 
     return filtered.length;
   }, [patients, appointments, optOuts, f, audienceMode, csvContacts]);
+
+  const crmConsentSummary = useMemo(() => {
+    const care = patients.filter((p) => p.phone && p.care_communications_consent).length;
+    const marketing = patients.filter((p) => p.phone && p.marketing_consent).length;
+    return { care, marketing };
+  }, [patients]);
+
+  const wavePlan = useMemo(() => {
+    if (f.campaignType === "emergency" || f.dailyBatchLimit <= 0 || eligibleCount <= 0) {
+      return { waves: eligibleCount > 0 ? 1 : 0, batchSize: eligibleCount };
+    }
+    return {
+      waves: Math.ceil(eligibleCount / f.dailyBatchLimit),
+      batchSize: Math.min(eligibleCount, f.dailyBatchLimit),
+    };
+  }, [eligibleCount, f.campaignType, f.dailyBatchLimit]);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -549,8 +566,8 @@ export function CampaignWorkspace({
             </b>
             <p className="text-[11px] text-slate-600 leading-relaxed">
               • <strong>Tier 1:</strong> 250 unique patients / 24h (new unverified)<br />
-              • <strong>Tier 2:</strong> 1,000 unique patients / 24h (verified)<br />
-              • <strong>Tier 3:</strong> 10,000 / day &rarr; Auto-upgrades as quality stays green.
+              • <strong>Tier 2:</strong> 2,000 unique patients / 24h (verified)<br />
+              • <strong>Tier 3:</strong> 10,000+ / day &rarr; Auto-scales at ≥50% 7-day usage with green quality.
             </p>
           </div>
 
@@ -820,6 +837,25 @@ export function CampaignWorkspace({
               />
             </label>
 
+            {f.campaignType !== "emergency" && (
+              <label>
+                Daily Safe Batch Size (Auto-Wave)
+                <select
+                  value={f.dailyBatchLimit}
+                  onChange={(e) => setF({ ...f, dailyBatchLimit: Number(e.target.value) })}
+                >
+                  <option value={250}>250 / day (Safe New Portfolio · Wave 1 today)</option>
+                  <option value={500}>500 / day (Warm Ramp · Split across days)</option>
+                  <option value={1000}>1,000 / day (Growing Tier)</option>
+                  <option value={2000}>2,000 / day (Meta Verified Business Tier)</option>
+                  <option value={0}>No split (Send all at once)</option>
+                </select>
+                <small className="text-slate-500 block mt-1">
+                  Automatically splits large lists into daily waves (recent patients sent first) without manual selection.
+                </small>
+              </label>
+            )}
+
             {/* Campaign Message / Details */}
             <label className="wide">
               Campaign Message / Package Details
@@ -1023,13 +1059,23 @@ export function CampaignWorkspace({
             </div>
 
             {/* Audience Summary Box */}
-            <div className="campaign-preview wide">
+            <div className="campaign-preview wide space-y-1">
               <b>{eligibleCount} eligible patient recipients</b>
               <span>
                 {audienceMode === "csv"
                   ? "Screened for E.164 formatting, duplicate mobile numbers, and active communication opt-outs"
-                  : `${patients.length - eligibleCount} excluded by consent, opt-out and affected-appointment safeguards`}
+                  : `${patients.length - eligibleCount} excluded by consent, opt-out and affected-appointment safeguards (Saved CRM consent: ${crmConsentSummary.care} Care · ${crmConsentSummary.marketing} Marketing)`}
               </span>
+              {f.campaignType !== "emergency" && wavePlan.waves > 1 && (
+                <span className="block text-teal-800 font-semibold">
+                  Auto-Wave Schedule: {wavePlan.waves} daily waves × up to {f.dailyBatchLimit}/day (Day 1 starts with {wavePlan.batchSize} most recent patients; remaining waves dispatch +24h apart with auto-pause protection).
+                </span>
+              )}
+              {audienceMode === "crm" && f.campaignType === "marketing" && crmConsentSummary.marketing === 0 && crmConsentSummary.care > 0 && (
+                <span className="block text-amber-700 font-medium">
+                  Note: Your {crmConsentSummary.care} saved booking contacts currently have Care consent only (Marketing consent defaults OFF at booking). Use Care Update for clinical recalls, or upload an opted-in CSV for promotional offers.
+                </span>
+              )}
             </div>
 
             {error && <p className="care-error wide">{error}</p>}
@@ -1039,7 +1085,11 @@ export function CampaignWorkspace({
               className="care-submit wide"
               disabled={busy || !approved.length || eligibleCount === 0}
             >
-              {busy ? "Scheduling Campaign…" : `Schedule Campaign (${eligibleCount} Patients)`}
+              {busy
+                ? "Scheduling Campaign…"
+                : wavePlan.waves > 1
+                ? `Schedule ${wavePlan.waves} Daily Waves (${eligibleCount} Patients)`
+                : `Schedule Campaign (${eligibleCount} Patients)`}
             </button>
           </form>
         </div>

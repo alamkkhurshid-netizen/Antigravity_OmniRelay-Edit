@@ -97,8 +97,10 @@ export async function executeCampaignDispatch(
     }
   }
 
-  // 4. Fetch Approved/Pending Recipients for this Campaign
-  const { data: recipients, error: recipError } = await admin
+  // 4. Fetch Due Approved/Pending Recipients for this Wave
+  const rawFilter = (campaign.audience_filter as { mediaUrl?: string; mediaType?: string; actionLink?: string; dailyBatchLimit?: number; storagePath?: string; storageBucket?: string } | null) || {};
+  const waveLimit = Number(rawFilter.dailyBatchLimit || 0);
+  let recQuery = admin
     .from("campaign_recipients")
     .select(`
       id,
@@ -106,6 +108,7 @@ export async function executeCampaignDispatch(
       recipient_address,
       consent_basis,
       status,
+      scheduled_for,
       patient:patient_profiles(
         full_name,
         care_communications_consent,
@@ -114,12 +117,32 @@ export async function executeCampaignDispatch(
     `)
     .eq("campaign_id", campaignId)
     .eq("organization_id", organizationId)
-    .in("status", ["approved", "pending", "queued"]);
+    .in("status", ["approved", "pending", "queued"])
+    .lte("scheduled_for", now)
+    .order("scheduled_for", { ascending: true });
+
+  if (waveLimit > 0) {
+    recQuery = recQuery.limit(waveLimit);
+  }
+
+  const { data: recipients, error: recipError } = await recQuery;
 
   if (recipError || !recipients || recipients.length === 0) {
-    // If no recipients, mark completed
+    const { data: futureNext } = await admin
+      .from("campaign_recipients")
+      .select("scheduled_for")
+      .eq("campaign_id", campaignId)
+      .eq("organization_id", organizationId)
+      .in("status", ["approved", "pending", "queued"])
+      .order("scheduled_for", { ascending: true })
+      .limit(1)
+      .maybeSingle();
+    if (futureNext?.scheduled_for) {
+      await admin.from("campaigns").update({ status: "scheduled", scheduled_for: futureNext.scheduled_for, updated_at: now }).eq("id", campaignId);
+      return { ok: true, total: 0, sent: 0, delivered: 0, failed: 0, skipped: 0, remaining: true };
+    }
     await admin.from("campaigns").update({ status: "completed", updated_at: now }).eq("id", campaignId);
-    return { ok: true, total: 0, sent: 0, delivered: 0, failed: 0, skipped: 0 };
+    return { ok: true, total: 0, sent: 0, delivered: 0, failed: 0, skipped: 0, remaining: 0 };
   }
 
   // 5. Fetch Opt-outs
@@ -153,6 +176,10 @@ export async function executeCampaignDispatch(
   let delivered = 0;
   let failed = 0;
   let skipped = 0;
+  let autoPausedReason = "";
+
+  const freqCapHours = Number(campaign.frequency_cap_hours ?? 72);
+  const freqCutoff = freqCapHours > 0 ? new Date(Date.now() - freqCapHours * 60 * 60 * 1000).toISOString() : null;
 
   const rawTemplate = campaign.template as unknown as { provider_template_name?: string; language_code?: string; status?: string } | null;
   const templateName = rawTemplate?.provider_template_name || "emergency_chamber_disruption";
@@ -208,6 +235,27 @@ export async function executeCampaignDispatch(
       }).eq("id", item.id);
       skipped++;
       continue;
+    }
+
+    if (campaign.campaign_type !== "emergency" && freqCutoff && item.patient_id) {
+      const { data: recentOther } = await admin
+        .from("campaign_recipients")
+        .select("id")
+        .eq("organization_id", organizationId)
+        .eq("patient_id", item.patient_id)
+        .neq("campaign_id", campaignId)
+        .in("status", ["sent", "delivered", "read"])
+        .gte("sent_at", freqCutoff)
+        .limit(1);
+      if (recentOther?.length) {
+        await admin.from("campaign_recipients").update({
+          status: "skipped",
+          failure_reason: `Frequency cap: another campaign was sent within ${freqCapHours} hours.`,
+          updated_at: new Date().toISOString(),
+        }).eq("id", item.id);
+        skipped++;
+        continue;
+      }
     }
 
     let contextText = campaign.campaign_type === "emergency" ? emergencyContextNote : (campaign.message_note || campaign.name);
@@ -279,14 +327,27 @@ export async function executeCampaignDispatch(
         sent++;
         delivered++;
       } else {
+        const metaCode = Number(metaResult.error?.code || 0);
         const metaError = metaResult.error?.message || "Meta template dispatch failed";
-        console.warn(`[Campaign Dispatch] Recipient ${cleanAddress} failed:`, metaError);
+        console.warn(`[Campaign Dispatch] Recipient ${cleanAddress} failed (code=${metaCode}):`, metaError);
         await admin.from("campaign_recipients").update({
           status: "failed",
           failure_reason: metaError,
           updated_at: new Date().toISOString(),
         }).eq("id", item.id);
         failed++;
+
+        if (
+          [131049, 131048, 131056, 130429, 132015].includes(metaCode) ||
+          /rate limit|messaging limit|tier limit|paused|spam/i.test(metaError)
+        ) {
+          autoPausedReason = `Meta limit/quality safeguard (${metaCode || "rate"}): ${metaError}`;
+          break;
+        }
+        if (failed >= 5 && failed / (i + 1) > 0.25) {
+          autoPausedReason = `Auto-paused: failure rate exceeded 25% (${failed}/${i + 1}).`;
+          break;
+        }
       }
     } catch (sendErr: any) {
       console.error("[Campaign Dispatch] Network error:", sendErr);
@@ -299,9 +360,23 @@ export async function executeCampaignDispatch(
     }
   }
 
-  // 7. Update Campaign Final Stats & Status
+  // 7. Check remaining future waves & update Campaign Final Stats/Status
+  const { data: remainingRows, count: remainingCount } = await admin
+    .from("campaign_recipients")
+    .select("scheduled_for", { count: "exact" })
+    .eq("campaign_id", campaignId)
+    .eq("organization_id", organizationId)
+    .in("status", ["approved", "pending", "queued"])
+    .order("scheduled_for", { ascending: true })
+    .limit(1);
+
+  const pendingLeft = Number(remainingCount || 0);
+  const nextStatus = autoPausedReason ? "paused" : pendingLeft > 0 ? "scheduled" : "completed";
+  const nextScheduledFor = pendingLeft > 0 && remainingRows?.[0]?.scheduled_for ? remainingRows[0].scheduled_for : campaign.scheduled_for;
+
   await admin.from("campaigns").update({
-    status: "completed",
+    status: nextStatus,
+    scheduled_for: nextScheduledFor,
     sent_count: (campaign.sent_count || 0) + sent,
     delivered_count: (campaign.delivered_count || 0) + delivered,
     failed_count: (campaign.failed_count || 0) + failed,
@@ -309,16 +384,15 @@ export async function executeCampaignDispatch(
     updated_at: new Date().toISOString(),
   }).eq("id", campaignId);
 
-  // 8. Auto-cleanup attached temporary media from storage post-dispatch
-  const filter = campaign.audience_filter as { storagePath?: string; storageBucket?: string } | null;
-  if (filter?.storagePath) {
+  // 8. Auto-cleanup attached temporary media only after ALL waves complete
+  if (nextStatus === "completed" && rawFilter?.storagePath) {
     try {
-      const bucket = filter.storageBucket || "creative-assets";
-      await admin.storage.from(bucket).remove([filter.storagePath]);
+      const bucket = rawFilter.storageBucket || "creative-assets";
+      await admin.storage.from(bucket).remove([rawFilter.storagePath]);
       if (bucket !== "clinical-documents") {
-        await admin.storage.from("clinical-documents").remove([filter.storagePath]).catch(() => {});
+        await admin.storage.from("clinical-documents").remove([rawFilter.storagePath]).catch(() => {});
       }
-      console.log(`[Campaign Dispatch] Cleaned up temporary campaign media from ${bucket}: ${filter.storagePath}`);
+      console.log(`[Campaign Dispatch] Cleaned up temporary campaign media from ${bucket}: ${rawFilter.storagePath}`);
     } catch (cleanupErr) {
       console.warn("[Campaign Dispatch] Storage cleanup notice:", cleanupErr);
     }
@@ -328,7 +402,7 @@ export async function executeCampaignDispatch(
   await admin.from("campaign_events").insert({
     organization_id: organizationId,
     campaign_id: campaignId,
-    event_type: "dispatched",
+    event_type: autoPausedReason ? "auto_paused_safety" : "dispatched",
     actor_user_id: userId || null,
     payload: {
       total: recipients.length,
@@ -336,6 +410,8 @@ export async function executeCampaignDispatch(
       delivered,
       failed,
       skipped,
+      remaining: pendingLeft,
+      auto_paused_reason: autoPausedReason || null,
     },
   });
 
@@ -346,6 +422,9 @@ export async function executeCampaignDispatch(
     delivered,
     failed,
     skipped,
+    remaining: pendingLeft,
+    autoPaused: Boolean(autoPausedReason),
+    autoPausedReason: autoPausedReason || undefined,
   };
 }
 

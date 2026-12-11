@@ -35,8 +35,10 @@ Deno.serve(async(req)=>{
   .order("scheduled_for").limit(50);
  if(error)return Response.json({error:error.message},{status:500});
  let queued=0,skipped=0,failed=0;
+ const touchedCampaignIds=new Set<string>();
  for(const raw of data??[]){
   const r=raw as unknown as Recipient,p=r.patient,c=r.campaign,address=digits(r.recipient_address);
+  touchedCampaignIds.add(c.id);
   const consent=r.consent_basis==="marketing"?p.marketing_consent:p.care_communications_consent;
   const {data:out}=await db.from("communication_opt_outs").select("id,address").eq("organization_id",r.organization_id).eq("channel","whatsapp").in("scope",["all",r.consent_basis==="marketing"?"marketing":"care"]).limit(100);
   const optedOut=(out??[]).some((item)=>digits(item.address)===address);
@@ -72,6 +74,14 @@ Deno.serve(async(req)=>{
   await db.from("campaign_recipients").update({status:"queued",message_id:message.id,failure_reason:null,updated_at:now}).eq("id",r.id);
   await db.from("campaigns").update({status:"running",updated_at:now}).eq("id",c.id).eq("status","scheduled");
   queued++;
+ }
+ for(const cid of touchedCampaignIds){
+  const {data:nextRem,count:remCount}=await db.from("campaign_recipients").select("scheduled_for",{count:"exact"}).eq("campaign_id",cid).in("status",["approved","pending"]).order("scheduled_for",{ascending:true}).limit(1);
+  if((remCount??0)===0){
+   await db.from("campaigns").update({status:"completed",updated_at:now}).eq("id",cid).in("status",["scheduled","running"]);
+  }else if(nextRem?.[0]?.scheduled_for){
+   await db.from("campaigns").update({status:"scheduled",scheduled_for:nextRem[0].scheduled_for,updated_at:now}).eq("id",cid).in("status",["scheduled","running"]);
+  }
  }
  return Response.json({processed:data?.length??0,queued,skipped,failed});
 });
