@@ -27,45 +27,55 @@ export const metadata = {
   },
 };
 
-const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://synthycon.com").replace(/\/$/, "");
+import {
+  SITE,
+  SOFTWARE_ID,
+  graph,
+  orgStub,
+  orgRef,
+  webPage,
+  breadcrumb,
+  clinicService,
+  inrOffer,
+  JsonLd,
+} from "@/lib/seo/jsonld";
 
-const clinicFaqJsonLd = [
+const clinicsGraph = graph([
+  orgStub(),
+  webPage({
+    path: "/clinics",
+    name: "Synthycon for Clinics & Hospitals — Voice AI, WhatsApp Flow & Growth OS",
+    description:
+      "24/7 multilingual AI voice receptionist, calendar-aware OPD booking, Connected Healthcare Network, follow-up & vaccination reminders, and Care Pass PWA.",
+  }),
+  breadcrumb("/clinics", [{ name: "Home", path: "" }, { name: "For Clinics & Hospitals" }]),
+  clinicService({
+    path: "/clinics",
+    name: "Synthycon Clinic & Hospital Operating System",
+    description:
+      "24/7 multilingual AI voice receptionist, calendar-aware WhatsApp OPD booking, Connected Healthcare Network (DOC-ID / CLN-ID / PAT-ID), and Patient Care Pass PWA.",
+    serviceType: "Clinic Automation & Healthcare CRM",
+    price: "399",
+    audience: ["Clinics", "Polyclinics", "Hospitals", "Diagnostic Centres"],
+  }),
   {
-    "@context": "https://schema.org",
     "@type": "SoftwareApplication",
+    "@id": SOFTWARE_ID,
     name: "Synthycon Clinic OS",
     applicationCategory: "BusinessApplication",
     operatingSystem: "Web, Android, iOS",
-    url: `${siteUrl}/clinics`,
+    url: `${SITE}/clinics`,
+    publisher: orgRef(),
     description:
       "24/7 multilingual AI Voice Receptionist, WhatsApp appointment booking, Connected Healthcare Network (DOC-ID / CLN-ID / PAT-ID), Care Pass PWA, and automated follow-ups for clinics and hospitals.",
-    offers: {
-      "@type": "Offer",
-      price: "399",
-      priceCurrency: "INR",
-    },
+    offers: inrOffer("399", "Clinic CRM"),
   },
-  {
-    "@context": "https://schema.org",
-    "@type": "FAQPage",
-    mainEntity: CLINIC_FAQS.map((faq) => ({
-      "@type": "Question",
-      name: faq.question,
-      acceptedAnswer: {
-        "@type": "Answer",
-        text: faq.answer,
-      },
-    })),
-  },
-];
+]);
 
 export default function ClinicsPage() {
   return (
     <main className="min-h-screen bg-[#FAF7F2] text-[#0B1F3A] font-sans selection:bg-[#F97316]/20 selection:text-[#0B1F3A]">
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(clinicFaqJsonLd) }}
-      />
+      <JsonLd data={clinicsGraph} />
       <EditorialNavbar />
       <ClinicEditorialHero />
       <ClinicIntelligenceGrid />

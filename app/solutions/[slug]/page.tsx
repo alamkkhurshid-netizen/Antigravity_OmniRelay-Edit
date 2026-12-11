@@ -4,6 +4,18 @@ import { notFound } from "next/navigation";
 import { CheckCircle2, ArrowRight } from "lucide-react";
 import { Navigation, FooterSection } from "@/components/landing";
 import { SEO_SOLUTIONS } from "@/lib/seo-solutions";
+import {
+  SITE,
+  SOFTWARE_ID,
+  graph,
+  orgStub,
+  orgRef,
+  webPage,
+  breadcrumb,
+  clinicService,
+  inrOffer,
+  JsonLd,
+} from "@/lib/seo/jsonld";
 
 export function generateStaticParams() {
   return Object.keys(SEO_SOLUTIONS).map((slug) => ({ slug }));
@@ -43,55 +55,43 @@ export default async function SolutionDetailPage({
   const page = SEO_SOLUTIONS[slug];
   if (!page) notFound();
 
-  const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://synthycon.com").replace(/\/$/, "");
-  const jsonLd = {
-    "@context": "https://schema.org",
-    "@graph": [
-      {
-        "@type": "SoftwareApplication",
-        name: `Synthycon — ${page.title}`,
-        applicationCategory: "BusinessApplication",
-        operatingSystem: "Web, Android, iOS",
-        url: `${siteUrl}/solutions/${page.slug}`,
-        description: page.metaDescription,
-        offers: {
-          "@type": "Offer",
-          price: "399",
-          priceCurrency: "INR",
-        },
-      },
-      {
-        "@type": "Service",
-        name: page.title,
-        provider: {
-          "@type": "Organization",
-          name: "Synthycon",
-          url: siteUrl,
-        },
-        areaServed: "IN",
-        description: page.metaDescription,
-        url: `${siteUrl}/solutions/${page.slug}`,
-      },
-      {
-        "@type": "FAQPage",
-        mainEntity: page.faqs.map((faq) => ({
-          "@type": "Question",
-          name: faq.question,
-          acceptedAnswer: {
-            "@type": "Answer",
-            text: faq.answer,
-          },
-        })),
-      },
-    ],
-  };
+  const path = `/solutions/${page.slug}`;
+  const solutionGraph = graph([
+    orgStub(),
+    webPage({
+      path,
+      name: page.metaTitle,
+      description: page.metaDescription,
+    }),
+    breadcrumb(path, [
+      { name: "Home", path: "" },
+      { name: "Clinics", path: "/clinics" },
+      { name: page.title },
+    ]),
+    clinicService({
+      path,
+      name: page.title,
+      description: page.metaDescription,
+      serviceType: page.eyebrow,
+      price: "399",
+      audience: ["Clinics", "Polyclinics", "Hospitals"],
+    }),
+    {
+      "@type": "SoftwareApplication",
+      "@id": SOFTWARE_ID,
+      name: `Synthycon — ${page.title}`,
+      applicationCategory: "BusinessApplication",
+      operatingSystem: "Web, Android, iOS",
+      url: `${SITE}${path}`,
+      publisher: orgRef(),
+      description: page.metaDescription,
+      offers: inrOffer("399", "Clinic CRM"),
+    },
+  ]);
 
   return (
     <main className="min-h-screen bg-white text-slate-900">
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
-      />
+      <JsonLd data={solutionGraph} />
       <Navigation />
 
       <section className="mx-auto max-w-5xl px-6 pb-16 pt-28">
