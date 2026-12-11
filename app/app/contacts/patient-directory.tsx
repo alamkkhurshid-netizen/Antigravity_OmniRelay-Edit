@@ -7,6 +7,16 @@ import {
 } from "./medicine-lookup";
 import { getPatientJourneyStatus } from "./patient-journey";
 import { Users, Activity, ClockAlert, ClipboardCheck, CalendarDays, ShieldCheck } from "lucide-react";
+import {
+  INDIAN_RX_PROTOCOLS,
+  INDIAN_FREQUENCY_CHIPS,
+  INDIAN_TIMING_CHIPS,
+  INDIAN_DURATION_CHIPS,
+  defaultReminderTimesForFrequency,
+  parseDurationDays,
+  recordFrequentMedicines,
+  type IndianRxProtocol,
+} from "@/lib/rx/indian-rx-helpers";
 
 export type {
   Patient,
@@ -80,6 +90,9 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
   const [voiceFollowupType,setVoiceFollowupType]=useState("routine_followup");
   const [voiceFollowupDueAt,setVoiceFollowupDueAt]=useState("");
   const [saving,setSaving]=useState(false);
+  const [sendingRxWhatsapp,setSendingRxWhatsapp]=useState(false);
+  const [rxDiagnosis,setRxDiagnosis]=useState("");
+  const [rxAdvice,setRxAdvice]=useState("");
   const [error,setError]=useState("");
   const [notice,setNotice]=useState("");
   const [issuedPrescriptionId,setIssuedPrescriptionId]=useState<string|null>(null);
@@ -230,6 +243,56 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
     setMedicines((current)=>current.map((item,itemIndex)=>itemIndex===index?{...item,[key]:value}:item));
   }
 
+  function applyRxProtocol(protocol: IndianRxProtocol) {
+    setRxDiagnosis(protocol.diagnosis);
+    setRxAdvice(protocol.advice);
+    setMedicines(
+      protocol.medicines.map((m) => ({
+        medicineName: m.medicineName,
+        catalogueSelection: {
+          id: 0,
+          sourceIdentifier: `protocol:${protocol.id}:${m.medicineName}`,
+          entryType: "brand",
+          displayName: m.medicineName,
+          genericName: m.genericName,
+          supplierName: "Protocol Preset",
+          doseFormName: null,
+          routeNames: [],
+        },
+        dosage: m.dosage,
+        frequency: m.frequency,
+        duration: m.duration,
+        instructions: m.instructions,
+        reminderEnabled: Boolean(active?.care_communications_consent),
+        reminderTimes: defaultReminderTimesForFrequency(m.frequency),
+        reminderDays: parseDurationDays(m.duration),
+      })),
+    );
+  }
+
+  function applyMedicineSelection(index:number, value:string, selection:MedicineCatalogueSelection|null) {
+    setMedicines((current)=>current.map((item,itemIndex)=>{
+      if(itemIndex!==index)return item;
+      const defaults=selection?.recentDefaults;
+      const formDosage=!item.dosage&&selection?.doseFormName
+        ?(selection.doseFormName==="Tab"?"1 Tab":selection.doseFormName==="Cap"?"1 Cap":selection.doseFormName==="Syp"?"10 ml":item.dosage)
+        :item.dosage;
+      const nextFreq=defaults?.frequency||item.frequency;
+      const nextDur=defaults?.duration||item.duration;
+      return {
+        ...item,
+        medicineName:value,
+        catalogueSelection:selection,
+        dosage:defaults?.dosage||formDosage,
+        frequency:nextFreq,
+        duration:nextDur,
+        instructions:defaults?.instructions||item.instructions,
+        reminderTimes:nextFreq?defaultReminderTimesForFrequency(nextFreq):item.reminderTimes,
+        reminderDays:nextDur?parseDurationDays(nextDur):item.reminderDays,
+      };
+    }));
+  }
+
   async function issuePrescription(event:React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if(!active||saving)return;
@@ -239,16 +302,41 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
     const linkedEncounter=clinicalTimeline.find((item)=>item.id===encounterId);
     const response=await fetch("/api/patients/prescriptions",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
       patientId:active.id,encounterId:encounterId||null,appointmentId:linkedEncounter?.appointment_id??null,
-      diagnosis:data.get("diagnosis"),advice:data.get("advice"),testsRequested:data.get("testsRequested"),
+      diagnosis:rxDiagnosis||data.get("diagnosis"),advice:rxAdvice||data.get("advice"),testsRequested:data.get("testsRequested"),
       followUpAt:data.get("followUpAt")||null,medicines,
     })});
     const result=await response.json().catch(()=>({})) as {prescription?:Prescription;reminderCount?:number;warning?:string|null;error?:string};
     if(!response.ok||!result.prescription)setError(result.error??"Prescription could not be issued.");
     else{
-      setPrescriptionRows((current)=>[result.prescription!,...current]);setPrescribing(false);setMedicines([emptyMedicine()]);setIssuedPrescriptionId(result.prescription.id);
+      recordFrequentMedicines(medicines.map((m)=>({
+        medicineName:m.medicineName,
+        genericName:m.catalogueSelection?.genericName??null,
+        dosage:m.dosage,
+        frequency:m.frequency,
+        duration:m.duration,
+        instructions:m.instructions,
+      })));
+      setPrescriptionRows((current)=>[result.prescription!,...current]);setPrescribing(false);setMedicines([emptyMedicine()]);setRxDiagnosis("");setRxAdvice("");setIssuedPrescriptionId(result.prescription.id);
       setNotice(result.warning??(result.reminderCount?`Prescription issued with ${result.reminderCount} medication reminder schedule${result.reminderCount===1?"":"s"}.`:"Prescription issued."));
     }
     setSaving(false);
+  }
+
+  async function sendRxViaWhatsapp() {
+    if(!active||!active.phone||sendingRxWhatsapp)return;
+    setSendingRxWhatsapp(true);
+    try{
+      const res=await fetch("/api/patient/portal/send-link",{
+        method:"POST",
+        headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({patientId:active.id,doctorName:"your doctor"}),
+      });
+      const d=await res.json().catch(()=>({})) as {deliveryStatus?:string;error?:string};
+      if(!res.ok)setError(d.error??"Could not send WhatsApp Rx link.");
+      else setNotice(`Digital Rx & Care Pass link (${d.deliveryStatus||"sent"}) dispatched on WhatsApp.`);
+    }finally{
+      setSendingRxWhatsapp(false);
+    }
   }
 
   async function uploadDocument(event:React.FormEvent<HTMLFormElement>) {
@@ -372,7 +460,7 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
   }
 
   function openMode(mode:"record"|"edit"|"prescribe"|"upload"|"task"|"care_plan"|"family"|"voice_followup"|"none") {
-    setRecording(mode==="record");setEditing(mode==="edit");setPrescribing(mode==="prescribe");setUploading(mode==="upload");setCreatingTask(mode==="task");setCreatingCarePlan(mode==="care_plan");if(mode==="care_plan")setCarePlanTemplate("custom");setManagingFamily(mode==="family");setSchedulingVoiceFollowup(mode==="voice_followup");setError("");setNotice("");setIssuedPrescriptionId(null);
+    setRecording(mode==="record");setEditing(mode==="edit");setPrescribing(mode==="prescribe");if(mode==="prescribe"){setRxDiagnosis(clinicalTimeline[0]?.diagnosis??active?.health_concern??"");setRxAdvice("");}setUploading(mode==="upload");setCreatingTask(mode==="task");setCreatingCarePlan(mode==="care_plan");if(mode==="care_plan")setCarePlanTemplate("custom");setManagingFamily(mode==="family");setSchedulingVoiceFollowup(mode==="voice_followup");setError("");setNotice("");setIssuedPrescriptionId(null);
   }
 
   useEffect(()=>{
@@ -676,16 +764,22 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
       </form>}
       {prescribing&&<form className="patient-edit-form prescription-form" onSubmit={issuePrescription}>
         <header className="wide"><div><span className="app-eyebrow">DIGITAL PRESCRIPTION</span><h4>Issue a clinical prescription</h4></div><button type="button" onClick={()=>setPrescribing(false)}>×</button></header>
+        <div className="wide rounded-lg border border-teal-200/70 bg-teal-50/40 p-2.5 space-y-1.5">
+          <span className="text-[11px] font-semibold text-slate-700 block">1-Tap Quick Protocols (Optional):</span>
+          <div className="flex flex-wrap gap-1.5">
+            {INDIAN_RX_PROTOCOLS.map((proto)=><button key={proto.id} type="button" onClick={()=>applyRxProtocol(proto)} className="rounded-md border border-teal-300 bg-white px-2.5 py-1 text-[11px] font-medium text-teal-800 hover:bg-teal-50">{proto.label}</button>)}
+          </div>
+        </div>
         <label className="wide">Linked clinical encounter<select name="encounterId" defaultValue=""><option value="">No linked encounter</option>{clinicalTimeline.map((item)=><option value={item.id} key={item.id}>{dateLabel(item.occurred_at)} · {item.diagnosis||item.encounter_type}</option>)}</select></label>
-        <label className="wide">Assessment / diagnosis<input name="diagnosis" defaultValue={clinicalTimeline[0]?.diagnosis??active.health_concern??""}/></label>
-        <section className="medicine-builder wide"><header><div><b>Medicines</b><small>Search assists transcription only. The doctor selects every medicine; Synthycon never recommends one.</small></div><button type="button" onClick={()=>setMedicines((current)=>[...current,emptyMedicine()])}>＋ Add medicine</button></header>{medicines.map((medicine,index)=><div className="medicine-card" key={index}><div className="medicine-row"><MedicineLookup value={medicine.medicineName} selection={medicine.catalogueSelection} onChange={(value,selection)=>setMedicines((current)=>current.map((item,itemIndex)=>itemIndex===index?{...item,medicineName:value,catalogueSelection:selection}:item))}/><input aria-label="Dosage" placeholder="Dose" value={medicine.dosage} onChange={(event)=>updateMedicine(index,"dosage",event.target.value)}/><input aria-label="Frequency" placeholder="Frequency" value={medicine.frequency} onChange={(event)=>updateMedicine(index,"frequency",event.target.value)} required/><input aria-label="Duration" placeholder="Duration" value={medicine.duration} onChange={(event)=>updateMedicine(index,"duration",event.target.value)}/><input aria-label="Instructions" placeholder="Before/after food" value={medicine.instructions} onChange={(event)=>updateMedicine(index,"instructions",event.target.value)}/>{medicines.length>1&&<button type="button" aria-label="Remove medicine" onClick={()=>setMedicines((current)=>current.filter((_,itemIndex)=>itemIndex!==index))}>×</button>}</div><div className="medicine-reminder"><label><input type="checkbox" checked={medicine.reminderEnabled} disabled={!active.care_communications_consent} onChange={(event)=>updateMedicine(index,"reminderEnabled",event.target.checked)}/><span><b>Create WhatsApp reminders</b><small>{active.care_communications_consent?"Each time becomes a doctor-approved daily schedule.":"Patient care communication consent is required."}</small></span></label>{medicine.reminderEnabled&&<><label>Times (24-hour, comma separated)<input value={medicine.reminderTimes} placeholder="09:00, 21:00" onChange={(event)=>updateMedicine(index,"reminderTimes",event.target.value)}/></label><label>Days<input type="number" min="1" max="365" value={medicine.reminderDays} onChange={(event)=>updateMedicine(index,"reminderDays",Number(event.target.value))}/></label></>}</div></div>)}</section>
+        <label className="wide">Assessment / diagnosis<input name="diagnosis" value={rxDiagnosis} onChange={(e)=>setRxDiagnosis(e.target.value)}/></label>
+        <section className="medicine-builder wide"><header><div><b>Medicines</b><small>Instant 2.4L+ Indian catalogue · Search assists transcription only; doctor selects every medicine.</small></div><button type="button" onClick={()=>setMedicines((current)=>[...current,emptyMedicine()])}>＋ Add medicine</button></header>{medicines.map((medicine,index)=><div className="medicine-card" key={index}><div className="medicine-row"><MedicineLookup value={medicine.medicineName} selection={medicine.catalogueSelection} onChange={(value,selection)=>applyMedicineSelection(index,value,selection)}/><input aria-label="Dosage" placeholder="Dose (e.g. 1 Tab)" value={medicine.dosage} onChange={(event)=>updateMedicine(index,"dosage",event.target.value)}/><input aria-label="Frequency" placeholder="1-0-1 / SOS" value={medicine.frequency} onChange={(event)=>{const v=event.target.value;updateMedicine(index,"frequency",v);updateMedicine(index,"reminderTimes",defaultReminderTimesForFrequency(v));}} required/><input aria-label="Duration" placeholder="Duration (e.g. 5 days)" value={medicine.duration} onChange={(event)=>{const v=event.target.value;updateMedicine(index,"duration",v);updateMedicine(index,"reminderDays",parseDurationDays(v));}}/><input aria-label="Instructions" placeholder="Before/after food" value={medicine.instructions} onChange={(event)=>updateMedicine(index,"instructions",event.target.value)}/>{medicines.length>1&&<button type="button" aria-label="Remove medicine" onClick={()=>setMedicines((current)=>current.filter((_,itemIndex)=>itemIndex!==index))}>×</button>}</div><div className="flex flex-wrap items-center gap-1.5 pt-1.5 text-[11px]"><span className="text-slate-400 font-medium">Freq:</span>{INDIAN_FREQUENCY_CHIPS.map((chip)=><button key={chip} type="button" onClick={()=>{updateMedicine(index,"frequency",chip);updateMedicine(index,"reminderTimes",defaultReminderTimesForFrequency(chip));}} className={`rounded px-1.5 py-0.5 border ${medicine.frequency.trim().toUpperCase()===chip?"border-teal-600 bg-teal-50 text-teal-800 font-semibold":"border-slate-200 bg-white text-slate-600"}`}>{chip}</button>)}<span className="text-slate-400 font-medium ml-1">Dur:</span>{INDIAN_DURATION_CHIPS.map((chip)=><button key={chip} type="button" onClick={()=>{updateMedicine(index,"duration",chip);updateMedicine(index,"reminderDays",parseDurationDays(chip));}} className={`rounded px-1.5 py-0.5 border ${medicine.duration===chip?"border-teal-600 bg-teal-50 text-teal-800 font-semibold":"border-slate-200 bg-white text-slate-600"}`}>{chip}</button>)}<span className="text-slate-400 font-medium ml-1">When:</span>{INDIAN_TIMING_CHIPS.map((chip)=><button key={chip} type="button" onClick={()=>updateMedicine(index,"instructions",chip)} className={`rounded px-1.5 py-0.5 border ${medicine.instructions===chip?"border-teal-600 bg-teal-50 text-teal-800 font-semibold":"border-slate-200 bg-white text-slate-600"}`}>{chip}</button>)}</div><div className="medicine-reminder"><label><input type="checkbox" checked={medicine.reminderEnabled} disabled={!active.care_communications_consent} onChange={(event)=>updateMedicine(index,"reminderEnabled",event.target.checked)}/><span><b>Create WhatsApp reminders</b><small>{active.care_communications_consent?"Each time becomes a doctor-approved daily schedule.":"Patient care communication consent is required."}</small></span></label>{medicine.reminderEnabled&&<><label>Times (24-hour, comma separated)<input value={medicine.reminderTimes} placeholder="09:00, 21:00" onChange={(event)=>updateMedicine(index,"reminderTimes",event.target.value)}/></label><label>Days<input type="number" min="1" max="365" value={medicine.reminderDays} onChange={(event)=>updateMedicine(index,"reminderDays",Number(event.target.value))}/></label></>}</div></div>)}</section>
         <label className="wide">Tests requested<textarea name="testsRequested" rows={2}/></label>
-        <label className="wide">Advice<textarea name="advice" rows={3}/></label>
+        <label className="wide">Advice<textarea name="advice" rows={3} value={rxAdvice} onChange={(e)=>setRxAdvice(e.target.value)}/></label>
         <label className="wide">Follow-up date<input name="followUpAt" type="datetime-local"/></label>
         {error&&<p className="patient-form-error wide">{error}</p>}
         <button className="patient-save wide" disabled={saving}>{saving?"Issuing…":"Issue prescription"}</button>
       </form>}
-      {notice&&<p className="patient-form-notice"><span>{notice}</span>{issuedPrescriptionId&&<a href={`/app/prescriptions/${issuedPrescriptionId}`} target="_blank" rel="noreferrer">View / print prescription →</a>}</p>}
+      {notice&&<p className="patient-form-notice flex flex-wrap items-center gap-3"><span>{notice}</span>{issuedPrescriptionId&&<a href={`/app/prescriptions/${issuedPrescriptionId}`} target="_blank" rel="noreferrer">View / print prescription →</a>}{issuedPrescriptionId&&active?.phone&&active.care_communications_consent&&<button type="button" onClick={sendRxViaWhatsapp} disabled={sendingRxWhatsapp} className="rounded-md bg-emerald-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50">{sendingRxWhatsapp?"Sending WhatsApp…":"Send Rx on WhatsApp"}</button>}</p>}
       {creatingTask&&<form className="patient-edit-form patient-task-form" onSubmit={saveTask}>
         <header className="wide"><div><span className="app-eyebrow">STAFF ACTION</span><h4>Add a patient care task</h4></div><button type="button" onClick={()=>setCreatingTask(false)}>×</button></header>
         <label>Task type<select name="taskType" defaultValue="care"><option value="care">General care</option><option value="call">Patient call</option><option value="test_review">Review test result</option><option value="document">Collect document</option><option value="follow_up">Follow-up action</option><option value="other">Other</option></select></label>
