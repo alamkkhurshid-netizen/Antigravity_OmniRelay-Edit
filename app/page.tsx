@@ -1,91 +1,77 @@
+import type { Metadata } from "next";
 import {
-  EditorialNavbar,
-  EditorialHero,
-  ProductExperienceSection,
-  CapabilitiesGridSection,
-  VerticalsShowcaseSection,
-  CarePassEditorialSection,
-  ExecutiveTeamSection,
-  HowItWorksSection,
-  TrustAndStackSection,
-  FinalCtaBand,
-} from "@/components/landing/home-editorial";
-import { FooterSection } from "@/components/landing";
+  Navigation,
+  HeroSection,
+  VerticalsSection,
+  DeliverablesSection,
+  AgenticWorkflowSection,
+  ComparisonSection,
+  ExecutiveAgentsSection,
+  SecuritySection,
+  CtaSection,
+  FooterSection,
+} from "@/components/landing";
 
 const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://synthycon.com").replace(/\/$/, "");
 
-const homeJsonLd = {
-  "@context": "https://schema.org",
-  "@graph": [
-    {
-      "@type": "Organization",
-      name: "Synthycon",
-      url: siteUrl,
-      logo: `${siteUrl}/omnirelay-app-icon-v4.png`,
-      description:
-        "Agentic AI Voice Receptionist, WhatsApp Flow, appointment scheduling, and patient follow-up automation for Indian clinics and hospitals.",
-    },
-    {
-      "@type": "SoftwareApplication",
-      name: "Synthycon Voice & Flow",
-      applicationCategory: "BusinessApplication",
-      operatingSystem: "Web",
-      url: siteUrl,
-      offers: {
-        "@type": "Offer",
-        priceCurrency: "INR",
-        price: "0",
-      },
-    },
-    {
-      "@type": "FAQPage",
-      mainEntity: [
-        {
-          "@type": "Question",
-          name: "What is Synthycon Voice & Flow for clinics?",
-          acceptedAnswer: {
-            "@type": "Answer",
-            text: "Synthycon is an AI voice receptionist, WhatsApp appointment booking, and follow-up automation platform built for Indian clinics and hospitals.",
-          },
-        },
-        {
-          "@type": "Question",
-          name: "Does Synthycon support Hindi, Bengali, and English voice calls?",
-          acceptedAnswer: {
-            "@type": "Answer",
-            text: "Yes. Synthycon Voice answers calls 24/7 in Indian English, Hindi, Bengali, and regional languages, booking directly into each doctor's live calendar.",
-          },
-        },
-        {
-          "@type": "Question",
-          name: "How does Synthycon handle vaccination and 1-month follow-up reminders?",
-          acceptedAnswer: {
-            "@type": "Answer",
-            text: "Doctors schedule revisits or vaccinations in the patient profile, and Synthycon automatically checks doctor availability, leaves, and holidays to call or message patients with Express Booking.",
-          },
-        },
-      ],
-    },
-  ],
+export const metadata: Metadata = {
+  title: "Synthycon — AI Voice Receptionist, WhatsApp Flow & Multi-Vertical CRM",
+  description:
+    "Automate inbound calls, WhatsApp bookings, follow-ups, Google review growth, and multi-clinic doctor schedules with Synthycon's AI Operating System.",
+  alternates: {
+    canonical: "/",
+  },
+  openGraph: {
+    title: "Synthycon — AI Voice Receptionist, WhatsApp Flow & Multi-Vertical CRM",
+    description:
+      "24/7 multilingual AI Voice Receptionist, WhatsApp booking automation, Connected Healthcare Network, and Care Pass PWA.",
+    url: "/",
+    type: "website",
+  },
 };
+
+const homeJsonLd = [
+  {
+    "@context": "https://schema.org",
+    "@type": "Organization",
+    name: "Synthycon",
+    url: siteUrl,
+    logo: `${siteUrl}/omnirelay-app-icon-v4.png`,
+    sameAs: ["https://synthycon.com", "https://care.synthycon.com"],
+  },
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    name: "Synthycon Operating System",
+    applicationCategory: "BusinessApplication",
+    operatingSystem: "Web, Android, iOS",
+    url: siteUrl,
+    description:
+      "Multi-vertical AI Voice Receptionist, WhatsApp appointment booking, Connected Healthcare Network (DOC-ID / CLN-ID / PAT-ID), and Patient Care Pass PWA.",
+    offers: {
+      "@type": "Offer",
+      price: "399",
+      priceCurrency: "INR",
+    },
+  },
+];
 
 export default function Home() {
   return (
-    <main className="min-h-screen bg-[#FAF7F2] text-[#0B1F3A] font-sans selection:bg-[#F97316]/20 selection:text-[#0B1F3A]">
+    <main className="min-h-screen bg-white text-slate-900 font-sans selection:bg-[#087fb9]/20 selection:text-[#087fb9]">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(homeJsonLd) }}
       />
-      <EditorialNavbar />
-      <EditorialHero />
-      <ProductExperienceSection />
-      <CapabilitiesGridSection />
-      <VerticalsShowcaseSection />
-      <CarePassEditorialSection />
-      <ExecutiveTeamSection />
-      <HowItWorksSection />
-      <TrustAndStackSection />
-      <FinalCtaBand />
+      <Navigation />
+      <HeroSection />
+      <VerticalsSection />
+      <DeliverablesSection />
+      <AgenticWorkflowSection />
+      <ComparisonSection />
+      <ExecutiveAgentsSection />
+      <SecuritySection />
+      <CtaSection />
       <FooterSection />
     </main>
   );

@@ -1,9 +1,7 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono, Playfair_Display } from "next/font/google";
+import { Geist, Geist_Mono } from "next/font/google";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import { PwaRegistry } from "../components/pwa-registry";
-import { PwaInstallBanner } from "../components/pwa-install-banner";
-import { GoogleOneTap } from "../components/google-one-tap";
 import "./globals.css";
 import "./impact.css";
 import "./calendar.css";
@@ -25,73 +23,87 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
-const editorialSerif = Playfair_Display({
-  variable: "--font-editorial",
-  subsets: ["latin"],
-  weight: ["600", "700"],
-});
-
 export const viewport: Viewport = {
   themeColor: "#071426",
   width: "device-width",
   initialScale: 1,
+  maximumScale: 1,
 };
 
+const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://synthycon.com").replace(/\/$/, "");
+
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "https://synthycon.com"),
-  alternates: {
-    canonical: "/",
-  },
-  keywords: [
-    "AI voice receptionist India",
-    "clinic appointment automation",
-    "WhatsApp clinic booking",
-    "hospital AI phone agent",
-    "Synthycon Voice",
-    "Synthycon Flow",
-    "medical follow-up automation",
-  ],
-  robots: {
-    index: true,
-    follow: true,
-  },
+  metadataBase: new URL(siteUrl),
   title: {
-    default: "Synthycon — Agentic AI Support, Voice & Flow",
+    default: "Synthycon — AI Voice Receptionist, WhatsApp Flow & Healthcare Network OS",
     template: "%s | Synthycon",
   },
   description:
-    "Agentic AI Voice, WhatsApp Flow, bookings, and local growth automation for clinics, retail, and hospitality.",
-  icons: {
-    icon: [
-      { url: "/favicon.svg?v=2", type: "image/svg+xml" },
-      { url: "/favicon-32x32.png?v=2", type: "image/png", sizes: "32x32" },
-      { url: "/favicon.ico?v=2", sizes: "any" },
-    ],
-    apple: [{ url: "/apple-touch-icon.png", sizes: "180x180" }],
-  },
-  manifest: "/site.webmanifest",
+    "Synthycon is a multi-vertical AI operating system for clinics, hospitals, and service businesses — featuring 24/7 multilingual AI Voice Receptionist (Maya), WhatsApp booking & recall, Connected Healthcare Network (DOC-ID / CLN-ID / PAT-ID), and Care Pass PWA.",
+  keywords: [
+    "Synthycon",
+    "AI voice receptionist India",
+    "AI voice receptionist for clinics",
+    "WhatsApp appointment booking software",
+    "Connected Healthcare Network",
+    "clinic management software India",
+    "hospital CRM India",
+    "patient follow up and vaccination reminder software",
+    "Synthycon Care Pass",
+    "multilingual voice AI healthcare",
+    "multi-vertical AI automation",
+  ],
+  applicationName: "Synthycon",
+  authors: [{ name: "Synthycon" }],
+  creator: "Synthycon",
+  publisher: "Synthycon",
   openGraph: {
     type: "website",
+    locale: "en_IN",
+    url: "/",
     siteName: "Synthycon",
-    title: "Synthycon — Agentic AI Support, Voice & Flow",
+    title: "Synthycon — AI Voice Receptionist, WhatsApp Flow & Healthcare Network OS",
     description:
-      "Agentic AI Voice, WhatsApp Flow, bookings, and local growth automation for modern service businesses.",
+      "24/7 multilingual AI voice receptionist, WhatsApp appointment automation, Connected Healthcare Network (DOC-ID & CLN-ID), and Patient Care Pass PWA.",
     images: [
       {
-        url: "/brand/social/og-image-1200x630.png",
-        width: 1200,
-        height: 630,
-        alt: "Synthycon",
+        url: "/omnirelay-app-icon-v4.png",
+        width: 512,
+        height: 512,
+        alt: "Synthycon — AI Voice & WhatsApp Operating System",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "Synthycon — Agentic AI Support, Voice & Flow",
+    title: "Synthycon — AI Voice Receptionist & WhatsApp Automation OS",
     description:
-      "Agentic AI Voice, WhatsApp Flow, bookings, and local growth automation.",
-    images: ["/brand/social/twitter-card-1200x600.png"],
+      "Never miss a call or follow-up. 24/7 AI Voice Receptionist, WhatsApp booking, and Connected Healthcare Network.",
+    images: ["/omnirelay-app-icon-v4.png"],
   },
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      "max-video-preview": -1,
+      "max-image-preview": "large",
+      "max-snippet": -1,
+    },
+  },
+  icons: {
+    icon: [
+      { url: "/icon-192.png", type: "image/png", sizes: "192x192" },
+      { url: "/omnirelay-favicon-square-v5.png", type: "image/png", sizes: "512x512" },
+    ],
+    shortcut: "/omnirelay-favicon-square-v5.png",
+    apple: [
+      { url: "/pwa-assets/apple-icon-180.png", sizes: "180x180", type: "image/png" },
+      { url: "/omnirelay-app-icon-v4.png", sizes: "512x512", type: "image/png" },
+    ],
+  },
+  manifest: "/manifest.json",
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
@@ -105,12 +117,10 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${geistSans.variable} ${geistMono.variable} ${editorialSerif.variable}`}>
+    <html lang="en" className={`${geistSans.variable} ${geistMono.variable}`}>
       <body className="antialiased font-sans">
         {children}
         <PwaRegistry />
-        <PwaInstallBanner />
-        <GoogleOneTap />
         <SpeedInsights />
       </body>
     </html>
