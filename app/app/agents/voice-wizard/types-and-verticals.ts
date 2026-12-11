@@ -40,9 +40,19 @@ export interface VoiceConfig {
   sales_agent_name?: string;
   sales_agent_active?: boolean;
   sales_eq_style?: "consultative" | "educational" | "value_driven";
-  sales_packages?: Array<{ name: string; price_inr: number; description: string }>;
+  sales_packages?: SalesPackageItem[];
   sales_campaign_type?: string;
   outbound_calling_window?: { start: string; end: string };
+}
+
+export interface SalesPackageItem {
+  key?: string;
+  name: string;
+  price_inr: number;
+  description: string;
+  fasting_note?: string;
+  brochure_pdf_url?: string;
+  brochure_file_name?: string;
 }
 
 export const VERTICALS = [
