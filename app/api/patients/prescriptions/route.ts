@@ -3,7 +3,15 @@ import { getWorkspace } from "@/lib/workspace";
 
 type Medicine = {
   medicineName?: string;
-  catalogueSelection?: { id?: number } | null;
+  catalogueSelection?: {
+    id?: number;
+    sourceIdentifier?: string;
+    entryType?: "brand" | "generic";
+    displayName?: string;
+    genericName?: string | null;
+    supplierName?: string | null;
+    doseFormName?: string | null;
+  } | null;
   dosage?: string;
   frequency?: string;
   duration?: string;
@@ -45,11 +53,22 @@ export async function POST(request: Request) {
         .split(",")
         .map((time) => time.trim())
         .filter(Boolean);
+      const rawId = item.catalogueSelection?.id;
+      const isDbCatalogId = Number.isSafeInteger(rawId) && Number(rawId) > 0;
+      const cdnSnapshot = !isDbCatalogId && item.catalogueSelection?.sourceIdentifier
+        ? {
+            source_identifier: clean(item.catalogueSelection.sourceIdentifier),
+            entry_type: item.catalogueSelection.entryType ?? "brand",
+            display_name: clean(item.catalogueSelection.displayName) ?? clean(item.medicineName),
+            generic_name: clean(item.catalogueSelection.genericName),
+            supplier_name: clean(item.catalogueSelection.supplierName),
+            dose_form_name: clean(item.catalogueSelection.doseFormName),
+          }
+        : null;
       return {
         medicine_name: clean(item.medicineName),
-        catalog_entry_id: Number.isSafeInteger(item.catalogueSelection?.id)
-          ? Number(item.catalogueSelection?.id)
-          : null,
+        catalog_entry_id: isDbCatalogId ? Number(rawId) : null,
+        cdn_snapshot: cdnSnapshot,
         dosage: clean(item.dosage),
         frequency: clean(item.frequency),
         duration: clean(item.duration),
@@ -114,12 +133,13 @@ export async function POST(request: Request) {
     const entry = medicine.catalog_entry_id
       ? catalogById.get(medicine.catalog_entry_id)
       : null;
+    const { cdn_snapshot, ...cleanMedicine } = medicine;
     return {
-      ...medicine,
+      ...cleanMedicine,
       medicine_name: entry?.display_name ?? medicine.medicine_name,
-      medicine_identifier: entry?.source_identifier ?? null,
-      medicine_source: entry ? "cdci_flat" : "manual",
-      catalogue_snapshot: entry ?? {},
+      medicine_identifier: entry?.source_identifier ?? cdn_snapshot?.source_identifier ?? null,
+      medicine_source: entry ? "cdci_flat" : (cdn_snapshot ? "cdn_india_catalog" : "manual"),
+      catalogue_snapshot: entry ?? cdn_snapshot ?? {},
     };
   });
 
