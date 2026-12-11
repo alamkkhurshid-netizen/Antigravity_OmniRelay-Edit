@@ -1,4 +1,4 @@
-import { FooterSection } from "@/components/landing";
+import { FooterSection, EcosystemTrustStrip } from "@/components/landing";
 import { EditorialNavbar } from "@/components/landing/home-editorial";
 import {
   ClinicEditorialHero,
@@ -84,6 +84,7 @@ export default function ClinicsPage() {
       <ClinicCarePassShowcase />
       <ClinicEditorialPricing />
       <ClinicTrustAndFaqSection />
+      <EcosystemTrustStrip variant="warm" />
       <FooterSection />
     </main>
   );

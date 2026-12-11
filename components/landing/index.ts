@@ -8,5 +8,5 @@ export * from "./comparison-section";
 export * from "./executive-agents-section";
 export * from "./security-section";
 export * from "./cta-section";
+export * from "./ecosystem-trust-strip";
 export * from "./footer-section";
-export * from "./platform-pillars-section";

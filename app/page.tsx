@@ -9,6 +9,7 @@ import {
   ExecutiveAgentsSection,
   SecuritySection,
   CtaSection,
+  EcosystemTrustStrip,
   FooterSection,
 } from "@/components/landing";
 import {
@@ -129,6 +130,7 @@ export default function Home() {
       <JsonLd data={homeGraph} />
       <Navigation />
       <HeroSection />
+      <EcosystemTrustStrip />
       <VerticalsSection />
       <DeliverablesSection />
       <AgenticWorkflowSection />
