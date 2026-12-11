@@ -265,8 +265,8 @@ export const STANDARD_TEMPLATES = [
       "4": "doc_code",
       "5": "claim_url"
     },
-    body_text: "Hello Dr. {{1}}, {{2}} ({{3}}) has added your OPD schedule on Synthycon. Your portable Doctor ID is {{4}}. Claim & sync all your clinics here: {{5}}",
-    sample_values: ["Khurshid Alam", "Neoclinic", "CLN-8821", "DOC-1042", "https://omnirelay-main.vercel.app/onboarding?doc=DOC-1042"]
+    body_text: "Hello Dr. {{1}}, {{2}} ({{3}}) has added your OPD schedule on Synthycon. Your portable Doctor ID is {{4}}. Claim & sync all your clinics here: {{5}}. Thanks You.",
+    sample_values: ["Khurshid Alam", "Neoclinic", "CLN-8821", "DOC-1082", "https://omnirelay-main.vercel.app/onboarding?doc=DOC-1042"]
   },
   {
     event_type: "doctor_daily_roster_summary",
@@ -346,6 +346,9 @@ export async function POST(request: Request) {
         "care_reminder",
         "payment_action",
         "payment_confirmation",
+        "care_pass_invite",
+        "express_followup_reminder",
+        "doctor_doc_id_welcome",
       ]);
 
       const rowsToUpsert = targetSpecs
