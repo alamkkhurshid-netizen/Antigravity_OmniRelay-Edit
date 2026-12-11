@@ -27,12 +27,19 @@ import {
   ShoppingBag,
   Building2,
   Copy,
-  Check
+  Check,
+  Upload,
+  FileText,
+  Plus,
+  Trash2,
+  X,
+  ExternalLink
 } from "lucide-react";
 
 import {
   BusinessVertical,
   VoiceConfig,
+  SalesPackageItem,
   VERTICALS,
   VOICE_PERSONAS,
   AVAILABLE_LANGUAGES,
@@ -61,6 +68,8 @@ export function VoiceSetupWizard({
   const [testCallStatus, setTestCallStatus] = useState<string | null>(null);
   const [activeAudioPreview, setActiveAudioPreview] = useState<string | null>(null);
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
+  const [uploadingPkgIdx, setUploadingPkgIdx] = useState<number | null>(null);
+  const [pkgUploadError, setPkgUploadError] = useState<string | null>(null);
 
   const copyToClipboard = (text: string, id: string) => {
     navigator.clipboard?.writeText(text);
@@ -153,13 +162,113 @@ export function VoiceSetupWizard({
     });
   };
 
+  const slugifyPackageKey = (name: string, idx: number) => {
+    const slug = name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "_")
+      .replace(/^_+|_+$/g, "")
+      .slice(0, 28);
+    return slug || `pkg_${idx + 1}`;
+  };
+
+  const updateSalesPackage = (idx: number, patch: Partial<SalesPackageItem>) => {
+    setFormData((prev) => {
+      const current = [...(prev.sales_packages || [])];
+      while (current.length <= idx) {
+        current.push({ name: "", price_inr: 999, description: "" });
+      }
+      const next = { ...current[idx], ...patch };
+      if (!next.key || patch.name !== undefined) {
+        next.key = slugifyPackageKey(next.name, idx);
+      }
+      current[idx] = next;
+      return { ...prev, sales_packages: current };
+    });
+  };
+
+  const addSalesPackage = () => {
+    setFormData((prev) => {
+      const current = [...(prev.sales_packages || [])];
+      if (current.length >= 6) return prev;
+      return {
+        ...prev,
+        sales_packages: [
+          ...current,
+          {
+            key: `pkg_${current.length + 1}`,
+            name: "",
+            price_inr: activeVerticalDef.categories[0].defaultPrice,
+            description: "",
+            fasting_note: "",
+            brochure_pdf_url: "",
+            brochure_file_name: "",
+          },
+        ],
+      };
+    });
+  };
+
+  const removeSalesPackage = (idx: number) => {
+    setFormData((prev) => {
+      const current = [...(prev.sales_packages || [])];
+      if (current.length <= 1) return prev;
+      current.splice(idx, 1);
+      return { ...prev, sales_packages: current };
+    });
+  };
+
+  const handlePackagePdfUpload = async (idx: number, file: File) => {
+    setPkgUploadError(null);
+    if (file.type !== "application/pdf") {
+      setPkgUploadError("Only PDF brochures (.pdf) are supported for package attachments.");
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      setPkgUploadError("PDF exceeds 10 MB size limit.");
+      return;
+    }
+    setUploadingPkgIdx(idx);
+    try {
+      const body = new FormData();
+      body.append("file", file);
+      const res = await fetch("/api/campaigns/upload", { method: "POST", body });
+      const data = await res.json();
+      if (!res.ok || !data.fileUrl) {
+        throw new Error(data.error || "Upload failed");
+      }
+      updateSalesPackage(idx, {
+        brochure_pdf_url: String(data.fileUrl),
+        brochure_file_name: String(data.fileName || file.name),
+      });
+    } catch (err: any) {
+      setPkgUploadError(err?.message || "Failed to upload package PDF.");
+    } finally {
+      setUploadingPkgIdx(null);
+    }
+  };
+
   const handleSave = async () => {
     setSaving(true);
     try {
+      const sanitizedPackages = (formData.sales_packages || [])
+        .filter((pkg) => pkg.name?.trim())
+        .map((pkg, idx) => ({
+          ...pkg,
+          key: pkg.key?.trim() || slugifyPackageKey(pkg.name, idx),
+          name: pkg.name.trim(),
+          price_inr: Number(pkg.price_inr) || 0,
+          description: (pkg.description || "").trim(),
+          fasting_note: (pkg.fasting_note || "").trim() || undefined,
+          brochure_pdf_url: (pkg.brochure_pdf_url || "").trim() || undefined,
+          brochure_file_name: (pkg.brochure_file_name || "").trim() || undefined,
+        }));
       const res = await fetch("/api/voice/config", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(formData)
+        body: JSON.stringify({
+          ...formData,
+          sales_packages: sanitizedPackages.length > 0 ? sanitizedPackages : formData.sales_packages,
+        })
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Save failed");
@@ -531,44 +640,168 @@ export function VoiceSetupWizard({
                     </div>
                   </div>
 
-                  {/* Featured Vertical Package / Promotion Offer */}
-                  <div className="p-3 rounded-lg border bg-background space-y-2">
-                    <span className="text-[11px] font-bold text-foreground block">
-                      {activeVerticalDef.featuredOfferLabel}
-                    </span>
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                      <div className="sm:col-span-2">
-                        <label className="text-[10px] text-muted-foreground uppercase font-semibold block mb-0.5">Package / Offer Name</label>
-                        <input
-                          type="text"
-                          className="w-full rounded border px-2.5 py-1 text-xs font-medium"
-                          value={formData.sales_packages?.[0]?.name || activeVerticalDef.categories[0].defaultPackage}
-                          onChange={(e) => {
-                            const val = e.target.value;
-                            setFormData(prev => {
-                              const existing = [...(prev.sales_packages || [{ name: "", price_inr: 999, description: "" }])];
-                              existing[0] = { ...existing[0], name: val };
-                              return { ...prev, sales_packages: existing };
-                            });
-                          }}
-                        />
-                      </div>
+                  {/* Featured Vertical Packages & WhatsApp PDF Brochures */}
+                  <div className="p-3 rounded-lg border bg-background space-y-3">
+                    <div className="flex items-center justify-between gap-2">
                       <div>
-                        <label className="text-[10px] text-muted-foreground uppercase font-semibold block mb-0.5">Special Price (INR ₹)</label>
-                        <input
-                          type="number"
-                          className="w-full rounded border px-2.5 py-1 text-xs font-mono font-bold text-emerald-600"
-                          value={formData.sales_packages?.[0]?.price_inr || activeVerticalDef.categories[0].defaultPrice}
-                          onChange={(e) => {
-                            const val = parseInt(e.target.value) || 0;
-                            setFormData(prev => {
-                              const existing = [...(prev.sales_packages || [{ name: "", price_inr: 999, description: "" }])];
-                              existing[0] = { ...existing[0], price_inr: val };
-                              return { ...prev, sales_packages: existing };
-                            });
-                          }}
-                        />
+                        <span className="text-[11px] font-bold text-foreground block">
+                          {activeVerticalDef.featuredOfferLabel}
+                        </span>
+                        <span className="text-[10px] text-muted-foreground">
+                          Used live by your AI voice agent and sent as 1-tap WhatsApp offer + optional PDF brochure.
+                        </span>
                       </div>
+                      {(formData.sales_packages?.length || 0) < 6 && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={addSalesPackage}
+                          className="h-7 text-[11px] gap-1"
+                        >
+                          <Plus className="h-3 w-3" /> Add Package
+                        </Button>
+                      )}
+                    </div>
+
+                    {pkgUploadError && (
+                      <div className="text-[11px] text-red-600 bg-red-500/10 border border-red-500/20 rounded px-2.5 py-1.5">
+                        {pkgUploadError}
+                      </div>
+                    )}
+
+                    <div className="space-y-3">
+                      {(formData.sales_packages && formData.sales_packages.length > 0
+                        ? formData.sales_packages
+                        : [{ name: activeVerticalDef.categories[0].defaultPackage, price_inr: activeVerticalDef.categories[0].defaultPrice, description: "" }]
+                      ).map((pkg, idx) => (
+                        <div key={idx} className="p-2.5 rounded-md border bg-muted/20 space-y-2">
+                          <div className="flex items-center justify-between">
+                            <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                              Package #{idx + 1}
+                            </span>
+                            {(formData.sales_packages?.length || 0) > 1 && (
+                              <button
+                                type="button"
+                                onClick={() => removeSalesPackage(idx)}
+                                className="text-[10px] text-red-600 hover:underline inline-flex items-center gap-1"
+                              >
+                                <Trash2 className="h-3 w-3" /> Remove
+                              </button>
+                            )}
+                          </div>
+
+                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                            <div className="sm:col-span-2">
+                              <label className="text-[10px] text-muted-foreground uppercase font-semibold block mb-0.5">
+                                Package / Offer Name
+                              </label>
+                              <input
+                                type="text"
+                                className="w-full rounded border px-2.5 py-1 text-xs font-medium bg-background"
+                                placeholder="e.g. Comprehensive Master Health Checkup"
+                                value={pkg.name || ""}
+                                onChange={(e) => updateSalesPackage(idx, { name: e.target.value })}
+                              />
+                            </div>
+                            <div>
+                              <label className="text-[10px] text-muted-foreground uppercase font-semibold block mb-0.5">
+                                Special Price (INR ₹)
+                              </label>
+                              <input
+                                type="number"
+                                className="w-full rounded border px-2.5 py-1 text-xs font-mono font-bold text-emerald-600 bg-background"
+                                value={pkg.price_inr ?? 0}
+                                onChange={(e) => updateSalesPackage(idx, { price_inr: parseInt(e.target.value, 10) || 0 })}
+                              />
+                            </div>
+                          </div>
+
+                          <div>
+                            <label className="text-[10px] text-muted-foreground uppercase font-semibold block mb-0.5">
+                              Inclusions &amp; Details (Voice + WhatsApp Text)
+                            </label>
+                            <textarea
+                              rows={2}
+                              className="w-full rounded border px-2.5 py-1 text-xs bg-background"
+                              placeholder="e.g. CBC, lipid profile, HbA1c, liver & kidney panel, ECG, and physician consultation."
+                              value={pkg.description || ""}
+                              onChange={(e) => updateSalesPackage(idx, { description: e.target.value })}
+                            />
+                          </div>
+
+                          <div>
+                            <label className="text-[10px] text-muted-foreground uppercase font-semibold block mb-0.5">
+                              Prep / Fasting Note (Optional)
+                            </label>
+                            <input
+                              type="text"
+                              className="w-full rounded border px-2.5 py-1 text-xs bg-background"
+                              placeholder="e.g. 8–10 hours overnight fasting recommended for blood tests."
+                              value={pkg.fasting_note || ""}
+                              onChange={(e) => updateSalesPackage(idx, { fasting_note: e.target.value })}
+                            />
+                          </div>
+
+                          <div className="pt-1 border-t border-dashed space-y-1.5">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <span className="text-[10px] text-muted-foreground uppercase font-semibold">
+                                Package Brochure PDF (Optional — Sent on WhatsApp)
+                              </span>
+                              <label className="inline-flex items-center gap-1.5 rounded border border-teal-500/40 bg-teal-500/10 hover:bg-teal-500/20 px-2.5 py-1 text-[11px] font-semibold text-teal-700 dark:text-teal-300 cursor-pointer">
+                                <Upload className="h-3 w-3" />
+                                {uploadingPkgIdx === idx ? "Uploading PDF..." : "Upload PDF (max 10 MB)"}
+                                <input
+                                  type="file"
+                                  accept="application/pdf"
+                                  className="hidden"
+                                  disabled={uploadingPkgIdx === idx}
+                                  onChange={(e) => {
+                                    const f = e.target.files?.[0];
+                                    if (f) void handlePackagePdfUpload(idx, f);
+                                    e.target.value = "";
+                                  }}
+                                />
+                              </label>
+                            </div>
+
+                            {pkg.brochure_pdf_url ? (
+                              <div className="flex items-center justify-between gap-2 rounded border bg-background px-2.5 py-1.5 text-[11px]">
+                                <span className="inline-flex items-center gap-1.5 truncate font-medium text-emerald-700 dark:text-emerald-400">
+                                  <FileText className="h-3.5 w-3.5 flex-shrink-0" />
+                                  <span className="truncate">{pkg.brochure_file_name || pkg.brochure_pdf_url}</span>
+                                </span>
+                                <div className="flex items-center gap-2 flex-shrink-0">
+                                  <a
+                                    href={pkg.brochure_pdf_url}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="text-blue-600 hover:underline inline-flex items-center gap-0.5"
+                                  >
+                                    View <ExternalLink className="h-3 w-3" />
+                                  </a>
+                                  <button
+                                    type="button"
+                                    onClick={() => updateSalesPackage(idx, { brochure_pdf_url: "", brochure_file_name: "" })}
+                                    className="text-muted-foreground hover:text-red-600"
+                                    title="Remove PDF"
+                                  >
+                                    <X className="h-3.5 w-3.5" />
+                                  </button>
+                                </div>
+                              </div>
+                            ) : (
+                              <input
+                                type="url"
+                                className="w-full rounded border px-2.5 py-1 text-[11px] bg-background"
+                                placeholder="Or paste public HTTPS PDF brochure link (https://...)"
+                                value={pkg.brochure_pdf_url || ""}
+                                onChange={(e) => updateSalesPackage(idx, { brochure_pdf_url: e.target.value, brochure_file_name: "" })}
+                              />
+                            )}
+                          </div>
+                        </div>
+                      ))}
                     </div>
                   </div>
 

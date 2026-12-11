@@ -499,20 +499,35 @@ Deno.serve(async (req) => {
     : (lower === "book tomorrow" ? "BOOK_TOMORROW" : (lower === "book weekend" ? "BOOK_WEEKEND" : null));
   if (pkgAction) {
     const pkgKey = (pkgPrefixMatch?.[2] || "master_checkup").toLowerCase();
-    const pkgCatalog: Record<string, { name: string; priceInr: number }> = {
+    const pkgCatalog: Record<string, { name: string; priceInr: number; fastingNote?: string }> = {
       master_checkup: { name: "Comprehensive Master Health Checkup", priceInr: 2499 },
       cardiac: { name: "Cardiac Screening Package", priceInr: 3999 },
       child_wellness: { name: "Child Wellness & Growth Package", priceInr: 1499 },
       dental_cleaning: { name: "Comprehensive Dental Cleaning & Polishing", priceInr: 999 },
       senior_citizen: { name: "Senior Citizen Care Package", priceInr: 2999 },
     };
-    const pkgInfo = pkgCatalog[pkgKey] ?? pkgCatalog.master_checkup;
-    const [{ data: clinicProfile }, { data: defaultLoc }, { data: defaultRes }, { data: defaultSvc }] = await Promise.all([
+    const [{ data: voiceCfg }, { data: clinicProfile }, { data: defaultLoc }, { data: defaultRes }, { data: defaultSvc }] = await Promise.all([
+      db.from("voice_agent_configs").select("operating_hours").eq("org_id", message.organization_id).maybeSingle(),
       db.from("onboarding_profiles").select("business_name").eq("organization_id", message.organization_id).maybeSingle(),
       db.from("business_locations").select("id,name,timezone").eq("organization_id", message.organization_id).eq("active", true).order("created_at").limit(1).maybeSingle(),
       db.from("booking_resources").select("id,name").eq("organization_id", message.organization_id).eq("active", true).limit(1).maybeSingle(),
       db.from("organization_services").select("id,name").eq("organization_id", message.organization_id).eq("active", true).limit(1).maybeSingle(),
     ]);
+    const crmPackages: any[] = Array.isArray((voiceCfg as any)?.operating_hours?._persona_settings?.sales_packages)
+      ? (voiceCfg as any).operating_hours._persona_settings.sales_packages
+      : [];
+    const matchedCrmPkg = crmPackages.find((item: any, idx: number) => {
+      if (!item || !item.name) return false;
+      const slug = String(item.key || item.name).toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 28) || `pkg_${idx + 1}`;
+      return slug === pkgKey;
+    });
+    const pkgInfo = matchedCrmPkg
+      ? {
+          name: String(matchedCrmPkg.name),
+          priceInr: Number(matchedCrmPkg.price_inr) || 0,
+          fastingNote: matchedCrmPkg.fasting_note ? String(matchedCrmPkg.fasting_note) : undefined,
+        }
+      : (pkgCatalog[pkgKey] ?? pkgCatalog.master_checkup);
     const clinicName = clinicProfile?.business_name || "the clinic";
 
     if (pkgAction === "CALLBACK") {
@@ -558,8 +573,9 @@ Deno.serve(async (req) => {
     }
 
     const slotLabel = fullAppointment(targetIst.toISOString(), String(defaultLoc?.timezone || "Asia/Kolkata"));
+    const prepNoteLine = pkgInfo.fastingNote || "Please arrive 10 minutes early for your appointment.";
     await sendButtons(
-      `✅ Package Slot Confirmed — ${patientName}\n*${pkgInfo.name}* (₹${pkgInfo.priceInr})\n${slotLabel}${defaultLoc?.name ? `\nChamber: ${defaultLoc.name}` : ""}\nRef: ${pkgRef}\n\nNote: Please arrive with 8–10 hours overnight fasting for blood sample collection.`,
+      `✅ Package Slot Confirmed — ${patientName}\n*${pkgInfo.name}* (₹${pkgInfo.priceInr})\n${slotLabel}${defaultLoc?.name ? `\nChamber: ${defaultLoc.name}` : ""}\nRef: ${pkgRef}\n\nNote: ${prepNoteLine}`,
       [
         { id: "main_menu", title: "Main menu" },
         { id: "9", title: "Speak to team" },
