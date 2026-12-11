@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getWorkspace } from "@/lib/workspace";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { checkFeatureEntitlement } from "@/lib/billing/subscription";
 import { buildLocationQrLandingUrl, generateQrDataUrl, generateQrSvg, resolveGoogleReviewUrl } from "@/lib/reviews/links";
 
 export async function GET(request: Request) {
@@ -10,6 +11,14 @@ export async function GET(request: Request) {
   } = await supabase.auth.getUser();
   if (!user || !organization) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const ent = await checkFeatureEntitlement(organization.id, "google_reviews_enabled");
+  if (!ent.allowed) {
+    return NextResponse.json(
+      { error: ent.reason || "Google Review QR requires Pro Growth Suite or higher.", code: "UPGRADE_REQUIRED", required_plan: "pro_growth" },
+      { status: 402 }
+    );
   }
 
   const url = new URL(request.url);
