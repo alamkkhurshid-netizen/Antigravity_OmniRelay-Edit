@@ -202,7 +202,7 @@ export async function PATCH(request:Request){
  
  if(action==="send_now"){
    const dispatchResult = await executeCampaignDispatch(id, organization.id, user.id);
-   return NextResponse.json({ok:true, ...dispatchResult});
+   return NextResponse.json({ ...dispatchResult, ok: dispatchResult.ok ?? true });
  }
  return NextResponse.json({ok:true});
 }
