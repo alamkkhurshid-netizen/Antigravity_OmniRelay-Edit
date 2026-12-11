@@ -20,12 +20,12 @@ export async function POST(request:Request){
  const {data:template}=await supabase.from("channel_message_templates").select("id").eq("id",b.templateId).eq("organization_id",organization.id).eq("event_type",eventByType[type]).eq("status","approved").maybeSingle();
  if(!template)return NextResponse.json({error:"The matching Meta template must be approved first."},{status:400});
   const [{data:patients},{data:outs},{data:appointments}]=await Promise.all([
-   supabase.from("patient_profiles").select("id,phone,health_concern,care_communications_consent,marketing_consent").eq("organization_id",organization.id),
+   supabase.from("patient_profiles").select("id,phone,health_concern,care_communications_consent,marketing_consent,last_seen_at").eq("organization_id",organization.id),
    supabase.from("communication_opt_outs").select("address,scope").eq("organization_id",organization.id).eq("channel","whatsapp"),
    supabase.from("appointments").select("id,patient_id,service_name,status,starts_at,network_doctor_id").eq("organization_id",organization.id)
   ]);
 
-  let eligible: Array<{ id: string; phone: string | null }> = [];
+  let eligible: Array<{ id: string; phone: string | null; last_seen_at?: string | null }> = [];
   const allAppointments = appointments ?? [];
   const affectedRows = type === "emergency" 
     ? allAppointments.filter(a => a.starts_at >= `${b.appointmentDate}T00:00:00+05:30` && a.starts_at <= `${b.appointmentDate}T23:59:59+05:30` && ["pending","payment_pending","confirmed","arrived","rescheduling_required"].includes(a.status))
@@ -59,7 +59,7 @@ export async function POST(request:Request){
     }
 
     if (toInsert.length) {
-      const { data: inserted, error: insertError } = await supabase.from("patient_profiles").insert(toInsert).select("id,phone,health_concern,care_communications_consent,marketing_consent");
+      const { data: inserted, error: insertError } = await supabase.from("patient_profiles").insert(toInsert).select("id,phone,health_concern,care_communications_consent,marketing_consent,last_seen_at");
       if (!insertError && inserted) {
         inserted.forEach(p => { if (p.phone) patientByPhone.set(normalizeAddress(p.phone), p as any); });
       }
@@ -71,9 +71,9 @@ export async function POST(request:Request){
     for (const contact of rawCsvContacts) {
       const cleanPhone = contact.phone ? normalizeAddress(contact.phone) : "";
       if (optedOutSet.has(cleanPhone)) continue;
-      const patient = patientByPhone.get(cleanPhone);
+      const patient = patientByPhone.get(cleanPhone) as { id: string; phone: string | null; last_seen_at?: string | null } | undefined;
       if (patient) {
-        eligible.push({ id: patient.id, phone: patient.phone });
+        eligible.push({ id: patient.id, phone: patient.phone, last_seen_at: patient.last_seen_at ?? null });
       }
     }
   } else {
@@ -130,10 +130,33 @@ export async function POST(request:Request){
  }
 
  if(!eligible.length)return NextResponse.json({error:"No patients remain after consent and audience safeguards."},{status:400});
+ // Prioritize recently active patients first so Lot 1 hits high-engagement numbers first (protects Meta Quality Rating)
+ eligible.sort((a, b) => {
+   const ta = a.last_seen_at ? Date.parse(a.last_seen_at) : 0;
+   const tb = b.last_seen_at ? Date.parse(b.last_seen_at) : 0;
+   return tb - ta;
+ });
+
+ const requestedDailyLimit = Number(b.dailyBatchLimit ?? 250);
+ const dailyBatchLimit = type === "emergency"
+   ? 0
+   : (Number.isFinite(requestedDailyLimit) && requestedDailyLimit === 0
+       ? 0
+       : Math.max(50, Math.min(2000, Math.round(Number.isFinite(requestedDailyLimit) ? requestedDailyLimit : 250))));
+
  const scheduled=b.scheduledFor?new Date(b.scheduledFor).toISOString():new Date().toISOString();
- const {data:c,error}=await supabase.from("campaigns").insert({organization_id:organization.id,name,campaign_type:type,template_id:template.id,status:"scheduled",scheduled_for:scheduled,message_note:messageNote,network_doctor_id:networkDoctorId,audience_filter:{segment:b.segment,department:b.department||null,keyword:b.keyword||null,mediaType:b.mediaType||"none",mediaUrl:b.mediaUrl||null,storagePath:b.storagePath||null,storageBucket:b.storageBucket||null,actionLink:b.actionLink||null,location_id:b.locationId,resource_id:b.resourceId,appointment_date:b.appointmentDate,action:emergencyAction},created_by:user.id}).select("id").single();
+ const baseScheduledMs = new Date(scheduled).getTime();
+ const effectiveBatchSize = dailyBatchLimit > 0 ? dailyBatchLimit : Math.max(1, eligible.length);
+ const totalWaves = dailyBatchLimit > 0 ? Math.ceil(eligible.length / effectiveBatchSize) : 1;
+
+ const {data:c,error}=await supabase.from("campaigns").insert({organization_id:organization.id,name,campaign_type:type,template_id:template.id,status:"scheduled",scheduled_for:scheduled,message_note:messageNote,network_doctor_id:networkDoctorId,audience_filter:{segment:b.segment,department:b.department||null,keyword:b.keyword||null,mediaType:b.mediaType||"none",mediaUrl:b.mediaUrl||null,storagePath:b.storagePath||null,storageBucket:b.storageBucket||null,actionLink:b.actionLink||null,location_id:b.locationId,resource_id:b.resourceId,appointment_date:b.appointmentDate,action:emergencyAction,dailyBatchLimit:dailyBatchLimit>0?dailyBatchLimit:null,totalWaves,wavePriority:"recent_first"},created_by:user.id}).select("id").single();
  if(error||!c)return NextResponse.json({error:error?.message??"Creation failed."},{status:400});
- const {error:re}=await supabase.from("campaign_recipients").insert(eligible.map(p=>({campaign_id:c.id,organization_id:organization.id,patient_id:p.id,recipient_address:p.phone,consent_basis:type,scheduled_for:scheduled,status:"approved"})));
+ const recipientRows = eligible.map((p, idx) => {
+   const waveIndex = dailyBatchLimit > 0 ? Math.floor(idx / effectiveBatchSize) : 0;
+   const waveScheduledFor = new Date(baseScheduledMs + waveIndex * 24 * 60 * 60 * 1000).toISOString();
+   return {campaign_id:c.id,organization_id:organization.id,patient_id:p.id,recipient_address:p.phone,consent_basis:type,scheduled_for:waveScheduledFor,status:"approved"};
+ });
+ const {error:re}=await supabase.from("campaign_recipients").insert(recipientRows);
  if(re)return NextResponse.json({error:re.message},{status:400});
  if(type==="emergency"){
   const futureIds=affectedRows.filter(a=>a.status!=="arrived"&&new Date(a.starts_at).getTime()>Date.now()).map(a=>a.id);
@@ -146,8 +169,8 @@ export async function POST(request:Request){
   });
   if(exceptionTasks.length)await supabase.from("patient_care_tasks").insert(exceptionTasks);
  }
- await supabase.from("campaign_events").insert({organization_id:organization.id,campaign_id:c.id,event_type:"created",actor_user_id:user.id,payload:{eligible:eligible.length,resource_id:b.resourceId??null,location_id:b.locationId??null,appointment_date:b.appointmentDate??null,action:emergencyAction||null}});
- return NextResponse.json({id:c.id,eligible:eligible.length});
+ await supabase.from("campaign_events").insert({organization_id:organization.id,campaign_id:c.id,event_type:"created",actor_user_id:user.id,payload:{eligible:eligible.length,total_waves:totalWaves,daily_batch_limit:dailyBatchLimit>0?dailyBatchLimit:null,resource_id:b.resourceId??null,location_id:b.locationId??null,appointment_date:b.appointmentDate??null,action:emergencyAction||null}});
+ return NextResponse.json({id:c.id,eligible:eligible.length,totalWaves,dailyBatchLimit:dailyBatchLimit>0?dailyBatchLimit:null});
 }
 
 export async function PATCH(request:Request){
@@ -184,15 +207,38 @@ export async function PATCH(request:Request){
    return NextResponse.json({error:`Campaign dispatch is temporarily paused by runtime safety control (${pauseCheck.controlKey}).`},{status:423});
   }
  }
- const {data:campaign}=await supabase.from("campaigns").select("id,status").eq("id",id).eq("organization_id",organization.id).maybeSingle();
+ const {data:campaign}=await supabase.from("campaigns").select("id,status,audience_filter").eq("id",id).eq("organization_id",organization.id).maybeSingle();
  if(!campaign)return NextResponse.json({error:"Campaign not found."},{status:404});
  const updates:Record<string,unknown>={updated_at:new Date().toISOString()};
  if(action==="pause"&&["scheduled","running"].includes(campaign.status))updates.status="paused";
  else if(action==="resume"&&campaign.status==="paused")updates.status="scheduled";
  else if(action==="send_now"&&["scheduled","paused"].includes(campaign.status)){
+   const nowIso = new Date().toISOString();
    updates.status="running";
-   updates.scheduled_for=new Date().toISOString();
-   await supabase.from("campaign_recipients").update({scheduled_for:updates.scheduled_for}).eq("campaign_id",id).eq("status","approved");
+   updates.scheduled_for=nowIso;
+   const waveLimit = Number((campaign.audience_filter as Record<string, unknown> | null)?.dailyBatchLimit || 0);
+   const { data: dueCheck } = await supabase
+     .from("campaign_recipients")
+     .select("id")
+     .eq("campaign_id", id)
+     .eq("status", "approved")
+     .lte("scheduled_for", nowIso)
+     .limit(1);
+   if (!dueCheck || dueCheck.length === 0) {
+     // Advance only the next earliest wave so future daily waves stay protected
+     let nextWaveQuery = supabase
+       .from("campaign_recipients")
+       .select("id")
+       .eq("campaign_id", id)
+       .eq("status", "approved")
+       .order("scheduled_for", { ascending: true });
+     if (waveLimit > 0) nextWaveQuery = nextWaveQuery.limit(waveLimit);
+     const { data: nextWaveRows } = await nextWaveQuery;
+     const nextIds = (nextWaveRows ?? []).map((r: { id: string }) => r.id);
+     if (nextIds.length > 0) {
+       await supabase.from("campaign_recipients").update({ scheduled_for: nowIso }).in("id", nextIds);
+     }
+   }
  }
  else if(action==="cancel"&&!["completed","cancelled"].includes(campaign.status)){updates.status="cancelled";await supabase.from("campaign_recipients").update({status:"skipped",failure_reason:"Campaign cancelled."}).eq("campaign_id",id).in("status",["pending","approved"])}
  else return NextResponse.json({error:"That action is not valid for the current campaign state."},{status:409});
