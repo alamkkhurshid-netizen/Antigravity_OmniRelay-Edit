@@ -309,7 +309,10 @@ export function MedicineLookup({
           setOpen(false);
           onChange(event.target.value, null);
         }}
-        onFocus={() => entries.length > 0 && setOpen(true)}
+        onFocus={() => (entries.length > 0 || value.trim().length >= 2) && setOpen(true)}
+        onBlur={() => {
+          window.setTimeout(() => setOpen(false), 160);
+        }}
         autoComplete="off"
         required
       />
@@ -335,21 +338,53 @@ export function MedicineLookup({
       {open && (
         <div className="medicine-results" role="listbox" aria-label="Verified medicine matches">
           {entries.length === 0 ? (
-            <p>No verified match. Manual entry remains available.</p>
+            <button
+              type="button"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => {
+                onChange(value.trim(), null);
+                setOpen(false);
+              }}
+            >
+              <span className="medicine-type">manual</span>
+              <b>Use &ldquo;{value.trim()}&rdquo;</b>
+              <small>Not in catalog — keep as custom manual medicine entry</small>
+            </button>
           ) : (
-            entries.map((entry) => (
-              <button type="button" key={entry.id} onClick={() => select(entry)}>
-                <span className={`medicine-type ${entry.isRecent ? "generic" : entry.entry_type}`}>
-                  {entry.isRecent ? "recent" : entry.entry_type}
-                </span>
-                <b>{entry.display_name}</b>
-                <small>
-                  {[entry.generic_name, entry.supplier_name, entry.dose_form_name]
-                    .filter(Boolean)
-                    .join(" · ")}
-                </small>
-              </button>
-            ))
+            <>
+              {entries.map((entry) => (
+                <button
+                  type="button"
+                  key={entry.id}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => select(entry)}
+                >
+                  <span className={`medicine-type ${entry.isRecent ? "generic" : entry.entry_type}`}>
+                    {entry.isRecent ? "recent" : entry.entry_type}
+                  </span>
+                  <b>{entry.display_name}</b>
+                  <small>
+                    {[entry.generic_name, entry.supplier_name, entry.dose_form_name]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </small>
+                </button>
+              ))}
+              {value.trim().length >= 2 && !entries.some((e) => e.display_name.toLowerCase() === value.trim().toLowerCase()) && (
+                <button
+                  type="button"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => {
+                    onChange(value.trim(), null);
+                    setOpen(false);
+                  }}
+                >
+                  <span className="medicine-type">manual</span>
+                  <b>Keep &ldquo;{value.trim()}&rdquo; as manual entry</b>
+                  <small>Use your exact typed name</small>
+                </button>
+              )}
+            </>
           )}
         </div>
       )}

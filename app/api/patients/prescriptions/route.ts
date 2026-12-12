@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { getWorkspace } from "@/lib/workspace";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { dispatchPatientVaultWhatsapp } from "@/lib/patient/send-rx-whatsapp";
 
 type Medicine = {
   medicineName?: string;
@@ -29,6 +31,8 @@ type Payload = {
   advice?: string;
   testsRequested?: string;
   followUpAt?: string | null;
+  autoSendWhatsapp?: boolean;
+  doctorName?: string | null;
   medicines?: Medicine[];
 };
 
@@ -162,9 +166,50 @@ export async function POST(request: Request) {
     );
   }
 
+  let whatsappResult: { sent: boolean; mode?: string; error?: string | null } | null = null;
+  if (payload.autoSendWhatsapp !== false) {
+    try {
+      const admin = createAdminClient();
+      const { data: patient } = await admin
+        .from("patient_profiles")
+        .select("full_name, phone, primary_contact_phone, care_communications_consent")
+        .eq("id", patientId)
+        .eq("organization_id", organization.id)
+        .maybeSingle();
+
+      const targetPhone = patient?.phone || patient?.primary_contact_phone || "";
+      if (targetPhone && patient?.care_communications_consent) {
+        const medsSummary = verifiedMedicines
+          .map((m, idx) => `${idx + 1}. ${m.medicine_name}${m.dosage ? ` (${m.dosage})` : ""} — ${m.frequency}${m.duration ? ` × ${m.duration}` : ""}${m.instructions ? ` · ${m.instructions}` : ""}`)
+          .join("\n");
+        const wa = await dispatchPatientVaultWhatsapp({
+          admin,
+          organizationId: organization.id,
+          organizationName: organization.name || "Synthycon Clinic",
+          patientName: patient.full_name,
+          rawPhone: targetPhone,
+          doctorName: clean(payload.doctorName),
+          siteUrlFallback: new URL(request.url).origin,
+          rxNumber: data.prescription.prescription_number,
+          medicinesSummary: medsSummary,
+        });
+        whatsappResult = {
+          sent: wa.deliveryStatus === "sent",
+          mode: wa.deliveryMode,
+          error: wa.errorDetail,
+        };
+      }
+    } catch (waErr: any) {
+      whatsappResult = { sent: false, error: waErr?.message || "WhatsApp auto-send failed" };
+    }
+  }
+
   return NextResponse.json({
     prescription: data.prescription,
     reminderCount: data.reminder_count ?? 0,
+    whatsappSent: whatsappResult?.sent ?? false,
+    whatsappMode: whatsappResult?.mode ?? null,
+    whatsappError: whatsappResult?.error ?? null,
     warning: data.reminders_skipped_for_consent
       ? "Prescription issued. Medication reminders were not activated because care-message consent is not active."
       : null,

@@ -64,7 +64,7 @@ type VoiceFollowUp = {
   status: string;
 };
 
-export function PatientDirectory({patients,appointments,encounters,prescriptions,documents,consentEvents,tasks,carePlans,carePlanReminders,staff,guardianLinks,canManageFamily,nowIso}:{patients:Patient[];appointments:PatientAppointment[];encounters:PatientEncounter[];prescriptions:Prescription[];documents:PatientDocument[];consentEvents:PatientConsentEvent[];tasks:PatientCareTask[];carePlans:PatientCarePlan[];carePlanReminders:CarePlanReminder[];staff:ClinicStaff[];guardianLinks:PatientGuardianLink[];canManageFamily:boolean;nowIso:string}) {
+export function PatientDirectory({patients,appointments,encounters,prescriptions,documents,consentEvents,tasks,carePlans,carePlanReminders,staff,guardianLinks,doctors=[],canManageFamily,nowIso}:{patients:Patient[];appointments:PatientAppointment[];encounters:PatientEncounter[];prescriptions:Prescription[];documents:PatientDocument[];consentEvents:PatientConsentEvent[];tasks:PatientCareTask[];carePlans:PatientCarePlan[];carePlanReminders:CarePlanReminder[];staff:ClinicStaff[];guardianLinks:PatientGuardianLink[];doctors?:{id:string;name:string}[];canManageFamily:boolean;nowIso:string}) {
   const [patientRows,setPatientRows]=useState(patients);
   const [encounterRows,setEncounterRows]=useState(encounters);
   const [prescriptionRows,setPrescriptionRows]=useState(prescriptions);
@@ -92,6 +92,11 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
   const [saving,setSaving]=useState(false);
   const [sendingRxWhatsapp,setSendingRxWhatsapp]=useState(false);
   const [rxDiagnosis,setRxDiagnosis]=useState("");
+  const [rxAllergiesVitals,setRxAllergiesVitals]=useState("");
+  const [rxDoctorName,setRxDoctorName]=useState("");
+  const [rxAutoSendWhatsapp,setRxAutoSendWhatsapp]=useState(true);
+  const [lastRxDoctorName,setLastRxDoctorName]=useState("your doctor");
+  const [lastRxWhatsappSent,setLastRxWhatsappSent]=useState(false);
   const [rxAdvice,setRxAdvice]=useState("");
   const [error,setError]=useState("");
   const [notice,setNotice]=useState("");
@@ -296,16 +301,27 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
   async function issuePrescription(event:React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if(!active||saving)return;
-    setSaving(true);setError("");setIssuedPrescriptionId(null);
+    setSaving(true);setError("");setIssuedPrescriptionId(null);setLastRxWhatsappSent(false);
     const data=new FormData(event.currentTarget);
     const encounterId=String(data.get("encounterId")||"");
     const linkedEncounter=clinicalTimeline.find((item)=>item.id===encounterId);
+    const followUpAtRaw=String(data.get("followUpAt")||"").trim();
+    if(followUpAtRaw&&new Date(followUpAtRaw).getTime()<=Date.now()){
+      setError("Follow-up date and time must be in the future.");
+      setSaving(false);
+      return;
+    }
+    const baseDiagnosis=(rxDiagnosis||String(data.get("diagnosis")||"")).trim();
+    const clinicalTag=rxAllergiesVitals.trim()?`[Clinical: ${rxAllergiesVitals.trim()}]`:"";
+    const doctorClean=rxDoctorName.trim();
+    const rxByTag=doctorClean?`[RxBy: ${doctorClean}]`:"";
+    const packedDiagnosis=[baseDiagnosis,clinicalTag,rxByTag].filter(Boolean).join(" ")||null;
     const response=await fetch("/api/patients/prescriptions",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
       patientId:active.id,encounterId:encounterId||null,appointmentId:linkedEncounter?.appointment_id??null,
-      diagnosis:rxDiagnosis||data.get("diagnosis"),advice:rxAdvice||data.get("advice"),testsRequested:data.get("testsRequested"),
-      followUpAt:data.get("followUpAt")||null,medicines,
+      diagnosis:packedDiagnosis,advice:rxAdvice||data.get("advice"),testsRequested:data.get("testsRequested"),
+      followUpAt:followUpAtRaw||null,autoSendWhatsapp:rxAutoSendWhatsapp,doctorName:doctorClean||null,medicines,
     })});
-    const result=await response.json().catch(()=>({})) as {prescription?:Prescription;reminderCount?:number;warning?:string|null;error?:string};
+    const result=await response.json().catch(()=>({})) as {prescription?:Prescription;reminderCount?:number;whatsappSent?:boolean;whatsappMode?:string|null;whatsappError?:string|null;warning?:string|null;error?:string};
     if(!response.ok||!result.prescription)setError(result.error??"Prescription could not be issued.");
     else{
       recordFrequentMedicines(medicines.map((m)=>({
@@ -316,8 +332,15 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
         duration:m.duration,
         instructions:m.instructions,
       })));
-      setPrescriptionRows((current)=>[result.prescription!,...current]);setPrescribing(false);setMedicines([emptyMedicine()]);setRxDiagnosis("");setRxAdvice("");setIssuedPrescriptionId(result.prescription.id);
-      setNotice(result.warning??(result.reminderCount?`Prescription issued with ${result.reminderCount} medication reminder schedule${result.reminderCount===1?"":"s"}.`:"Prescription issued."));
+      setPrescriptionRows((current)=>[result.prescription!,...current]);setPrescribing(false);setMedicines([emptyMedicine()]);setRxDiagnosis("");setRxAllergiesVitals("");setRxAdvice("");setIssuedPrescriptionId(result.prescription.id);
+      setLastRxDoctorName(doctorClean||"your doctor");
+      setLastRxWhatsappSent(Boolean(result.whatsappSent));
+      const parts:string[]=[];
+      if(result.warning)parts.push(result.warning);
+      else parts.push(result.reminderCount?`Prescription issued with ${result.reminderCount} medication reminder schedule${result.reminderCount===1?"":"s"}.`:"Prescription issued.");
+      if(result.whatsappSent)parts.push(`Sent automatically on WhatsApp (${result.whatsappMode||"meta"}).`);
+      else if(rxAutoSendWhatsapp&&result.whatsappError)parts.push(`WhatsApp auto-send skipped: ${result.whatsappError}`);
+      setNotice(parts.join(" "));
     }
     setSaving(false);
   }
@@ -329,11 +352,14 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
       const res=await fetch("/api/patient/portal/send-link",{
         method:"POST",
         headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({patientId:active.id,doctorName:"your doctor"}),
+        body:JSON.stringify({patientId:active.id,phone:active.phone,patientName:active.full_name,doctorName:lastRxDoctorName||"your doctor"}),
       });
-      const d=await res.json().catch(()=>({})) as {deliveryStatus?:string;error?:string};
+      const d=await res.json().catch(()=>({})) as {deliveryStatus?:string;deliveryMode?:string;error?:string};
       if(!res.ok)setError(d.error??"Could not send WhatsApp Rx link.");
-      else setNotice(`Digital Rx & Care Pass link (${d.deliveryStatus||"sent"}) dispatched on WhatsApp.`);
+      else{
+        setLastRxWhatsappSent(true);
+        setNotice(`Digital Rx & Care Pass link (${d.deliveryStatus||"sent"}${d.deliveryMode?` · ${d.deliveryMode}`:""}) dispatched on WhatsApp.`);
+      }
     }finally{
       setSendingRxWhatsapp(false);
     }
@@ -460,7 +486,7 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
   }
 
   function openMode(mode:"record"|"edit"|"prescribe"|"upload"|"task"|"care_plan"|"family"|"voice_followup"|"none") {
-    setRecording(mode==="record");setEditing(mode==="edit");setPrescribing(mode==="prescribe");if(mode==="prescribe"){setRxDiagnosis(clinicalTimeline[0]?.diagnosis??active?.health_concern??"");setRxAdvice("");}setUploading(mode==="upload");setCreatingTask(mode==="task");setCreatingCarePlan(mode==="care_plan");if(mode==="care_plan")setCarePlanTemplate("custom");setManagingFamily(mode==="family");setSchedulingVoiceFollowup(mode==="voice_followup");setError("");setNotice("");setIssuedPrescriptionId(null);
+    setRecording(mode==="record");setEditing(mode==="edit");setPrescribing(mode==="prescribe");if(mode==="prescribe"){setRxDiagnosis((clinicalTimeline[0]?.diagnosis??active?.health_concern??"").replace(/\s*\[(?:Clinical|RxBy):[^\]]+\]/g,"").trim());setRxAllergiesVitals("");setRxDoctorName(timeline[0]?.resource?.name||doctors[0]?.name||"");setRxAutoSendWhatsapp(Boolean(active?.phone&&active?.care_communications_consent));setRxAdvice("");}setUploading(mode==="upload");setCreatingTask(mode==="task");setCreatingCarePlan(mode==="care_plan");if(mode==="care_plan")setCarePlanTemplate("custom");setManagingFamily(mode==="family");setSchedulingVoiceFollowup(mode==="voice_followup");setError("");setNotice("");setIssuedPrescriptionId(null);setLastRxWhatsappSent(false);
   }
 
   useEffect(()=>{
@@ -723,7 +749,7 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
       <section className="patient-care-actions">{canManageFamily&&<button onClick={()=>openMode("care_plan")}><span>◎</span><b>Create care plan</b><small>Set goal, owner and next review</small></button>}<button onClick={()=>openMode("voice_followup")}><span>📞</span><b>Schedule Voice Follow-Up</b><small>1-month revisit, vaccination, lab review</small></button><button onClick={()=>openMode("task")}><span>✓</span><b>Add care task</b><small>Calls, tests, documents or staff actions</small></button><button onClick={()=>openMode("prescribe")}><span>＋</span><b>Issue prescription</b><small>Create structured medicines and advice</small></button><button onClick={()=>openMode("upload")}><span>⇧</span><b>Upload clinical file</b><small>Private reports, scans or prescriptions</small></button></section>
       <section className="patient-follow-up-board"><header><div><span className="app-eyebrow">VOICE AI FOLLOW-UPS &amp; VACCINATIONS</span><h4>Automated outbound reminders</h4></div><strong>{voiceFollowups.length}</strong></header>{voiceFollowups.length===0?<p>No outbound voice follow-up or vaccination scheduled yet.</p>:voiceFollowups.map((item)=><article key={item.id}><div><span>{item.followup_type.replaceAll("_"," ")} · {item.priority} · {item.status}</span><b>{dateLabel(item.due_at)}{item.vaccine_name?` · ${item.vaccine_name}${item.dose_number?` (${item.dose_number})`:""}`:""}</b><small>{[item.doctor_name,item.reason].filter(Boolean).join(" · ")||"Automated reminder call"}</small></div><div>{item.status==="pending"&&<button disabled={saving} onClick={()=>updateVoiceFollowupStatus(item.id,"completed")}>✓ Done</button>}{item.status!=="cancelled"&&<button disabled={saving} onClick={()=>updateVoiceFollowupStatus(item.id,"cancelled")}>Cancel</button>}</div></article>)}</section>
       <section className="patient-timeline prescription-list"><header><div><span className="app-eyebrow">PRESCRIPTIONS</span><h4>{activePrescriptions.length} issued</h4></div></header>
-        {activePrescriptions.length===0?<p>No digital prescription issued yet.</p>:activePrescriptions.map((item)=><article key={item.id}><time>{dateLabel(item.issued_at)}</time><div><b>{item.prescription_number}</b><span>{item.items.length} medicine{item.items.length===1?"":"s"}{item.diagnosis?` · ${item.diagnosis}`:""}</span></div><a className="patient-status" href={`/app/prescriptions/${item.id}`} target="_blank" rel="noreferrer">View / PDF</a></article>)}
+        {activePrescriptions.length===0?<p>No digital prescription issued yet.</p>:activePrescriptions.map((item)=>{const cleanDiag=item.diagnosis?.replace(/\s*\[(?:Clinical|RxBy):[^\]]+\]/g,"").trim();return <article key={item.id}><time>{dateLabel(item.issued_at)}</time><div><b>{item.prescription_number}</b><span>{item.items.length} medicine{item.items.length===1?"":"s"}{cleanDiag?` · ${cleanDiag}`:""}</span></div><a className="patient-status" href={`/app/prescriptions/${item.id}`} target="_blank" rel="noreferrer">View / PDF</a></article>;})}
       </section>
       <section className="patient-timeline document-list"><header><div><span className="app-eyebrow">CLINICAL DOCUMENTS</span><h4>{activeDocuments.length} files</h4></div></header>
         {activeDocuments.length===0?<p>No report or scan uploaded yet.</p>:activeDocuments.map((item)=><article key={item.id}><time>{dateLabel(item.created_at)}</time><div><b>{item.title}</b><span>{item.document_type.replaceAll("_"," ")} · {(item.file_size_bytes/1024/1024).toFixed(1)} MB</span></div><a className="patient-status" href={`/api/patients/documents/${item.id}`} target="_blank" rel="noreferrer">Open</a></article>)}
@@ -770,16 +796,19 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
             {INDIAN_RX_PROTOCOLS.map((proto)=><button key={proto.id} type="button" onClick={()=>applyRxProtocol(proto)} className="rounded-md border border-teal-300 bg-white px-2.5 py-1 text-[11px] font-medium text-teal-800 hover:bg-teal-50">{proto.label}</button>)}
           </div>
         </div>
-        <label className="wide">Linked clinical encounter<select name="encounterId" defaultValue=""><option value="">No linked encounter</option>{clinicalTimeline.map((item)=><option value={item.id} key={item.id}>{dateLabel(item.occurred_at)} · {item.diagnosis||item.encounter_type}</option>)}</select></label>
+        <label>Issuing doctor<select value={rxDoctorName} onChange={(e)=>setRxDoctorName(e.target.value)}><option value="">Clinic default clinician</option>{doctors.map((doc)=><option key={doc.id} value={doc.name}>{doc.name}</option>)}</select></label>
+        <label>Linked clinical encounter<select name="encounterId" defaultValue=""><option value="">No linked encounter</option>{clinicalTimeline.map((item)=><option value={item.id} key={item.id}>{dateLabel(item.occurred_at)} · {item.diagnosis||item.encounter_type}</option>)}</select></label>
         <label className="wide">Assessment / diagnosis<input name="diagnosis" value={rxDiagnosis} onChange={(e)=>setRxDiagnosis(e.target.value)}/></label>
+        <label className="wide">Allergies / vitals (optional)<input value={rxAllergiesVitals} onChange={(e)=>setRxAllergiesVitals(e.target.value)} placeholder="e.g. NKDA · BP 124/80 · SpO2 98% · Wt 68 kg"/></label>
         <section className="medicine-builder wide"><header><div><b>Medicines</b><small>Instant 2.4L+ Indian catalogue · Search assists transcription only; doctor selects every medicine.</small></div><button type="button" onClick={()=>setMedicines((current)=>[...current,emptyMedicine()])}>＋ Add medicine</button></header>{medicines.map((medicine,index)=><div className="medicine-card" key={index}><div className="medicine-row"><MedicineLookup value={medicine.medicineName} selection={medicine.catalogueSelection} onChange={(value,selection)=>applyMedicineSelection(index,value,selection)}/><input aria-label="Dosage" placeholder="Dose (e.g. 1 Tab)" value={medicine.dosage} onChange={(event)=>updateMedicine(index,"dosage",event.target.value)}/><input aria-label="Frequency" placeholder="1-0-1 / SOS" value={medicine.frequency} onChange={(event)=>{const v=event.target.value;updateMedicine(index,"frequency",v);updateMedicine(index,"reminderTimes",defaultReminderTimesForFrequency(v));}} required/><input aria-label="Duration" placeholder="Duration (e.g. 5 days)" value={medicine.duration} onChange={(event)=>{const v=event.target.value;updateMedicine(index,"duration",v);updateMedicine(index,"reminderDays",parseDurationDays(v));}}/><input aria-label="Instructions" placeholder="Before/after food" value={medicine.instructions} onChange={(event)=>updateMedicine(index,"instructions",event.target.value)}/>{medicines.length>1&&<button type="button" aria-label="Remove medicine" onClick={()=>setMedicines((current)=>current.filter((_,itemIndex)=>itemIndex!==index))}>×</button>}</div><div className="flex flex-wrap items-center gap-1.5 pt-1.5 text-[11px]"><span className="text-slate-400 font-medium">Freq:</span>{INDIAN_FREQUENCY_CHIPS.map((chip)=><button key={chip} type="button" onClick={()=>{updateMedicine(index,"frequency",chip);updateMedicine(index,"reminderTimes",defaultReminderTimesForFrequency(chip));}} className={`rounded px-1.5 py-0.5 border ${medicine.frequency.trim().toUpperCase()===chip?"border-teal-600 bg-teal-50 text-teal-800 font-semibold":"border-slate-200 bg-white text-slate-600"}`}>{chip}</button>)}<span className="text-slate-400 font-medium ml-1">Dur:</span>{INDIAN_DURATION_CHIPS.map((chip)=><button key={chip} type="button" onClick={()=>{updateMedicine(index,"duration",chip);updateMedicine(index,"reminderDays",parseDurationDays(chip));}} className={`rounded px-1.5 py-0.5 border ${medicine.duration===chip?"border-teal-600 bg-teal-50 text-teal-800 font-semibold":"border-slate-200 bg-white text-slate-600"}`}>{chip}</button>)}<span className="text-slate-400 font-medium ml-1">When:</span>{INDIAN_TIMING_CHIPS.map((chip)=><button key={chip} type="button" onClick={()=>updateMedicine(index,"instructions",chip)} className={`rounded px-1.5 py-0.5 border ${medicine.instructions===chip?"border-teal-600 bg-teal-50 text-teal-800 font-semibold":"border-slate-200 bg-white text-slate-600"}`}>{chip}</button>)}</div><div className="medicine-reminder"><label><input type="checkbox" checked={medicine.reminderEnabled} disabled={!active.care_communications_consent} onChange={(event)=>updateMedicine(index,"reminderEnabled",event.target.checked)}/><span><b>Create WhatsApp reminders</b><small>{active.care_communications_consent?"Each time becomes a doctor-approved daily schedule.":"Patient care communication consent is required."}</small></span></label>{medicine.reminderEnabled&&<><label>Times (24-hour, comma separated)<input value={medicine.reminderTimes} placeholder="09:00, 21:00" onChange={(event)=>updateMedicine(index,"reminderTimes",event.target.value)}/></label><label>Days<input type="number" min="1" max="365" value={medicine.reminderDays} onChange={(event)=>updateMedicine(index,"reminderDays",Number(event.target.value))}/></label></>}</div></div>)}</section>
         <label className="wide">Tests requested<textarea name="testsRequested" rows={2}/></label>
         <label className="wide">Advice<textarea name="advice" rows={3} value={rxAdvice} onChange={(e)=>setRxAdvice(e.target.value)}/></label>
-        <label className="wide">Follow-up date<input name="followUpAt" type="datetime-local"/></label>
+        <label className="wide">Follow-up date<input name="followUpAt" type="datetime-local" min={new Date(Date.now()-new Date().getTimezoneOffset()*60_000).toISOString().slice(0,16)}/></label>
+        <label className="patient-check wide"><input type="checkbox" checked={rxAutoSendWhatsapp} disabled={!active.phone||!active.care_communications_consent} onChange={(e)=>setRxAutoSendWhatsapp(e.target.checked)}/><span><b>Auto-send Digital Rx &amp; Care Pass on WhatsApp</b><small>{active.phone&&active.care_communications_consent?"Sends medicine summary + Care Pass schedule immediately on issue (with approved template fallback outside 24h window).":"Patient mobile number and care-communication consent required."}</small></span></label>
         {error&&<p className="patient-form-error wide">{error}</p>}
         <button className="patient-save wide" disabled={saving}>{saving?"Issuing…":"Issue prescription"}</button>
       </form>}
-      {notice&&<p className="patient-form-notice flex flex-wrap items-center gap-3"><span>{notice}</span>{issuedPrescriptionId&&<a href={`/app/prescriptions/${issuedPrescriptionId}`} target="_blank" rel="noreferrer">View / print prescription →</a>}{issuedPrescriptionId&&active?.phone&&active.care_communications_consent&&<button type="button" onClick={sendRxViaWhatsapp} disabled={sendingRxWhatsapp} className="rounded-md bg-emerald-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50">{sendingRxWhatsapp?"Sending WhatsApp…":"Send Rx on WhatsApp"}</button>}</p>}
+      {notice&&<p className="patient-form-notice flex flex-wrap items-center gap-3"><span>{notice}</span>{issuedPrescriptionId&&<a href={`/app/prescriptions/${issuedPrescriptionId}`} target="_blank" rel="noreferrer">View / print prescription →</a>}{issuedPrescriptionId&&active?.phone&&active.care_communications_consent&&<button type="button" onClick={sendRxViaWhatsapp} disabled={sendingRxWhatsapp} className="rounded-md bg-emerald-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50">{sendingRxWhatsapp?"Sending WhatsApp…":(lastRxWhatsappSent?"Resend Rx on WhatsApp":"Send Rx on WhatsApp")}</button>}</p>}
       {creatingTask&&<form className="patient-edit-form patient-task-form" onSubmit={saveTask}>
         <header className="wide"><div><span className="app-eyebrow">STAFF ACTION</span><h4>Add a patient care task</h4></div><button type="button" onClick={()=>setCreatingTask(false)}>×</button></header>
         <label>Task type<select name="taskType" defaultValue="care"><option value="care">General care</option><option value="call">Patient call</option><option value="test_review">Review test result</option><option value="document">Collect document</option><option value="follow_up">Follow-up action</option><option value="other">Other</option></select></label>

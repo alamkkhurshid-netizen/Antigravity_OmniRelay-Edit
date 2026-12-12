@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Brand } from "@/components/brand";
 import { createClient } from "@/lib/supabase/client";
+import { expandIndianDose, parseScheduleSlots } from "@/lib/rx/indian-rx-helpers";
 import {
   FileText,
   UploadCloud,
@@ -647,16 +648,31 @@ export function PatientPortal({ token }: { token: string }) {
 
                   {/* Issued Prescriptions Section */}
                   <div className="space-y-2">
-                    <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider">
-                      Prescriptions ({data.prescriptions.length})
-                    </h3>
+                    <div className="flex items-center justify-between">
+                      <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider">
+                        Prescriptions ({data.prescriptions.length})
+                      </h3>
+                      {data.prescriptions.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => window.print()}
+                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 print:hidden"
+                        >
+                          <Download className="size-3" /> Print / Save Schedule
+                        </button>
+                      )}
+                    </div>
 
                     {data.prescriptions.length === 0 ? (
                       <p className="text-xs text-slate-400 bg-white p-3 rounded-xl border border-slate-200">
                         No digital prescriptions issued yet.
                       </p>
                     ) : (
-                      data.prescriptions.map((rx) => (
+                      data.prescriptions.map((rx) => {
+                        const clinicalTag = rx.diagnosis?.match(/\[Clinical:\s*([^\]]+)\]/i)?.[1]?.trim() || null;
+                        const rxSigner = rx.diagnosis?.match(/\[RxBy:\s*([^\]]+)\]/i)?.[1]?.trim() || doctorName;
+                        const cleanDiag = rx.diagnosis?.replace(/\s*\[(?:Clinical|RxBy):[^\]]+\]/gi, "").trim() || null;
+                        return (
                         <article key={rx.id} className="bg-white rounded-2xl p-4 border border-slate-200 shadow-xs space-y-3">
                           <div className="flex items-start justify-between border-b border-slate-100 pb-2">
                             <div>
@@ -665,36 +681,68 @@ export function PatientPortal({ token }: { token: string }) {
                               </span>
                               <p className="text-xs font-bold text-slate-900 mt-1">{format(rx.issued_at, false)}</p>
                             </div>
-                            <span className="text-[10px] text-slate-400">Signed by {doctorName}</span>
+                            <span className="text-[10px] text-slate-400">Signed by {rxSigner}</span>
                           </div>
 
-                          {rx.diagnosis && (
-                            <div className="text-xs">
-                              <span className="text-[10px] uppercase font-bold text-slate-400 block">Diagnosis:</span>
-                              <p className="font-semibold text-slate-800">{rx.diagnosis}</p>
+                          {(cleanDiag || clinicalTag) && (
+                            <div className="text-xs space-y-1">
+                              {cleanDiag && (
+                                <div>
+                                  <span className="text-[10px] uppercase font-bold text-slate-400 block">Diagnosis:</span>
+                                  <p className="font-semibold text-slate-800">{cleanDiag}</p>
+                                </div>
+                              )}
+                              {clinicalTag && (
+                                <p className="text-[11px] font-medium text-rose-700 bg-rose-50/70 px-2 py-1 rounded-lg border border-rose-100">
+                                  Allergies / Vitals: {clinicalTag}
+                                </p>
+                              )}
                             </div>
                           )}
 
                           <div className="space-y-1.5">
                             <span className="text-[10px] uppercase font-bold text-slate-400 block">Prescribed Medicines:</span>
-                            <div className="space-y-1">
-                              {rx.items.map((item, i) => (
-                                <div key={i} className="text-xs bg-slate-50 p-2 rounded-lg border border-slate-100">
-                                  <div className="font-bold text-slate-900 flex items-center justify-between">
+                            <div className="space-y-1.5">
+                              {rx.items.map((item, i) => {
+                                const slots = parseScheduleSlots(item.frequency, item.dosage, item.instructions);
+                                return (
+                                <div key={i} className="text-xs bg-slate-50 p-2.5 rounded-lg border border-slate-100 space-y-1.5">
+                                  <div className="font-bold text-slate-900 flex items-center justify-between gap-2">
                                     <span>{item.medicine_name}</span>
-                                    <span className="text-[11px] text-emerald-700">{item.dosage}</span>
+                                    <span className="text-[11px] text-emerald-700 shrink-0">{item.dosage}</span>
                                   </div>
-                                  <div className="text-[11px] text-slate-500 mt-0.5 flex gap-2">
-                                    <span>Frequency: {item.frequency}</span>
-                                    {item.duration && <span>• Duration: {item.duration}</span>}
+                                  <div className="text-[11px] text-slate-600 flex flex-wrap gap-x-2 gap-y-0.5">
+                                    <span>Schedule: {expandIndianDose(item.frequency)}</span>
+                                    {item.duration && <span>• {item.duration}</span>}
                                   </div>
+                                  {slots.dailyCount > 0 && (
+                                    <div className="grid grid-cols-4 gap-1 text-center text-[10px]">
+                                      <div className={`rounded px-1 py-1 border ${slots.morning ? "bg-teal-50 border-teal-200 text-teal-900 font-semibold" : "bg-white border-slate-100 text-slate-400"}`}>
+                                        <span className="block text-[9px] uppercase">Morning</span>
+                                        {slots.morning || "—"}
+                                      </div>
+                                      <div className={`rounded px-1 py-1 border ${slots.noon ? "bg-teal-50 border-teal-200 text-teal-900 font-semibold" : "bg-white border-slate-100 text-slate-400"}`}>
+                                        <span className="block text-[9px] uppercase">Noon</span>
+                                        {slots.noon || "—"}
+                                      </div>
+                                      <div className={`rounded px-1 py-1 border ${slots.evening ? "bg-teal-50 border-teal-200 text-teal-900 font-semibold" : "bg-white border-slate-100 text-slate-400"}`}>
+                                        <span className="block text-[9px] uppercase">Evening</span>
+                                        {slots.evening || "—"}
+                                      </div>
+                                      <div className={`rounded px-1 py-1 border ${slots.bedtime ? "bg-teal-50 border-teal-200 text-teal-900 font-semibold" : "bg-white border-slate-100 text-slate-400"}`}>
+                                        <span className="block text-[9px] uppercase">Bedtime</span>
+                                        {slots.bedtime || "—"}
+                                      </div>
+                                    </div>
+                                  )}
                                   {item.instructions && (
-                                    <p className="text-[10px] text-amber-700 mt-1 bg-amber-50 px-1.5 py-0.5 rounded">
+                                    <p className="text-[10px] text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded">
                                       {item.instructions}
                                     </p>
                                   )}
                                 </div>
-                              ))}
+                                );
+                              })}
                             </div>
                           </div>
 
@@ -705,7 +753,8 @@ export function PatientPortal({ token }: { token: string }) {
                             </div>
                           )}
                         </article>
-                      ))
+                        );
+                      })
                     )}
                   </div>
 
