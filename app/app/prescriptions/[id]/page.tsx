@@ -35,13 +35,13 @@ export default async function PrescriptionPage({ params }: { params: Promise<{ i
   const [
     { data: prescription },
     { data: profile },
-    { data: business },
+    { data: doctorsList },
     { data: location },
   ] = await Promise.all([
     supabase
       .from("prescriptions")
       .select(
-        "id,patient_id,prescription_number,issued_at,status,diagnosis,advice,tests_requested,follow_up_at,version,items:prescription_items(medicine_name,dosage,frequency,duration,instructions,sort_order,catalogue_snapshot),patient:patient_profiles(full_name,phone,email,age,date_of_birth,health_concern,locality,pincode)",
+        "id,patient_id,appointment_id,prescription_number,issued_at,status,diagnosis,advice,tests_requested,follow_up_at,version,items:prescription_items(medicine_name,dosage,frequency,duration,instructions,sort_order,catalogue_snapshot),patient:patient_profiles(full_name,phone,email,age,date_of_birth,health_concern,locality,pincode)",
       )
       .eq("id", id)
       .eq("organization_id", organization.id)
@@ -56,9 +56,7 @@ export default async function PrescriptionPage({ params }: { params: Promise<{ i
       .select("id,name")
       .eq("organization_id", organization.id)
       .eq("active", true)
-      .order("created_at")
-      .limit(1)
-      .maybeSingle(),
+      .order("created_at"),
     supabase
       .from("business_locations")
       .select("name,address,phone")
@@ -70,6 +68,34 @@ export default async function PrescriptionPage({ params }: { params: Promise<{ i
   ]);
 
   if (!prescription) notFound();
+
+  const rawDiagnosis = prescription.diagnosis || "";
+  const clinicalMatch = rawDiagnosis.match(/\[Clinical:\s*([^\]]+)\]/i);
+  const rxByMatch = rawDiagnosis.match(/\[RxBy:\s*([^\]]+)\]/i);
+  const allergiesVitals = clinicalMatch?.[1]?.trim() || null;
+  const rxByNameTag = rxByMatch?.[1]?.trim() || null;
+  const cleanDiagnosis = rawDiagnosis
+    .replace(/\s*\[(?:Clinical|RxBy):[^\]]+\]/gi, "")
+    .trim() || null;
+
+  let linkedResourceId: string | null = null;
+  if (prescription.appointment_id) {
+    const { data: linkedAppt } = await supabase
+      .from("appointments")
+      .select("resource_id")
+      .eq("id", prescription.appointment_id)
+      .eq("organization_id", organization.id)
+      .maybeSingle();
+    linkedResourceId = linkedAppt?.resource_id ?? null;
+  }
+
+  const normalizedTag = rxByNameTag?.toLowerCase().replace(/^dr\.?\s*/i, "").trim();
+  const business =
+    (linkedResourceId ? (doctorsList ?? []).find((d) => d.id === linkedResourceId) : null) ??
+    (normalizedTag
+      ? (doctorsList ?? []).find((d) => d.name.toLowerCase().replace(/^dr\.?\s*/i, "").trim() === normalizedTag)
+      : null) ??
+    (doctorsList?.[0] ?? null);
 
   const { data: providerProfile } = business?.id
     ? await supabase
@@ -93,7 +119,7 @@ export default async function PrescriptionPage({ params }: { params: Promise<{ i
   const items = ([...(prescription.items ?? [])] as RxItemRow[]).sort((a, b) => a.sort_order - b.sort_order);
   const clinicName = profile?.business_name || organization.name;
   const clinicPhone = location?.phone || profile?.primary_phone || providerProfile?.contact_phone || "";
-  const doctorRawName = business?.name || "Attending Physician";
+  const doctorRawName = business?.name || rxByNameTag || "Attending Physician";
   const doctorName = /^dr\.?\s/i.test(doctorRawName) ? doctorRawName : `Dr. ${doctorRawName}`;
 
   const locAddress =
@@ -261,8 +287,14 @@ export default async function PrescriptionPage({ params }: { params: Promise<{ i
                 <dd className="text-slate-800">{patientAddress || "—"}</dd>
                 <dt className="text-slate-500">Assessment</dt>
                 <dd className="font-medium text-slate-800">
-                  {prescription.diagnosis || patient?.health_concern || "As noted below"}
+                  {cleanDiagnosis || patient?.health_concern || "As noted below"}
                 </dd>
+                {allergiesVitals && (
+                  <>
+                    <dt className="text-slate-500">Clinical</dt>
+                    <dd className="font-medium text-rose-700">{allergiesVitals}</dd>
+                  </>
+                )}
               </dl>
             </section>
           </div>
@@ -324,10 +356,10 @@ export default async function PrescriptionPage({ params }: { params: Promise<{ i
                           ) : null}
                         </span>
                       </div>
-                      {prescription.diagnosis && (
+                      {cleanDiagnosis && (
                         <div className="grid grid-cols-[76px_1fr]">
                           <span className="text-slate-500">Indication</span>
-                          <span className="text-slate-700">{prescription.diagnosis}</span>
+                          <span className="text-slate-700">{cleanDiagnosis}</span>
                         </div>
                       )}
                     </div>

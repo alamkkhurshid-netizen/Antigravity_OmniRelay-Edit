@@ -6,7 +6,7 @@ export default async function ContactsPage() {
   const {supabase,organization}=await getWorkspace();
   if(!organization)redirect("/onboarding");
   const {data:{user}}=await supabase.auth.getUser();
-  const [{data:patients},{data:appointments},{data:encounters},{data:prescriptions},{data:documents},{data:consentEvents},{data:tasks},{data:carePlans},{data:carePlanReminders},{data:staff},{data:guardianLinks},{data:actor}]=await Promise.all([
+  const [{data:patients},{data:appointments},{data:encounters},{data:prescriptions},{data:documents},{data:consentEvents},{data:tasks},{data:carePlans},{data:carePlanReminders},{data:staff},{data:guardianLinks},{data:doctors},{data:actor}]=await Promise.all([
     supabase.from("patient_profiles").select("id,full_name,phone,email,age,date_of_birth,primary_contact_phone,identity_status,health_concern,locality,pincode,patient_summary,care_communications_consent,marketing_consent,first_seen_at,last_seen_at,avatar_storage_path,avatar_updated_at").eq("organization_id",organization.id).order("last_seen_at",{ascending:false}),
     supabase.from("appointments").select("id,patient_id,starts_at,status,source,notes,health_concern,patient_summary,location:business_locations(name),service:organization_services(name),resource:booking_resources(name)").eq("organization_id",organization.id).order("starts_at",{ascending:false}),
     supabase.from("patient_encounters").select("id,patient_id,appointment_id,encounter_type,occurred_at,diagnosis,clinical_note,treatment_plan,follow_up_at,follow_up_status,created_at").eq("organization_id",organization.id).order("occurred_at",{ascending:false}),
@@ -18,6 +18,7 @@ export default async function ContactsPage() {
     supabase.from("care_reminders").select("id,patient_id,care_plan_id,status,next_run_at,last_run_at").eq("organization_id",organization.id).not("care_plan_id","is",null),
     supabase.from("agents").select("user_id,name,extra").eq("organization_id",organization.id).eq("ai",false).not("user_id","is",null),
     supabase.from("patient_guardian_links").select("id,patient_id,guardian_name,guardian_phone,relationship,verification_status,verified_at,created_at,updated_at").eq("organization_id",organization.id).order("created_at",{ascending:true}),
+    supabase.from("booking_resources").select("id,name").eq("organization_id",organization.id).eq("active",true).order("name"),
     user?supabase.from("agents").select("extra").eq("organization_id",organization.id).eq("user_id",user.id).eq("ai",false).maybeSingle():Promise.resolve({data:null}),
   ]);
   const patientRows=await Promise.all((patients??[]).map(async(patient)=>{
@@ -26,5 +27,5 @@ export default async function ContactsPage() {
     return {...patient,avatar_url:data?.signedUrl??null};
   }));
   const accessRole=String(actor?.extra?.role??"member");
-  return <PatientDirectory patients={patientRows} appointments={appointments as any ?? []} encounters={encounters??[]} prescriptions={prescriptions??[]} documents={documents??[]} consentEvents={consentEvents??[]} tasks={tasks??[]} carePlans={carePlans??[]} carePlanReminders={carePlanReminders??[]} staff={staff??[]} guardianLinks={guardianLinks??[]} canManageFamily={accessRole==="owner"||accessRole==="admin"} nowIso={new Date().toISOString()}/>;
+  return <PatientDirectory patients={patientRows} appointments={appointments as any ?? []} encounters={encounters??[]} prescriptions={prescriptions??[]} documents={documents??[]} consentEvents={consentEvents??[]} tasks={tasks??[]} carePlans={carePlans??[]} carePlanReminders={carePlanReminders??[]} staff={staff??[]} guardianLinks={guardianLinks??[]} doctors={doctors??[]} canManageFamily={accessRole==="owner"||accessRole==="admin"} nowIso={new Date().toISOString()}/>;
 }
