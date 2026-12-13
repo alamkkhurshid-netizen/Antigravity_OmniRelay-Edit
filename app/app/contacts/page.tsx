@@ -18,7 +18,7 @@ export default async function ContactsPage() {
     supabase.from("care_reminders").select("id,patient_id,care_plan_id,status,next_run_at,last_run_at").eq("organization_id",organization.id).not("care_plan_id","is",null),
     supabase.from("agents").select("user_id,name,extra").eq("organization_id",organization.id).eq("ai",false).not("user_id","is",null),
     supabase.from("patient_guardian_links").select("id,patient_id,guardian_name,guardian_phone,relationship,verification_status,verified_at,created_at,updated_at").eq("organization_id",organization.id).order("created_at",{ascending:true}),
-    supabase.from("booking_resources").select("id,name").eq("organization_id",organization.id).eq("active",true).order("name"),
+    supabase.from("booking_resources").select("id,name,provider_profiles(specialization)").eq("organization_id",organization.id).eq("active",true).order("name"),
     user?supabase.from("agents").select("extra").eq("organization_id",organization.id).eq("user_id",user.id).eq("ai",false).maybeSingle():Promise.resolve({data:null}),
   ]);
   const patientRows=await Promise.all((patients??[]).map(async(patient)=>{
@@ -27,5 +27,10 @@ export default async function ContactsPage() {
     return {...patient,avatar_url:data?.signedUrl??null};
   }));
   const accessRole=String(actor?.extra?.role??"member");
-  return <PatientDirectory patients={patientRows} appointments={appointments as any ?? []} encounters={encounters??[]} prescriptions={prescriptions??[]} documents={documents??[]} consentEvents={consentEvents??[]} tasks={tasks??[]} carePlans={carePlans??[]} carePlanReminders={carePlanReminders??[]} staff={staff??[]} guardianLinks={guardianLinks??[]} doctors={doctors??[]} canManageFamily={accessRole==="owner"||accessRole==="admin"} nowIso={new Date().toISOString()}/>;
+  const doctorRows=(doctors??[]).map((doc)=>{
+    const raw=(doc as {provider_profiles?:{specialization?:string|null}|Array<{specialization?:string|null}>|null}).provider_profiles;
+    const spec=Array.isArray(raw)?raw[0]?.specialization:raw?.specialization;
+    return {id:doc.id,name:doc.name,specialization:spec??null};
+  });
+  return <PatientDirectory patients={patientRows} appointments={appointments as any ?? []} encounters={encounters??[]} prescriptions={prescriptions??[]} documents={documents??[]} consentEvents={consentEvents??[]} tasks={tasks??[]} carePlans={carePlans??[]} carePlanReminders={carePlanReminders??[]} staff={staff??[]} guardianLinks={guardianLinks??[]} doctors={doctorRows} canManageFamily={accessRole==="owner"||accessRole==="admin"} nowIso={new Date().toISOString()}/>;
 }

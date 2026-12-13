@@ -36,6 +36,17 @@ import {
   recordFrequentMedicines,
   type IndianRxProtocol,
 } from "@/lib/rx/indian-rx-helpers";
+import {
+  COMMON_DIAGNOSTIC_TEST_CHIPS,
+  SPECIALTY_NAMES,
+  SUGGESTED_TESTS_BY_CODE,
+  TOP_CONDITIONS_BY_CODE,
+  UNIVERSAL_CLINICAL_FLAGS,
+  computeFollowUpLocalInput,
+  loadSpecialtyConditionsCatalog,
+  mapSpecializationToCode,
+  type ClinicalConditionItem,
+} from "@/lib/rx/specialty-conditions";
 
 export type {
   Patient,
@@ -83,7 +94,7 @@ type VoiceFollowUp = {
   status: string;
 };
 
-export function PatientDirectory({patients,appointments,encounters,prescriptions,documents,consentEvents,tasks,carePlans,carePlanReminders,staff,guardianLinks,doctors=[],canManageFamily,nowIso}:{patients:Patient[];appointments:PatientAppointment[];encounters:PatientEncounter[];prescriptions:Prescription[];documents:PatientDocument[];consentEvents:PatientConsentEvent[];tasks:PatientCareTask[];carePlans:PatientCarePlan[];carePlanReminders:CarePlanReminder[];staff:ClinicStaff[];guardianLinks:PatientGuardianLink[];doctors?:{id:string;name:string}[];canManageFamily:boolean;nowIso:string}) {
+export function PatientDirectory({patients,appointments,encounters,prescriptions,documents,consentEvents,tasks,carePlans,carePlanReminders,staff,guardianLinks,doctors=[],canManageFamily,nowIso}:{patients:Patient[];appointments:PatientAppointment[];encounters:PatientEncounter[];prescriptions:Prescription[];documents:PatientDocument[];consentEvents:PatientConsentEvent[];tasks:PatientCareTask[];carePlans:PatientCarePlan[];carePlanReminders:CarePlanReminder[];staff:ClinicStaff[];guardianLinks:PatientGuardianLink[];doctors?:{id:string;name:string;specialization?:string|null}[];canManageFamily:boolean;nowIso:string}) {
   const [patientRows,setPatientRows]=useState(patients);
   const [encounterRows,setEncounterRows]=useState(encounters);
   const [prescriptionRows,setPrescriptionRows]=useState(prescriptions);
@@ -112,6 +123,14 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
   const [sendingRxWhatsapp,setSendingRxWhatsapp]=useState(false);
   const [rxDiagnosis,setRxDiagnosis]=useState("");
   const [rxAllergiesVitals,setRxAllergiesVitals]=useState("");
+  const [rxTestsRequested,setRxTestsRequested]=useState("");
+  const [rxFollowUpAt,setRxFollowUpAt]=useState("");
+  const [rxFollowUpHint,setRxFollowUpHint]=useState("");
+  const [selectedCondition,setSelectedCondition]=useState<ClinicalConditionItem|null>(null);
+  const [allCatalogConditions,setAllCatalogConditions]=useState<ClinicalConditionItem[]>([]);
+  const [conditionSearch,setConditionSearch]=useState("");
+  const [conditionDropdownOpen,setConditionDropdownOpen]=useState(false);
+  const [searchAllSpecialties,setSearchAllSpecialties]=useState(false);
   const [rxDoctorName,setRxDoctorName]=useState("");
   const [rxAutoSendWhatsapp,setRxAutoSendWhatsapp]=useState(true);
   const [lastRxDoctorName,setLastRxDoctorName]=useState("your doctor");
@@ -325,7 +344,7 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
     const data=new FormData(event.currentTarget);
     const encounterId=String(data.get("encounterId")||"");
     const linkedEncounter=clinicalTimeline.find((item)=>item.id===encounterId);
-    const followUpAtRaw=String(data.get("followUpAt")||"").trim();
+    const followUpAtRaw=(rxFollowUpAt||String(data.get("followUpAt")||"")).trim();
     if(followUpAtRaw&&new Date(followUpAtRaw).getTime()<=Date.now()){
       setError("Follow-up date and time must be in the future.");
       setSaving(false);
@@ -338,7 +357,7 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
     const packedDiagnosis=[baseDiagnosis,clinicalTag,rxByTag].filter(Boolean).join(" ")||null;
     const response=await fetch("/api/patients/prescriptions",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
       patientId:active.id,encounterId:encounterId||null,appointmentId:linkedEncounter?.appointment_id??null,
-      diagnosis:packedDiagnosis,advice:rxAdvice||data.get("advice"),testsRequested:data.get("testsRequested"),
+      diagnosis:packedDiagnosis,advice:rxAdvice||data.get("advice"),testsRequested:rxTestsRequested||data.get("testsRequested"),
       followUpAt:followUpAtRaw||null,autoSendWhatsapp:rxAutoSendWhatsapp,doctorName:doctorClean||null,medicines,
     })});
     const result=await response.json().catch(()=>({})) as {prescription?:Prescription;reminderCount?:number;whatsappSent?:boolean;whatsappMode?:string|null;whatsappError?:string|null;warning?:string|null;error?:string};
@@ -352,7 +371,7 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
         duration:m.duration,
         instructions:m.instructions,
       })));
-      setPrescriptionRows((current)=>[result.prescription!,...current]);setPrescribing(false);setMedicines([emptyMedicine()]);setRxDiagnosis("");setRxAllergiesVitals("");setRxAdvice("");setIssuedPrescriptionId(result.prescription.id);
+      setPrescriptionRows((current)=>[result.prescription!,...current]);setPrescribing(false);setMedicines([emptyMedicine()]);setRxDiagnosis("");setRxAllergiesVitals("");setRxTestsRequested("");setRxFollowUpAt("");setRxFollowUpHint("");setSelectedCondition(null);setConditionSearch("");setRxAdvice("");setIssuedPrescriptionId(result.prescription.id);
       setLastRxDoctorName(doctorClean||"your doctor");
       setLastRxWhatsappSent(Boolean(result.whatsappSent));
       const parts:string[]=[];
@@ -517,7 +536,51 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
   }
 
   function openMode(mode:"record"|"edit"|"prescribe"|"upload"|"task"|"care_plan"|"family"|"voice_followup"|"none", tab?:"overview"|"history"|"care") {
-    setRecording(mode==="record");setEditing(mode==="edit");setPrescribing(mode==="prescribe");if(mode==="prescribe"){setRxDiagnosis((clinicalTimeline[0]?.diagnosis??active?.health_concern??"").replace(/\s*\[(?:Clinical|RxBy):[^\]]+\]/g,"").trim());setRxAllergiesVitals("");setRxDoctorName(timeline[0]?.resource?.name||doctors[0]?.name||"");setRxAutoSendWhatsapp(Boolean(active?.phone&&active?.care_communications_consent));setRxAdvice("");}setUploading(mode==="upload");setCreatingTask(mode==="task");setCreatingCarePlan(mode==="care_plan");if(mode==="care_plan")setCarePlanTemplate("custom");setManagingFamily(mode==="family");setSchedulingVoiceFollowup(mode==="voice_followup");if(tab)setDrawerTab(tab);setError("");setNotice("");setIssuedPrescriptionId(null);setLastRxWhatsappSent(false);
+    setRecording(mode==="record");setEditing(mode==="edit");setPrescribing(mode==="prescribe");if(mode==="prescribe"){setRxDiagnosis((clinicalTimeline[0]?.diagnosis??active?.health_concern??"").replace(/\s*\[(?:Clinical|RxBy):[^\]]+\]/g,"").trim());setRxAllergiesVitals("");setRxTestsRequested("");setRxFollowUpAt("");setRxFollowUpHint("");setSelectedCondition(null);setConditionSearch("");setConditionDropdownOpen(false);setSearchAllSpecialties(false);setRxDoctorName(timeline[0]?.resource?.name||doctors[0]?.name||"");setRxAutoSendWhatsapp(Boolean(active?.phone&&active?.care_communications_consent));setRxAdvice("");loadSpecialtyConditionsCatalog().then((res)=>{if(res.conditions.length>0)setAllCatalogConditions(res.conditions);});}setUploading(mode==="upload");setCreatingTask(mode==="task");setCreatingCarePlan(mode==="care_plan");if(mode==="care_plan")setCarePlanTemplate("custom");setManagingFamily(mode==="family");setSchedulingVoiceFollowup(mode==="voice_followup");if(tab)setDrawerTab(tab);setError("");setNotice("");setIssuedPrescriptionId(null);setLastRxWhatsappSent(false);
+  }
+  const activeRxDoctor=doctors.find((d)=>d.name===rxDoctorName)??null;
+  const activeSpecialtyCode=mapSpecializationToCode(activeRxDoctor?.specialization);
+  const topSpecialtyConditions=TOP_CONDITIONS_BY_CODE[activeSpecialtyCode]??TOP_CONDITIONS_BY_CODE.GM??[];
+  const suggestedTestsForSpecialty=SUGGESTED_TESTS_BY_CODE[activeSpecialtyCode]??[...COMMON_DIAGNOSTIC_TEST_CHIPS];
+  const filteredSpecialtyConditions=useMemo(()=>{
+    const pool=allCatalogConditions.length>0?allCatalogConditions:topSpecialtyConditions;
+    const scoped=searchAllSpecialties?pool.filter((c)=>c.sc!=="RAD"&&c.sc!=="PAT"):pool.filter((c)=>c.sc===activeSpecialtyCode);
+    const q=conditionSearch.trim().toLowerCase();
+    const list=q?scoped.filter((c)=>c.cn.toLowerCase().includes(q)||c.ol.toLowerCase().includes(q)||c.cc.toLowerCase().includes(q)):scoped;
+    return list.slice(0,25);
+  },[allCatalogConditions,topSpecialtyConditions,searchAllSpecialties,activeSpecialtyCode,conditionSearch]);
+
+  function toggleUniversalFlag(flag:string) {
+    setRxAllergiesVitals((current)=>{
+      const parts=current.split(/\s*·\s*/).map((p)=>p.trim()).filter(Boolean);
+      const exists=parts.some((p)=>p.toLowerCase()===flag.toLowerCase());
+      const next=exists?parts.filter((p)=>p.toLowerCase()!==flag.toLowerCase()):[...parts,flag];
+      return next.join(" · ");
+    });
+  }
+
+  function applyClinicalCondition(cond:ClinicalConditionItem) {
+    setRxDiagnosis((current)=>{
+      const parts=current.split(/\s*,\s*/).map((p)=>p.trim()).filter(Boolean);
+      const exists=parts.some((p)=>p.toLowerCase()===cond.cn.toLowerCase());
+      const next=exists?parts.filter((p)=>p.toLowerCase()!==cond.cn.toLowerCase()):[...parts,cond.cn];
+      return next.join(", ");
+    });
+    setSelectedCondition(cond);
+    setConditionDropdownOpen(false);
+    if(cond.fd>0&&!rxFollowUpAt){
+      setRxFollowUpAt(computeFollowUpLocalInput(cond.fd));
+      setRxFollowUpHint(`Auto-set +${cond.fd} days (${cond.ol})`);
+    }
+  }
+
+  function toggleTestChip(testName:string) {
+    setRxTestsRequested((current)=>{
+      const parts=current.split(/\s*,\s*/).map((p)=>p.trim()).filter(Boolean);
+      const exists=parts.some((p)=>p.toLowerCase()===testName.toLowerCase());
+      const next=exists?parts.filter((p)=>p.toLowerCase()!==testName.toLowerCase()):[...parts,testName];
+      return next.join(", ");
+    });
   }
   const inputCls="mt-1 h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-medium text-slate-900 placeholder:text-slate-400 shadow-2xs transition focus:border-[#087fb9] focus:outline-none focus:ring-2 focus:ring-[#087fb9]/15";
   const textareaCls="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 shadow-2xs transition focus:border-[#087fb9] focus:outline-none focus:ring-2 focus:ring-[#087fb9]/15";
@@ -983,9 +1046,9 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <label className={labelCls}>
                     Issuing Doctor
-                    <select value={rxDoctorName} onChange={(e)=>setRxDoctorName(e.target.value)} className={inputCls}>
-                      <option value="">Clinic default clinician</option>
-                      {doctors.map((doc)=><option key={doc.id} value={doc.name}>{doc.name}</option>)}
+                    <select value={rxDoctorName} onChange={(e)=>{setRxDoctorName(e.target.value);setSelectedCondition(null);}} className={inputCls}>
+                      <option value="">Clinic default clinician (General Medicine)</option>
+                      {doctors.map((doc)=><option key={doc.id} value={doc.name}>{doc.name}{doc.specialization?` · ${doc.specialization}`:""}</option>)}
                     </select>
                   </label>
                   <label className={labelCls}>
@@ -995,13 +1058,130 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
                       {clinicalTimeline.map((item)=><option value={item.id} key={item.id}>{dateLabel(item.occurred_at)} · {item.diagnosis||item.encounter_type}</option>)}
                     </select>
                   </label>
+                </div>
+
+                {/* Universal Quick Vitals / Comorbidity Strip */}
+                <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Common Flags for Any Doctor (1-Tap)</span>
+                    <span className="text-[10px] font-semibold text-slate-400">Toggles into Allergies / Vitals</span>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {UNIVERSAL_CLINICAL_FLAGS.map((flag)=>{
+                      const activeFlag=rxAllergiesVitals.toLowerCase().includes(flag.toLowerCase());
+                      return (
+                        <button
+                          key={flag}
+                          type="button"
+                          onClick={()=>toggleUniversalFlag(flag)}
+                          className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition cursor-pointer ${activeFlag?"border-rose-600 bg-rose-600 text-white shadow-2xs":"border-slate-200 bg-white text-slate-700 hover:border-slate-300"}`}
+                        >
+                          {activeFlag?"✓ ":""}{flag}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Specialty-Mapped Top 6 Conditions + Search All 30 */}
+                <div className="rounded-xl border border-sky-200/70 bg-sky-50/40 p-3 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-[#087fb9]">
+                        {SPECIALTY_NAMES[activeSpecialtyCode]||"Primary Care"} · Top Conditions
+                      </span>
+                      <span className="rounded-full bg-[#087fb9]/10 px-2 py-0.5 text-[10px] font-bold text-[#087fb9]">{activeSpecialtyCode}</span>
+                    </div>
+                    <div className="relative">
+                      <button
+                        type="button"
+                        onClick={()=>setConditionDropdownOpen((o)=>!o)}
+                        className="rounded-lg border border-[#087fb9]/30 bg-white px-2.5 py-1 text-[11px] font-bold text-[#087fb9] hover:bg-sky-50 cursor-pointer"
+                      >
+                        {conditionDropdownOpen?"Close search":"Search all 30 / 720+ ▾"}
+                      </button>
+                      {conditionDropdownOpen&&(
+                        <div className="absolute right-0 top-9 z-40 w-80 max-w-[85vw] rounded-2xl border border-slate-200 bg-white p-2.5 shadow-2xl space-y-2">
+                          <div className="flex items-center gap-1.5">
+                            <input
+                              type="text"
+                              value={conditionSearch}
+                              onChange={(e)=>setConditionSearch(e.target.value)}
+                              placeholder={`Search ${activeSpecialtyCode} conditions...`}
+                              className="h-8 flex-1 rounded-lg border border-slate-200 px-2.5 text-xs focus:border-[#087fb9] focus:outline-none"
+                            />
+                            <button
+                              type="button"
+                              onClick={()=>setSearchAllSpecialties((s)=>!s)}
+                              className={`h-8 shrink-0 rounded-lg px-2 text-[10px] font-bold border cursor-pointer ${searchAllSpecialties?"bg-slate-900 text-white border-slate-900":"bg-slate-50 text-slate-600 border-slate-200"}`}
+                            >
+                              {searchAllSpecialties?"All 24":"Only "+activeSpecialtyCode}
+                            </button>
+                          </div>
+                          <div className="max-h-56 overflow-y-auto divide-y divide-slate-100">
+                            {filteredSpecialtyConditions.length===0?(
+                              <p className="py-3 text-center text-xs text-slate-400">No matching condition</p>
+                            ):filteredSpecialtyConditions.map((c)=>(
+                              <button
+                                key={c.cc}
+                                type="button"
+                                onClick={()=>applyClinicalCondition(c)}
+                                className="w-full py-2 px-2 text-left hover:bg-slate-50 rounded-lg cursor-pointer"
+                              >
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="text-xs font-bold text-slate-900">{c.cn}</span>
+                                  <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[9px] font-bold text-slate-500">{c.cc}</span>
+                                </div>
+                                <p className="text-[11px] text-slate-500 line-clamp-1">{c.ct}{c.fd>0?` · Revisit ${c.fd}d`:""} · {c.ol}</p>
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {topSpecialtyConditions.map((cond)=>{
+                      const selected=rxDiagnosis.toLowerCase().includes(cond.cn.toLowerCase());
+                      return (
+                        <button
+                          key={cond.cc}
+                          type="button"
+                          title={cond.ol}
+                          onClick={()=>applyClinicalCondition(cond)}
+                          className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition cursor-pointer ${selected?"border-[#087fb9] bg-[#087fb9] text-white shadow-2xs":"border-slate-200 bg-white text-slate-700 hover:border-[#087fb9]/50"}`}
+                        >
+                          {selected?"✓ ":""}{cond.cn}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {selectedCondition&&(
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-sky-200 bg-white px-2.5 py-1.5 text-[11px]">
+                      <div className="min-w-0">
+                        <span className="font-bold text-slate-800">{selectedCondition.ct}</span>
+                        <span className="mx-1.5 text-slate-300">|</span>
+                        <span className="text-slate-600">{selectedCondition.ol}</span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={()=>setRxAdvice((prev)=>prev?`${prev}\n${selectedCondition.ol}`:selectedCondition.ol)}
+                        className="shrink-0 rounded-md bg-sky-50 px-2 py-0.5 text-[10px] font-bold text-[#087fb9] hover:bg-sky-100 cursor-pointer"
+                      >
+                        ＋ Add to Advice
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <label className={labelCls}>
                     Diagnosis / Assessment
-                    <input name="diagnosis" value={rxDiagnosis} onChange={(e)=>setRxDiagnosis(e.target.value)} placeholder="e.g. Constipation / Acute gastritis" className={inputCls}/>
+                    <input name="diagnosis" value={rxDiagnosis} onChange={(e)=>setRxDiagnosis(e.target.value)} placeholder="Select above or type diagnosis" className={inputCls}/>
                   </label>
                   <label className={labelCls}>
                     Allergies / Vitals (Optional)
-                    <input value={rxAllergiesVitals} onChange={(e)=>setRxAllergiesVitals(e.target.value)} placeholder="e.g. NKDA · BP 124/80 · Wt 68 kg" className={inputCls}/>
+                    <input value={rxAllergiesVitals} onChange={(e)=>setRxAllergiesVitals(e.target.value)} placeholder="e.g. High BP · NKDA · SpO2 98% · Wt 68 kg" className={inputCls}/>
                   </label>
                 </div>
               </div>
@@ -1137,14 +1317,35 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
 
               {/* 3. Tests, Advice, Follow-Up & Auto WhatsApp Send */}
               <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 shadow-2xs space-y-4">
+                <div className="space-y-1.5">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Quick Diagnostic / Lab Picks ({activeSpecialtyCode})</span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {suggestedTestsForSpecialty.map((testName)=>{
+                      const chosen=rxTestsRequested.toLowerCase().includes(testName.toLowerCase());
+                      return (
+                        <button
+                          key={testName}
+                          type="button"
+                          onClick={()=>toggleTestChip(testName)}
+                          className={`rounded-md border px-2 py-0.5 text-[11px] font-semibold transition cursor-pointer ${chosen?"border-slate-900 bg-slate-900 text-white":"border-slate-200 bg-slate-50 text-slate-600 hover:border-slate-300"}`}
+                        >
+                          {chosen?"✓ ":""}{testName}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <label className={labelCls}>Tests Requested<textarea name="testsRequested" rows={2} placeholder="e.g. CBC, LFT, Fasting Lipid Profile" className={textareaCls}/></label>
+                  <label className={labelCls}>Tests Requested<textarea name="testsRequested" rows={2} value={rxTestsRequested} onChange={(e)=>setRxTestsRequested(e.target.value)} placeholder="e.g. CBC, LFT, Fasting Lipid Profile" className={textareaCls}/></label>
                   <label className={labelCls}>Clinical Advice<textarea name="advice" rows={2} value={rxAdvice} onChange={(e)=>setRxAdvice(e.target.value)} placeholder="Diet, hydration, warning signs..." className={textareaCls}/></label>
                 </div>
-                <label className={labelCls}>
-                  Follow-up Date (Future Only)
-                  <input name="followUpAt" type="datetime-local" min={new Date(Date.now()-new Date().getTimezoneOffset()*60_000).toISOString().slice(0,16)} className={inputCls}/>
-                </label>
+                <div>
+                  <label className={labelCls}>
+                    Follow-up Date (Future Only)
+                    <input name="followUpAt" type="datetime-local" value={rxFollowUpAt} onChange={(e)=>{setRxFollowUpAt(e.target.value);setRxFollowUpHint("");}} min={new Date(Date.now()-new Date().getTimezoneOffset()*60_000).toISOString().slice(0,16)} className={inputCls}/>
+                  </label>
+                  {rxFollowUpHint&&<p className="mt-1 text-[11px] font-medium text-[#087fb9]">{rxFollowUpHint}</p>}
+                </div>
 
                 <label className="flex items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50/70 p-3.5 cursor-pointer">
                   <input type="checkbox" checked={rxAutoSendWhatsapp} disabled={!active.phone||!active.care_communications_consent} onChange={(e)=>setRxAutoSendWhatsapp(e.target.checked)} className="mt-0.5 size-4 accent-emerald-600"/>
