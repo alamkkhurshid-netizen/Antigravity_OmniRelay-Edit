@@ -6,7 +6,26 @@ import {
   type MedicineCatalogueSelection,
 } from "./medicine-lookup";
 import { getPatientJourneyStatus } from "./patient-journey";
-import { Users, Activity, ClockAlert, ClipboardCheck, CalendarDays, ShieldCheck } from "lucide-react";
+import {
+  Activity,
+  CalendarDays,
+  CheckCircle2,
+  ClipboardCheck,
+  ClockAlert,
+  ExternalLink,
+  FileText,
+  HeartPulse,
+  Phone,
+  Plus,
+  Send,
+  ShieldCheck,
+  Stethoscope,
+  Trash2,
+  Upload,
+  UserPlus,
+  Users,
+  X,
+} from "lucide-react";
 import {
   INDIAN_RX_PROTOCOLS,
   INDIAN_FREQUENCY_CHIPS,
@@ -97,6 +116,7 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
   const [rxAutoSendWhatsapp,setRxAutoSendWhatsapp]=useState(true);
   const [lastRxDoctorName,setLastRxDoctorName]=useState("your doctor");
   const [lastRxWhatsappSent,setLastRxWhatsappSent]=useState(false);
+  const [drawerTab,setDrawerTab]=useState<"overview"|"history"|"care">("overview");
   const [rxAdvice,setRxAdvice]=useState("");
   const [error,setError]=useState("");
   const [notice,setNotice]=useState("");
@@ -345,14 +365,20 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
     setSaving(false);
   }
 
-  async function sendRxViaWhatsapp() {
+  async function sendRxViaWhatsapp(overrideDoctorName?:string, overrideRxNumber?:string) {
     if(!active||!active.phone||sendingRxWhatsapp)return;
     setSendingRxWhatsapp(true);
     try{
       const res=await fetch("/api/patient/portal/send-link",{
         method:"POST",
         headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({patientId:active.id,phone:active.phone,patientName:active.full_name,doctorName:lastRxDoctorName||"your doctor"}),
+        body:JSON.stringify({
+          patientId:active.id,
+          phone:active.phone,
+          patientName:active.full_name,
+          doctorName:overrideDoctorName||lastRxDoctorName||"your doctor",
+          rxNumber:overrideRxNumber||undefined,
+        }),
       });
       const d=await res.json().catch(()=>({})) as {deliveryStatus?:string;deliveryMode?:string;error?:string};
       if(!res.ok)setError(d.error??"Could not send WhatsApp Rx link.");
@@ -485,9 +511,18 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
     setSaving(false);
   }
 
-  function openMode(mode:"record"|"edit"|"prescribe"|"upload"|"task"|"care_plan"|"family"|"voice_followup"|"none") {
-    setRecording(mode==="record");setEditing(mode==="edit");setPrescribing(mode==="prescribe");if(mode==="prescribe"){setRxDiagnosis((clinicalTimeline[0]?.diagnosis??active?.health_concern??"").replace(/\s*\[(?:Clinical|RxBy):[^\]]+\]/g,"").trim());setRxAllergiesVitals("");setRxDoctorName(timeline[0]?.resource?.name||doctors[0]?.name||"");setRxAutoSendWhatsapp(Boolean(active?.phone&&active?.care_communications_consent));setRxAdvice("");}setUploading(mode==="upload");setCreatingTask(mode==="task");setCreatingCarePlan(mode==="care_plan");if(mode==="care_plan")setCarePlanTemplate("custom");setManagingFamily(mode==="family");setSchedulingVoiceFollowup(mode==="voice_followup");setError("");setNotice("");setIssuedPrescriptionId(null);setLastRxWhatsappSent(false);
+  function selectPatient(id:string) {
+    openMode("none","overview");
+    setActiveId(id);
   }
+
+  function openMode(mode:"record"|"edit"|"prescribe"|"upload"|"task"|"care_plan"|"family"|"voice_followup"|"none", tab?:"overview"|"history"|"care") {
+    setRecording(mode==="record");setEditing(mode==="edit");setPrescribing(mode==="prescribe");if(mode==="prescribe"){setRxDiagnosis((clinicalTimeline[0]?.diagnosis??active?.health_concern??"").replace(/\s*\[(?:Clinical|RxBy):[^\]]+\]/g,"").trim());setRxAllergiesVitals("");setRxDoctorName(timeline[0]?.resource?.name||doctors[0]?.name||"");setRxAutoSendWhatsapp(Boolean(active?.phone&&active?.care_communications_consent));setRxAdvice("");}setUploading(mode==="upload");setCreatingTask(mode==="task");setCreatingCarePlan(mode==="care_plan");if(mode==="care_plan")setCarePlanTemplate("custom");setManagingFamily(mode==="family");setSchedulingVoiceFollowup(mode==="voice_followup");if(tab)setDrawerTab(tab);setError("");setNotice("");setIssuedPrescriptionId(null);setLastRxWhatsappSent(false);
+  }
+  const inputCls="mt-1 h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-medium text-slate-900 placeholder:text-slate-400 shadow-2xs transition focus:border-[#087fb9] focus:outline-none focus:ring-2 focus:ring-[#087fb9]/15";
+  const textareaCls="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 shadow-2xs transition focus:border-[#087fb9] focus:outline-none focus:ring-2 focus:ring-[#087fb9]/15";
+  const labelCls="block text-[11px] font-bold uppercase tracking-wider text-slate-500";
+  const anySubForm=recording||editing||prescribing||uploading||creatingTask||creatingCarePlan||managingFamily||schedulingVoiceFollowup;
 
   useEffect(()=>{
     if(!activeId){setVoiceFollowups([]);return;}
@@ -685,7 +720,7 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
           {rows.map((patient)=>{
             const visits=patientAppointments.get(patient.id)??[];
             const journey=patientJourneys.get(patient.id)!;
-            return <button onClick={()=>setActiveId(patient.id)} key={patient.id} className="grid min-w-[850px] grid-cols-[1.5fr_1fr_1.2fr_70px_130px] items-center gap-4 px-5 py-3 text-left transition-colors duration-200 hover:bg-slate-50/80">
+            return <button onClick={()=>selectPatient(patient.id)} key={patient.id} className="grid min-w-[850px] grid-cols-[1.5fr_1fr_1.2fr_70px_130px] items-center gap-4 px-5 py-3 text-left transition-colors duration-200 hover:bg-slate-50/80 cursor-pointer">
               <span className="flex items-center gap-3">
                 <i className="flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-gradient-to-br from-[#0bc4e5] to-[#514eff] font-bold text-white shadow-sm overflow-hidden">
                   {patient.avatar_url?<img src={patient.avatar_url} alt="" className="size-full object-cover"/>:patient.full_name.slice(0,1).toUpperCase()}
@@ -706,140 +741,774 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
         </div>
       </div>}
     </section>
-    {active&&<div className="patient-drawer-backdrop" onClick={()=>setActiveId(null)}><aside className="patient-drawer" onClick={(event)=>event.stopPropagation()}>
-      <header><div className="patient-drawer-title"><div className="patient-avatar-editor"><i className="patient-avatar">{active.avatar_url?<img src={active.avatar_url} alt={`${active.full_name} profile`}/>:active.full_name.slice(0,1).toUpperCase()}</i><label className="patient-photo-button">{saving?"Working…":active.avatar_url?"Change photo":"Add photo"}<input type="file" accept="image/jpeg,image/png,image/webp" onChange={uploadAvatar} disabled={saving}/></label>{active.avatar_url&&<button className="patient-photo-remove" type="button" onClick={removeAvatar} disabled={saving}>Remove</button>}</div><div><span className="app-eyebrow">PATIENT PROFILE</span><h3>{active.full_name}</h3><small>Private clinic photo · JPEG, PNG or WebP up to 2 MB</small></div></div><div className="patient-drawer-actions"><button type="button" onClick={()=>openMode(prescribing?"none":"prescribe")} className="!bg-[#087fb9] !text-white !border-[#087fb9] hover:!bg-[#076a9b]">{prescribing?"Cancel Rx":"＋ Issue Rx"}</button><button type="button" onClick={()=>openMode(recording?"none":"record")}>{recording?"Cancel":"Record visit"}</button><button type="button" onClick={()=>openMode(editing?"none":"edit")}>{editing?"Cancel":"Edit profile"}</button><button type="button" onClick={()=>setActiveId(null)} aria-label="Close patient">×</button></div></header>
-      {activeJourney&&<section className={`patient-journey-card ${activeJourney.ready?"ready":""}`}><header><div><span className="app-eyebrow">PATIENT JOURNEY</span><h4>{activeJourney.ready?"Ready for continued care":activeJourney.nextAction}</h4></div><strong>{activeJourney.percent}%</strong></header><div className="patient-journey-progress"><i style={{width:`${activeJourney.percent}%`}}/></div><ol>{activeJourney.steps.map((step,index)=><li className={step.complete?"complete":""} key={step.key}><i>{step.complete?"✓":index+1}</i><span>{step.label}</span></li>)}</ol><div className="patient-journey-cta">{activeJourney.nextAction==="Complete profile"?<button type="button" onClick={()=>openMode("edit")}>Complete profile</button>:activeJourney.nextAction==="Record visit"?<button type="button" onClick={()=>openMode("record")}>Record visit</button>:activeJourney.nextAction==="Add prescription or document"?<><button type="button" onClick={()=>openMode("prescribe")}>Issue prescription</button><button type="button" onClick={()=>openMode("upload")}>Upload document</button></>:activeJourney.nextAction==="Set follow-up or task"?<><button type="button" onClick={()=>openMode("care_plan")}>Create care plan</button><button type="button" onClick={()=>openMode("task")}>Add care task</button></>:!activeJourney.ready?<button type="button" onClick={()=>openMode("edit")}>Capture consent</button>:null}{activeJourney.nextAction!=="Add prescription or document"&&<button type="button" onClick={()=>openMode("prescribe")} className="!bg-[#087fb9] !text-white">＋ Issue prescription</button>}</div></section>}
-      {recording&&<form className="patient-edit-form patient-encounter-form" onSubmit={saveEncounter}>
-        <label>Visit type<select name="encounterType" defaultValue="consultation"><option value="consultation">Consultation</option><option value="follow_up">Follow-up</option><option value="procedure">Procedure</option><option value="vaccination">Vaccination</option><option value="other">Other</option></select></label>
-        <label>Visit date<input name="occurredAt" type="datetime-local" defaultValue={new Date().toISOString().slice(0,16)} required/></label>
-        <label className="wide">Linked appointment<select name="appointmentId" defaultValue=""><option value="">No linked appointment</option>{timeline.map((item)=><option key={item.id} value={item.id}>{dateLabel(item.starts_at)} · {item.service?.name||"Appointment"}</option>)}</select></label>
-        <label className="wide">Diagnosis / assessment<input name="diagnosis" placeholder="e.g. Type 2 diabetes review"/></label>
-        <label className="wide">Clinical note<textarea name="clinicalNote" rows={4} placeholder="Symptoms, observations and outcome" required/></label>
-        <label className="wide">Treatment plan<textarea name="treatmentPlan" rows={3} placeholder="Medication, tests or care instructions"/></label>
-        <label className="wide follow-up-picker">Next follow-up<input name="followUpAt" type="datetime-local" value={encounterFollowUpAt} onChange={(event)=>setEncounterFollowUpAt(event.target.value)}/><span><button type="button" onClick={()=>chooseFollowUpDays(5)}>5 days</button><button type="button" onClick={()=>chooseFollowUpDays(10)}>10 days</button><button type="button" onClick={()=>chooseFollowUpDays(15)}>15 days</button><button type="button" onClick={()=>chooseFollowUpDays(30)}>30 days</button></span><small>A WhatsApp reminder is scheduled automatically 24 hours before the revisit. Consent is checked again before delivery.</small></label>
-        {error&&<p className="patient-form-error wide">{error}</p>}
-        <button className="patient-save wide" disabled={saving}>{saving?"Saving…":"Save clinical record"}</button>
-      </form>}
-      {editing?<form className="patient-edit-form" onSubmit={saveProfile}>
-        <label>Full name<input name="fullName" defaultValue={active.full_name} required/></label>
-        <label>Email<input name="email" type="email" defaultValue={active.email??""}/></label>
-        <label>Age<input name="age" type="number" min="0" max="120" defaultValue={active.age??""}/></label>
-        <label>Location<input name="locality" defaultValue={active.locality??""}/></label>
-        <label>PIN code<input name="pincode" inputMode="numeric" pattern="[0-9]{6}" defaultValue={active.pincode??""}/></label>
-        <label className="wide">Health concern<input name="healthConcern" defaultValue={active.health_concern??""}/></label>
-        <label className="wide">Patient notes<textarea name="patientSummary" rows={4} defaultValue={active.patient_summary??""}/></label>
-        <label className="patient-check wide"><input name="careConsent" type="checkbox" defaultChecked={active.care_communications_consent}/><span><b>Care communication consent</b><small>Appointment and medication reminders</small></span></label>
-        <label className="patient-check wide"><input name="marketingConsent" type="checkbox" defaultChecked={active.marketing_consent}/><span><b>Marketing consent</b><small>Health education and promotional broadcasts</small></span></label>
-        {error&&<p className="patient-form-error wide">{error}</p>}
-        <button className="patient-save wide" disabled={saving}>{saving?"Saving…":"Save patient profile"}</button>
-      </form>:!recording&&!prescribing&&!uploading&&!creatingTask&&!creatingCarePlan&&!managingFamily&&!schedulingVoiceFollowup&&<>
-      <section className="patient-profile-grid">
-        <div><span>Mobile</span><b>{active.phone||"Not supplied"}</b></div><div><span>Email</span><b>{active.email||"Not supplied"}</b></div>
-        <div><span>Age</span><b>{active.age!=null?`${active.age} years`:"Not supplied"}</b></div><div><span>Location</span><b>{[active.locality,active.pincode].filter(Boolean).join(" · ")||"Not supplied"}</b></div>
-      </section>
-      <section className="patient-clinical-note"><span>Latest health concern</span><b>{active.health_concern||"Not specified"}</b>{active.patient_summary&&<p>{active.patient_summary}</p>}</section>
-      <section className="consent-summary"><div><b>Care reminders</b><span>{active.care_communications_consent?"Allowed":"Not allowed"}</span></div><div><b>News and broadcasts</b><span className={active.marketing_consent?"allowed":""}>{active.marketing_consent?"Opted in":"Not opted in"}</span></div></section>
-      <section className="patient-care-actions grid gap-2.5 mt-3"><button type="button" onClick={()=>openMode("prescribe")} className="!border-[#087fb9]/40 !bg-[#f0f9ff] hover:!bg-[#e0f2fe]"><span>＋</span><b>Issue prescription</b><small>Digital Rx + auto WhatsApp send</small></button>{canManageFamily&&<button type="button" onClick={()=>openMode("care_plan")}><span>◎</span><b>Create care plan</b><small>Set goal, owner and next review</small></button>}<button type="button" onClick={()=>openMode("voice_followup")}><span>📞</span><b>Schedule Voice Follow-Up</b><small>1-month revisit, vaccination, lab review</small></button><button type="button" onClick={()=>openMode("task")}><span>✓</span><b>Add care task</b><small>Calls, tests, documents or staff actions</small></button><button type="button" onClick={()=>openMode("upload")}><span>⇧</span><b>Upload clinical file</b><small>Private reports, scans or prescriptions</small></button></section>
-      <section className="patient-household"><header><div><span className="app-eyebrow">HOUSEHOLD &amp; GUARDIANS</span><h4>{activeGuardians.length} booking contact{activeGuardians.length===1?"":"s"}</h4></div>{canManageFamily&&<button onClick={()=>openMode("family")}>＋ Add contact</button>}</header><p>Booking contacts may arrange care for this patient. They do not receive clinical history through this relationship.</p>{activeGuardians.length===0?<div className="household-empty">No guardian or family booking contact recorded.</div>:activeGuardians.map((item)=><article key={item.id}><div><b>{item.guardian_name}</b><span>{item.guardian_phone} · {item.relationship}</span></div><i className={`verification-${item.verification_status}`}>{item.verification_status.replaceAll("_"," ")}</i>{canManageFamily&&<button onClick={()=>removeGuardian(item.id)} disabled={saving}>Remove</button>}</article>)}</section>
-      <section className="patient-timeline consent-history"><header><div><span className="app-eyebrow">CONSENT HISTORY</span><h4>{activeConsentEvents.length} recorded decisions</h4></div></header>
-        {activeConsentEvents.length===0?<p>No consent decision has been recorded yet.</p>:activeConsentEvents.map((item)=><article key={item.id}><time>{dateLabel(item.captured_at)}</time><div><b>{item.consent_type==="marketing"?"News and broadcasts":"Care communications"}</b><span>{item.new_status?"Allowed":"Withdrawn"} · {item.source.replaceAll("_"," ")}</span>{item.note&&<small>{item.note}</small>}</div><i className={`patient-status ${item.new_status?"":"consent-withdrawn"}`}>{item.new_status?"active":"withdrawn"}</i></article>)}
-      </section>
-      <section className="patient-follow-up-board"><header><div><span className="app-eyebrow">CARE PLAN</span><h4>Active follow-ups</h4></div><strong>{activeFollowUps.length}</strong></header>{activeFollowUps.length===0?<p>No active follow-up is pending.</p>:activeFollowUps.map((item)=>{const overdue=new Date(item.follow_up_at!).getTime()<now;return <article key={item.id} className={overdue?"overdue":""}><div><span>{overdue?"OVERDUE":"PLANNED REVISIT"}</span><b>{dateLabel(item.follow_up_at!)}</b><small>{item.diagnosis||item.clinical_note}</small></div><div><button disabled={saving} onClick={()=>updateFollowUp(item.id,"completed")}>✓ Complete</button><button disabled={saving} onClick={()=>updateFollowUp(item.id,"cancelled")}>Cancel</button></div></article>})}</section>
-      <section className="patient-care-plan-board"><header><div><span className="app-eyebrow">STRUCTURED CARE PLANS</span><h4>Goals, ownership and review dates</h4></div><div><strong>{activeCarePlans.length}</strong>{canManageFamily&&<button onClick={()=>openMode("care_plan")}>＋ New plan</button>}</div></header>{activeCarePlans.length===0?<p>No active structured care plan. Create one to coordinate continued care.</p>:activeCarePlans.map((item)=>{const assignee=staff.find((member)=>member.user_id===item.assigned_to);const reviewOverdue=Boolean(item.next_review_at&&new Date(item.next_review_at).getTime()<now);const reviewTask=taskRows.find((task)=>task.care_plan_id===item.id);const patientReminder=carePlanReminderRows.find((reminder)=>reminder.care_plan_id===item.id);return <article key={item.id} className={`${item.status} ${reviewOverdue?"overdue":""}`}><div><span>{item.plan_type.replaceAll("_"," ")} · {item.status}</span><b>{item.title}</b>{item.goal&&<small><strong>Goal:</strong> {item.goal}</small>}{item.instructions&&<small>{item.instructions}</small>}<time>{item.next_review_at?`${reviewOverdue?"Review overdue · ":"Next review · "}${dateLabel(item.next_review_at)}`:"No review date"}{assignee?` · ${assignee.name}`:" · Clinic queue"}</time>{item.next_review_at&&<small><strong>Clinic queue:</strong> {reviewTask?reviewTask.status.replaceAll("_"," "):"syncing review task"}</small>}{patientReminder&&<small className="care-plan-reminder-status"><strong>Patient WhatsApp:</strong> {patientReminder.status==="active"?`scheduled ${dateLabel(patientReminder.next_run_at)}`:patientReminder.status.replaceAll("_"," ")}</small>}</div>{canManageFamily&&<aside>{item.status==="paused"?<button disabled={saving} onClick={()=>updateCarePlan(item.id,"active")}>Resume</button>:<button disabled={saving} onClick={()=>updateCarePlan(item.id,"paused")}>Pause</button>}<button disabled={saving} onClick={()=>updateCarePlan(item.id,"completed")}>✓ Complete</button><button disabled={saving} onClick={()=>updateCarePlan(item.id,"cancelled")}>Cancel</button></aside>}</article>})}</section>
-      <section className="patient-task-board"><header><div><span className="app-eyebrow">STAFF ACTION QUEUE</span><h4>Open care tasks</h4></div><strong>{activeTasks.length}</strong></header>{activeTasks.length===0?<p>No staff action is pending for this patient.</p>:activeTasks.map((item)=>{const overdue=Boolean(item.due_at&&new Date(item.due_at).getTime()<now);return <article key={item.id} className={`${overdue?"overdue ":""}priority-${item.priority}`}><div><span>{item.task_type.replaceAll("_"," ")} · {item.priority}</span><b>{item.title}</b>{item.details&&<small>{item.details}</small>}<time>{item.due_at?`${overdue?"Overdue · ":"Due · "}${dateLabel(item.due_at)}`:"No due date"}</time></div><aside>{item.status==="open"&&<button disabled={saving} onClick={()=>updateTask(item.id,"in_progress")}>Start</button>}<button disabled={saving} onClick={()=>updateTask(item.id,"completed")}>✓ Complete</button><button disabled={saving} onClick={()=>updateTask(item.id,"cancelled")}>Cancel</button></aside></article>})}</section>
-      <section className="patient-follow-up-board"><header><div><span className="app-eyebrow">VOICE AI FOLLOW-UPS &amp; VACCINATIONS</span><h4>Automated outbound reminders</h4></div><strong>{voiceFollowups.length}</strong></header>{voiceFollowups.length===0?<p>No outbound voice follow-up or vaccination scheduled yet.</p>:voiceFollowups.map((item)=><article key={item.id}><div><span>{item.followup_type.replaceAll("_"," ")} · {item.priority} · {item.status}</span><b>{dateLabel(item.due_at)}{item.vaccine_name?` · ${item.vaccine_name}${item.dose_number?` (${item.dose_number})`:""}`:""}</b><small>{[item.doctor_name,item.reason].filter(Boolean).join(" · ")||"Automated reminder call"}</small></div><div>{item.status==="pending"&&<button disabled={saving} onClick={()=>updateVoiceFollowupStatus(item.id,"completed")}>✓ Done</button>}{item.status!=="cancelled"&&<button disabled={saving} onClick={()=>updateVoiceFollowupStatus(item.id,"cancelled")}>Cancel</button>}</div></article>)}</section>
-      <section className="patient-timeline prescription-list"><header><div><span className="app-eyebrow">PRESCRIPTIONS</span><h4>{activePrescriptions.length} issued</h4></div></header>
-        {activePrescriptions.length===0?<p>No digital prescription issued yet.</p>:activePrescriptions.map((item)=>{const cleanDiag=item.diagnosis?.replace(/\s*\[(?:Clinical|RxBy):[^\]]+\]/g,"").trim();return <article key={item.id}><time>{dateLabel(item.issued_at)}</time><div><b>{item.prescription_number}</b><span>{item.items.length} medicine{item.items.length===1?"":"s"}{cleanDiag?` · ${cleanDiag}`:""}</span></div><a className="patient-status" href={`/app/prescriptions/${item.id}`} target="_blank" rel="noreferrer">View / PDF</a></article>;})}
-      </section>
-      <section className="patient-timeline document-list"><header><div><span className="app-eyebrow">CLINICAL DOCUMENTS</span><h4>{activeDocuments.length} files</h4></div></header>
-        {activeDocuments.length===0?<p>No report or scan uploaded yet.</p>:activeDocuments.map((item)=><article key={item.id}><time>{dateLabel(item.created_at)}</time><div><b>{item.title}</b><span>{item.document_type.replaceAll("_"," ")} · {(item.file_size_bytes/1024/1024).toFixed(1)} MB</span></div><a className="patient-status" href={`/api/patients/documents/${item.id}`} target="_blank" rel="noreferrer">Open</a></article>)}
-      </section>
-      <section className="patient-timeline clinical-encounters"><header><div><span className="app-eyebrow">CLINICAL RECORD</span><h4>{clinicalTimeline.length} encounters</h4></div></header>
-        {clinicalTimeline.length===0?<p>No clinical visit recorded yet.</p>:clinicalTimeline.map((item)=><article key={item.id}><time>{dateLabel(item.occurred_at)}</time><div><b>{item.diagnosis||item.encounter_type.replaceAll("_"," ")}</b><span>{item.clinical_note}</span>{item.treatment_plan&&<small><strong>Plan:</strong> {item.treatment_plan}</small>}{item.follow_up_at&&<small className="follow-up-note">Follow-up {dateLabel(item.follow_up_at)} · {item.follow_up_status}</small>}</div><i className="patient-status">{item.encounter_type.replaceAll("_"," ")}</i></article>)}
-      </section>
-      <section className="patient-timeline"><header><div><span className="app-eyebrow">BOOKING HISTORY</span><h4>{timeline.length} bookings</h4></div></header>
-        {timeline.length===0?<p>No linked appointments.</p>:timeline.map((item)=><article key={item.id}><time>{dateLabel(item.starts_at)}</time><div><b>{item.service?.name||"Appointment"}</b><span>{item.location?.name||"Location"} · {item.resource?.name||"Provider"}</span>{(item.health_concern||item.patient_summary||item.notes)&&<small>{item.health_concern||item.patient_summary||item.notes}</small>}</div><i className={`patient-status status-${item.status}`}>{item.status.replaceAll("_"," ")}</i></article>)}
-      </section>
-      </>}
-      {creatingCarePlan&&<form key={carePlanTemplate} className="patient-edit-form patient-care-plan-form" onSubmit={saveCarePlan}>
-        <header className="wide"><div><span className="app-eyebrow">CONTINUED CARE</span><h4>Create a structured care plan</h4></div><button type="button" onClick={()=>setCreatingCarePlan(false)}>×</button></header>
-        <p className="wide care-plan-safety-note">Care plans organize doctor-approved goals and actions. They never diagnose or recommend medicines. Patient outreach is optional and consent-controlled.</p>
-        <section className="wide care-plan-templates"><b>Start from a doctor-approved workflow</b><div>{Object.entries(carePlanTemplates).map(([key,template])=><button type="button" className={carePlanTemplate===key?"active":""} onClick={()=>setCarePlanTemplate(key as keyof typeof carePlanTemplates)} key={key}>{template.label}</button>)}</div><small>Templates are editable starting points. The treating clinician remains responsible for the final plan.</small></section>
-        <label>Plan type<select name="planType" defaultValue={carePlanTemplates[carePlanTemplate].planType}><option value="post_visit">Post-visit care</option><option value="chronic_care">Chronic care</option><option value="preventive">Preventive care</option><option value="recovery">Recovery</option><option value="other">Other</option></select></label>
-        <label>Assign to<select name="assignedTo" defaultValue=""><option value="">Clinic queue</option>{staff.filter((item)=>item.user_id).map((item)=><option value={item.user_id!} key={item.user_id!}>{item.name} · {(item.extra?.clinic_role??"team member").replaceAll("_"," ")}</option>)}</select></label>
-        <label className="wide">Plan title<input name="title" defaultValue={carePlanTemplates[carePlanTemplate].title} minLength={2} maxLength={160} placeholder="e.g. 30-day review plan" required/></label>
-        <label className="wide">Care goal<textarea name="goal" defaultValue={carePlanTemplates[carePlanTemplate].goal} maxLength={1000} rows={2} placeholder="Doctor-approved outcome to track"/></label>
-        <label className="wide">Instructions<textarea name="instructions" defaultValue={carePlanTemplates[carePlanTemplate].instructions} maxLength={4000} rows={4} placeholder="Staff actions, patient instructions and review criteria"/></label>
-        <label className="wide">Linked visit<select name="encounterId" defaultValue=""><option value="">No linked visit</option>{clinicalTimeline.map((item)=><option value={item.id} key={item.id}>{dateLabel(item.occurred_at)} · {item.diagnosis||item.encounter_type}</option>)}</select></label>
-        <label>Start date<input name="startsOn" type="date" defaultValue={new Date().toISOString().slice(0,10)} required/></label>
-        <label>Target date<input name="targetDate" type="date"/></label>
-        <label className="wide">Next review<input name="nextReviewAt" type="datetime-local"/></label>
-        <label className="patient-check wide"><input name="schedulePatientReminder" type="checkbox" disabled={!active.care_communications_consent||!active.phone}/><span><b>Schedule WhatsApp follow-up at the review time</b><small>{active.care_communications_consent&&active.phone?"Uses the approved care-update template. Consent is checked again before delivery.":"A patient mobile number and active care-communication consent are required."}</small></span></label>
-        {error&&<p className="patient-form-error wide">{error}</p>}
-        <button className="patient-save wide" disabled={saving}>{saving?"Activating…":"Activate care plan"}</button>
-      </form>}
-      {managingFamily&&<form className="patient-edit-form patient-family-form" onSubmit={saveGuardian}>
-        <header className="wide"><div><span className="app-eyebrow">HOUSEHOLD ACCESS</span><h4>Add a booking contact</h4></div><button type="button" onClick={()=>setManagingFamily(false)}>×</button></header>
-        <p className="wide family-safety-note">This relationship supports bookings and reminders only. It never grants access to the patient’s clinical timeline or documents.</p>
-        <label>Contact name<input name="guardianName" minLength={2} maxLength={120} required/></label>
-        <label>Mobile number<input name="guardianPhone" inputMode="tel" minLength={10} maxLength={40} required/></label>
-        <label className="wide">Relationship<select name="relationship" defaultValue="child"><option value="child">Parent / guardian of patient</option><option value="parent">Patient manages parent</option><option value="spouse">Spouse</option><option value="relative">Relative</option><option value="other">Other / dependant</option></select></label>
-        <label className="patient-check wide"><input name="staffVerified" type="checkbox"/><span><b>Staff verified this contact</b><small>Use only after checking the relationship through the clinic’s approved process.</small></span></label>
-        {error&&<p className="patient-form-error wide">{error}</p>}
-        <button className="patient-save wide" disabled={saving}>{saving?"Saving…":"Save booking contact"}</button>
-      </form>}
-      {prescribing&&<form className="patient-edit-form prescription-form" onSubmit={issuePrescription}>
-        <header className="wide"><div><span className="app-eyebrow">DIGITAL PRESCRIPTION</span><h4>Issue a clinical prescription</h4></div><button type="button" onClick={()=>setPrescribing(false)}>×</button></header>
-        <div className="wide rounded-lg border border-teal-200/70 bg-teal-50/40 p-2.5 space-y-1.5">
-          <span className="text-[11px] font-semibold text-slate-700 block">1-Tap Quick Protocols (Optional):</span>
-          <div className="flex flex-wrap gap-1.5">
-            {INDIAN_RX_PROTOCOLS.map((proto)=><button key={proto.id} type="button" onClick={()=>applyRxProtocol(proto)} className="rounded-md border border-teal-300 bg-white px-2.5 py-1 text-[11px] font-medium text-teal-800 hover:bg-teal-50">{proto.label}</button>)}
+    {active&&<div className="fixed inset-0 z-50 flex justify-end bg-slate-950/55 backdrop-blur-xs" onClick={()=>setActiveId(null)}>
+      <aside className="flex h-full w-full max-w-[780px] flex-col overflow-hidden border-l border-slate-200 bg-slate-50 shadow-2xl" onClick={(event)=>event.stopPropagation()}>
+        {/* Synthycon Dark Header */}
+        <header className="relative shrink-0 bg-slate-950 px-5 py-4 text-white">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="flex items-center gap-3.5 min-w-0">
+              <div className="flex flex-col items-center gap-1 shrink-0">
+                <i className="flex size-12 items-center justify-center overflow-hidden rounded-2xl bg-gradient-to-br from-[#0bc4e5] to-[#087fb9] text-base font-extrabold not-italic text-white shadow-md">
+                  {active.avatar_url?<img src={active.avatar_url} alt={`${active.full_name} profile`} className="size-full object-cover"/>:active.full_name.slice(0,1).toUpperCase()}
+                </i>
+                <div className="flex items-center gap-2 text-[10px]">
+                  <label className="cursor-pointer font-semibold text-teal-300 hover:text-teal-200">
+                    {saving?"...":active.avatar_url?"Photo":"＋ Photo"}
+                    <input type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={uploadAvatar} disabled={saving}/>
+                  </label>
+                  {active.avatar_url&&<button type="button" onClick={removeAvatar} disabled={saving} className="font-semibold text-rose-300 hover:text-rose-200 cursor-pointer">Del</button>}
+                </div>
+              </div>
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-teal-500/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-widest text-teal-300 ring-1 ring-teal-400/25">
+                    Patient Profile
+                  </span>
+                  <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${active.care_communications_consent?"bg-emerald-500/15 text-emerald-300":"bg-slate-800 text-slate-400"}`}>
+                    {active.care_communications_consent?"✓ Care Consent":"No Care Consent"}
+                  </span>
+                </div>
+                <h3 className="mt-1 truncate text-lg font-bold tracking-tight text-white">{active.full_name}</h3>
+                <p className="text-xs text-slate-300">
+                  {active.phone||"No mobile"}
+                  {active.age!=null?` · ${active.age} yrs`:""}
+                  {active.locality?` · ${active.locality}`:""}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={()=>openMode(prescribing?"none":"prescribe")}
+                className={`inline-flex h-9 items-center gap-1.5 rounded-xl px-3.5 text-xs font-bold shadow-sm transition cursor-pointer ${prescribing?"bg-white/15 text-white hover:bg-white/25":"bg-gradient-to-r from-[#087fb9] to-teal-500 text-white hover:opacity-95"}`}
+              >
+                <FileText className="size-3.5"/>
+                {prescribing?"Cancel Rx":"Issue Rx"}
+              </button>
+              <button
+                type="button"
+                onClick={()=>openMode(recording?"none":"record")}
+                className={`inline-flex h-9 items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition cursor-pointer ${recording?"border-teal-400 bg-teal-500/20 text-white":"border-white/15 bg-white/5 text-slate-200 hover:bg-white/10"}`}
+              >
+                <Stethoscope className="size-3.5"/>
+                {recording?"Cancel":"＋ Visit"}
+              </button>
+              <button
+                type="button"
+                onClick={()=>openMode(editing?"none":"edit")}
+                className={`inline-flex h-9 items-center rounded-xl border px-3 text-xs font-semibold transition cursor-pointer ${editing?"border-teal-400 bg-teal-500/20 text-white":"border-white/15 bg-white/5 text-slate-200 hover:bg-white/10"}`}
+              >
+                {editing?"Cancel":"Edit"}
+              </button>
+              <button
+                type="button"
+                onClick={()=>setActiveId(null)}
+                aria-label="Close patient"
+                className="grid size-9 place-items-center rounded-xl border border-white/15 bg-white/5 text-slate-300 transition hover:bg-white/15 hover:text-white cursor-pointer"
+              >
+                <X className="size-4"/>
+              </button>
+            </div>
+          </div>
+        </header>
+
+        {/* Sleek Navigation Tab Bar */}
+        <div className="shrink-0 border-b border-slate-200 bg-white px-5 py-2">
+          <div className="flex items-center gap-1.5 overflow-x-auto">
+            <button
+              type="button"
+              onClick={()=>openMode("none","overview")}
+              className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-3 text-xs font-bold transition cursor-pointer ${!anySubForm&&drawerTab==="overview"?"bg-slate-900 text-white shadow-2xs":"text-slate-600 hover:bg-slate-100"}`}
+            >
+              Overview
+            </button>
+            <button
+              type="button"
+              onClick={()=>openMode("prescribe")}
+              className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-3 text-xs font-bold transition cursor-pointer ${prescribing?"bg-[#087fb9] text-white shadow-2xs":"text-[#087fb9] bg-sky-50 hover:bg-sky-100"}`}
+            >
+              <Plus className="size-3.5"/> Issue Prescription
+            </button>
+            <button
+              type="button"
+              onClick={()=>openMode("none","history")}
+              className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-3 text-xs font-bold transition cursor-pointer ${!anySubForm&&drawerTab==="history"?"bg-slate-900 text-white shadow-2xs":"text-slate-600 hover:bg-slate-100"}`}
+            >
+              History &amp; Rx ({activePrescriptions.length+clinicalTimeline.length})
+            </button>
+            <button
+              type="button"
+              onClick={()=>openMode("none","care")}
+              className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-3 text-xs font-bold transition cursor-pointer ${!anySubForm&&drawerTab==="care"?"bg-slate-900 text-white shadow-2xs":"text-slate-600 hover:bg-slate-100"}`}
+            >
+              Follow-Ups &amp; Plans ({activeFollowUps.length+activeCarePlans.length+voiceFollowups.length})
+            </button>
           </div>
         </div>
-        <label>Issuing doctor<select value={rxDoctorName} onChange={(e)=>setRxDoctorName(e.target.value)}><option value="">Clinic default clinician</option>{doctors.map((doc)=><option key={doc.id} value={doc.name}>{doc.name}</option>)}</select></label>
-        <label>Linked clinical encounter<select name="encounterId" defaultValue=""><option value="">No linked encounter</option>{clinicalTimeline.map((item)=><option value={item.id} key={item.id}>{dateLabel(item.occurred_at)} · {item.diagnosis||item.encounter_type}</option>)}</select></label>
-        <label className="wide">Assessment / diagnosis<input name="diagnosis" value={rxDiagnosis} onChange={(e)=>setRxDiagnosis(e.target.value)}/></label>
-        <label className="wide">Allergies / vitals (optional)<input value={rxAllergiesVitals} onChange={(e)=>setRxAllergiesVitals(e.target.value)} placeholder="e.g. NKDA · BP 124/80 · SpO2 98% · Wt 68 kg"/></label>
-        <section className="medicine-builder wide"><header><div><b>Medicines</b><small>Instant 2.4L+ Indian catalogue · Search assists transcription only; doctor selects every medicine.</small></div><button type="button" onClick={()=>setMedicines((current)=>[...current,emptyMedicine()])}>＋ Add medicine</button></header>{medicines.map((medicine,index)=><div className="medicine-card" key={index}><div className="medicine-row"><MedicineLookup value={medicine.medicineName} selection={medicine.catalogueSelection} onChange={(value,selection)=>applyMedicineSelection(index,value,selection)}/><input aria-label="Dosage" placeholder="Dose (e.g. 1 Tab)" value={medicine.dosage} onChange={(event)=>updateMedicine(index,"dosage",event.target.value)}/><input aria-label="Frequency" placeholder="1-0-1 / SOS" value={medicine.frequency} onChange={(event)=>{const v=event.target.value;updateMedicine(index,"frequency",v);updateMedicine(index,"reminderTimes",defaultReminderTimesForFrequency(v));}} required/><input aria-label="Duration" placeholder="Duration (e.g. 5 days)" value={medicine.duration} onChange={(event)=>{const v=event.target.value;updateMedicine(index,"duration",v);updateMedicine(index,"reminderDays",parseDurationDays(v));}}/><input aria-label="Instructions" placeholder="Before/after food" value={medicine.instructions} onChange={(event)=>updateMedicine(index,"instructions",event.target.value)}/>{medicines.length>1&&<button type="button" aria-label="Remove medicine" onClick={()=>setMedicines((current)=>current.filter((_,itemIndex)=>itemIndex!==index))}>×</button>}</div><div className="flex flex-wrap items-center gap-1.5 pt-1.5 text-[11px]"><span className="text-slate-400 font-medium">Freq:</span>{INDIAN_FREQUENCY_CHIPS.map((chip)=><button key={chip} type="button" onClick={()=>{updateMedicine(index,"frequency",chip);updateMedicine(index,"reminderTimes",defaultReminderTimesForFrequency(chip));}} className={`rounded px-1.5 py-0.5 border ${medicine.frequency.trim().toUpperCase()===chip?"border-teal-600 bg-teal-50 text-teal-800 font-semibold":"border-slate-200 bg-white text-slate-600"}`}>{chip}</button>)}<span className="text-slate-400 font-medium ml-1">Dur:</span>{INDIAN_DURATION_CHIPS.map((chip)=><button key={chip} type="button" onClick={()=>{updateMedicine(index,"duration",chip);updateMedicine(index,"reminderDays",parseDurationDays(chip));}} className={`rounded px-1.5 py-0.5 border ${medicine.duration===chip?"border-teal-600 bg-teal-50 text-teal-800 font-semibold":"border-slate-200 bg-white text-slate-600"}`}>{chip}</button>)}<span className="text-slate-400 font-medium ml-1">When:</span>{INDIAN_TIMING_CHIPS.map((chip)=><button key={chip} type="button" onClick={()=>updateMedicine(index,"instructions",chip)} className={`rounded px-1.5 py-0.5 border ${medicine.instructions===chip?"border-teal-600 bg-teal-50 text-teal-800 font-semibold":"border-slate-200 bg-white text-slate-600"}`}>{chip}</button>)}</div><div className="medicine-reminder"><label><input type="checkbox" checked={medicine.reminderEnabled} disabled={!active.care_communications_consent} onChange={(event)=>updateMedicine(index,"reminderEnabled",event.target.checked)}/><span><b>Create WhatsApp reminders</b><small>{active.care_communications_consent?"Each time becomes a doctor-approved daily schedule.":"Patient care communication consent is required."}</small></span></label>{medicine.reminderEnabled&&<><label>Times (24-hour, comma separated)<input value={medicine.reminderTimes} placeholder="09:00, 21:00" onChange={(event)=>updateMedicine(index,"reminderTimes",event.target.value)}/></label><label>Days<input type="number" min="1" max="365" value={medicine.reminderDays} onChange={(event)=>updateMedicine(index,"reminderDays",Number(event.target.value))}/></label></>}</div></div>)}</section>
-        <label className="wide">Tests requested<textarea name="testsRequested" rows={2}/></label>
-        <label className="wide">Advice<textarea name="advice" rows={3} value={rxAdvice} onChange={(e)=>setRxAdvice(e.target.value)}/></label>
-        <label className="wide">Follow-up date<input name="followUpAt" type="datetime-local" min={new Date(Date.now()-new Date().getTimezoneOffset()*60_000).toISOString().slice(0,16)}/></label>
-        <label className="patient-check wide"><input type="checkbox" checked={rxAutoSendWhatsapp} disabled={!active.phone||!active.care_communications_consent} onChange={(e)=>setRxAutoSendWhatsapp(e.target.checked)}/><span><b>Auto-send Digital Rx &amp; Care Pass on WhatsApp</b><small>{active.phone&&active.care_communications_consent?"Sends medicine summary + Care Pass schedule immediately on issue (with approved template fallback outside 24h window).":"Patient mobile number and care-communication consent required."}</small></span></label>
-        {error&&<p className="patient-form-error wide">{error}</p>}
-        <button className="patient-save wide" disabled={saving}>{saving?"Issuing…":"Issue prescription"}</button>
-      </form>}
-      {notice&&<p className="patient-form-notice flex flex-wrap items-center gap-3"><span>{notice}</span>{issuedPrescriptionId&&<a href={`/app/prescriptions/${issuedPrescriptionId}`} target="_blank" rel="noreferrer">View / print prescription →</a>}{issuedPrescriptionId&&active?.phone&&active.care_communications_consent&&<button type="button" onClick={sendRxViaWhatsapp} disabled={sendingRxWhatsapp} className="rounded-md bg-emerald-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50">{sendingRxWhatsapp?"Sending WhatsApp…":(lastRxWhatsappSent?"Resend Rx on WhatsApp":"Send Rx on WhatsApp")}</button>}</p>}
-      {creatingTask&&<form className="patient-edit-form patient-task-form" onSubmit={saveTask}>
-        <header className="wide"><div><span className="app-eyebrow">STAFF ACTION</span><h4>Add a patient care task</h4></div><button type="button" onClick={()=>setCreatingTask(false)}>×</button></header>
-        <label>Task type<select name="taskType" defaultValue="care"><option value="care">General care</option><option value="call">Patient call</option><option value="test_review">Review test result</option><option value="document">Collect document</option><option value="follow_up">Follow-up action</option><option value="other">Other</option></select></label>
-        <label>Priority<select name="priority" defaultValue="normal"><option value="low">Low</option><option value="normal">Normal</option><option value="high">High</option><option value="urgent">Urgent</option></select></label>
-        <label className="wide">Assign to<select name="assignedTo" defaultValue=""><option value="">Unassigned clinic queue</option>{staff.filter((item)=>item.user_id).map((item)=><option value={item.user_id!} key={item.user_id!}>{item.name} · {(item.extra?.clinic_role??"team member").replaceAll("_"," ")}</option>)}</select></label>
-        <label className="wide">Task title<input name="title" maxLength={160} placeholder="e.g. Call patient after lab result" required/></label>
-        <label className="wide">Instructions<textarea name="details" maxLength={2000} rows={3} placeholder="What should the doctor or assistant do?"/></label>
-        <label className="wide">Due date and time<input name="dueAt" type="datetime-local"/></label>
-        {error&&<p className="patient-form-error wide">{error}</p>}
-        <button className="patient-save wide" disabled={saving}>{saving?"Adding…":"Add to clinic queue"}</button>
-      </form>}
-      {schedulingVoiceFollowup&&<form className="patient-edit-form" onSubmit={saveVoiceFollowup}>
-        <header className="wide"><div><span className="app-eyebrow">VOICE AI REMINDER</span><h4>Schedule follow-up or vaccination call</h4></div><button type="button" onClick={()=>setSchedulingVoiceFollowup(false)}>×</button></header>
-        <label>Case type<select name="followupType" value={voiceFollowupType} onChange={(e)=>setVoiceFollowupType(e.target.value)}><option value="routine_followup">Routine Follow-Up (e.g. 1 month)</option><option value="critical_followup">Critical Clinical Follow-Up</option><option value="vaccination">Vaccination / Immunization Dose</option><option value="lab_review">Lab / Diagnostic Report Review</option><option value="chronic_care">Chronic Care Check-In</option><option value="post_procedure">Post-Procedure Recovery Check</option></select></label>
-        <label>Priority<select name="priority" defaultValue="high"><option value="normal">Normal</option><option value="high">High</option><option value="critical">Critical</option></select></label>
-        <label>Doctor<input name="doctorName" placeholder="e.g. Dr Suman Chatterjee"/></label>
-        <label className="wide follow-up-picker">Due date &amp; time<input name="dueAt" type="datetime-local" value={voiceFollowupDueAt} onChange={(e)=>setVoiceFollowupDueAt(e.target.value)} required/><span><button type="button" onClick={()=>chooseVoiceFollowupDays(7)}>1 Week</button><button type="button" onClick={()=>chooseVoiceFollowupDays(14)}>2 Weeks</button><button type="button" onClick={()=>chooseVoiceFollowupDays(30)}>1 Month</button><button type="button" onClick={()=>chooseVoiceFollowupDays(90)}>3 Months</button></span></label>
-        {voiceFollowupType==="vaccination"&&<><label>Vaccine name<input name="vaccineName" placeholder="e.g. DTP Booster / Flu Shot" required/></label><label>Dose number<input name="doseNumber" placeholder="e.g. 2nd dose"/></label></>}
-        <label className="wide">Clinical reason / notes<textarea name="reason" rows={2} placeholder="e.g. 1-month post-op review or blood report check"/></label>
-        {error&&<p className="patient-form-error wide">{error}</p>}
-        <button className="patient-save wide" disabled={saving}>{saving?"Scheduling…":"Schedule Voice AI Call"}</button>
-      </form>}
-      {uploading&&<form className="patient-edit-form document-upload-form" onSubmit={uploadDocument}>
-        <header className="wide"><div><span className="app-eyebrow">PRIVATE DOCUMENT</span><h4>Upload a clinical file</h4></div><button type="button" onClick={()=>setUploading(false)}>×</button></header>
-        <label>Document type<select name="documentType" defaultValue="lab_report"><option value="lab_report">Lab report</option><option value="imaging">Imaging / scan</option><option value="prescription">External prescription</option><option value="referral">Referral</option><option value="consent">Consent</option><option value="other">Other</option></select></label>
-        <label>Title<input name="title" placeholder="e.g. HbA1c report" required/></label>
-        <label className="wide">Linked encounter<select name="encounterId" defaultValue=""><option value="">No linked encounter</option>{clinicalTimeline.map((item)=><option value={item.id} key={item.id}>{dateLabel(item.occurred_at)} · {item.diagnosis||item.encounter_type}</option>)}</select></label>
-        <label className="wide patient-file-drop">Clinical file<input name="file" type="file" accept=".pdf,image/jpeg,image/png,image/webp" required/><small>PDF, JPEG, PNG or WebP · maximum 10 MB</small></label>
-        {error&&<p className="patient-form-error wide">{error}</p>}
-        <button className="patient-save wide" disabled={saving}>{saving?"Uploading…":"Upload securely"}</button>
-      </form>}
-    </aside></div>}
+
+        {/* Scrollable Drawer Body */}
+        <div className="flex-1 overflow-y-auto p-5 space-y-4">
+          {notice&&(
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-3.5 text-xs text-emerald-950 shadow-2xs">
+              <div className="flex items-start gap-2 font-medium">
+                <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-600"/>
+                <span>{notice}</span>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                {issuedPrescriptionId&&(
+                  <a
+                    href={`/app/prescriptions/${issuedPrescriptionId}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 rounded-xl border border-emerald-300 bg-white px-3 py-1.5 text-xs font-bold text-emerald-800 shadow-2xs hover:bg-emerald-100"
+                  >
+                    View / print prescription →
+                  </a>
+                )}
+                {issuedPrescriptionId&&active?.phone&&active.care_communications_consent&&(
+                  <button
+                    type="button"
+                    onClick={()=>sendRxViaWhatsapp()}
+                    disabled={sendingRxWhatsapp}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white shadow-2xs hover:bg-emerald-700 disabled:opacity-50 cursor-pointer"
+                  >
+                    <Send className="size-3.5"/>
+                    {sendingRxWhatsapp?"Sending WhatsApp…":(lastRxWhatsappSent?"Resend Rx on WhatsApp":"Send Rx on WhatsApp")}
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* SUB-FORM: RECORD VISIT */}
+          {recording&&(
+            <form className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-4" onSubmit={saveEncounter}>
+              <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                <div>
+                  <span className="text-[10px] font-bold uppercase tracking-widest text-[#087fb9]">CLINICAL VISIT</span>
+                  <h4 className="text-base font-bold text-slate-900">Record Patient Encounter</h4>
+                </div>
+                <button type="button" onClick={()=>setRecording(false)} className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"><X className="size-4"/></button>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <label className={labelCls}>Visit type<select name="encounterType" defaultValue="consultation" className={inputCls}><option value="consultation">Consultation</option><option value="follow_up">Follow-up</option><option value="procedure">Procedure</option><option value="vaccination">Vaccination</option><option value="other">Other</option></select></label>
+                <label className={labelCls}>Visit date<input name="occurredAt" type="datetime-local" defaultValue={new Date().toISOString().slice(0,16)} required className={inputCls}/></label>
+              </div>
+              <label className={labelCls}>Linked appointment<select name="appointmentId" defaultValue="" className={inputCls}><option value="">No linked appointment</option>{timeline.map((item)=><option key={item.id} value={item.id}>{dateLabel(item.starts_at)} · {item.service?.name||"Appointment"}</option>)}</select></label>
+              <label className={labelCls}>Diagnosis / assessment<input name="diagnosis" placeholder="e.g. Type 2 diabetes review" className={inputCls}/></label>
+              <label className={labelCls}>Clinical note<textarea name="clinicalNote" rows={3} placeholder="Symptoms, observations and outcome" required className={textareaCls}/></label>
+              <label className={labelCls}>Treatment plan<textarea name="treatmentPlan" rows={2} placeholder="Medication, tests or care instructions" className={textareaCls}/></label>
+              <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 space-y-2">
+                <label className={labelCls}>Next follow-up<input name="followUpAt" type="datetime-local" value={encounterFollowUpAt} onChange={(event)=>setEncounterFollowUpAt(event.target.value)} className={inputCls}/></label>
+                <div className="flex flex-wrap gap-1.5">
+                  {[5,10,15,30].map((d)=><button key={d} type="button" onClick={()=>chooseFollowUpDays(d)} className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:border-[#087fb9] hover:text-[#087fb9] cursor-pointer">{d} days</button>)}
+                </div>
+                <p className="text-[11px] text-slate-500">Schedules a WhatsApp reminder 24 hours before the revisit if consent is active.</p>
+              </div>
+              {error&&<p className="rounded-xl bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700">{error}</p>}
+              <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                <button type="button" onClick={()=>setRecording(false)} className="h-10 rounded-xl border border-slate-200 bg-white px-4 text-xs font-bold text-slate-700 hover:bg-slate-50 cursor-pointer">Cancel</button>
+                <button disabled={saving} className="h-10 rounded-xl bg-slate-900 px-5 text-xs font-bold text-white shadow-sm hover:bg-slate-800 disabled:opacity-50 cursor-pointer">{saving?"Saving…":"Save clinical record"}</button>
+              </div>
+            </form>
+          )}
+
+          {/* SUB-FORM: EDIT PROFILE */}
+          {editing&&(
+            <form className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-4" onSubmit={saveProfile}>
+              <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                <div>
+                  <span className="text-[10px] font-bold uppercase tracking-widest text-[#087fb9]">PATIENT PROFILE</span>
+                  <h4 className="text-base font-bold text-slate-900">Edit Demographics &amp; Consent</h4>
+                </div>
+                <button type="button" onClick={()=>setEditing(false)} className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"><X className="size-4"/></button>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <label className={labelCls}>Full name<input name="fullName" defaultValue={active.full_name} required className={inputCls}/></label>
+                <label className={labelCls}>Email<input name="email" type="email" defaultValue={active.email??""} className={inputCls}/></label>
+                <label className={labelCls}>Age<input name="age" type="number" min="0" max="120" defaultValue={active.age??""} className={inputCls}/></label>
+                <label className={labelCls}>Location<input name="locality" defaultValue={active.locality??""} className={inputCls}/></label>
+                <label className={labelCls}>PIN code<input name="pincode" inputMode="numeric" pattern="[0-9]{6}" defaultValue={active.pincode??""} className={inputCls}/></label>
+                <label className={labelCls}>Health concern<input name="healthConcern" defaultValue={active.health_concern??""} className={inputCls}/></label>
+              </div>
+              <label className={labelCls}>Patient notes<textarea name="patientSummary" rows={3} defaultValue={active.patient_summary??""} className={textareaCls}/></label>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <label className="flex items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50/70 p-3 cursor-pointer">
+                  <input name="careConsent" type="checkbox" defaultChecked={active.care_communications_consent} className="mt-0.5 size-4 accent-[#087fb9]"/>
+                  <span className="text-xs"><b className="block text-slate-900">Care communications</b><small className="text-slate-500">Appointment, Rx &amp; dose reminders</small></span>
+                </label>
+                <label className="flex items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50/70 p-3 cursor-pointer">
+                  <input name="marketingConsent" type="checkbox" defaultChecked={active.marketing_consent} className="mt-0.5 size-4 accent-[#087fb9]"/>
+                  <span className="text-xs"><b className="block text-slate-900">Marketing consent</b><small className="text-slate-500">Health camps &amp; broadcasts</small></span>
+                </label>
+              </div>
+              {error&&<p className="rounded-xl bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700">{error}</p>}
+              <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                <button type="button" onClick={()=>setEditing(false)} className="h-10 rounded-xl border border-slate-200 bg-white px-4 text-xs font-bold text-slate-700 hover:bg-slate-50 cursor-pointer">Cancel</button>
+                <button disabled={saving} className="h-10 rounded-xl bg-slate-900 px-5 text-xs font-bold text-white shadow-sm hover:bg-slate-800 disabled:opacity-50 cursor-pointer">{saving?"Saving…":"Save profile"}</button>
+              </div>
+            </form>
+          )}
+
+          {/* SUB-FORM: ISSUE PRESCRIPTION (SYNTHYCON DIGITAL RX BUILDER) */}
+          {prescribing&&(
+            <form className="space-y-4" onSubmit={issuePrescription}>
+              {/* 1. Consultation Context & Quick Protocols */}
+              <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 shadow-2xs space-y-4">
+                <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                  <div>
+                    <span className="text-[10px] font-bold uppercase tracking-widest text-[#087fb9]">SYNTHYCON DIGITAL RX</span>
+                    <h4 className="text-base font-bold text-slate-900">Issue Clinical Prescription</h4>
+                  </div>
+                  <button type="button" onClick={()=>setPrescribing(false)} className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"><X className="size-4"/></button>
+                </div>
+
+                <div className="rounded-xl border border-teal-200/80 bg-teal-50/50 p-3 space-y-2">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-teal-900 block">1-Tap Clinical Protocols (Optional)</span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {INDIAN_RX_PROTOCOLS.map((proto)=>(
+                      <button
+                        key={proto.id}
+                        type="button"
+                        onClick={()=>applyRxProtocol(proto)}
+                        className="rounded-lg border border-teal-200 bg-white px-2.5 py-1 text-xs font-semibold text-teal-800 shadow-2xs transition hover:border-teal-400 hover:bg-teal-50 cursor-pointer"
+                      >
+                        {proto.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <label className={labelCls}>
+                    Issuing Doctor
+                    <select value={rxDoctorName} onChange={(e)=>setRxDoctorName(e.target.value)} className={inputCls}>
+                      <option value="">Clinic default clinician</option>
+                      {doctors.map((doc)=><option key={doc.id} value={doc.name}>{doc.name}</option>)}
+                    </select>
+                  </label>
+                  <label className={labelCls}>
+                    Linked Encounter
+                    <select name="encounterId" defaultValue="" className={inputCls}>
+                      <option value="">Walk-in / No linked encounter</option>
+                      {clinicalTimeline.map((item)=><option value={item.id} key={item.id}>{dateLabel(item.occurred_at)} · {item.diagnosis||item.encounter_type}</option>)}
+                    </select>
+                  </label>
+                  <label className={labelCls}>
+                    Diagnosis / Assessment
+                    <input name="diagnosis" value={rxDiagnosis} onChange={(e)=>setRxDiagnosis(e.target.value)} placeholder="e.g. Constipation / Acute gastritis" className={inputCls}/>
+                  </label>
+                  <label className={labelCls}>
+                    Allergies / Vitals (Optional)
+                    <input value={rxAllergiesVitals} onChange={(e)=>setRxAllergiesVitals(e.target.value)} placeholder="e.g. NKDA · BP 124/80 · Wt 68 kg" className={inputCls}/>
+                  </label>
+                </div>
+              </div>
+
+              {/* 2. Spacious Medicine Cards */}
+              <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 shadow-2xs space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                  <div>
+                    <h5 className="text-sm font-bold text-slate-900">Medicines ({medicines.length})</h5>
+                    <p className="text-[11px] text-slate-500">2.4L+ Indian brands, OTC/probiotics &amp; clinic saved formulary</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={()=>setMedicines((current)=>[...current,emptyMedicine()])}
+                    className="inline-flex h-8 items-center gap-1 rounded-xl border border-[#087fb9]/30 bg-sky-50 px-3 text-xs font-bold text-[#087fb9] transition hover:bg-sky-100 cursor-pointer"
+                  >
+                    <Plus className="size-3.5"/> Add Medicine
+                  </button>
+                </div>
+
+                <div className="space-y-3">
+                  {medicines.map((medicine,index)=>(
+                    <div key={index} className="rounded-2xl border border-slate-200/90 bg-slate-50/50 p-3.5 space-y-3">
+                      <div className="flex items-start gap-2.5">
+                        <span className="mt-2.5 flex size-6 shrink-0 items-center justify-center rounded-lg bg-slate-900 text-[11px] font-bold text-white">
+                          {index+1}
+                        </span>
+                        <div className="flex-1 min-w-0">
+                          <MedicineLookup
+                            value={medicine.medicineName}
+                            selection={medicine.catalogueSelection}
+                            onChange={(value,selection)=>applyMedicineSelection(index,value,selection)}
+                          />
+                        </div>
+                        {medicines.length>1&&(
+                          <button
+                            type="button"
+                            aria-label="Remove medicine"
+                            onClick={()=>setMedicines((current)=>current.filter((_,itemIndex)=>itemIndex!==index))}
+                            className="mt-1.5 grid size-8 shrink-0 place-items-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600 cursor-pointer"
+                          >
+                            <Trash2 className="size-4"/>
+                          </button>
+                        )}
+                      </div>
+
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                        <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                          Dosage
+                          <input
+                            aria-label="Dosage"
+                            placeholder="1 Tab / 15 ml"
+                            value={medicine.dosage}
+                            onChange={(event)=>updateMedicine(index,"dosage",event.target.value)}
+                            className="mt-1 h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-900 focus:border-[#087fb9] focus:outline-none"
+                          />
+                        </label>
+                        <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                          Frequency *
+                          <input
+                            aria-label="Frequency"
+                            placeholder="1-0-1 / SOS"
+                            value={medicine.frequency}
+                            onChange={(event)=>{const v=event.target.value;updateMedicine(index,"frequency",v);updateMedicine(index,"reminderTimes",defaultReminderTimesForFrequency(v));}}
+                            required
+                            className="mt-1 h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-900 focus:border-[#087fb9] focus:outline-none"
+                          />
+                        </label>
+                        <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                          Duration
+                          <input
+                            aria-label="Duration"
+                            placeholder="5 days"
+                            value={medicine.duration}
+                            onChange={(event)=>{const v=event.target.value;updateMedicine(index,"duration",v);updateMedicine(index,"reminderDays",parseDurationDays(v));}}
+                            className="mt-1 h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-900 focus:border-[#087fb9] focus:outline-none"
+                          />
+                        </label>
+                        <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                          Timing
+                          <input
+                            aria-label="Instructions"
+                            placeholder="After food"
+                            value={medicine.instructions}
+                            onChange={(event)=>updateMedicine(index,"instructions",event.target.value)}
+                            className="mt-1 h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-900 focus:border-[#087fb9] focus:outline-none"
+                          />
+                        </label>
+                      </div>
+
+                      {/* Quick Chip Selectors */}
+                      <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                        <span className="font-bold text-slate-400">Freq:</span>
+                        {INDIAN_FREQUENCY_CHIPS.map((chip)=>(
+                          <button key={chip} type="button" onClick={()=>{updateMedicine(index,"frequency",chip);updateMedicine(index,"reminderTimes",defaultReminderTimesForFrequency(chip));}} className={`rounded-md border px-2 py-0.5 font-semibold transition cursor-pointer ${medicine.frequency.trim().toUpperCase()===chip?"border-[#087fb9] bg-[#087fb9] text-white":"border-slate-200 bg-white text-slate-600 hover:border-slate-300"}`}>{chip}</button>
+                        ))}
+                        <span className="ml-1 font-bold text-slate-400">Dur:</span>
+                        {INDIAN_DURATION_CHIPS.map((chip)=>(
+                          <button key={chip} type="button" onClick={()=>{updateMedicine(index,"duration",chip);updateMedicine(index,"reminderDays",parseDurationDays(chip));}} className={`rounded-md border px-2 py-0.5 font-semibold transition cursor-pointer ${medicine.duration===chip?"border-[#087fb9] bg-[#087fb9] text-white":"border-slate-200 bg-white text-slate-600 hover:border-slate-300"}`}>{chip}</button>
+                        ))}
+                        <span className="ml-1 font-bold text-slate-400">When:</span>
+                        {INDIAN_TIMING_CHIPS.map((chip)=>(
+                          <button key={chip} type="button" onClick={()=>updateMedicine(index,"instructions",chip)} className={`rounded-md border px-2 py-0.5 font-semibold transition cursor-pointer ${medicine.instructions===chip?"border-[#087fb9] bg-[#087fb9] text-white":"border-slate-200 bg-white text-slate-600 hover:border-slate-300"}`}>{chip}</button>
+                        ))}
+                      </div>
+
+                      {/* Dose Reminder Config */}
+                      <div className="rounded-xl border border-slate-200/80 bg-white p-2.5 space-y-2">
+                        <label className="flex items-start gap-2 cursor-pointer">
+                          <input type="checkbox" checked={medicine.reminderEnabled} disabled={!active.care_communications_consent} onChange={(event)=>updateMedicine(index,"reminderEnabled",event.target.checked)} className="mt-0.5 size-4 accent-[#087fb9]"/>
+                          <span className="text-xs">
+                            <b className="text-slate-800">WhatsApp Medication Reminders</b>
+                            <small className="block text-slate-500">{active.care_communications_consent?"Automatically reminds patient at each scheduled time.":"Requires active care communication consent."}</small>
+                          </span>
+                        </label>
+                        {medicine.reminderEnabled&&(
+                          <div className="grid grid-cols-2 gap-2.5 pl-6">
+                            <label className="block text-[10px] font-bold uppercase text-slate-500">
+                              Times (24h)
+                              <input value={medicine.reminderTimes} placeholder="09:00, 21:00" onChange={(event)=>updateMedicine(index,"reminderTimes",event.target.value)} className="mt-1 h-8 w-full rounded-lg border border-slate-200 px-2 text-xs font-medium"/>
+                            </label>
+                            <label className="block text-[10px] font-bold uppercase text-slate-500">
+                              Days
+                              <input type="number" min="1" max="365" value={medicine.reminderDays} onChange={(event)=>updateMedicine(index,"reminderDays",Number(event.target.value))} className="mt-1 h-8 w-full rounded-lg border border-slate-200 px-2 text-xs font-medium"/>
+                            </label>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* 3. Tests, Advice, Follow-Up & Auto WhatsApp Send */}
+              <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 shadow-2xs space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <label className={labelCls}>Tests Requested<textarea name="testsRequested" rows={2} placeholder="e.g. CBC, LFT, Fasting Lipid Profile" className={textareaCls}/></label>
+                  <label className={labelCls}>Clinical Advice<textarea name="advice" rows={2} value={rxAdvice} onChange={(e)=>setRxAdvice(e.target.value)} placeholder="Diet, hydration, warning signs..." className={textareaCls}/></label>
+                </div>
+                <label className={labelCls}>
+                  Follow-up Date (Future Only)
+                  <input name="followUpAt" type="datetime-local" min={new Date(Date.now()-new Date().getTimezoneOffset()*60_000).toISOString().slice(0,16)} className={inputCls}/>
+                </label>
+
+                <label className="flex items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50/70 p-3.5 cursor-pointer">
+                  <input type="checkbox" checked={rxAutoSendWhatsapp} disabled={!active.phone||!active.care_communications_consent} onChange={(e)=>setRxAutoSendWhatsapp(e.target.checked)} className="mt-0.5 size-4 accent-emerald-600"/>
+                  <div className="text-xs">
+                    <b className="text-emerald-950 block">Auto-send Digital Rx &amp; Care Pass on WhatsApp</b>
+                    <small className="text-emerald-800/80">{active.phone&&active.care_communications_consent?"Sends medicine summary + Care Pass link on issue (automatically uses approved template outside 24h window).":"Patient mobile number and care-communication consent are required."}</small>
+                  </div>
+                </label>
+
+                {error&&<p className="rounded-xl bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700">{error}</p>}
+
+                <div className="flex flex-wrap items-center justify-end gap-2.5 pt-2 border-t border-slate-100">
+                  <button type="button" onClick={()=>setPrescribing(false)} className="h-10 rounded-xl border border-slate-200 bg-white px-4 text-xs font-bold text-slate-700 hover:bg-slate-50 cursor-pointer">Cancel</button>
+                  <button disabled={saving} className="inline-flex h-10 items-center gap-2 rounded-xl bg-gradient-to-r from-[#087fb9] to-teal-500 px-5 text-xs font-bold text-white shadow-md hover:opacity-95 disabled:opacity-50 cursor-pointer">
+                    <Send className="size-3.5"/>
+                    {saving?"Issuing Prescription…":"Issue prescription"}
+                  </button>
+                </div>
+              </div>
+            </form>
+          )}
+
+          {/* OTHER SUB-FORMS: CARE PLAN / HOUSEHOLD / TASK / VOICE FOLLOWUP / UPLOAD */}
+          {creatingCarePlan&&(
+            <form key={carePlanTemplate} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-4" onSubmit={saveCarePlan}>
+              <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                <div><span className="text-[10px] font-bold uppercase tracking-widest text-[#087fb9]">CONTINUED CARE</span><h4 className="text-base font-bold text-slate-900">Create Structured Care Plan</h4></div>
+                <button type="button" onClick={()=>setCreatingCarePlan(false)} className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 cursor-pointer"><X className="size-4"/></button>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {Object.entries(carePlanTemplates).map(([key,template])=><button key={key} type="button" onClick={()=>setCarePlanTemplate(key as keyof typeof carePlanTemplates)} className={`rounded-lg border px-2.5 py-1 text-xs font-semibold cursor-pointer ${carePlanTemplate===key?"border-[#087fb9] bg-[#087fb9] text-white":"border-slate-200 bg-slate-50 text-slate-700"}`}>{template.label}</button>)}
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <label className={labelCls}>Plan type<select name="planType" defaultValue={carePlanTemplates[carePlanTemplate].planType} className={inputCls}><option value="post_visit">Post-visit care</option><option value="chronic_care">Chronic care</option><option value="preventive">Preventive care</option><option value="recovery">Recovery</option><option value="other">Other</option></select></label>
+                <label className={labelCls}>Assign to<select name="assignedTo" defaultValue="" className={inputCls}><option value="">Clinic queue</option>{staff.filter((item)=>item.user_id).map((item)=><option value={item.user_id!} key={item.user_id!}>{item.name}</option>)}</select></label>
+              </div>
+              <label className={labelCls}>Plan title<input name="title" defaultValue={carePlanTemplates[carePlanTemplate].title} minLength={2} maxLength={160} required className={inputCls}/></label>
+              <label className={labelCls}>Care goal<textarea name="goal" defaultValue={carePlanTemplates[carePlanTemplate].goal} maxLength={1000} rows={2} className={textareaCls}/></label>
+              <label className={labelCls}>Instructions<textarea name="instructions" defaultValue={carePlanTemplates[carePlanTemplate].instructions} maxLength={4000} rows={3} className={textareaCls}/></label>
+              <label className={labelCls}>Linked visit<select name="encounterId" defaultValue="" className={inputCls}><option value="">No linked visit</option>{clinicalTimeline.map((item)=><option value={item.id} key={item.id}>{dateLabel(item.occurred_at)} · {item.diagnosis||item.encounter_type}</option>)}</select></label>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <label className={labelCls}>Start date<input name="startsOn" type="date" defaultValue={new Date().toISOString().slice(0,10)} required className={inputCls}/></label>
+                <label className={labelCls}>Target date<input name="targetDate" type="date" className={inputCls}/></label>
+                <label className={labelCls}>Next review<input name="nextReviewAt" type="datetime-local" className={inputCls}/></label>
+              </div>
+              <label className="flex items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50 p-3 cursor-pointer">
+                <input name="schedulePatientReminder" type="checkbox" disabled={!active.care_communications_consent||!active.phone} className="mt-0.5 size-4 accent-[#087fb9]"/>
+                <span className="text-xs"><b className="text-slate-900 block">Schedule WhatsApp review reminder</b><small className="text-slate-500">Uses approved care template when due.</small></span>
+              </label>
+              {error&&<p className="rounded-xl bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700">{error}</p>}
+              <div className="flex justify-end gap-2"><button type="button" onClick={()=>setCreatingCarePlan(false)} className="h-10 rounded-xl border border-slate-200 px-4 text-xs font-bold text-slate-700 cursor-pointer">Cancel</button><button disabled={saving} className="h-10 rounded-xl bg-slate-900 px-5 text-xs font-bold text-white cursor-pointer">{saving?"Activating…":"Activate care plan"}</button></div>
+            </form>
+          )}
+
+          {managingFamily&&(
+            <form className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-4" onSubmit={saveGuardian}>
+              <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                <div><span className="text-[10px] font-bold uppercase tracking-widest text-[#087fb9]">HOUSEHOLD ACCESS</span><h4 className="text-base font-bold text-slate-900">Add Booking Contact</h4></div>
+                <button type="button" onClick={()=>setManagingFamily(false)} className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 cursor-pointer"><X className="size-4"/></button>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <label className={labelCls}>Contact name<input name="guardianName" minLength={2} maxLength={120} required className={inputCls}/></label>
+                <label className={labelCls}>Mobile number<input name="guardianPhone" inputMode="tel" minLength={10} maxLength={40} required className={inputCls}/></label>
+              </div>
+              <label className={labelCls}>Relationship<select name="relationship" defaultValue="child" className={inputCls}><option value="child">Parent / guardian of patient</option><option value="parent">Patient manages parent</option><option value="spouse">Spouse</option><option value="relative">Relative</option><option value="other">Other / dependant</option></select></label>
+              <label className="flex items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50 p-3 cursor-pointer"><input name="staffVerified" type="checkbox" className="mt-0.5 size-4 accent-[#087fb9]"/><span className="text-xs"><b className="text-slate-900 block">Staff verified this contact</b><small className="text-slate-500">Supports bookings/reminders only.</small></span></label>
+              {error&&<p className="rounded-xl bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700">{error}</p>}
+              <div className="flex justify-end gap-2"><button type="button" onClick={()=>setManagingFamily(false)} className="h-10 rounded-xl border border-slate-200 px-4 text-xs font-bold text-slate-700 cursor-pointer">Cancel</button><button disabled={saving} className="h-10 rounded-xl bg-slate-900 px-5 text-xs font-bold text-white cursor-pointer">{saving?"Saving…":"Save booking contact"}</button></div>
+            </form>
+          )}
+
+          {creatingTask&&(
+            <form className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-4" onSubmit={saveTask}>
+              <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                <div><span className="text-[10px] font-bold uppercase tracking-widest text-[#087fb9]">STAFF ACTION</span><h4 className="text-base font-bold text-slate-900">Add Care Task</h4></div>
+                <button type="button" onClick={()=>setCreatingTask(false)} className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 cursor-pointer"><X className="size-4"/></button>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <label className={labelCls}>Task type<select name="taskType" defaultValue="care" className={inputCls}><option value="care">General care</option><option value="call">Patient call</option><option value="test_review">Review test result</option><option value="document">Collect document</option><option value="follow_up">Follow-up action</option><option value="other">Other</option></select></label>
+                <label className={labelCls}>Priority<select name="priority" defaultValue="normal" className={inputCls}><option value="low">Low</option><option value="normal">Normal</option><option value="high">High</option><option value="urgent">Urgent</option></select></label>
+              </div>
+              <label className={labelCls}>Assign to<select name="assignedTo" defaultValue="" className={inputCls}><option value="">Unassigned clinic queue</option>{staff.filter((item)=>item.user_id).map((item)=><option value={item.user_id!} key={item.user_id!}>{item.name}</option>)}</select></label>
+              <label className={labelCls}>Task title<input name="title" maxLength={160} placeholder="e.g. Call patient after lab result" required className={inputCls}/></label>
+              <label className={labelCls}>Instructions<textarea name="details" maxLength={2000} rows={3} className={textareaCls}/></label>
+              <label className={labelCls}>Due date and time<input name="dueAt" type="datetime-local" className={inputCls}/></label>
+              {error&&<p className="rounded-xl bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700">{error}</p>}
+              <div className="flex justify-end gap-2"><button type="button" onClick={()=>setCreatingTask(false)} className="h-10 rounded-xl border border-slate-200 px-4 text-xs font-bold text-slate-700 cursor-pointer">Cancel</button><button disabled={saving} className="h-10 rounded-xl bg-slate-900 px-5 text-xs font-bold text-white cursor-pointer">{saving?"Adding…":"Add to queue"}</button></div>
+            </form>
+          )}
+
+          {schedulingVoiceFollowup&&(
+            <form className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-4" onSubmit={saveVoiceFollowup}>
+              <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                <div><span className="text-[10px] font-bold uppercase tracking-widest text-[#087fb9]">VOICE AI REMINDER</span><h4 className="text-base font-bold text-slate-900">Schedule Outbound AI Call</h4></div>
+                <button type="button" onClick={()=>setSchedulingVoiceFollowup(false)} className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 cursor-pointer"><X className="size-4"/></button>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <label className={labelCls}>Case type<select name="followupType" value={voiceFollowupType} onChange={(e)=>setVoiceFollowupType(e.target.value)} className={inputCls}><option value="routine_followup">Routine Follow-Up</option><option value="critical_followup">Critical Follow-Up</option><option value="vaccination">Vaccination Dose</option><option value="lab_review">Lab Review</option><option value="chronic_care">Chronic Care Check-In</option><option value="post_procedure">Post-Procedure Check</option></select></label>
+                <label className={labelCls}>Priority<select name="priority" defaultValue="high" className={inputCls}><option value="normal">Normal</option><option value="high">High</option><option value="critical">Critical</option></select></label>
+              </div>
+              <label className={labelCls}>Doctor<input name="doctorName" placeholder="e.g. Dr Suman Chatterjee" className={inputCls}/></label>
+              <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 space-y-2">
+                <label className={labelCls}>Due date &amp; time<input name="dueAt" type="datetime-local" value={voiceFollowupDueAt} onChange={(e)=>setVoiceFollowupDueAt(e.target.value)} required className={inputCls}/></label>
+                <div className="flex flex-wrap gap-1.5">{[{l:"1 Week",d:7},{l:"2 Weeks",d:14},{l:"1 Month",d:30},{l:"3 Months",d:90}].map((x)=><button key={x.d} type="button" onClick={()=>chooseVoiceFollowupDays(x.d)} className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:border-[#087fb9] cursor-pointer">{x.l}</button>)}</div>
+              </div>
+              {voiceFollowupType==="vaccination"&&<div className="grid grid-cols-2 gap-3"><label className={labelCls}>Vaccine name<input name="vaccineName" required className={inputCls}/></label><label className={labelCls}>Dose number<input name="doseNumber" className={inputCls}/></label></div>}
+              <label className={labelCls}>Clinical reason / notes<textarea name="reason" rows={2} className={textareaCls}/></label>
+              {error&&<p className="rounded-xl bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700">{error}</p>}
+              <div className="flex justify-end gap-2"><button type="button" onClick={()=>setSchedulingVoiceFollowup(false)} className="h-10 rounded-xl border border-slate-200 px-4 text-xs font-bold text-slate-700 cursor-pointer">Cancel</button><button disabled={saving} className="h-10 rounded-xl bg-slate-900 px-5 text-xs font-bold text-white cursor-pointer">{saving?"Scheduling…":"Schedule Voice AI Call"}</button></div>
+            </form>
+          )}
+
+          {uploading&&(
+            <form className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-4" onSubmit={uploadDocument}>
+              <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                <div><span className="text-[10px] font-bold uppercase tracking-widest text-[#087fb9]">PRIVATE DOCUMENT</span><h4 className="text-base font-bold text-slate-900">Upload Clinical File</h4></div>
+                <button type="button" onClick={()=>setUploading(false)} className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 cursor-pointer"><X className="size-4"/></button>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <label className={labelCls}>Document type<select name="documentType" defaultValue="lab_report" className={inputCls}><option value="lab_report">Lab report</option><option value="imaging">Imaging / scan</option><option value="prescription">External prescription</option><option value="referral">Referral</option><option value="consent">Consent</option><option value="other">Other</option></select></label>
+                <label className={labelCls}>Title<input name="title" placeholder="e.g. HbA1c report" required className={inputCls}/></label>
+              </div>
+              <label className={labelCls}>Linked encounter<select name="encounterId" defaultValue="" className={inputCls}><option value="">No linked encounter</option>{clinicalTimeline.map((item)=><option value={item.id} key={item.id}>{dateLabel(item.occurred_at)} · {item.diagnosis||item.encounter_type}</option>)}</select></label>
+              <label className={labelCls}>Clinical file (PDF, JPEG, PNG or WebP · max 10 MB)<input name="file" type="file" accept=".pdf,image/jpeg,image/png,image/webp" required className="mt-1 block w-full rounded-xl border border-dashed border-slate-300 bg-slate-50 p-3 text-xs text-slate-600"/></label>
+              {error&&<p className="rounded-xl bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700">{error}</p>}
+              <div className="flex justify-end gap-2"><button type="button" onClick={()=>setUploading(false)} className="h-10 rounded-xl border border-slate-200 px-4 text-xs font-bold text-slate-700 cursor-pointer">Cancel</button><button disabled={saving} className="h-10 rounded-xl bg-slate-900 px-5 text-xs font-bold text-white cursor-pointer">{saving?"Uploading…":"Upload securely"}</button></div>
+            </form>
+          )}
+
+          {/* TAB 1: OVERVIEW */}
+          {!anySubForm&&drawerTab==="overview"&&(
+            <div className="space-y-4">
+              {/* Quick Actions Grid (Synthycon Cards) */}
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                <button type="button" onClick={()=>openMode("prescribe")} className="flex flex-col items-start gap-1 rounded-2xl border border-[#087fb9]/35 bg-gradient-to-br from-sky-50 to-teal-50/70 p-3.5 text-left shadow-2xs transition hover:border-[#087fb9] cursor-pointer">
+                  <span className="grid size-8 place-items-center rounded-xl bg-[#087fb9] text-white"><FileText className="size-4"/></span>
+                  <b className="mt-1 text-xs font-bold text-slate-900">Issue Prescription</b>
+                  <small className="text-[11px] text-slate-600">Digital Rx + WhatsApp</small>
+                </button>
+                <button type="button" onClick={()=>openMode("record")} className="flex flex-col items-start gap-1 rounded-2xl border border-slate-200 bg-white p-3.5 text-left shadow-2xs transition hover:border-slate-300 cursor-pointer">
+                  <span className="grid size-8 place-items-center rounded-xl bg-slate-900 text-white"><Stethoscope className="size-4"/></span>
+                  <b className="mt-1 text-xs font-bold text-slate-900">Record Visit</b>
+                  <small className="text-[11px] text-slate-500">Clinical note &amp; revisit</small>
+                </button>
+                <button type="button" onClick={()=>openMode("voice_followup")} className="flex flex-col items-start gap-1 rounded-2xl border border-slate-200 bg-white p-3.5 text-left shadow-2xs transition hover:border-slate-300 cursor-pointer">
+                  <span className="grid size-8 place-items-center rounded-xl bg-indigo-50 text-indigo-600"><Phone className="size-4"/></span>
+                  <b className="mt-1 text-xs font-bold text-slate-900">Voice Follow-Up</b>
+                  <small className="text-[11px] text-slate-500">AI reminder / vaccine</small>
+                </button>
+                <button type="button" onClick={()=>openMode("upload")} className="flex flex-col items-start gap-1 rounded-2xl border border-slate-200 bg-white p-3.5 text-left shadow-2xs transition hover:border-slate-300 cursor-pointer">
+                  <span className="grid size-8 place-items-center rounded-xl bg-amber-50 text-amber-600"><Upload className="size-4"/></span>
+                  <b className="mt-1 text-xs font-bold text-slate-900">Upload Report</b>
+                  <small className="text-[11px] text-slate-500">Lab PDFs &amp; scans</small>
+                </button>
+                {canManageFamily&&(
+                  <button type="button" onClick={()=>openMode("care_plan")} className="flex flex-col items-start gap-1 rounded-2xl border border-slate-200 bg-white p-3.5 text-left shadow-2xs transition hover:border-slate-300 cursor-pointer">
+                    <span className="grid size-8 place-items-center rounded-xl bg-emerald-50 text-emerald-600"><HeartPulse className="size-4"/></span>
+                    <b className="mt-1 text-xs font-bold text-slate-900">Care Plan</b>
+                    <small className="text-[11px] text-slate-500">Goals &amp; review dates</small>
+                  </button>
+                )}
+                <button type="button" onClick={()=>openMode("task")} className="flex flex-col items-start gap-1 rounded-2xl border border-slate-200 bg-white p-3.5 text-left shadow-2xs transition hover:border-slate-300 cursor-pointer">
+                  <span className="grid size-8 place-items-center rounded-xl bg-slate-100 text-slate-700"><ClipboardCheck className="size-4"/></span>
+                  <b className="mt-1 text-xs font-bold text-slate-900">Staff Task</b>
+                  <small className="text-[11px] text-slate-500">Lab follow-up / call</small>
+                </button>
+              </div>
+
+              {/* Journey Card */}
+              {activeJourney&&(
+                <section className={`rounded-2xl border p-4 shadow-2xs ${activeJourney.ready?"border-emerald-200 bg-emerald-50/50":"border-slate-200 bg-white"}`}>
+                  <div className="flex items-center justify-between gap-3">
+                    <div>
+                      <span className="text-[10px] font-bold uppercase tracking-widest text-[#087fb9]">PATIENT JOURNEY</span>
+                      <h4 className="text-sm font-bold text-slate-900">{activeJourney.ready?"Ready for continued care":activeJourney.nextAction}</h4>
+                    </div>
+                    <strong className="text-lg font-extrabold text-[#087fb9]">{activeJourney.percent}%</strong>
+                  </div>
+                  <div className="my-2.5 h-1.5 overflow-hidden rounded-full bg-slate-100">
+                    <div className="h-full rounded-full bg-gradient-to-r from-[#087fb9] to-teal-500 transition-all" style={{width:`${activeJourney.percent}%`}}/>
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-[11px] font-semibold">
+                    {activeJourney.steps.map((step,index)=>(
+                      <div key={step.key} className={`flex items-center gap-1.5 ${step.complete?"text-emerald-700":"text-slate-400"}`}>
+                        <span className={`grid size-5 shrink-0 place-items-center rounded-full text-[10px] font-bold ${step.complete?"bg-emerald-100 text-emerald-700":"bg-slate-100 text-slate-500"}`}>{step.complete?"✓":index+1}</span>
+                        <span className="truncate">{step.label}</span>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              )}
+
+              {/* Demographics & Health Concern */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                <div className="rounded-xl border border-slate-200 bg-white p-3"><span className="text-[10px] font-bold uppercase text-slate-400 block">Mobile</span><b className="text-xs text-slate-900">{active.phone||"—"}</b></div>
+                <div className="rounded-xl border border-slate-200 bg-white p-3"><span className="text-[10px] font-bold uppercase text-slate-400 block">Email</span><b className="truncate block text-xs text-slate-900">{active.email||"—"}</b></div>
+                <div className="rounded-xl border border-slate-200 bg-white p-3"><span className="text-[10px] font-bold uppercase text-slate-400 block">Age</span><b className="text-xs text-slate-900">{active.age!=null?`${active.age} yrs`:"—"}</b></div>
+                <div className="rounded-xl border border-slate-200 bg-white p-3"><span className="text-[10px] font-bold uppercase text-slate-400 block">Location</span><b className="text-xs text-slate-900">{[active.locality,active.pincode].filter(Boolean).join(" · ")||"—"}</b></div>
+              </div>
+
+              <div className="rounded-2xl border border-slate-200 bg-white p-4 space-y-2">
+                <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400 block">Latest Health Concern</span>
+                <p className="text-sm font-semibold text-slate-900">{active.health_concern||"Not specified"}</p>
+                {active.patient_summary&&<p className="text-xs text-slate-600 leading-relaxed">{active.patient_summary}</p>}
+                <div className="flex flex-wrap gap-2 pt-2 border-t border-slate-100 text-[11px]">
+                  <span className={`rounded-full px-2.5 py-0.5 font-semibold ${active.care_communications_consent?"bg-emerald-50 text-emerald-700":"bg-slate-100 text-slate-500"}`}>Care Reminders: {active.care_communications_consent?"Allowed":"Off"}</span>
+                  <span className={`rounded-full px-2.5 py-0.5 font-semibold ${active.marketing_consent?"bg-sky-50 text-[#087fb9]":"bg-slate-100 text-slate-500"}`}>Broadcasts: {active.marketing_consent?"Opted In":"Not opted in"}</span>
+                </div>
+              </div>
+
+              {/* Household */}
+              <div className="rounded-2xl border border-slate-200 bg-white p-4 space-y-3">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400">HOUSEHOLD &amp; GUARDIANS</span>
+                    <h4 className="text-sm font-bold text-slate-900">{activeGuardians.length} booking contact{activeGuardians.length===1?"":"s"}</h4>
+                  </div>
+                  {canManageFamily&&<button type="button" onClick={()=>openMode("family")} className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 text-xs font-bold text-slate-700 hover:bg-slate-100 cursor-pointer"><UserPlus className="size-3.5"/> Add</button>}
+                </div>
+                {activeGuardians.length===0?<p className="text-xs text-slate-500">No guardian or family booking contact recorded.</p>:activeGuardians.map((item)=>(
+                  <div key={item.id} className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50 px-3 py-2 text-xs">
+                    <div><b className="text-slate-900">{item.guardian_name}</b><span className="ml-2 text-slate-500">{item.guardian_phone} · {item.relationship}</span></div>
+                    <div className="flex items-center gap-2">
+                      <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-semibold text-slate-600 border border-slate-200">{item.verification_status.replaceAll("_"," ")}</span>
+                      {canManageFamily&&<button type="button" onClick={()=>removeGuardian(item.id)} disabled={saving} className="text-rose-600 font-semibold cursor-pointer">Remove</button>}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* TAB 2: HISTORY & RX */}
+          {!anySubForm&&drawerTab==="history"&&(
+            <div className="space-y-4">
+              <div className="rounded-2xl border border-slate-200 bg-white p-4 space-y-3">
+                <div className="flex items-center justify-between">
+                  <div><span className="text-[10px] font-bold uppercase tracking-widest text-[#087fb9]">DIGITAL PRESCRIPTIONS</span><h4 className="text-sm font-bold text-slate-900">{activePrescriptions.length} Issued</h4></div>
+                  <button type="button" onClick={()=>openMode("prescribe")} className="inline-flex h-8 items-center gap-1 rounded-lg bg-[#087fb9] px-3 text-xs font-bold text-white cursor-pointer"><Plus className="size-3.5"/> New Rx</button>
+                </div>
+                {activePrescriptions.length===0?<p className="text-xs text-slate-500">No digital prescription issued yet.</p>:activePrescriptions.map((item)=>{
+                  const cleanDiag=item.diagnosis?.replace(/\s*\[(?:Clinical|RxBy):[^\]]+\]/gi,"").trim();
+                  const rxBy=item.diagnosis?.match(/\[RxBy:\s*([^\]]+)\]/i)?.[1]?.trim();
+                  return (
+                    <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-100 bg-slate-50/70 p-3 text-xs">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono font-bold text-[#087fb9]">{item.prescription_number}</span>
+                          <span className="text-slate-400">· {dateLabel(item.issued_at)}</span>
+                        </div>
+                        <p className="mt-0.5 font-semibold text-slate-800">{item.items.length} medicine{item.items.length===1?"":"s"}{cleanDiag?` · ${cleanDiag}`:""}{rxBy?` · ${rxBy}`:""}</p>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        {active.phone&&active.care_communications_consent&&(
+                          <button type="button" onClick={()=>sendRxViaWhatsapp(rxBy,item.prescription_number)} disabled={sendingRxWhatsapp} className="inline-flex h-7 items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 text-[11px] font-bold text-emerald-700 hover:bg-emerald-100 cursor-pointer">
+                            <Send className="size-3"/> WhatsApp
+                          </button>
+                        )}
+                        <a href={`/app/prescriptions/${item.id}`} target="_blank" rel="noreferrer" className="inline-flex h-7 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-[11px] font-bold text-slate-800 hover:bg-slate-100">
+                          <ExternalLink className="size-3"/> View / PDF
+                        </a>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="rounded-2xl border border-slate-200 bg-white p-4 space-y-3">
+                <div className="flex items-center justify-between">
+                  <div><span className="text-[10px] font-bold uppercase tracking-widest text-slate-400">CLINICAL DOCUMENTS</span><h4 className="text-sm font-bold text-slate-900">{activeDocuments.length} Files</h4></div>
+                  <button type="button" onClick={()=>openMode("upload")} className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-200 px-2.5 text-xs font-bold text-slate-700 cursor-pointer"><Upload className="size-3.5"/> Upload</button>
+                </div>
+                {activeDocuments.length===0?<p className="text-xs text-slate-500">No report or scan uploaded yet.</p>:activeDocuments.map((item)=>(
+                  <div key={item.id} className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50/70 p-3 text-xs">
+                    <div><b className="text-slate-900">{item.title}</b><span className="block text-slate-500">{dateLabel(item.created_at)} · {item.document_type.replaceAll("_"," ")} · {(item.file_size_bytes/1024/1024).toFixed(1)} MB</span></div>
+                    <a href={`/api/patients/documents/${item.id}`} target="_blank" rel="noreferrer" className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-bold text-slate-800">Open</a>
+                  </div>
+                ))}
+              </div>
+
+              <div className="rounded-2xl border border-slate-200 bg-white p-4 space-y-3">
+                <div><span className="text-[10px] font-bold uppercase tracking-widest text-slate-400">CLINICAL ENCOUNTERS</span><h4 className="text-sm font-bold text-slate-900">{clinicalTimeline.length} Visits</h4></div>
+                {clinicalTimeline.length===0?<p className="text-xs text-slate-500">No clinical visit recorded yet.</p>:clinicalTimeline.map((item)=>(
+                  <div key={item.id} className="rounded-xl border border-slate-100 bg-slate-50/70 p-3 text-xs space-y-1">
+                    <div className="flex items-center justify-between"><b className="text-slate-900">{item.diagnosis||item.encounter_type.replaceAll("_"," ")}</b><span className="text-slate-400">{dateLabel(item.occurred_at)}</span></div>
+                    <p className="text-slate-600">{item.clinical_note}</p>
+                    {item.treatment_plan&&<p className="text-slate-700"><b>Plan:</b> {item.treatment_plan}</p>}
+                  </div>
+                ))}
+              </div>
+
+              <div className="rounded-2xl border border-slate-200 bg-white p-4 space-y-3">
+                <div><span className="text-[10px] font-bold uppercase tracking-widest text-slate-400">APPOINTMENT HISTORY</span><h4 className="text-sm font-bold text-slate-900">{timeline.length} Bookings</h4></div>
+                {timeline.length===0?<p className="text-xs text-slate-500">No linked appointments.</p>:timeline.map((item)=>(
+                  <div key={item.id} className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50/70 p-3 text-xs">
+                    <div><b className="text-slate-900">{item.service?.name||"Appointment"}</b><span className="block text-slate-500">{dateLabel(item.starts_at)} · {item.resource?.name||"Provider"}</span></div>
+                    <span className="rounded-full bg-white px-2.5 py-0.5 text-[10px] font-bold uppercase text-slate-600 border border-slate-200">{item.status.replaceAll("_"," ")}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* TAB 3: FOLLOW-UPS, CARE PLANS & CONSENTS */}
+          {!anySubForm&&drawerTab==="care"&&(
+            <div className="space-y-4">
+              <div className="rounded-2xl border border-slate-200 bg-white p-4 space-y-3">
+                <div className="flex items-center justify-between">
+                  <div><span className="text-[10px] font-bold uppercase tracking-widest text-[#087fb9]">VOICE AI FOLLOW-UPS</span><h4 className="text-sm font-bold text-slate-900">{voiceFollowups.length} Scheduled</h4></div>
+                  <button type="button" onClick={()=>openMode("voice_followup")} className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-200 px-2.5 text-xs font-bold text-slate-700 cursor-pointer"><Phone className="size-3.5"/> Schedule</button>
+                </div>
+                {voiceFollowups.length===0?<p className="text-xs text-slate-500">No outbound voice follow-up scheduled yet.</p>:voiceFollowups.map((item)=>(
+                  <div key={item.id} className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50 p-3 text-xs">
+                    <div><b className="text-slate-900">{dateLabel(item.due_at)}{item.vaccine_name?` · ${item.vaccine_name}`:""}</b><span className="block text-slate-500">{item.followup_type.replaceAll("_"," ")} · {item.status}</span></div>
+                    <div className="flex gap-1.5">{item.status==="pending"&&<button type="button" disabled={saving} onClick={()=>updateVoiceFollowupStatus(item.id,"completed")} className="rounded-lg border border-emerald-200 bg-white px-2 py-1 font-bold text-emerald-700 cursor-pointer">Done</button>}{item.status!=="cancelled"&&<button type="button" disabled={saving} onClick={()=>updateVoiceFollowupStatus(item.id,"cancelled")} className="rounded-lg border border-slate-200 bg-white px-2 py-1 font-bold text-rose-600 cursor-pointer">Cancel</button>}</div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="rounded-2xl border border-slate-200 bg-white p-4 space-y-3">
+                <div><span className="text-[10px] font-bold uppercase tracking-widest text-slate-400">ENCOUNTER FOLLOW-UPS</span><h4 className="text-sm font-bold text-slate-900">{activeFollowUps.length} Pending</h4></div>
+                {activeFollowUps.length===0?<p className="text-xs text-slate-500">No encounter follow-up pending.</p>:activeFollowUps.map((item)=>(
+                  <div key={item.id} className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50 p-3 text-xs">
+                    <div><b className="text-slate-900">{dateLabel(item.follow_up_at!)}</b><span className="block text-slate-500">{item.diagnosis||item.clinical_note}</span></div>
+                    <div className="flex gap-1.5"><button type="button" disabled={saving} onClick={()=>updateFollowUp(item.id,"completed")} className="rounded-lg border border-emerald-200 bg-white px-2 py-1 font-bold text-emerald-700 cursor-pointer">Complete</button><button type="button" disabled={saving} onClick={()=>updateFollowUp(item.id,"cancelled")} className="rounded-lg border border-slate-200 bg-white px-2 py-1 font-bold text-rose-600 cursor-pointer">Cancel</button></div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="rounded-2xl border border-slate-200 bg-white p-4 space-y-3">
+                <div className="flex items-center justify-between">
+                  <div><span className="text-[10px] font-bold uppercase tracking-widest text-slate-400">CARE PLANS &amp; STAFF TASKS</span><h4 className="text-sm font-bold text-slate-900">{activeCarePlans.length} Plans · {activeTasks.length} Tasks</h4></div>
+                  <div className="flex gap-1.5">
+                    {canManageFamily&&<button type="button" onClick={()=>openMode("care_plan")} className="h-8 rounded-lg border border-slate-200 px-2.5 text-xs font-bold text-slate-700 cursor-pointer">＋ Plan</button>}
+                    <button type="button" onClick={()=>openMode("task")} className="h-8 rounded-lg border border-slate-200 px-2.5 text-xs font-bold text-slate-700 cursor-pointer">＋ Task</button>
+                  </div>
+                </div>
+                {activeCarePlans.map((item)=>(
+                  <div key={item.id} className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50 p-3 text-xs">
+                    <div><b className="text-slate-900">{item.title}</b><span className="block text-slate-500">{item.plan_type.replaceAll("_"," ")} · {item.status}</span></div>
+                    {canManageFamily&&<div className="flex gap-1.5"><button type="button" disabled={saving} onClick={()=>updateCarePlan(item.id,"completed")} className="rounded-lg border border-emerald-200 bg-white px-2 py-1 font-bold text-emerald-700 cursor-pointer">Done</button><button type="button" disabled={saving} onClick={()=>updateCarePlan(item.id,"cancelled")} className="rounded-lg border border-slate-200 bg-white px-2 py-1 font-bold text-rose-600 cursor-pointer">Cancel</button></div>}
+                  </div>
+                ))}
+                {activeTasks.map((item)=>(
+                  <div key={item.id} className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50 p-3 text-xs">
+                    <div><b className="text-slate-900">{item.title}</b><span className="block text-slate-500">{item.task_type.replaceAll("_"," ")} · {item.priority}</span></div>
+                    <div className="flex gap-1.5"><button type="button" disabled={saving} onClick={()=>updateTask(item.id,"completed")} className="rounded-lg border border-emerald-200 bg-white px-2 py-1 font-bold text-emerald-700 cursor-pointer">Done</button><button type="button" disabled={saving} onClick={()=>updateTask(item.id,"cancelled")} className="rounded-lg border border-slate-200 bg-white px-2 py-1 font-bold text-rose-600 cursor-pointer">Cancel</button></div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="rounded-2xl border border-slate-200 bg-white p-4 space-y-2.5">
+                <div><span className="text-[10px] font-bold uppercase tracking-widest text-slate-400">CONSENT AUDIT LOG</span><h4 className="text-sm font-bold text-slate-900">{activeConsentEvents.length} Recorded Decisions</h4></div>
+                {activeConsentEvents.length===0?<p className="text-xs text-slate-500">No consent decision recorded yet.</p>:activeConsentEvents.map((item)=>(
+                  <div key={item.id} className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50 px-3 py-2 text-xs">
+                    <div><b className="text-slate-900">{item.consent_type==="marketing"?"Marketing":"Care reminders"}</b><span className="ml-2 text-slate-500">{dateLabel(item.captured_at)} · {item.source.replaceAll("_"," ")}</span></div>
+                    <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${item.new_status?"bg-emerald-50 text-emerald-700":"bg-rose-50 text-rose-700"}`}>{item.new_status?"Allowed":"Withdrawn"}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      </aside>
+    </div>}
   </main>;
 }
