@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Check, Plus, Search, Sparkles } from "lucide-react";
 import {
   CORE_INDIAN_OPD_MEDICINES,
   loadFrequentMedicines,
@@ -42,6 +43,7 @@ type CatalogueEntry = {
   dose_form_name: string | null;
   route_names: string[];
   isRecent?: boolean;
+  isClinicSaved?: boolean;
   recentDefaults?: {
     dosage: string;
     frequency: string;
@@ -50,13 +52,29 @@ type CatalogueEntry = {
   };
 };
 
+const norm = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, "");
+
 function buildLocalMatches(query: string, recentList: RecentMedicineMemory[]): CatalogueEntry[] {
   const q = query.trim().toLowerCase();
+  const qNorm = norm(q);
   if (q.length < 2) return [];
-  const pfx = q.replace(/[^a-z0-9]/g, "").slice(0, 2) || "_";
+  const pfx = qNorm.slice(0, 2) || "_";
   const prefixMatches: CatalogueEntry[] = [];
   const subMatches: CatalogueEntry[] = [];
   const seen = new Set<string>();
+
+  const matchesText = (name: string, salt?: string | null) => {
+    const nameL = name.toLowerCase();
+    const saltL = (salt || "").toLowerCase();
+    if (nameL.includes(q) || saltL.includes(q)) return true;
+    if (qNorm.length >= 2) {
+      return norm(nameL).includes(qNorm) || norm(saltL).includes(qNorm);
+    }
+    return false;
+  };
+
+  const startsPrefix = (name: string) =>
+    name.toLowerCase().startsWith(q) || (qNorm.length >= 2 && norm(name).startsWith(qNorm));
 
   const pushEntry = (entry: CatalogueEntry, isPrefix: boolean) => {
     const key = entry.display_name.toLowerCase();
@@ -69,9 +87,7 @@ function buildLocalMatches(query: string, recentList: RecentMedicineMemory[]): C
   // 1. Doctor's own recent / frequent Rx memory (0ms)
   for (let i = 0; i < recentList.length; i++) {
     const r = recentList[i];
-    const nameL = r.medicineName.toLowerCase();
-    const saltL = (r.genericName || "").toLowerCase();
-    if (nameL.includes(q) || saltL.includes(q)) {
+    if (matchesText(r.medicineName, r.genericName)) {
       pushEntry(
         {
           id: -(1000 + i),
@@ -79,7 +95,7 @@ function buildLocalMatches(query: string, recentList: RecentMedicineMemory[]): C
           entry_type: "brand",
           display_name: r.medicineName,
           generic_name: r.genericName,
-          supplier_name: `${r.frequency} · ${r.duration} · ${r.instructions}`.replace(/\s·\s$/,""),
+          supplier_name: `${r.frequency} · ${r.duration} · ${r.instructions}`.replace(/\s·\s$/, ""),
           dose_form_name: "Recent Rx",
           route_names: [],
           isRecent: true,
@@ -90,17 +106,15 @@ function buildLocalMatches(query: string, recentList: RecentMedicineMemory[]): C
             instructions: r.instructions,
           },
         },
-        nameL.startsWith(q),
+        startsPrefix(r.medicineName),
       );
     }
   }
 
-  // 2. Bundled everyday Indian OPD essentials (0ms)
+  // 2. Bundled everyday Indian OPD & OTC essentials (0ms)
   for (let i = 0; i < CORE_INDIAN_OPD_MEDICINES.length; i++) {
     const m = CORE_INDIAN_OPD_MEDICINES[i];
-    const nameL = m.displayName.toLowerCase();
-    const saltL = (m.genericName || "").toLowerCase();
-    if (nameL.includes(q) || saltL.includes(q)) {
+    if (matchesText(m.displayName, m.genericName)) {
       pushEntry(
         {
           id: -(2000 + i),
@@ -112,19 +126,17 @@ function buildLocalMatches(query: string, recentList: RecentMedicineMemory[]): C
           dose_form_name: m.doseFormName,
           route_names: [],
         },
-        nameL.startsWith(q),
+        startsPrefix(m.displayName),
       );
     }
   }
 
-  // 3. Cached 246k CDN shard for this 2-letter prefix (<2ms)
+  // 3. Cached 246k+ CDN shard for this 2-letter prefix (<2ms)
   const shardRows = shardCache.get(pfx);
   if (shardRows) {
     for (let i = 0; i < shardRows.length; i++) {
       const [name, salt, form, mfg] = shardRows[i];
-      const nameL = name.toLowerCase();
-      const saltL = (salt || "").toLowerCase();
-      if (nameL.includes(q) || saltL.includes(q)) {
+      if (matchesText(name, salt)) {
         pushEntry(
           {
             id: -(10000 + i),
@@ -136,18 +148,18 @@ function buildLocalMatches(query: string, recentList: RecentMedicineMemory[]): C
             dose_form_name: form || null,
             route_names: [],
           },
-          nameL.startsWith(q),
+          startsPrefix(name),
         );
       }
       if (prefixMatches.length >= 16) break;
     }
   }
 
-  // 4. Cached generic salt index (so searching "paracetamol" surfaces generic option too)
+  // 4. Cached generic salt index
   if (genericsCache) {
     for (let i = 0; i < genericsCache.length; i++) {
       const [genKey, fullSalt, sampleBrands] = genericsCache[i];
-      if (genKey.toLowerCase().includes(q) || fullSalt.toLowerCase().includes(q)) {
+      if (matchesText(genKey, fullSalt)) {
         pushEntry(
           {
             id: -(500000 + i),
@@ -159,7 +171,7 @@ function buildLocalMatches(query: string, recentList: RecentMedicineMemory[]): C
             dose_form_name: null,
             route_names: [],
           },
-          genKey.toLowerCase().startsWith(q),
+          startsPrefix(genKey),
         );
       }
       if (prefixMatches.length + subMatches.length >= 20) break;
@@ -200,7 +212,6 @@ export function MedicineLookup({
     }
 
     const recentList = loadFrequentMedicines();
-    // Instant 0ms local matches (Recent + Core OPD + already-cached shards)
     const immediate = buildLocalMatches(query, recentList);
     if (immediate.length > 0) {
       setEntries(immediate);
@@ -253,14 +264,21 @@ export function MedicineLookup({
 
         let nextEntries = buildLocalMatches(query, recentList);
 
-        // Optional fallback to custom org Supabase catalogue only if CDN has 0 matches
-        if (nextEntries.length === 0 && !controller.signal.aborted) {
+        // Blend clinic saved formulary & Supabase matches if few local prefix hits exist
+        if (nextEntries.length < 4 && !controller.signal.aborted) {
           const response = await fetch(`/api/medicine-catalog?q=${encodeURIComponent(query)}`, {
             signal: controller.signal,
           }).catch(() => null);
           if (response?.ok) {
             const result = (await response.json()) as { entries?: CatalogueEntry[] };
-            nextEntries = result.entries ?? [];
+            const seen = new Set(nextEntries.map((e) => e.display_name.toLowerCase()));
+            const extra = (result.entries ?? [])
+              .filter((e) => !seen.has(e.display_name.toLowerCase()))
+              .map((e) => ({
+                ...e,
+                isClinicSaved: e.source_identifier?.startsWith("clinic_saved:"),
+              }));
+            nextEntries = [...extra, ...nextEntries].slice(0, 14);
           }
         }
 
@@ -299,44 +317,68 @@ export function MedicineLookup({
   };
 
   return (
-    <div className="medicine-lookup">
-      <input
-        aria-label="Medicine name"
-        placeholder="Search 2.4L+ Indian brands or generic salt (e.g. Dolo, Augmentin)"
-        value={value}
-        onChange={(event) => {
-          setEntries([]);
-          setOpen(false);
-          onChange(event.target.value, null);
-        }}
-        onFocus={() => (entries.length > 0 || value.trim().length >= 2) && setOpen(true)}
-        onBlur={() => {
-          window.setTimeout(() => setOpen(false), 160);
-        }}
-        autoComplete="off"
-        required
-      />
+    <div className="relative w-full">
+      <div className="relative">
+        <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
+        <input
+          aria-label="Medicine name"
+          placeholder="Search 2.4L+ Indian brands, OTC or salt (e.g. Dolo, Pegclear, Augmentin)..."
+          value={value}
+          onChange={(event) => {
+            setEntries([]);
+            setOpen(false);
+            onChange(event.target.value, null);
+          }}
+          onFocus={() => (entries.length > 0 || value.trim().length >= 2) && setOpen(true)}
+          onBlur={() => {
+            window.setTimeout(() => setOpen(false), 160);
+          }}
+          autoComplete="off"
+          required
+          className="h-10 w-full rounded-xl border border-slate-200 bg-white pl-9 pr-3 text-sm font-medium text-slate-900 placeholder:text-slate-400 shadow-2xs transition focus:border-[#087fb9] focus:outline-none focus:ring-2 focus:ring-[#087fb9]/15"
+        />
+      </div>
+
       {selection ? (
-        <div className="medicine-selection">
-          <span>{selection.entryType}</span>
-          <small>
-            {[selection.genericName, selection.supplierName, selection.doseFormName]
-              .filter(Boolean)
-              .join(" · ") || "Verified catalogue entry"}
-          </small>
-          <button type="button" onClick={() => onChange(value, null)}>
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-teal-200/80 bg-teal-50/70 px-3 py-1.5 text-xs">
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
+            <span className="inline-flex items-center gap-1 rounded-full bg-[#087fb9] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
+              <Check className="size-3" />
+              {selection.entryType === "generic" ? "Generic" : "Verified"}
+            </span>
+            <span className="truncate font-medium text-slate-700">
+              {[selection.genericName, selection.supplierName, selection.doseFormName]
+                .filter(Boolean)
+                .join(" · ") || "Verified catalogue entry"}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => onChange(value, null)}
+            className="shrink-0 text-[11px] font-bold text-[#087fb9] hover:text-[#065f8c] cursor-pointer"
+          >
             Change
           </button>
         </div>
       ) : (
         value.trim().length >= 2 && (
-          <small className="medicine-manual-state">
-            {loading ? "Loading instant Indian medicine index…" : "Choose a match, or keep this as manual entry."}
-          </small>
+          <div className="mt-1.5 flex items-center gap-1.5 text-[11px] font-medium text-slate-500">
+            <Sparkles className="size-3 text-[#087fb9]" />
+            <span>
+              {loading
+                ? "Searching 2.4L+ Indian index & clinic formulary…"
+                : "Select a match below, or keep your typed name as a custom entry."}
+            </span>
+          </div>
         )
       )}
+
       {open && (
-        <div className="medicine-results" role="listbox" aria-label="Verified medicine matches">
+        <div
+          role="listbox"
+          aria-label="Verified medicine matches"
+          className="absolute left-0 right-0 top-[44px] z-50 max-h-72 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-1.5 shadow-2xl ring-1 ring-slate-900/5"
+        >
           {entries.length === 0 ? (
             <button
               type="button"
@@ -345,46 +387,82 @@ export function MedicineLookup({
                 onChange(value.trim(), null);
                 setOpen(false);
               }}
+              className="flex w-full items-start gap-2.5 rounded-xl bg-teal-50/70 p-2.5 text-left transition hover:bg-teal-100/70 cursor-pointer"
             >
-              <span className="medicine-type">manual</span>
-              <b>Use &ldquo;{value.trim()}&rdquo;</b>
-              <small>Not in catalog — keep as custom manual medicine entry</small>
+              <span className="mt-0.5 inline-flex shrink-0 items-center gap-1 rounded-full bg-slate-900 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
+                <Plus className="size-3" /> Manual
+              </span>
+              <div className="min-w-0">
+                <div className="text-sm font-bold text-slate-900">Use &ldquo;{value.trim()}&rdquo;</div>
+                <div className="text-xs text-slate-600">
+                  Not in catalog — saves automatically to your clinic&apos;s Rx history
+                </div>
+              </div>
             </button>
           ) : (
-            <>
+            <div className="space-y-0.5">
               {entries.map((entry) => (
                 <button
                   type="button"
                   key={entry.id}
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => select(entry)}
+                  className="flex w-full items-start gap-2.5 rounded-xl px-2.5 py-2 text-left transition hover:bg-slate-50 cursor-pointer"
                 >
-                  <span className={`medicine-type ${entry.isRecent ? "generic" : entry.entry_type}`}>
-                    {entry.isRecent ? "recent" : entry.entry_type}
+                  <span
+                    className={`mt-0.5 shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
+                      entry.isRecent
+                        ? "bg-amber-100 text-amber-800"
+                        : entry.isClinicSaved
+                          ? "bg-emerald-100 text-emerald-800"
+                          : entry.entry_type === "generic"
+                            ? "bg-indigo-100 text-indigo-800"
+                            : "bg-sky-100 text-[#087fb9]"
+                    }`}
+                  >
+                    {entry.isRecent
+                      ? "Recent"
+                      : entry.isClinicSaved
+                        ? "Clinic"
+                        : entry.entry_type}
                   </span>
-                  <b>{entry.display_name}</b>
-                  <small>
-                    {[entry.generic_name, entry.supplier_name, entry.dose_form_name]
-                      .filter(Boolean)
-                      .join(" · ")}
-                  </small>
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-sm font-semibold text-slate-900">
+                      {entry.display_name}
+                    </div>
+                    <div className="truncate text-xs text-slate-500">
+                      {[entry.generic_name, entry.supplier_name, entry.dose_form_name]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </div>
+                  </div>
                 </button>
               ))}
-              {value.trim().length >= 2 && !entries.some((e) => e.display_name.toLowerCase() === value.trim().toLowerCase()) && (
-                <button
-                  type="button"
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => {
-                    onChange(value.trim(), null);
-                    setOpen(false);
-                  }}
-                >
-                  <span className="medicine-type">manual</span>
-                  <b>Keep &ldquo;{value.trim()}&rdquo; as manual entry</b>
-                  <small>Use your exact typed name</small>
-                </button>
-              )}
-            </>
+              {value.trim().length >= 2 &&
+                !entries.some((e) => e.display_name.toLowerCase() === value.trim().toLowerCase()) && (
+                  <button
+                    type="button"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => {
+                      onChange(value.trim(), null);
+                      setOpen(false);
+                    }}
+                    className="mt-1 flex w-full items-start gap-2.5 rounded-xl border-t border-slate-100 bg-slate-50/70 px-2.5 py-2 text-left transition hover:bg-slate-100 cursor-pointer"
+                  >
+                    <span className="mt-0.5 inline-flex shrink-0 items-center gap-1 rounded-full bg-slate-800 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
+                      <Plus className="size-3" /> Manual
+                    </span>
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold text-slate-900">
+                        Keep &ldquo;{value.trim()}&rdquo; as custom entry
+                      </div>
+                      <div className="text-[11px] text-slate-500">
+                        Use your exact typed name and remember it for future visits
+                      </div>
+                    </div>
+                  </button>
+                )}
+            </div>
           )}
         </div>
       )}
