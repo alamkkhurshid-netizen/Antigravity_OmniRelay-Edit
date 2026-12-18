@@ -39,8 +39,8 @@ export function DeliverablesSection() {
       id="solutions"
       className="py-16 lg:py-20 bg-[#F8FAFC] border-y border-slate-200/70"
     >
-      <div className="max-w-7xl mx-auto px-6 grid lg:grid-cols-[0.88fr_1.12fr] gap-10 lg:gap-12 items-center">
-        <div>
+      <div className="max-w-7xl mx-auto px-6 grid lg:grid-cols-12 gap-8 lg:gap-10 items-center">
+        <div className="lg:col-span-5">
           <span className="text-[11px] font-bold text-[#087fb9] tracking-widest uppercase block mb-2">
             Unified Architecture
           </span>
@@ -80,7 +80,9 @@ export function DeliverablesSection() {
           </div>
         </div>
 
-        <AnimatedBeamWorkflow />
+        <div className="lg:col-span-7 min-w-0">
+          <AnimatedBeamWorkflow />
+        </div>
       </div>
     </section>
   );
