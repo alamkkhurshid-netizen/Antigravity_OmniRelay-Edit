@@ -1,9 +1,13 @@
 import Link from "next/link";
 
 export const Mark = () => (
-  <div className="relative inline-flex items-center justify-center w-8 h-8 rounded-lg bg-gradient-to-br from-[#087fb9]/10 to-[#18bfc5]/10 border border-[#087fb9]/20 shadow-sm">
-    <div className="absolute w-3 h-3 rounded-full border-2 border-[#18bfc5] top-1.5 left-1 opacity-80 mix-blend-multiply" />
-    <div className="absolute w-3 h-3 rounded-full border-2 border-[#087fb9] bottom-1.5 right-1 opacity-80 mix-blend-multiply" />
+  <div className="relative inline-flex items-center justify-center w-8 h-8 rounded-lg bg-[#111111] border border-white/15 shadow-sm overflow-hidden">
+    {/* eslint-disable-next-line @next/next/no-img-element */}
+    <img
+      src="/brand/logos/synthycon-symbol-reverse.svg"
+      alt="Synthycon"
+      className="w-5 h-5 object-contain"
+    />
   </div>
 );
 

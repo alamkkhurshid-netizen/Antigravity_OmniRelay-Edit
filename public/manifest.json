@@ -1,7 +1,7 @@
 {
-  "name": "OmniRelay Clinic Operations",
-  "short_name": "OmniRelay",
-  "description": "Omnichannel conversations, automation and business operations for modern service businesses.",
+  "name": "Synthycon Clinic Operations",
+  "short_name": "Synthycon",
+  "description": "AI voice receptionist, WhatsApp automation, and clinic operations for modern practices.",
   "start_url": "/app",
   "display": "standalone",
   "background_color": "#071426",
@@ -10,7 +10,7 @@
   "scope": "/",
   "icons": [
     {
-      "src": "/pwa-assets/manifest-icon-192.maskable.png",
+      "src": "/synthycon-icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
@@ -22,7 +22,7 @@
       "purpose": "maskable"
     },
     {
-      "src": "/pwa-assets/manifest-icon-512.maskable.png",
+      "src": "/synthycon-icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"

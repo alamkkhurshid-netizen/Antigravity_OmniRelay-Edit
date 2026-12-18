@@ -15,14 +15,14 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("push", (event) => {
   let payload = {};
   try { payload = event.data ? event.data.json() : {}; } catch { payload = {}; }
-  const title = typeof payload.title === "string" ? payload.title : "OmniRelay action required";
-  const body = typeof payload.body === "string" ? payload.body : "Review the action in OmniRelay.";
+  const title = typeof payload.title === "string" ? payload.title : "Synthycon action required";
+  const body = typeof payload.body === "string" ? payload.body : "Review the action in Synthycon.";
   const href = typeof payload.href === "string" && payload.href.startsWith("/") ? payload.href : "/app";
   event.waitUntil(self.registration.showNotification(title, {
     body,
-    icon: "/omnirelay-app-icon.png",
-    badge: "/omnirelay-app-icon.png",
-    tag: typeof payload.tag === "string" ? payload.tag : "omnirelay-action",
+    icon: "/synthycon-icon-192.png",
+    badge: "/synthycon-icon-192.png",
+    tag: typeof payload.tag === "string" ? payload.tag : "synthycon-action",
     renotify: true,
     data: { href },
   }));

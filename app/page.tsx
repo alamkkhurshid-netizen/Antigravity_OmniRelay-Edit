@@ -51,7 +51,7 @@ const homeGraph = graph([
     logo: {
       "@type": "ImageObject",
       "@id": `${SITE}/#logo`,
-      url: `${SITE}/omnirelay-app-icon-v4.png`,
+      url: `${SITE}/synthycon-icon-512.png`,
       width: 512,
       height: 512,
       caption: "Synthycon",

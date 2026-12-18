@@ -142,7 +142,7 @@ const pricingGraph = graph([
       "AI Voice Receptionist, WhatsApp appointment booking, Connected Healthcare Network (DOC-ID / CLN-ID / PAT-ID), and Patient Care Pass PWA.",
     brand: orgRef(),
     category: "Clinic management software",
-    image: `${SITE}/omnirelay-app-icon-v4.png`,
+    image: `${SITE}/synthycon-icon-512.png`,
     url: `${SITE}/pricing`,
     offers: {
       "@type": "AggregateOffer",

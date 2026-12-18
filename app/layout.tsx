@@ -67,7 +67,7 @@ export const metadata: Metadata = {
       "24/7 multilingual AI voice receptionist, WhatsApp appointment automation, Connected Healthcare Network (DOC-ID & CLN-ID), and Patient Care Pass PWA.",
     images: [
       {
-        url: "/omnirelay-app-icon-v4.png",
+        url: "/synthycon-icon-512.png",
         width: 512,
         height: 512,
         alt: "Synthycon — AI Voice & WhatsApp Operating System",
@@ -79,7 +79,7 @@ export const metadata: Metadata = {
     title: "Synthycon — AI Voice Receptionist & WhatsApp Automation OS",
     description:
       "Never miss a call or follow-up. 24/7 AI Voice Receptionist, WhatsApp booking, and Connected Healthcare Network.",
-    images: ["/omnirelay-app-icon-v4.png"],
+    images: ["/synthycon-icon-512.png"],
   },
   robots: {
     index: true,
@@ -94,13 +94,15 @@ export const metadata: Metadata = {
   },
   icons: {
     icon: [
-      { url: "/icon-192.png", type: "image/png", sizes: "192x192" },
-      { url: "/omnirelay-favicon-square-v5.png", type: "image/png", sizes: "512x512" },
+      { url: "/synthycon-icon.svg", type: "image/svg+xml" },
+      { url: "/favicon-32x32.png", type: "image/png", sizes: "32x32" },
+      { url: "/synthycon-icon-192.png", type: "image/png", sizes: "192x192" },
+      { url: "/synthycon-icon-512.png", type: "image/png", sizes: "512x512" },
     ],
-    shortcut: "/omnirelay-favicon-square-v5.png",
+    shortcut: "/favicon.ico",
     apple: [
       { url: "/pwa-assets/apple-icon-180.png", sizes: "180x180", type: "image/png" },
-      { url: "/omnirelay-app-icon-v4.png", sizes: "512x512", type: "image/png" },
+      { url: "/synthycon-icon-512.png", sizes: "512x512", type: "image/png" },
     ],
   },
   manifest: "/manifest.json",

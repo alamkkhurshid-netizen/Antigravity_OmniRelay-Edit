@@ -1,6 +1,6 @@
 {
-  "name": "OmniRelay Clinic Operations",
-  "short_name": "OmniRelay",
+  "name": "Synthycon Clinic Operations",
+  "short_name": "Synthycon",
   "start_url": "/app",
   "display": "standalone",
   "background_color": "#071426",
@@ -8,7 +8,7 @@
   "description": "Clinic operations, patient communications and serious-action review.",
   "icons": [
     {
-      "src": "/omnirelay-app-icon-v4.png",
+      "src": "/synthycon-icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
