@@ -1,98 +1,90 @@
-import { UserCheck, Zap, BrainCircuit, Building2 } from "lucide-react";
+import Link from "next/link";
+import { ArrowRight, FileText, MessageCircle, Mic, Star } from "lucide-react";
+
+const MODULES = [
+  {
+    icon: Mic,
+    title: "Maya Voice Receptionist",
+    badge: "Inbound + Outbound",
+    desc: "Answers missed & after-hours calls naturally in English, Hindi, and Bengali, handles slot rescheduling, and runs 24h/2h reminder campaigns.",
+    href: "/solutions/ai-voice-receptionist",
+  },
+  {
+    icon: FileText,
+    title: "2-Page Digital Rx & Triage",
+    badge: "736 Specialty Conditions",
+    desc: "Issue structured 2-page prescriptions in seconds with specialty-mapped diagnoses, OTC + custom formulary lookup, and one-tap WhatsApp delivery.",
+    href: "/clinics",
+  },
+  {
+    icon: MessageCircle,
+    title: "Zero-Markup WhatsApp & Care Pass",
+    badge: "Direct Meta Billing",
+    desc: "Give patients a ₹0 Care Pass PWA with offline .ics medicine alarms and lab report uploads—while paying Meta directly with 0% markup.",
+    href: "/pricing#simulator",
+  },
+  {
+    icon: Star,
+    title: "5★ Google Review Shield",
+    badge: "Automated Day-After Call",
+    desc: "Checks post-visit satisfaction via AI voice/WhatsApp: routes happy 4–5★ patients straight to Google Maps and escalates issues privately.",
+    href: "/clinics",
+  },
+];
 
 export function ExecutiveAgentsSection() {
-  const agents = [
-    {
-      icon: UserCheck,
-      title: "Support Lead AI",
-      desc: "Autonomously resolves complex patient and customer inquiries via WhatsApp using your exact business knowledge base.",
-      badge: "Included in PRO",
-      accent: "indigo",
-      iconBg: "bg-indigo-500/20 text-indigo-400 border-indigo-500/30",
-      hoverBorder: "hover:from-indigo-500/50 hover:to-purple-500/10",
-      textAccent: "text-indigo-400",
-      shadow: "shadow-[0_0_20px_rgba(99,102,241,0.2)]",
-    },
-    {
-      icon: Zap,
-      title: "Super CTO",
-      desc: "Your AI engineering team. Automatically monitors API errors and writes patches to keep your integrations running flawlessly.",
-      badge: "Included in PRO",
-      accent: "emerald",
-      iconBg: "bg-emerald-500/20 text-emerald-400 border-emerald-500/30",
-      hoverBorder: "hover:from-emerald-500/50 hover:to-teal-500/10",
-      textAccent: "text-emerald-400",
-      shadow: "shadow-[0_0_20px_rgba(16,185,129,0.2)]",
-    },
-    {
-      icon: BrainCircuit,
-      title: "Growth Officer",
-      desc: "Analyzes your weekly traffic, conversations, and drop-offs to deliver actionable business strategy briefs directly to you.",
-      badge: "Included in PRO",
-      accent: "rose",
-      iconBg: "bg-rose-500/20 text-rose-400 border-rose-500/30",
-      hoverBorder: "hover:from-rose-500/50 hover:to-orange-500/10",
-      textAccent: "text-rose-400",
-      shadow: "shadow-[0_0_20px_rgba(244,63,94,0.2)]",
-    },
-    {
-      icon: Building2,
-      title: "Admin Agent",
-      desc: "The ultimate manager. Streamlines operations, manages permissions, and automates back-office administrative tasks quietly in the background.",
-      badge: "Included in PRO",
-      accent: "sky",
-      iconBg: "bg-sky-500/20 text-sky-400 border-sky-500/30",
-      hoverBorder: "hover:from-sky-500/50 hover:to-blue-500/10",
-      textAccent: "text-sky-400",
-      shadow: "shadow-[0_0_20px_rgba(14,165,233,0.2)]",
-    },
-  ];
-
   return (
-    <section id="agents" className="py-16 lg:py-24 relative overflow-hidden bg-slate-900 text-white">
-      <div className="absolute top-1/4 -right-[20%] w-[800px] h-[600px] bg-gradient-to-br from-indigo-600/20 to-purple-600/20 blur-[120px] rounded-full pointer-events-none" />
-      <div className="absolute -bottom-1/4 -left-[20%] w-[600px] h-[600px] bg-gradient-to-tr from-[#087fb9]/20 to-[#18bfc5]/20 blur-[100px] rounded-full pointer-events-none" />
-      
-      <div className="max-w-7xl mx-auto px-6 relative z-10">
-        <div className="text-center mb-16">
-          <span className="inline-block py-1 px-3 rounded-full bg-white/10 border border-white/20 text-xs font-semibold tracking-widest text-[#18bfc5] mb-4 uppercase backdrop-blur-md shadow-[0_0_15px_rgba(24,191,197,0.3)]">
-            Premium Service
-          </span>
-          <h2 className="text-3xl md:text-5xl font-semibold tracking-tight leading-tight mb-4">
-            Your autonomous<br />
-            <span className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 via-[#18bfc5] to-[#087fb9]">
-              AI executive team.
+    <section
+      id="agents"
+      className="py-16 lg:py-20 bg-[#F8FAFC] border-y border-slate-200/70"
+    >
+      <div className="max-w-7xl mx-auto px-6">
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10">
+          <div>
+            <span className="text-[11px] font-bold uppercase tracking-widest text-[#087fb9] block mb-2">
+              Production Modules
             </span>
-          </h2>
-          <p className="text-slate-400 max-w-2xl mx-auto text-sm md:text-base">
-            Every Synthycon workspace can be upgraded with our four proprietary, vertical-specific AI agents. They don&apos;t just answer questions—they actively engineer, manage, and grow your business 24/7.
-          </p>
+            <h2 className="text-3xl sm:text-4xl font-semibold tracking-tight text-[#071426]">
+              Everything built to run your front desk end-to-end.
+            </h2>
+          </div>
+          <Link
+            href="/pricing"
+            className="inline-flex items-center gap-1.5 text-xs font-bold text-[#087fb9] hover:text-[#071426]"
+          >
+            Simulate your monthly cost <ArrowRight className="w-3.5 h-3.5" />
+          </Link>
         </div>
 
-        <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6">
-          {agents.map((agent) => {
-            const Icon = agent.icon;
+        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-5">
+          {MODULES.map((mod) => {
+            const Icon = mod.icon;
             return (
-              <div
-                key={agent.title}
-                className={`group relative rounded-3xl p-px bg-gradient-to-b from-white/10 to-white/0 ${agent.hoverBorder} transition-all duration-500`}
+              <Link
+                key={mod.title}
+                href={mod.href}
+                className="group rounded-2xl bg-white border border-slate-200/80 p-6 flex flex-col justify-between shadow-xs hover:border-[#087fb9]/50 hover:shadow-md transition-all"
               >
-                <div className="h-full rounded-[23px] bg-slate-900/80 backdrop-blur-xl border border-white/5 p-6 flex flex-col items-start transition-all duration-500 group-hover:bg-slate-900/40">
-                  <div className={`w-12 h-12 rounded-2xl border flex items-center justify-center mb-6 group-hover:scale-110 transition-transform duration-500 ${agent.iconBg} ${agent.shadow}`}>
-                    <Icon className="w-6 h-6" />
-                  </div>
-                  <h3 className="text-lg font-bold text-white mb-2">{agent.title}</h3>
-                  <p className="text-sm text-slate-400 leading-relaxed mb-6">
-                    {agent.desc}
-                  </p>
-                  <div className={`mt-auto w-full pt-4 border-t border-white/10 flex items-center justify-between text-xs font-semibold ${agent.textAccent}`}>
-                    <span>{agent.badge}</span>
-                    <span className="opacity-0 -translate-x-2 group-hover:opacity-100 group-hover:translate-x-0 transition-all duration-300">
-                      →
+                <div>
+                  <div className="flex items-center justify-between gap-2 mb-4">
+                    <div className="w-10 h-10 rounded-xl bg-[#071426] text-[#18bfc5] flex items-center justify-center">
+                      <Icon className="w-5 h-5" />
+                    </div>
+                    <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[10px] font-bold text-slate-600">
+                      {mod.badge}
                     </span>
                   </div>
+                  <h3 className="text-base font-bold text-[#071426] mb-2">
+                    {mod.title}
+                  </h3>
+                  <p className="text-xs text-slate-600 leading-relaxed">{mod.desc}</p>
                 </div>
-              </div>
+
+                <div className="mt-5 pt-3 border-t border-slate-100 inline-flex items-center gap-1.5 text-xs font-bold text-[#087fb9] group-hover:text-[#F97316] transition-colors">
+                  <span>Inspect module</span>
+                  <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+                </div>
+              </Link>
             );
           })}
         </div>

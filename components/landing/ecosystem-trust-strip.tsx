@@ -78,16 +78,16 @@ export function EcosystemTrustStrip({
 
           <div className="mt-5 flex flex-wrap justify-center gap-3">
             <a
-              href="#platform-pillars"
+              href="#solutions"
               className="inline-flex items-center gap-2 rounded-full border border-teal-200 bg-teal-50/70 px-3.5 py-1 text-xs font-semibold text-teal-800 hover:bg-teal-100 transition"
             >
               ✦ Self-Improving AI Model (Continuous Learning Loop)
             </a>
             <a
-              href="#platform-pillars"
+              href="#agents"
               className="inline-flex items-center gap-2 rounded-full border border-blue-200 bg-blue-50/70 px-3.5 py-1 text-xs font-semibold text-blue-800 hover:bg-blue-100 transition"
             >
-              ✦ Executive Analytical Dashboard &amp; AI Copilot
+              ✦ Unified Front-Desk Voice, WhatsApp &amp; Rx OS
             </a>
           </div>
         </div>

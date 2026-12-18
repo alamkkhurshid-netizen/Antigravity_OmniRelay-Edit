@@ -23,32 +23,36 @@ export function SecuritySection() {
   ];
 
   return (
-    <section className="py-12 bg-slate-50 border-y border-slate-100">
-      <div className="max-w-4xl mx-auto px-6 text-center">
-        <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-slate-500">
+    <section className="py-14 bg-white border-b border-slate-200/70">
+      <div className="max-w-5xl mx-auto px-6 text-center">
+        <span className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#087fb9]">
           DPDP Act 2023 · TRAI DND · PostgreSQL RLS
         </span>
-        <h2 className="mt-2 text-2xl font-semibold tracking-tight text-slate-900 mb-4">
-          Enterprise-Grade Security &amp; Healthcare Privacy
+        <h2 className="mt-2 text-2xl sm:text-3xl font-semibold tracking-tight text-[#071426] mb-3">
+          Enterprise-Grade Security &amp; Patient Data Isolation
         </h2>
-        <p className="text-sm text-slate-500 leading-relaxed max-w-3xl mx-auto">
-          Your business and patient data belongs to you. Synthycon enforces strict PostgreSQL tenant partitioning (RLS), DPDP-aligned consent controls, TRAI DND voice scrubbing, zero-retention metadata logging, and PCI-DSS compliant payment processing via Razorpay &amp; Cashfree. <strong>Your data never trains public models.</strong>
+        <p className="text-sm text-slate-600 leading-relaxed max-w-3xl mx-auto">
+          Your clinic and customer records remain 100% yours. Synthycon enforces strict PostgreSQL
+          tenant isolation (RLS), DPDP consent tracking, dial-time TRAI NDNC scrubbing, and PCI-DSS
+          payments via Razorpay &amp; Cashfree.{" "}
+          <strong className="text-[#071426]">Your data never trains public models.</strong>
         </p>
 
         <div className="mt-8 grid grid-cols-2 sm:grid-cols-4 gap-4 items-center justify-items-center">
           {complianceItems.map((item) => (
             <div
               key={item.name}
-              className="flex flex-col items-center gap-2 rounded-xl border border-slate-200/80 bg-white px-4 py-3 w-full"
+              className="flex flex-col items-center gap-2 rounded-2xl border border-slate-200/80 bg-[#F8FAFC] px-4 py-4 w-full"
             >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={item.src}
                 alt={item.name}
                 title={item.name}
                 loading="lazy"
-                className="h-9 w-auto object-contain opacity-85"
+                className="h-9 w-auto object-contain opacity-90"
               />
-              <span className="text-[10px] font-semibold text-slate-500">
+              <span className="text-[11px] font-semibold text-slate-600">
                 {item.caption}
               </span>
             </div>

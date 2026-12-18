@@ -1,79 +1,83 @@
 import Link from "next/link";
+import { ArrowRight, CheckCircle2, Globe2, ShieldCheck } from "lucide-react";
+import { AnimatedGridPattern } from "@/components/magicui/animated-grid-pattern";
 import { PatientExperienceSandbox } from "@/components/sandbox/patient-experience-sandbox";
 
 export function HeroSection() {
   return (
-    <section className="relative pt-24 pb-12 lg:pt-28 lg:pb-14 overflow-hidden">
-      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[600px] h-[400px] bg-gradient-to-b from-[#087fb9]/5 to-transparent blur-3xl -z-10 pointer-events-none rounded-full opacity-40" />
+    <section className="relative pt-24 pb-14 lg:pt-28 lg:pb-16 overflow-hidden bg-gradient-to-b from-white via-[#F8FAFC] to-white border-b border-slate-200/70">
+      <AnimatedGridPattern strokeColor="rgba(8, 127, 185, 0.08)" />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -top-24 left-1/3 w-[680px] h-[420px] rounded-full bg-gradient-to-tr from-[#087fb9]/10 via-[#18bfc5]/10 to-transparent blur-3xl"
+      />
 
-      <div className="max-w-7xl mx-auto px-6 grid lg:grid-cols-[1.02fr_0.98fr] gap-10 lg:gap-10 items-center">
-        <div className="flex flex-col items-center text-center lg:items-start lg:text-left z-10">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-50 border border-slate-200/80 mb-5">
-            <span className="w-1.5 h-1.5 rounded-full bg-[#18bfc5] animate-pulse" />
-            <span className="text-[10px] font-bold text-slate-600 uppercase tracking-wider">
-              Custom AI Voice &amp; WhatsApp Workflows · Any Business
+      <div className="relative z-10 max-w-7xl mx-auto px-6 grid lg:grid-cols-[1.02fr_0.98fr] gap-10 lg:gap-12 items-center">
+        <div className="flex flex-col items-center text-center lg:items-start lg:text-left">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#071426]/[0.04] border border-slate-200/90 mb-5">
+            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+            <span className="text-[11px] font-bold text-[#071426] uppercase tracking-wider">
+              AI Voice &amp; WhatsApp Operating Layer · Any Business
             </span>
           </div>
 
-          <h1 className="text-4xl lg:text-[56px] leading-[1.05] font-semibold tracking-tight text-slate-900 mb-4">
-            Your front desk,<br />
-            automated in your language.<br />
+          <h1 className="text-4xl sm:text-5xl lg:text-[56px] leading-[1.04] font-semibold tracking-[-0.03em] text-[#071426] mb-5">
+            Your front desk, automated in your language.{" "}
             <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#087fb9] to-[#18bfc5]">
               Built for any workflow.
             </span>
           </h1>
 
-          <p className="text-base lg:text-lg text-slate-600 leading-relaxed max-w-xl mb-7">
-            Launch custom AI voice calls, WhatsApp automation, bookings, and follow-ups for clinics,
-            hospitality, or retail—with <strong className="text-slate-900">0% WhatsApp API markup</strong>.
-            Test our live <strong className="text-slate-900">Clinic Voice Flagship Flow</strong> right
-            here or customize your own business flow.
+          <p className="text-base lg:text-[17px] text-slate-600 leading-relaxed max-w-xl mb-7">
+            Connect multilingual AI voice calls, zero-markup WhatsApp automation, live calendar
+            scheduling, and automated reviews into one operating system. Test our live{" "}
+            <strong className="text-[#071426]">Clinic Voice Flagship Flow</strong> right now or
+            customize your own workflow.
           </p>
 
           <div className="flex flex-col sm:flex-row items-center gap-3 w-full sm:w-auto">
             <Link
               href="/login?mode=signup"
-              className="w-full sm:w-auto inline-flex items-center justify-center px-6 h-11 rounded-xl bg-gradient-to-r from-[#087fb9] to-[#18bfc5] text-white text-sm font-semibold hover:opacity-90 transition-all shadow-sm hover:shadow-md hover:-translate-y-0.5"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 h-12 rounded-xl bg-[#F97316] hover:bg-[#EA580C] text-white text-sm font-bold shadow-lg shadow-[#F97316]/20 transition-all hover:-translate-y-0.5"
             >
-              Customize Your Workflow →
+              <span>Customize Your Workflow</span>
+              <ArrowRight className="w-4 h-4" />
             </Link>
             <Link
               href="/clinics"
-              className="w-full sm:w-auto inline-flex items-center justify-center px-5 h-11 rounded-xl bg-white text-slate-700 text-sm font-semibold border border-slate-200 hover:bg-slate-50 transition-all"
+              className="w-full sm:w-auto inline-flex items-center justify-center px-6 h-12 rounded-xl bg-white text-[#071426] text-sm font-semibold border border-slate-200 hover:border-slate-300 hover:bg-slate-50 transition-all shadow-xs"
             >
               Explore Clinics OS
             </Link>
           </div>
 
-          <div className="mt-7 flex flex-wrap items-center justify-center lg:justify-start gap-4 text-left">
-            <div className="flex items-center gap-2.5">
-              <div className="flex -space-x-2">
-                {["AM", "SG"].map((initials) => (
-                  <div
-                    key={initials}
-                    className="w-8 h-8 rounded-full border-2 border-white flex items-center justify-center text-[10px] font-bold text-[#087fb9] bg-[#087fb9]/10 ring-1 ring-slate-200"
-                  >
-                    {initials}
-                  </div>
-                ))}
-              </div>
-              <div className="flex flex-col">
-                <span className="text-xs font-bold text-slate-900">EN · HI · BN Voice AI</span>
-                <span className="text-[10px] text-slate-500">Real-time bilingual switching</span>
+          <div className="mt-8 pt-6 border-t border-slate-200/80 grid grid-cols-3 gap-4 w-full max-w-lg text-left">
+            <div className="flex items-start gap-2">
+              <Globe2 className="w-4 h-4 text-[#087fb9] shrink-0 mt-0.5" />
+              <div>
+                <div className="text-xs font-bold text-[#071426]">EN · HI · BN</div>
+                <div className="text-[11px] text-slate-500">Live language switch</div>
               </div>
             </div>
-            <span className="hidden sm:inline text-slate-300">|</span>
-            <Link
-              href="/pricing#simulator"
-              className="text-xs font-bold text-[#087fb9] hover:underline"
-            >
-              Simulate Monthly Cost (0% WA Markup) →
-            </Link>
+            <div className="flex items-start gap-2">
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+              <div>
+                <div className="text-xs font-bold text-[#071426]">0% WA Markup</div>
+                <div className="text-[11px] text-slate-500">Pay Meta directly</div>
+              </div>
+            </div>
+            <div className="flex items-start gap-2">
+              <ShieldCheck className="w-4 h-4 text-[#087fb9] shrink-0 mt-0.5" />
+              <div>
+                <div className="text-xs font-bold text-[#071426]">DPDP + DND</div>
+                <div className="text-[11px] text-slate-500">Tenant isolated</div>
+              </div>
+            </div>
           </div>
         </div>
 
         {/* Interactive First-Glance Sandbox */}
-        <div className="relative w-full z-10">
+        <div className="relative w-full">
           <PatientExperienceSandbox surface="home" />
         </div>
       </div>

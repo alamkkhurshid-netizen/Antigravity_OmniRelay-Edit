@@ -309,3 +309,21 @@ section.patient-follow-up-board article>div:last-child{display:flex;gap:6px}@med
 }
 
 .qr-share-card{width:min(580px,100%);max-height:calc(100vh - 32px);overflow:auto;border:1px solid #dce9eb;border-radius:28px}.qr-share-card>header h3{margin-bottom:5px}.qr-share-card>header p{margin:0;color:#627488;font-size:13px;line-height:1.5}.qr-share-card>header>button{display:grid;width:36px;height:36px;place-items:center;border:1px solid #dce8ea;border-radius:11px;color:#486176}.qr-share-card>nav{display:flex;gap:8px;margin:18px 0 0}.qr-share-card>nav button,.qr-actions>*{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:42px;border-radius:11px}.qr-preview-shell{display:grid!important;min-height:300px;place-items:center;margin-top:16px!important;padding:14px;border-radius:20px;background:linear-gradient(145deg,#eef7f8,#f9fbfc)}.qr-preview-shell>span{color:#547083;font-size:13px;font-weight:800}.qr-preview-shell img{display:block;width:min(100%,320px);height:auto;border-radius:14px;box-shadow:0 14px 34px #163d4f18}.qr-share-card label{display:block;margin-top:16px}.qr-actions{margin-top:14px!important}.qr-actions>*{flex:1;text-decoration:none}.qr-poster-action{display:grid!important;grid-template-columns:auto 1fr;gap:10px;align-items:center;margin-top:14px!important;padding:12px;border:1px solid #cfe6e7;border-radius:15px;background:#f0faf9}.qr-poster-action button{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:42px;padding:0 14px;border-radius:11px}.qr-poster-action span{color:#4d6c78;font-size:12px;line-height:1.4}.qr-share-card>small{margin-top:14px}@media(max-width:760px){.qr-share-card{padding:20px;border-radius:22px}.qr-preview-shell{min-height:260px}.qr-share-card>nav,.qr-actions{flex-direction:column}.qr-share-card>nav button,.qr-actions>*{width:100%}.qr-poster-action{grid-template-columns:1fr}.qr-poster-action button{width:100%}}
+
+/* Direction C & MagicUI light/beam animations */
+@keyframes synthycon-beam-flow {
+  0% { stroke-dashoffset: 24; }
+  100% { stroke-dashoffset: 0; }
+}
+@keyframes synthycon-float-slow {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-4px); }
+}
+.synthycon-beam-path {
+  stroke-dasharray: 6 6;
+  animation: synthycon-beam-flow 1.2s linear infinite;
+}
+.synthycon-float-slow {
+  animation: synthycon-float-slow 5s ease-in-out infinite;
+}
+
