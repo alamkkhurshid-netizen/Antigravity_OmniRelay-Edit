@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Check, Minus, Sparkles } from "lucide-react";
+import { PatientJourneySimulator } from "@/components/pricing/patient-journey-simulator";
 
 interface TierCard {
   id: string;
@@ -86,8 +87,14 @@ export function ClinicPricingSection() {
           <p className="mt-3 text-base text-slate-600">
             No per-doctor fee multipliers. Selected plans include the{" "}
             <strong className="text-slate-900">₹2,988/yr Synthycon Care Pass (Free for 12 Months)</strong>{" "}
-            for your patients. Pay via Cashfree (UPI, Cards, NetBanking). All prices exclusive of 18% GST.
+            for your patients.{" "}
+            <strong className="text-emerald-700">0% WhatsApp API markup — you pay directly to Meta.</strong>{" "}
+            All Synthycon SaaS prices exclusive of 18% GST.
           </p>
+        </div>
+
+        <div className="mt-10">
+          <PatientJourneySimulator />
         </div>
 
         {/* Left-to-right High-to-Low anchoring: ₹8,000 -> ₹3,499 -> ₹2,499 -> ₹399 */}

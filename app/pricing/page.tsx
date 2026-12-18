@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CheckCircle2, ArrowRight, ShieldCheck } from "lucide-react";
+import { CheckCircle2, ArrowRight, ShieldCheck, BadgePercent } from "lucide-react";
 import { Navigation, EcosystemTrustStrip, FooterSection } from "@/components/landing";
+import { PatientJourneySimulator } from "@/components/pricing/patient-journey-simulator";
 import {
   SITE,
   ORG_ID,
@@ -183,6 +184,17 @@ export default function PricingPage() {
         <p className="mx-auto mt-4 max-w-2xl text-base text-slate-600 sm:text-lg">
           Start free as a visiting specialist with your portable <code className="rounded bg-slate-100 px-1.5 py-0.5 text-sm font-semibold">DOC-ID</code>, or launch your clinic&apos;s WhatsApp CRM and 24/7 multilingual AI Voice Receptionist in minutes.
         </p>
+
+        <div className="mx-auto mt-6 inline-flex flex-wrap items-center justify-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs sm:text-sm font-semibold text-emerald-900">
+          <BadgePercent className="h-4 w-4 text-emerald-600 shrink-0" />
+          <span>
+            <strong>0% WhatsApp API Markup:</strong> Zero overcharge on WhatsApp messaging — charges as per official Meta rate card. <strong>Note: You pay directly to Meta.</strong>
+          </span>
+        </div>
+      </section>
+
+      <section className="mx-auto max-w-7xl px-6 pb-12">
+        <PatientJourneySimulator />
       </section>
 
       <section className="mx-auto max-w-7xl px-6 pb-16">

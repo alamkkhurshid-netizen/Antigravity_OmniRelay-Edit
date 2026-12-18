@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { PatientPortal } from "./patient-portal";
+import { DemoCarePassView } from "@/components/patient/demo-care-pass";
 
 export const metadata: Metadata = {
   title: "Synthycon Care Pass",
@@ -11,9 +12,37 @@ export const metadata: Metadata = {
 export default async function PatientPage({
   searchParams,
 }: {
-  searchParams: Promise<{ token?: string; demo?: string }>;
+  searchParams: Promise<{
+    token?: string;
+    demo?: string;
+    clinic?: string;
+    doctor?: string;
+    name?: string;
+    vertical?: string;
+    goal?: string;
+  }>;
 }) {
-  const { token = "", demo = "" } = await searchParams;
-  const allowDemoPreview = process.env.VERCEL_ENV !== "production";
-  return <PatientPortal token={token} initialDemo={allowDemoPreview && demo === "1"} allowDemo={allowDemoPreview} />;
+  const {
+    token = "",
+    demo = "",
+    clinic = "Aurelia Medicity",
+    doctor = "Dr. Aarav Sengupta (MD)",
+    name = "Guest Patient",
+    vertical = "healthcare",
+    goal = "",
+  } = await searchParams;
+
+  if (demo === "1" || token === "demo") {
+    return (
+      <DemoCarePassView
+        clinicName={clinic}
+        doctorName={doctor}
+        visitorName={name}
+        vertical={vertical}
+        workflowGoal={goal}
+      />
+    );
+  }
+
+  return <PatientPortal token={token} />;
 }

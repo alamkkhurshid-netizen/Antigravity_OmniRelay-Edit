@@ -25,6 +25,8 @@ import {
   X,
 } from "lucide-react";
 import { CLINIC_FAQS, CLINIC_PILLARS, PATIENT_JOURNEY_STEPS } from "@/lib/clinic-pillars-data";
+import { PatientJourneySimulator } from "@/components/pricing/patient-journey-simulator";
+import { PatientExperienceSandbox } from "@/components/sandbox/patient-experience-sandbox";
 
 const SERIF = "font-[family-name:var(--font-editorial)]";
 
@@ -67,42 +69,7 @@ export function ClinicEditorialHero() {
           </div>
 
           <div className="lg:col-span-6 relative">
-            <div className="relative rounded-3xl overflow-hidden border border-white/10 bg-[#0B1F3A] shadow-2xl">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src="/images/home-v2/clinic-hero.jpg"
-                alt="Synthycon for Clinics"
-                className="w-full h-[270px] sm:h-[310px] object-cover object-top"
-              />
-              <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-[#071426]/95 via-[#071426]/55 to-transparent" />
-
-              {/* Compact bottom-edge status pills (never covering the doctor's face) */}
-              <div className="absolute inset-x-3 bottom-3 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2">
-                <div className="flex-1 min-w-0 rounded-xl bg-[#071426]/85 backdrop-blur-md border border-white/15 px-3 py-2 shadow-lg">
-                  <div className="flex items-center gap-1.5 text-[10px] font-bold text-[#4ADE80]">
-                    <MessageCircle className="w-3 h-3 shrink-0" /> WhatsApp Booking
-                  </div>
-                  <p className="text-[10px] text-slate-200 truncate mt-0.5">
-                    Confirmed · Tue, 10 Jun · 10:00 AM
-                  </p>
-                </div>
-
-                <div className="rounded-xl bg-[#071426]/85 backdrop-blur-md border border-white/15 px-3 py-2 shadow-lg shrink-0">
-                  <div className="flex items-center gap-2 text-[10px] font-bold text-[#FB923C]">
-                    <Mic className="w-3 h-3" /> Voice AI (Maya) <span className="font-mono text-slate-300">00:24</span>
-                  </div>
-                  <div className="flex items-center gap-0.5 h-2.5 mt-1">
-                    {[40, 75, 95, 55, 85, 65, 90, 48, 72, 38].map((h, i) => (
-                      <span
-                        key={i}
-                        style={{ height: `${h}%` }}
-                        className="w-1 rounded-full bg-gradient-to-t from-[#F97316] to-[#FACC15]"
-                      />
-                    ))}
-                  </div>
-                </div>
-              </div>
-            </div>
+            <PatientExperienceSandbox surface="clinic" />
           </div>
         </div>
 
@@ -508,6 +475,9 @@ export function ClinicPatientJourneySection() {
           ))}
         </div>
       </div>
+      <div className="max-w-7xl mx-auto px-6 mt-10">
+        <PatientJourneySimulator variant="warm" />
+      </div>
     </section>
   );
 }
@@ -704,10 +674,13 @@ export function ClinicEditorialPricing() {
           </h2>
           <div className="w-10 h-1 bg-[#F97316] rounded-full mt-4 mb-4" />
           <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-            Unlimited doctors included on every plan. Zero per-booking commissions. Selected plans
-            include the{" "}
-            <strong className="text-[#0B1F3A]">₹2,988/yr Synthycon Care Pass (Free for 12 Months)</strong>{" "}
-            for all your patients. All prices + 18% GST.
+            Unlimited doctors included on every plan. Zero per-booking commissions.{" "}
+            <strong className="text-[#065F46]">
+              0% WhatsApp API markup — charges as per Meta (you pay directly to Meta).
+            </strong>{" "}
+            Selected plans include the{" "}
+            <strong className="text-[#0B1F3A]">₹2,988/yr Synthycon Care Pass (Free for 12 Months)</strong>.
+            All Synthycon prices + 18% GST.
           </p>
         </div>
 
@@ -748,6 +721,9 @@ export function ClinicEditorialPricing() {
             </div>
           ))}
         </div>
+      </div>
+      <div className="max-w-7xl mx-auto px-6 mt-10">
+        <PatientJourneySimulator variant="warm" />
       </div>
     </section>
   );

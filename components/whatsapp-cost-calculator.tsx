@@ -1,13 +1,11 @@
 "use client";
 
-import { Calculator, CircleHelp, MessageCircleMore, Plus, UsersRound, X } from "lucide-react";
+import { Calculator, CircleHelp, MessageCircleMore, Plus, ShieldCheck, UsersRound, X } from "lucide-react";
 import { useState } from "react";
 
 type Rate = { message_category:string; base_rate_paise:number|string; platform_fee_paise:number|string; source_version:string; verification_status?:"draft"|"verified" };
-type Tier = { name:string; utility:number; marketing:number };
 const WORKING_DAYS=26;
 const money=(paise:number)=>new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR",minimumFractionDigits:2}).format(paise/100);
-const tierFor=(utilityBase:number):Tier=>utilityBase<=200000?{name:"Starter",utility:25,marketing:22}:utilityBase<=1000000?{name:"Growth",utility:20,marketing:20}:utilityBase<=3000000?{name:"Scale",utility:15,marketing:19}:{name:"Enterprise",utility:10,marketing:18};
 
 function InfoButton({id,label,active,onToggle,placement}:{id:string;label:string;active:string|null;onToggle:(id:string)=>void;placement?:"top"}) {
   const open=active===id;
@@ -25,21 +23,22 @@ export function WhatsAppCostCalculator({rates,variant="hero"}:{rates:Rate[];vari
   const [continuedCareOpen,setContinuedCareOpen]=useState(false);
   const [activeInfo,setActiveInfo]=useState<string|null>(null);
   const rate=(category:string)=>rates.find(item=>item.message_category===category);
-  const rateValue=(category:string)=>{const item=rate(category);return Number(item?.base_rate_paise??0)+Number(item?.platform_fee_paise??0)};
+  // Zero Synthycon markup — direct Meta pass-through base rate only
+  const rateValue=(category:string)=>{const item=rate(category);return Number(item?.base_rate_paise??0)};
   const utility=rateValue("utility"); const marketing=rateValue("marketing");
   const available=Boolean(rate("utility")&&rate("marketing"));
   const monthlyVisits=patientsPerDay*doctors*WORKING_DAYS; const coreBookingMessages=monthlyVisits*3;
   const utilityMessages=coreBookingMessages+followUpPatients+medicationMessages;
-  const utilityBase=utilityMessages*utility; const tier=tierFor(utilityBase);
-  const utilityTotal=Math.round(utilityBase*(1+tier.utility/100));
-  const marketingTotal=Math.round(campaignAudience*campaigns*marketing*(1+tier.marketing/100));
+  const utilityTotal=utilityMessages*utility;
+  const marketingTotal=campaignAudience*campaigns*marketing;
   const beforeTax=utilityTotal+marketingTotal; const indicativeTax=Math.round(beforeTax*.18);
   const isDraft=rates.some(item=>item.verification_status!=="verified");
   const number=(value:string,set:(next:number)=>void)=>set(Math.max(0,Number(value)||0));
   return <><button type="button" onClick={()=>setOpen(true)} aria-label="Open WABA Calc" className={variant === "header" ? "hidden min-h-11 items-center gap-2 rounded-xl border border-slate-200/60 bg-white/60 px-4 py-2 text-sm font-bold text-slate-700 shadow-sm backdrop-blur-md transition-all hover:bg-white hover:shadow-md hover:ring-1 hover:ring-slate-200 sm:flex" : "wa-calculator-trigger"}><Calculator className={variant === "header" ? "size-4 text-emerald-600" : "size-4"}/><span>WABA Calc</span></button>
     {open&&<div className="wa-calculator-backdrop" role="presentation" onMouseDown={()=>setOpen(false)}><section className="wa-calculator-modal" role="dialog" aria-modal="true" aria-labelledby="wa-calculator-title" onMouseDown={event=>event.stopPropagation()}>
-      <header><div><span className="app-eyebrow">WABA COST PLANNER</span><h2 id="wa-calculator-title">Plan a typical OPD month</h2><p>We use 26 working days for a six-day clinic week. Change the key inputs below.</p></div><button type="button" className="grid size-11 min-h-[44px] min-w-[44px] place-items-center rounded-xl text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors" onClick={()=>setOpen(false)} aria-label="Close WABA Calc"><X className="size-5"/></button></header>
+      <header><div><span className="app-eyebrow">0% MARKUP · DIRECT META WABA PLANNER</span><h2 id="wa-calculator-title">Plan a typical OPD month</h2><p>We use 26 working days for a six-day clinic week. Official Meta rates with 0% Synthycon overcharge — <strong>you pay directly to Meta</strong>.</p></div><button type="button" className="grid size-11 min-h-[44px] min-w-[44px] place-items-center rounded-xl text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors" onClick={()=>setOpen(false)} aria-label="Close WABA Calc"><X className="size-5"/></button></header>
       <div className="wa-calculator-content">
+        <div className="mb-3 flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-900"><ShieldCheck className="size-4 shrink-0 text-emerald-600"/><span><strong>0% WhatsApp API Markup:</strong> Charges as per Meta&apos;s published India rate card. You pay directly to Meta.</span></div>
         <div className="wa-calculator-inputs wa-calculator-inputs-opd">
           <label><span><UsersRound className="size-4"/>Patients per doctor / day <InfoButton id="patients" label="Average number of patients one doctor sees on a normal working day. Synthycon multiplies this by doctors available and 26 working days." active={activeInfo} onToggle={id=>setActiveInfo(activeInfo===id?null:id)}/></span><input inputMode="numeric" type="number" min="0" value={patientsPerDay} onChange={event=>number(event.target.value,setPatientsPerDay)}/><small>Average flow for one available doctor</small></label>
           <label><span><UsersRound className="size-4"/>Doctors available <InfoButton id="doctors" label="Each available doctor adds the entered daily patient flow to the estimate. Two doctors at 20 patients each means 40 expected patients per working day." active={activeInfo} onToggle={id=>setActiveInfo(activeInfo===id?null:id)}/></span><input inputMode="numeric" type="number" min="0" value={doctors} onChange={event=>number(event.target.value,setDoctors)}/><small>Multiplies expected patient volume</small></label>
@@ -53,9 +52,9 @@ export function WhatsAppCostCalculator({rates,variant="hero"}:{rates:Rate[];vari
         </div>}
         <div className="wa-calculator-summary"><span>{monthlyVisits.toLocaleString("en-IN")} expected visits · {utilityMessages.toLocaleString("en-IN")} utility messages <InfoButton id="core" label="Each booked visit includes one booking confirmation, one 24-hour reminder and one 2-hour reminder. Follow-up and medication reminders are added only when you enter them above." active={activeInfo} onToggle={id=>setActiveInfo(activeInfo===id?null:id)}/></span><span>{patientsPerDay} per doctor · {doctors} doctor{doctors===1?"":"s"} · {WORKING_DAYS} days</span></div>
         <div className="wa-calculator-breakdown"><span>Core booking messages <b>{coreBookingMessages.toLocaleString("en-IN")}</b></span><span>Continued-care messages <b>{(followUpPatients+medicationMessages).toLocaleString("en-IN")}</b></span><span>Marketing messages <b>{(campaignAudience*campaigns).toLocaleString("en-IN")}</b></span></div>
-        <div className="wa-calculator-total"><span>Indicative monthly operational cost <InfoButton id="total" label="The estimate combines utility messages for booking and any continued care you add, plus optional consented marketing messages and indicative GST. It excludes the SaaS subscription and is not an invoice." active={activeInfo} onToggle={id=>setActiveInfo(activeInfo===id?null:id)}/></span><b>{available?money(beforeTax+indicativeTax):"Planning rates pending"}</b><small>{available?`${money(beforeTax)} before indicative 18% GST · Rate card is planning only`:"No charge is being made. An owner must add the planning rate card before estimates appear."}</small></div>
+        <div className="wa-calculator-total"><span>Estimated direct Meta payable (0% Synthycon markup) <InfoButton id="total" label="Synthycon adds 0% markup on WhatsApp API. You pay Meta directly based on official India conversation/template rates." active={activeInfo} onToggle={id=>setActiveInfo(activeInfo===id?null:id)}/></span><b>{available?money(beforeTax+indicativeTax):"Planning rates pending"}</b><small>{available?`${money(beforeTax)} before indicative 18% GST · Paid directly to Meta`:"No charge is being made. An owner must add the planning rate card before estimates appear."}</small></div>
       </div>
-      <footer><span>{isDraft?"Planning rate card: reconcile against Meta’s published India rate card before billing activation.":"Estimate only. Free service-window and eligible ad-entry messages reconcile after delivery."} <InfoButton id="rate-card" label="This is a planning-only India rate card. It cannot debit a wallet, create an invoice, block a send, or charge the clinic." active={activeInfo} onToggle={id=>setActiveInfo(activeInfo===id?null:id)} placement="top"/></span><button type="button" className="min-h-[44px] min-w-[84px] rounded-xl font-bold bg-[#087f91] text-white px-4 cursor-pointer" onClick={()=>setOpen(false)}>Done</button></footer>
+      <footer><span>{isDraft?"Planning rate card: official Meta India base rates (0% Synthycon markup · paid directly to Meta).":"Official Meta pass-through estimate (0% Synthycon markup · paid directly to Meta)."} <InfoButton id="rate-card" label="This is a planning-only India rate card showing exact Meta charges with zero Synthycon markup." active={activeInfo} onToggle={id=>setActiveInfo(activeInfo===id?null:id)} placement="top"/></span><button type="button" className="min-h-[44px] min-w-[84px] rounded-xl font-bold bg-[#087f91] text-white px-4 cursor-pointer" onClick={()=>setOpen(false)}>Done</button></footer>
     </section></div>}
   </>;
 }

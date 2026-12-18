@@ -103,13 +103,20 @@ export async function getMessageRate(
 }
 
 /**
- * Retrieves the platform markup percentage for a tenant based on their active volume pricing tier.
- * Tiers: Starter (25%), Growth (20%), Scale (15%), Enterprise (10%).
+ * Retrieves the platform markup percentage for a tenant.
+ * WhatsApp categories always carry 0% Synthycon markup ("Zero overcharge — clinics pay Meta directly").
  */
 export async function getMarkupRate(
   organizationId: string,
   category: MessageCategory = "utility"
 ): Promise<{ tierName: string; markupPercentage: number }> {
+  if (category !== "voice") {
+    return {
+      tierName: "Direct Meta (0% Markup)",
+      markupPercentage: 0,
+    };
+  }
+
   const supabase = createAdminClient();
 
   const { data, error } = await supabase
@@ -121,14 +128,14 @@ export async function getMarkupRate(
 
   if (error || !data) {
     return {
-      tierName: "Starter",
-      markupPercentage: category === "marketing" ? 22.0 : 25.0,
+      tierName: "Standard",
+      markupPercentage: 0,
     };
   }
 
   return {
-    tierName: data.tier_name || "Starter",
-    markupPercentage: Number(data.markup_percentage) || 25.0,
+    tierName: data.tier_name || "Standard",
+    markupPercentage: Number(data.markup_percentage) || 0,
   };
 }
 

@@ -1,0 +1,250 @@
+import crypto from "node:crypto";
+
+export type SandboxMode = "standard" | "custom_clinic" | "custom_business";
+export type SandboxVertical = "healthcare" | "hospitality" | "retail";
+
+export const SANDBOX_STANDARD_CLINIC = "Aurelia Medicity";
+export const SANDBOX_STANDARD_DOCTOR = "Dr. Aarav Sengupta (MD)";
+export const SANDBOX_DAILY_CALL_LIMIT = Math.max(
+  1,
+  Number(process.env.SANDBOX_DAILY_CALL_LIMIT || 25) || 25
+);
+export const SANDBOX_MAX_CALLS_PER_IP_DAY = 2;
+export const SANDBOX_MAX_CALL_DURATION_SECONDS = 75;
+
+function signingSecret(): string {
+  return (
+    process.env.VOICE_PHONE_PSEUDONYM_SALT ||
+    process.env.SUPABASE_SECRET_KEY ||
+    process.env.SUPABASE_SERVICE_ROLE_KEY ||
+    process.env.INTERNAL_SERVICE_KEY ||
+    "synthycon-sandbox-fallback-key"
+  );
+}
+
+export function normalizeIndianPhone(raw: string): {
+  valid: boolean;
+  digits10: string;
+  e164: string;
+  metaTo: string;
+  masked: string;
+} {
+  let d = String(raw || "").replace(/\D/g, "");
+  if (d.length === 11 && d.startsWith("0")) d = d.slice(1);
+  if (d.length === 12 && d.startsWith("91")) d = d.slice(2);
+  const valid = /^[6-9]\d{9}$/.test(d);
+  return {
+    valid,
+    digits10: d,
+    e164: valid ? `+91${d}` : "",
+    metaTo: valid ? `91${d}` : "",
+    masked: valid ? `+91 ${d.slice(0, 2)}••••${d.slice(-4)}` : "",
+  };
+}
+
+export function hashIdentity(prefix: string, value: string): string {
+  return crypto
+    .createHmac("sha256", signingSecret())
+    .update(`${prefix}:${value}`)
+    .digest("hex");
+}
+
+export function hashOtp(challengeId: string, code: string): string {
+  return crypto
+    .createHmac("sha256", signingSecret())
+    .update(`otp:${challengeId}:${code.trim()}`)
+    .digest("hex");
+}
+
+export function getClientIp(request: Request): string {
+  const fwd = request.headers.get("x-forwarded-for");
+  if (fwd) return fwd.split(",")[0].trim() || "0.0.0.0";
+  return request.headers.get("x-real-ip") || "0.0.0.0";
+}
+
+export function todayIstDateKey(): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kolkata",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+}
+
+export function createHumanChallenge(): {
+  token: string;
+  question: string;
+  a: number;
+  b: number;
+  turnstileSiteKey: string | null;
+} {
+  const a = crypto.randomInt(2, 9);
+  const b = crypto.randomInt(1, 9);
+  const answer = a + b;
+  const ts = Date.now();
+  const sig = crypto
+    .createHmac("sha256", signingSecret())
+    .update(`chal:${ts}:${answer}`)
+    .digest("hex");
+  return {
+    token: `${ts}.${sig}`,
+    question: `${a} + ${b} = ?`,
+    a,
+    b,
+    turnstileSiteKey: process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || null,
+  };
+}
+
+export async function verifyBotProtection({
+  challengeToken,
+  challengeAnswer,
+  turnstileToken,
+  honeypot,
+  ip,
+}: {
+  challengeToken?: string;
+  challengeAnswer?: string;
+  turnstileToken?: string;
+  honeypot?: string;
+  ip: string;
+}): Promise<{ ok: boolean; error?: string }> {
+  if (honeypot && honeypot.trim().length > 0) {
+    return { ok: false, error: "Bot validation rejected." };
+  }
+
+  const turnstileSecret = process.env.TURNSTILE_SECRET_KEY;
+  if (turnstileSecret) {
+    if (!turnstileToken) {
+      return { ok: false, error: "Please complete the human verification check." };
+    }
+    try {
+      const res = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({
+          secret: turnstileSecret,
+          response: turnstileToken,
+          remoteip: ip,
+        }),
+      });
+      const data = (await res.json()) as { success?: boolean };
+      if (!data.success) {
+        return { ok: false, error: "Human verification failed. Please retry." };
+      }
+      return { ok: true };
+    } catch {
+      return { ok: false, error: "Verification service unreachable." };
+    }
+  }
+
+  const parts = String(challengeToken || "").split(".");
+  if (parts.length !== 2) {
+    return { ok: false, error: "Security check expired. Refresh the page and retry." };
+  }
+  const ts = Number(parts[0]);
+  const sig = parts[1];
+  const ansNum = Number(String(challengeAnswer || "").trim());
+  if (!Number.isFinite(ts) || !Number.isFinite(ansNum)) {
+    return { ok: false, error: "Please solve the quick human math check." };
+  }
+  const ageMs = Date.now() - ts;
+  if (ageMs < 1500) {
+    return { ok: false, error: "Submitted too quickly. Please try again." };
+  }
+  if (ageMs > 15 * 60 * 1000) {
+    return { ok: false, error: "Verification check timed out. Refresh and retry." };
+  }
+  const expected = crypto
+    .createHmac("sha256", signingSecret())
+    .update(`chal:${ts}:${ansNum}`)
+    .digest("hex");
+  const expectedBuf = Buffer.from(expected, "utf8");
+  const sigBuf = Buffer.from(sig, "utf8");
+  if (expectedBuf.length !== sigBuf.length || !crypto.timingSafeEqual(expectedBuf, sigBuf)) {
+    return { ok: false, error: "Incorrect security math answer." };
+  }
+  return { ok: true };
+}
+
+export function buildDemoCarePassUrl(params: {
+  siteUrl: string;
+  businessName: string;
+  doctorName?: string | null;
+  vertical?: string;
+  workflowGoal?: string | null;
+  visitorName?: string | null;
+}): string {
+  const base = params.siteUrl.replace(/\/$/, "");
+  const sp = new URLSearchParams({
+    demo: "1",
+    clinic: params.businessName || SANDBOX_STANDARD_CLINIC,
+    doctor: params.doctorName || SANDBOX_STANDARD_DOCTOR,
+    vertical: params.vertical || "healthcare",
+  });
+  if (params.workflowGoal) sp.set("goal", params.workflowGoal);
+  if (params.visitorName) sp.set("name", params.visitorName);
+  return `${base}/patient?${sp.toString()}`;
+}
+
+export async function sendSandboxOtpWhatsApp({
+  metaTo,
+  otpCode,
+  businessName,
+  carePassButtonToken,
+}: {
+  metaTo: string;
+  otpCode: string;
+  businessName: string;
+  carePassButtonToken: string;
+}): Promise<{ ok: boolean; error?: string }> {
+  const phoneId = process.env.WHATSAPP_PHONE_ID;
+  const waToken = process.env.WHATSAPP_SYSTEM_TOKEN;
+  if (!phoneId || !waToken) {
+    return { ok: false, error: "WhatsApp Cloud API credentials not configured." };
+  }
+
+  try {
+    const res = await fetch(`https://graph.facebook.com/v21.0/${phoneId}/messages`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${waToken}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        messaging_product: "whatsapp",
+        recipient_type: "individual",
+        to: metaTo,
+        type: "template",
+        template: {
+          name: "synthycon_care_pass_invite",
+          language: { code: "en" },
+          components: [
+            {
+              type: "body",
+              parameters: [
+                { type: "text", text: `Demo Code ${otpCode}` },
+                { type: "text", text: `${businessName} (Synthycon Live Demo)` },
+              ],
+            },
+            {
+              type: "button",
+              sub_type: "url",
+              index: "0",
+              parameters: [{ type: "text", text: carePassButtonToken }],
+            },
+          ],
+        },
+      }),
+    });
+    const body = (await res.json().catch(() => ({}))) as {
+      messages?: Array<{ id?: string }>;
+      error?: { message?: string };
+    };
+    if (!res.ok || !body.messages?.[0]?.id) {
+      return { ok: false, error: body.error?.message || "WhatsApp dispatch failed." };
+    }
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : "WhatsApp error" };
+  }
+}
