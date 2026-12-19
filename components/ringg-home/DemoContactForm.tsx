@@ -239,21 +239,28 @@ export function DemoContactForm({
 
           <div className="space-y-4 pt-2 text-sm">
             <a
-              href={`https://wa.me/${SYNTHYCON_WHATSAPP_NUMBER}`}
+              href={buildWhatsAppUrl()}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex items-center gap-3.5 text-white/95 hover:text-white transition-colors"
+              className="flex items-center gap-3.5 text-white/95 hover:text-white transition-colors group"
             >
               <Phone className="w-4 h-4 text-rose-300 shrink-0" />
-              <span className="font-medium">+91 93304 83304</span>
+              <span className="font-medium underline-offset-4 group-hover:underline">
+                +91 93304 83304
+              </span>
+              <span className="rounded-full bg-emerald-400/20 px-2 py-0.5 text-[10px] font-semibold text-emerald-200">
+                WhatsApp
+              </span>
             </a>
 
             <a
-              href="mailto:support@synthycon.com"
-              className="flex items-center gap-3.5 text-white/95 hover:text-white transition-colors"
+              href="mailto:connect@synthycon.com"
+              className="flex items-center gap-3.5 text-white/95 hover:text-white transition-colors group"
             >
               <Mail className="w-4 h-4 text-rose-300 shrink-0" />
-              <span className="font-medium">support@synthycon.com</span>
+              <span className="font-medium underline-offset-4 group-hover:underline">
+                connect@synthycon.com
+              </span>
             </a>
 
             <div className="flex items-center gap-3.5 text-white/90">

@@ -45,7 +45,23 @@ export default function BookADemoPage() {
               See Synthycon recover missed calls on your workflow.
             </h1>
             <p className="text-sm sm:text-base text-gray-600 leading-relaxed">
-              Submit directly, send straight to WhatsApp (+91 93304 83304), or schedule a Google Meet / Zoom slot right after submitting.
+              Submit directly, send straight to{" "}
+              <a
+                href="https://wa.me/919330483304?text=Hi%20Synthycon%20Team%2C%20I%20would%20like%20to%20book%20a%20live%20demo."
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-semibold text-[#0F766E] hover:underline"
+              >
+                WhatsApp (+91 93304 83304)
+              </a>
+              , email{" "}
+              <a
+                href="mailto:connect@synthycon.com"
+                className="font-semibold text-[#4F46E5] hover:underline"
+              >
+                connect@synthycon.com
+              </a>
+              , or schedule a Google Meet / Zoom slot right after submitting.
             </p>
           </div>
 

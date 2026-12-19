@@ -131,6 +131,8 @@ test("Ringg-style Synthycon staging homepage renders all sections using Synthyco
   assert.match(demoForm, /Share Your Details/);
   assert.match(demoForm, /919330483304/);
   assert.match(demoForm, /wa\.me/);
+  assert.match(demoForm, /mailto:connect@synthycon\.com/);
+  assert.doesNotMatch(demoForm, /support@synthycon\.com/);
   assert.match(demoForm, /Google Meet/);
   assert.match(demoForm, /Zoom Meeting/);
   assert.match(autoPopup, /60_000/);
@@ -154,6 +156,8 @@ test("Ringg-style Synthycon staging homepage renders all sections using Synthyco
   assert.match(hero, /Retail & E-Commerce/);
   assert.match(hero, /Hospitality Teams/);
   assert.match(hero, /Patient Care Pass/);
+  assert.match(hero, /aspect-\[374\/820\]/);
+  assert.match(hero, /aspect-\[434\/820\]/);
   assert.match(hero, /aspect-\[9\/16\]/);
   assert.match(hero, /CountryFlagSvg/);
   assert.doesNotMatch(hero, /\biPhone\b/i, "Hero should not contain iPhone brand text");
@@ -206,6 +210,8 @@ test("Ringg-style Synthycon staging homepage renders all sections using Synthyco
   assert.doesNotMatch(footer, /chatgpt\.svg|grok\.svg/);
   assert.match(footer, /Therasynergy Biomedex/);
   assert.match(footer, /text-white\/\[0\.045\]/);
+  assert.match(footer, /absolute inset-x-0 bottom-0/);
+  assert.match(footer, /relative z-10 max-w-6xl/);
   assert.match(demoForm, /synthycon-symbol-reverse\.svg/);
   assert.match(pricingPage, /synthycon-symbol\.svg/);
   assert.match(loginPage, /LoginFeatureShowcase/);
