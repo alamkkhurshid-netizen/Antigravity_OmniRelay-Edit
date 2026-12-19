@@ -8,7 +8,7 @@ import { ArrowRight, Plus, Minus } from "lucide-react";
 const FAQS = [
   {
     q: "What is Synthycon?",
-    a: "Synthycon is an AI voice, WhatsApp, and workflow automation operating system built for Indian clinics, diagnostic centres, specialty hospitals, and multi-location service businesses.",
+    a: "Synthycon is a unified voice, WhatsApp, and workflow automation operating system (Synthycon Voice, Synthycon Flow, and Care Pass) built for clinics, diagnostic chains, specialty hospitals, and multi-location service businesses.",
   },
   {
     q: "Which languages does Maya support?",
@@ -44,7 +44,7 @@ export function CtaFaqFooterSection() {
             Get started now. Deploy in minutes.
           </h2>
           <p className="text-base sm:text-lg text-gray-500 max-w-xl mx-auto">
-            Launch 24/7 AI voice reception, zero-markup WhatsApp reminders, and live slot booking for your team today.
+            Launch 24/7 Synthycon Voice reception, zero-markup WhatsApp reminders, and live slot booking for your team today.
           </p>
           <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
             <Link
@@ -68,7 +68,7 @@ export function CtaFaqFooterSection() {
       <section className="bg-white py-20 sm:py-24 px-6">
         <div className="max-w-3xl mx-auto space-y-10">
           <h2 className="text-2xl sm:text-3xl font-semibold tracking-tight text-gray-950 text-center">
-            AI voice agent FAQs
+            Synthycon Voice &amp; Flow FAQs
           </h2>
 
           <div className="divide-y divide-gray-200 border-y border-gray-200">
@@ -108,7 +108,7 @@ export function CtaFaqFooterSection() {
               className="h-7 w-auto"
             />
             <p className="text-xs text-gray-400 leading-relaxed max-w-xs">
-              Multilingual AI voice agents, zero-markup WhatsApp automation, and clinic operations OS.
+              Synthycon Voice, Synthycon Flow, zero-markup WhatsApp automation, and clinic operations OS.
             </p>
             <div className="text-xs text-gray-400 space-y-1">
               <div>Kolkata, West Bengal, India</div>

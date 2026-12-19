@@ -1,9 +1,20 @@
 "use client";
 
-import { useState, type CSSProperties } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import Image from "next/image";
 import { ArrowRight, Phone, X, Calendar, Globe, FileSpreadsheet, CreditCard } from "lucide-react";
 import { PatientExperienceSandbox } from "@/components/sandbox/patient-experience-sandbox";
+
+const HERO_CYCLES = [
+  { engine: "Synthycon Voice", outcome: "Revenue Growth", color: "#059669" },
+  { engine: "Synthycon Flow", outcome: "Patient Satisfaction", color: "#0F766E" },
+  { engine: "Synthycon WhatsApp", outcome: "Healthcare & Clinics", color: "#0284C7" },
+  { engine: "Synthycon Voice", outcome: "Diagnostic Chains", color: "#4F46E5" },
+  { engine: "Synthycon Flow", outcome: "Retail & E-Commerce", color: "#D97706" },
+  { engine: "Synthycon WhatsApp", outcome: "Hospitality Teams", color: "#BE123C" },
+] as const;
+
+const ENGINE_LABELS = ["Synthycon Voice", "Synthycon Flow", "Synthycon WhatsApp"] as const;
 
 function stackVar(x: string, y: string, r: string, s: string, dur: string, delay: string): CSSProperties {
   return {
@@ -28,6 +39,21 @@ const CAPABILITY_STRIP = [
 export function HeroSection() {
   const [phoneInput, setPhoneInput] = useState("");
   const [sandboxModalOpen, setSandboxModalOpen] = useState(false);
+  const [cycleIndex, setCycleIndex] = useState(0);
+  const [hoverPaused, setHoverPaused] = useState(false);
+
+  useEffect(() => {
+    if (hoverPaused) return;
+    if (typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      return;
+    }
+    const timer = window.setInterval(() => {
+      setCycleIndex((prev) => (prev + 1) % HERO_CYCLES.length);
+    }, 3200);
+    return () => window.clearInterval(timer);
+  }, [hoverPaused]);
+
+  const activeCycle = HERO_CYCLES[cycleIndex];
 
   const handleTrySubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -35,8 +61,8 @@ export function HeroSection() {
   };
 
   return (
-    <section id="hero-try" className="bg-white pt-16 pb-16 sm:pt-24 sm:pb-20 px-6 border-b border-gray-100">
-      <div className="max-w-5xl mx-auto text-center space-y-6">
+    <section id="hero-try" className="bg-white pt-12 pb-14 sm:pt-16 sm:pb-18 px-6 border-b border-gray-100">
+      <div className="max-w-6xl mx-auto text-center space-y-6">
         {/* Ringg-style Fanned Stack Logos spreading out from behind the Synthycon Center Mark */}
         <div className="relative h-16 w-full flex items-center justify-center" aria-hidden="true">
           {/* Far Left (desktop): Sheets / CRM */}
@@ -117,15 +143,60 @@ export function HeroSection() {
           </div>
         </div>
 
-        <h1 className="text-4xl sm:text-6xl font-semibold tracking-[-0.03em] leading-[1.08] text-gray-950 max-w-3xl mx-auto">
-          AI voice agents that deliver outcomes
+        <h1
+          onMouseEnter={() => setHoverPaused(true)}
+          onMouseLeave={() => setHoverPaused(false)}
+          className="flex flex-col lg:flex-row items-center justify-center gap-x-3 gap-y-1 text-3xl sm:text-4xl lg:text-[42px] xl:text-[48px] font-semibold tracking-[-0.03em] leading-[1.15] text-gray-950 lg:whitespace-nowrap mx-auto"
+        >
+          {/* Slot A: Synthycon Product Engine */}
+          <span className="inline-grid items-baseline justify-items-center lg:justify-items-end">
+            {ENGINE_LABELS.map((label) => {
+              const active = activeCycle.engine === label;
+              return (
+                <span
+                  key={label}
+                  aria-hidden={!active}
+                  className={`col-start-1 row-start-1 transition-all duration-500 ease-out ${
+                    active
+                      ? "opacity-100 translate-y-0"
+                      : "opacity-0 -translate-y-2.5 pointer-events-none select-none"
+                  }`}
+                >
+                  {label}
+                </span>
+              );
+            })}
+          </span>
+
+          <span className="text-gray-400 font-medium">powering</span>
+
+          {/* Slot B: Industry & Outcome with curated domain color */}
+          <span className="inline-grid items-baseline justify-items-center lg:justify-items-start">
+            {HERO_CYCLES.map((item, idx) => {
+              const active = idx === cycleIndex;
+              return (
+                <span
+                  key={`${item.engine}-${item.outcome}`}
+                  aria-hidden={!active}
+                  style={{ color: item.color }}
+                  className={`col-start-1 row-start-1 transition-all duration-500 ease-out ${
+                    active
+                      ? "opacity-100 translate-y-0"
+                      : "opacity-0 translate-y-2.5 pointer-events-none select-none"
+                  }`}
+                >
+                  {item.outcome}
+                </span>
+              );
+            })}
+          </span>
         </h1>
 
-        <p className="text-base sm:text-xl text-gray-500 max-w-2xl mx-auto leading-relaxed">
-          Qualify more leads, automate bookings, and resolve support requests on voice, WhatsApp, chat and web.
+        <p className="text-base sm:text-lg text-gray-500 max-w-2xl mx-auto leading-relaxed">
+          Qualify more leads, automate bookings, and resolve support requests with Synthycon Voice, Flow, and WhatsApp.
         </p>
 
-        {/* Ringg-style inline Phone Number + Try an agent pill */}
+        {/* Inline Phone Number + Live Call Test */}
         <form
           onSubmit={handleTrySubmit}
           className="max-w-lg mx-auto rounded-full border border-gray-200 bg-white p-1.5 pl-4 shadow-sm hover:border-gray-300 transition-colors flex items-center gap-2"
@@ -143,7 +214,7 @@ export function HeroSection() {
             type="submit"
             className="shrink-0 inline-flex items-center gap-1.5 rounded-full bg-gray-950 hover:bg-gray-800 px-5 py-2.5 text-sm font-medium text-white transition-colors cursor-pointer"
           >
-            Try an agent
+            Try Synthycon Voice
             <ArrowRight className="w-3.5 h-3.5" />
           </button>
         </form>

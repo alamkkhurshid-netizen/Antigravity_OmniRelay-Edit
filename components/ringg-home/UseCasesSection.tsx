@@ -152,7 +152,7 @@ export function UseCasesSection() {
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
           <div className="space-y-2 max-w-xl">
             <h2 className="text-3xl sm:text-4xl font-semibold tracking-tight text-gray-950">
-              Voice AI agents for every use case
+              Synthycon Voice &amp; Flow for every use case
             </h2>
             <p className="text-base text-gray-500">
               Launch pre-trained reception, reminder, follow-up, and support workflows across every stage of the customer lifecycle.

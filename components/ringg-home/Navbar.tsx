@@ -6,8 +6,8 @@ import Image from "next/image";
 import { ChevronDown, Menu, X } from "lucide-react";
 
 const PLATFORM_ITEMS = [
-  { label: "AI Voice Agents (Maya)", desc: "24/7 multilingual inbound & outbound calls", href: "/solutions/ai-voice-receptionist" },
-  { label: "WhatsApp Booking Flow", desc: "Official Cloud API with 0% markup", href: "/solutions/whatsapp-clinic-booking" },
+  { label: "Synthycon Voice (Maya)", desc: "24/7 multilingual inbound & outbound calls", href: "/solutions/ai-voice-receptionist" },
+  { label: "Synthycon Flow & WhatsApp", desc: "Official Cloud API with 0% markup", href: "/solutions/whatsapp-clinic-booking" },
   { label: "Clinics & Hospitals OS", desc: "OPD queue, Digital Rx & Care Pass", href: "/clinics" },
   { label: "5★ Review Guard", desc: "Automated Google review growth", href: "/clinics#reviews" },
 ];
