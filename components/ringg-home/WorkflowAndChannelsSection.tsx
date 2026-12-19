@@ -42,7 +42,7 @@ const CHANNEL_PREVIEW: Record<
   },
   carepass: {
     label: "Care Pass & Rx",
-    title: "Printable Digital Rx & Patient Care Pass PWA",
+    title: "Printable Digital Rx & Patient Care Pass",
     subtitle: "Deliver clean 2-page prescriptions with automated medicine reminders right to the patient's phone.",
     bullets: [
       "Specialty-mapped conditions & rapid medicine protocol lookup",

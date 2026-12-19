@@ -12,7 +12,8 @@ test("Ringg-style Synthycon staging homepage renders all sections using Synthyco
     "Navbar",
     "HeroSection",
     "UseCasesSection",
-    "InsightsSection",
+    "GlobalHealthcareReadySection",
+    "CareContinuumSection",
     "TechStackSection",
     "IntegrationsGridSection",
     "WorkflowAndChannelsSection",
@@ -30,10 +31,24 @@ test("Ringg-style Synthycon staging homepage renders all sections using Synthyco
 
   const hero = read("components/ringg-home/HeroSection.tsx");
   const useCases = read("components/ringg-home/UseCasesSection.tsx");
+  const healthcare = read("components/ringg-home/GlobalHealthcareReadySection.tsx");
+  const continuum = read("components/ringg-home/CareContinuumSection.tsx");
+  const integrations = read("components/ringg-home/IntegrationsGridSection.tsx");
+  const workflow = read("components/ringg-home/WorkflowAndChannelsSection.tsx");
   const flowApi = read("app/api/custom-flow-inquiries/route.ts");
   assert.match(hero, /synthycon-roller-mask/);
   assert.match(hero, /\+91/);
   assert.match(hero, /Patient Care Pass/);
+  assert.match(healthcare, /clinics, hospitals &amp; diagnostics worldwide/i);
+  assert.match(continuum, /Synthycon Trust Fabric/);
+  assert.match(continuum, /SynthyCare Patient Companion/);
+  assert.match(continuum, /DoctorConnect/);
+  assert.match(continuum, /Synthycon Clinic Cloud/);
+  assert.doesNotMatch(
+    hero + integrations + workflow + healthcare + continuum,
+    /\bPWA\b/,
+    "Public landing components must not contain PWA jargon"
+  );
   assert.match(useCases, /\/api\/custom-flow-inquiries/);
   assert.match(flowApi, /normalizeSandboxPhone/);
 });

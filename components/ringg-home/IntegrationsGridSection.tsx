@@ -75,7 +75,7 @@ const ORCHESTRATED_APPS = [
     accent: "bg-cyan-50 text-cyan-700 border-cyan-100",
   },
   {
-    name: "Patient Care Pass PWA",
+    name: "Patient Care Pass",
     desc: "Sync 2-page Digital Rx and pill alarms instantly.",
     icon: Database,
     accent: "bg-teal-50 text-teal-700 border-teal-100",

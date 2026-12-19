@@ -3,7 +3,8 @@ import {
   Navbar,
   HeroSection,
   UseCasesSection,
-  InsightsSection,
+  GlobalHealthcareReadySection,
+  CareContinuumSection,
   TechStackSection,
   IntegrationsGridSection,
   WorkflowAndChannelsSection,
@@ -104,7 +105,7 @@ const homeGraph = graph([
     url: SITE,
     publisher: ref(ORG_ID),
     description:
-      "Multilingual AI Voice Agents, Zero-Markup WhatsApp Automation, Connected Calendar Booking, and Care Pass PWA.",
+      "Multilingual AI Voice Agents, Zero-Markup WhatsApp Automation, Connected Calendar Booking, and Patient Care Pass.",
     offers: inrOffer("399", "Clinic CRM Starter"),
   },
 ]);
@@ -117,7 +118,8 @@ export default function Home() {
       <main className="flex-1">
         <HeroSection />
         <UseCasesSection />
-        <InsightsSection />
+        <GlobalHealthcareReadySection />
+        <CareContinuumSection />
         <TechStackSection />
         <IntegrationsGridSection />
         <WorkflowAndChannelsSection />

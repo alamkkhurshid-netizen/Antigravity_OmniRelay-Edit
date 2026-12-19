@@ -105,7 +105,21 @@ export function PatientExperienceSandbox({
   }
 
   useEffect(() => {
-    void refreshChallenge();
+    let cancelled = false;
+    fetch("/api/sandbox/challenge", { cache: "no-store" })
+      .then((res) => (res.ok ? (res.json() as Promise<ChallengeState>) : null))
+      .then((data) => {
+        if (!cancelled && data) {
+          setChallenge(data);
+          setChallengeAnswer("");
+        }
+      })
+      .catch(() => {
+        // Non-blocking
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const effectiveMode: SandboxMode =
@@ -517,13 +531,13 @@ export function PatientExperienceSandbox({
                     : "bg-slate-50 border-slate-300 text-slate-900"
                 }`}
               >
-                <option value="+91">IN +91</option>
-                <option value="+1">US +1</option>
-                <option value="+44">UK +44</option>
-                <option value="+971">AE +971</option>
-                <option value="+880">BD +880</option>
-                <option value="+65">SG +65</option>
-                <option value="+61">AU +61</option>
+                <option value="+91">🇮🇳 +91</option>
+                <option value="+1">🇺🇸 +1</option>
+                <option value="+44">🇬🇧 +44</option>
+                <option value="+971">🇦🇪 +971</option>
+                <option value="+880">🇧🇩 +880</option>
+                <option value="+65">🇸🇬 +65</option>
+                <option value="+61">🇦🇺 +61</option>
               </select>
               <input
                 type="tel"

@@ -30,40 +30,48 @@ const HERO_CYCLES = [
 const ENGINE_LABELS = ["Synthycon Voice", "Synthycon Flow", "Synthycon WhatsApp"] as const;
 
 const COUNTRY_OPTIONS = [
-  { code: "+91", flag: "🇮🇳", label: "IN +91", note: "India Primary" },
-  { code: "+1", flag: "🇺🇸", label: "US +1", note: "North America" },
-  { code: "+44", flag: "🇬🇧", label: "UK +44", note: "United Kingdom" },
-  { code: "+971", flag: "🇦🇪", label: "AE +971", note: "UAE" },
-  { code: "+880", flag: "🇧🇩", label: "BD +880", note: "Bangladesh" },
-  { code: "+65", flag: "🇸🇬", label: "SG +65", note: "Singapore" },
-  { code: "+61", flag: "🇦🇺", label: "AU +61", note: "Australia" },
+  { code: "+91", flag: "🇮🇳" },
+  { code: "+1", flag: "🇺🇸" },
+  { code: "+44", flag: "🇬🇧" },
+  { code: "+971", flag: "🇦🇪" },
+  { code: "+880", flag: "🇧🇩" },
+  { code: "+65", flag: "🇸🇬" },
+  { code: "+61", flag: "🇦🇺" },
 ] as const;
 
 type ShowcaseId = "calls" | "dashboard" | "analytics" | "patient" | "whatsapp_rx";
 
-const PWA_POPOVERS: Record<
+const SHOWCASE_TABS: Array<{ id: ShowcaseId; label: string }> = [
+  { id: "calls", label: "Calls" },
+  { id: "dashboard", label: "Dashboard" },
+  { id: "analytics", label: "Analytics" },
+  { id: "patient", label: "Care Pass" },
+  { id: "whatsapp_rx", label: "WhatsApp Rx" },
+];
+
+const SHOWCASE_POPOVERS: Record<
   ShowcaseId,
   { badge: string; title: string; summary: string }
 > = {
   calls: {
     badge: "Synthycon Voice",
-    title: "Live Call & Cached AI Pickup",
+    title: "Live Call & Cached Pickup",
     summary: "Answers inbound & reminder calls in English, Hindi, or Bengali with instant phrase caching.",
   },
   dashboard: {
-    badge: "Clinic & Ops CRM",
+    badge: "Clinic & Ops Desk",
     title: "Executive Daily Dashboard",
-    summary: "Track live today's bookings, OPD doctor queues, and UPI/cash collections at a glance.",
+    summary: "Track live bookings, doctor queues, and UPI/cash counter collections in one view.",
   },
   analytics: {
-    badge: "Revenue Insights",
+    badge: "Revenue Intelligence",
     title: "Analytics & CAPI Attribution",
     summary: "Monitor 7-day booking conversion, missed-call recovery, and ad-to-walk-in ROI.",
   },
   patient: {
-    badge: "Patient Care Pass PWA",
-    title: "Zero-Login Patient Interface",
-    summary: "Mobile pass with QR token, pill schedule alarms, map pin, and verified visit records.",
+    badge: "Patient Companion",
+    title: "Zero-Login Care Pass",
+    summary: "Mobile pass with QR arrival token, pill schedule alarms, map pin, and visit records.",
   },
   whatsapp_rx: {
     badge: "0% Markup WhatsApp",
@@ -88,8 +96,17 @@ const CAPABILITY_STRIP = [
   "Cached Low-Latency Voice",
   "0% WhatsApp API Markup",
   "Live Calendar Sync",
-  "Care Pass & 2-Page Rx PWA",
+  "Care Pass & 2-Page Digital Rx",
 ];
+
+function stripRedundantCode(raw: string, code: string): string {
+  const digits = raw.replace(/\D/g, "");
+  const ccDigits = code.replace(/\D/g, "");
+  if (raw.trim().startsWith("+") && digits.startsWith(ccDigits) && digits.length > ccDigits.length + 5) {
+    return digits.slice(ccDigits.length);
+  }
+  return raw;
+}
 
 export function HeroSection() {
   const [countryCode, setCountryCode] = useState("+91");
@@ -103,6 +120,13 @@ export function HeroSection() {
   const slotBRef = useRef<HTMLSpanElement | null>(null);
   const engineSpanRefs = useRef<Record<string, HTMLSpanElement | null>>({});
   const outcomeSpanRefs = useRef<Record<number, HTMLSpanElement | null>>({});
+  const cardRefs = useRef<Record<ShowcaseId, HTMLButtonElement | null>>({
+    calls: null,
+    dashboard: null,
+    analytics: null,
+    patient: null,
+    whatsapp_rx: null,
+  });
 
   useEffect(() => {
     if (hoverPaused) return;
@@ -141,15 +165,24 @@ export function HeroSection() {
     return () => window.removeEventListener("resize", syncWidths);
   }, [cycle.activeIdx, activeCycle.engine]);
 
+  const handleSelectShot = (id: ShowcaseId) => {
+    setActiveShot(id);
+    const el = cardRefs.current[id];
+    if (el && typeof window !== "undefined" && window.innerWidth < 1024) {
+      el.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+    }
+  };
+
   const handleTrySubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setSandboxModalOpen(true);
   };
 
-  const selectedPop = PWA_POPOVERS[activeShot];
+  const selectedPop = SHOWCASE_POPOVERS[activeShot];
+  const cleanInitialPhone = stripRedundantCode(phoneInput, countryCode);
 
   return (
-    <section id="hero-try" className="relative overflow-hidden bg-white pt-12 pb-14 sm:pt-14 sm:pb-16 px-6 border-b border-gray-100">
+    <section id="hero-try" className="relative overflow-hidden bg-white pt-10 pb-14 sm:pt-12 sm:pb-16 px-4 sm:px-6 border-b border-gray-100">
       {/* Subtle Global Dotted Vector Map Background with India Highlighted as Primary */}
       <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-[520px] opacity-55">
         <svg viewBox="0 0 1200 480" fill="none" className="w-full h-full object-cover">
@@ -166,16 +199,13 @@ export function HeroSection() {
             </mask>
           </defs>
           <rect width="1200" height="480" fill="url(#world-dots)" mask="url(#world-mask)" />
-          {/* Curved global corridor arcs radiating from India hub (760, 225) */}
           <path d="M760 225 Q540 120 260 175" stroke="#0F766E" strokeOpacity="0.18" strokeWidth="1.2" strokeDasharray="4 4" />
           <path d="M760 225 Q640 135 530 155" stroke="#0284C7" strokeOpacity="0.18" strokeWidth="1.2" strokeDasharray="4 4" />
           <path d="M760 225 Q700 190 660 215" stroke="#0F766E" strokeOpacity="0.22" strokeWidth="1.2" strokeDasharray="4 4" />
           <path d="M760 225 Q860 250 930 300" stroke="#059669" strokeOpacity="0.18" strokeWidth="1.2" strokeDasharray="4 4" />
           <path d="M760 225 Q900 310 1000 365" stroke="#4F46E5" strokeOpacity="0.16" strokeWidth="1.2" strokeDasharray="4 4" />
-          {/* India Primary Pulse Node */}
           <circle cx="760" cy="225" r="14" fill="#0F766E" fillOpacity="0.10" />
           <circle cx="760" cy="225" r="4.5" fill="#0F766E" />
-          {/* Global Satellite Nodes */}
           <circle cx="260" cy="175" r="3" fill="#94A3B8" />
           <circle cx="530" cy="155" r="3" fill="#94A3B8" />
           <circle cx="660" cy="215" r="3" fill="#94A3B8" />
@@ -262,7 +292,7 @@ export function HeroSection() {
         <h1
           onMouseEnter={() => setHoverPaused(true)}
           onMouseLeave={() => setHoverPaused(false)}
-          className="flex flex-col lg:flex-row items-center justify-center gap-x-3 gap-y-1 text-3xl sm:text-4xl lg:text-[42px] xl:text-[48px] font-semibold tracking-[-0.03em] leading-[1.2] text-gray-950 lg:whitespace-nowrap mx-auto"
+          className="flex flex-col lg:flex-row items-center justify-center gap-x-3 gap-y-1 text-[28px] sm:text-4xl lg:text-[42px] xl:text-[48px] font-semibold tracking-[-0.03em] leading-[1.2] text-gray-950 lg:whitespace-nowrap mx-auto"
         >
           <span
             ref={slotARef}
@@ -345,24 +375,26 @@ export function HeroSection() {
           </span>
         </h1>
 
-        <p className="text-base sm:text-lg text-gray-500 max-w-2xl mx-auto leading-relaxed">
-          India-first voice, WhatsApp, and CRM automation built for global service teams.
+        {/* Horizontal Revenue & Operations Architecture first -> Live today for Healthcare globally */}
+        <p className="text-sm sm:text-lg text-gray-500 max-w-3xl mx-auto leading-relaxed">
+          India’s first unified <strong className="font-medium text-gray-900">Revenue &amp; Operations Architecture</strong> — engineered to automate calls, WhatsApp, and customer journeys worldwide, live today for{" "}
+          <strong className="font-medium text-gray-900">clinics, hospitals &amp; diagnostics</strong>.
         </p>
 
-        {/* Ringg-style Worldwide Country Picker + Phone Input + Cached Demo Trigger */}
+        {/* Clean Single Country Code Pill + Phone Input + Cached Demo Trigger */}
         <form
           onSubmit={handleTrySubmit}
-          className="max-w-xl mx-auto rounded-full border border-gray-200 bg-white p-1.5 pl-3 shadow-lg shadow-gray-200/50 hover:border-gray-300 transition-colors flex items-center gap-2"
+          className="max-w-xl mx-auto rounded-full border border-gray-200 bg-white p-1.5 pl-2.5 shadow-lg shadow-gray-200/50 hover:border-gray-300 transition-colors flex items-center gap-2"
         >
           <select
             aria-label="Country calling code"
             value={countryCode}
             onChange={(e) => setCountryCode(e.target.value)}
-            className="rounded-full bg-gray-50 border border-gray-200 px-2.5 py-2 text-xs font-medium text-gray-800 focus:outline-none cursor-pointer shrink-0"
+            className="rounded-full bg-gray-50 border border-gray-200 px-3 py-2 text-xs font-semibold text-gray-800 focus:outline-none cursor-pointer shrink-0"
           >
             {COUNTRY_OPTIONS.map((c) => (
               <option key={c.code} value={c.code}>
-                {c.flag} {c.label}
+                {c.flag} {c.code}
               </option>
             ))}
           </select>
@@ -373,30 +405,49 @@ export function HeroSection() {
             onChange={(e) => setPhoneInput(e.target.value)}
             placeholder={
               countryCode === "+91"
-                ? "Enter India mobile (live cached voice call)"
+                ? "Enter 10-digit mobile (live cached call)"
                 : "Enter WhatsApp number (global cached demo)"
             }
             aria-label="Phone number"
-            className="flex-1 min-w-0 bg-transparent text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none"
+            className="flex-1 min-w-0 bg-transparent text-xs sm:text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none"
           />
 
           <button
             type="submit"
-            className="synthycon-shimmer-btn shrink-0 inline-flex items-center gap-1.5 rounded-full bg-gray-950 hover:bg-gray-800 px-4 sm:px-5 py-2.5 text-xs sm:text-sm font-medium text-white transition-colors cursor-pointer"
+            className="synthycon-shimmer-btn shrink-0 inline-flex items-center gap-1.5 rounded-full bg-gray-950 hover:bg-gray-800 px-3.5 sm:px-5 py-2.5 text-xs sm:text-sm font-medium text-white transition-colors cursor-pointer"
           >
             <Phone className="w-3.5 h-3.5" />
-            <span>Try Synthycon Voice</span>
+            <span className="hidden xs:inline sm:inline">Try Synthycon Voice</span>
+            <span className="sm:hidden">Try Voice</span>
           </button>
         </form>
 
-        <p className="text-[11px] text-gray-400">
-          Live cached Synthycon Voice calls active for <strong className="text-gray-600">🇮🇳 India (+91 primary)</strong> · Worldwide WhatsApp + instant browser demo for global numbers.
+        <p className="text-[11px] text-gray-400 px-2">
+          Live cached Synthycon Voice calls active for <strong className="text-gray-600">🇮🇳 India (+91 primary)</strong> · Worldwide WhatsApp + instant browser voice preview globally.
         </p>
 
-        {/* Overlapping 5-Screen PWA Showcase Collage + Small Popover Overview */}
-        <div className="pt-4 space-y-4">
-          {/* Compact Floating Popover Overview Bar synced to hovered/tapped PWA screen */}
-          <div className="inline-flex flex-wrap items-center justify-center gap-2 rounded-full border border-gray-200 bg-gray-950 text-white px-4 py-1.5 text-xs shadow-md transition-all">
+        {/* Overlapping 5-Screen Mobile & Browser Showcase */}
+        <div className="pt-3 space-y-3.5">
+          {/* Mobile Quick Switch Pills (< lg) */}
+          <div className="flex lg:hidden items-center justify-start sm:justify-center gap-1.5 overflow-x-auto pb-1 px-1 no-scrollbar">
+            {SHOWCASE_TABS.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => handleSelectShot(t.id)}
+                className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium transition-colors cursor-pointer ${
+                  activeShot === t.id
+                    ? "bg-gray-950 text-white"
+                    : "bg-gray-100 text-gray-600 hover:bg-gray-200"
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+
+          {/* Floating Popover Overview Bar */}
+          <div className="inline-flex flex-wrap items-center justify-center gap-2 rounded-2xl sm:rounded-full border border-gray-200 bg-gray-950 text-white px-4 py-1.5 text-xs shadow-md max-w-full">
             <span className="inline-flex items-center gap-1 rounded-full bg-teal-500/20 text-teal-300 px-2 py-0.5 text-[10px] font-semibold">
               <Sparkles className="w-3 h-3" />
               {selectedPop.badge}
@@ -405,26 +456,30 @@ export function HeroSection() {
             <span className="text-gray-300 text-[11px] sm:text-xs">{selectedPop.summary}</span>
           </div>
 
-          {/* 5 Overlapping Interactive Device & PWA Mockup Cards */}
-          <div className="relative mx-auto max-w-5xl pt-2 pb-4">
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 lg:gap-0 lg:h-[268px] items-center">
-              {/* 1. PWA Calls Interface (Left iPhone) */}
+          {/* 5 Screens: Horizontal snap carousel on mobile/tablet, 3D overlapping fan on desktop */}
+          <div className="relative mx-auto max-w-5xl pt-2 pb-2">
+            <div className="flex lg:grid lg:grid-cols-5 gap-4 lg:gap-0 overflow-x-auto lg:overflow-visible snap-x snap-mandatory pb-4 lg:pb-0 px-4 lg:px-0 lg:h-[290px] items-center">
+              {/* 1. Mobile Calls Frame (iPhone Bezel) */}
               <button
+                ref={(el) => {
+                  cardRefs.current.calls = el;
+                }}
                 type="button"
                 onMouseEnter={() => setActiveShot("calls")}
-                onClick={() => setActiveShot("calls")}
-                className={`text-left rounded-[26px] border-2 bg-[#071426] text-white p-3.5 shadow-xl transition-all duration-300 cursor-pointer lg:-mr-4 lg:translate-y-3 ${
+                onClick={() => handleSelectShot("calls")}
+                className={`snap-center shrink-0 w-[230px] lg:w-auto text-left rounded-[32px] border-[4px] bg-[#071426] text-white p-3.5 shadow-xl transition-all duration-300 cursor-pointer lg:-mr-4 lg:translate-y-3 ${
                   activeShot === "calls"
-                    ? "border-teal-400 lg:z-40 lg:-translate-y-1 scale-[1.03]"
-                    : "border-slate-700 lg:z-10 hover:lg:z-30"
+                    ? "border-teal-400 lg:z-40 lg:-translate-y-1 lg:scale-[1.03]"
+                    : "border-slate-800 lg:z-10 hover:lg:z-30"
                 }`}
               >
+                <div className="mx-auto w-14 h-3 rounded-full bg-black/60 mb-2.5" />
                 <div className="flex items-center justify-between text-[10px] text-slate-400 pb-2 border-b border-white/10">
                   <span className="font-mono text-teal-300">● 00:24 LIVE</span>
-                  <span>Calls PWA</span>
+                  <span>Calls Desk</span>
                 </div>
                 <div className="py-3 text-center space-y-1.5">
-                  <div className="mx-auto w-8 h-8 rounded-full bg-teal-500/20 flex items-center justify-center text-teal-300">
+                  <div className="mx-auto w-9 h-9 rounded-full bg-teal-500/20 flex items-center justify-center text-teal-300">
                     <Phone className="w-4 h-4" />
                   </div>
                   <div className="text-xs font-semibold">Synthycon Voice</div>
@@ -433,16 +488,20 @@ export function HeroSection() {
                 <div className="rounded-xl bg-white/10 p-2 text-[10px] text-teal-200 leading-snug">
                   “Booked Dr. Sen · Tomorrow 11:30 AM”
                 </div>
+                <div className="mx-auto w-12 h-1 rounded-full bg-white/25 mt-3" />
               </button>
 
-              {/* 2. Clinic Overview Dashboard (Safari Frame) */}
+              {/* 2. Executive Dashboard (Browser Frame) */}
               <button
+                ref={(el) => {
+                  cardRefs.current.dashboard = el;
+                }}
                 type="button"
                 onMouseEnter={() => setActiveShot("dashboard")}
-                onClick={() => setActiveShot("dashboard")}
-                className={`text-left rounded-2xl border bg-white p-3.5 shadow-xl transition-all duration-300 cursor-pointer lg:-mr-4 lg:-translate-y-2 ${
+                onClick={() => handleSelectShot("dashboard")}
+                className={`snap-center shrink-0 w-[250px] lg:w-auto text-left rounded-2xl border bg-white p-3.5 shadow-xl transition-all duration-300 cursor-pointer lg:-mr-4 lg:-translate-y-2 ${
                   activeShot === "dashboard"
-                    ? "border-gray-950 ring-2 ring-gray-950/10 lg:z-40 lg:-translate-y-4 scale-[1.03]"
+                    ? "border-gray-950 ring-2 ring-gray-950/10 lg:z-40 lg:-translate-y-4 lg:scale-[1.03]"
                     : "border-gray-200 lg:z-20 hover:lg:z-30"
                 }`}
               >
@@ -465,27 +524,30 @@ export function HeroSection() {
                     </div>
                   </div>
                   <div className="rounded-lg bg-gray-50 border border-gray-100 px-2 py-1.5 text-[10px] text-gray-600 flex justify-between">
-                    <span>OPD Doctors Active</span>
+                    <span>Doctors in OPD</span>
                     <span className="font-semibold text-gray-950">6 Live</span>
                   </div>
                 </div>
               </button>
 
-              {/* 3. Analytics & Conversion Card */}
+              {/* 3. Revenue Analytics (Card Frame) */}
               <button
+                ref={(el) => {
+                  cardRefs.current.analytics = el;
+                }}
                 type="button"
                 onMouseEnter={() => setActiveShot("analytics")}
-                onClick={() => setActiveShot("analytics")}
-                className={`text-left rounded-2xl border bg-white p-3.5 shadow-xl transition-all duration-300 cursor-pointer lg:-mr-4 lg:translate-y-4 ${
+                onClick={() => handleSelectShot("analytics")}
+                className={`snap-center shrink-0 w-[235px] lg:w-auto text-left rounded-2xl border bg-white p-3.5 shadow-xl transition-all duration-300 cursor-pointer lg:-mr-4 lg:translate-y-4 ${
                   activeShot === "analytics"
-                    ? "border-indigo-500 ring-2 ring-indigo-500/15 lg:z-40 lg:translate-y-0 scale-[1.03]"
+                    ? "border-indigo-500 ring-2 ring-indigo-500/15 lg:z-40 lg:translate-y-0 lg:scale-[1.03]"
                     : "border-gray-200 lg:z-30 hover:lg:z-40"
                 }`}
               >
                 <div className="flex items-center justify-between pb-2 border-b border-gray-100">
                   <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-indigo-700">
                     <BarChart3 className="w-3.5 h-3.5" />
-                    Analytics PWA
+                    Revenue Analytics
                   </span>
                   <span className="text-[10px] font-mono text-emerald-600">+31% ROAS</span>
                 </div>
@@ -504,17 +566,21 @@ export function HeroSection() {
                 </div>
               </button>
 
-              {/* 4. Patient Care Pass PWA (iPhone) */}
+              {/* 4. Mobile Patient Interface (iPhone Bezel) */}
               <button
+                ref={(el) => {
+                  cardRefs.current.patient = el;
+                }}
                 type="button"
                 onMouseEnter={() => setActiveShot("patient")}
-                onClick={() => setActiveShot("patient")}
-                className={`text-left rounded-[26px] border-2 bg-white p-3.5 shadow-xl transition-all duration-300 cursor-pointer lg:-mr-4 lg:-translate-y-1 ${
+                onClick={() => handleSelectShot("patient")}
+                className={`snap-center shrink-0 w-[230px] lg:w-auto text-left rounded-[32px] border-[4px] bg-white p-3.5 shadow-xl transition-all duration-300 cursor-pointer lg:-mr-4 lg:-translate-y-1 ${
                   activeShot === "patient"
-                    ? "border-teal-600 ring-2 ring-teal-500/15 lg:z-40 lg:-translate-y-4 scale-[1.03]"
+                    ? "border-teal-600 ring-2 ring-teal-500/15 lg:z-40 lg:-translate-y-4 lg:scale-[1.03]"
                     : "border-gray-300 lg:z-20 hover:lg:z-30"
                 }`}
               >
+                <div className="mx-auto w-14 h-3 rounded-full bg-gray-900 mb-2.5" />
                 <div className="flex items-center justify-between text-[10px] text-gray-500 pb-2 border-b border-gray-100">
                   <span className="font-semibold text-teal-700">Patient Care Pass</span>
                   <QrCode className="w-3.5 h-3.5 text-gray-700" />
@@ -530,19 +596,24 @@ export function HeroSection() {
                     <span>Dose alarms &amp; Rx vault ready</span>
                   </div>
                 </div>
+                <div className="mx-auto w-12 h-1 rounded-full bg-gray-300 mt-3" />
               </button>
 
-              {/* 5. WhatsApp Booking & Digital Rx */}
+              {/* 5. Mobile WhatsApp + Digital Rx (iPhone Bezel) */}
               <button
+                ref={(el) => {
+                  cardRefs.current.whatsapp_rx = el;
+                }}
                 type="button"
                 onMouseEnter={() => setActiveShot("whatsapp_rx")}
-                onClick={() => setActiveShot("whatsapp_rx")}
-                className={`text-left rounded-2xl border bg-[#ECFDF5] p-3.5 shadow-xl transition-all duration-300 cursor-pointer lg:translate-y-3 ${
+                onClick={() => handleSelectShot("whatsapp_rx")}
+                className={`snap-center shrink-0 w-[230px] lg:w-auto text-left rounded-[32px] border-[4px] bg-[#ECFDF5] p-3.5 shadow-xl transition-all duration-300 cursor-pointer lg:translate-y-3 ${
                   activeShot === "whatsapp_rx"
-                    ? "border-emerald-600 ring-2 ring-emerald-500/20 lg:z-40 lg:-translate-y-1 scale-[1.03]"
-                    : "border-emerald-200 lg:z-10 hover:lg:z-30"
+                    ? "border-emerald-600 ring-2 ring-emerald-500/20 lg:z-40 lg:-translate-y-1 lg:scale-[1.03]"
+                    : "border-emerald-300 lg:z-10 hover:lg:z-30"
                 }`}
               >
+                <div className="mx-auto w-14 h-3 rounded-full bg-emerald-950 mb-2.5" />
                 <div className="flex items-center justify-between pb-2 border-b border-emerald-200/70">
                   <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-800">
                     <MessageCircle className="w-3.5 h-3.5" />
@@ -561,13 +632,14 @@ export function HeroSection() {
                     <span>Instant PDF Sent</span>
                   </div>
                 </div>
+                <div className="mx-auto w-12 h-1 rounded-full bg-emerald-900/25 mt-3" />
               </button>
             </div>
           </div>
         </div>
 
         {/* Clean monochrome capability strip */}
-        <div className="pt-5 border-t border-gray-100">
+        <div className="pt-4 border-t border-gray-100">
           <div className="flex flex-wrap items-center justify-center gap-x-8 gap-y-2 text-xs sm:text-sm font-medium text-gray-500">
             {CAPABILITY_STRIP.map((item) => (
               <span key={item} className="whitespace-nowrap">
@@ -600,7 +672,7 @@ export function HeroSection() {
             </button>
             <PatientExperienceSandbox
               surface="home"
-              initialPhone={phoneInput}
+              initialPhone={cleanInitialPhone}
               initialCountryCode={countryCode}
             />
           </div>

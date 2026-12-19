@@ -1,7 +1,8 @@
 export { Navbar } from "./Navbar";
 export { HeroSection } from "./HeroSection";
 export { UseCasesSection } from "./UseCasesSection";
-export { InsightsSection } from "./InsightsSection";
+export { GlobalHealthcareReadySection } from "./GlobalHealthcareReadySection";
+export { CareContinuumSection } from "./CareContinuumSection";
 export { TechStackSection } from "./TechStackSection";
 export { IntegrationsGridSection } from "./IntegrationsGridSection";
 export { WorkflowAndChannelsSection } from "./WorkflowAndChannelsSection";
