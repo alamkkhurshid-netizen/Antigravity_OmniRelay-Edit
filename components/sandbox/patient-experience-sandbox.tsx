@@ -57,8 +57,10 @@ const PATIENT_STAGES = [
 
 export function PatientExperienceSandbox({
   surface = "clinic",
+  initialPhone = "",
 }: {
   surface?: "home" | "clinic";
+  initialPhone?: string;
 }) {
   const [homeTab, setHomeTab] = useState<"clinic_flagship" | "custom_workflow">(
     "clinic_flagship"
@@ -68,7 +70,7 @@ export function PatientExperienceSandbox({
   const [businessName, setBusinessName] = useState("");
   const [doctorName, setDoctorName] = useState("");
   const [workflowGoal, setWorkflowGoal] = useState("");
-  const [phone, setPhone] = useState("");
+  const [phone, setPhone] = useState(initialPhone);
   const [visitorName, setVisitorName] = useState("");
   const [honeypot, setHoneypot] = useState("");
 

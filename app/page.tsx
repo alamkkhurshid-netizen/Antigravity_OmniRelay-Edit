@@ -1,17 +1,15 @@
 import type { Metadata } from "next";
 import {
-  Navigation,
+  Navbar,
   HeroSection,
-  VerticalsSection,
-  DeliverablesSection,
-  AgenticWorkflowSection,
-  ComparisonSection,
-  ExecutiveAgentsSection,
+  UseCasesSection,
+  InsightsSection,
+  TechStackSection,
+  IntegrationsGridSection,
+  WorkflowAndChannelsSection,
   SecuritySection,
-  CtaSection,
-  EcosystemTrustStrip,
-  FooterSection,
-} from "@/components/landing";
+  CtaFaqFooterSection,
+} from "@/components/ringg-home";
 import {
   SITE,
   ORG_ID,
@@ -25,16 +23,16 @@ import {
 } from "@/lib/seo/jsonld";
 
 export const metadata: Metadata = {
-  title: "Synthycon — AI Voice Receptionist, WhatsApp Flow & Multi-Vertical CRM",
+  title: "Synthycon — AI Voice & WhatsApp Agents That Deliver Outcomes",
   description:
-    "Automate inbound calls, WhatsApp bookings, follow-ups, Google review growth, and multi-clinic doctor schedules with Synthycon's AI Operating System.",
+    "Qualify more leads, automate bookings, and resolve support requests on voice, WhatsApp, chat and web — with 0% WhatsApp API markup.",
   alternates: {
     canonical: "/",
   },
   openGraph: {
-    title: "Synthycon — AI Voice Receptionist, WhatsApp Flow & Multi-Vertical CRM",
+    title: "Synthycon — AI Voice & WhatsApp Agents That Deliver Outcomes",
     description:
-      "24/7 multilingual AI Voice Receptionist, WhatsApp booking automation, Connected Healthcare Network, and Care Pass PWA.",
+      "24/7 multilingual AI voice agents, zero-markup WhatsApp automation, live slot booking, and Care Pass OS.",
     url: "/",
     type: "website",
   },
@@ -46,7 +44,6 @@ const homeGraph = graph([
     "@id": ORG_ID,
     name: "Synthycon",
     legalName: "Synthycon",
-    alternateName: ["Synthycon Health", "Synthycon AI"],
     url: SITE,
     logo: {
       "@type": "ImageObject",
@@ -58,7 +55,7 @@ const homeGraph = graph([
     },
     image: ref(`${SITE}/#logo`),
     description:
-      "Synthycon builds AI front-desk automation and Connected Healthcare Network software for Indian clinics, hospitals, and diagnostic centres: a multilingual voice receptionist, WhatsApp appointment booking, Care Pass PWA, and automated follow-ups.",
+      "Synthycon builds multilingual AI voice agents, WhatsApp automation, live calendar booking, and clinic operations software.",
     foundingDate: "2026",
     founder: ref(FOUNDER_ID),
     address: {
@@ -69,19 +66,7 @@ const homeGraph = graph([
     },
     areaServed: [{ "@type": "Country", name: "India" }],
     knowsLanguage: ["en-IN", "hi-IN", "bn-IN"],
-    knowsAbout: [
-      "AI voice receptionist",
-      "WhatsApp appointment booking",
-      "Connected Healthcare Network",
-      "patient follow-up automation",
-      "outpatient department queue management",
-      "multilingual conversational AI",
-    ],
-    sameAs: [
-      SITE,
-      "https://care.synthycon.com",
-      "https://github.com/alamkkhurshid-netizen",
-    ],
+    sameAs: [SITE, "https://care.synthycon.com"],
   },
   {
     "@type": "Person",
@@ -96,7 +81,7 @@ const homeGraph = graph([
     "@id": SITE_ID,
     url: SITE,
     name: "Synthycon",
-    description: "AI voice receptionist, WhatsApp booking, and Connected Healthcare Network OS.",
+    description: "AI voice & WhatsApp agents for clinics and service teams.",
     publisher: ref(ORG_ID),
     inLanguage: "en-IN",
   },
@@ -104,7 +89,7 @@ const homeGraph = graph([
     "@type": "WebPage",
     "@id": `${SITE}/#webpage`,
     url: SITE,
-    name: "Synthycon — AI Voice Receptionist, WhatsApp Flow & Multi-Vertical CRM",
+    name: "Synthycon — AI Voice & WhatsApp Agents That Deliver Outcomes",
     isPartOf: ref(SITE_ID),
     about: ref(ORG_ID),
     primaryImageOfPage: ref(`${SITE}/#logo`),
@@ -119,26 +104,26 @@ const homeGraph = graph([
     url: SITE,
     publisher: ref(ORG_ID),
     description:
-      "Multi-vertical AI Voice Receptionist, WhatsApp appointment booking, Connected Healthcare Network (DOC-ID / CLN-ID / PAT-ID), and Patient Care Pass PWA.",
+      "Multilingual AI Voice Agents, Zero-Markup WhatsApp Automation, Connected Calendar Booking, and Care Pass PWA.",
     offers: inrOffer("399", "Clinic CRM Starter"),
   },
 ]);
 
 export default function Home() {
   return (
-    <main className="min-h-screen bg-white text-slate-900 font-sans selection:bg-[#087fb9]/20 selection:text-[#087fb9]">
+    <div className="min-h-screen bg-white text-gray-950 font-sans selection:bg-gray-900 selection:text-white flex flex-col">
       <JsonLd data={homeGraph} />
-      <Navigation />
-      <HeroSection />
-      <EcosystemTrustStrip />
-      <VerticalsSection />
-      <DeliverablesSection />
-      <AgenticWorkflowSection />
-      <ComparisonSection />
-      <ExecutiveAgentsSection />
-      <SecuritySection />
-      <CtaSection />
-      <FooterSection />
-    </main>
+      <Navbar />
+      <main className="flex-1">
+        <HeroSection />
+        <UseCasesSection />
+        <InsightsSection />
+        <TechStackSection />
+        <IntegrationsGridSection />
+        <WorkflowAndChannelsSection />
+        <SecuritySection />
+        <CtaFaqFooterSection />
+      </main>
+    </div>
   );
 }
