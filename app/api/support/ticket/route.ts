@@ -64,7 +64,7 @@ export async function POST(request: Request) {
     }
 
     // Dispatch email notification to founder / support inbox if Resend is configured
-    const supportInbox = process.env.FOUNDER_ALERT_EMAIL || "khurshid.alam@synthycon.com";
+    const supportInbox = process.env.FOUNDER_ALERT_EMAIL || "connect@synthycon.com";
     await sendEmail({
       to: [supportInbox],
       replyTo: email || undefined,

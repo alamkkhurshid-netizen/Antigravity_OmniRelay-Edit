@@ -41,7 +41,7 @@ export async function POST(request: Request) {
     }
 
     const requestCode = `FLW-${Math.floor(100000 + Math.random() * 900000)}`;
-    const founderEmail = process.env.FOUNDER_ALERT_EMAIL || "khurshid.alam@synthycon.com";
+    const founderEmail = process.env.FOUNDER_ALERT_EMAIL || "connect@synthycon.com";
 
     await sendEmail({
       to: [founderEmail],

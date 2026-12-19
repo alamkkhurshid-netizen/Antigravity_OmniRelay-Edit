@@ -49,6 +49,9 @@ test("Ringg-style Synthycon staging homepage renders all sections using Synthyco
   const liveDemoApi = read("app/api/sandbox/live-demo/route.ts");
   const aboutPage = read("app/about/page.tsx");
   const pricingPage = read("app/pricing/page.tsx");
+  const loginPage = read("app/login/page.tsx");
+  const loginForm = read("app/login/login-form.tsx");
+  const globalsCss = read("app/globals.css");
   const layout = read("app/layout.tsx");
   const legacyHome = read("app/legacy-home/page.tsx");
   assert.match(legacyHome, /from "@\/components\/landing"/);
@@ -57,19 +60,37 @@ test("Ringg-style Synthycon staging homepage renders all sections using Synthyco
   assert.match(nav, /Try Live Demo/);
   const navSolutionsBlock = nav.match(/const SOLUTION_ITEMS = \[[\s\S]*?\];/)?.[0] ?? "";
   assert.doesNotMatch(navSolutionsBlock, /\/alternatives/, "Solutions dropdown must not show competitor vs links");
+  assert.match(navSolutionsBlock, /Hospital & Clinic/);
+  assert.doesNotMatch(navSolutionsBlock, /Retail|Hospitality|Diagnostic/);
   assert.match(layout, /\/favicon\.svg\?v=4/);
   assert.match(layout, /Outcome-Led Revenue Growth/);
   assert.doesNotMatch(layout, /maximumScale:\s*1/);
+  assert.match(globalsCss, /overscroll-behavior-y:\s*none/);
   assert.match(hero, /HeroStackLogoCluster/);
   assert.match(pricingPage, /HeroStackLogoCluster/);
+  assert.match(pricingPage, /GlareHover/);
+  assert.match(pricingPage, /MagicCard/);
+  assert.match(pricingPage, /NumberTicker/);
   assert.doesNotMatch(aboutPage, /HeroStackLogoCluster/);
+  assert.match(aboutPage, /BentoGrid/);
+  assert.match(aboutPage, /MagicCard/);
   assert.match(aboutPage, /Navbar/);
   assert.match(aboutPage, /SiteFooter/);
   assert.match(pricingPage, /xl:grid-cols-4/);
-  assert.match(flowApi, /khurshid\.alam@synthycon\.com/);
-  assert.match(supportApi, /khurshid\.alam@synthycon\.com/);
-  assert.match(otpApi, /khurshid\.alam@synthycon\.com/);
-  assert.match(liveDemoApi, /khurshid\.alam@synthycon\.com/);
+  assert.match(loginPage, /bg-\[#071426\]/);
+  assert.match(loginForm, /bg-\[#4F46E5\]/);
+  assert.doesNotMatch(loginPage + loginForm, /#087fb9/);
+  assert.match(aboutPage, /connect@synthycon\.com/);
+  assert.match(footer, /connect@synthycon\.com/);
+  assert.match(flowApi, /connect@synthycon\.com/);
+  assert.match(supportApi, /connect@synthycon\.com/);
+  assert.match(otpApi, /connect@synthycon\.com/);
+  assert.match(liveDemoApi, /connect@synthycon\.com/);
+  assert.doesNotMatch(
+    aboutPage + footer + flowApi + supportApi + otpApi + liveDemoApi + loginPage,
+    /khurshid\.alam@synthycon\.com/i,
+    "Personal founder email must not appear in public links or form alerts"
+  );
   assert.match(hero, /synthycon-roller-mask/);
   assert.match(hero, /\+91/);
   assert.match(hero, /Global Voice & WhatsApp Ready/);

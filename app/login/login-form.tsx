@@ -7,8 +7,17 @@ import { CheckCircle2 } from "lucide-react";
 
 function LoginFormInner() {
   const searchParams = useSearchParams();
-  const initialMode = searchParams.get("mode") === "signup" ? "signup" : searchParams.get("mode") === "forgot" ? "forgot" : "signin";
-  const [mode, setMode] = useState<"signin" | "signup" | "forgot">(initialMode);
+  const urlModeParam = searchParams.get("mode");
+  const urlMode: "signin" | "signup" | "forgot" =
+    urlModeParam === "signup" ? "signup" : urlModeParam === "forgot" ? "forgot" : "signin";
+  const [modeState, setModeState] = useState<{
+    mode: "signin" | "signup" | "forgot";
+    urlParam: string | null;
+  }>({ mode: urlMode, urlParam: urlModeParam });
+  const mode = modeState.urlParam === urlModeParam ? modeState.mode : urlMode;
+  const setMode = (next: "signin" | "signup" | "forgot") =>
+    setModeState({ mode: next, urlParam: urlModeParam });
+
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [phone, setPhone] = useState("");
@@ -17,14 +26,6 @@ function LoginFormInner() {
   const [successNotice, setSuccessNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const showGoogleAuth = process.env.NEXT_PUBLIC_ENABLE_GOOGLE_AUTH === "true" || process.env.NODE_ENV === "test";
-
-  useEffect(() => {
-    if (searchParams.get("mode") === "signup") {
-      setMode("signup");
-    } else if (searchParams.get("mode") === "signin") {
-      setMode("signin");
-    }
-  }, [searchParams]);
 
   useEffect(() => {
     // If redirected with an access token in the hash, establish session and redirect
@@ -126,16 +127,16 @@ function LoginFormInner() {
   }
 
   return (
-    <div className="w-full max-w-md rounded-2xl border border-slate-200/80 bg-white p-8 shadow-sm">
+    <div className="w-full max-w-md rounded-2xl border border-gray-200/90 bg-white p-7 sm:p-8 shadow-lg shadow-gray-200/50">
       {/* Mode Toggle Tabs */}
-      <div className="flex rounded-xl bg-slate-100 p-1 mb-6 border border-slate-200/60">
+      <div className="flex rounded-xl bg-gray-100 p-1 mb-6 border border-gray-200/70">
         <button
           type="button"
           onClick={() => { setMode("signin"); setMessage(""); setSuccessNotice(""); }}
-          className={`flex-1 py-2 text-xs font-semibold rounded-lg transition-all ${
+          className={`flex-1 py-2 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
             mode === "signin"
-              ? "bg-white text-slate-900 shadow-sm"
-              : "text-slate-500 hover:text-slate-900"
+              ? "bg-white text-gray-950 shadow-xs"
+              : "text-gray-600 hover:text-gray-950"
           }`}
         >
           Sign in
@@ -143,28 +144,28 @@ function LoginFormInner() {
         <button
           type="button"
           onClick={() => { setMode("signup"); setMessage(""); setSuccessNotice(""); }}
-          className={`flex-1 py-2 text-xs font-semibold rounded-lg transition-all ${
+          className={`flex-1 py-2 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
             mode === "signup"
-              ? "bg-white text-slate-900 shadow-sm"
-              : "text-slate-500 hover:text-slate-900"
+              ? "bg-white text-gray-950 shadow-xs"
+              : "text-gray-600 hover:text-gray-950"
           }`}
         >
           Create account
         </button>
       </div>
 
-      <span className="text-xs font-bold tracking-widest text-[#087fb9] uppercase mb-2 block">
-        {mode === "signup" ? "New Clinic Setup" : mode === "forgot" ? "Password Recovery" : "Welcome to Synthycon"}
+      <span className="text-[11px] font-semibold tracking-[0.14em] text-[#0F766E] uppercase mb-2 block">
+        {mode === "signup" ? "New Clinic Setup" : mode === "forgot" ? "Password Recovery" : "Welcome Back"}
       </span>
-      <h2 className="text-3xl font-semibold tracking-tight text-slate-900 mb-2">
+      <h2 className="text-2xl sm:text-3xl font-semibold tracking-[-0.025em] text-gray-950 mb-2">
         {mode === "signup" ? "Create your workspace" : mode === "forgot" ? "Reset your password" : "Sign in to your workspace"}
       </h2>
-      <p className="text-sm leading-relaxed text-slate-500 mb-6">
+      <p className="text-sm leading-relaxed text-gray-600 mb-6">
         {mode === "signup"
-          ? "Start automating your clinic appointments, phone calls, and patient reminders."
+          ? "Start recovering missed calls, confirming OPD slots, and automating 0% markup WhatsApp journeys."
           : mode === "forgot"
           ? "Enter your work email and we'll send you a secure reset link."
-          : "Use your work account to open the clinic workspace."}
+          : "Use your work account to open your clinic workspace."}
       </p>
 
       {successNotice ? (
@@ -202,7 +203,7 @@ function LoginFormInner() {
               <label htmlFor="email">Work email</label>
               <input
                 id="email"
-                className="min-h-[48px] rounded-xl border border-slate-200 bg-white px-4 text-sm outline-none focus:border-[#18bfc5] focus:ring-4 focus:ring-[#18bfc5]/10 transition-all text-slate-900 placeholder:text-slate-400"
+                className="min-h-[46px] rounded-xl border border-gray-200 bg-white px-4 text-sm outline-none focus:border-[#0F766E] focus:ring-4 focus:ring-[#0F766E]/10 transition-all text-gray-950 placeholder:text-gray-400"
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
@@ -212,14 +213,14 @@ function LoginFormInner() {
             </div>
 
             {mode !== "forgot" && (
-              <div className="grid gap-1.5 text-sm font-semibold text-slate-700">
+              <div className="grid gap-1.5 text-sm font-semibold text-gray-800">
                 <div className="flex items-center justify-between">
                   <label htmlFor="password">Password</label>
                   {mode === "signin" && (
                     <button
                       type="button"
                       onClick={() => { setMode("forgot"); setMessage(""); setSuccessNotice(""); }}
-                      className="text-xs font-semibold text-[#087fb9] hover:underline"
+                      className="text-xs font-semibold text-[#4F46E5] hover:underline cursor-pointer"
                     >
                       Forgot password?
                     </button>
@@ -227,7 +228,7 @@ function LoginFormInner() {
                 </div>
                 <input
                   id="password"
-                  className="min-h-[48px] rounded-xl border border-slate-200 bg-white px-4 text-sm outline-none focus:border-[#18bfc5] focus:ring-4 focus:ring-[#18bfc5]/10 transition-all text-slate-900 placeholder:text-slate-400"
+                  className="min-h-[46px] rounded-xl border border-gray-200 bg-white px-4 text-sm outline-none focus:border-[#0F766E] focus:ring-4 focus:ring-[#0F766E]/10 transition-all text-gray-950 placeholder:text-gray-400"
                   type="password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
@@ -239,15 +240,15 @@ function LoginFormInner() {
 
             {mode === "signup" && (
               <>
-                <div className="grid gap-1.5 text-sm font-semibold text-slate-700">
+                <div className="grid gap-1.5 text-sm font-semibold text-gray-800">
                   <label htmlFor="mobile">Mobile</label>
-                  <div className="flex min-h-[48px] overflow-hidden rounded-xl border border-slate-200 bg-white focus-within:border-[#18bfc5] focus-within:ring-4 focus-within:ring-[#18bfc5]/10 transition-all">
-                    <span className="flex items-center border-r border-slate-200 bg-slate-50 px-3 text-sm font-semibold text-slate-600">
+                  <div className="flex min-h-[46px] overflow-hidden rounded-xl border border-gray-200 bg-white focus-within:border-[#0F766E] focus-within:ring-4 focus-within:ring-[#0F766E]/10 transition-all">
+                    <span className="flex items-center border-r border-gray-200 bg-gray-50 px-3 text-sm font-semibold text-gray-700">
                       +91
                     </span>
                     <input
                       id="mobile"
-                      className="w-full px-3 text-sm outline-none text-slate-900 placeholder:text-slate-400"
+                      className="w-full px-3 text-sm outline-none text-gray-950 placeholder:text-gray-400"
                       type="tel"
                       inputMode="tel"
                       value={phone}
@@ -258,11 +259,11 @@ function LoginFormInner() {
                   </div>
                 </div>
 
-                <div className="grid gap-1.5 text-sm font-semibold text-slate-700">
-                  <label htmlFor="website">Website URL <span className="font-normal text-slate-400">(optional)</span></label>
+                <div className="grid gap-1.5 text-sm font-semibold text-gray-800">
+                  <label htmlFor="website">Website URL <span className="font-normal text-gray-400">(optional)</span></label>
                   <input
                     id="website"
-                    className="min-h-[48px] rounded-xl border border-slate-200 bg-white px-4 text-sm outline-none focus:border-[#18bfc5] focus:ring-4 focus:ring-[#18bfc5]/10 transition-all text-slate-900 placeholder:text-slate-400"
+                    className="min-h-[46px] rounded-xl border border-gray-200 bg-white px-4 text-sm outline-none focus:border-[#0F766E] focus:ring-4 focus:ring-[#0F766E]/10 transition-all text-gray-950 placeholder:text-gray-400"
                     type="url"
                     value={website}
                     onChange={(e) => setWebsite(e.target.value)}
@@ -273,7 +274,7 @@ function LoginFormInner() {
             )}
 
             <button
-              className="mt-2 inline-flex min-h-[48px] items-center justify-center rounded-xl bg-gradient-to-r from-[#087fb9] to-[#18bfc5] px-4 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50 transition-all shadow-[0_4px_14px_rgba(8,127,185,0.2)] hover:shadow-[0_6px_20px_rgba(8,127,185,0.3)] hover:-translate-y-0.5"
+              className="mt-2 inline-flex min-h-[48px] items-center justify-center rounded-full bg-[#4F46E5] hover:bg-[#4338CA] px-5 text-sm font-semibold text-white disabled:opacity-50 transition-all shadow-md shadow-indigo-500/20 cursor-pointer"
               disabled={busy}
             >
               {busy ? "Please wait…" : mode === "signup" ? "Create workspace" : mode === "forgot" ? "Send reset link" : "Sign in"}
@@ -283,30 +284,30 @@ function LoginFormInner() {
       )}
 
       {message && (
-        <div className="mt-6 rounded-xl bg-red-50 border border-red-100 p-4" role="status">
-          <p className="text-sm text-red-800 font-medium">{message}</p>
+        <div className="mt-6 rounded-xl bg-rose-50 border border-rose-200 p-4" role="status">
+          <p className="text-sm text-rose-800 font-medium">{message}</p>
         </div>
       )}
 
       <div className="mt-6 text-center">
         {mode === "signin" ? (
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-gray-600">
             Don&apos;t have a workspace yet?{" "}
             <button
               type="button"
               onClick={() => { setMode("signup"); setMessage(""); setSuccessNotice(""); }}
-              className="font-semibold text-[#087fb9] hover:underline"
+              className="font-semibold text-[#4F46E5] hover:underline cursor-pointer"
             >
               Create account
             </button>
           </p>
         ) : (
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-gray-600">
             Already have a workspace?{" "}
             <button
               type="button"
               onClick={() => { setMode("signin"); setMessage(""); setSuccessNotice(""); }}
-              className="font-semibold text-[#087fb9] hover:underline"
+              className="font-semibold text-[#4F46E5] hover:underline cursor-pointer"
             >
               Sign in
             </button>

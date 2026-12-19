@@ -167,7 +167,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const founderEmail = process.env.FOUNDER_ALERT_EMAIL || "khurshid.alam@synthycon.com";
+    const founderEmail = process.env.FOUNDER_ALERT_EMAIL || "connect@synthycon.com";
     void sendEmail({
       to: [founderEmail],
       subject: `[Live Demo OTP Requested] ${businessName} (${vertical})`,

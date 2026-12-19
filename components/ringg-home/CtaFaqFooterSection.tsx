@@ -122,8 +122,8 @@ export function SiteFooter() {
             <div className="text-xs text-gray-400 space-y-1">
               <div>Kolkata, West Bengal, India</div>
               <div>
-                <a href="mailto:khurshid.alam@synthycon.com" className="text-gray-200 hover:text-white transition-colors">
-                  khurshid.alam@synthycon.com
+                <a href="mailto:connect@synthycon.com" className="text-gray-200 hover:text-white transition-colors">
+                  connect@synthycon.com
                 </a>
                 <span className="mx-1.5 text-gray-600">·</span>
                 <a href="mailto:support@synthycon.com" className="text-gray-300 hover:text-white transition-colors">

@@ -82,12 +82,15 @@
 
   html {
     scroll-behavior: smooth;
+    overscroll-behavior-y: none;
   }
 
   body {
     margin: 0;
     background: #fff;
     color: var(--ink);
+    overscroll-behavior-y: none;
+    overflow-x: clip;
     font-family: var(--font-geist-sans), system-ui, sans-serif;
   }
 

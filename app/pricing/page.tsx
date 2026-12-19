@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { CheckCircle2, ArrowRight, ShieldCheck, BadgePercent, Stethoscope } from "lucide-react";
 import { Navbar, HeroStackLogoCluster, SiteFooter } from "@/components/ringg-home";
+import { GlareHover, MagicCard, NumberTicker } from "@/components/ui/magic-blocks";
 import { PatientJourneySimulator } from "@/components/pricing/patient-journey-simulator";
 import {
   SITE,
@@ -17,14 +18,14 @@ import {
 } from "@/lib/seo/jsonld";
 
 export const metadata: Metadata = {
-  title: "Pricing — Outcome-Led Plans for Clinics, Hospitals & Service Teams",
+  title: "Pricing — Outcome-Led Plans for Hospitals & Clinics",
   description:
     "Transparent INR plans engineered to recover missed calls and empty slots from day one. Start free as a visiting doctor (₹0) or launch Clinic CRM from ₹399/month (+18% GST) with 0% WhatsApp API markup.",
   alternates: {
     canonical: "/pricing",
   },
   openGraph: {
-    title: "Synthycon Pricing — Outcome-Led Revenue Growth Plans",
+    title: "Synthycon Pricing — Outcome-Led Hospital & Clinic Plans",
     description:
       "₹0 Visiting Doctor, ₹399 Clinic CRM, ₹2,499 Voice Starter, ₹3,499 Pro Growth, and ₹8,000 Hospital OS — with 0% WhatsApp API markup.",
     url: "/pricing",
@@ -36,7 +37,7 @@ const CORE_PLANS = [
   {
     name: "Clinic CRM",
     price: "399",
-    priceLabel: "₹399",
+    priceNum: 399,
     period: "/ mo + GST",
     badge: "Starter OS",
     description:
@@ -54,7 +55,7 @@ const CORE_PLANS = [
   {
     name: "Voice Starter",
     price: "2499",
-    priceLabel: "₹2,499",
+    priceNum: 2499,
     period: "/ mo + GST",
     badge: "24/7 Reception",
     description:
@@ -72,7 +73,7 @@ const CORE_PLANS = [
   {
     name: "Pro Growth",
     price: "3499",
-    priceLabel: "₹3,499",
+    priceNum: 3499,
     period: "/ mo + GST",
     badge: "Most Popular",
     description:
@@ -90,7 +91,7 @@ const CORE_PLANS = [
   {
     name: "Hospital & Chain",
     price: "8000",
-    priceLabel: "₹8,000",
+    priceNum: 8000,
     period: "/ mo + GST",
     badge: "Enterprise OS",
     description:
@@ -116,7 +117,7 @@ const pricingGraph = graph([
   orgStub(),
   webPage({
     path: "/pricing",
-    name: "Synthycon Pricing — Outcome-Led Revenue Growth Plans",
+    name: "Synthycon Pricing — Outcome-Led Hospital & Clinic Plans",
     description:
       "Transparent INR plans engineered to recover missed calls and empty slots from day one.",
   }),
@@ -154,6 +155,73 @@ const pricingGraph = graph([
     offers: inrOffer("399", "Clinic CRM"),
   },
 ]);
+
+function PlanCardInner({ plan }: { plan: (typeof CORE_PLANS)[number] }) {
+  return (
+    <>
+      <div>
+        <div className="flex items-center justify-between gap-2 min-h-[28px]">
+          <h3 className="text-lg font-semibold tracking-tight">{plan.name}</h3>
+          <span
+            className={`rounded-full px-2.5 py-0.5 text-[10.5px] font-semibold uppercase tracking-wide shrink-0 ${
+              plan.featured
+                ? "bg-teal-400/15 text-teal-200 border border-teal-400/30"
+                : "bg-gray-100 text-gray-700"
+            }`}
+          >
+            {plan.badge}
+          </span>
+        </div>
+
+        <div className="mt-4 flex items-baseline gap-1.5 pb-4 border-b border-current/10">
+          <span className="text-3xl sm:text-4xl font-bold tracking-tight">
+            <NumberTicker value={plan.priceNum} prefix="₹" />
+          </span>
+          <span
+            className={`text-xs font-medium ${
+              plan.featured ? "text-slate-300" : "text-gray-500"
+            }`}
+          >
+            {plan.period}
+          </span>
+        </div>
+
+        <p
+          className={`mt-4 text-xs sm:text-[13px] leading-relaxed min-h-[54px] ${
+            plan.featured ? "text-slate-300" : "text-gray-600"
+          }`}
+        >
+          {plan.description}
+        </p>
+
+        <ul className="mt-5 space-y-2.5 text-[13px]">
+          {plan.highlights.map((item) => (
+            <li key={item} className="flex items-start gap-2.5">
+              <CheckCircle2
+                className={`mt-0.5 h-4 w-4 shrink-0 ${
+                  plan.featured ? "text-teal-300" : "text-[#0F766E]"
+                }`}
+              />
+              <span>{item}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      <Link
+        href={plan.ctaHref}
+        className={`mt-7 inline-flex items-center justify-center gap-2 rounded-full px-4 py-3 text-xs sm:text-sm font-semibold transition-colors ${
+          plan.featured
+            ? "bg-[#4F46E5] text-white hover:bg-[#4338CA] shadow-md shadow-indigo-500/25"
+            : "bg-[#071426] text-white hover:bg-slate-800"
+        }`}
+      >
+        {plan.ctaLabel}
+        <ArrowRight className="h-4 w-4" />
+      </Link>
+    </>
+  );
+}
 
 export default function PricingPage() {
   return (
@@ -197,7 +265,7 @@ export default function PricingPage() {
           </div>
         </section>
 
-        {/* Symmetric 4-Column Pricing Options + 2-Column Companion Strip */}
+        {/* Symmetric 4-Column Pricing Options powered by MagicUI GlareHover + MagicCard */}
         <section className="bg-white py-16 sm:py-20 px-4 sm:px-6 lg:px-8">
           <div className="max-w-6xl mx-auto space-y-10">
             <div className="text-center max-w-2xl mx-auto space-y-2">
@@ -210,82 +278,32 @@ export default function PricingPage() {
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-5 items-stretch">
-              {CORE_PLANS.map((plan) => (
-                <div
-                  key={plan.name}
-                  className={`flex flex-col justify-between rounded-2xl border p-6 transition-shadow hover:shadow-lg ${
-                    plan.featured
-                      ? "border-slate-800 bg-[#071426] text-white shadow-xl ring-2 ring-[#4F46E5]/30"
-                      : "border-gray-200/90 bg-white text-gray-950 shadow-2xs"
-                  }`}
-                >
-                  <div>
-                    <div className="flex items-center justify-between gap-2 min-h-[28px]">
-                      <h3 className="text-lg font-semibold tracking-tight">{plan.name}</h3>
-                      <span
-                        className={`rounded-full px-2.5 py-0.5 text-[10.5px] font-semibold uppercase tracking-wide shrink-0 ${
-                          plan.featured
-                            ? "bg-teal-400/15 text-teal-200 border border-teal-400/30"
-                            : "bg-gray-100 text-gray-700"
-                        }`}
-                      >
-                        {plan.badge}
-                      </span>
-                    </div>
-
-                    <div className="mt-4 flex items-baseline gap-1.5 pb-4 border-b border-current/10">
-                      <span className="text-3xl sm:text-4xl font-bold tracking-tight">
-                        {plan.priceLabel}
-                      </span>
-                      <span
-                        className={`text-xs font-medium ${
-                          plan.featured ? "text-slate-300" : "text-gray-500"
-                        }`}
-                      >
-                        {plan.period}
-                      </span>
-                    </div>
-
-                    <p
-                      className={`mt-4 text-xs sm:text-[13px] leading-relaxed min-h-[54px] ${
-                        plan.featured ? "text-slate-300" : "text-gray-600"
-                      }`}
-                    >
-                      {plan.description}
-                    </p>
-
-                    <ul className="mt-5 space-y-2.5 text-[13px]">
-                      {plan.highlights.map((item) => (
-                        <li key={item} className="flex items-start gap-2.5">
-                          <CheckCircle2
-                            className={`mt-0.5 h-4 w-4 shrink-0 ${
-                              plan.featured ? "text-teal-300" : "text-[#0F766E]"
-                            }`}
-                          />
-                          <span>{item}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-
-                  <Link
-                    href={plan.ctaHref}
-                    className={`mt-7 inline-flex items-center justify-center gap-2 rounded-full px-4 py-3 text-xs sm:text-sm font-semibold transition-colors ${
-                      plan.featured
-                        ? "bg-[#4F46E5] text-white hover:bg-[#4338CA] shadow-md shadow-indigo-500/25"
-                        : "bg-[#071426] text-white hover:bg-slate-800"
-                    }`}
+              {CORE_PLANS.map((plan) =>
+                plan.featured ? (
+                  <GlareHover
+                    key={plan.name}
+                    className="rounded-2xl border border-slate-800 bg-[#071426] p-6 text-white shadow-xl ring-2 ring-[#4F46E5]/35"
                   >
-                    {plan.ctaLabel}
-                    <ArrowRight className="h-4 w-4" />
-                  </Link>
-                </div>
-              ))}
+                    <PlanCardInner plan={plan} />
+                  </GlareHover>
+                ) : (
+                  <MagicCard
+                    key={plan.name}
+                    spotlightColor="rgba(15, 118, 110, 0.1)"
+                    className="rounded-2xl border border-gray-200/90 bg-white p-6 text-gray-950 shadow-2xs hover:shadow-md transition-shadow"
+                  >
+                    <PlanCardInner plan={plan} />
+                  </MagicCard>
+                )
+              )}
             </div>
 
-            {/* Symmetric 2-Column Companion Access Row (eliminates orphan 5th-plan grid slot) */}
+            {/* Symmetric 2-Column Companion Access Row */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5 items-stretch">
-              <div className="rounded-2xl border border-gray-200/90 bg-[#F8FAFC] p-6 flex flex-col justify-between gap-5">
+              <MagicCard
+                spotlightColor="rgba(15, 118, 110, 0.1)"
+                className="rounded-2xl border border-gray-200/90 bg-[#F8FAFC] p-6"
+              >
                 <div className="flex items-start gap-3.5">
                   <div className="w-10 h-10 rounded-xl bg-teal-50 border border-teal-200 text-[#0F766E] flex items-center justify-center shrink-0">
                     <Stethoscope className="w-5 h-5" />
@@ -304,7 +322,7 @@ export default function PricingPage() {
                     </p>
                   </div>
                 </div>
-                <div>
+                <div className="mt-5">
                   <Link
                     href="/login?next=/app/settings"
                     className="inline-flex items-center gap-2 rounded-full border border-gray-300 bg-white hover:bg-gray-50 px-5 py-2.5 text-xs font-semibold text-gray-900 transition-colors"
@@ -313,9 +331,12 @@ export default function PricingPage() {
                     <ArrowRight className="h-3.5 w-3.5" />
                   </Link>
                 </div>
-              </div>
+              </MagicCard>
 
-              <div className="rounded-2xl border border-emerald-200/90 bg-emerald-50/50 p-6 flex flex-col justify-between gap-5">
+              <MagicCard
+                spotlightColor="rgba(5, 150, 105, 0.1)"
+                className="rounded-2xl border border-emerald-200/90 bg-emerald-50/50 p-6"
+              >
                 <div className="flex items-start gap-3.5">
                   <div className="w-10 h-10 rounded-xl bg-white border border-emerald-200 text-emerald-700 flex items-center justify-center shrink-0">
                     <ShieldCheck className="w-5 h-5" />
@@ -334,7 +355,7 @@ export default function PricingPage() {
                     </p>
                   </div>
                 </div>
-                <div className="flex flex-wrap items-center gap-3">
+                <div className="mt-5 flex flex-wrap items-center gap-3">
                   <Link
                     href="/alternatives"
                     className="inline-flex items-center gap-2 rounded-full border border-emerald-300 bg-white hover:bg-emerald-50 px-5 py-2.5 text-xs font-semibold text-emerald-950 transition-colors"
@@ -346,10 +367,10 @@ export default function PricingPage() {
                     href="/#custom-voice-flow"
                     className="text-xs font-semibold text-[#4F46E5] hover:underline"
                   >
-                    Need Retail / Hospitality pricing? →
+                    Need multi-branch volume pricing? →
                   </Link>
                 </div>
-              </div>
+              </MagicCard>
             </div>
           </div>
         </section>

@@ -217,7 +217,7 @@ export async function POST(request: Request) {
       })
       .eq("id", challengeId);
 
-    const founderEmail = process.env.FOUNDER_ALERT_EMAIL || "khurshid.alam@synthycon.com";
+    const founderEmail = process.env.FOUNDER_ALERT_EMAIL || "connect@synthycon.com";
     void sendEmail({
       to: [founderEmail],
       subject: `[Verified Live Sandbox Demo] ${run.business_name || SANDBOX_STANDARD_CLINIC} (${visitorName})`,

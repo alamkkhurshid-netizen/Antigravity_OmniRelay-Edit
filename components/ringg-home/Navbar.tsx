@@ -13,10 +13,11 @@ const PLATFORM_ITEMS = [
 ];
 
 const SOLUTION_ITEMS = [
-  { label: "Clinics & Multi-Specialty OPD", desc: "Multilingual reception, reminders & follow-ups", href: "/clinics" },
-  { label: "Hospitals (30–500 Beds)", desc: "Multi-department queues & discharge continuity", href: "/clinics#formats" },
-  { label: "Diagnostic & Imaging Chains", desc: "Pre-scan prep checklists & report alerts", href: "/solutions/whatsapp-clinic-booking" },
-  { label: "Retail & Hospitality (Custom Flow)", desc: "Tailored revenue recovery for service teams", href: "/#custom-voice-flow" },
+  {
+    label: "Hospital & Clinic",
+    desc: "Outcome-led reception, OPD scheduling, 0% markup WhatsApp & Care Pass",
+    href: "/clinics",
+  },
 ];
 
 export function Navbar() {
