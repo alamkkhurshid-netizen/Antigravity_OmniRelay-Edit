@@ -151,8 +151,9 @@ test("Ringg-style Synthycon staging homepage renders all sections using Synthyco
   assert.match(demoForm, /wa\.me/);
   assert.match(demoForm, /mailto:connect@synthycon\.com/);
   assert.doesNotMatch(demoForm, /support@synthycon\.com/);
+  assert.match(demoForm, /https:\/\/cal\.com\/synthycon\/connect/);
   assert.match(demoForm, /Google Meet/);
-  assert.match(demoForm, /Zoom Meeting/);
+  assert.match(demoForm, /Zoom/);
   assert.match(autoPopup, /60_000/);
   assert.match(autoPopup, /synthycon_lets_talk_closed_v1/);
   assert.match(cookieBanner, /Manage/);
