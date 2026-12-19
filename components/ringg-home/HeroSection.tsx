@@ -96,7 +96,7 @@ function stackVar(x: string, y: string, r: string, s: string, dur: string, delay
 }
 
 const CAPABILITY_STRIP = [
-  "India Primary (+91) · Global Ready",
+  "Global Voice & WhatsApp Ready",
   "Cached Low-Latency Voice",
   "0% WhatsApp API Markup",
   "Live Calendar Sync",
@@ -405,11 +405,7 @@ export function HeroSection() {
             type="tel"
             value={phoneInput}
             onChange={(e) => setPhoneInput(e.target.value)}
-            placeholder={
-              countryCode === "+91"
-                ? "Enter 10-digit mobile (live cached call)"
-                : "Enter WhatsApp number (global cached demo)"
-            }
+            placeholder="Enter mobile / WhatsApp number (live global preview)"
             aria-label="Phone number"
             className="flex-1 min-w-0 bg-transparent text-xs sm:text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none"
           />
@@ -424,13 +420,13 @@ export function HeroSection() {
           </button>
         </form>
 
-        <p className="text-[11px] text-gray-400 px-2 inline-flex flex-wrap items-center justify-center gap-1.5">
-          <span>Live cached Synthycon Voice calls active for</span>
-          <span className="inline-flex items-center gap-1 font-medium text-gray-700">
+        <p className="text-[11px] text-gray-500 px-2 inline-flex flex-wrap items-center justify-center gap-1.5">
+          <span>Live Synthycon Voice &amp; WhatsApp previews worldwide —</span>
+          <span className="inline-flex items-center gap-1.5 font-medium text-gray-700">
             <CountryFlagSvg code="+91" className="w-3.5 h-2.5 rounded-[1.5px] ring-1 ring-black/10" />
-            India (+91 primary)
+            India (+91)
           </span>
-          <span>· Worldwide WhatsApp + instant browser voice preview globally.</span>
+          <span>· UAE (+971) · UK (+44) · USA (+1) · Singapore (+65) &amp; beyond.</span>
         </p>
 
         {/* Readiness Badge Directly Before Device Showcase */}
@@ -731,9 +727,9 @@ export function HeroSection() {
           </div>
         </div>
 
-        {/* Quiet compact capability strip */}
+        {/* Subtle compact capability strip */}
         <div className="pt-3 border-t border-gray-100">
-          <div className="flex flex-wrap items-center justify-center gap-x-5 sm:gap-x-7 gap-y-1.5 text-[11px] sm:text-[12px] font-medium text-gray-500">
+          <div className="flex flex-wrap items-center justify-center gap-x-5 sm:gap-x-6 gap-y-1.5 text-[10.5px] sm:text-[11px] font-medium text-gray-500">
             {CAPABILITY_STRIP.map((item) => (
               <span key={item} className="whitespace-nowrap">
                 {item}

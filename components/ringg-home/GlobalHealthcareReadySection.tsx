@@ -24,7 +24,9 @@ const HEALTHCARE_FORMATS = [
       "Automated follow-up & no-show recovery",
     ],
     icon: Stethoscope,
-    accent: "bg-teal-50 text-teal-700 border-teal-200",
+    accent: "bg-teal-100/80 text-teal-800 border-teal-200",
+    cardBg: "bg-gradient-to-br from-teal-50/60 via-white to-white border-teal-200/80 hover:border-teal-300",
+    checkColor: "text-teal-600",
   },
   {
     id: "hospitals",
@@ -38,7 +40,9 @@ const HEALTHCARE_FORMATS = [
       "DoctorConnect clinical control windows",
     ],
     icon: Building2,
-    accent: "bg-sky-50 text-sky-700 border-sky-200",
+    accent: "bg-sky-100/80 text-sky-800 border-sky-200",
+    cardBg: "bg-gradient-to-br from-sky-50/60 via-white to-white border-sky-200/80 hover:border-sky-300",
+    checkColor: "text-sky-600",
   },
   {
     id: "diagnostics",
@@ -52,7 +56,9 @@ const HEALTHCARE_FORMATS = [
       "Automated repeat test & family reminders",
     ],
     icon: ScanLine,
-    accent: "bg-indigo-50 text-indigo-700 border-indigo-200",
+    accent: "bg-indigo-100/80 text-indigo-800 border-indigo-200",
+    cardBg: "bg-gradient-to-br from-indigo-50/60 via-white to-white border-indigo-200/80 hover:border-indigo-300",
+    checkColor: "text-indigo-600",
   },
   {
     id: "dental-ivf-global",
@@ -66,7 +72,9 @@ const HEALTHCARE_FORMATS = [
       "Verified mobile Care Passport vault",
     ],
     icon: Globe2,
-    accent: "bg-emerald-50 text-emerald-700 border-emerald-200",
+    accent: "bg-emerald-100/80 text-emerald-800 border-emerald-200",
+    cardBg: "bg-gradient-to-br from-emerald-50/60 via-white to-white border-emerald-200/80 hover:border-emerald-300",
+    checkColor: "text-emerald-600",
   },
 ];
 
@@ -144,7 +152,7 @@ export function GlobalHealthcareReadySection() {
             return (
               <div
                 key={item.id}
-                className="group rounded-2xl border border-gray-200/85 bg-white p-6 hover:border-teal-300/80 hover:shadow-[0_12px_32px_rgba(15,23,42,0.06)] transition-all duration-300 flex flex-col justify-between"
+                className={`group rounded-2xl border p-6 hover:shadow-[0_12px_32px_rgba(15,23,42,0.06)] transition-all duration-300 flex flex-col justify-between ${item.cardBg}`}
               >
                 <div>
                   <div className="flex items-center justify-between gap-3 mb-5">
@@ -172,7 +180,7 @@ export function GlobalHealthcareReadySection() {
                       key={hl}
                       className="flex items-start gap-2 text-[12.5px] text-gray-700"
                     >
-                      <CheckCircle2 className="w-3.5 h-3.5 text-teal-600 shrink-0 mt-0.5" />
+                      <CheckCircle2 className={`w-3.5 h-3.5 shrink-0 mt-0.5 ${item.checkColor}`} />
                       <span>{hl}</span>
                     </li>
                   ))}
@@ -182,21 +190,32 @@ export function GlobalHealthcareReadySection() {
           })}
         </div>
 
-        {/* Regional deployment bar with full-color inline vector SVG flags */}
-        <div className="mt-8 rounded-2xl border border-gray-200/80 bg-gray-50/75 px-5 py-3.5 flex flex-wrap items-center justify-between gap-4">
-          <div className="text-[12.5px] font-medium text-gray-700">
-            Ready for multi-region voice &amp; WhatsApp routing:
+        {/* Regional deployment bar with full-color inline vector SVG flags + APAC/MEA/Europe/USA strip */}
+        <div className="mt-8 rounded-2xl border border-gray-200/80 bg-gray-50/75 px-5 py-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="text-[12.5px] font-medium text-gray-700">
+              Ready for multi-region voice &amp; WhatsApp routing:
+            </div>
+            <div className="flex flex-wrap items-center gap-2.5">
+              {GLOBAL_MARKETS.map((mkt) => (
+                <span
+                  key={mkt.label}
+                  className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-[12px] font-medium shadow-2xs ${mkt.pillTone}`}
+                >
+                  <CountryFlagSvg code={mkt.code} />
+                  <span>{mkt.label}</span>
+                </span>
+              ))}
+            </div>
           </div>
-          <div className="flex flex-wrap items-center gap-2.5">
-            {GLOBAL_MARKETS.map((mkt) => (
-              <span
-                key={mkt.label}
-                className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-[12px] font-medium shadow-2xs ${mkt.pillTone}`}
-              >
-                <CountryFlagSvg code={mkt.code} />
-                <span>{mkt.label}</span>
-              </span>
-            ))}
+
+          <div className="pt-2.5 border-t border-gray-200/70 flex flex-wrap items-center justify-between gap-2 text-[12px] text-gray-600">
+            <span className="font-medium text-gray-800">
+              Ready and serving across <strong className="text-gray-950">APAC · MEA · Europe · USA</strong>
+            </span>
+            <span className="text-gray-500">
+              24/7 timezone-aware voice routing &amp; regional WhatsApp templates
+            </span>
           </div>
         </div>
       </div>

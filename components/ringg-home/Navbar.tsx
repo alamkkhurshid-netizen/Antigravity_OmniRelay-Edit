@@ -113,13 +113,16 @@ export function Navbar() {
         <div className="flex items-center gap-2.5">
           <a
             href="#hero-try"
-            className="hidden sm:inline-flex items-center justify-center rounded-full border border-gray-200 bg-white hover:bg-gray-50 px-4 py-2 text-sm font-medium text-gray-900 transition-colors"
+            className="hidden sm:inline-flex synthycon-border-beam-wrap rounded-full shadow-[0_0_24px_rgba(15,118,110,0.28)] hover:shadow-[0_0_32px_rgba(15,118,110,0.45)] transition-shadow"
           >
-            Book a Demo
+            <span className="synthycon-shimmer-btn inline-flex items-center gap-2 rounded-full bg-gray-950 hover:bg-gray-900 px-4 py-1.5 text-sm font-semibold text-white transition-colors">
+              <span className="h-2 w-2 rounded-full bg-teal-400 animate-pulse" />
+              Book a Demo
+            </span>
           </a>
           <Link
             href="/login"
-            className="hidden lg:inline-flex items-center justify-center rounded-full bg-gray-950 hover:bg-gray-800 px-5 py-2 text-sm font-medium text-white transition-colors"
+            className="hidden lg:inline-flex items-center justify-center rounded-full border border-gray-200 bg-white hover:bg-gray-50 px-4 py-2 text-sm font-medium text-gray-800 transition-colors"
           >
             Log in
           </Link>
@@ -162,14 +165,15 @@ export function Navbar() {
             <a
               href="#hero-try"
               onClick={() => setMobileOpen(false)}
-              className="inline-flex items-center justify-center rounded-full border border-gray-200 py-2.5 text-sm font-medium text-gray-900"
+              className="inline-flex items-center justify-center gap-2 rounded-full bg-gray-950 py-2.5 text-sm font-semibold text-white shadow-[0_0_18px_rgba(15,118,110,0.25)]"
             >
+              <span className="h-2 w-2 rounded-full bg-teal-400 animate-pulse" />
               Book a Demo
             </a>
             <Link
               href="/login"
               onClick={() => setMobileOpen(false)}
-              className="inline-flex items-center justify-center rounded-full bg-gray-950 py-2.5 text-sm font-medium text-white"
+              className="inline-flex items-center justify-center rounded-full border border-gray-200 py-2.5 text-sm font-medium text-gray-800"
             >
               Log in
             </Link>
