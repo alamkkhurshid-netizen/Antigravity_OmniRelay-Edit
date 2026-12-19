@@ -59,14 +59,14 @@ export function AutoLeadPopup() {
       onClick={handleClose}
     >
       <div
-        className="relative w-full max-w-xl my-8 rounded-3xl border border-gray-200 bg-white p-6 sm:p-7 shadow-2xl"
+        className="relative w-full max-w-4xl my-8"
         onClick={(e) => e.stopPropagation()}
       >
         <button
           type="button"
           onClick={handleClose}
           aria-label="Close popup"
-          className="absolute top-4 right-4 rounded-full border border-gray-200 bg-gray-50 hover:bg-gray-100 p-2 text-gray-600 transition-colors cursor-pointer"
+          className="absolute -top-3 -right-3 z-20 rounded-full border border-gray-200 bg-white hover:bg-gray-100 p-2 text-gray-600 shadow-lg transition-colors cursor-pointer"
         >
           <X className="w-4 h-4" />
         </button>
@@ -75,7 +75,7 @@ export function AutoLeadPopup() {
           compact
           source="auto_1min_popup"
           heading="Let's talk on the solution"
-          subheading="Have a question about clinic automation, Pay-As-You-Go voice, or 0% markup WhatsApp? Connect directly, ping us on WhatsApp, or schedule Google Meet / Zoom."
+          subheading="Have a question about clinic automation, ₹999 Pay-As-You-Go voice, or 0% markup WhatsApp? Send directly, chat on WhatsApp, or book Google Meet / Zoom."
           onSuccessComplete={() => {
             try {
               window.localStorage.setItem(DISMISS_STORAGE_KEY, "1");
@@ -89,7 +89,7 @@ export function AutoLeadPopup() {
           <button
             type="button"
             onClick={handleClose}
-            className="text-xs text-gray-500 hover:text-gray-800 underline underline-offset-2 cursor-pointer"
+            className="rounded-full bg-white/90 px-4 py-1 text-xs font-medium text-gray-700 hover:text-gray-950 shadow-sm cursor-pointer"
           >
             No thanks, don&apos;t show again
           </button>

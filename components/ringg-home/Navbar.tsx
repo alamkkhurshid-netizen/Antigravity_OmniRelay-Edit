@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { ArrowRight, ChevronDown, Menu, X } from "lucide-react";
+import { DemoContactForm } from "./DemoContactForm";
 
 const PLATFORM_ITEMS = [
   { label: "Synthycon Voice (Maya)", desc: "24/7 missed-call recovery & multilingual pickup", href: "/solutions/ai-voice-receptionist" },
@@ -23,12 +24,14 @@ const SOLUTION_ITEMS = [
 export function Navbar() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [openDropdown, setOpenDropdown] = useState<"platform" | "solutions" | null>(null);
+  const [demoModalOpen, setDemoModalOpen] = useState(false);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         setOpenDropdown(null);
         setMobileOpen(false);
+        setDemoModalOpen(false);
       }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -136,13 +139,17 @@ export function Navbar() {
           >
             Log in
           </Link>
-          <Link
-            href="/#hero-try"
-            className="group inline-flex items-center gap-1.5 rounded-full bg-[#4F46E5] hover:bg-[#4338CA] px-3.5 sm:px-4 py-2 text-xs sm:text-[13px] font-semibold text-white shadow-xs transition-all active:scale-[0.98]"
+          <button
+            type="button"
+            onClick={() => {
+              setDemoModalOpen(true);
+              setMobileOpen(false);
+            }}
+            className="group inline-flex items-center gap-1.5 rounded-full bg-[#4F46E5] hover:bg-[#4338CA] px-3.5 sm:px-4 py-2 text-xs sm:text-[13px] font-semibold text-white shadow-xs transition-all active:scale-[0.98] cursor-pointer"
           >
             <span>Try Live Demo</span>
             <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
-          </Link>
+          </button>
 
           <button
             type="button"
@@ -196,14 +203,17 @@ export function Navbar() {
             </Link>
           </div>
           <div className="pt-3 flex flex-col gap-2.5 border-t border-gray-100">
-            <Link
-              href="/#hero-try"
-              onClick={() => setMobileOpen(false)}
-              className="inline-flex items-center justify-center gap-1.5 rounded-full bg-[#4F46E5] hover:bg-[#4338CA] py-2.5 text-sm font-semibold text-white"
+            <button
+              type="button"
+              onClick={() => {
+                setMobileOpen(false);
+                setDemoModalOpen(true);
+              }}
+              className="inline-flex items-center justify-center gap-1.5 rounded-full bg-[#4F46E5] hover:bg-[#4338CA] py-2.5 text-sm font-semibold text-white cursor-pointer"
             >
               <span>Try Live Demo</span>
               <ArrowRight className="w-3.5 h-3.5" />
-            </Link>
+            </button>
             <Link
               href="/login"
               onClick={() => setMobileOpen(false)}
@@ -211,6 +221,33 @@ export function Navbar() {
             >
               Log in
             </Link>
+          </div>
+        </div>
+      )}
+
+      {demoModalOpen && (
+        <div
+          className="fixed inset-0 z-[115] bg-black/55 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Contact & Try Live Demo"
+          onClick={() => setDemoModalOpen(false)}
+        >
+          <div className="relative w-full max-w-4xl my-8" onClick={(e) => e.stopPropagation()}>
+            <button
+              type="button"
+              onClick={() => setDemoModalOpen(false)}
+              aria-label="Close contact dialog"
+              className="absolute -top-3 -right-3 z-20 rounded-full bg-white border border-gray-200 p-2 text-gray-700 shadow-lg hover:bg-gray-50 cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+            <DemoContactForm
+              compact
+              source="navbar_try_live_demo"
+              heading="Contact Information"
+              subheading="Fill up the form and our Team will get back to you within 24 hours, or ping us directly on WhatsApp."
+            />
           </div>
         </div>
       )}

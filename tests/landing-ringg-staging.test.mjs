@@ -113,9 +113,15 @@ test("Ringg-style Synthycon staging homepage renders all sections using Synthyco
   assert.match(otpApi, /connect@synthycon\.com/);
   assert.match(liveDemoApi, /connect@synthycon\.com/);
   assert.match(contactDemoApi, /connect@synthycon\.com/);
+  assert.match(nav, /setDemoModalOpen\(true\)/);
   assert.match(pricingPage, /Pay-As-You-Go Model/);
+  assert.match(pricingPage, /6\.49/);
+  assert.match(pricingPage, /5\.35/);
+  assert.match(pricingPage, /4\.35/);
   assert.match(pricingPage, /DemoContactForm/);
   assert.match(demoPage, /DemoContactForm/);
+  assert.match(demoForm, /Schedule a Call/);
+  assert.match(demoForm, /Share Your Details/);
   assert.match(demoForm, /919330483304/);
   assert.match(demoForm, /wa\.me/);
   assert.match(demoForm, /Google Meet/);

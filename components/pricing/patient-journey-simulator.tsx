@@ -42,10 +42,10 @@ const TIERS: TierDef[] = [
     name: "CRM + WhatsApp + Voice PAYG",
     monthlyInr: 999,
     includedMins: 0,
-    overagePerMin: 6,
+    overagePerMin: 6.49,
     includesReviews: false,
     includesVoice: true,
-    summary: "Full CRM & WhatsApp automation + Voice Agent strictly Pay-As-You-Go (₹6/min)",
+    summary: "CRM & WhatsApp included + progressive Voice PAYG (₹6.49 / ₹5.35 / ₹4.35 per min)",
   },
   {
     id: "voice_starter",
@@ -117,8 +117,19 @@ export function PatientJourneySimulator({
       if (enableReviewCalls && !t.includesReviews && totalVoiceMins > 0) return true; // allow starter with note, or evaluate total cost
       return true;
     }).map((t) => {
-      const overageMins = t.includesVoice ? Math.max(0, totalVoiceMins - t.includedMins) : 0;
-      const synthyconMonthlyInr = t.monthlyInr + overageMins * t.overagePerMin;
+      let synthyconMonthlyInr = t.monthlyInr;
+      let overageMins = 0;
+      if (t.id === "payg") {
+        // Cumulative progressive PAYG voice slabs on top of ₹999/mo CRM + WhatsApp base
+        overageMins = totalVoiceMins;
+        const tier1 = Math.min(totalVoiceMins, 250) * 6.49;
+        const tier2 = Math.min(Math.max(0, totalVoiceMins - 250), 250) * 5.35;
+        const tier3 = Math.max(0, totalVoiceMins - 500) * 4.35;
+        synthyconMonthlyInr = Math.round(t.monthlyInr + tier1 + tier2 + tier3);
+      } else {
+        overageMins = t.includesVoice ? Math.max(0, totalVoiceMins - t.includedMins) : 0;
+        synthyconMonthlyInr = t.monthlyInr + overageMins * t.overagePerMin;
+      }
       return { tier: t, overageMins, synthyconMonthlyInr };
     });
 
