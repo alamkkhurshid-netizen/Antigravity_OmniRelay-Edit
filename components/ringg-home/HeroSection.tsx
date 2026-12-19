@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import Image from "next/image";
 import { ArrowRight, Phone, X, Calendar, Globe, FileSpreadsheet, CreditCard } from "lucide-react";
 import { PatientExperienceSandbox } from "@/components/sandbox/patient-experience-sandbox";
@@ -39,8 +39,13 @@ const CAPABILITY_STRIP = [
 export function HeroSection() {
   const [phoneInput, setPhoneInput] = useState("");
   const [sandboxModalOpen, setSandboxModalOpen] = useState(false);
-  const [cycleIndex, setCycleIndex] = useState(0);
+  const [cycle, setCycle] = useState<{ current: number; prev: number }>({ current: 0, prev: -1 });
   const [hoverPaused, setHoverPaused] = useState(false);
+
+  const slotARef = useRef<HTMLSpanElement | null>(null);
+  const slotBRef = useRef<HTMLSpanElement | null>(null);
+  const engineSpanRefs = useRef<Record<string, HTMLSpanElement | null>>({});
+  const outcomeSpanRefs = useRef<Record<number, HTMLSpanElement | null>>({});
 
   useEffect(() => {
     if (hoverPaused) return;
@@ -48,12 +53,36 @@ export function HeroSection() {
       return;
     }
     const timer = window.setInterval(() => {
-      setCycleIndex((prev) => (prev + 1) % HERO_CYCLES.length);
+      setCycle((s) => ({
+        current: (s.current + 1) % HERO_CYCLES.length,
+        prev: s.current,
+      }));
     }, 3200);
     return () => window.clearInterval(timer);
   }, [hoverPaused]);
 
-  const activeCycle = HERO_CYCLES[cycleIndex];
+  const activeCycle = HERO_CYCLES[cycle.current];
+  const prevCycle = cycle.prev >= 0 ? HERO_CYCLES[cycle.prev] : null;
+
+  useEffect(() => {
+    const syncWidths = () => {
+      const activeA = engineSpanRefs.current[activeCycle.engine];
+      const activeB = outcomeSpanRefs.current[cycle.current];
+      if (slotARef.current && activeA) {
+        slotARef.current.style.width = `${Math.ceil(activeA.getBoundingClientRect().width)}px`;
+      }
+      if (slotBRef.current && activeB) {
+        slotBRef.current.style.width = `${Math.ceil(activeB.getBoundingClientRect().width)}px`;
+      }
+    };
+
+    syncWidths();
+    if (typeof document !== "undefined" && document.fonts?.ready) {
+      void document.fonts.ready.then(syncWidths);
+    }
+    window.addEventListener("resize", syncWidths);
+    return () => window.removeEventListener("resize", syncWidths);
+  }, [cycle.current, activeCycle.engine]);
 
   const handleTrySubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -146,23 +175,42 @@ export function HeroSection() {
         <h1
           onMouseEnter={() => setHoverPaused(true)}
           onMouseLeave={() => setHoverPaused(false)}
-          className="flex flex-col lg:flex-row items-center justify-center gap-x-3 gap-y-1 text-3xl sm:text-4xl lg:text-[42px] xl:text-[48px] font-semibold tracking-[-0.03em] leading-[1.15] text-gray-950 lg:whitespace-nowrap mx-auto"
+          className="flex flex-col lg:flex-row items-center justify-center gap-x-3 gap-y-1 text-3xl sm:text-4xl lg:text-[42px] xl:text-[48px] font-semibold tracking-[-0.03em] leading-[1.2] text-gray-950 lg:whitespace-nowrap mx-auto"
         >
-          {/* Slot A: Synthycon Product Engine */}
-          <span className="inline-grid items-baseline justify-items-center lg:justify-items-end">
+          {/* Slot A: Synthycon Product Engine (smooth masked upward wheel + width glide) */}
+          <span
+            ref={slotARef}
+            className="synthycon-roller-mask relative inline-flex items-center justify-center h-[1.3em] overflow-hidden transition-[width] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] align-middle"
+          >
+            {/* Invisible baseline holder on initial SSR frame */}
+            <span className="invisible pointer-events-none select-none whitespace-nowrap">
+              {activeCycle.engine}
+            </span>
             {ENGINE_LABELS.map((label) => {
-              const active = activeCycle.engine === label;
+              const isCurrent = activeCycle.engine === label;
+              const isPrev = prevCycle?.engine === label && !isCurrent;
+              const animClass =
+                isCurrent && cycle.prev !== -1
+                  ? "synthycon-word-enter"
+                  : isPrev
+                    ? "synthycon-word-exit"
+                    : isCurrent
+                      ? "opacity-100"
+                      : "opacity-0 invisible pointer-events-none";
               return (
                 <span
                   key={label}
-                  aria-hidden={!active}
-                  className={`col-start-1 row-start-1 transition-all duration-500 ease-out ${
-                    active
-                      ? "opacity-100 translate-y-0"
-                      : "opacity-0 -translate-y-2.5 pointer-events-none select-none"
-                  }`}
+                  aria-hidden={!isCurrent}
+                  className={`absolute inset-x-0 flex items-center justify-center ${animClass}`}
                 >
-                  {label}
+                  <span
+                    ref={(el) => {
+                      engineSpanRefs.current[label] = el;
+                    }}
+                    className="whitespace-nowrap"
+                  >
+                    {label}
+                  </span>
                 </span>
               );
             })}
@@ -170,22 +218,43 @@ export function HeroSection() {
 
           <span className="text-gray-400 font-medium">powering</span>
 
-          {/* Slot B: Industry & Outcome with curated domain color */}
-          <span className="inline-grid items-baseline justify-items-center lg:justify-items-start">
+          {/* Slot B: Industry & Outcome with curated domain color (90ms wave follow) */}
+          <span
+            ref={slotBRef}
+            className="synthycon-roller-mask relative inline-flex items-center justify-center h-[1.3em] overflow-hidden transition-[width] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] align-middle"
+          >
+            <span className="invisible pointer-events-none select-none whitespace-nowrap">
+              {activeCycle.outcome}
+            </span>
             {HERO_CYCLES.map((item, idx) => {
-              const active = idx === cycleIndex;
+              const isCurrent = idx === cycle.current;
+              const isPrev = idx === cycle.prev && !isCurrent;
+              const animClass =
+                isCurrent && cycle.prev !== -1
+                  ? "synthycon-word-enter"
+                  : isPrev
+                    ? "synthycon-word-exit"
+                    : isCurrent
+                      ? "opacity-100"
+                      : "opacity-0 invisible pointer-events-none";
               return (
                 <span
                   key={`${item.engine}-${item.outcome}`}
-                  aria-hidden={!active}
-                  style={{ color: item.color }}
-                  className={`col-start-1 row-start-1 transition-all duration-500 ease-out ${
-                    active
-                      ? "opacity-100 translate-y-0"
-                      : "opacity-0 translate-y-2.5 pointer-events-none select-none"
-                  }`}
+                  aria-hidden={!isCurrent}
+                  style={{
+                    color: item.color,
+                    animationDelay: isCurrent || isPrev ? "90ms" : undefined,
+                  }}
+                  className={`absolute inset-x-0 flex items-center justify-center ${animClass}`}
                 >
-                  {item.outcome}
+                  <span
+                    ref={(el) => {
+                      outcomeSpanRefs.current[idx] = el;
+                    }}
+                    className="whitespace-nowrap"
+                  >
+                    {item.outcome}
+                  </span>
                 </span>
               );
             })}
