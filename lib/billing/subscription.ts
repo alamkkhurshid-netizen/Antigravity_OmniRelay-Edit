@@ -122,8 +122,8 @@ export const SAAS_PLANS: Record<SubscriptionPlanId, PlanDefinition> = {
   hospital: {
     id: "hospital",
     name: "Hospital / Chain",
-    monthlyPriceInr: 8000,
-    monthlyPricePaise: 800000,
+    monthlyPriceInr: 7499,
+    monthlyPricePaise: 749900,
     voiceMinutesQuota: 1500,
     overageRatePaise: 400,
     features: [

@@ -49,6 +49,7 @@ test("Ringg-style Synthycon staging homepage renders all sections using Synthyco
   const liveDemoApi = read("app/api/sandbox/live-demo/route.ts");
   const aboutPage = read("app/about/page.tsx");
   const pricingPage = read("app/pricing/page.tsx");
+  const pricingMatrix = read("components/pricing/PricingPlansMatrix.tsx");
   const loginPage = read("app/login/page.tsx");
   const loginForm = read("app/login/login-form.tsx");
   const globalsCss = read("app/globals.css");
@@ -81,15 +82,28 @@ test("Ringg-style Synthycon staging homepage renders all sections using Synthyco
   assert.match(heroCluster, /instagram/);
   assert.match(heroCluster, /google/);
   assert.match(pricingPage, /HeroStackLogoCluster/);
-  assert.match(pricingPage, /GlareHover/);
-  assert.match(pricingPage, /MagicCard/);
-  assert.match(pricingPage, /NumberTicker/);
+  assert.match(pricingPage, /PricingPlansMatrix/);
+  assert.match(pricingMatrix, /GlareHover/);
+  assert.match(pricingMatrix, /MagicCard/);
+  assert.match(pricingMatrix, /NumberTicker/);
   assert.doesNotMatch(aboutPage, /HeroStackLogoCluster/);
   assert.match(aboutPage, /BentoGrid/);
   assert.match(aboutPage, /MagicCard/);
   assert.match(aboutPage, /Navbar/);
   assert.match(aboutPage, /SiteFooter/);
-  assert.match(pricingPage, /xl:grid-cols-4/);
+  assert.match(pricingMatrix, /xl:grid-cols-4/);
+  assert.match(pricingMatrix, /INR \(India\)/);
+  assert.match(pricingMatrix, /USD \(Global\)/);
+  assert.match(pricingMatrix, /7499/);
+  assert.doesNotMatch(pricingMatrix + pricingPage, /8,?000/);
+  assert.match(pricingMatrix, /Enterprise/);
+  assert.match(pricingMatrix, /Talk to us/);
+  assert.match(pricingMatrix, /7-day free trial/);
+  assert.match(pricingMatrix, /trial=7d/);
+  assert.ok(
+    pricingMatrix.indexOf("Visiting Doctor DOC-ID") > pricingMatrix.indexOf("Pay-As-You-Go Model"),
+    "Visiting Doctor DOC-ID and Care Pass must appear below Pay-As-You-Go"
+  );
   const brand = read("components/brand.tsx");
   const topBar = read("components/app-shell/top-bar.tsx");
   const demoPage = read("app/book-a-demo/page.tsx");
@@ -115,16 +129,16 @@ test("Ringg-style Synthycon staging homepage renders all sections using Synthyco
   assert.match(contactDemoApi, /connect@synthycon\.com/);
   assert.match(nav, /setDemoModalOpen\(true\)/);
   assert.match(nav, /createPortal/);
-  assert.match(pricingPage, /bg-sky-50/);
-  assert.match(pricingPage, /bg-teal-50/);
-  assert.match(pricingPage, /bg-indigo-50/);
-  assert.match(pricingPage, /Pay-As-You-Go Model/);
+  assert.match(pricingMatrix, /bg-sky-50/);
+  assert.match(pricingMatrix, /bg-teal-50/);
+  assert.match(pricingMatrix, /bg-indigo-50/);
+  assert.match(pricingMatrix, /Pay-As-You-Go Model/);
   assert.match(hero, /\/showcase\/calls-live\.webp/);
   assert.match(hero, /\/showcase\/care-pass\.webp/);
   assert.match(hero, /\/showcase\/whatsapp-rx\.webp/);
-  assert.match(pricingPage, /6\.49/);
-  assert.match(pricingPage, /5\.35/);
-  assert.match(pricingPage, /4\.35/);
+  assert.match(pricingMatrix, /6\.49/);
+  assert.match(pricingMatrix, /5\.35/);
+  assert.match(pricingMatrix, /4\.35/);
   assert.match(pricingPage, /DemoContactForm/);
   assert.match(demoPage, /DemoContactForm/);
   assert.match(demoForm, /Schedule a Call/);
@@ -213,7 +227,7 @@ test("Ringg-style Synthycon staging homepage renders all sections using Synthyco
   assert.match(footer, /absolute inset-x-0 bottom-0/);
   assert.match(footer, /relative z-10 max-w-6xl/);
   assert.match(demoForm, /synthycon-symbol-reverse\.svg/);
-  assert.match(pricingPage, /synthycon-symbol\.svg/);
+  assert.match(pricingMatrix, /synthycon-symbol\.svg/);
   assert.match(loginPage, /LoginFeatureShowcase/);
   assert.match(loginPage, /lg:h-dvh lg:overflow-hidden/);
   assert.match(footer, /Synthycon Voice vs Others/);

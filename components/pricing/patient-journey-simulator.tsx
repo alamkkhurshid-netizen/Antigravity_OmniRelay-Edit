@@ -70,7 +70,7 @@ const TIERS: TierDef[] = [
   {
     id: "hospital",
     name: "Hospital & Multi-Branch",
-    monthlyInr: 8000,
+    monthlyInr: 7499,
     includedMins: 1500,
     overagePerMin: 4,
     includesReviews: true,

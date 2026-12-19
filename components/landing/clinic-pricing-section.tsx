@@ -22,7 +22,7 @@ const CLINIC_TIERS: TierCard[] = [
   {
     id: "hospital",
     name: "Hospital / Chain",
-    priceInr: 8000,
+    priceInr: 7499,
     roleLabel: "Multi-Branch Scale",
     voiceMins: "1,500 Synthycon Voice mins / mo",
     overageRate: "₹4.00 / min overage",
