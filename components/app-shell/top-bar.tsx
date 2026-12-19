@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { Bell, BellRing, Menu, Search, Sparkles } from "lucide-react";
+import { Brand } from "../brand";
 import { WhatsAppCostCalculator } from "../whatsapp-cost-calculator";
 import { NotificationItem, WhatsAppRate, notificationHref, notificationTime } from "./nav-config";
 
@@ -47,7 +48,7 @@ export function TopBar({
       <div className="flex min-w-0 items-center gap-3">
         <button
           type="button"
-          className="grid size-11 shrink-0 place-items-center rounded-xl border border-[#d7e3ec] bg-white text-[#30516b] shadow-[0_8px_20px_#0d4d7d0d] lg:hidden"
+          className="grid size-11 shrink-0 place-items-center rounded-xl border border-[#d7e3ec] bg-white text-[#30516b] shadow-[0_8px_20px_#0d4d7d0d] lg:hidden cursor-pointer"
           aria-label="Open navigation"
           aria-controls="workspace-navigation"
           aria-expanded={mobileNavOpen}
@@ -55,6 +56,7 @@ export function TopBar({
         >
           <Menu className="size-5" />
         </button>
+        <Brand compact className="lg:hidden shrink-0" />
         <div className="min-w-0">
           <small className="or-type-label text-[#407c9d]">WORKSPACE</small>
           <h1 className="or-type-section mt-1 truncate text-[#173047]">{title}</h1>

@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import { PwaRegistry } from "../components/pwa-registry";
+import { MarketingSiteChrome } from "../components/ringg-home/MarketingSiteChrome";
 import "./globals.css";
 import "./impact.css";
 import "./calendar.css";
@@ -122,6 +123,7 @@ export default function RootLayout({
     <html lang="en" className={`${geistSans.variable} ${geistMono.variable}`}>
       <body className="antialiased font-sans">
         {children}
+        <MarketingSiteChrome />
         <PwaRegistry />
         <SpeedInsights />
       </body>

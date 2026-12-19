@@ -90,15 +90,40 @@ test("Ringg-style Synthycon staging homepage renders all sections using Synthyco
   assert.match(aboutPage, /Navbar/);
   assert.match(aboutPage, /SiteFooter/);
   assert.match(pricingPage, /xl:grid-cols-4/);
+  const brand = read("components/brand.tsx");
+  const topBar = read("components/app-shell/top-bar.tsx");
+  const demoPage = read("app/book-a-demo/page.tsx");
+  const demoForm = read("components/ringg-home/DemoContactForm.tsx");
+  const contactDemoApi = read("app/api/contact-demo/route.ts");
+  const autoPopup = read("components/ringg-home/AutoLeadPopup.tsx");
+  const cookieBanner = read("components/ringg-home/CookieConsentBanner.tsx");
+  assert.match(brand, /MainSiteLink/);
+  assert.match(brand, /synthycon\.com/);
+  assert.match(topBar, /<Brand compact className="lg:hidden/);
   assert.match(loginPage, /bg-\[#071426\]/);
   assert.match(loginForm, /bg-\[#4F46E5\]/);
   assert.doesNotMatch(loginPage + loginForm, /#087fb9/);
   assert.match(aboutPage, /connect@synthycon\.com/);
-  assert.match(footer, /connect@synthycon\.com/);
+  assert.match(loginPage, /support@synthycon\.com/);
+  assert.doesNotMatch(loginPage, /connect@synthycon\.com/);
+  assert.match(footer, /support@synthycon\.com/);
+  assert.doesNotMatch(footer, /connect@synthycon\.com/);
   assert.match(flowApi, /connect@synthycon\.com/);
   assert.match(supportApi, /connect@synthycon\.com/);
   assert.match(otpApi, /connect@synthycon\.com/);
   assert.match(liveDemoApi, /connect@synthycon\.com/);
+  assert.match(contactDemoApi, /connect@synthycon\.com/);
+  assert.match(pricingPage, /Pay-As-You-Go Model/);
+  assert.match(pricingPage, /DemoContactForm/);
+  assert.match(demoPage, /DemoContactForm/);
+  assert.match(demoForm, /919330483304/);
+  assert.match(demoForm, /wa\.me/);
+  assert.match(demoForm, /Google Meet/);
+  assert.match(demoForm, /Zoom Meeting/);
+  assert.match(autoPopup, /60_000/);
+  assert.match(autoPopup, /synthycon_lets_talk_closed_v1/);
+  assert.match(cookieBanner, /Manage/);
+  assert.match(cookieBanner, /Okay/);
   assert.doesNotMatch(
     aboutPage + footer + flowApi + supportApi + otpApi + liveDemoApi + loginPage,
     /khurshid\.alam@synthycon\.com/i,

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import {
   CalendarCheck,
   UserCheck,
@@ -19,6 +20,7 @@ import {
   ArrowRight,
   Loader2,
   PhoneCall,
+  MessageCircle,
 } from "lucide-react";
 
 type TabKey = "activate" | "retain" | "support";
@@ -613,23 +615,41 @@ export function UseCasesSection() {
                           </p>
                         )}
 
-                        <button
-                          type="submit"
-                          disabled={submitting}
-                          className="synthycon-shimmer-btn w-full inline-flex items-center justify-center gap-2 rounded-full bg-[#4F46E5] hover:bg-[#4338CA] disabled:opacity-60 px-6 py-3 text-sm font-semibold text-white transition-colors cursor-pointer"
-                        >
-                          {submitting ? (
-                            <>
-                              <Loader2 className="w-4 h-4 animate-spin" />
-                              Submitting Custom Flow...
-                            </>
-                          ) : (
-                            <>
-                              <span>Request Custom Synthycon Voice Flow</span>
-                              <ArrowRight className="w-4 h-4" />
-                            </>
-                          )}
-                        </button>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                          <button
+                            type="submit"
+                            disabled={submitting}
+                            className="synthycon-shimmer-btn w-full inline-flex items-center justify-center gap-2 rounded-full bg-[#4F46E5] hover:bg-[#4338CA] disabled:opacity-60 px-5 py-3 text-xs sm:text-sm font-semibold text-white transition-colors cursor-pointer"
+                          >
+                            {submitting ? (
+                              <>
+                                <Loader2 className="w-4 h-4 animate-spin" />
+                                Submitting...
+                              </>
+                            ) : (
+                              <>
+                                <span>Direct Submit</span>
+                                <ArrowRight className="w-4 h-4" />
+                              </>
+                            )}
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const text = `Hi Synthycon Team, I want a custom voice & WhatsApp workflow.\nName: ${name || "-"}\nBusiness: ${businessName || "-"}\nIndustry: ${industry}\nPhone: ${countryCode} ${phone || "-"}\nGoal: ${workflowGoal || "-"}`;
+                              window.open(
+                                `https://wa.me/919330483304?text=${encodeURIComponent(text)}`,
+                                "_blank",
+                                "noopener,noreferrer"
+                              );
+                            }}
+                            className="w-full inline-flex items-center justify-center gap-1.5 rounded-full border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 px-4 py-3 text-xs sm:text-sm font-semibold text-emerald-950 transition-colors cursor-pointer"
+                          >
+                            <MessageCircle className="w-4 h-4 text-emerald-600" />
+                            <span>Send on WhatsApp</span>
+                          </button>
+                        </div>
                       </form>
                     </div>
                   ) : (
@@ -650,16 +670,24 @@ export function UseCasesSection() {
                           <span className="font-mono">{formSuccess.e164}</span>.
                         </p>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setFormSuccess(null);
-                          setWorkflowGoal("");
-                        }}
-                        className="rounded-full border border-gray-200 px-5 py-2 text-xs font-medium text-gray-700 hover:bg-gray-50 cursor-pointer"
-                      >
-                        Submit Another Workflow
-                      </button>
+                      <div className="flex flex-wrap items-center justify-center gap-2.5">
+                        <Link
+                          href="/book-a-demo"
+                          className="rounded-full bg-[#4F46E5] hover:bg-[#4338CA] px-5 py-2 text-xs font-semibold text-white transition-colors"
+                        >
+                          Schedule Google Meet / Zoom →
+                        </Link>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setFormSuccess(null);
+                            setWorkflowGoal("");
+                          }}
+                          className="rounded-full border border-gray-200 px-5 py-2 text-xs font-medium text-gray-700 hover:bg-gray-50 cursor-pointer"
+                        >
+                          Submit Another Workflow
+                        </button>
+                      </div>
                     </div>
                   )}
                 </div>

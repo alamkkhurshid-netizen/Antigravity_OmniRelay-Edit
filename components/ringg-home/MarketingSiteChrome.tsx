@@ -1,0 +1,38 @@
+"use client";
+
+import { usePathname } from "next/navigation";
+import { AutoLeadPopup } from "./AutoLeadPopup";
+import { CookieConsentBanner } from "./CookieConsentBanner";
+
+const INTERNAL_PREFIXES = [
+  "/app",
+  "/oem",
+  "/admin",
+  "/onboarding",
+  "/patient",
+  "/pay",
+  "/doc",
+  "/r/",
+  "/voice-audit",
+  "/acceptance",
+  "/auth",
+  "/booking",
+  "/book/",
+];
+
+export function MarketingSiteChrome() {
+  const pathname = usePathname() || "/";
+  const isInternalApp = INTERNAL_PREFIXES.some((p) => pathname.startsWith(p));
+  const isLogin = pathname.startsWith("/login");
+
+  if (isInternalApp) {
+    return null;
+  }
+
+  return (
+    <>
+      {!isLogin && <AutoLeadPopup />}
+      <CookieConsentBanner />
+    </>
+  );
+}

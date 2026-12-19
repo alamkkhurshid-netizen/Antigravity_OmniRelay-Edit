@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import Image from "next/image";
 import { ArrowLeft, CheckCircle2, PhoneCall, ShieldCheck, Sparkles, Star } from "lucide-react";
+import { MainSiteLink } from "@/components/brand";
 import { LoginForm } from "./login-form";
 
 export const metadata: Metadata = {
@@ -16,7 +16,7 @@ export default function LoginPage() {
       {/* Left: Crisp Form Column (shadcn login-02 / login-04 layout) */}
       <section className="flex flex-col justify-between p-6 sm:p-10 lg:p-14 bg-white lg:border-r border-gray-200/80">
         <div className="flex items-center justify-between gap-4">
-          <Link href="/" className="inline-flex items-center gap-2.5">
+          <MainSiteLink className="inline-flex items-center gap-2.5">
             <Image
               src="/brand/logos/synthycon-logo.svg"
               alt="Synthycon"
@@ -25,15 +25,12 @@ export default function LoginPage() {
               priority
               className="h-7 w-auto"
             />
-          </Link>
+          </MainSiteLink>
 
-          <Link
-            href="/"
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-gray-600 hover:text-gray-950 transition-colors"
-          >
+          <MainSiteLink className="inline-flex items-center gap-1.5 text-xs font-medium text-gray-600 hover:text-gray-950 transition-colors">
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>Back to Home</span>
-          </Link>
+          </MainSiteLink>
         </div>
 
         <div className="my-10 flex items-center justify-center">
@@ -43,10 +40,10 @@ export default function LoginPage() {
         <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-gray-500 pt-4 border-t border-gray-100">
           <span>© 2026 Synthycon · Therasynergy Biomedex</span>
           <a
-            href="mailto:connect@synthycon.com"
+            href="mailto:support@synthycon.com"
             className="font-medium text-gray-700 hover:text-gray-950 transition-colors"
           >
-            connect@synthycon.com
+            support@synthycon.com
           </a>
         </div>
       </section>

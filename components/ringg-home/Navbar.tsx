@@ -124,6 +124,9 @@ export function Navbar() {
           <Link href="/pricing" className="text-sm font-medium text-gray-700 hover:text-gray-950 transition-colors">
             Pricing
           </Link>
+          <Link href="/book-a-demo" className="text-sm font-medium text-gray-700 hover:text-gray-950 transition-colors">
+            Book a Demo
+          </Link>
         </nav>
 
         <div className="flex items-center gap-2.5 sm:gap-3">
@@ -133,13 +136,13 @@ export function Navbar() {
           >
             Log in
           </Link>
-          <a
-            href="#hero-try"
+          <Link
+            href="/#hero-try"
             className="group inline-flex items-center gap-1.5 rounded-full bg-[#4F46E5] hover:bg-[#4338CA] px-3.5 sm:px-4 py-2 text-xs sm:text-[13px] font-semibold text-white shadow-xs transition-all active:scale-[0.98]"
           >
             <span>Try Live Demo</span>
             <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
-          </a>
+          </Link>
 
           <button
             type="button"
@@ -188,16 +191,19 @@ export function Navbar() {
             <Link href="/pricing" onClick={() => setMobileOpen(false)} className="block rounded-lg px-2 py-2 text-sm font-medium text-gray-800 hover:bg-gray-50">
               Pricing
             </Link>
+            <Link href="/book-a-demo" onClick={() => setMobileOpen(false)} className="block rounded-lg px-2 py-2 text-sm font-medium text-gray-800 hover:bg-gray-50">
+              Book a Demo
+            </Link>
           </div>
           <div className="pt-3 flex flex-col gap-2.5 border-t border-gray-100">
-            <a
-              href="#hero-try"
+            <Link
+              href="/#hero-try"
               onClick={() => setMobileOpen(false)}
               className="inline-flex items-center justify-center gap-1.5 rounded-full bg-[#4F46E5] hover:bg-[#4338CA] py-2.5 text-sm font-semibold text-white"
             >
               <span>Try Live Demo</span>
               <ArrowRight className="w-3.5 h-3.5" />
-            </a>
+            </Link>
             <Link
               href="/login"
               onClick={() => setMobileOpen(false)}

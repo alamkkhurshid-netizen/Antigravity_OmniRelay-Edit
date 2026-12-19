@@ -122,10 +122,6 @@ export function SiteFooter() {
             <div className="text-xs text-gray-400 space-y-1">
               <div>Kolkata, West Bengal, India</div>
               <div>
-                <a href="mailto:connect@synthycon.com" className="text-gray-200 hover:text-white transition-colors">
-                  connect@synthycon.com
-                </a>
-                <span className="mx-1.5 text-gray-600">·</span>
                 <a href="mailto:support@synthycon.com" className="text-gray-300 hover:text-white transition-colors">
                   support@synthycon.com
                 </a>
@@ -234,10 +230,10 @@ export function CtaFaqFooterSection() {
           </p>
           <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
             <Link
-              href="/login?mode=signup"
+              href="/book-a-demo"
               className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-full bg-[#4F46E5] hover:bg-[#4338CA] px-7 py-3.5 text-sm font-semibold text-white transition-colors shadow-sm"
             >
-              Get Started
+              Book a Demo
               <ArrowRight className="w-4 h-4" />
             </Link>
             <Link

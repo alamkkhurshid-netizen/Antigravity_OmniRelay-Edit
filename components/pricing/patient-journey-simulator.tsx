@@ -38,6 +38,16 @@ const TIERS: TierDef[] = [
     summary: "Unlimited doctors, WhatsApp booking CRM & Digital Rx",
   },
   {
+    id: "payg",
+    name: "CRM + WhatsApp + Voice PAYG",
+    monthlyInr: 999,
+    includedMins: 0,
+    overagePerMin: 6,
+    includesReviews: false,
+    includesVoice: true,
+    summary: "Full CRM & WhatsApp automation + Voice Agent strictly Pay-As-You-Go (₹6/min)",
+  },
+  {
     id: "voice_starter",
     name: "Voice Starter",
     monthlyInr: 2499,

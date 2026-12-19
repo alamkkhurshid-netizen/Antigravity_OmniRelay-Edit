@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { CheckCircle2, ArrowRight, ShieldCheck, BadgePercent, Stethoscope } from "lucide-react";
 import { Navbar, HeroStackLogoCluster, SiteFooter } from "@/components/ringg-home";
+import { DemoContactForm } from "@/components/ringg-home/DemoContactForm";
 import { GlareHover, MagicCard, NumberTicker } from "@/components/ui/magic-blocks";
 import { PatientJourneySimulator } from "@/components/pricing/patient-journey-simulator";
 import {
@@ -110,6 +111,7 @@ const CORE_PLANS = [
 
 const ALL_OFFER_PLANS = [
   { name: "Visiting Doctor", price: "0" },
+  { name: "CRM + WhatsApp + Voice Pay-As-You-Go", price: "999" },
   ...CORE_PLANS.map((p) => ({ name: p.name, price: p.price })),
 ];
 
@@ -298,6 +300,76 @@ export default function PricingPage() {
               )}
             </div>
 
+            {/* Pay-As-You-Go Flexible Option: ₹999 + CRM & WhatsApp Services + Voice PAYG */}
+            <MagicCard
+              spotlightColor="rgba(79, 70, 229, 0.12)"
+              className="rounded-3xl border border-indigo-200/90 bg-gradient-to-br from-indigo-50/60 via-white to-teal-50/50 p-6 sm:p-8 shadow-xs"
+            >
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+                <div className="lg:col-span-8 space-y-3">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="rounded-full bg-[#4F46E5] px-3 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-white">
+                      Pay-As-You-Go Model
+                    </span>
+                    <span className="rounded-full border border-teal-200 bg-teal-50 px-3 py-0.5 text-[11px] font-semibold text-[#0F766E]">
+                      Zero Monthly Voice Commitment
+                    </span>
+                  </div>
+
+                  <h3 className="text-2xl font-semibold tracking-tight text-gray-950">
+                    ₹999 CRM &amp; WhatsApp Suite + Voice Agent Pay-As-You-Go
+                  </h3>
+
+                  <p className="text-sm text-gray-600 leading-relaxed max-w-2xl">
+                    Prefer usage-based voice billing without locking into a monthly minute bundle? Get full Clinic CRM, 0% markup WhatsApp Cloud API workflows, Digital Rx, and Care Pass for <strong>₹999/mo + GST</strong> — and pay for Voice AI calls strictly as you use them from your prepaid wallet (<strong>₹6/min</strong>).
+                  </p>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1 text-xs text-gray-700">
+                    <div className="inline-flex items-center gap-2">
+                      <CheckCircle2 className="h-4 w-4 text-[#0F766E] shrink-0" />
+                      <span>CRM + Digital Rx + Care Pass</span>
+                    </div>
+                    <div className="inline-flex items-center gap-2">
+                      <CheckCircle2 className="h-4 w-4 text-[#0F766E] shrink-0" />
+                      <span>0% Meta WhatsApp Markup</span>
+                    </div>
+                    <div className="inline-flex items-center gap-2">
+                      <CheckCircle2 className="h-4 w-4 text-[#4F46E5] shrink-0" />
+                      <span>Voice AI ₹6/min Pay-As-You-Go</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="lg:col-span-4 flex flex-col items-start lg:items-end gap-3 border-t lg:border-t-0 lg:border-l border-indigo-200/70 pt-5 lg:pt-0 lg:pl-6">
+                  <div>
+                    <div className="text-3xl sm:text-4xl font-bold tracking-tight text-gray-950">
+                      <NumberTicker value={999} prefix="₹" />
+                      <span className="text-sm font-medium text-gray-500 ml-1">/ mo + GST</span>
+                    </div>
+                    <div className="text-xs font-semibold text-[#4F46E5] mt-0.5">
+                      + Voice AI Pay-As-You-Go (₹6 / min)
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2.5 w-full lg:justify-end">
+                    <Link
+                      href="/login?mode=signup&plan=payg"
+                      className="inline-flex items-center justify-center gap-2 rounded-full bg-[#4F46E5] hover:bg-[#4338CA] px-5 py-2.5 text-xs sm:text-sm font-semibold text-white transition-colors shadow-sm"
+                    >
+                      Start Pay-As-You-Go
+                      <ArrowRight className="h-4 w-4" />
+                    </Link>
+                    <a
+                      href="#pricing-contact"
+                      className="inline-flex items-center justify-center rounded-full border border-gray-300 bg-white hover:bg-gray-50 px-4 py-2.5 text-xs font-semibold text-gray-900 transition-colors"
+                    >
+                      Talk to Solutions
+                    </a>
+                  </div>
+                </div>
+              </div>
+            </MagicCard>
+
             {/* Symmetric 2-Column Companion Access Row */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5 items-stretch">
               <MagicCard
@@ -372,6 +444,17 @@ export default function PricingPage() {
                 </div>
               </MagicCard>
             </div>
+          </div>
+        </section>
+
+        {/* Pricing Contact + Google Meet / Zoom + WhatsApp Section */}
+        <section id="pricing-contact" className="border-t border-gray-200/80 bg-[#F8FAFC] py-16 sm:py-20 px-4 sm:px-6 lg:px-8">
+          <div className="max-w-3xl mx-auto rounded-3xl border border-gray-200 bg-white p-6 sm:p-10 shadow-xl shadow-slate-900/5">
+            <DemoContactForm
+              source="pricing_page"
+              heading="Need help picking a plan or want a live walkthrough?"
+              subheading="Submit directly, message our WhatsApp desk (+91 93304 83304), or book a Google Meet / Zoom session right after."
+            />
           </div>
         </section>
       </main>
