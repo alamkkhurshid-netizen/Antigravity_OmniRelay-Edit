@@ -51,18 +51,33 @@ test("Ringg-style Synthycon staging homepage renders all sections using Synthyco
   assert.match(hero, /synthycon-roller-mask/);
   assert.match(hero, /\+91/);
   assert.match(hero, /Global Voice & WhatsApp Ready/);
+  assert.match(hero, /Attended/);
+  assert.match(hero, /Satisfied/);
+  assert.match(hero, /revisits, referrals/i);
+  assert.match(hero, /#revenue-reality/);
   assert.match(hero, /Customer Satisfaction/);
   assert.match(hero, /Client Satisfaction/);
   assert.match(hero, /Patient Care Pass/);
   assert.match(hero, /aspect-\[9\/19\]/);
   assert.match(hero, /CountryFlagSvg/);
   assert.doesNotMatch(hero, /\biPhone\b/i, "Hero should not contain iPhone brand text");
+  assert.match(
+    home,
+    /<HeroSection\s*\/>\s*<RevenueLeakRealitySection\s*\/>/,
+    "RevenueLeakRealitySection must sit immediately after HeroSection"
+  );
   assert.match(healthcare, /clinics, hospitals &amp; diagnostics worldwide/i);
   assert.match(healthcare, /30–500 Bed Hospitals/);
   assert.match(healthcare, /Dental, IVF/);
   assert.match(healthcare, /APAC · MEA · Europe · USA/);
+  assert.match(revenueReality, /bg-\[#071426\]/);
   assert.match(revenueReality, /The hidden cost of “we’ll call them back\.”/);
+  assert.match(revenueReality, /Daily Bleed Right Now/);
   assert.match(revenueReality, /Estimated Recoverable Leakage/);
+  assert.match(revenueReality, /Multi-Specialty Clinic/);
+  assert.match(revenueReality, /30–500 Bed Hospital/);
+  assert.match(revenueReality, /Google Maps Rating Reality/);
+  assert.doesNotMatch(revenueReality, /\biPhone\b/i, "Revenue section should not contain iPhone brand text");
   assert.match(continuum, /Synthycon Trust Fabric/);
   assert.match(continuum, /SynthyCare Patient Companion/);
   assert.match(continuum, /DoctorConnect/);

@@ -122,9 +122,9 @@ export default function Home() {
       <Navbar />
       <main className="flex-1">
         <HeroSection />
+        <RevenueLeakRealitySection />
         <UseCasesSection />
         <GlobalHealthcareReadySection />
-        <RevenueLeakRealitySection />
         <CareContinuumSection />
         <TechStackSection />
         <IntegrationsGridSection />

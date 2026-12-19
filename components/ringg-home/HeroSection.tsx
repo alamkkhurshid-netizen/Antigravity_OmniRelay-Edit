@@ -375,10 +375,13 @@ export function HeroSection() {
           </span>
         </h1>
 
-        {/* Horizontal Revenue & Operations Architecture first -> Live today for Healthcare globally */}
+        {/* Outcome-First Positioning: Attended -> Satisfied -> Repeat Visits, Referrals & 5-Star Reviews */}
         <p className="text-[13.5px] sm:text-[15.5px] text-gray-500 max-w-2xl mx-auto leading-relaxed">
-          India’s first unified <strong className="font-medium text-gray-900">Revenue &amp; Operations Architecture</strong> — engineered to automate calls, WhatsApp, and customer journeys worldwide, live today for{" "}
-          <strong className="font-medium text-gray-900">clinics, hospitals &amp; diagnostics</strong>.
+          India’s first agentic <strong className="font-medium text-gray-900">Revenue Growth &amp; Operations Engine</strong> — so every enquiry is{" "}
+          <strong className="font-medium text-gray-900">Attended</strong>, every journey ends{" "}
+          <strong className="font-medium text-gray-900">Satisfied</strong>, and satisfied customers reward you with{" "}
+          <strong className="font-medium text-gray-900">revisits, referrals &amp; 5★ Google reviews</strong> — live today for{" "}
+          <strong className="font-medium text-gray-900">clinics, hospitals &amp; diagnostics</strong> worldwide.
         </p>
 
         {/* Clean Single Country Code Pill with Inline SVG Flag + Phone Input + Cached Demo Trigger */}
@@ -431,8 +434,26 @@ export function HeroSection() {
           <span>· UAE (+971) · UK (+44) · USA (+1) · Singapore (+65) &amp; beyond.</span>
         </p>
 
+        {/* Agentic Outcome Loop + Quick Jump to Revenue Leak Cockpit */}
+        <div className="pt-1 flex flex-wrap items-center justify-center gap-2">
+          <div className="inline-flex flex-wrap items-center justify-center gap-1.5 rounded-full border border-gray-200 bg-gray-50/90 px-3.5 py-1 text-[11px] font-medium text-gray-700 shadow-2xs">
+            <span className="font-semibold text-gray-950">01 Attended</span>
+            <span className="text-gray-400">-&gt;</span>
+            <span className="font-semibold text-teal-800">02 Satisfied</span>
+            <span className="text-gray-400">-&gt;</span>
+            <span className="font-semibold text-indigo-700">03 Revisits, Referrals &amp; 5★ Reviews</span>
+          </div>
+          <a
+            href="#revenue-reality"
+            className="inline-flex items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50/80 hover:bg-rose-100/80 px-3 py-1 text-[11px] font-semibold text-rose-800 transition-colors"
+          >
+            <span className="h-1.5 w-1.5 rounded-full bg-rose-600 animate-pulse" />
+            See What Unanswered Calls Cost Daily ↓
+          </a>
+        </div>
+
         {/* Readiness Badge Directly Before Device Showcase */}
-        <div className="pt-1 flex justify-center">
+        <div className="flex justify-center">
           <div className="inline-flex items-center gap-2 rounded-full border border-teal-200 bg-teal-50/85 px-3.5 py-1 text-[11px] font-semibold text-teal-900 shadow-2xs">
             <span className="h-1.5 w-1.5 rounded-full bg-teal-600 animate-pulse" />
             Live Today · Clinics &amp; Hospitals Ready Out-of-the-Box
