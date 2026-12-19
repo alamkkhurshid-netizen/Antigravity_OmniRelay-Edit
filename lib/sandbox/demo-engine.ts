@@ -7,10 +7,10 @@ export const SANDBOX_STANDARD_CLINIC = "Aurelia Medicity";
 export const SANDBOX_STANDARD_DOCTOR = "Dr. Aarav Sengupta (MD)";
 export const SANDBOX_DAILY_CALL_LIMIT = Math.max(
   1,
-  Number(process.env.SANDBOX_DAILY_CALL_LIMIT || 25) || 25
+  Number(process.env.SANDBOX_DAILY_CALL_LIMIT || 15) || 15
 );
 export const SANDBOX_MAX_CALLS_PER_IP_DAY = 2;
-export const SANDBOX_MAX_CALL_DURATION_SECONDS = 75;
+export const SANDBOX_MAX_CALL_DURATION_SECONDS = 45;
 
 function signingSecret(): string {
   return (
@@ -299,5 +299,60 @@ export async function sendSandboxOtpWhatsApp({
     return { ok: true };
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : "WhatsApp error" };
+  }
+}
+
+export async function sendSandboxTemplateBundleWhatsApp({
+  metaTo,
+  businessName,
+  doctorName,
+  workflowLabel,
+  carePassUrl,
+}: {
+  metaTo: string;
+  businessName: string;
+  doctorName: string;
+  workflowLabel: string;
+  carePassUrl: string;
+}): Promise<{ ok: boolean }> {
+  const phoneId = process.env.WHATSAPP_PHONE_ID;
+  const waToken = process.env.WHATSAPP_SYSTEM_TOKEN;
+  if (!phoneId || !waToken) {
+    return { ok: false };
+  }
+
+  const previewText = [
+    `*${businessName} · Synthycon WhatsApp Templates Showcase*`,
+    `Powered by *Myna* (Synthycon In-House Language Model) · 0% Meta API Markup`,
+    ``,
+    `1️⃣ *Booking Confirmation:* Token #14 locked with ${doctorName} (Tomorrow 11:30 AM).`,
+    `2️⃣ *24h / 2h OPD Reminder:* Automated arrival prompt (Reply 1 Confirm / 2 Reschedule).`,
+    `3️⃣ *2-Page Digital Rx & Care Pass:* ${carePassUrl}`,
+    `4️⃣ *Post-Visit 5★ Review & Recall:* Day-after care check-in + priority escalation.`,
+    ``,
+    `Active Sandbox Flow: *${workflowLabel}*`,
+  ].join("\n");
+
+  try {
+    const res = await fetch(`https://graph.facebook.com/v21.0/${phoneId}/messages`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${waToken}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        messaging_product: "whatsapp",
+        recipient_type: "individual",
+        to: metaTo,
+        type: "text",
+        text: {
+          preview_url: true,
+          body: previewText,
+        },
+      }),
+    });
+    return { ok: res.ok };
+  } catch {
+    return { ok: false };
   }
 }

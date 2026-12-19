@@ -12,8 +12,11 @@ import {
   hashIdentity,
   hashOtp,
   normalizeSandboxPhone,
+  sendSandboxTemplateBundleWhatsApp,
   todayIstDateKey,
 } from "@/lib/sandbox/demo-engine";
+import { verifySignedEngagement } from "@/lib/sandbox/engagement";
+import type { DemoLanguageId, WorkflowId } from "@/lib/sandbox/cached-workflows";
 
 export async function POST(request: Request) {
   try {
@@ -23,12 +26,23 @@ export async function POST(request: Request) {
       phone?: string;
       countryCode?: string;
       visitorName?: string;
+      workflow?: WorkflowId;
+      language?: DemoLanguageId;
+      engagementToken?: string;
+      interactionCount?: number;
     };
 
     const challengeId = String(body.challengeId || "").trim();
     const otpCode = String(body.otpCode || "").trim();
     const phoneInfo = normalizeSandboxPhone(body.phone || "", body.countryCode || "+91");
     const visitorName = String(body.visitorName || "").trim().slice(0, 48) || "Guest";
+    const workflow: WorkflowId =
+      body.workflow === "reminder" ||
+      body.workflow === "followup" ||
+      body.workflow === "broadcast"
+        ? body.workflow
+        : "booking";
+    const language = String(body.language || "en-IN").trim().slice(0, 16) as DemoLanguageId;
 
     if (!challengeId || !/^\d{6}$/.test(otpCode) || !phoneInfo.valid) {
       return NextResponse.json(
@@ -130,15 +144,35 @@ export async function POST(request: Request) {
       .update({ verified_at: new Date().toISOString() })
       .eq("id", challengeId);
 
+    const dwellCheck = verifySignedEngagement({
+      token: body.engagementToken,
+      ipHash,
+      interactionCount: body.interactionCount,
+    });
+
     let fallbackReason: string | null = null;
     if (!phoneInfo.isIndia) {
       fallbackReason = "global_browser_preview";
+    } else if (!dwellCheck.qualified) {
+      fallbackReason = "dwell_gate_pending";
     } else if ((phoneUsed ?? 0) > 0) {
       fallbackReason = "already_used";
     } else if ((ipUsedToday ?? 0) >= SANDBOX_MAX_CALLS_PER_IP_DAY) {
       fallbackReason = "ip_limit_reached";
     } else if ((globalToday ?? 0) >= SANDBOX_DAILY_CALL_LIMIT) {
       fallbackReason = "daily_limit_reached";
+    }
+
+    let templateBundleDelivered = false;
+    if (dwellCheck.qualified && run.whatsapp_sent) {
+      const bundleRes = await sendSandboxTemplateBundleWhatsApp({
+        metaTo: phoneInfo.metaTo,
+        businessName: run.business_name || SANDBOX_STANDARD_CLINIC,
+        doctorName: run.doctor_name || SANDBOX_STANDARD_DOCTOR,
+        workflowLabel: `${workflow.toUpperCase()} · ${language}`,
+        carePassUrl,
+      });
+      templateBundleDelivered = bundleRes.ok;
     }
 
     let callDispatched = false;
@@ -176,6 +210,9 @@ export async function POST(request: Request) {
                 doctor_name: run.doctor_name || SANDBOX_STANDARD_DOCTOR,
                 business_vertical: run.vertical || "healthcare",
                 workflow_goal: run.workflow_goal,
+                workflow_type: workflow,
+                demo_language: language,
+                myna_model: "Myna In-House Indic Language Model",
                 use_cached_tts: true,
                 max_duration_seconds: SANDBOX_MAX_CALL_DURATION_SECONDS,
               },
@@ -241,8 +278,10 @@ export async function POST(request: Request) {
         callSid,
         sessionId,
         fallbackReason,
+        remainingDwellSeconds: dwellCheck.remainingSeconds,
         carePassUrl,
         whatsappDelivered: Boolean(run.whatsapp_sent),
+        templateBundleDelivered,
         businessName: run.business_name,
         doctorName: run.doctor_name,
         vertical: run.vertical,

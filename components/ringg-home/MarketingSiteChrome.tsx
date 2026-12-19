@@ -3,6 +3,7 @@
 import { usePathname } from "next/navigation";
 import { AutoLeadPopup } from "./AutoLeadPopup";
 import { CookieConsentBanner } from "./CookieConsentBanner";
+import { SynthyconVoiceWidget } from "./SynthyconVoiceWidget";
 
 const INTERNAL_PREFIXES = [
   "/app",
@@ -32,6 +33,7 @@ export function MarketingSiteChrome() {
   return (
     <>
       {!isLogin && <AutoLeadPopup />}
+      {!isLogin && <SynthyconVoiceWidget />}
       <CookieConsentBanner />
     </>
   );

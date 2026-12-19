@@ -1,16 +1,19 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowRight,
   Building2,
   CalendarClock,
   CheckCircle2,
+  Clock,
   ExternalLink,
   FileText,
   Lock,
   MessageCircle,
+  Pause,
   PhoneCall,
+  Play,
   RefreshCw,
   ShieldCheck,
   Sparkles,
@@ -19,6 +22,14 @@ import {
   Volume2,
 } from "lucide-react";
 import { CountryFlagSvg } from "@/components/ringg-home/CountryFlagSvg";
+import {
+  DEMO_LANGUAGES,
+  type DemoLanguageId,
+  WORKFLOW_DEFINITIONS,
+  WORKFLOW_ORDER,
+  type WorkflowId,
+  getCachedDemoAudioUrl,
+} from "@/lib/sandbox/cached-workflows";
 
 type SandboxMode = "standard" | "custom_clinic" | "custom_business";
 type SandboxVertical = "healthcare" | "hospitality" | "retail";
@@ -29,14 +40,25 @@ type ChallengeState = {
   turnstileSiteKey: string | null;
 };
 
+type EngagementStore = {
+  token: string;
+  issuedAt: number;
+  minDwellSeconds: number;
+  earlyDwellSeconds: number;
+  earlyMinInteractions: number;
+  interactions: number;
+};
+
 type DemoResult = {
   ok: boolean;
   verified: boolean;
   callDispatched: boolean;
   callSid?: string | null;
   fallbackReason?: string | null;
+  remainingDwellSeconds?: number;
   carePassUrl: string;
   whatsappDelivered?: boolean;
+  templateBundleDelivered?: boolean;
   businessName: string;
   doctorName?: string | null;
   vertical: string;
@@ -44,17 +66,40 @@ type DemoResult = {
   mode: SandboxMode;
 };
 
+const ENGAGEMENT_STORAGE_KEY = "synthycon_engage_v1";
 const STANDARD_CLINIC = "Aurelia Medicity";
 const STANDARD_DOCTOR = "Dr. Aarav Sengupta (MD)";
 
 const PATIENT_STAGES = [
-  { id: "voice", label: "Voice AI Call (EN / HI / BN)", icon: PhoneCall },
+  { id: "voice", label: "Myna Voice (10 Langs)", icon: PhoneCall },
   { id: "wa", label: "WhatsApp Confirmation", icon: MessageCircle },
   { id: "remind", label: "24h & 2h OPD Reminders", icon: CalendarClock },
   { id: "rx", label: "2-Page Digital Rx", icon: FileText },
   { id: "pass", label: "Care Pass & Pill Alarms", icon: Sparkles },
   { id: "review", label: "5★ Feedback Guard", icon: Star },
 ];
+
+function readStoredEngagement(): EngagementStore | null {
+  try {
+    const raw = window.sessionStorage.getItem(ENGAGEMENT_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as EngagementStore;
+    if (parsed && typeof parsed.token === "string" && typeof parsed.issuedAt === "number") {
+      return parsed;
+    }
+  } catch {
+    // Ignore storage restriction
+  }
+  return null;
+}
+
+function writeStoredEngagement(store: EngagementStore) {
+  try {
+    window.sessionStorage.setItem(ENGAGEMENT_STORAGE_KEY, JSON.stringify(store));
+  } catch {
+    // Ignore storage restriction
+  }
+}
 
 export function PatientExperienceSandbox({
   surface = "clinic",
@@ -78,6 +123,17 @@ export function PatientExperienceSandbox({
   const [visitorName, setVisitorName] = useState("");
   const [honeypot, setHoneypot] = useState("");
 
+  // Cached 4-workflow Myna audio player state
+  const [selectedWorkflow, setSelectedWorkflow] = useState<WorkflowId>("booking");
+  const [selectedLang, setSelectedLang] = useState<DemoLanguageId>("en-IN");
+  const [audioPlaying, setAudioPlaying] = useState(false);
+  const [audioProgress, setAudioProgress] = useState(0);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+
+  // Dwell qualification & interaction tracking
+  const [engagement, setEngagement] = useState<EngagementStore | null>(null);
+  const [elapsedSeconds, setElapsedSeconds] = useState(0);
+
   // Anti-bot challenge state
   const [challenge, setChallenge] = useState<ChallengeState | null>(null);
   const [challengeAnswer, setChallengeAnswer] = useState("");
@@ -90,7 +146,6 @@ export function PatientExperienceSandbox({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [result, setResult] = useState<DemoResult | null>(null);
-  const [speakingSample, setSpeakingSample] = useState(false);
 
   async function refreshChallenge() {
     try {
@@ -118,10 +173,135 @@ export function PatientExperienceSandbox({
       .catch(() => {
         // Non-blocking
       });
+
+    const existing = typeof window !== "undefined" ? readStoredEngagement() : null;
+    if (!existing) {
+      fetch("/api/sandbox/session", { cache: "no-store" })
+        .then((res) => (res.ok ? res.json() : null))
+        .then(
+          (data: {
+            token?: string;
+            issuedAt?: number;
+            minDwellSeconds?: number;
+            earlyDwellSeconds?: number;
+            earlyMinInteractions?: number;
+          } | null) => {
+            if (!cancelled && data?.token && data.issuedAt) {
+              const store: EngagementStore = {
+                token: data.token,
+                issuedAt: data.issuedAt,
+                minDwellSeconds: data.minDwellSeconds ?? 180,
+                earlyDwellSeconds: data.earlyDwellSeconds ?? 90,
+                earlyMinInteractions: data.earlyMinInteractions ?? 2,
+                interactions: 0,
+              };
+              writeStoredEngagement(store);
+              setEngagement(store);
+              setElapsedSeconds(0);
+            }
+          }
+        )
+        .catch(() => {
+          // Non-blocking
+        });
+    }
+
+    const tick = () => {
+      const latest = typeof window !== "undefined" ? readStoredEngagement() : null;
+      if (!latest || cancelled) return;
+      setEngagement((prev) =>
+        prev?.token === latest.token && prev?.interactions === latest.interactions ? prev : latest
+      );
+      setElapsedSeconds(Math.max(0, Math.floor((Date.now() - latest.issuedAt) / 1000)));
+    };
+    const initTimer = window.setTimeout(tick, 0);
+    const intervalId = window.setInterval(tick, 1000);
+
     return () => {
       cancelled = true;
+      window.clearTimeout(initTimer);
+      window.clearInterval(intervalId);
     };
   }, []);
+
+  useEffect(() => {
+    return () => {
+      if (audioRef.current) {
+        audioRef.current.pause();
+        audioRef.current = null;
+      }
+    };
+  }, []);
+
+  function bumpInteraction() {
+    setEngagement((prev) => {
+      const current = readStoredEngagement() || prev;
+      if (!current) return prev;
+      const updated: EngagementStore = {
+        ...current,
+        interactions: current.interactions + 1,
+      };
+      writeStoredEngagement(updated);
+      return updated;
+    });
+  }
+
+  function playWorkflowClip(wf: WorkflowId = selectedWorkflow, lang: DemoLanguageId = selectedLang) {
+    const src = getCachedDemoAudioUrl(wf, lang);
+    if (audioRef.current) {
+      const sameSource = audioRef.current.dataset.src === src;
+      if (sameSource && audioPlaying) {
+        audioRef.current.pause();
+        setAudioPlaying(false);
+        return;
+      }
+      audioRef.current.pause();
+    }
+
+    const audio = new Audio(src);
+    audio.dataset.src = src;
+    audioRef.current = audio;
+    setAudioProgress(0);
+    setAudioPlaying(true);
+    bumpInteraction();
+
+    audio.ontimeupdate = () => {
+      if (audio.duration && Number.isFinite(audio.duration)) {
+        setAudioProgress(Math.min(100, Math.round((audio.currentTime / audio.duration) * 100)));
+      }
+    };
+    audio.onended = () => {
+      setAudioPlaying(false);
+      setAudioProgress(100);
+    };
+    audio.onerror = () => {
+      setAudioPlaying(false);
+      setAudioProgress(0);
+    };
+    void audio.play().catch(() => {
+      setAudioPlaying(false);
+    });
+  }
+
+  function handleSelectWorkflow(wf: WorkflowId) {
+    setSelectedWorkflow(wf);
+    setAudioProgress(0);
+    if (audioRef.current) {
+      audioRef.current.pause();
+      setAudioPlaying(false);
+    }
+    playWorkflowClip(wf, selectedLang);
+  }
+
+  function handleSelectLanguage(lang: DemoLanguageId) {
+    setSelectedLang(lang);
+    setAudioProgress(0);
+    if (audioRef.current) {
+      audioRef.current.pause();
+      setAudioPlaying(false);
+    }
+    playWorkflowClip(selectedWorkflow, lang);
+  }
 
   const effectiveMode: SandboxMode =
     surface === "home" && homeTab === "custom_workflow"
@@ -140,6 +320,22 @@ export function PatientExperienceSandbox({
     if (effectiveMode === "custom_clinic") return doctorName.trim() || "Dr. Sharma";
     return null;
   }, [effectiveMode, doctorName]);
+
+  const minDwell = engagement?.minDwellSeconds ?? 180;
+  const earlyDwell = engagement?.earlyDwellSeconds ?? 90;
+  const earlyMinInt = engagement?.earlyMinInteractions ?? 2;
+  const currentInteractions = engagement?.interactions ?? 0;
+
+  const isLeadQualified =
+    elapsedSeconds >= minDwell ||
+    (elapsedSeconds >= earlyDwell && currentInteractions >= earlyMinInt);
+  const targetGate = currentInteractions >= earlyMinInt ? earlyDwell : minDwell;
+  const secondsLeft = Math.max(0, targetGate - elapsedSeconds);
+  const formatSeconds = (sec: number) => {
+    const m = Math.floor(sec / 60);
+    const s = sec % 60;
+    return `${m}:${String(s).padStart(2, "0")}`;
+  };
 
   async function handleRequestOtp(e: React.FormEvent) {
     e.preventDefault();
@@ -223,6 +419,10 @@ export function PatientExperienceSandbox({
           phone,
           countryCode,
           visitorName: visitorName.trim() || "Guest",
+          workflow: selectedWorkflow,
+          language: selectedLang,
+          engagementToken: engagement?.token,
+          interactionCount: currentInteractions,
         }),
       });
       const json = (await res.json()) as DemoResult & { error?: string };
@@ -239,26 +439,6 @@ export function PatientExperienceSandbox({
     }
   }
 
-  function playBrowserSample() {
-    if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
-    window.speechSynthesis.cancel();
-    if (speakingSample) {
-      setSpeakingSample(false);
-      return;
-    }
-    const text =
-      effectiveMode === "custom_business"
-        ? `Hello! Welcome to ${previewClinicName}, powered by Synthycon AI. This is a live custom workflow demonstration. You can ask to book an appointment, check order status, or switch effortlessly between English, Hindi, and Bengali.`
-        : `Hello! This is Maya, your AI receptionist at ${previewClinicName}. Your appointment confirmation with ${previewDoctorName || STANDARD_DOCTOR} and your Synthycon Care Pass with sample Digital Prescription are ready on WhatsApp.`;
-    const utter = new SpeechSynthesisUtterance(text);
-    utter.lang = "en-IN";
-    utter.rate = 0.98;
-    utter.onend = () => setSpeakingSample(false);
-    utter.onerror = () => setSpeakingSample(false);
-    setSpeakingSample(true);
-    window.speechSynthesis.speak(utter);
-  }
-
   const instantCarePassHref = useMemo(() => {
     const sp = new URLSearchParams({
       demo: "1",
@@ -271,41 +451,45 @@ export function PatientExperienceSandbox({
     return `/patient?${sp.toString()}`;
   }, [previewClinicName, previewDoctorName, effectiveMode, vertical, workflowGoal, visitorName]);
 
-  const fallbackBanner = (reason?: string | null) => {
+  const fallbackBanner = (reason?: string | null, remainingSec?: number) => {
     if (!reason) return null;
+    if (reason === "dwell_gate_pending") {
+      return `Your WhatsApp Care Pass is ready! Live outbound PSTN calling + full WhatsApp templates bundle unlock automatically after 3 min site exploration (${remainingSec ?? secondsLeft}s remaining, or explore 2+ cached workflows above). Meanwhile listen to all 4 workflows above in 10 languages at zero wait!`;
+    }
     if (reason === "global_browser_preview") {
-      return "Worldwide WhatsApp Verified! Direct PSTN demo calling currently routes via India (+91 primary) — your Care Pass WhatsApp link and instant cached browser voice preview are unlocked below!";
+      return "Worldwide WhatsApp Verified! Direct PSTN demo calling currently routes via India (+91 primary) — your Care Pass WhatsApp link and 40 Myna browser workflow clips are ready above!";
     }
     if (reason === "already_used") {
-      return "Your mobile number already used its 1 complimentary live voice call — instant Care Pass & browser audio preview are unlocked below at zero wait!";
+      return "Your mobile number already used its 1 complimentary live voice call — instant Care Pass & all 4 Myna workflow demos above are ready at zero wait!";
     }
     if (reason === "dnd_blocked") {
-      return "Your mobile number is registered on TRAI NDNC DND, so automated outbound calling is paused by regulation — your interactive Care Pass & browser demo are ready below!";
+      return "Your mobile number is registered on TRAI NDNC DND, so automated outbound calling is paused by regulation — your interactive Care Pass & Myna audio demos are ready!";
     }
-    return "Live voice lines reached today's sandbox limit — explore the full WhatsApp Care Pass & Digital Rx interactively below!";
+    return "Today's live call slots are filled — explore the full WhatsApp Care Pass, Digital Rx, and all 4 cached Myna workflows above!";
   };
 
+  const activeWf = WORKFLOW_DEFINITIONS[selectedWorkflow];
   const isDark = surface === "clinic";
 
   return (
     <div
       id="live-sandbox"
-      className={`relative rounded-3xl border p-5 sm:p-6 shadow-2xl ${
+      className={`relative rounded-3xl border p-5 sm:p-6 shadow-2xl text-left ${
         isDark
           ? "bg-[#0B1F3A]/95 border-white/15 text-white"
           : "bg-white border-slate-200 text-slate-900"
       }`}
     >
-      {/* Top Status Strip */}
-      <div className="flex flex-wrap items-center justify-between gap-2 pb-3.5 border-b border-current/10">
-        <div className="flex items-center gap-2">
+      {/* Top Status Strip with Myna Engine Highlight */}
+      <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-current/10">
+        <div className="flex flex-wrap items-center gap-2">
           <span className="inline-flex h-2.5 w-2.5 rounded-full bg-emerald-400 animate-pulse" />
           <span
             className={`text-[11px] font-extrabold uppercase tracking-wider ${
-              isDark ? "text-[#18bfc5]" : "text-[#087fb9]"
+              isDark ? "text-[#18bfc5]" : "text-[#0F766E]"
             }`}
           >
-            Live Interactive Experience Sandbox
+            Powered by Myna · Synthycon’s Own Language Model
           </span>
         </div>
         <span
@@ -316,8 +500,132 @@ export function PatientExperienceSandbox({
           }`}
         >
           <Lock className="w-3 h-3" />
-          WhatsApp-Verified · 1 Free Call / Number
+          Cached 10-Language Audio · 1 Live Call / Number
         </span>
+      </div>
+
+      {/* Cached 4-Workflow Interactive Myna Player (₹0 Unlimited Replay) */}
+      <div
+        className={`mt-3.5 rounded-2xl border p-3.5 space-y-3 ${
+          isDark
+            ? "border-white/15 bg-white/[0.04]"
+            : "border-indigo-100 bg-gradient-to-br from-slate-50 via-white to-indigo-50/40"
+        }`}
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div className="text-[11px] font-bold uppercase tracking-wider text-[#4F46E5]">
+              Listen to All 4 Live Workflows (Instant Cached Myna Audio)
+            </div>
+            <div className={`text-[11px] ${isDark ? "text-slate-300" : "text-gray-600"}`}>
+              Tap any workflow &amp; language to hear how Myna executes the full loop:
+            </div>
+          </div>
+          <span className="rounded-full bg-teal-50 border border-teal-200 px-2.5 py-0.5 text-[10.5px] font-semibold text-[#0F766E]">
+            {activeWf.outcomeBadge}
+          </span>
+        </div>
+
+        {/* 4 Workflow Pills */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+          {WORKFLOW_ORDER.map((wfId) => {
+            const wf = WORKFLOW_DEFINITIONS[wfId];
+            const active = selectedWorkflow === wfId;
+            return (
+              <button
+                key={wfId}
+                type="button"
+                onClick={() => handleSelectWorkflow(wfId)}
+                className={`rounded-xl px-2.5 py-2 text-xs font-semibold transition-all cursor-pointer border ${
+                  active
+                    ? "bg-[#4F46E5] border-[#4F46E5] text-white shadow-sm"
+                    : isDark
+                    ? "bg-white/5 border-white/10 text-slate-200 hover:bg-white/10"
+                    : "bg-white border-gray-200 text-gray-800 hover:border-indigo-300"
+                }`}
+              >
+                {wf.shortTitle}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* 10 Indian Language Chips */}
+        <div className="flex flex-wrap items-center gap-1">
+          {DEMO_LANGUAGES.map((lang) => {
+            const active = selectedLang === lang.id;
+            return (
+              <button
+                key={lang.id}
+                type="button"
+                onClick={() => handleSelectLanguage(lang.id)}
+                title={lang.label}
+                className={`rounded-full px-2.5 py-1 text-[10.5px] font-semibold transition-colors cursor-pointer border ${
+                  active
+                    ? "bg-[#071426] border-[#071426] text-white"
+                    : isDark
+                    ? "bg-white/5 border-white/10 text-slate-300 hover:bg-white/10"
+                    : "bg-white border-gray-200 text-gray-700 hover:bg-gray-50"
+                }`}
+              >
+                {lang.shortLabel} · {lang.nativeLabel}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Player Controls + Synced Transcript & Steps */}
+        <div
+          className={`rounded-xl border p-3 space-y-2.5 ${
+            isDark ? "border-white/10 bg-[#071426]/80" : "border-gray-200 bg-white"
+          }`}
+        >
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => playWorkflowClip(selectedWorkflow, selectedLang)}
+              aria-label={audioPlaying ? "Pause Myna workflow audio" : "Play Myna workflow audio"}
+              className="w-10 h-10 rounded-full bg-[#0F766E] hover:bg-[#0D665F] text-white flex items-center justify-center shrink-0 shadow-sm transition-colors cursor-pointer"
+            >
+              {audioPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4 ml-0.5" />}
+            </button>
+
+            <div className="flex-1 min-w-0 space-y-1">
+              <div className="flex items-center justify-between gap-2 text-xs font-semibold">
+                <span className="truncate">{activeWf.title}</span>
+                <span className="text-[10.5px] text-teal-600 font-mono shrink-0">
+                  {audioPlaying ? "Playing Myna..." : "Ready · Cached"}
+                </span>
+              </div>
+              <div className="h-1.5 w-full rounded-full bg-gray-200 overflow-hidden">
+                <div
+                  className="h-full bg-gradient-to-r from-[#4F46E5] to-[#0F766E] transition-all duration-200"
+                  style={{ width: `${audioProgress}%` }}
+                />
+              </div>
+            </div>
+          </div>
+
+          <p className={`text-[11.5px] leading-relaxed ${isDark ? "text-slate-200" : "text-gray-700"}`}>
+            “{activeWf.scripts[selectedLang]}”
+          </p>
+
+          <div className="grid grid-cols-3 gap-1.5 pt-0.5">
+            {activeWf.steps.map((st) => (
+              <div
+                key={st.label}
+                className={`rounded-lg px-2 py-1 text-[10px] border ${
+                  isDark
+                    ? "border-white/10 bg-white/5 text-slate-300"
+                    : "border-gray-100 bg-slate-50 text-gray-700"
+                }`}
+              >
+                <div className="font-mono font-bold text-[#0F766E]">{st.time} · {st.channel}</div>
+                <div className="truncate">{st.label}</div>
+              </div>
+            ))}
+          </div>
+        </div>
       </div>
 
       {/* Main Page Mode Tabs (Flagship Clinic vs Custom Domain Workflow) */}
@@ -416,7 +724,7 @@ export function PatientExperienceSandbox({
       )}
 
       {/* 6-Stage Loop Visual Map */}
-      <div className="mt-3.5 grid grid-cols-3 gap-1.5">
+      <div className="mt-3 grid grid-cols-3 gap-1.5">
         {PATIENT_STAGES.map((stage, i) => {
           const Icon = stage.icon;
           const active =
@@ -444,9 +752,33 @@ export function PatientExperienceSandbox({
         })}
       </div>
 
+      {/* Valid-Lead Dwell Status Pill */}
+      <div
+        className={`mt-3 rounded-xl border px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px] ${
+          isLeadQualified
+            ? "border-emerald-200 bg-emerald-50 text-emerald-900"
+            : isDark
+            ? "border-white/15 bg-white/5 text-slate-200"
+            : "border-amber-200 bg-amber-50/70 text-amber-950"
+        }`}
+      >
+        <div className="flex items-center gap-1.5 font-semibold">
+          <Clock className="w-3.5 h-3.5 shrink-0" />
+          {isLeadQualified ? (
+            <span>
+              Qualified Lead Unlocked — Ready for Live Call + Full WhatsApp Booking Templates!
+            </span>
+          ) : (
+            <span>
+              Live Call &amp; Full WhatsApp Templates unlock at 3:00 min ({formatSeconds(secondsLeft)} left) or after 90s + 2 demos played
+            </span>
+          )}
+        </div>
+      </div>
+
       {/* Step 1: Inputs & Anti-Bot Protection */}
       {step === "input" && (
-        <form onSubmit={handleRequestOtp} className="mt-4 space-y-2.5">
+        <form onSubmit={handleRequestOtp} className="mt-3.5 space-y-2.5">
           {/* Honeypot field hidden from human visitors */}
           <input
             type="text"
@@ -621,24 +953,30 @@ export function PatientExperienceSandbox({
             <button
               type="submit"
               disabled={busy}
-              className="flex-1 inline-flex items-center justify-center gap-2 h-11 rounded-xl bg-[#F97316] hover:bg-[#EA580C] disabled:opacity-60 text-white text-xs sm:text-sm font-bold shadow-lg shadow-[#F97316]/25 transition cursor-pointer"
+              className="flex-1 inline-flex items-center justify-center gap-2 h-11 rounded-xl bg-[#4F46E5] hover:bg-[#4338CA] disabled:opacity-60 text-white text-xs sm:text-sm font-bold shadow-lg shadow-indigo-500/25 transition cursor-pointer"
             >
-              <span>{busy ? "Sending WhatsApp Code..." : "Verify WhatsApp & Run All-in-One Demo"}</span>
+              <span>
+                {busy
+                  ? "Sending WhatsApp Code..."
+                  : isLeadQualified
+                  ? "Verify WhatsApp & Launch Live Call + Templates"
+                  : "Verify WhatsApp & Preview Care Pass"}
+              </span>
               <ArrowRight className="w-4 h-4" />
             </button>
 
             <button
               type="button"
-              onClick={playBrowserSample}
-              title="Listen to sample voice script in browser"
+              onClick={() => playWorkflowClip(selectedWorkflow, selectedLang)}
+              title="Listen to Myna voice clip"
               className={`inline-flex items-center gap-1.5 px-3 h-11 rounded-xl border text-xs font-bold transition cursor-pointer ${
                 isDark
                   ? "border-white/15 bg-white/5 hover:bg-white/10 text-slate-200"
                   : "border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700"
               }`}
             >
-              <Volume2 className={`w-4 h-4 ${speakingSample ? "text-[#18bfc5] animate-pulse" : ""}`} />
-              <span>{speakingSample ? "Stop" : "Sample"}</span>
+              <Volume2 className={`w-4 h-4 ${audioPlaying ? "text-[#18bfc5] animate-pulse" : ""}`} />
+              <span>{audioPlaying ? "Pause" : "Hear Myna"}</span>
             </button>
           </div>
         </form>
@@ -656,7 +994,8 @@ export function PatientExperienceSandbox({
           >
             We just sent a <strong>6-digit Demo Code</strong> &amp;{" "}
             <strong>{previewClinicName} Care Pass</strong> link to WhatsApp{" "}
-            <strong>{maskedPhone}</strong>. Enter the code below to launch your live call:
+            <strong>{maskedPhone}</strong>. Enter the code below to launch your live{" "}
+            <strong>{activeWf.shortTitle}</strong> experience powered by <strong>Myna</strong>:
           </div>
 
           <input
@@ -685,7 +1024,7 @@ export function PatientExperienceSandbox({
               disabled={busy}
               className="flex-1 inline-flex items-center justify-center gap-2 h-11 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white text-xs sm:text-sm font-bold transition cursor-pointer"
             >
-              <span>{busy ? "Launching Voice Call..." : "Confirm Code & Call Me Live"}</span>
+              <span>{busy ? "Launching Myna Call..." : "Confirm Code & Call Me Live"}</span>
               <PhoneCall className="w-4 h-4" />
             </button>
             <button
@@ -722,13 +1061,13 @@ export function PatientExperienceSandbox({
             <div className="flex items-center gap-2 font-extrabold">
               <CheckCircle2 className="w-4 h-4 shrink-0" />
               {result.callDispatched
-                ? `Maya is dialing ${maskedPhone} for ${result.businessName} right now!`
-                : "Verified! Full Interactive Loop Unlocked"}
+                ? `Myna is dialing ${maskedPhone} for ${result.businessName} right now!`
+                : "Verified! Interactive Loop & Cached Myna Player Unlocked"}
             </div>
             <p className="text-[11px] opacity-90 leading-relaxed">
               {result.callDispatched
-                ? "Answer your phone to test bilingual conversation (English, Hindi, Bengali) & instant slot rescheduling. Your WhatsApp message also includes the Care Pass link."
-                : fallbackBanner(result.fallbackReason)}
+                ? "Answer your phone to hear Myna (Synthycon's own language model). Your WhatsApp message also includes the full 4-template Care Pass showcase."
+                : fallbackBanner(result.fallbackReason, result.remainingDwellSeconds)}
             </p>
           </div>
 
@@ -744,7 +1083,7 @@ export function PatientExperienceSandbox({
             </a>
             <button
               type="button"
-              onClick={playBrowserSample}
+              onClick={() => playWorkflowClip(selectedWorkflow, selectedLang)}
               className={`inline-flex items-center justify-center gap-2 h-10 rounded-xl border text-xs font-bold transition cursor-pointer ${
                 isDark
                   ? "border-white/20 bg-white/5 hover:bg-white/10 text-white"
@@ -752,7 +1091,7 @@ export function PatientExperienceSandbox({
               }`}
             >
               <Volume2 className="w-3.5 h-3.5 text-[#18bfc5]" />
-              <span>{speakingSample ? "Stop Voice Sample" : "Replay Sample Voice Script"}</span>
+              <span>{audioPlaying ? "Pause Myna Sample" : "Replay Myna Workflow"}</span>
             </button>
           </div>
         </div>

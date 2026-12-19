@@ -250,4 +250,26 @@ test("Ringg-style Synthycon staging homepage renders all sections using Synthyco
   );
   assert.match(useCases, /\/api\/custom-flow-inquiries/);
   assert.match(flowApi, /normalizeSandboxPhone/);
+
+  // Verify Myna 4-workflow cached audio library (40 files), dwell gate & floating RAG bot
+  const workflowsMod = read("lib/sandbox/cached-workflows.ts");
+  const engagementMod = read("lib/sandbox/engagement.ts");
+  const ragMod = read("lib/ai/synthycon-public-rag.ts");
+  const conciergeApi = read("app/api/public-voice-concierge/route.ts");
+  const voiceWidget = read("components/ringg-home/SynthyconVoiceWidget.tsx");
+  const chrome = read("components/ringg-home/MarketingSiteChrome.tsx");
+  const sandbox = read("components/sandbox/patient-experience-sandbox.tsx");
+
+  assert.match(workflowsMod, /WORKFLOW_ORDER.*"booking".*"reminder".*"followup".*"broadcast"/);
+  assert.match(engagementMod, /issueSignedEngagementToken/);
+  assert.match(engagementMod, /verifySignedEngagement/);
+  assert.match(ragMod, /findCachedPublicFaq/);
+  assert.match(ragMod, /retrievePublicRagContext/);
+  assert.match(conciergeApi, /llama-3\.1-8b-instant/);
+  assert.match(conciergeApi, /gemini-2\.5-flash-lite/);
+  assert.match(conciergeApi, /bulbul:v3/);
+  assert.match(voiceWidget, /Synthycon.*Own Language Model/);
+  assert.match(chrome, /<SynthyconVoiceWidget/);
+  assert.match(sandbox, /Powered by Myna/);
+  assert.match(sandbox, /getCachedDemoAudioUrl/);
 });
