@@ -14,23 +14,39 @@ const LANGUAGE_SHOWCASE = [
   { word: "English", tricolorIdx: 1 },
   { word: "नमस्ते", tricolorIdx: 0 },
   { word: "নমস্কার", tricolorIdx: 2 },
-  { word: "15+ languages", tricolorIdx: 0 },
+  { word: "25+ languages", tricolorIdx: 0 },
   { word: "தமிழ்", tricolorIdx: 1 },
   { word: "হ্যালো", tricolorIdx: 2 },
   { word: "Bonjour", tricolorIdx: 1 },
   { word: "ಹಲೋ", tricolorIdx: 0 },
-  { word: "नमस्कार", tricolorIdx: 2 },
-  { word: "హలో", tricolorIdx: 0 },
+  { word: "മലയാളം", tricolorIdx: 2 },
+  { word: "नमस्कार", tricolorIdx: 0 },
+  { word: "హలో", tricolorIdx: 1 },
   { word: "નમસ્તે", tricolorIdx: 2 },
+  { word: "ਪੰਜਾਬੀ", tricolorIdx: 0 },
   { word: "Hola", tricolorIdx: 1 },
   { word: "مرحبا", tricolorIdx: 2 },
 ] as const;
 
-const ACTION_ROWS = [
-  "Check live doctor roster & confirm 11:30 AM slot",
-  "Dispatch WhatsApp confirmation & Google Maps pin",
-  "Escalate neutral feedback privately to front desk",
+const ORCHESTRATION_STEPS = [
+  {
+    code: "01 · STT",
+    label: "Check live doctor roster & slot availability",
+    latency: "180ms",
+  },
+  {
+    code: "02 · SLOT",
+    label: "Confirm 11:30 AM appointment & lock calendar",
+    latency: "290ms",
+  },
+  {
+    code: "03 · SYNC",
+    label: "Dispatch WhatsApp confirmation & desk alert",
+    latency: "540ms",
+  },
 ];
+
+const WAVE_HEIGHTS = [36, 62, 92, 48, 84, 100, 56, 78, 42, 88, 66, 94, 52, 40];
 
 type MultilingualTurn = {
   id: string;
@@ -105,11 +121,16 @@ const CONTEXT_TURNS: MultilingualTurn[] = [
 export function TechStackSection() {
   const [activeLangIdx, setActiveLangIdx] = useState(0);
   const [activeTurnIdx, setActiveTurnIdx] = useState(0);
+  const [orchStep, setOrchStep] = useState(0);
 
   useEffect(() => {
     const langTimer = window.setInterval(() => {
       setActiveLangIdx((prev) => (prev + 1) % LANGUAGE_SHOWCASE.length);
     }, 1150);
+
+    const orchTimer = window.setInterval(() => {
+      setOrchStep((prev) => (prev + 1) % ORCHESTRATION_STEPS.length);
+    }, 1800);
 
     const turnTimer = window.setInterval(() => {
       setActiveTurnIdx((prev) => (prev + 1) % CONTEXT_TURNS.length);
@@ -117,6 +138,7 @@ export function TechStackSection() {
 
     return () => {
       window.clearInterval(langTimer);
+      window.clearInterval(orchTimer);
       window.clearInterval(turnTimer);
     };
   }, []);
@@ -170,29 +192,88 @@ export function TechStackSection() {
             </div>
           </div>
 
-          {/* Card 2: Streaming Real-Time Orchestration */}
-          <div className="rounded-2xl border border-gray-200 bg-white p-7 space-y-6">
+          {/* Card 2: Streaming Real-Time Orchestration (Live Waveform -> Dot-Matrix Scanner -> Action Execution) */}
+          <div className="rounded-2xl border border-gray-200 bg-white p-7 flex flex-col justify-between space-y-5">
             <div className="space-y-1.5">
-              <h3 className="text-lg font-semibold text-gray-950">
-                Streaming Real-Time Orchestration
-              </h3>
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-lg font-semibold text-gray-950">
+                  Streaming Real-Time Orchestration
+                </h3>
+                <span className="rounded-full bg-teal-50 border border-teal-200 px-2.5 py-0.5 text-[10.5px] font-mono font-semibold text-teal-800">
+                  &lt; 600ms End-to-End
+                </span>
+              </div>
               <p className="text-sm text-gray-500">
                 Streaming STT, grounded schedule lookup, and native 8 kHz telephony audio execute
                 end-to-end tasks without IVR menus.
               </p>
             </div>
-            <div className="space-y-2.5">
-              {ACTION_ROWS.map((row) => (
-                <div
-                  key={row}
-                  className="flex items-center gap-3 rounded-xl border border-gray-100 bg-gray-50/80 px-3.5 py-2.5 text-xs font-medium text-gray-700"
-                >
-                  <span className="w-5 h-5 rounded-full bg-gray-950 text-white flex items-center justify-center shrink-0">
-                    <Zap className="w-3 h-3" />
-                  </span>
-                  <span>{row}</span>
+
+            {/* Live Waveform -> Ringg-Style Scanner Bar */}
+            <div className="rounded-xl bg-gray-50/90 border border-gray-200/80 p-3 flex items-center gap-3 overflow-hidden">
+              <div className="flex items-center gap-1 h-9 shrink-0">
+                {WAVE_HEIGHTS.map((h, i) => {
+                  const boosted = (i + orchStep * 3) % WAVE_HEIGHTS.length === 0;
+                  return (
+                    <span
+                      key={i}
+                      className={`w-1 rounded-full transition-all duration-300 ${
+                        boosted ? "bg-[#0F766E]" : "bg-gray-400/75"
+                      }`}
+                      style={{ height: `${boosted ? Math.min(100, h + 18) : h}%` }}
+                    />
+                  );
+                })}
+              </div>
+
+              <div className="flex-1 min-w-0 rounded-full border-2 border-gray-950 bg-white px-3 py-1.5 flex items-center justify-between gap-2 shadow-2xs">
+                <div className="grid grid-cols-6 gap-1 shrink-0" aria-hidden="true">
+                  {Array.from({ length: 12 }).map((_, idx) => (
+                    <span
+                      key={idx}
+                      className={`w-1 h-1 rounded-full transition-colors duration-300 ${
+                        idx % 3 === orchStep ? "bg-[#FF9933]" : "bg-teal-600/80"
+                      }`}
+                    />
+                  ))}
                 </div>
-              ))}
+                <span className="text-[11px] font-mono font-semibold text-gray-900 truncate">
+                  {ORCHESTRATION_STEPS[orchStep].latency}
+                </span>
+              </div>
+            </div>
+
+            {/* Animated Deterministic Execution Stages */}
+            <div className="space-y-2">
+              {ORCHESTRATION_STEPS.map((row, idx) => {
+                const isActive = idx === orchStep;
+                return (
+                  <button
+                    key={row.code}
+                    type="button"
+                    onClick={() => setOrchStep(idx)}
+                    className={`w-full text-left flex items-center justify-between gap-3 rounded-xl border px-3 py-2 text-xs transition-all cursor-pointer ${
+                      isActive
+                        ? "border-teal-300 bg-teal-50/70 text-gray-950 font-semibold shadow-2xs"
+                        : "border-gray-100 bg-gray-50/70 text-gray-600 hover:border-gray-200"
+                    }`}
+                  >
+                    <span className="flex items-center gap-2.5 min-w-0">
+                      <span
+                        className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 transition-colors ${
+                          isActive ? "bg-[#0F766E] text-white" : "bg-gray-200 text-gray-700"
+                        }`}
+                      >
+                        <Zap className="w-3 h-3" />
+                      </span>
+                      <span className="truncate">{row.label}</span>
+                    </span>
+                    <span className="text-[10px] font-mono text-gray-400 shrink-0">
+                      {row.code}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
           </div>
 

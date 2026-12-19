@@ -61,14 +61,18 @@ test("Ringg-style Synthycon staging homepage renders all sections using Synthyco
   assert.match(integrations, /\/logos\/practo\.svg/);
   assert.match(workflow, /One agent\. Every channel\. One canvas\./);
   assert.match(security, /Myna/);
-  assert.match(security, /\/logos\/compliance\/gdpr-badge\.svg/);
-  assert.match(security, /\/logos\/compliance\/iso-27001\.png/);
+  assert.match(security, /\/logos\/myna\.png/);
+  assert.match(security, /aria-expanded/);
+  assert.match(security, /\/logos\/compliance\/gdpr-seal\.png/);
+  assert.match(security, /\/logos\/compliance\/iso27001-seal\.png/);
+  assert.match(footer, /\/logos\/myna\.png/);
   assert.match(footer, /\/logos\/plivo\.svg/);
   assert.match(footer, /\/logos\/make-in-india\.svg/);
   assert.match(footer, /\/logos\/startup-india\.png/);
   assert.match(footer, /\/logos\/digital-india\.png/);
   assert.match(techStack, /Unified Cross-Channel Context/);
-  assert.match(techStack, /15\+ languages/);
+  assert.match(techStack, /ORCHESTRATION_STEPS/);
+  assert.match(techStack, /25\+ languages/);
   assert.doesNotMatch(techStack, /Zero Missed Peak/);
   assert.doesNotMatch(
     hero + integrations + workflow + healthcare + continuum + techStack + security,

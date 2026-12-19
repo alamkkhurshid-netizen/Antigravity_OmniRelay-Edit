@@ -32,7 +32,8 @@ const FAQS = [
   },
 ];
 
-const INFRA_STACK_LOGOS = [
+const INFRA_STACK_LOGOS: Array<{ name: string; src: string; showLabel?: boolean }> = [
+  { name: "Myna", src: "/logos/myna.png", showLabel: true },
   { name: "Plivo", src: "/logos/plivo.svg" },
   { name: "LiveKit", src: "/logos/livekit.svg" },
   { name: "Pipecat", src: "/logos/pipecat.svg" },
@@ -131,8 +132,13 @@ export function CtaFaqFooterSection() {
                   alt={item.name}
                   width={76}
                   height={20}
-                  className="h-4 sm:h-[18px] w-auto object-contain"
+                  className={item.showLabel ? "h-5 w-5 object-contain rounded-full" : "h-4 sm:h-[18px] w-auto object-contain"}
                 />
+                {item.showLabel && (
+                  <span className="text-[13px] font-semibold tracking-tight text-gray-900">
+                    {item.name}
+                  </span>
+                )}
               </div>
             ))}
           </div>
