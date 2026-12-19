@@ -45,6 +45,9 @@ test("Ringg-style Synthycon staging homepage renders all sections using Synthyco
   const alternatives = read("lib/seo-alternatives.ts");
   const flowApi = read("app/api/custom-flow-inquiries/route.ts");
   const layout = read("app/layout.tsx");
+  const legacyHome = read("app/legacy-home/page.tsx");
+  assert.match(legacyHome, /from "@\/components\/landing"/);
+  assert.match(legacyHome, /index:\s*false/);
   assert.match(nav, /bg-\[#4F46E5\]/);
   assert.match(nav, /Try Live Demo/);
   assert.match(layout, /\/favicon\.svg\?v=3/);
