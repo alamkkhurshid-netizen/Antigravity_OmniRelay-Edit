@@ -314,11 +314,11 @@ export function UseCasesSection() {
             <div className="flex items-center gap-2.5">
               <span className="h-2.5 w-2.5 rounded-full bg-teal-600 shrink-0" />
               <h2 className="text-3xl sm:text-[40px] font-semibold tracking-[-0.025em] leading-[1.12] text-gray-950">
-                Synthycon Voice &amp; Flow for every clinic workflow
+                Synthycon Voice &amp; Flow for every use case
               </h2>
             </div>
             <p className="text-sm text-gray-600 leading-relaxed">
-              Built for OPD desks, diagnostic chains, and specialty care — and easily adaptable to high-touch service teams.
+              Live out of the box for clinics, hospitals &amp; diagnostics — and customizable for hospitality, retail, and multi-branch service teams.
             </p>
 
             <div
@@ -566,7 +566,8 @@ export function UseCasesSection() {
                             <option value="Diagnostics & Pathology">Diagnostics &amp; Pathology</option>
                             <option value="IVF & Specialty Hospitals">IVF &amp; Specialty Hospitals</option>
                             <option value="Dental & Procedure Centres">Dental &amp; Procedure Centres</option>
-                            <option value="Hospitality & Services">Hospitality &amp; Services</option>
+                            <option value="Retail & E-Commerce">Retail &amp; E-Commerce</option>
+                            <option value="Hospitality & Travel">Hospitality &amp; Travel</option>
                             <option value="Other Service Business">Other Service Business</option>
                           </select>
 

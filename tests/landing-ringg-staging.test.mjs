@@ -58,6 +58,8 @@ test("Ringg-style Synthycon staging homepage renders all sections using Synthyco
   assert.match(hero, /#revenue-reality/);
   assert.match(hero, /Customer Satisfaction/);
   assert.match(hero, /Client Satisfaction/);
+  assert.match(hero, /Retail & E-Commerce/);
+  assert.match(hero, /Hospitality Teams/);
   assert.match(hero, /Patient Care Pass/);
   assert.match(hero, /aspect-\[9\/19\]/);
   assert.match(hero, /CountryFlagSvg/);

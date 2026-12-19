@@ -29,8 +29,8 @@ const HERO_CYCLES = [
   { engine: "Synthycon Voice", outcome: "Client Satisfaction", color: "#0284C7" },
   { engine: "Synthycon Flow", outcome: "Healthcare & Clinics", color: "#0F766E" },
   { engine: "Synthycon WhatsApp", outcome: "Diagnostic Chains", color: "#4F46E5" },
-  { engine: "Synthycon Voice", outcome: "5★ Google Reviews", color: "#059669" },
-  { engine: "Synthycon Flow", outcome: "OPD Slot Utilization", color: "#0F766E" },
+  { engine: "Synthycon Voice", outcome: "Retail & E-Commerce", color: "#B45309" },
+  { engine: "Synthycon Flow", outcome: "Hospitality Teams", color: "#BE123C" },
 ] as const;
 
 const ENGINE_LABELS = ["Synthycon Voice", "Synthycon Flow", "Synthycon WhatsApp"] as const;
@@ -388,10 +388,10 @@ export function HeroSection() {
 
         {/* Outcome-First Positioning: Attended -> Satisfied -> Repeat Visits, Referrals & 5-Star Reviews */}
         <p className="text-[13.5px] sm:text-[15.5px] text-gray-600 max-w-2xl mx-auto leading-relaxed">
-          Never miss an inbound patient call—or leave an OPD slot empty again. Every enquiry is{" "}
+          Never miss an inbound call or enquiry—or leave a booking slot empty again. Every enquiry is{" "}
           <strong className="font-semibold text-gray-950">Attended</strong> in under 1 second, every journey ends{" "}
-          <strong className="font-semibold text-gray-950">Satisfied</strong>, and happy patients reward your clinic with{" "}
-          <strong className="font-semibold text-gray-950">revisits, referrals &amp; 5★ Google reviews</strong>.
+          <strong className="font-semibold text-gray-950">Satisfied</strong>, and happy patients &amp; customers reward you with{" "}
+          <strong className="font-semibold text-gray-950">revisits, referrals &amp; 5★ Google reviews</strong> — live for clinics today and built to scale across retail, hospitality &amp; service teams.
         </p>
 
         {/* Clean Single Country Code Pill with Inline SVG Flag + Phone Input + Cached Demo Trigger */}
