@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import {
   Navbar,
+  HeroBootSplash,
   HeroSection,
   UseCasesSection,
   GlobalHealthcareReadySection,
@@ -118,6 +119,7 @@ const homeGraph = graph([
 export default function Home() {
   return (
     <div className="min-h-screen bg-white text-gray-950 font-sans selection:bg-gray-900 selection:text-white flex flex-col">
+      <HeroBootSplash />
       <JsonLd data={homeGraph} />
       <Navbar />
       <main className="flex-1">
