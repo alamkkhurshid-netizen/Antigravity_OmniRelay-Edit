@@ -1,4 +1,5 @@
 export { Navbar } from "./Navbar";
+export { HeroStackLogoCluster } from "./HeroStackLogoCluster";
 export { HeroSection } from "./HeroSection";
 export { UseCasesSection } from "./UseCasesSection";
 export { GlobalHealthcareReadySection } from "./GlobalHealthcareReadySection";
@@ -8,4 +9,4 @@ export { TechStackSection } from "./TechStackSection";
 export { IntegrationsGridSection } from "./IntegrationsGridSection";
 export { WorkflowAndChannelsSection } from "./WorkflowAndChannelsSection";
 export { SecuritySection } from "./SecuritySection";
-export { CtaFaqFooterSection } from "./CtaFaqFooterSection";
+export { CtaFaqFooterSection, SiteFooter } from "./CtaFaqFooterSection";

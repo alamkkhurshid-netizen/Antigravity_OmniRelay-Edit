@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CheckCircle2, ArrowRight, ShieldCheck, BadgePercent } from "lucide-react";
-import { Navigation, EcosystemTrustStrip, FooterSection } from "@/components/landing";
+import { CheckCircle2, ArrowRight, ShieldCheck, BadgePercent, Stethoscope } from "lucide-react";
+import { Navbar, HeroStackLogoCluster, SiteFooter } from "@/components/ringg-home";
 import { PatientJourneySimulator } from "@/components/pricing/patient-journey-simulator";
 import {
   SITE,
@@ -17,132 +17,119 @@ import {
 } from "@/lib/seo/jsonld";
 
 export const metadata: Metadata = {
-  title: "Pricing — Clinic CRM, AI Voice Receptionist & Healthcare Network",
+  title: "Pricing — Outcome-Led Plans for Clinics, Hospitals & Service Teams",
   description:
-    "Transparent INR monthly plans for Indian doctors, clinics, polyclinics, and hospitals. Start free as a visiting doctor (₹0) or launch Clinic CRM from ₹399/month (+18% GST).",
+    "Transparent INR plans engineered to recover missed calls and empty slots from day one. Start free as a visiting doctor (₹0) or launch Clinic CRM from ₹399/month (+18% GST) with 0% WhatsApp API markup.",
   alternates: {
     canonical: "/pricing",
   },
   openGraph: {
-    title: "Synthycon Pricing — Plans for Doctors, Clinics & Hospitals in India",
+    title: "Synthycon Pricing — Outcome-Led Revenue Growth Plans",
     description:
-      "₹0 Visiting Doctor, ₹399 Clinic CRM, ₹2,499 Voice Starter, ₹3,499 Pro Growth, and ₹8,000 Hospital OS. Transparent INR billing with GST invoice.",
+      "₹0 Visiting Doctor, ₹399 Clinic CRM, ₹2,499 Voice Starter, ₹3,499 Pro Growth, and ₹8,000 Hospital OS — with 0% WhatsApp API markup.",
     url: "/pricing",
     type: "website",
   },
 };
 
-const PLANS = [
-  {
-    name: "Visiting Doctor",
-    price: "0",
-    priceLabel: "₹0",
-    period: "/ month",
-    badge: "Free Network Access",
-    description:
-      "For specialists practicing across linked polyclinics or hospitals via DOC-ID.",
-    highlights: [
-      "Portable DOC-ID & /doc/[doc_code] chamber directory",
-      "Unified My Chambers schedule across all linked clinics",
-      "Cross-clinic double-booking lock & 30-min travel buffer",
-      "Holiday Cascade & 8:00 AM sitting-day shift alerts",
-    ],
-    ctaLabel: "Claim DOC-ID Free",
-    ctaHref: "/login?next=/app/settings",
-    featured: false,
-  },
+const CORE_PLANS = [
   {
     name: "Clinic CRM",
     price: "399",
     priceLabel: "₹399",
-    period: "/ month + GST",
-    badge: "Most Popular Starter",
+    period: "/ mo + GST",
+    badge: "Starter OS",
     description:
-      "Complete OPD queue, WhatsApp booking flow, Care Pass, and patient 360 CRM.",
+      "OPD queue, 0% markup WhatsApp booking flow, Care Pass, and patient 360 records.",
     highlights: [
-      "CLN-ID workspace + unlimited reception & doctor logins",
-      "WhatsApp confirmations, 24h/2h reminders & Express Handoff",
-      "Digital Rx builder, Care Plans & Patient Care Pass PWA",
-      "Pay-at-Clinic, Razorpay/Cashfree deposits & GST invoices",
+      "Unlimited reception & doctor logins",
+      "WhatsApp confirmations & 24h/2h reminders",
+      "2-Page Digital Rx & Patient Care Pass",
+      "UPI/cash counter & GST billing audit",
     ],
     ctaLabel: "Start Clinic CRM",
-    ctaHref: "/login?next=/onboarding",
+    ctaHref: "/login?mode=signup&plan=starter",
     featured: false,
   },
   {
     name: "Voice Starter",
     price: "2499",
     priceLabel: "₹2,499",
-    period: "/ month + GST",
-    badge: "24/7 AI Receptionist",
+    period: "/ mo + GST",
+    badge: "24/7 Reception",
     description:
-      "Everything in Clinic CRM plus Maya — your 24/7 multilingual AI Voice Receptionist.",
+      "Everything in Clinic CRM plus Maya — answering inbound calls and booking slots in <1s.",
     highlights: [
-      "Inbound AI Voice Receptionist (English, Hindi, Bengali)",
-      "Live doctor roster, fees & cross-clinic slot booking",
-      "108 Emergency triage & warm front-desk call transfer",
-      "Call recordings, transcripts & 30-day DPDP auto-purge",
+      "250 included Voice AI mins/mo (EN/HI/BN)",
+      "Live doctor roster & tariff booking on call",
+      "108 emergency guidance & desk escalation",
+      "Recordings, transcripts & DPDP auto-purge",
     ],
     ctaLabel: "Launch Voice AI",
-    ctaHref: "/login?next=/onboarding",
-    featured: true,
+    ctaHref: "/login?mode=signup&plan=voice_starter",
+    featured: false,
   },
   {
     name: "Pro Growth",
     price: "3499",
     priceLabel: "₹3,499",
-    period: "/ month + GST",
-    badge: "Recall & Google Reviews",
+    period: "/ mo + GST",
+    badge: "Most Popular",
     description:
-      "Automated outbound voice follow-ups, sentiment-gated Google reviews, and SEO growth.",
+      "Full revenue recovery: inbound pickup, automated recalls, and 5★ Google review growth.",
     highlights: [
-      "Everything in Voice Starter + 6-type outbound recall calls",
-      "Day-after review calls + QR standees & Geo-Grid rank tracker",
-      "30/60/90-day forward follow-up revenue forecast",
-      "Consent-safe WhatsApp & CSV voice broadcast campaigns",
+      "500 included Voice AI mins/mo + recall calls",
+      "Post-visit check-in & one-tap Google reviews",
+      "30/60/90-day overdue follow-up recovery",
+      "Consent-safe WhatsApp & CSV voice campaigns",
     ],
     ctaLabel: "Scale Clinic Growth",
-    ctaHref: "/login?next=/onboarding",
-    featured: false,
+    ctaHref: "/login?mode=signup&plan=pro_growth",
+    featured: true,
   },
   {
-    name: "Hospital & Multi-Branch",
+    name: "Hospital & Chain",
     price: "8000",
     priceLabel: "₹8,000",
-    period: "/ month + GST",
-    badge: "Enterprise Network",
+    period: "/ mo + GST",
+    badge: "Enterprise OS",
     description:
-      "Multi-department hospitals, 50+ linked DOC-IDs, OEM control plane & priority SLA.",
+      "Multi-department hospitals, 50+ doctors, central queues, and multi-branch orchestration.",
     highlights: [
-      "Multi-location & 50+ visiting/owned DOC-ID orchestration",
-      "OEM Multi-Tenant Control Plane, runtime kill switches & audit",
-      "Bulk CSV doctor onboarding & evening OPD roster dispatch",
-      "Dedicated onboarding support & custom sender domains",
+      "1,500 Voice AI mins/mo + multi-branch desks",
+      "50+ visiting & resident doctor rosters synced",
+      "Bulk CSV onboarding & shift dispatch alerts",
+      "Dedicated setup engineer & private VPC option",
     ],
-    ctaLabel: "Book Hospital Demo",
-    ctaHref: "/login?next=/onboarding",
+    ctaLabel: "Launch Hospital OS",
+    ctaHref: "/login?mode=signup&plan=hospital",
     featured: false,
   },
+];
+
+const ALL_OFFER_PLANS = [
+  { name: "Visiting Doctor", price: "0" },
+  ...CORE_PLANS.map((p) => ({ name: p.name, price: p.price })),
 ];
 
 const pricingGraph = graph([
   orgStub(),
   webPage({
     path: "/pricing",
-    name: "Synthycon Pricing — AI Voice Receptionist, WhatsApp Flow & Clinic CRM",
+    name: "Synthycon Pricing — Outcome-Led Revenue Growth Plans",
     description:
-      "Transparent monthly pricing in INR for visiting doctors, solo clinics, polyclinics, and hospitals in India.",
+      "Transparent INR plans engineered to recover missed calls and empty slots from day one.",
   }),
   breadcrumb("/pricing", [{ name: "Home", path: "" }, { name: "Pricing" }]),
   {
     "@type": "Product",
     "@id": `${SITE}/pricing#product`,
-    name: "Synthycon Healthcare Operating System",
+    name: "Synthycon Revenue Growth & Operations Operating System",
     description:
-      "AI Voice Receptionist, WhatsApp appointment booking, Connected Healthcare Network (DOC-ID / CLN-ID / PAT-ID), and Patient Care Pass PWA.",
+      "Multilingual voice reception, 0% markup WhatsApp booking & follow-ups, Patient Care Pass, and multi-doctor OPD orchestration.",
     brand: orgRef(),
-    category: "Clinic management software",
-    image: `${SITE}/synthycon-icon-512.png`,
+    category: "Revenue growth and clinic operations software",
+    image: `${SITE}/synthycon-icon-512.png?v=4`,
     url: `${SITE}/pricing`,
     offers: {
       "@type": "AggregateOffer",
@@ -150,10 +137,10 @@ const pricingGraph = graph([
       priceCurrency: "INR",
       lowPrice: "0",
       highPrice: "8000",
-      offerCount: PLANS.length,
+      offerCount: ALL_OFFER_PLANS.length,
       availability: "https://schema.org/InStock",
       eligibleRegion: { "@type": "Country", name: "India" },
-      offers: PLANS.map((p) => inrOffer(p.price, p.name)),
+      offers: ALL_OFFER_PLANS.map((p) => inrOffer(p.price, p.name)),
     },
   },
   {
@@ -170,122 +157,205 @@ const pricingGraph = graph([
 
 export default function PricingPage() {
   return (
-    <main className="min-h-screen bg-white text-slate-900">
+    <div className="min-h-screen bg-white text-gray-950 font-sans selection:bg-gray-900 selection:text-white flex flex-col">
       <JsonLd data={pricingGraph} />
-      <Navigation />
+      <Navbar />
 
-      <section className="mx-auto max-w-6xl px-6 pb-12 pt-28 text-center">
-        <span className="inline-flex items-center rounded-full border border-[#087fb9]/25 bg-[#087fb9]/10 px-3 py-1 text-xs font-bold uppercase tracking-widest text-[#087fb9]">
-          Transparent INR Pricing
-        </span>
-        <h1 className="mt-4 text-3xl font-extrabold tracking-tight text-slate-900 sm:text-5xl">
-          Built for Indian Doctors, Clinics &amp; Hospitals
-        </h1>
-        <p className="mx-auto mt-4 max-w-2xl text-base text-slate-600 sm:text-lg">
-          Start free as a visiting specialist with your portable <code className="rounded bg-slate-100 px-1.5 py-0.5 text-sm font-semibold">DOC-ID</code>, or launch your clinic&apos;s WhatsApp CRM and 24/7 multilingual AI Voice Receptionist in minutes.
-        </p>
+      <main className="flex-1">
+        {/* Opening Hero Matching Homepage Fanned Stack Cluster */}
+        <section className="border-b border-gray-200/80 bg-white pt-12 pb-12 sm:pt-16 sm:pb-14 px-4 sm:px-6 lg:px-8">
+          <div className="max-w-6xl mx-auto text-center space-y-5">
+            <HeroStackLogoCluster />
 
-        <div className="mx-auto mt-6 inline-flex flex-wrap items-center justify-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs sm:text-sm font-semibold text-emerald-900">
-          <BadgePercent className="h-4 w-4 text-emerald-600 shrink-0" />
-          <span>
-            <strong>0% WhatsApp API Markup:</strong> Zero overcharge on WhatsApp messaging — charges as per official Meta rate card. <strong>Note: You pay directly to Meta.</strong>
-          </span>
-        </div>
-      </section>
-
-      <section className="mx-auto max-w-7xl px-6 pb-12">
-        <PatientJourneySimulator />
-      </section>
-
-      <section className="mx-auto max-w-7xl px-6 pb-16">
-        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-          {PLANS.map((plan) => (
-            <div
-              key={plan.name}
-              className={`flex flex-col justify-between rounded-2xl border p-6 shadow-sm transition-shadow hover:shadow-md ${
-                plan.featured
-                  ? "border-[#087fb9] bg-slate-950 text-white ring-2 ring-[#087fb9]/20"
-                  : "border-slate-200 bg-white text-slate-900"
-              }`}
-            >
-              <div>
-                <div className="flex items-center justify-between gap-2">
-                  <h2 className="text-lg font-bold">{plan.name}</h2>
-                  <span
-                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide ${
-                      plan.featured
-                        ? "bg-[#087fb9] text-white"
-                        : "bg-slate-100 text-slate-700"
-                    }`}
-                  >
-                    {plan.badge}
-                  </span>
-                </div>
-
-                <div className="mt-4 flex items-baseline gap-1.5">
-                  <span className="text-4xl font-extrabold tracking-tight">{plan.priceLabel}</span>
-                  <span className={`text-xs font-medium ${plan.featured ? "text-slate-300" : "text-slate-500"}`}>
-                    {plan.period}
-                  </span>
-                </div>
-
-                <p className={`mt-3 text-sm leading-relaxed ${plan.featured ? "text-slate-300" : "text-slate-600"}`}>
-                  {plan.description}
-                </p>
-
-                <ul className="mt-6 space-y-2.5 text-sm">
-                  {plan.highlights.map((item) => (
-                    <li key={item} className="flex items-start gap-2.5">
-                      <CheckCircle2
-                        className={`mt-0.5 h-4 w-4 shrink-0 ${
-                          plan.featured ? "text-teal-400" : "text-[#087fb9]"
-                        }`}
-                      />
-                      <span>{item}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-
-              <Link
-                href={plan.ctaHref}
-                className={`mt-8 inline-flex items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-bold transition ${
-                  plan.featured
-                    ? "bg-[#087fb9] text-white hover:bg-[#076a9b]"
-                    : "bg-slate-900 text-white hover:bg-slate-800"
-                }`}
-              >
-                {plan.ctaLabel}
-                <ArrowRight className="h-4 w-4" />
-              </Link>
+            <div className="inline-flex items-center gap-2 rounded-full border border-teal-200 bg-teal-50/80 px-3.5 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#0F766E]">
+              Transparent INR Plans · Zero Lock-In
             </div>
-          ))}
-        </div>
 
-        <div className="mt-10 rounded-2xl border border-emerald-200 bg-emerald-50/70 p-6 sm:flex sm:items-center sm:justify-between">
-          <div className="flex items-start gap-3">
-            <ShieldCheck className="mt-0.5 h-6 w-6 shrink-0 text-emerald-700" />
-            <div>
-              <h3 className="text-base font-bold text-slate-900">
-                Synthycon Care Pass (Patient PWA) — Complimentary for 12 Months
-              </h3>
-              <p className="mt-1 text-sm text-slate-600">
-                Normally ₹199/month, unlocked ₹0 for registered patients of active Synthycon clinics — includes digital Rx, offline `.ics` medicine alarms, report uploads, and visit-anchored clinic/doctor chat.
-              </p>
+            <h1 className="text-3xl sm:text-[42px] lg:text-[48px] font-semibold tracking-[-0.03em] leading-[1.12] text-gray-950 max-w-3xl mx-auto">
+              Pricing engineered to pay for itself in{" "}
+              <span className="text-[#0F766E]">recovered bookings.</span>
+            </h1>
+
+            <p className="mx-auto max-w-2xl text-[14.5px] sm:text-base text-gray-600 leading-relaxed">
+              Every plan keeps your existing phone number and doctor calendar — recovering missed calls, preventing empty OPD slots, and converting satisfied visits into repeat care and 5★ reviews.
+            </p>
+
+            <div className="mx-auto inline-flex flex-wrap items-center justify-center gap-2 rounded-2xl sm:rounded-full border border-emerald-200 bg-emerald-50/90 px-4 py-2 text-xs sm:text-[13px] font-medium text-emerald-950">
+              <BadgePercent className="h-4 w-4 text-emerald-600 shrink-0" />
+              <span>
+                <strong>0% WhatsApp API Markup:</strong> Zero surcharge over official Meta rate card.{" "}
+                <strong>You pay directly to Meta.</strong>
+              </span>
             </div>
           </div>
-          <Link
-            href="/alternatives"
-            className="mt-4 inline-flex shrink-0 items-center gap-2 rounded-xl border border-emerald-300 bg-white px-4 py-2.5 text-xs font-bold text-emerald-900 hover:bg-emerald-100 sm:mt-0"
-          >
-            Compare vs Wati &amp; Gallabox
-            <ArrowRight className="h-3.5 w-3.5" />
-          </Link>
-        </div>
-      </section>
+        </section>
 
-      <EcosystemTrustStrip />
-      <FooterSection />
-    </main>
+        {/* Patient Journey & Cost Simulator */}
+        <section className="border-b border-gray-200/80 bg-[#F8FAFC] py-12 sm:py-16 px-4 sm:px-6 lg:px-8">
+          <div className="max-w-6xl mx-auto">
+            <PatientJourneySimulator />
+          </div>
+        </section>
+
+        {/* Symmetric 4-Column Pricing Options + 2-Column Companion Strip */}
+        <section className="bg-white py-16 sm:py-20 px-4 sm:px-6 lg:px-8">
+          <div className="max-w-6xl mx-auto space-y-10">
+            <div className="text-center max-w-2xl mx-auto space-y-2">
+              <h2 className="text-3xl sm:text-[40px] font-semibold tracking-[-0.025em] leading-[1.12] text-gray-950">
+                Choose the growth plan that fits your volume.
+              </h2>
+              <p className="text-sm sm:text-base text-gray-600">
+                Start lean on Clinic CRM and unlock 24/7 Voice &amp; Automated Review Growth whenever you’re ready.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-5 items-stretch">
+              {CORE_PLANS.map((plan) => (
+                <div
+                  key={plan.name}
+                  className={`flex flex-col justify-between rounded-2xl border p-6 transition-shadow hover:shadow-lg ${
+                    plan.featured
+                      ? "border-slate-800 bg-[#071426] text-white shadow-xl ring-2 ring-[#4F46E5]/30"
+                      : "border-gray-200/90 bg-white text-gray-950 shadow-2xs"
+                  }`}
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-2 min-h-[28px]">
+                      <h3 className="text-lg font-semibold tracking-tight">{plan.name}</h3>
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 text-[10.5px] font-semibold uppercase tracking-wide shrink-0 ${
+                          plan.featured
+                            ? "bg-teal-400/15 text-teal-200 border border-teal-400/30"
+                            : "bg-gray-100 text-gray-700"
+                        }`}
+                      >
+                        {plan.badge}
+                      </span>
+                    </div>
+
+                    <div className="mt-4 flex items-baseline gap-1.5 pb-4 border-b border-current/10">
+                      <span className="text-3xl sm:text-4xl font-bold tracking-tight">
+                        {plan.priceLabel}
+                      </span>
+                      <span
+                        className={`text-xs font-medium ${
+                          plan.featured ? "text-slate-300" : "text-gray-500"
+                        }`}
+                      >
+                        {plan.period}
+                      </span>
+                    </div>
+
+                    <p
+                      className={`mt-4 text-xs sm:text-[13px] leading-relaxed min-h-[54px] ${
+                        plan.featured ? "text-slate-300" : "text-gray-600"
+                      }`}
+                    >
+                      {plan.description}
+                    </p>
+
+                    <ul className="mt-5 space-y-2.5 text-[13px]">
+                      {plan.highlights.map((item) => (
+                        <li key={item} className="flex items-start gap-2.5">
+                          <CheckCircle2
+                            className={`mt-0.5 h-4 w-4 shrink-0 ${
+                              plan.featured ? "text-teal-300" : "text-[#0F766E]"
+                            }`}
+                          />
+                          <span>{item}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+
+                  <Link
+                    href={plan.ctaHref}
+                    className={`mt-7 inline-flex items-center justify-center gap-2 rounded-full px-4 py-3 text-xs sm:text-sm font-semibold transition-colors ${
+                      plan.featured
+                        ? "bg-[#4F46E5] text-white hover:bg-[#4338CA] shadow-md shadow-indigo-500/25"
+                        : "bg-[#071426] text-white hover:bg-slate-800"
+                    }`}
+                  >
+                    {plan.ctaLabel}
+                    <ArrowRight className="h-4 w-4" />
+                  </Link>
+                </div>
+              ))}
+            </div>
+
+            {/* Symmetric 2-Column Companion Access Row (eliminates orphan 5th-plan grid slot) */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5 items-stretch">
+              <div className="rounded-2xl border border-gray-200/90 bg-[#F8FAFC] p-6 flex flex-col justify-between gap-5">
+                <div className="flex items-start gap-3.5">
+                  <div className="w-10 h-10 rounded-xl bg-teal-50 border border-teal-200 text-[#0F766E] flex items-center justify-center shrink-0">
+                    <Stethoscope className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="text-base font-semibold text-gray-950">
+                        Visiting Doctor DOC-ID
+                      </h3>
+                      <span className="rounded-full bg-teal-50 border border-teal-200 px-2.5 py-0.5 text-[11px] font-semibold text-[#0F766E]">
+                        ₹0 Free Forever
+                      </span>
+                    </div>
+                    <p className="mt-1.5 text-sm text-gray-600 leading-relaxed">
+                      For specialists practicing across multiple linked polyclinics or hospitals — includes your portable DOC-ID schedule, cross-clinic slot lock, and 8:00 AM sitting alerts.
+                    </p>
+                  </div>
+                </div>
+                <div>
+                  <Link
+                    href="/login?next=/app/settings"
+                    className="inline-flex items-center gap-2 rounded-full border border-gray-300 bg-white hover:bg-gray-50 px-5 py-2.5 text-xs font-semibold text-gray-900 transition-colors"
+                  >
+                    Claim DOC-ID Free
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </Link>
+                </div>
+              </div>
+
+              <div className="rounded-2xl border border-emerald-200/90 bg-emerald-50/50 p-6 flex flex-col justify-between gap-5">
+                <div className="flex items-start gap-3.5">
+                  <div className="w-10 h-10 rounded-xl bg-white border border-emerald-200 text-emerald-700 flex items-center justify-center shrink-0">
+                    <ShieldCheck className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="text-base font-semibold text-gray-950">
+                        Synthycon Care Pass (Patient Companion)
+                      </h3>
+                      <span className="rounded-full bg-white border border-emerald-200 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800">
+                        Complimentary 12 Months
+                      </span>
+                    </div>
+                    <p className="mt-1.5 text-sm text-gray-600 leading-relaxed">
+                      Normally ₹199/month, unlocked ₹0 for registered patients of active Synthycon clinics — includes 2-Page Digital Rx, offline pill alarms, report uploads, and doctor-controlled follow-up.
+                    </p>
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-3">
+                  <Link
+                    href="/alternatives"
+                    className="inline-flex items-center gap-2 rounded-full border border-emerald-300 bg-white hover:bg-emerald-50 px-5 py-2.5 text-xs font-semibold text-emerald-950 transition-colors"
+                  >
+                    Compare vs Wati &amp; Gallabox
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </Link>
+                  <Link
+                    href="/#custom-voice-flow"
+                    className="text-xs font-semibold text-[#4F46E5] hover:underline"
+                  >
+                    Need Retail / Hospitality pricing? →
+                  </Link>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <SiteFooter />
+    </div>
   );
 }

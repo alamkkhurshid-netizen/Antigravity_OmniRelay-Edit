@@ -41,10 +41,9 @@ export async function POST(request: Request) {
     }
 
     const requestCode = `FLW-${Math.floor(100000 + Math.random() * 900000)}`;
-    const founderEmail = process.env.FOUNDER_ALERT_EMAIL || "support@synthycon.com";
+    const founderEmail = process.env.FOUNDER_ALERT_EMAIL || "khurshid.alam@synthycon.com";
 
     await sendEmail({
-      from: process.env.NOTIFICATION_FROM_EMAIL || "support@omnirelay.in",
       to: [founderEmail],
       subject: `[Custom Voice Flow ${requestCode}] ${businessName} (${industry})`,
       templateId: "support_ticket",

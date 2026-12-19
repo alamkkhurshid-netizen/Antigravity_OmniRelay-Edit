@@ -151,12 +151,12 @@ export function PatientJourneySimulator({
     enableRecallBroadcast,
   ]);
 
-  const cardBg = variant === "warm" ? "bg-white border-[#E8E1D5]" : "bg-white border-slate-200";
-  const accentText = variant === "warm" ? "text-[#F97316]" : "text-[#087fb9]";
+  const cardBg = variant === "warm" ? "bg-white border-[#E8E1D5]" : "bg-white border-gray-200/90";
+  const accentText = variant === "warm" ? "text-[#F97316]" : "text-[#0F766E]";
   const accentBg =
     variant === "warm"
       ? "bg-[#F97316] hover:bg-[#EA580C]"
-      : "bg-gradient-to-r from-[#087fb9] to-[#18bfc5] hover:opacity-95";
+      : "bg-[#4F46E5] hover:bg-[#4338CA]";
 
   return (
     <div id="simulator" className={`rounded-3xl border ${cardBg} shadow-sm p-6 sm:p-8`}>
@@ -233,7 +233,7 @@ export function PatientJourneySimulator({
               step={25}
               value={Math.min(2500, monthlyWalkins)}
               onChange={(e) => setMonthlyWalkins(Number(e.target.value))}
-              className="w-full accent-[#087fb9] cursor-pointer"
+              className="w-full accent-[#0F766E] cursor-pointer"
             />
             <div className="mt-1.5 flex justify-between text-[11px] text-slate-400 font-medium">
               <span>50 / mo</span>
@@ -275,7 +275,7 @@ export function PatientJourneySimulator({
                   onChange: setEnableReviewCalls,
                   icon: Star,
                   title: "Day-After Feedback & 5★ Review Engine",
-                  sub: `~${calc.reviewMins} voice mins/mo + sentiment-gated Google review link`,
+                  sub: `~${calc.reviewMins} voice mins/mo + service recovery & one-tap Google review link`,
                 },
                 {
                   checked: enableRecallBroadcast,
@@ -293,13 +293,13 @@ export function PatientJourneySimulator({
                     onClick={() => mod.onChange(!mod.checked)}
                     className={`text-left rounded-2xl border p-3.5 transition-all flex items-start gap-3 ${
                       mod.checked
-                        ? "border-[#087fb9] bg-[#087fb9]/[0.04] shadow-sm"
+                        ? "border-teal-500 bg-teal-50/40 shadow-sm"
                         : "border-slate-200 bg-white opacity-75 hover:opacity-100"
                     }`}
                   >
                     <div
                       className={`mt-0.5 w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
-                        mod.checked ? "bg-[#087fb9] text-white" : "bg-slate-100 text-slate-500"
+                        mod.checked ? "bg-[#0F766E] text-white" : "bg-slate-100 text-slate-500"
                       }`}
                     >
                       <Icon className="w-4 h-4" />
@@ -311,7 +311,7 @@ export function PatientJourneySimulator({
                           type="checkbox"
                           checked={mod.checked}
                           readOnly
-                          className="accent-[#087fb9] shrink-0"
+                          className="accent-[#0F766E] shrink-0"
                         />
                       </div>
                       <p className="text-[11px] text-slate-500 mt-1 leading-snug">{mod.sub}</p>

@@ -64,73 +64,11 @@ const MORE_COMPARISONS = [
   { label: "View All Comparisons", href: "/alternatives" },
 ];
 
-export function CtaFaqFooterSection() {
-  const [openFaq, setOpenFaq] = useState<number | null>(0);
+export function SiteFooter() {
   const [compareOpen, setCompareOpen] = useState(false);
 
   return (
     <>
-      {/* Final CTA Banner */}
-      <section className="bg-white py-18 sm:py-22 px-4 sm:px-6 lg:px-8 border-b border-gray-100">
-        <div className="max-w-4xl mx-auto text-center space-y-6">
-          <h2 className="text-3xl sm:text-[42px] font-semibold tracking-[-0.025em] leading-[1.12] text-gray-950">
-            Stop losing 1 in 4 callers to voicemail and empty slots.
-          </h2>
-          <p className="text-base sm:text-lg text-gray-600 max-w-2xl mx-auto leading-relaxed">
-            Forward missed calls to <strong className="font-semibold text-gray-950">Maya in 10 minutes</strong>. Keep your existing phone number, HMS, and doctor schedules—and pay{" "}
-            <strong className="font-semibold text-gray-950">0% markup</strong> on Meta WhatsApp messages.
-          </p>
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
-            <Link
-              href="/login?mode=signup"
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-full bg-[#4F46E5] hover:bg-[#4338CA] px-7 py-3.5 text-sm font-semibold text-white transition-colors shadow-sm"
-            >
-              Get Started
-              <ArrowRight className="w-4 h-4" />
-            </Link>
-            <Link
-              href="/pricing"
-              className="w-full sm:w-auto inline-flex items-center justify-center rounded-full border border-gray-200 bg-white hover:bg-gray-50 px-7 py-3.5 text-sm font-medium text-gray-900 transition-colors"
-            >
-              View Pricing &amp; Calculator
-            </Link>
-          </div>
-        </div>
-      </section>
-
-      {/* AI Voice Agent FAQs */}
-      <section className="bg-[#F8FAFC] py-18 sm:py-22 px-4 sm:px-6 lg:px-8">
-        <div className="max-w-3xl mx-auto space-y-10">
-          <h2 className="text-3xl sm:text-[40px] font-semibold tracking-[-0.025em] leading-[1.12] text-gray-950 text-center">
-            Synthycon Voice &amp; Flow FAQs
-          </h2>
-
-          <div className="divide-y divide-gray-200 border-y border-gray-200">
-            {FAQS.map((item, idx) => {
-              const isOpen = openFaq === idx;
-              return (
-                <div key={item.q} className="py-5">
-                  <button
-                    type="button"
-                    aria-expanded={isOpen}
-                    onClick={() => setOpenFaq(isOpen ? null : idx)}
-                    className="w-full flex items-center justify-between gap-4 text-left cursor-pointer"
-                  >
-                    <span className="text-sm sm:text-base font-medium text-gray-950">{item.q}</span>
-                    <span className="text-gray-600 shrink-0">
-                      {isOpen ? <Minus className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
-                    </span>
-                  </button>
-                  {isOpen && (
-                    <p className="mt-3 text-sm text-gray-600 leading-relaxed pr-8">{item.a}</p>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      </section>
-
       {/* Pre-Footer Subtle Infrastructure & AI Stack Strip */}
       <section className="border-t border-gray-200/80 bg-white py-7 px-4 sm:px-6 lg:px-8">
         <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
@@ -179,13 +117,19 @@ export function CtaFaqFooterSection() {
               </div>
             </div>
             <p className="text-xs text-gray-400 leading-relaxed max-w-sm">
-              AI voice reception, 0% markup WhatsApp automation, and Patient Care Pass software built for clinics, diagnostic chains, and specialty hospitals.
+              Outcome-led Revenue Growth &amp; Operations Engine — recovering missed enquiries, automating 0% markup WhatsApp journeys, and turning patient satisfaction into repeat visits and 5★ reviews.
             </p>
             <div className="text-xs text-gray-400 space-y-1">
               <div>Kolkata, West Bengal, India</div>
-              <a href="mailto:support@synthycon.com" className="text-gray-300 hover:text-white transition-colors">
-                support@synthycon.com
-              </a>
+              <div>
+                <a href="mailto:khurshid.alam@synthycon.com" className="text-gray-200 hover:text-white transition-colors">
+                  khurshid.alam@synthycon.com
+                </a>
+                <span className="mx-1.5 text-gray-600">·</span>
+                <a href="mailto:support@synthycon.com" className="text-gray-300 hover:text-white transition-colors">
+                  support@synthycon.com
+                </a>
+              </div>
             </div>
           </div>
 
@@ -193,8 +137,8 @@ export function CtaFaqFooterSection() {
             <div className="text-xs font-semibold text-white uppercase tracking-wider">Platform</div>
             <ul className="space-y-2 text-xs text-gray-400">
               <li><Link href="/clinics" className="hover:text-white transition-colors">For Clinics &amp; Hospitals</Link></li>
-              <li><Link href="/solutions/ai-voice-receptionist" className="hover:text-white transition-colors">AI Voice Receptionist</Link></li>
-              <li><Link href="/solutions/whatsapp-clinic-booking" className="hover:text-white transition-colors">WhatsApp Booking</Link></li>
+              <li><Link href="/solutions/ai-voice-receptionist" className="hover:text-white transition-colors">Revenue Recovery Voice</Link></li>
+              <li><Link href="/solutions/whatsapp-clinic-booking" className="hover:text-white transition-colors">0% Markup WhatsApp Flow</Link></li>
               <li><Link href="/pricing" className="hover:text-white transition-colors">Pricing &amp; Calculator</Link></li>
             </ul>
           </div>
@@ -270,6 +214,76 @@ export function CtaFaqFooterSection() {
           </div>
         </div>
       </footer>
+    </>
+  );
+}
+
+export function CtaFaqFooterSection() {
+  const [openFaq, setOpenFaq] = useState<number | null>(0);
+
+  return (
+    <>
+      {/* Final CTA Banner */}
+      <section className="bg-white py-18 sm:py-22 px-4 sm:px-6 lg:px-8 border-b border-gray-100">
+        <div className="max-w-4xl mx-auto text-center space-y-6">
+          <h2 className="text-3xl sm:text-[42px] font-semibold tracking-[-0.025em] leading-[1.12] text-gray-950">
+            Stop losing 1 in 4 callers to voicemail and empty slots.
+          </h2>
+          <p className="text-base sm:text-lg text-gray-600 max-w-2xl mx-auto leading-relaxed">
+            Turn unanswered calls into <strong className="font-semibold text-gray-950">attended visits, repeat revenue, and 5★ reviews</strong> in 10 minutes — keeping your existing number, HMS, and <strong className="font-semibold text-gray-950">0% Meta WhatsApp markup</strong>.
+          </p>
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
+            <Link
+              href="/login?mode=signup"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-full bg-[#4F46E5] hover:bg-[#4338CA] px-7 py-3.5 text-sm font-semibold text-white transition-colors shadow-sm"
+            >
+              Get Started
+              <ArrowRight className="w-4 h-4" />
+            </Link>
+            <Link
+              href="/pricing"
+              className="w-full sm:w-auto inline-flex items-center justify-center rounded-full border border-gray-200 bg-white hover:bg-gray-50 px-7 py-3.5 text-sm font-medium text-gray-900 transition-colors"
+            >
+              View Pricing &amp; Calculator
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      {/* Outcome & Platform FAQs */}
+      <section className="bg-[#F8FAFC] py-18 sm:py-22 px-4 sm:px-6 lg:px-8">
+        <div className="max-w-3xl mx-auto space-y-10">
+          <h2 className="text-3xl sm:text-[40px] font-semibold tracking-[-0.025em] leading-[1.12] text-gray-950 text-center">
+            Synthycon Revenue &amp; Operations FAQs
+          </h2>
+
+          <div className="divide-y divide-gray-200 border-y border-gray-200">
+            {FAQS.map((item, idx) => {
+              const isOpen = openFaq === idx;
+              return (
+                <div key={item.q} className="py-5">
+                  <button
+                    type="button"
+                    aria-expanded={isOpen}
+                    onClick={() => setOpenFaq(isOpen ? null : idx)}
+                    className="w-full flex items-center justify-between gap-4 text-left cursor-pointer"
+                  >
+                    <span className="text-sm sm:text-base font-medium text-gray-950">{item.q}</span>
+                    <span className="text-gray-600 shrink-0">
+                      {isOpen ? <Minus className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
+                    </span>
+                  </button>
+                  {isOpen && (
+                    <p className="mt-3 text-sm text-gray-600 leading-relaxed pr-8">{item.a}</p>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      <SiteFooter />
     </>
   );
 }

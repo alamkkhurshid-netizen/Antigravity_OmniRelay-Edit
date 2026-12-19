@@ -6,17 +6,17 @@ import Image from "next/image";
 import { ArrowRight, ChevronDown, Menu, X } from "lucide-react";
 
 const PLATFORM_ITEMS = [
-  { label: "Synthycon Voice (Maya)", desc: "24/7 multilingual inbound & outbound calls", href: "/solutions/ai-voice-receptionist" },
-  { label: "Synthycon Flow & WhatsApp", desc: "Official Cloud API with 0% markup", href: "/solutions/whatsapp-clinic-booking" },
-  { label: "Clinics & Hospitals OS", desc: "OPD queue, Digital Rx & Care Pass", href: "/clinics" },
+  { label: "Synthycon Voice (Maya)", desc: "24/7 missed-call recovery & multilingual pickup", href: "/solutions/ai-voice-receptionist" },
+  { label: "Synthycon Flow & WhatsApp", desc: "0% markup Cloud API reminders & follow-ups", href: "/solutions/whatsapp-clinic-booking" },
+  { label: "Clinics & Hospitals OS", desc: "OPD queue, Digital Rx & Patient Care Pass", href: "/clinics" },
   { label: "Google Review Growth", desc: "Service recovery & 5★ review invitations", href: "/clinics#reviews" },
 ];
 
 const SOLUTION_ITEMS = [
-  { label: "Healthcare & Clinics", desc: "Multilingual front desk & follow-ups", href: "/clinics" },
-  { label: "Synthycon vs Wati", desc: "Compare WhatsApp + Voice platforms", href: "/alternatives/wati" },
-  { label: "Synthycon vs Gallabox", desc: "Compare full-stack clinic automation", href: "/alternatives/gallabox" },
-  { label: "All Comparisons", desc: "See how Synthycon stacks up", href: "/alternatives" },
+  { label: "Clinics & Multi-Specialty OPD", desc: "Multilingual reception, reminders & follow-ups", href: "/clinics" },
+  { label: "Hospitals (30–500 Beds)", desc: "Multi-department queues & discharge continuity", href: "/clinics#formats" },
+  { label: "Diagnostic & Imaging Chains", desc: "Pre-scan prep checklists & report alerts", href: "/solutions/whatsapp-clinic-booking" },
+  { label: "Retail & Hospitality (Custom Flow)", desc: "Tailored revenue recovery for service teams", href: "/#custom-voice-flow" },
 ];
 
 export function Navbar() {

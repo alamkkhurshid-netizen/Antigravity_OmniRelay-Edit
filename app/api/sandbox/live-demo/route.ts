@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { escapeHtml, sendEmail } from "@/lib/email";
 import {
   SANDBOX_DAILY_CALL_LIMIT,
   SANDBOX_MAX_CALLS_PER_IP_DAY,
@@ -215,6 +216,22 @@ export async function POST(request: Request) {
         call_outcome: callOutcome,
       })
       .eq("id", challengeId);
+
+    const founderEmail = process.env.FOUNDER_ALERT_EMAIL || "khurshid.alam@synthycon.com";
+    void sendEmail({
+      to: [founderEmail],
+      subject: `[Verified Live Sandbox Demo] ${run.business_name || SANDBOX_STANDARD_CLINIC} (${visitorName})`,
+      templateId: "support_ticket",
+      html: `
+        <div style="font-family: sans-serif; max-width: 560px; padding: 20px; border: 1px solid #e2e8f0; border-radius: 12px;">
+          <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: #4f46e5;">Verified Sandbox Call Launched</div>
+          <h2 style="margin: 8px 0 12px; color: #071426;">${escapeHtml(visitorName)} · ${escapeHtml(phoneInfo.e164)}</h2>
+          <p><strong>Clinic / Business:</strong> ${escapeHtml(String(run.business_name || SANDBOX_STANDARD_CLINIC))}</p>
+          <p><strong>Vertical:</strong> ${escapeHtml(String(run.vertical || "healthcare"))} · <strong>Call Outcome:</strong> ${escapeHtml(callOutcome)}</p>
+          ${run.workflow_goal ? `<p><strong>Workflow Goal:</strong> ${escapeHtml(String(run.workflow_goal))}</p>` : ""}
+        </div>
+      `,
+    }).catch((err) => console.warn("[Sandbox Live Demo Alert] Email failed:", err));
 
     return NextResponse.json(
       {

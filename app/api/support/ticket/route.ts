@@ -63,10 +63,10 @@ export async function POST(request: Request) {
       }).catch(() => null);
     }
 
-    // Dispatch email notification to support@synthycon.com if Resend is configured
+    // Dispatch email notification to founder / support inbox if Resend is configured
+    const supportInbox = process.env.FOUNDER_ALERT_EMAIL || "khurshid.alam@synthycon.com";
     await sendEmail({
-      from: process.env.NOTIFICATION_FROM_EMAIL || "support@omnirelay.in",
-      to: ["support@synthycon.com"],
+      to: [supportInbox],
       replyTo: email || undefined,
       subject: `[Synthycon Support ${ticketNumber}] ${subject} (${priority.toUpperCase()})`,
       templateId: "support_ticket",

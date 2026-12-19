@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { escapeHtml, sendEmail } from "@/lib/email";
 import {
   SANDBOX_STANDARD_CLINIC,
   SANDBOX_STANDARD_DOCTOR,
@@ -165,6 +166,23 @@ export async function POST(request: Request) {
         { status: 502 }
       );
     }
+
+    const founderEmail = process.env.FOUNDER_ALERT_EMAIL || "khurshid.alam@synthycon.com";
+    void sendEmail({
+      to: [founderEmail],
+      subject: `[Live Demo OTP Requested] ${businessName} (${vertical})`,
+      templateId: "support_ticket",
+      html: `
+        <div style="font-family: sans-serif; max-width: 560px; padding: 20px; border: 1px solid #e2e8f0; border-radius: 12px;">
+          <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: #0f766e;">Synthycon Live Sandbox Lead</div>
+          <h2 style="margin: 8px 0 12px; color: #071426;">${escapeHtml(businessName)}</h2>
+          <p><strong>Phone / WhatsApp:</strong> ${escapeHtml(phoneInfo.e164)}</p>
+          <p><strong>Mode:</strong> ${escapeHtml(mode)} · <strong>Vertical:</strong> ${escapeHtml(vertical)}</p>
+          ${doctorName ? `<p><strong>Doctor:</strong> ${escapeHtml(doctorName)}</p>` : ""}
+          ${workflowGoal ? `<p><strong>Goal:</strong> ${escapeHtml(workflowGoal)}</p>` : ""}
+        </div>
+      `,
+    }).catch((err) => console.warn("[Sandbox OTP Alert] Email failed:", err));
 
     return NextResponse.json(
       {
