@@ -8,19 +8,23 @@ import { Lock, Server, ShieldCheck, HeartPulse, ChevronDown } from "lucide-react
 const COMPLIANCE_BADGES = [
   {
     name: "GDPR Compliant",
-    src: "/logos/compliance/gdpr-light.png",
+    src: "/logos/compliance/gdpr-user.png",
+    fullBleed: true,
   },
   {
     name: "HIPAA Compliant",
-    src: "/logos/compliance/hipaa-light.png",
+    src: "/logos/compliance/hipaa-user.png",
+    fullBleed: false,
   },
   {
-    name: "ISO 27001 Standards",
-    src: "/logos/compliance/iso27001-light.svg",
+    name: "ISO 27001 Certified",
+    src: "/logos/compliance/iso27001-user.png",
+    fullBleed: false,
   },
   {
-    name: "AICPA SOC 2 Controls",
-    src: "/logos/compliance/soc2-light.svg",
+    name: "AICPA SOC 2",
+    src: "/logos/compliance/soc2-user.png",
+    fullBleed: true,
   },
 ];
 
@@ -93,20 +97,24 @@ export function SecuritySection() {
             </div>
           </div>
 
-          {/* 2x2 Original Ringg/Sprinto Seals (Transparent Backgrounds) */}
+          {/* 2x2 User-Uploaded Compliance Seals */}
           <div className="grid grid-cols-2 gap-4 shrink-0 self-start md:self-center">
             {COMPLIANCE_BADGES.map((badge) => (
               <div
                 key={badge.name}
-                className="w-24 h-24 sm:w-28 sm:h-28 rounded-2xl border border-gray-200/80 bg-white p-3 flex items-center justify-center shadow-2xs hover:border-gray-300 transition-colors"
+                className="w-24 h-24 sm:w-28 sm:h-28 rounded-2xl border border-gray-200/80 bg-white p-1.5 flex items-center justify-center shadow-2xs hover:border-gray-300 transition-colors overflow-hidden"
                 title={badge.name}
               >
                 <Image
                   src={badge.src}
                   alt={badge.name}
-                  width={92}
-                  height={92}
-                  className="w-full h-full object-contain"
+                  width={112}
+                  height={112}
+                  className={
+                    badge.fullBleed
+                      ? "w-full h-full object-cover rounded-xl"
+                      : "w-full h-full object-contain p-1"
+                  }
                 />
               </div>
             ))}

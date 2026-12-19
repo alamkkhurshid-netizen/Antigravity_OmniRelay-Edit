@@ -315,7 +315,7 @@ export function TechStackSection() {
 
             {/* Compact Horizontal Flow: LEFT (Incoming) -> CENTER (Synthycon Hub) -> RIGHT (Same-Language Reply) */}
             <div className="relative rounded-2xl border border-gray-200/80 bg-[#F8FAFC] p-4 sm:p-5 overflow-hidden">
-              <div className="grid grid-cols-1 lg:grid-cols-[1fr_132px_1fr] items-center gap-3 lg:gap-2 relative">
+              <div className="grid grid-cols-1 lg:grid-cols-[1fr_168px_1fr] items-center gap-3 lg:gap-2 relative">
                 {/* LEFT: Incoming Language Query */}
                 <div className="rounded-xl border border-gray-200 bg-white px-4 py-3 shadow-xs">
                   <div className="flex items-center justify-between gap-2 mb-1">
@@ -336,55 +336,57 @@ export function TechStackSection() {
                 </div>
 
                 {/* CENTER: Synthycon Hub with Horizontal Animated Beams */}
-                <div className="relative flex flex-col items-center justify-center py-2 lg:py-0">
-                  <svg
-                    viewBox="0 0 132 48"
-                    fill="none"
-                    className="hidden lg:block w-full h-12"
-                  >
-                    <path
-                      id="ctx-beam-in"
-                      d="M 0 24 L 44 24"
-                      stroke={activeTurn.beamColor}
-                      strokeOpacity="0.55"
-                      strokeWidth="2"
-                      strokeDasharray="4 4"
-                    />
-                    <path
-                      id="ctx-beam-out"
-                      d="M 88 24 L 132 24"
-                      stroke={activeTurn.beamColor}
-                      strokeOpacity="0.7"
-                      strokeWidth="2"
-                      strokeDasharray="4 4"
-                    />
-                    <circle r="3" fill={activeTurn.beamColor}>
-                      <animateMotion dur="1.1s" repeatCount="indefinite">
-                        <mpath href="#ctx-beam-in" />
-                      </animateMotion>
-                    </circle>
-                    <circle r="3" fill={activeTurn.beamColor}>
-                      <animateMotion dur="1.1s" repeatCount="indefinite">
-                        <mpath href="#ctx-beam-out" />
-                      </animateMotion>
-                    </circle>
-                  </svg>
-
-                  <div className="lg:absolute lg:inset-0 flex flex-col items-center justify-center pointer-events-none">
-                    <div className="w-11 h-11 rounded-xl bg-[#071426] shadow-md border border-slate-800 flex items-center justify-center">
-                      <Image
-                        src="/brand/logos/synthycon-symbol-reverse.svg"
-                        alt="Synthycon Context Engine"
-                        width={22}
-                        height={22}
-                        className="w-5 h-5"
+                <div className="flex flex-col items-center justify-center py-2 lg:py-0">
+                  <div className="relative flex items-center justify-center w-full h-12">
+                    <svg
+                      viewBox="0 0 168 48"
+                      fill="none"
+                      className="hidden lg:block w-full h-12"
+                    >
+                      <path
+                        id="ctx-beam-in"
+                        d="M 0 24 L 62 24"
+                        stroke={activeTurn.beamColor}
+                        strokeOpacity="0.55"
+                        strokeWidth="2"
+                        strokeDasharray="4 4"
                       />
+                      <path
+                        id="ctx-beam-out"
+                        d="M 106 24 L 168 24"
+                        stroke={activeTurn.beamColor}
+                        strokeOpacity="0.7"
+                        strokeWidth="2"
+                        strokeDasharray="4 4"
+                      />
+                      <circle r="3" fill={activeTurn.beamColor}>
+                        <animateMotion dur="1.1s" repeatCount="indefinite">
+                          <mpath href="#ctx-beam-in" />
+                        </animateMotion>
+                      </circle>
+                      <circle r="3" fill={activeTurn.beamColor}>
+                        <animateMotion dur="1.1s" repeatCount="indefinite">
+                          <mpath href="#ctx-beam-out" />
+                        </animateMotion>
+                      </circle>
+                    </svg>
+
+                    <div className="lg:absolute lg:inset-0 flex items-center justify-center pointer-events-none">
+                      <div className="w-11 h-11 rounded-xl bg-[#071426] shadow-md border border-slate-800 flex items-center justify-center">
+                        <Image
+                          src="/brand/logos/synthycon-symbol-reverse.svg"
+                          alt="Synthycon Context Engine"
+                          width={22}
+                          height={22}
+                          className="w-5 h-5"
+                        />
+                      </div>
                     </div>
                   </div>
 
-                  <div className="mt-1.5 lg:mt-2 flex items-center gap-1 text-[10px] font-medium text-gray-500">
-                    <Mic className="w-3 h-3 text-teal-600" />
-                    <MessageSquare className="w-3 h-3 text-emerald-600" />
+                  <div className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-white border border-gray-200 px-2.5 py-0.5 text-[10px] font-medium text-gray-600 shadow-2xs whitespace-nowrap">
+                    <Mic className="w-3 h-3 text-teal-600 shrink-0" />
+                    <MessageSquare className="w-3 h-3 text-emerald-600 shrink-0" />
                     <span>{activeTurn.channel}</span>
                   </div>
                 </div>

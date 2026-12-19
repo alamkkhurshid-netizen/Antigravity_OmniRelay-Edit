@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   PhoneCall,
   MessageCircle,
@@ -101,15 +101,35 @@ const CHANNEL_WORKFLOWS: Record<ChannelKey, ChannelWorkflowConfig> = {
   },
 };
 
+const CHANNEL_ORDER: ChannelKey[] = ["voice", "whatsapp", "carepass", "web"];
+
 export function WorkflowAndChannelsSection() {
   const [channel, setChannel] = useState<ChannelKey>("voice");
+  const [autoCycle, setAutoCycle] = useState(true);
+  const [hovered, setHovered] = useState(false);
+
+  useEffect(() => {
+    if (!autoCycle || hovered) return;
+    const timer = window.setInterval(() => {
+      setChannel((prev) => {
+        const idx = CHANNEL_ORDER.indexOf(prev);
+        return CHANNEL_ORDER[(idx + 1) % CHANNEL_ORDER.length];
+      });
+    }, 3600);
+    return () => window.clearInterval(timer);
+  }, [autoCycle, hovered]);
+
   const current = CHANNEL_WORKFLOWS[channel];
   const ChannelIcon = current.icon;
 
   return (
-    <section className="bg-gray-50/70 py-20 sm:py-24 px-5 sm:px-8 border-b border-gray-100">
+    <section
+      className="bg-gray-50/70 py-20 sm:py-24 px-5 sm:px-8 border-b border-gray-100"
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+    >
       <div className="max-w-6xl mx-auto space-y-10">
-        {/* Unified Merged Header + Channel Switcher */}
+        {/* Unified Merged Header + Auto-Cycling Channel Switcher */}
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
           <div className="space-y-2 max-w-2xl">
             <h2 className="text-3xl sm:text-4xl font-semibold tracking-tight text-gray-950">
@@ -122,21 +142,27 @@ export function WorkflowAndChannelsSection() {
           </div>
 
           <div className="inline-flex flex-wrap gap-1.5 rounded-2xl border border-gray-200 bg-white p-1.5 shadow-2xs">
-            {(Object.keys(CHANNEL_WORKFLOWS) as ChannelKey[]).map((key) => {
+            {CHANNEL_ORDER.map((key) => {
               const item = CHANNEL_WORKFLOWS[key];
               const isActive = channel === key;
               return (
                 <button
                   key={key}
                   type="button"
-                  onClick={() => setChannel(key)}
-                  className={`rounded-xl px-3.5 py-2 text-xs sm:text-[13px] font-medium transition-all cursor-pointer ${
+                  onClick={() => {
+                    setChannel(key);
+                    setAutoCycle(false);
+                  }}
+                  className={`rounded-xl px-3.5 py-2 text-xs sm:text-[13px] font-medium transition-all cursor-pointer inline-flex items-center gap-1.5 ${
                     isActive
                       ? "bg-gray-950 text-white shadow-xs"
                       : "text-gray-600 hover:bg-gray-100 hover:text-gray-950"
                   }`}
                 >
-                  {item.label}
+                  {isActive && autoCycle && (
+                    <span className="w-1.5 h-1.5 rounded-full bg-teal-400 animate-pulse" />
+                  )}
+                  <span>{item.label}</span>
                 </button>
               );
             })}

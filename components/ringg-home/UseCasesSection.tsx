@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   CalendarCheck,
   UserCheck,
@@ -211,10 +211,32 @@ const USE_CASES: Record<TabKey, UseCaseItem[]> = {
   ],
 };
 
+const TAB_ORDER: TabKey[] = ["activate", "retain", "support"];
+
 export function UseCasesSection() {
-  const [tab, setTab] = useState<TabKey>("activate");
-  const [selectedId, setSelectedId] = useState<string>(USE_CASES.activate[0].id);
+  const [selection, setSelection] = useState<{ tab: TabKey; id: string }>({
+    tab: "activate",
+    id: USE_CASES.activate[0].id,
+  });
   const [stageMode, setStageMode] = useState<"preview" | "custom_form">("preview");
+  const [autoCycle, setAutoCycle] = useState(true);
+  const [hovered, setHovered] = useState(false);
+
+  useEffect(() => {
+    if (!autoCycle || hovered || stageMode === "custom_form") return;
+    const timer = window.setInterval(() => {
+      setSelection((prev) => {
+        const list = USE_CASES[prev.tab];
+        const idx = list.findIndex((i) => i.id === prev.id);
+        if (idx >= 0 && idx < list.length - 1) {
+          return { tab: prev.tab, id: list[idx + 1].id };
+        }
+        const nextTab = TAB_ORDER[(TAB_ORDER.indexOf(prev.tab) + 1) % TAB_ORDER.length];
+        return { tab: nextTab, id: USE_CASES[nextTab][0].id };
+      });
+    }, 3600);
+    return () => window.clearInterval(timer);
+  }, [autoCycle, hovered, stageMode]);
 
   // Stylish custom voice flow request form state
   const [name, setName] = useState("");
@@ -227,13 +249,14 @@ export function UseCasesSection() {
   const [formError, setFormError] = useState<string | null>(null);
   const [formSuccess, setFormSuccess] = useState<{ requestCode: string; e164: string } | null>(null);
 
+  const tab = selection.tab;
   const items = USE_CASES[tab];
-  const selectedItem = items.find((item) => item.id === selectedId) ?? items[0];
+  const selectedItem = items.find((item) => item.id === selection.id) ?? items[0];
 
   const handleTabSwitch = (nextTab: TabKey) => {
-    setTab(nextTab);
-    setSelectedId(USE_CASES[nextTab][0].id);
+    setSelection({ tab: nextTab, id: USE_CASES[nextTab][0].id });
     setStageMode("preview");
+    setAutoCycle(false);
   };
 
   const handleCustomFlowSubmit = async (e: React.FormEvent) => {
@@ -275,7 +298,12 @@ export function UseCasesSection() {
   };
 
   return (
-    <section id="custom-voice-flow" className="bg-white py-20 sm:py-24 px-6 border-b border-gray-100">
+    <section
+      id="custom-voice-flow"
+      className="bg-white py-20 sm:py-24 px-6 border-b border-gray-100"
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+    >
       <div className="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
         {/* LEFT COLUMN: Ringg-style Use-Case Tabs & Accordion List */}
         <div className="lg:col-span-6 space-y-6">
@@ -315,8 +343,9 @@ export function UseCasesSection() {
                   <button
                     type="button"
                     onClick={() => {
-                      setSelectedId(item.id);
+                      setSelection({ tab, id: item.id });
                       setStageMode("preview");
+                      setAutoCycle(false);
                     }}
                     className="w-full text-left flex items-center justify-between gap-4 group cursor-pointer"
                   >
