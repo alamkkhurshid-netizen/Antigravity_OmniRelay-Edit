@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { ArrowRight, Plus, Minus } from "lucide-react";
+import { ArrowRight, Plus, Minus, ChevronDown } from "lucide-react";
 
 const FAQS = [
   {
@@ -50,8 +50,25 @@ const AUTHORITY_BADGES = [
   { name: "Digital India", src: "/logos/digital-india.png", width: 58 },
 ];
 
+const PRIMARY_COMPARISONS = [
+  { label: "Synthycon vs Bolna AI", href: "/alternatives/bolna" },
+  { label: "Synthycon vs Ringg AI", href: "/alternatives/ringg-ai" },
+  { label: "Synthycon vs Wati", href: "/alternatives/wati" },
+];
+
+const MORE_COMPARISONS = [
+  { label: "Synthycon vs Retell AI", href: "/alternatives/retell-ai" },
+  { label: "Synthycon vs Vapi", href: "/alternatives/vapi" },
+  { label: "Synthycon vs Sarvam", href: "/alternatives/sarvam" },
+  { label: "Synthycon vs Gallabox", href: "/alternatives/gallabox" },
+  { label: "Synthycon vs AiSensy", href: "/alternatives/aisensy" },
+  { label: "Synthycon vs Interakt", href: "/alternatives/interakt" },
+  { label: "View All Comparisons", href: "/alternatives" },
+];
+
 export function CtaFaqFooterSection() {
   const [openFaq, setOpenFaq] = useState<number | null>(0);
+  const [compareOpen, setCompareOpen] = useState(false);
 
   return (
     <>
@@ -59,10 +76,11 @@ export function CtaFaqFooterSection() {
       <section className="bg-white py-20 sm:py-24 px-6 border-b border-gray-100">
         <div className="max-w-4xl mx-auto text-center space-y-6">
           <h2 className="text-3xl sm:text-5xl font-semibold tracking-tight text-gray-950">
-            Get started now. Deploy in minutes.
+            Stop losing 1 in 4 callers to voicemail and empty slots.
           </h2>
-          <p className="text-base sm:text-lg text-gray-500 max-w-xl mx-auto">
-            Launch 24/7 Synthycon Voice reception, zero-markup WhatsApp reminders, and live slot booking for your team today.
+          <p className="text-base sm:text-lg text-gray-500 max-w-2xl mx-auto">
+            Launch <strong className="font-medium text-gray-900">24/7 Synthycon Voice reception</strong> — a dedicated platform engineered for{" "}
+            <strong className="font-medium text-gray-900">Revenue Growth</strong>, automating zero-markup WhatsApp reminders, live slot locking, and 4.5★+ reputation protection in minutes.
           </p>
           <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
             <Link
@@ -149,15 +167,20 @@ export function CtaFaqFooterSection() {
       <footer className="bg-gray-950 text-gray-300 pt-16 pb-10 px-6">
         <div className="max-w-7xl mx-auto grid grid-cols-2 md:grid-cols-5 gap-8 pb-12 border-b border-white/10">
           <div className="col-span-2 space-y-4">
-            <Image
-              src="/brand/logos/synthycon-logo-reverse.svg"
-              alt="Synthycon"
-              width={136}
-              height={28}
-              className="h-7 w-auto"
-            />
-            <p className="text-xs text-gray-400 leading-relaxed max-w-xs">
-              Synthycon Voice, Synthycon Flow, zero-markup WhatsApp automation, and clinic operations OS.
+            <div className="space-y-2">
+              <Image
+                src="/brand/logos/synthycon-logo-reverse.svg"
+                alt="Synthycon"
+                width={136}
+                height={28}
+                className="h-7 w-auto"
+              />
+              <div className="inline-flex items-center rounded-full border border-white/15 bg-white/5 px-2.5 py-0.5 text-[10.5px] font-medium text-slate-300">
+                A <strong className="text-white font-semibold ml-1">Therasynergy Biomedex</strong>&nbsp;Company
+              </div>
+            </div>
+            <p className="text-xs text-gray-400 leading-relaxed max-w-sm">
+              Engineered as a dedicated platform for a <strong className="text-gray-200 font-medium">Revenue Growth Engine</strong> — uniting Synthycon Voice, Synthycon Flow, zero-markup WhatsApp automation, and Clinic Operations OS.
             </p>
             <div className="text-xs text-gray-400 space-y-1">
               <div>Kolkata, West Bengal, India</div>
@@ -180,10 +203,36 @@ export function CtaFaqFooterSection() {
           <div className="space-y-3">
             <div className="text-xs font-semibold text-white uppercase tracking-wider">Compare</div>
             <ul className="space-y-2 text-xs text-gray-400">
-              <li><Link href="/alternatives" className="hover:text-white transition-colors">All Comparisons</Link></li>
-              <li><Link href="/alternatives/wati" className="hover:text-white transition-colors">Synthycon vs Wati</Link></li>
-              <li><Link href="/alternatives/gallabox" className="hover:text-white transition-colors">Synthycon vs Gallabox</Link></li>
-              <li><Link href="/alternatives/aisensy" className="hover:text-white transition-colors">Synthycon vs AiSensy</Link></li>
+              {PRIMARY_COMPARISONS.map((item) => (
+                <li key={item.href}>
+                  <Link href={item.href} className="hover:text-white transition-colors">
+                    {item.label}
+                  </Link>
+                </li>
+              ))}
+              <li>
+                <button
+                  type="button"
+                  onClick={() => setCompareOpen((prev) => !prev)}
+                  aria-expanded={compareOpen}
+                  className="inline-flex items-center gap-1 text-teal-300 hover:text-teal-200 font-medium transition-colors cursor-pointer"
+                >
+                  <span>Synthycon Voice vs Others</span>
+                  <ChevronDown
+                    className={`w-3.5 h-3.5 transition-transform ${
+                      compareOpen ? "rotate-180" : ""
+                    }`}
+                  />
+                </button>
+              </li>
+              {compareOpen &&
+                MORE_COMPARISONS.map((item) => (
+                  <li key={item.href} className="pl-2 border-l border-white/15">
+                    <Link href={item.href} className="hover:text-white transition-colors">
+                      {item.label}
+                    </Link>
+                  </li>
+                ))}
             </ul>
           </div>
 
@@ -199,10 +248,8 @@ export function CtaFaqFooterSection() {
         </div>
 
         <div className="max-w-7xl mx-auto pt-6 flex flex-col md:flex-row items-center justify-between gap-5 text-xs text-gray-500">
-          <div className="flex flex-wrap items-center justify-center md:justify-start gap-3">
-            <span>© 2026 Synthycon. All rights reserved.</span>
-            <span className="text-gray-700">·</span>
-            <span>0% WhatsApp API Markup · Mumbai Core Hosting</span>
+          <div className="flex flex-wrap items-center justify-center md:justify-start gap-2">
+            <span>© 2026 Synthycon · A Therasynergy Biomedex Company. All rights reserved.</span>
           </div>
 
           <div className="flex flex-wrap items-center justify-center gap-2.5">

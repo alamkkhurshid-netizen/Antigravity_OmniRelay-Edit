@@ -171,7 +171,7 @@ export function TechStackSection() {
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-3 py-3 px-2 rounded-xl bg-gray-50/70 border border-gray-100">
+            <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-4 py-7 sm:py-9 px-5 min-h-[195px] rounded-xl bg-gray-50/70 border border-gray-100">
               {LANGUAGE_SHOWCASE.map((item, idx) => {
                 const isActive = idx === activeLangIdx;
                 const colorClass = isActive
@@ -183,7 +183,7 @@ export function TechStackSection() {
                     key={item.word}
                     type="button"
                     onClick={() => setActiveLangIdx(idx)}
-                    className={`text-lg sm:text-[21px] tracking-tight transition-all duration-300 cursor-pointer ${colorClass}`}
+                    className={`text-xl sm:text-[26px] leading-snug tracking-tight transition-all duration-300 cursor-pointer ${colorClass}`}
                   >
                     {item.word}
                   </button>

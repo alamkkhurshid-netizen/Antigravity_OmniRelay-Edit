@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120" role="img" aria-label="ISO 27001">
+  <circle cx="60" cy="60" r="54" fill="#EFF6FF" stroke="#1D4ED8" strokeWidth="4"/>
+  <circle cx="60" cy="60" r="46" fill="#FFFFFF" stroke="#93C5FD" strokeWidth="1.5" strokeDasharray="3 3"/>
+  <path d="M60 22 L80 30 V48 C80 61 71 72 60 76 C49 72 40 61 40 48 V30 Z" fill="#1D4ED8" fillOpacity="0.10" stroke="#1D4ED8" strokeWidth="2.5"/>
+  <path d="M53 49 L58 54 L68 43" fill="none" stroke="#1D4ED8" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/>
+  <text x="60" y="90" textAnchor="middle" fontFamily="system-ui, -apple-system, sans-serif" fontSize="13" fontWeight="800" fill="#1E3A8A">ISO 27001</text>
+</svg>

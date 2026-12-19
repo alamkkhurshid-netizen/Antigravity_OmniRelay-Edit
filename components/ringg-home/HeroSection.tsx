@@ -24,11 +24,13 @@ import { CountryFlagSvg } from "./CountryFlagSvg";
 
 const HERO_CYCLES = [
   { engine: "Synthycon Voice", outcome: "Revenue Growth", color: "#059669" },
-  { engine: "Synthycon Flow", outcome: "Patient Satisfaction", color: "#0F766E" },
-  { engine: "Synthycon WhatsApp", outcome: "Healthcare & Clinics", color: "#0284C7" },
-  { engine: "Synthycon Voice", outcome: "Diagnostic Chains", color: "#4F46E5" },
-  { engine: "Synthycon Flow", outcome: "Retail & E-Commerce", color: "#D97706" },
-  { engine: "Synthycon WhatsApp", outcome: "Hospitality Teams", color: "#BE123C" },
+  { engine: "Synthycon Flow", outcome: "Customer Satisfaction", color: "#4F46E5" },
+  { engine: "Synthycon WhatsApp", outcome: "Client Satisfaction", color: "#0284C7" },
+  { engine: "Synthycon Voice", outcome: "Patient Satisfaction", color: "#0F766E" },
+  { engine: "Synthycon Flow", outcome: "Healthcare & Clinics", color: "#0284C7" },
+  { engine: "Synthycon WhatsApp", outcome: "Diagnostic Chains", color: "#6366F1" },
+  { engine: "Synthycon Voice", outcome: "Retail & E-Commerce", color: "#D97706" },
+  { engine: "Synthycon Flow", outcome: "Hospitality Teams", color: "#BE123C" },
 ] as const;
 
 const ENGINE_LABELS = ["Synthycon Voice", "Synthycon Flow", "Synthycon WhatsApp"] as const;
@@ -46,9 +48,9 @@ const COUNTRY_OPTIONS = [
 type ShowcaseId = "calls" | "patient" | "whatsapp_rx" | "dashboard" | "analytics";
 
 const SHOWCASE_TABS: Array<{ id: ShowcaseId; label: string }> = [
-  { id: "calls", label: "iPhone · Calls" },
-  { id: "patient", label: "iPhone · Care Pass" },
-  { id: "whatsapp_rx", label: "iPhone · WhatsApp Rx" },
+  { id: "calls", label: "Mobile · Calls" },
+  { id: "patient", label: "Mobile · Care Pass" },
+  { id: "whatsapp_rx", label: "Mobile · WhatsApp Rx" },
   { id: "dashboard", label: "Executive Dashboard" },
   { id: "analytics", label: "Revenue Analytics" },
 ];
@@ -437,7 +439,7 @@ export function HeroSection() {
           </div>
         </div>
 
-        {/* Apple iPhone 14 Mobile Trio + Switchable Executive Web Views */}
+        {/* Mobile Screen Trio + Switchable Executive Web Views */}
         <div className="pt-1 space-y-3.5">
           {/* Interactive View Switch Pills (Mobile & Desktop) */}
           <div className="flex items-center justify-start sm:justify-center gap-1.5 overflow-x-auto pb-1 px-1 no-scrollbar">
@@ -467,7 +469,7 @@ export function HeroSection() {
             <span className="text-gray-300 text-[11px] sm:text-xs">{selectedPop.summary}</span>
           </div>
 
-          {/* Stage: 3 True Apple iPhone 14 Screens OR Mac Browser Frame for Dashboard/Analytics */}
+          {/* Stage: 3 Mobile Screens OR Web Browser Frame for Dashboard/Analytics */}
           <div className="relative mx-auto max-w-4xl pt-2 pb-1">
             {activeShot === "dashboard" || activeShot === "analytics" ? (
               <div className="mx-auto max-w-2xl rounded-2xl border border-gray-200 bg-white p-5 shadow-2xl text-left transition-all">
@@ -483,7 +485,7 @@ export function HeroSection() {
                     onClick={() => handleSelectShot("calls")}
                     className="text-[11px] font-medium text-teal-700 hover:underline cursor-pointer"
                   >
-                    Back to iPhone 14 Views
+                    Back to Mobile Views
                   </button>
                 </div>
 
@@ -546,7 +548,7 @@ export function HeroSection() {
               </div>
             ) : (
               <div className="flex items-center justify-start sm:justify-center gap-5 sm:gap-7 overflow-x-auto snap-x snap-mandatory px-6 sm:px-2 py-2 no-scrollbar">
-                {/* iPhone 14 Frame 1: Calls Desk */}
+                {/* Mobile Frame 1: Calls Desk */}
                 <button
                   ref={(el) => {
                     cardRefs.current.calls = el;
@@ -561,7 +563,7 @@ export function HeroSection() {
                   }`}
                 >
                   <div>
-                    {/* iPhone 14 Status Bar & Notch */}
+                    {/* Mobile Status Bar & Notch */}
                     <div className="flex items-center justify-between text-[9px] font-semibold text-slate-300 px-1 mb-2">
                       <span>9:41</span>
                       <div className="w-16 h-3.5 rounded-full bg-black border border-slate-800" />
@@ -608,7 +610,7 @@ export function HeroSection() {
                   </div>
                 </button>
 
-                {/* iPhone 14 Frame 2: Patient Care Pass */}
+                {/* Mobile Frame 2: Patient Care Pass */}
                 <button
                   ref={(el) => {
                     cardRefs.current.patient = el;
@@ -665,7 +667,7 @@ export function HeroSection() {
                   </div>
                 </button>
 
-                {/* iPhone 14 Frame 3: WhatsApp + 2-Page Digital Rx */}
+                {/* Mobile Frame 3: WhatsApp + 2-Page Digital Rx */}
                 <button
                   ref={(el) => {
                     cardRefs.current.whatsapp_rx = el;

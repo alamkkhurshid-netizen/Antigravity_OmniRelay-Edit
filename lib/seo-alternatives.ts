@@ -340,4 +340,278 @@ export const SEO_ALTERNATIVES: Record<string, AlternativeComparison> = {
       },
     ],
   },
+  bolna: {
+    slug: "bolna",
+    competitor: "Bolna AI",
+    title: "Synthycon vs Bolna AI: Full Revenue Growth Engine vs DIY Voice API (2026)",
+    metaTitle: "Synthycon vs Bolna AI — Complete Voice, WhatsApp & Clinic Revenue Stack",
+    metaDescription:
+      "Compare Synthycon vs Bolna AI: turnkey 24/7 Voice reception, 0%-markup Meta WhatsApp Cloud API, live slot locking, Care Pass & Google Review Guard vs raw voice agent APIs.",
+    keywords: [
+      "Synthycon vs Bolna",
+      "Bolna AI alternative India",
+      "voice AI with WhatsApp and CRM",
+      "clinic voice AI India",
+    ],
+    competitorPriceNote: "Developer-focused voice agent orchestration platform billed per voice minute + external stack assembly.",
+    summary:
+      "Bolna AI focuses on programmable voice workflows for developers. Synthycon is a turnkey Revenue Growth Engine by Therasynergy Biomedex combining Synthycon Voice, 0%-markup WhatsApp, slot locking, Digital Rx, and Care Pass in one operating system.",
+    rows: [
+      {
+        feature: "Turnkey vs DIY Assembly",
+        competitorValue: "Requires custom backend webhooks, CRM & WhatsApp stitching",
+        synthyconValue: "All-in-one Voice + WhatsApp + Calendar + Revenue OS",
+      },
+      {
+        feature: "WhatsApp Cloud API Markup",
+        competitorValue: "External BSP integration needed",
+        synthyconValue: "Native 0% markup direct Meta Cloud API",
+      },
+      {
+        feature: "Patient Care Pass & 2-Page Digital Rx",
+        competitorValue: "Not included",
+        synthyconValue: "Built-in QR Rx vault, pill alarms & follow-up reminders",
+      },
+      {
+        feature: "4.5★ Google Review Guard",
+        competitorValue: "Not included",
+        synthyconValue: "Built-in post-visit rating router & desk feedback shield",
+      },
+      {
+        feature: "Private In-House Stack (Myna)",
+        competitorValue: "Cloud voice orchestration",
+        synthyconValue: "On-premise or private cloud deployment with Myna STT/TTS",
+      },
+    ],
+    whereGenericBreaks: [
+      {
+        title: "Voice Calls Without Downstream Follow-Through Still Leak Revenue",
+        detail:
+          "Answering a call is only step one. Synthycon immediately dispatches 0%-markup WhatsApp confirmations, T-24h/T-3h reminders, and 48h missed-visit recall.",
+      },
+      {
+        title: "No Built-In Practice Calendar or Reconciliation",
+        detail:
+          "Clinics and hospitals need atomic doctor slot locks, OPD cash/UPI reconciliation, and printable Digital Rx — included out of the box.",
+      },
+      {
+        title: "Zero Reputation Protection Layer",
+        detail:
+          "Synthycon captures neutral/negative feedback privately before routing happy patients to Google Business Profiles.",
+      },
+    ],
+    faqs: [
+      {
+        question: "Do we need engineers to launch Synthycon vs Bolna?",
+        answer:
+          "No. Clinics and service businesses go live in minutes without writing webhook middleware or stitching external WhatsApp BSPs.",
+      },
+      {
+        question: "Does Synthycon also support custom REST webhooks?",
+        answer:
+          "Yes. Existing HMS or CRM systems can connect via REST API and signed JSON webhooks.",
+      },
+    ],
+  },
+  "ringg-ai": {
+    slug: "ringg-ai",
+    competitor: "Ringg AI",
+    title: "Synthycon vs Ringg AI: Revenue Growth & Healthcare OS Comparison (2026)",
+    metaTitle: "Synthycon vs Ringg AI — End-to-End Voice, WhatsApp & Care Continuum",
+    metaDescription:
+      "Compare Synthycon vs Ringg AI: Synthycon Voice with Myna in-house stack, 0%-markup WhatsApp automation, Care Pass, and Clinic Cloud vs generic voice orchestration.",
+    keywords: [
+      "Synthycon vs Ringg AI",
+      "Ringg AI alternative",
+      "multilingual voice AI India",
+      "clinic voice and WhatsApp automation",
+    ],
+    competitorPriceNote: "Horizontal conversational voice orchestration billed on enterprise usage commitments.",
+    summary:
+      "Ringg AI offers multilingual voice agent orchestration across enterprises. Synthycon pairs 25+ language voice pickup with built-in 0%-markup WhatsApp workflows, Google review protection, and the complete Synthycon Care Continuum.",
+    rows: [
+      {
+        feature: "WhatsApp Cloud API Pricing",
+        competitorValue: "3rd-party WhatsApp connector",
+        synthyconValue: "Direct Meta Cloud API with 0% platform markup",
+      },
+      {
+        feature: "Vertical Depth (Clinics & Hospitals)",
+        competitorValue: "Horizontal voice orchestration",
+        synthyconValue: "Production-ready for Clinics, 30–500 Bed Hospitals & Labs",
+      },
+      {
+        feature: "Post-Visit Companion",
+        competitorValue: "Call transcripts & webhooks",
+        synthyconValue: "Patient Care Pass, 2-Page Digital Rx & CareCall AI",
+      },
+      {
+        feature: "On-Premise / Private Cloud",
+        competitorValue: "Enterprise deployment tiers",
+        synthyconValue: "Private cloud or on-prem with Myna STT/TTS hosted in-house",
+      },
+    ],
+    whereGenericBreaks: [
+      {
+        title: "Separate WhatsApp & CRM Costs Compound Quickly",
+        detail:
+          "With Synthycon, voice calls, WhatsApp cascades, and calendar sync share one patient profile with zero per-message WhatsApp markup.",
+      },
+      {
+        title: "Built Around End-to-End Revenue Recovery",
+        detail:
+          "From missed-call pickup and T-3h reminders to 4.5★+ Google rating growth, every component closes real revenue leakage.",
+      },
+    ],
+    faqs: [
+      {
+        question: "Can Synthycon scale globally beyond India?",
+        answer:
+          "Yes. Synthycon routes voice and WhatsApp across APAC, MEA, Europe, and USA in 25+ languages.",
+      },
+      {
+        question: "Does Synthycon lock us into third-party WhatsApp markups?",
+        answer:
+          "Never. You pay Meta directly at standard conversation rates with 0% Synthycon surcharge.",
+      },
+    ],
+  },
+  "retell-ai": {
+    slug: "retell-ai",
+    competitor: "Retell AI",
+    title: "Synthycon vs Retell AI: Built-In WhatsApp, Indian Telephony & Clinic OS (2026)",
+    metaTitle: "Synthycon vs Retell AI — Turnkey Revenue Engine for Global & Indian Teams",
+    metaDescription:
+      "Compare Synthycon vs Retell AI: native Indian & 25+ global languages, built-in 0%-markup WhatsApp, no-show recovery & Care Pass vs US-centric developer voice API.",
+    keywords: [
+      "Synthycon vs Retell AI",
+      "Retell AI alternative India",
+      "voice AI for healthcare India",
+    ],
+    competitorPriceNote: "USD per-minute developer voice API requiring separate STT/LLM/CRM/WhatsApp orchestration.",
+    summary:
+      "Retell AI is a strong developer voice API for US engineering teams. Synthycon delivers full-stack voice reception in 25+ Indian & global languages plus native 0%-markup WhatsApp, live calendars, and zero-code launch.",
+    rows: [
+      {
+        feature: "Indian Vernacular & Accent Fluency",
+        competitorValue: "US-first English/Spanish focus",
+        synthyconValue: "25+ languages with natural EN/HI/BN/TA mid-call switch",
+      },
+      {
+        feature: "WhatsApp & Digital Rx Loop",
+        competitorValue: "Build yourself via Twilio/Meta",
+        synthyconValue: "Native 0% markup Meta Cloud API + Care Pass",
+      },
+      {
+        feature: "Billing & Deployment",
+        competitorValue: "USD per-minute developer pricing",
+        synthyconValue: "Transparent INR/global plans + private Myna stack",
+      },
+    ],
+    whereGenericBreaks: [
+      {
+        title: "Code-Switching Mid-Sentence Matters",
+        detail:
+          "Indian & international callers blend Hinglish, Banglish, and English naturally — Synthycon transitions seamlessly in under 600ms.",
+      },
+      {
+        title: "No Coding Required for Receptionists or Admins",
+        detail:
+          "Upload your clinic or company PDF roster once and go live with grounded zero-hallucination quotes.",
+      },
+    ],
+    faqs: [
+      {
+        question: "Why choose Synthycon over a raw voice API like Retell AI?",
+        answer:
+          "If you want revenue recovered across calls, WhatsApp, reminders, and Google Reviews without maintaining 4 separate vendor subscriptions, Synthycon ships everything unified.",
+      },
+    ],
+  },
+  vapi: {
+    slug: "vapi",
+    competitor: "Vapi",
+    title: "Synthycon vs Vapi: Zero-Devops Revenue Growth Engine vs Raw Voice SDK (2026)",
+    metaTitle: "Synthycon vs Vapi AI — Complete Voice, WhatsApp & Operations OS",
+    metaDescription:
+      "Compare Synthycon vs Vapi: turnkey multilingual voice reception, 0%-markup WhatsApp reminders, calendar sync, and Care Pass without engineering overhead.",
+    keywords: ["Synthycon vs Vapi", "Vapi AI alternative", "turnkey voice AI platform"],
+    competitorPriceNote: "Composable USD voice developer API where teams manage hosting, CRM, and messaging separately.",
+    summary:
+      "Vapi gives developers low-level voice pipeline primitives. Synthycon delivers an operational Revenue Growth Engine out of the box with voice, WhatsApp, slot locking, and analytics included.",
+    rows: [
+      {
+        feature: "Time to Production",
+        competitorValue: "Weeks of SDK + webhook engineering",
+        synthyconValue: "Minutes — upload PDF/rosters & connect WhatsApp",
+      },
+      {
+        feature: "Cross-Channel Context",
+        competitorValue: "DIY state database",
+        synthyconValue: "Unified Voice + WhatsApp + Care Pass patient timeline",
+      },
+      {
+        feature: "Private Hosting",
+        competitorValue: "Enterprise custom contracts",
+        synthyconValue: "In-house Myna SLM + STT + TTS deployable privately",
+      },
+    ],
+    whereGenericBreaks: [
+      {
+        title: "Engineering Maintenance Slows Revenue Impact",
+        detail:
+          "Teams spend months debugging prompt drift and webhook retries instead of recovering missed calls and reducing 19% OPD no-shows.",
+      },
+    ],
+    faqs: [
+      {
+        question: "Can developers still extend Synthycon?",
+        answer:
+          "Yes — Synthycon provides signed JSON webhooks and REST connectors alongside turnkey UI.",
+      },
+    ],
+  },
+  sarvam: {
+    slug: "sarvam",
+    competitor: "Sarvam Agents",
+    title: "Synthycon vs Sarvam Agents: Full Revenue & Clinic Continuum Comparison (2026)",
+    metaTitle: "Synthycon vs Sarvam AI — End-to-End Clinic, WhatsApp & Voice OS",
+    metaDescription:
+      "Compare Synthycon vs Sarvam AI: full Revenue Growth Engine with 0%-markup WhatsApp, Digital Rx, Care Pass & Google Review Guard powered by Therasynergy Biomedex.",
+    keywords: ["Synthycon vs Sarvam", "Sarvam AI alternative clinics", "Indian voice AI OS"],
+    competitorPriceNote: "Sovereign Indian speech/LLM APIs and enterprise conversational bots.",
+    summary:
+      "While Sarvam provides foundational Indian speech/LLM models, Synthycon delivers the complete clinic & business Revenue Growth Engine — combining Myna & top speech engines with 0%-markup WhatsApp, live scheduling, Care Pass, and Review Guard.",
+    rows: [
+      {
+        feature: "Full Clinic & Business Workflow",
+        competitorValue: "Custom enterprise builds / raw APIs",
+        synthyconValue: "Turnkey Reception, 2-Page Digital Rx, Care Pass & Reviews",
+      },
+      {
+        feature: "WhatsApp Automation",
+        competitorValue: "Separate implementation",
+        synthyconValue: "Native 0% markup Meta Cloud API workflows",
+      },
+      {
+        feature: "On-Premise Option",
+        competitorValue: "Enterprise custom agreements",
+        synthyconValue: "Myna in-house stack ready for private cloud / on-prem",
+      },
+    ],
+    whereGenericBreaks: [
+      {
+        title: "Models Alone Do Not Lock Doctor Slots or Prevent No-Shows",
+        detail:
+          "Synthycon wraps best-in-class speech & Myna models inside atomic scheduling, T-3h WhatsApp cascades, and post-visit follow-up workflows.",
+      },
+    ],
+    faqs: [
+      {
+        question: "Does Synthycon work with best-in-class Indian speech models?",
+        answer:
+          "Yes — Synthycon supports our in-house Myna stack as well as top ecosystem speech & LLM engines so latency stays under 600ms.",
+      },
+    ],
+  },
 };

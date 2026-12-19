@@ -4,6 +4,7 @@ import {
   HeroSection,
   UseCasesSection,
   GlobalHealthcareReadySection,
+  RevenueLeakRealitySection,
   CareContinuumSection,
   TechStackSection,
   IntegrationsGridSection,
@@ -44,7 +45,11 @@ const homeGraph = graph([
     "@type": "Organization",
     "@id": ORG_ID,
     name: "Synthycon",
-    legalName: "Synthycon",
+    legalName: "Synthycon (A Therasynergy Biomedex Company)",
+    parentOrganization: {
+      "@type": "Organization",
+      name: "Therasynergy Biomedex",
+    },
     url: SITE,
     logo: {
       "@type": "ImageObject",
@@ -119,6 +124,7 @@ export default function Home() {
         <HeroSection />
         <UseCasesSection />
         <GlobalHealthcareReadySection />
+        <RevenueLeakRealitySection />
         <CareContinuumSection />
         <TechStackSection />
         <IntegrationsGridSection />

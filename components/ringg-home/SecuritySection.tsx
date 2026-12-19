@@ -7,20 +7,20 @@ import { Lock, Server, ShieldCheck, HeartPulse, ChevronDown } from "lucide-react
 
 const COMPLIANCE_BADGES = [
   {
-    name: "GDPR Ready",
-    src: "/logos/compliance/gdpr-seal.png",
+    name: "GDPR Compliant",
+    src: "/logos/compliance/gdpr-light.png",
   },
   {
-    name: "HIPAA Aligned",
-    src: "/logos/compliance/hipaa-seal.png",
+    name: "HIPAA Compliant",
+    src: "/logos/compliance/hipaa-light.png",
   },
   {
     name: "ISO 27001 Standards",
-    src: "/logos/compliance/iso27001-seal.png",
+    src: "/logos/compliance/iso27001-light.svg",
   },
   {
     name: "AICPA SOC 2 Controls",
-    src: "/logos/compliance/soc2-seal.png",
+    src: "/logos/compliance/soc2-light.svg",
   },
 ];
 

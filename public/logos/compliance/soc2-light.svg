@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120" role="img" aria-label="AICPA SOC 2">
+  <circle cx="60" cy="60" r="54" fill="#F0FDFA" stroke="#0284C7" strokeWidth="4"/>
+  <circle cx="60" cy="60" r="46" fill="#FFFFFF" stroke="#7DD3FC" strokeWidth="1.5"/>
+  <text x="60" y="53" textAnchor="middle" fontFamily="system-ui, -apple-system, sans-serif" fontSize="17" fontWeight="800" letterSpacing="0.5" fill="#0369A1">AICPA</text>
+  <rect x="30" y="61" width="60" height="22" rx="11" fill="#0284C7"/>
+  <text x="60" y="76" textAnchor="middle" fontFamily="system-ui, -apple-system, sans-serif" fontSize="12" fontWeight="700" fill="#FFFFFF">SOC 2</text>
+</svg>

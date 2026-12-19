@@ -119,7 +119,7 @@ export function Navbar() {
           </Link>
           <a
             href="#hero-try"
-            className="group hidden sm:inline-flex items-center gap-1.5 rounded-lg bg-[#0F766E] hover:bg-[#0D9488] px-4 py-2 text-[13px] font-semibold text-white shadow-xs transition-all active:scale-[0.98]"
+            className="group hidden sm:inline-flex items-center gap-1.5 rounded-lg bg-[#4F46E5] hover:bg-[#4338CA] px-4 py-2 text-[13px] font-semibold text-white shadow-xs transition-all active:scale-[0.98]"
           >
             <span>Book a Demo</span>
             <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
@@ -163,7 +163,7 @@ export function Navbar() {
             <a
               href="#hero-try"
               onClick={() => setMobileOpen(false)}
-              className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#0F766E] hover:bg-[#0D9488] py-2.5 text-sm font-semibold text-white"
+              className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#4F46E5] hover:bg-[#4338CA] py-2.5 text-sm font-semibold text-white"
             >
               <span>Book a Demo</span>
               <ArrowRight className="w-3.5 h-3.5" />

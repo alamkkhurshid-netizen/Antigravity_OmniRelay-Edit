@@ -2,6 +2,7 @@ export { Navbar } from "./Navbar";
 export { HeroSection } from "./HeroSection";
 export { UseCasesSection } from "./UseCasesSection";
 export { GlobalHealthcareReadySection } from "./GlobalHealthcareReadySection";
+export { RevenueLeakRealitySection } from "./RevenueLeakRealitySection";
 export { CareContinuumSection } from "./CareContinuumSection";
 export { TechStackSection } from "./TechStackSection";
 export { IntegrationsGridSection } from "./IntegrationsGridSection";
