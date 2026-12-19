@@ -70,7 +70,10 @@ test("Ringg-style Synthycon staging homepage renders all sections using Synthyco
   assert.match(healthcare, /30–500 Bed Hospitals/);
   assert.match(healthcare, /Dental, IVF/);
   assert.match(healthcare, /APAC · MEA · Europe · USA/);
+  assert.match(revenueReality, /bg-\[#F8FAFC\]/);
   assert.match(revenueReality, /bg-\[#071426\]/);
+  assert.match(revenueReality, /rose-400/);
+  assert.match(revenueReality, /bg-\[#4F46E5\]/);
   assert.match(revenueReality, /The hidden cost of “we’ll call them back\.”/);
   assert.match(revenueReality, /Daily Bleed Right Now/);
   assert.match(revenueReality, /Estimated Recoverable Leakage/);

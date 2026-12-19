@@ -77,28 +77,32 @@ const PRACTICE_PRESETS: PracticePreset[] = [
 
 const REGIONAL_STATS: Record<
   RegionTab,
-  Array<{ metric: string; label: string; detail: string }>
+  Array<{ metric: string; label: string; detail: string; kind: "bleed" | "recovery" }>
 > = {
   india: [
     {
       metric: "18–27%",
       label: "Working-Hour Call Misses",
       detail: "Rises to 35–55% during peak OPD hours across 40 audited Indian clinics.",
+      kind: "bleed",
     },
     {
       metric: "19.4% → 7.1%",
       label: "No-Show Drop via T-3h Loop",
       detail: "47-clinic specialist sample recovered ₹1.62L–₹3.81L/mo per centre.",
+      kind: "recovery",
     },
     {
       metric: "87% vs 13%",
       label: "WhatsApp vs SMS Open Rate",
       detail: "87% read WhatsApp within 4 min; 48h recall lifted return rate 63% → 86%.",
+      kind: "recovery",
     },
     {
       metric: "5.9% vs 2.8%",
       label: "Google Profile Call Rate",
       detail: "328 Indian clinics (2026): 4.5★+ profiles convert 2.1× more profile views.",
+      kind: "recovery",
     },
   ],
   global: [
@@ -106,21 +110,25 @@ const REGIONAL_STATS: Record<
       metric: "~29%",
       label: "Inbound Calls Unanswered",
       detail: "Invoca benchmark: 85% hitting after-hours voicemail never call back.",
+      kind: "bleed",
     },
     {
       metric: "~1 in 3",
       label: "Booked Visits Disrupted",
       detail: "Missed visits, cancellations, and 10% patient attrition drain clinic schedules.",
+      kind: "bleed",
     },
     {
       metric: "87% / 84%",
       label: "Expect Confirmations & Alerts",
       detail: "Cochrane review (n=5,841, RR 1.14) + post-visit quotes lift treatment bookings.",
+      kind: "recovery",
     },
     {
       metric: "4.5–4.9★",
       label: "Peak Google Maps Trust Zone",
       detail: "Yext study of 692,855 profiles: 4.5–4.9★ beats 5.0★; replies 2× map visibility.",
+      kind: "recovery",
     },
   ],
 };
@@ -223,11 +231,11 @@ export function RevenueLeakRealitySection() {
   }
 
   const metrics = useMemo(() => {
-    const workingDaysPerYear = 312; // 26 working days/mo × 12
+    const workingDaysPerYear = 312;
     const workingDaysPerMonth = 26;
     const unitValue = region === "india" ? consultValueInr : consultValueUsd;
     const callIntentConversion = region === "india" ? 0.5 : 0.45;
-    const noShowRecoveryShare = 0.63; // e.g. 19.4% -> 7.1%
+    const noShowRecoveryShare = 0.63;
 
     const dailyMissedCallLoss = missedCalls * callIntentConversion * unitValue;
     const dailyNoShowLoss =
@@ -236,10 +244,7 @@ export function RevenueLeakRealitySection() {
     const dailyBleed = Math.round(dailyMissedCallLoss + dailyNoShowLoss);
     const monthlyBleed = dailyBleed * workingDaysPerMonth;
     const annualRecoverableLeakage = dailyBleed * workingDaysPerYear;
-
-    // Synthycon answers every inbound call + T-3h WhatsApp loop captures ~82% of recoverable bleed
     const protectedDaily = Math.round(dailyBleed * 0.82);
-    const residualDaily = Math.max(0, dailyBleed - protectedDaily);
 
     const lowRatingCallsMo = Math.round(profileViews * 0.028);
     const highRatingCallsMo = Math.round(profileViews * 0.059);
@@ -250,7 +255,6 @@ export function RevenueLeakRealitySection() {
       monthlyBleed,
       annualRecoverableLeakage,
       protectedDaily,
-      residualDaily,
       lowRatingCallsMo,
       highRatingCallsMo,
       extraRatingCallsMo,
@@ -264,39 +268,29 @@ export function RevenueLeakRealitySection() {
   return (
     <section
       id="revenue-reality"
-      className="relative overflow-hidden border-y border-slate-800/90 bg-[#071426] py-16 text-white sm:py-20"
+      className="relative border-y border-gray-200/80 bg-[#F8FAFC] py-16 text-gray-950 sm:py-20"
     >
-      {/* Subtle obsidian atmosphere glow */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -top-24 left-1/2 h-80 w-[44rem] -translate-x-1/2 rounded-full bg-rose-500/10 blur-3xl"
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -bottom-24 right-1/4 h-72 w-[36rem] rounded-full bg-emerald-500/10 blur-3xl"
-      />
-
-      <div className="relative mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         {/* Top Row: Eyebrow + Region Switcher */}
         <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
           <div className="max-w-3xl">
-            <div className="inline-flex items-center gap-2 rounded-full border border-rose-400/30 bg-rose-500/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-rose-200">
+            <div className="inline-flex items-center gap-2 rounded-full border border-rose-200 bg-rose-50 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-rose-700">
               <AlertTriangle className="h-3.5 w-3.5 text-rose-400" />
               Practice Reality · Unanswered Revenue Audit
             </div>
-            <h2 className="mt-3 text-3xl font-bold tracking-tight text-white sm:text-4xl lg:text-[2.65rem] lg:leading-[1.12]">
+            <h2 className="mt-3 text-3xl font-bold tracking-tight text-gray-950 sm:text-4xl lg:text-[2.65rem] lg:leading-[1.12]">
               The hidden cost of “we’ll call them back.”
             </h2>
-            <p className="mt-3 text-sm leading-relaxed text-slate-300 sm:text-base">
+            <p className="mt-3 text-sm leading-relaxed text-gray-600 sm:text-base">
               Every missed ring, unconfirmed slot, and forgotten Google review quietly drains patient trust before your doctor ever walks in. Dial in your clinic numbers below to see your{" "}
-              <span className="font-semibold text-white">Daily Bleed</span>.
+              <span className="font-semibold text-gray-950">Daily Bleed</span>.
             </p>
           </div>
 
           <div
             role="tablist"
             aria-label="Evidence benchmark region"
-            className="inline-flex w-fit shrink-0 rounded-full border border-white/15 bg-white/5 p-1 backdrop-blur"
+            className="inline-flex w-fit shrink-0 rounded-full border border-gray-200 bg-white p-1 shadow-2xs"
           >
             <button
               type="button"
@@ -305,8 +299,8 @@ export function RevenueLeakRealitySection() {
               onClick={() => setRegion("india")}
               className={`rounded-full px-4 py-1.5 text-xs font-semibold transition ${
                 region === "india"
-                  ? "bg-white text-slate-950 shadow-sm"
-                  : "text-slate-300 hover:text-white"
+                  ? "bg-[#071426] text-white shadow-xs"
+                  : "text-gray-600 hover:text-gray-950"
               }`}
             >
               🇮🇳 India &amp; South Asia Data
@@ -318,8 +312,8 @@ export function RevenueLeakRealitySection() {
               onClick={() => setRegion("global")}
               className={`rounded-full px-4 py-1.5 text-xs font-semibold transition ${
                 region === "global"
-                  ? "bg-white text-slate-950 shadow-sm"
-                  : "text-slate-300 hover:text-white"
+                  ? "bg-[#071426] text-white shadow-xs"
+                  : "text-gray-600 hover:text-gray-950"
               }`}
             >
               🌍 Global Benchmarks
@@ -329,7 +323,7 @@ export function RevenueLeakRealitySection() {
 
         {/* 1-Click Practice Presets */}
         <div className="mt-8 flex flex-wrap items-center gap-2">
-          <span className="mr-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-400">
+          <span className="mr-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-gray-500">
             1-Click Preset:
           </span>
           {PRACTICE_PRESETS.map((preset) => {
@@ -341,12 +335,12 @@ export function RevenueLeakRealitySection() {
                 onClick={() => handleSelectPreset(preset)}
                 className={`rounded-full border px-3.5 py-1.5 text-xs font-medium transition ${
                   active
-                    ? "border-emerald-400/60 bg-emerald-500/15 text-emerald-200 shadow-sm"
-                    : "border-white/15 bg-white/5 text-slate-300 hover:border-white/30 hover:text-white"
+                    ? "border-teal-500 bg-teal-50 text-teal-900 shadow-2xs"
+                    : "border-gray-200 bg-white text-gray-700 hover:border-gray-300 hover:text-gray-950"
                 }`}
               >
                 <span>{preset.label}</span>
-                <span className="ml-1.5 hidden text-[10px] text-slate-400 sm:inline">
+                <span className="ml-1.5 hidden text-[10px] text-gray-500 sm:inline">
                   · {preset.tag}
                 </span>
               </button>
@@ -354,31 +348,31 @@ export function RevenueLeakRealitySection() {
           })}
         </div>
 
-        {/* Main Daily Bleed Cockpit */}
-        <div className="mt-6 grid gap-6 rounded-3xl border border-white/15 bg-slate-950/75 p-5 shadow-2xl backdrop-blur sm:p-7 lg:grid-cols-12">
-          {/* Left: 4 Interactive Sliders */}
+        {/* Main Split Container: Light Editorial Audit Left + Dark #071426 Telemetry Right */}
+        <div className="mt-6 grid gap-6 rounded-3xl border border-gray-200/90 bg-white p-5 shadow-sm sm:p-7 lg:grid-cols-12">
+          {/* Left: Clean Interactive Practice Audit on White */}
           <div className="space-y-5 lg:col-span-6">
-            <div className="flex items-center justify-between border-b border-white/10 pb-3">
+            <div className="flex items-center justify-between border-b border-gray-100 pb-3">
               <div>
-                <p className="text-xs font-semibold uppercase tracking-[0.12em] text-emerald-300">
+                <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[#0F766E]">
                   Interactive Practice Audit
                 </p>
-                <p className="text-xs text-slate-400">
-                  Preset: <span className="font-medium text-slate-200">{activePreset.label}</span> ({activePreset.tag})
+                <p className="text-xs text-gray-500">
+                  Preset: <span className="font-semibold text-gray-900">{activePreset.label}</span> ({activePreset.tag})
                 </p>
               </div>
-              <span className="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[11px] font-medium text-slate-300">
+              <span className="rounded-full border border-gray-200 bg-gray-50 px-2.5 py-1 text-[11px] font-medium text-gray-600">
                 26 working days/mo
               </span>
             </div>
 
-            {/* Slider 1: Missed Calls / Day */}
+            {/* Slider 1: Missed Calls / Day (Coral/Rose bleed driver) */}
             <div>
               <div className="flex items-center justify-between text-xs sm:text-sm">
-                <label htmlFor="slider-missed-calls" className="font-medium text-slate-200">
+                <label htmlFor="slider-missed-calls" className="font-medium text-gray-800">
                   Unanswered calls / day
                 </label>
-                <span className="font-mono font-bold text-rose-300">
+                <span className="font-mono font-bold text-rose-500">
                   {missedCalls} calls/day
                 </span>
               </div>
@@ -389,22 +383,22 @@ export function RevenueLeakRealitySection() {
                 max={40}
                 value={missedCalls}
                 onChange={(e) => setMissedCalls(Number(e.target.value))}
-                className="mt-2 h-2 w-full cursor-pointer appearance-none rounded-lg bg-slate-800 accent-rose-500"
+                className="mt-2 h-2 w-full cursor-pointer appearance-none rounded-lg bg-gray-200 accent-rose-400"
               />
-              <div className="mt-1 flex justify-between text-[11px] text-slate-500">
+              <div className="mt-1 flex justify-between text-[11px] text-gray-500">
                 <span>1 call</span>
                 <span>India avg: 4–18 missed calls/day</span>
                 <span>40 calls</span>
               </div>
             </div>
 
-            {/* Slider 2: Avg Consult / Booking Value */}
+            {/* Slider 2: Avg Consult / Booking Value (Synthycon Teal) */}
             <div>
               <div className="flex items-center justify-between text-xs sm:text-sm">
-                <label htmlFor="slider-consult-value" className="font-medium text-slate-200">
+                <label htmlFor="slider-consult-value" className="font-medium text-gray-800">
                   Avg consult / booking value
                 </label>
-                <span className="font-mono font-bold text-white">
+                <span className="font-mono font-bold text-gray-950">
                   {formatMoney(metrics.unitValue, region)}
                 </span>
               </div>
@@ -420,22 +414,22 @@ export function RevenueLeakRealitySection() {
                     ? setConsultValueInr(Number(e.target.value))
                     : setConsultValueUsd(Number(e.target.value))
                 }
-                className="mt-2 h-2 w-full cursor-pointer appearance-none rounded-lg bg-slate-800 accent-emerald-400"
+                className="mt-2 h-2 w-full cursor-pointer appearance-none rounded-lg bg-gray-200 accent-[#0F766E]"
               />
-              <div className="mt-1 flex justify-between text-[11px] text-slate-500">
+              <div className="mt-1 flex justify-between text-[11px] text-gray-500">
                 <span>{region === "india" ? "₹500" : "$80"}</span>
                 <span>{region === "india" ? "Consult / scan / dental" : "Visit / case production"}</span>
                 <span>{region === "india" ? "₹6,000" : "$800"}</span>
               </div>
             </div>
 
-            {/* Slider 3: No-Show Rate */}
+            {/* Slider 3: No-Show Rate (Coral/Rose bleed driver) */}
             <div>
               <div className="flex items-center justify-between text-xs sm:text-sm">
-                <label htmlFor="slider-no-show" className="font-medium text-slate-200">
+                <label htmlFor="slider-no-show" className="font-medium text-gray-800">
                   Current no-show rate (%)
                 </label>
-                <span className="font-mono font-bold text-amber-300">
+                <span className="font-mono font-bold text-rose-500">
                   {noShowRate}% empty slots
                 </span>
               </div>
@@ -446,22 +440,22 @@ export function RevenueLeakRealitySection() {
                 max={35}
                 value={noShowRate}
                 onChange={(e) => setNoShowRate(Number(e.target.value))}
-                className="mt-2 h-2 w-full cursor-pointer appearance-none rounded-lg bg-slate-800 accent-amber-400"
+                className="mt-2 h-2 w-full cursor-pointer appearance-none rounded-lg bg-gray-200 accent-rose-400"
               />
-              <div className="mt-1 flex justify-between text-[11px] text-slate-500">
+              <div className="mt-1 flex justify-between text-[11px] text-gray-500">
                 <span>5%</span>
                 <span>47-clinic avg: 19.4% → 7.1% w/ T-3h WhatsApp</span>
                 <span>35%</span>
               </div>
             </div>
 
-            {/* Slider 4: Monthly Google Profile Views */}
+            {/* Slider 4: Monthly Google Profile Views (Synthycon Teal) */}
             <div>
               <div className="flex items-center justify-between text-xs sm:text-sm">
-                <label htmlFor="slider-profile-views" className="font-medium text-slate-200">
+                <label htmlFor="slider-profile-views" className="font-medium text-gray-800">
                   Monthly Google Maps profile views
                 </label>
-                <span className="font-mono font-bold text-sky-300">
+                <span className="font-mono font-bold text-[#0F766E]">
                   {profileViews.toLocaleString("en-US")} views/mo
                 </span>
               </div>
@@ -473,9 +467,9 @@ export function RevenueLeakRealitySection() {
                 step={250}
                 value={profileViews}
                 onChange={(e) => setProfileViews(Number(e.target.value))}
-                className="mt-2 h-2 w-full cursor-pointer appearance-none rounded-lg bg-slate-800 accent-sky-400"
+                className="mt-2 h-2 w-full cursor-pointer appearance-none rounded-lg bg-gray-200 accent-[#0F766E]"
               />
-              <div className="mt-1 flex justify-between text-[11px] text-slate-500">
+              <div className="mt-1 flex justify-between text-[11px] text-gray-500">
                 <span>500 views</span>
                 <span>328-clinic benchmark: 3,000+ views</span>
                 <span>15,000 views</span>
@@ -483,32 +477,32 @@ export function RevenueLeakRealitySection() {
             </div>
           </div>
 
-          {/* Right: Live Bleed Telemetry + Protected Meter + Google Gauge */}
-          <div className="flex flex-col justify-between gap-4 rounded-2xl border border-white/10 bg-[#0B1B32] p-5 lg:col-span-6">
-            {/* Hero Metric: Daily Bleed & Annual Leakage */}
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-4">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-rose-200">
+          {/* Right: Dark #071426 Telemetry Readout Card (matches Hero device surface) */}
+          <div className="flex flex-col justify-between gap-4 rounded-2xl border border-slate-800 bg-[#071426] p-5 text-white shadow-xl lg:col-span-6">
+            {/* Hero Metrics: Coral/Rose Daily Bleed & Teal Recoverable Upside */}
+            <div className="grid gap-3.5 sm:grid-cols-2">
+              <div className="rounded-xl border border-rose-400/40 bg-rose-400/10 p-4">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-rose-300">
                   Daily Bleed Right Now
                 </p>
                 <p className="mt-1.5 text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
                   {formatMoney(metrics.dailyBleed, region)}
-                  <span className="text-xs font-medium text-rose-200"> / day</span>
+                  <span className="text-xs font-medium text-rose-400"> / day</span>
                 </p>
                 <p className="mt-1 text-[11px] text-rose-100/80">
                   {formatMoney(metrics.monthlyBleed, region)} slipping out every month
                 </p>
               </div>
 
-              <div className="rounded-xl border border-emerald-400/30 bg-emerald-500/10 p-4">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-emerald-200">
+              <div className="rounded-xl border border-teal-400/35 bg-teal-500/10 p-4">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-teal-300">
                   Estimated Recoverable Leakage
                 </p>
                 <p className="mt-1.5 text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
                   {formatMoney(metrics.annualRecoverableLeakage, region)}
-                  <span className="text-xs font-medium text-emerald-200"> / yr</span>
+                  <span className="text-xs font-medium text-teal-300"> / yr</span>
                 </p>
-                <p className="mt-1 text-[11px] text-emerald-100/80">
+                <p className="mt-1 text-[11px] text-teal-100/80">
                   {region === "india"
                     ? `${formatLakhsTag(metrics.annualRecoverableLeakage)} annual upside across ${activePreset.label}`
                     : `Annual upside across ${activePreset.label}`}
@@ -522,7 +516,7 @@ export function RevenueLeakRealitySection() {
                 <span className="font-semibold text-slate-200">
                   Daily Exposure vs Protected by Synthycon
                 </span>
-                <span className="inline-flex items-center gap-1 font-semibold text-emerald-300">
+                <span className="inline-flex items-center gap-1 font-semibold text-teal-300">
                   <ShieldCheck className="h-3.5 w-3.5" />
                   {formatMoney(metrics.protectedDaily, region)}/day recoverable (~82%)
                 </span>
@@ -532,13 +526,13 @@ export function RevenueLeakRealitySection() {
                 <div>
                   <div className="mb-1 flex justify-between text-[11px] text-slate-400">
                     <span>Without automation (“We’ll call them back”)</span>
-                    <span className="font-mono text-rose-300">
+                    <span className="font-mono font-semibold text-rose-400">
                       -{formatMoney(metrics.dailyBleed, region)}/day
                     </span>
                   </div>
                   <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-800">
                     <div
-                      className="h-full rounded-full bg-gradient-to-r from-rose-500 to-amber-500 transition-all duration-300"
+                      className="h-full rounded-full bg-gradient-to-r from-rose-400 to-rose-500 transition-all duration-300"
                       style={{ width: "100%" }}
                     />
                   </div>
@@ -547,13 +541,13 @@ export function RevenueLeakRealitySection() {
                 <div>
                   <div className="mb-1 flex justify-between text-[11px] text-slate-400">
                     <span>With Synthycon Attended → Satisfied → Review Loop</span>
-                    <span className="font-mono text-emerald-300">
+                    <span className="font-mono font-semibold text-teal-300">
                       +{formatMoney(metrics.protectedDaily, region)}/day saved
                     </span>
                   </div>
                   <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-800">
                     <div
-                      className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-teal-300 transition-all duration-300"
+                      className="h-full rounded-full bg-gradient-to-r from-teal-400 to-emerald-400 transition-all duration-300"
                       style={{ width: "82%" }}
                     />
                   </div>
@@ -562,13 +556,13 @@ export function RevenueLeakRealitySection() {
             </div>
 
             {/* Google Rating Reality Gauge */}
-            <div className="rounded-xl border border-sky-400/20 bg-sky-500/5 p-4">
+            <div className="rounded-xl border border-teal-400/20 bg-white/[0.04] p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-sky-200">
-                  <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-100">
+                  <Star className="h-3.5 w-3.5 fill-rose-400 text-rose-400" />
                   Google Maps Rating Reality ({profileViews.toLocaleString("en-US")} views/mo)
                 </span>
-                <span className="rounded-full bg-sky-400/15 px-2.5 py-0.5 text-[11px] font-bold text-sky-200">
+                <span className="rounded-full bg-teal-400/15 px-2.5 py-0.5 text-[11px] font-bold text-teal-200">
                   +{metrics.extraRatingCallsMo} extra patient calls/mo
                 </span>
               </div>
@@ -577,34 +571,34 @@ export function RevenueLeakRealitySection() {
                 <div className="rounded-lg border border-white/10 bg-slate-950/60 px-3 py-2">
                   <div className="flex items-center justify-between text-[11px]">
                     <span className="text-slate-400">Below 3.5★ (2.8% conv.)</span>
-                    <span className="font-mono font-semibold text-rose-300">
+                    <span className="font-mono font-semibold text-rose-400">
                       {metrics.lowRatingCallsMo} calls/mo
                     </span>
                   </div>
                   <div className="mt-1.5 h-1.5 w-full rounded-full bg-slate-800">
-                    <div className="h-full w-[47%] rounded-full bg-rose-400/80" />
+                    <div className="h-full w-[47%] rounded-full bg-rose-400" />
                   </div>
                 </div>
 
-                <div className="rounded-lg border border-emerald-400/25 bg-emerald-500/10 px-3 py-2">
+                <div className="rounded-lg border border-teal-400/25 bg-teal-500/10 px-3 py-2">
                   <div className="flex items-center justify-between text-[11px]">
-                    <span className="text-emerald-200">Above 4.5★ (5.9% conv.)</span>
-                    <span className="font-mono font-bold text-emerald-300">
+                    <span className="text-teal-200">Above 4.5★ (5.9% conv.)</span>
+                    <span className="font-mono font-bold text-teal-300">
                       {metrics.highRatingCallsMo} calls/mo
                     </span>
                   </div>
                   <div className="mt-1.5 h-1.5 w-full rounded-full bg-slate-800">
-                    <div className="h-full w-full rounded-full bg-emerald-400" />
+                    <div className="h-full w-full rounded-full bg-teal-400" />
                   </div>
                 </div>
               </div>
             </div>
 
-            {/* Dual Action CTAs */}
+            {/* Dual Action CTAs: Indigo matching Navbar + Dark Outline */}
             <div className="flex flex-col gap-2.5 pt-1 sm:flex-row">
               <Link
                 href="/login?mode=signup"
-                className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-400 px-5 py-3 text-sm font-bold text-slate-950 shadow-lg shadow-emerald-500/20 transition hover:bg-emerald-300"
+                className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#4F46E5] px-5 py-3 text-sm font-bold text-white shadow-lg shadow-indigo-500/25 transition hover:bg-[#4338CA]"
               >
                 Stop the Leak — Sign Up
                 <ArrowRight className="h-4 w-4" />
@@ -613,7 +607,7 @@ export function RevenueLeakRealitySection() {
                 href="#hero-try"
                 className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/20 bg-white/5 px-5 py-3 text-sm font-semibold text-white transition hover:border-white/40 hover:bg-white/10"
               >
-                <PhoneCall className="h-4 w-4 text-emerald-300" />
+                <PhoneCall className="h-4 w-4 text-teal-300" />
                 Test Live Call
               </a>
             </div>
@@ -622,58 +616,71 @@ export function RevenueLeakRealitySection() {
 
         {/* Punchy 4-Stat Benchmark Strip */}
         <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {regionalStats.map((stat) => (
-            <div
-              key={stat.label}
-              className="rounded-2xl border border-white/10 bg-white/[0.04] p-4 backdrop-blur"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xl font-extrabold tracking-tight text-white">
-                  {stat.metric}
-                </span>
-                <TrendingUp className="h-4 w-4 text-emerald-400" />
+          {regionalStats.map((stat) => {
+            const isBleed = stat.kind === "bleed";
+            return (
+              <div
+                key={stat.label}
+                className={`rounded-2xl border bg-white p-4 shadow-2xs ${
+                  isBleed ? "border-rose-200/80" : "border-gray-200"
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xl font-extrabold tracking-tight text-gray-950">
+                    {stat.metric}
+                  </span>
+                  <TrendingUp
+                    className={`h-4 w-4 ${isBleed ? "text-rose-400" : "text-[#0F766E]"}`}
+                  />
+                </div>
+                <p
+                  className={`mt-1 text-xs font-semibold ${
+                    isBleed ? "text-rose-600" : "text-[#0F766E]"
+                  }`}
+                >
+                  {stat.label}
+                </p>
+                <p className="mt-1 text-[11px] leading-relaxed text-gray-600">{stat.detail}</p>
               </div>
-              <p className="mt-1 text-xs font-semibold text-emerald-200">{stat.label}</p>
-              <p className="mt-1 text-[11px] leading-relaxed text-slate-400">{stat.detail}</p>
-            </div>
-          ))}
+            );
+          })}
         </div>
 
         {/* Collapsible Peer-Reviewed & Industry Sources Drawer */}
-        <div className="mt-6 rounded-2xl border border-white/10 bg-slate-950/60">
+        <div className="mt-6 rounded-2xl border border-gray-200 bg-white shadow-2xs">
           <button
             type="button"
             aria-expanded={sourcesOpen}
             onClick={() => setSourcesOpen((prev) => !prev)}
-            className="flex w-full items-center justify-between px-5 py-3.5 text-left text-xs font-semibold text-slate-200 transition hover:text-white sm:text-sm"
+            className="flex w-full items-center justify-between px-5 py-3.5 text-left text-xs font-semibold text-gray-800 transition hover:text-gray-950 sm:text-sm"
           >
             <span className="inline-flex items-center gap-2">
-              <BookOpen className="h-4 w-4 text-emerald-400" />
+              <BookOpen className="h-4 w-4 text-[#0F766E]" />
               View Research &amp; Sources ({region === "india" ? "India & South Asia" : "Global"} Evidence + Caveats)
             </span>
             <ChevronDown
-              className={`h-4 w-4 text-slate-400 transition-transform duration-200 ${
+              className={`h-4 w-4 text-gray-500 transition-transform duration-200 ${
                 sourcesOpen ? "rotate-180" : ""
               }`}
             />
           </button>
 
           {sourcesOpen && (
-            <div className="border-t border-white/10 px-5 py-4 text-xs leading-relaxed text-slate-300">
-              <p className="rounded-xl border border-amber-400/20 bg-amber-500/10 p-3 text-amber-100/90">
+            <div className="border-t border-gray-100 px-5 py-4 text-xs leading-relaxed text-gray-700">
+              <p className="rounded-xl border border-gray-200 bg-[#F8FAFC] p-3 text-gray-700">
                 {researchNotes.caveat}
               </p>
               <div className="mt-3 grid gap-3 md:grid-cols-3">
                 {researchNotes.citations.map((item) => (
                   <div
                     key={item.title}
-                    className="rounded-xl border border-white/10 bg-white/[0.03] p-3.5"
+                    className="rounded-xl border border-gray-200 bg-[#F8FAFC] p-3.5"
                   >
-                    <p className="flex items-start gap-1.5 font-semibold text-white">
-                      <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-400" />
+                    <p className="flex items-start gap-1.5 font-semibold text-gray-950">
+                      <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#0F766E]" />
                       <span>{item.title}</span>
                     </p>
-                    <p className="mt-1.5 text-[11px] leading-relaxed text-slate-300">
+                    <p className="mt-1.5 text-[11px] leading-relaxed text-gray-600">
                       {item.summary}
                     </p>
                   </div>
