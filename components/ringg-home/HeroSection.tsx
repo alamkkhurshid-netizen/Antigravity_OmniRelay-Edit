@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Phone,
   X,
@@ -184,7 +184,7 @@ export function HeroSection() {
   const cleanInitialPhone = stripRedundantCode(phoneInput, countryCode);
 
   return (
-    <section id="hero-try" className="relative overflow-hidden bg-white pt-7 pb-14 sm:pt-9 sm:pb-16 px-4 sm:px-6 border-b border-gray-100">
+    <section id="hero-try" className="relative overflow-hidden bg-white pt-10 pb-14 sm:pt-12 sm:pb-16 px-4 sm:px-6 border-b border-gray-100">
       {/* Subtle Ambient Dot Grid with Edge-Positioned Global Nodes (clear of center copy) */}
       <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-[520px] opacity-45">
         <svg viewBox="0 0 1200 480" fill="none" className="w-full h-full object-cover">
@@ -210,15 +210,14 @@ export function HeroSection() {
         </svg>
       </div>
 
-      <div className="relative z-10 max-w-6xl mx-auto text-center space-y-4 sm:space-y-5">
+      <div className="relative z-10 max-w-6xl mx-auto text-center space-y-5">
         <HeroStackLogoCluster />
 
         {/* Single-line smooth upward masked flipping headline */}
         <h1
           onMouseEnter={() => setHoverPaused(true)}
           onMouseLeave={() => setHoverPaused(false)}
-          style={{ "--reveal-delay": "1.12s" } as CSSProperties}
-          className="synthycon-hero-reveal flex flex-col lg:flex-row items-center justify-center gap-x-3 gap-y-1 text-[23px] sm:text-4xl lg:text-[42px] xl:text-[48px] font-semibold tracking-[-0.03em] leading-[1.2] text-gray-950 lg:whitespace-nowrap mx-auto"
+          className="flex flex-col lg:flex-row items-center justify-center gap-x-3 gap-y-1 text-[23px] sm:text-4xl lg:text-[42px] xl:text-[48px] font-semibold tracking-[-0.03em] leading-[1.2] text-gray-950 lg:whitespace-nowrap mx-auto"
         >
           <span
             ref={slotARef}
@@ -302,10 +301,7 @@ export function HeroSection() {
         </h1>
 
         {/* Outcome-First Positioning: Attended -> Satisfied -> Repeat Visits, Referrals & 5-Star Reviews */}
-        <p
-          style={{ "--reveal-delay": "1.20s" } as CSSProperties}
-          className="synthycon-hero-reveal text-[13.5px] sm:text-[15.5px] text-gray-600 max-w-2xl mx-auto leading-relaxed"
-        >
+        <p className="text-[13.5px] sm:text-[15.5px] text-gray-600 max-w-2xl mx-auto leading-relaxed">
           Never miss an inbound call or enquiry—or leave a booking slot empty again. Every enquiry is{" "}
           <strong className="font-semibold text-gray-950">Attended</strong> in under 1 second, every journey ends{" "}
           <strong className="font-semibold text-gray-950">Satisfied</strong>, and happy patients &amp; customers reward you with{" "}
@@ -315,8 +311,7 @@ export function HeroSection() {
         {/* Clean Single Country Code Pill with Inline SVG Flag + Phone Input + Cached Demo Trigger */}
         <form
           onSubmit={handleTrySubmit}
-          style={{ "--reveal-delay": "1.28s" } as CSSProperties}
-          className="synthycon-hero-reveal max-w-xl mx-auto rounded-full border border-gray-200 bg-white p-1.5 pl-2 sm:pl-2.5 shadow-lg shadow-gray-200/50 hover:border-gray-300 focus-within:ring-2 focus-within:ring-[#0F766E]/25 focus-within:border-[#0F766E] transition-all flex items-center gap-1.5 sm:gap-2"
+          className="max-w-xl mx-auto rounded-full border border-gray-200 bg-white p-1.5 pl-2 sm:pl-2.5 shadow-lg shadow-gray-200/50 hover:border-gray-300 focus-within:ring-2 focus-within:ring-[#0F766E]/25 focus-within:border-[#0F766E] transition-all flex items-center gap-1.5 sm:gap-2"
         >
           <div className="relative inline-flex items-center gap-1 rounded-full bg-gray-50 border border-gray-200 pl-2 pr-1.5 py-2 shrink-0">
             <CountryFlagSvg code={countryCode} />
@@ -355,7 +350,7 @@ export function HeroSection() {
         </form>
 
         {/* Compact Single Trust & Outcome Hook Strip (raises phone showcase above the fold) */}
-        <div style={{ "--reveal-delay": "1.34s" } as CSSProperties} className="synthycon-hero-reveal space-y-1.5">
+        <div className="space-y-1.5">
           <p className="text-[11px] text-gray-600 px-2">
             Instant interactive preview — no sales spam, no credit card.
           </p>
@@ -380,7 +375,7 @@ export function HeroSection() {
         </div>
 
         {/* Mobile Screen Trio + Switchable Executive Web Views */}
-        <div style={{ "--reveal-delay": "1.42s" } as CSSProperties} className="synthycon-hero-reveal pt-1 space-y-3">
+        <div className="pt-1 space-y-3">
           {/* Interactive View Switch Pills (Mobile & Desktop) */}
           <div
             role="tablist"
