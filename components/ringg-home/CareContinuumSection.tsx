@@ -34,23 +34,23 @@ const PILLARS: PillarConfig[] = [
   {
     id: 1,
     num: "01",
-    title: "Synthycon Access",
-    subtitle: "QR, Maya Voice & WhatsApp intake",
-    chips: ["Identity Gateway", "Maya Desk", "Verified Visit"],
+    title: "Answer & Book",
+    subtitle: "Phone, WhatsApp & walk-in QR to confirmed slot",
+    chips: ["Voice Pickup", "WhatsApp Flow", "Verified Slot"],
     liveSentence:
-      "Maya answered inbound call in Hindi/English and confirmed Dr. Sen’s 11:30 AM OPD slot.",
+      "Maya answered the inbound call in Hindi & English and confirmed tomorrow’s 11:30 AM consultation.",
     detailSteps: [
       {
-        title: "Clinic Identity Gateway",
-        note: "Dedicated QR, phone, WhatsApp & booking page",
+        title: "Clinic Entry Point",
+        note: "Dedicated phone line, WhatsApp chat, and reception QR poster",
       },
       {
-        title: "Maya Access Desk",
-        note: "Enquiries, booking, reschedule, callback & handoff",
+        title: "Multilingual Booking",
+        note: "Answers tariff questions, checks doctor timing, and handles reschedules",
       },
       {
-        title: "Verified Care Visit",
-        note: "Clinic, doctor, service & encounter confirmation",
+        title: "Instant Confirmation",
+        note: "Sends token number and Google Maps clinic pin over WhatsApp",
       },
     ],
     icon: PhoneCall,
@@ -63,22 +63,22 @@ const PILLARS: PillarConfig[] = [
     id: 2,
     num: "02",
     title: "Synthycon Clinic Cloud",
-    subtitle: "Operations, clinical records & counter audit",
-    chips: ["ClinicOS", "Doctor Desk", "Revenue Audit"],
+    subtitle: "OPD queue, digital Rx & daily counter settlement",
+    chips: ["OPD Queue", "2-Page Rx", "Counter Audit"],
     liveSentence:
-      "Visit encounter logged in ClinicOS Workspace — ₹800 counter payment & attendance reconciled.",
+      "Consultation logged in Clinic Cloud — ₹1,200 UPI/cash settlement and follow-up date reconciled.",
     detailSteps: [
       {
-        title: "ClinicOS Workspace",
-        note: "Schedule, CRM, inbox, tasks, consent & timeline",
+        title: "Front-Desk Workspace",
+        note: "Live doctor roster, patient CRM, inbox, and consent logs",
       },
       {
-        title: "Doctor Workspace",
-        note: "Consultation records, Rx docs & authorised chat",
+        title: "Doctor Rx Desk",
+        note: "Specialty-mapped Digital Rx templates and printable PDF output",
       },
       {
-        title: "Revenue Intelligence",
-        note: "Access, conversion, attendance & reconciliation",
+        title: "Counter Reconciliation",
+        note: "Tracks call pickup rate, walk-in conversion, and daily collections",
       },
     ],
     icon: Building2,
@@ -91,22 +91,22 @@ const PILLARS: PillarConfig[] = [
     id: 3,
     num: "03",
     title: "SynthyCare Patient Companion",
-    subtitle: "Patient-owned health vault & adherence loop",
-    chips: ["CarePass", "CareCall AI", "CarePoints"],
+    subtitle: "Zero-app health pass, pill alarms & adherence",
+    chips: ["Care Pass", "Pill Alarms", "Follow-Ups"],
     liveSentence:
-      "CarePass unlocked on verified mobile — 8:00 PM dose voice reminder & CarePoints active.",
+      "Patient Care Pass opened on mobile — 8:00 PM dose reminder and revisit schedule active.",
     detailSteps: [
       {
-        title: "CarePass Invitation → Care Passport",
-        note: "Zero-app health vault: visits, prescriptions & reports",
+        title: "Mobile Care Pass",
+        note: "Zero-app health pass storing visits, Rx PDFs, and scan reports",
       },
       {
-        title: "CareCall AI · Family Circle · DailyWell AI",
-        note: "Voice pill alarms, elder-parent sharing & daily habits",
+        title: "Medication Reminders",
+        note: "Automated WhatsApp & voice dose alarms plus elder-care sharing",
       },
       {
-        title: "My Health Review → CarePoints",
-        note: "Adherence curves & rewards for healthy follow-up",
+        title: "Revisit & Review Loop",
+        note: "Timely check-in prompts that drive follow-up visits and 5★ reviews",
       },
     ],
     icon: HeartPulse,
@@ -119,29 +119,29 @@ const PILLARS: PillarConfig[] = [
     id: 4,
     num: "04",
     title: "DoctorConnect",
-    subtitle: "Scoped post-visit windows with clinical control",
-    chips: ["Consult Window", "Priority Callback", "Control"],
+    subtitle: "Controlled post-visit follow-up & urgent handoffs",
+    chips: ["Scheduled Consult", "Priority Desk", "Safety Bounds"],
     liveSentence:
-      "Time-limited Care Window opened safely — doctor retains full Clinical Control.",
+      "Time-boxed post-visit check-in active — doctor keeps full clinical control.",
     detailSteps: [
       {
-        title: "Consult Window",
-        note: "Paid, scheduled digital consultation",
+        title: "Scheduled Tele-Consult",
+        note: "Paid, time-bound follow-up slots synced to doctor calendar",
       },
       {
-        title: "Priority Callback & Care Window",
-        note: "Urgent human callback (non-emergency) & post-visit chat",
+        title: "Priority Desk Callback",
+        note: "Urgent non-emergency callbacks routed directly to clinic staff",
       },
       {
-        title: "Clinical Control",
-        note: "Doctor can close, redirect, block misuse or escalate",
+        title: "Clinical Boundaries",
+        note: "Clinician can close, redirect, or trigger 108 emergency guidance",
       },
     ],
     icon: Stethoscope,
-    dotColor: "#6366F1",
+    dotColor: "#4F46E5",
     badgeColor: "bg-indigo-50 text-indigo-800 border-indigo-200",
     ringClass:
-      "border-indigo-400 shadow-[0_14px_38px_rgba(99,102,241,0.12)] ring-2 ring-indigo-500/15",
+      "border-indigo-400 shadow-[0_14px_38px_rgba(79,70,229,0.12)] ring-2 ring-indigo-500/15",
   },
 ];
 
@@ -168,7 +168,7 @@ function PillarCard({
     <button
       type="button"
       onClick={onSelect}
-      onMouseEnter={onSelect}
+      aria-pressed={isActive}
       className={`w-full text-left rounded-2xl border bg-white p-4 sm:p-5 transition-all duration-300 cursor-pointer ${
         isActive
           ? `${pillar.ringClass} scale-[1.015]`
@@ -183,7 +183,7 @@ function PillarCard({
             <Icon className="w-4 h-4" />
           </div>
           <div>
-            <div className="text-[10px] font-mono uppercase tracking-wider text-gray-400">
+            <div className="text-[10px] font-mono uppercase tracking-wider text-gray-600">
               {pillar.num}
             </div>
             <h3 className="text-sm font-semibold text-gray-950 leading-tight">
@@ -196,7 +196,7 @@ function PillarCard({
         )}
       </div>
 
-      <p className="text-[12px] text-gray-500 mb-3 leading-snug">{pillar.subtitle}</p>
+      <p className="text-[12px] text-gray-600 mb-3 leading-snug">{pillar.subtitle}</p>
 
       <div className="flex flex-wrap gap-1.5">
         {pillar.chips.map((chip) => (
@@ -205,7 +205,7 @@ function PillarCard({
             className={`rounded-full px-2.5 py-0.5 text-[10.5px] font-medium border ${
               isActive
                 ? pillar.badgeColor
-                : "bg-gray-50 text-gray-600 border-gray-200/70"
+                : "bg-gray-50 text-gray-700 border-gray-200/80"
             }`}
           >
             {chip}
@@ -222,6 +222,9 @@ export function CareContinuumSection() {
 
   useEffect(() => {
     if (!isAutoPlaying) return;
+    if (typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      return;
+    }
     const timer = setInterval(() => {
       setActivePillar((prev) => (prev === 4 ? 1 : ((prev + 1) as PillarId)));
     }, 3600);
@@ -238,27 +241,25 @@ export function CareContinuumSection() {
   return (
     <section
       id="care-continuum"
-      className="border-t border-gray-100 bg-white py-20 sm:py-24"
+      className="bg-white py-18 sm:py-22"
     >
-      <div className="max-w-[1160px] mx-auto px-5 sm:px-8">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Crisp Editorial Header */}
         <div className="text-center max-w-2xl mx-auto mb-10">
           <div className="inline-flex items-center gap-2 rounded-full border border-gray-200 bg-gray-50 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-gray-700 mb-3.5">
             <span className="h-1.5 w-1.5 rounded-full bg-teal-600 animate-pulse" />
             Synthycon Care Continuum
           </div>
-          <h2 className="text-3xl sm:text-[40px] font-semibold tracking-tight text-gray-950 leading-[1.14]">
-            One connected loop from first call to continuous care.
+          <h2 className="text-3xl sm:text-[40px] font-semibold tracking-[-0.025em] text-gray-950 leading-[1.12]">
+            One connected loop from first call to repeat visit.
           </h2>
-          <p className="mt-3 text-[14px] sm:text-[15px] text-gray-500 leading-relaxed">
-            Every enquiry, clinic encounter, patient companion pass, and doctor follow-up
-            flows through one auditable trust fabric.
+          <p className="mt-3 text-[14px] sm:text-[15px] text-gray-600 leading-relaxed">
+            Every enquiry, clinic consultation, patient Care Pass, and doctor follow-up stays synced in one auditable patient timeline.
           </p>
         </div>
 
-        {/* Bolna-Style Calm Light Canvas */}
+        {/* Calm Light Canvas */}
         <div className="relative rounded-3xl border border-gray-200/85 bg-[#F7F8FA] p-5 sm:p-8 lg:p-10 overflow-hidden">
-          {/* Subtle dot grid texture */}
           <div
             aria-hidden="true"
             className="pointer-events-none absolute inset-0 opacity-45"
@@ -269,7 +270,7 @@ export function CareContinuumSection() {
           />
 
           <div className="relative z-10 space-y-6">
-            {/* Top Bolna-Style Floating "Live" Bubble + Playback Control */}
+            {/* Floating Live Event Strip + Playback Control */}
             <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
               <div className="hidden sm:block w-28" />
 
@@ -284,10 +285,9 @@ export function CareContinuumSection() {
                     Live
                   </span>
                 </div>
-                <p className="text-[12.5px] sm:text-[13px] text-gray-600 leading-snug">
+                <p className="text-[12.5px] sm:text-[13px] text-gray-700 leading-snug">
                   {current.liveSentence}
                 </p>
-                {/* Downward speech triangle like Bolna */}
                 <div
                   aria-hidden="true"
                   className="hidden lg:block absolute -bottom-2 left-1/2 -translate-x-1/2 w-3.5 h-3.5 bg-white border-r border-b border-gray-200/90 rotate-45"
@@ -311,58 +311,51 @@ export function CareContinuumSection() {
               </button>
             </div>
 
-            {/* DESKTOP BOLNA RADIAL CANVAS (4 clean cards orbiting Glowing Synthycon Core) */}
+            {/* DESKTOP RADIAL CANVAS */}
             <div className="hidden lg:block relative py-4">
               <div className="grid grid-cols-[1fr_240px_1fr] items-center gap-6 relative">
-                {/* Animated Curved Bezier Conduits connecting Center Orb to 4 Nodes */}
                 <svg
                   viewBox="0 0 1000 320"
                   fill="none"
                   className="pointer-events-none absolute inset-0 w-full h-full"
                   preserveAspectRatio="none"
                 >
-                  {/* Center (500, 160) -> Top-Left (240, 75) */}
                   <path
-                    id="bolna-path-1"
+                    id="continuum-path-1"
                     d="M 500 160 C 400 160, 350 75, 250 75"
                     stroke={activePillar === 1 ? "#0F766E" : "#CBD5E1"}
                     strokeWidth={activePillar === 1 ? "2.4" : "1.5"}
                     className="transition-all duration-300"
                   />
-                  {/* Center (500, 160) -> Bottom-Left (240, 245) */}
                   <path
-                    id="bolna-path-2"
+                    id="continuum-path-2"
                     d="M 500 160 C 400 160, 350 245, 250 245"
                     stroke={activePillar === 2 ? "#0284C7" : "#CBD5E1"}
                     strokeWidth={activePillar === 2 ? "2.4" : "1.5"}
                     className="transition-all duration-300"
                   />
-                  {/* Center (500, 160) -> Top-Right (750, 75) */}
                   <path
-                    id="bolna-path-3"
+                    id="continuum-path-3"
                     d="M 500 160 C 600 160, 650 75, 750 75"
                     stroke={activePillar === 3 ? "#059669" : "#CBD5E1"}
                     strokeWidth={activePillar === 3 ? "2.4" : "1.5"}
                     className="transition-all duration-300"
                   />
-                  {/* Center (500, 160) -> Bottom-Right (750, 245) */}
                   <path
-                    id="bolna-path-4"
+                    id="continuum-path-4"
                     d="M 500 160 C 600 160, 650 245, 750 245"
-                    stroke={activePillar === 4 ? "#6366F1" : "#CBD5E1"}
+                    stroke={activePillar === 4 ? "#4F46E5" : "#CBD5E1"}
                     strokeWidth={activePillar === 4 ? "2.4" : "1.5"}
                     className="transition-all duration-300"
                   />
 
-                  {/* Smooth glowing light particle traveling along active beam */}
                   <circle r="4.5" fill={current.dotColor}>
                     <animateMotion dur="1.6s" repeatCount="indefinite">
-                      <mpath href={`#bolna-path-${activePillar}`} />
+                      <mpath href={`#continuum-path-${activePillar}`} />
                     </animateMotion>
                   </circle>
                 </svg>
 
-                {/* Left Column: 01 Access + 02 Clinic Cloud */}
                 <div className="space-y-6 relative z-10">
                   <PillarCard
                     pillar={PILLARS[0]}
@@ -376,7 +369,6 @@ export function CareContinuumSection() {
                   />
                 </div>
 
-                {/* Center Concentric Glowing Orb (Bolna Focal Hub) */}
                 <div className="relative z-10 flex flex-col items-center justify-center">
                   <div className="relative flex items-center justify-center w-44 h-44">
                     <div className="absolute inset-0 rounded-full bg-teal-400/10 animate-ping [animation-duration:3.5s]" />
@@ -396,7 +388,6 @@ export function CareContinuumSection() {
                   </span>
                 </div>
 
-                {/* Right Column: 03 Patient Companion + 04 DoctorConnect */}
                 <div className="space-y-6 relative z-10">
                   <PillarCard
                     pillar={PILLARS[2]}
@@ -424,14 +415,14 @@ export function CareContinuumSection() {
               ))}
             </div>
 
-            {/* Focused Step Detail Strip (Progressive Disclosure for the Active Pillar) */}
+            {/* Focused Step Detail Strip */}
             <div className="rounded-2xl border border-gray-200/90 bg-white p-4 sm:p-5 shadow-2xs">
               <div className="flex flex-wrap items-center justify-between gap-2 mb-3 pb-2.5 border-b border-gray-100">
                 <div className="text-xs font-semibold text-gray-900">
                   Inside {current.num} · {current.title}
                 </div>
-                <span className="text-[11px] text-gray-500">
-                  Click any card above to inspect workflow stages
+                <span className="text-[11px] text-gray-600">
+                  Click any stage card above to inspect clinic steps
                 </span>
               </div>
 
@@ -441,14 +432,14 @@ export function CareContinuumSection() {
                     key={step.title}
                     className="rounded-xl bg-gray-50/80 border border-gray-200/70 p-3 flex items-start gap-2.5"
                   >
-                    <span className="w-5 h-5 rounded-full bg-gray-950 text-white text-[10px] font-bold flex items-center justify-center shrink-0 mt-0.5">
+                    <span className="w-5 h-5 rounded-full bg-[#071426] text-white text-[10px] font-bold flex items-center justify-center shrink-0 mt-0.5">
                       {idx + 1}
                     </span>
                     <div className="min-w-0">
                       <div className="text-[12.5px] font-semibold text-gray-950 flex items-center gap-1">
                         <span className="truncate">{step.title}</span>
                         {idx < current.detailSteps.length - 1 && (
-                          <ArrowRight className="hidden md:inline w-3 h-3 text-gray-400 shrink-0" />
+                          <ArrowRight className="hidden md:inline w-3 h-3 text-gray-500 shrink-0" />
                         )}
                       </div>
                       <p className="text-[11px] text-gray-600 mt-0.5 leading-snug">
@@ -460,7 +451,7 @@ export function CareContinuumSection() {
               </div>
             </div>
 
-            {/* Clean Footer Governance Spine: Synthycon Trust Fabric */}
+            {/* Governance Spine */}
             <div className="rounded-2xl bg-[#071426] text-white px-4 py-3 flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 text-[11px]">
               <span className="inline-flex items-center gap-1.5 font-semibold text-teal-300 uppercase tracking-wider mr-1">
                 <ShieldCheck className="w-3.5 h-3.5" />

@@ -82,27 +82,27 @@ const GLOBAL_MARKETS = [
   {
     code: "+91",
     label: "India Primary · +91",
-    pillTone: "border-orange-200/90 bg-gradient-to-r from-orange-50/70 via-white to-emerald-50/70 text-gray-800",
+    pillTone: "border-teal-200 bg-white text-gray-900",
   },
   {
     code: "+971",
     label: "UAE · +971",
-    pillTone: "border-emerald-200/90 bg-gradient-to-r from-rose-50/60 via-white to-emerald-50/60 text-gray-800",
+    pillTone: "border-gray-200 bg-white text-gray-800",
   },
   {
     code: "+44",
     label: "UK · +44",
-    pillTone: "border-blue-200/90 bg-gradient-to-r from-blue-50/65 via-white to-rose-50/55 text-gray-800",
+    pillTone: "border-gray-200 bg-white text-gray-800",
   },
   {
     code: "+1",
     label: "North America · +1",
-    pillTone: "border-indigo-200/90 bg-gradient-to-r from-rose-50/60 via-white to-indigo-50/65 text-gray-800",
+    pillTone: "border-gray-200 bg-white text-gray-800",
   },
   {
     code: "+65",
     label: "Singapore · +65",
-    pillTone: "border-rose-200/90 bg-gradient-to-r from-rose-50/70 via-white to-gray-50 text-gray-800",
+    pillTone: "border-gray-200 bg-white text-gray-800",
   },
 ];
 
@@ -110,29 +110,27 @@ export function GlobalHealthcareReadySection() {
   return (
     <section
       id="healthcare-ready"
-      className="border-t border-gray-100 bg-white py-20 sm:py-24"
+      className="border-y border-gray-200/80 bg-[#F8FAFC] py-18 sm:py-22"
     >
-      <div className="max-w-[1200px] mx-auto px-5 sm:px-8">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-6 mb-12">
           <div className="max-w-2xl">
             <div className="inline-flex items-center gap-2 rounded-full border border-teal-200 bg-teal-50/70 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-teal-800 mb-4">
               <span className="h-1.5 w-1.5 rounded-full bg-teal-600 animate-pulse" />
               Live Today · Global Healthcare Stack
             </div>
-            <h2 className="text-3xl sm:text-[42px] font-semibold tracking-tight text-gray-950 leading-[1.12]">
+            <h2 className="text-3xl sm:text-[40px] font-semibold tracking-[-0.025em] text-gray-950 leading-[1.12]">
               Built for clinics, hospitals &amp; diagnostics worldwide.
             </h2>
             <p className="mt-4 text-[14.5px] sm:text-[15.5px] text-gray-600 leading-relaxed">
-              While Synthycon Flow adapts to any service business, our healthcare stack is
-              production-ready out of the box — engineered in India for medical teams
-              operating locally or across borders.
+              Engineered in India and ready out of the box for outpatient desks, surgical centres, and diagnostic chains operating locally or across borders.
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
             <Link
-              href="/clinic"
-              className="inline-flex items-center gap-1.5 rounded-full bg-gray-950 px-5 py-2.5 text-[13.5px] font-medium text-white hover:bg-gray-800 transition-colors"
+              href="/clinics"
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#4F46E5] px-5 py-2.5 text-[13.5px] font-semibold text-white hover:bg-[#4338CA] transition-colors"
             >
               Explore Clinics &amp; Hospitals
               <ArrowUpRight className="w-4 h-4" />

@@ -2,57 +2,56 @@
 
 import { useEffect, useState } from "react";
 import Image from "next/image";
-import { Zap, User, Mic, MessageSquare, Sparkles } from "lucide-react";
+import { Zap, User, Mic, MessageSquare, Sparkles, ArrowRight } from "lucide-react";
 
-const TRICOLOR_CLASSES = [
-  "text-[#FF9933] drop-shadow-[0_0_12px_rgba(255,153,51,0.32)]", // India Saffron
-  "text-[#000080] drop-shadow-[0_0_10px_rgba(0,0,128,0.18)]", // Ashoka Navy
-  "text-[#138808] drop-shadow-[0_0_12px_rgba(19,136,8,0.28)]", // India Green
+const HIGHLIGHT_CLASSES = [
+  "text-[#C2410C] font-semibold",
+  "text-[#4F46E5] font-semibold",
+  "text-[#0F766E] font-semibold",
 ] as const;
 
 const LANGUAGE_SHOWCASE = [
-  { word: "English", tricolorIdx: 1 },
-  { word: "नमस्ते", tricolorIdx: 0 },
-  { word: "নমস্কার", tricolorIdx: 2 },
-  { word: "25+ languages", tricolorIdx: 0 },
-  { word: "தமிழ்", tricolorIdx: 1 },
-  { word: "হ্যালো", tricolorIdx: 2 },
-  { word: "Bonjour", tricolorIdx: 1 },
-  { word: "ಹಲೋ", tricolorIdx: 0 },
-  { word: "മലയാളം", tricolorIdx: 2 },
-  { word: "नमस्कार", tricolorIdx: 0 },
-  { word: "హలో", tricolorIdx: 1 },
-  { word: "નમસ્તે", tricolorIdx: 2 },
-  { word: "ਪੰਜਾਬੀ", tricolorIdx: 0 },
-  { word: "Hola", tricolorIdx: 1 },
-  { word: "مرحبا", tricolorIdx: 2 },
+  { word: "English", accentIdx: 1 },
+  { word: "नमस्ते", accentIdx: 0 },
+  { word: "নমস্কার", accentIdx: 2 },
+  { word: "25+ languages", accentIdx: 0 },
+  { word: "தமிழ்", accentIdx: 1 },
+  { word: "হ্যালো", accentIdx: 2 },
+  { word: "Bonjour", accentIdx: 1 },
+  { word: "ಹಲೋ", accentIdx: 0 },
+  { word: "മലയാളം", accentIdx: 2 },
+  { word: "नमस्कार", accentIdx: 0 },
+  { word: "హలో", accentIdx: 1 },
+  { word: "નમસ્તે", accentIdx: 2 },
+  { word: "ਪੰਜਾਬੀ", accentIdx: 0 },
+  { word: "Hola", accentIdx: 1 },
+  { word: "مرحبا", accentIdx: 2 },
 ] as const;
 
 const ORCHESTRATION_STEPS = [
   {
-    code: "01 · STT",
+    code: "01 · ROSTER",
     label: "Check live doctor roster & slot availability",
     latency: "180ms",
   },
   {
-    code: "02 · SLOT",
+    code: "02 · BOOKING",
     label: "Confirm 11:30 AM appointment & lock calendar",
     latency: "290ms",
   },
   {
-    code: "03 · SYNC",
-    label: "Dispatch WhatsApp confirmation & desk alert",
+    code: "03 · WHATSAPP",
+    label: "Dispatch WhatsApp Care Pass & desk alert",
     latency: "540ms",
   },
 ];
 
-const WAVE_HEIGHTS = [36, 62, 92, 48, 84, 100, 56, 78, 42, 88, 66, 94, 52, 40];
+const WAVE_HEIGHTS = [36, 62, 92, 48, 84, 100, 56, 78, 42, 88, 66, 94];
 
 type MultilingualTurn = {
   id: string;
   lang: string;
   badgeClass: string;
-  beamColor: string;
   incoming: string;
   incomingGloss: string;
   reply: string;
@@ -65,7 +64,6 @@ const CONTEXT_TURNS: MultilingualTurn[] = [
     id: "hi",
     lang: "Hindi · हिन्दी",
     badgeClass: "bg-orange-50 text-[#C2410C] border-orange-200",
-    beamColor: "#FF9933",
     incoming: "“कल सुबह 11 बजे डॉ. सेन का स्लॉट मिलेगा?”",
     incomingGloss: "Caller asks in Hindi for tomorrow 11 AM slot",
     reply: "“जी हाँ, कल सुबह 11:30 AM का स्लॉट बुक हो गया है — WhatsApp भेज दिया।”",
@@ -76,7 +74,6 @@ const CONTEXT_TURNS: MultilingualTurn[] = [
     id: "bn",
     lang: "Bengali · বাংলা",
     badgeClass: "bg-emerald-50 text-[#15803D] border-emerald-200",
-    beamColor: "#138808",
     incoming: "“কাল সকালে ডাঃ সেনগুপ্তর অ্যাপয়েন্টমেন্ট পাওয়া যাবে?”",
     incomingGloss: "Caller asks in Bengali for tomorrow morning OPD",
     reply: "“হ্যাঁ, কাল সকাল ১১:৩০-এ আপনার স্লট কনফার্ম হয়েছে — Care Pass পাঠিয়ে দিলাম।”",
@@ -86,8 +83,7 @@ const CONTEXT_TURNS: MultilingualTurn[] = [
   {
     id: "en",
     lang: "English · Global",
-    badgeClass: "bg-indigo-50 text-[#000080] border-indigo-200",
-    beamColor: "#000080",
+    badgeClass: "bg-indigo-50 text-[#4F46E5] border-indigo-200",
     incoming: "“Can I reschedule tomorrow’s MRI scan to 4:00 PM?”",
     incomingGloss: "Global patient requests reschedule via WhatsApp/Voice",
     reply: "“Done! Moved your MRI slot to 4:00 PM tomorrow & sent prep checklist.”",
@@ -98,7 +94,6 @@ const CONTEXT_TURNS: MultilingualTurn[] = [
     id: "ta",
     lang: "Tamil · தமிழ்",
     badgeClass: "bg-teal-50 text-teal-800 border-teal-200",
-    beamColor: "#0F766E",
     incoming: "“நாளை காலை 11 மணிக்கு மருத்துவரை பார்க்க முடியுமா?”",
     incomingGloss: "Caller asks in Tamil for doctor consultation",
     reply: "“நிச்சயமாக, நாளை 11:30 AM நேரம் உறுதி செய்யப்பட்டது — WhatsApp அனுப்பியுள்ளோம்.”",
@@ -109,7 +104,6 @@ const CONTEXT_TURNS: MultilingualTurn[] = [
     id: "ar",
     lang: "Arabic · العربية",
     badgeClass: "bg-sky-50 text-sky-800 border-sky-200",
-    beamColor: "#0284C7",
     incoming: "“هل يتوفر موعد غداً الساعة ١١ صباحاً؟”",
     incomingGloss: "Patient enquires in Arabic from MEA desk",
     reply: "“نعم، تم تأكيد موعدك غداً الساعة ١١:٣٠ صباحاً وإرسال البطاقة عبر واتساب.”",
@@ -120,70 +114,82 @@ const CONTEXT_TURNS: MultilingualTurn[] = [
 
 export function TechStackSection() {
   const [activeLangIdx, setActiveLangIdx] = useState(0);
+  const [langAuto, setLangAuto] = useState(true);
   const [activeTurnIdx, setActiveTurnIdx] = useState(0);
+  const [turnAuto, setTurnAuto] = useState(true);
   const [orchStep, setOrchStep] = useState(0);
 
   useEffect(() => {
-    const langTimer = window.setInterval(() => {
-      setActiveLangIdx((prev) => (prev + 1) % LANGUAGE_SHOWCASE.length);
-    }, 1150);
+    if (typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      return;
+    }
+
+    const langTimer = langAuto
+      ? window.setInterval(() => {
+          setActiveLangIdx((prev) => (prev + 1) % LANGUAGE_SHOWCASE.length);
+        }, 1600)
+      : null;
 
     const orchTimer = window.setInterval(() => {
       setOrchStep((prev) => (prev + 1) % ORCHESTRATION_STEPS.length);
-    }, 1800);
+    }, 2200);
 
-    const turnTimer = window.setInterval(() => {
-      setActiveTurnIdx((prev) => (prev + 1) % CONTEXT_TURNS.length);
-    }, 3400);
+    const turnTimer = turnAuto
+      ? window.setInterval(() => {
+          setActiveTurnIdx((prev) => (prev + 1) % CONTEXT_TURNS.length);
+        }, 3800)
+      : null;
 
     return () => {
-      window.clearInterval(langTimer);
+      if (langTimer) window.clearInterval(langTimer);
       window.clearInterval(orchTimer);
-      window.clearInterval(turnTimer);
+      if (turnTimer) window.clearInterval(turnTimer);
     };
-  }, []);
+  }, [langAuto, turnAuto]);
 
   const activeTurn = CONTEXT_TURNS[activeTurnIdx];
 
   return (
-    <section className="bg-white py-20 sm:py-24 px-5 sm:px-8 border-b border-gray-100">
-      <div className="max-w-6xl mx-auto space-y-12">
-        <div className="max-w-2xl space-y-2">
-          <h2 className="text-3xl sm:text-4xl font-semibold tracking-tight text-gray-950">
-            Industry-leading voice tech, built for India &amp; global teams.
+    <section className="border-y border-gray-200/80 bg-[#F8FAFC] py-18 sm:py-22 px-4 sm:px-6 lg:px-8">
+      <div className="max-w-6xl mx-auto space-y-10">
+        <div className="max-w-2xl space-y-2.5">
+          <h2 className="text-3xl sm:text-[40px] font-semibold tracking-[-0.025em] leading-[1.12] text-gray-950">
+            Natural patient conversations, built for India &amp; global clinics.
           </h2>
-          <p className="text-base text-gray-500">
-            Natural multilingual accents, automatic India tricolor cycling fluency, and
-            real-time cross-channel context built into one stack.
+          <p className="text-sm sm:text-base text-gray-600 leading-relaxed">
+            Patients speak naturally in Hindi, Bengali, Tamil, English, or 25+ configurable languages—Maya detects the language mid-sentence and books verified doctor slots with zero “Press 1” phone menus.
           </p>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {/* Card 1: Large Ringg-Style Open Typography + Automatic India Tricolor Loop */}
-          <div className="rounded-2xl border border-gray-200 bg-white p-7 flex flex-col justify-between space-y-6">
+          {/* Card 1: Multilingual Fluency */}
+          <div className="rounded-2xl border border-gray-200 bg-white p-6 sm:p-7 flex flex-col justify-between space-y-5 shadow-2xs">
             <div className="space-y-1.5">
               <h3 className="text-lg font-semibold text-gray-950">
                 Native Indian &amp; Global Multilingual Fluency
               </h3>
-              <p className="text-sm text-gray-500">
-                Maya auto-detects and switches seamlessly across Hindi, Bengali, Tamil, English,
-                and global languages mid-call.
+              <p className="text-sm text-gray-600">
+                Out of the box in English, Hindi &amp; Bengali—plus Tamil, Arabic, and 25+ regional &amp; international packs.
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-4 py-7 sm:py-9 px-5 min-h-[195px] rounded-xl bg-gray-50/70 border border-gray-100">
+            <div className="flex flex-wrap items-center justify-center gap-x-5 sm:gap-x-6 gap-y-3.5 py-6 sm:py-8 px-4 min-h-[190px] rounded-xl bg-gray-50/80 border border-gray-200/70">
               {LANGUAGE_SHOWCASE.map((item, idx) => {
                 const isActive = idx === activeLangIdx;
                 const colorClass = isActive
-                  ? `${TRICOLOR_CLASSES[item.tricolorIdx]} font-semibold scale-110`
-                  : "text-gray-400 hover:text-gray-600 scale-100";
+                  ? `${HIGHLIGHT_CLASSES[item.accentIdx]} scale-110`
+                  : "text-gray-600 hover:text-gray-950 scale-100";
 
                 return (
                   <button
                     key={item.word}
                     type="button"
-                    onClick={() => setActiveLangIdx(idx)}
-                    className={`text-xl sm:text-[26px] leading-snug tracking-tight transition-all duration-300 cursor-pointer ${colorClass}`}
+                    aria-pressed={isActive}
+                    onClick={() => {
+                      setActiveLangIdx(idx);
+                      setLangAuto(false);
+                    }}
+                    className={`text-lg sm:text-[24px] leading-snug tracking-tight transition-all duration-300 cursor-pointer ${colorClass}`}
                   >
                     {item.word}
                   </button>
@@ -192,33 +198,32 @@ export function TechStackSection() {
             </div>
           </div>
 
-          {/* Card 2: Streaming Real-Time Orchestration (Live Waveform -> Dot-Matrix Scanner -> Action Execution) */}
-          <div className="rounded-2xl border border-gray-200 bg-white p-7 flex flex-col justify-between space-y-5">
+          {/* Card 2: Sub-Second Call Execution */}
+          <div className="rounded-2xl border border-gray-200 bg-white p-6 sm:p-7 flex flex-col justify-between space-y-5 shadow-2xs">
             <div className="space-y-1.5">
               <div className="flex items-center justify-between gap-2">
                 <h3 className="text-lg font-semibold text-gray-950">
-                  Streaming Real-Time Orchestration
+                  Sub-Second Slot Confirmation
                 </h3>
-                <span className="rounded-full bg-teal-50 border border-teal-200 px-2.5 py-0.5 text-[10.5px] font-mono font-semibold text-teal-800">
-                  &lt; 600ms End-to-End
+                <span className="rounded-full bg-teal-50 border border-teal-200 px-2.5 py-0.5 text-[10.5px] font-mono font-semibold text-teal-800 shrink-0">
+                  &lt; 600ms Response
                 </span>
               </div>
-              <p className="text-sm text-gray-500">
-                Streaming STT, grounded schedule lookup, and native 8 kHz telephony audio execute
-                end-to-end tasks without IVR menus.
+              <p className="text-sm text-gray-600">
+                Instant voice understanding verifies live doctor schedules and locks OPD bookings while the caller is still on the line.
               </p>
             </div>
 
-            {/* Live Waveform -> Ringg-Style Scanner Bar */}
+            {/* Waveform & Execution Meter */}
             <div className="rounded-xl bg-gray-50/90 border border-gray-200/80 p-3 flex items-center gap-3 overflow-hidden">
-              <div className="flex items-center gap-1 h-9 shrink-0">
+              <div className="hidden sm:flex items-center gap-1 h-8 shrink-0">
                 {WAVE_HEIGHTS.map((h, i) => {
                   const boosted = (i + orchStep * 3) % WAVE_HEIGHTS.length === 0;
                   return (
                     <span
                       key={i}
                       className={`w-1 rounded-full transition-all duration-300 ${
-                        boosted ? "bg-[#0F766E]" : "bg-gray-400/75"
+                        boosted ? "bg-[#0F766E]" : "bg-gray-400"
                       }`}
                       style={{ height: `${boosted ? Math.min(100, h + 18) : h}%` }}
                     />
@@ -226,24 +231,24 @@ export function TechStackSection() {
                 })}
               </div>
 
-              <div className="flex-1 min-w-0 rounded-full border-2 border-gray-950 bg-white px-3 py-1.5 flex items-center justify-between gap-2 shadow-2xs">
+              <div className="flex-1 min-w-0 rounded-full border-2 border-[#071426] bg-white px-3 py-1.5 flex items-center justify-between gap-2 shadow-2xs">
                 <div className="grid grid-cols-6 gap-1 shrink-0" aria-hidden="true">
                   {Array.from({ length: 12 }).map((_, idx) => (
                     <span
                       key={idx}
                       className={`w-1 h-1 rounded-full transition-colors duration-300 ${
-                        idx % 3 === orchStep ? "bg-[#FF9933]" : "bg-teal-600/80"
+                        idx % 3 === orchStep ? "bg-[#4F46E5]" : "bg-teal-600/80"
                       }`}
                     />
                   ))}
                 </div>
                 <span className="text-[11px] font-mono font-semibold text-gray-900 truncate">
-                  {ORCHESTRATION_STEPS[orchStep].latency}
+                  Latency {ORCHESTRATION_STEPS[orchStep].latency}
                 </span>
               </div>
             </div>
 
-            {/* Animated Deterministic Execution Stages */}
+            {/* Deterministic Execution Stages */}
             <div className="space-y-2">
               {ORCHESTRATION_STEPS.map((row, idx) => {
                 const isActive = idx === orchStep;
@@ -251,11 +256,12 @@ export function TechStackSection() {
                   <button
                     key={row.code}
                     type="button"
+                    aria-pressed={isActive}
                     onClick={() => setOrchStep(idx)}
                     className={`w-full text-left flex items-center justify-between gap-3 rounded-xl border px-3 py-2 text-xs transition-all cursor-pointer ${
                       isActive
                         ? "border-teal-300 bg-teal-50/70 text-gray-950 font-semibold shadow-2xs"
-                        : "border-gray-100 bg-gray-50/70 text-gray-600 hover:border-gray-200"
+                        : "border-gray-200/70 bg-gray-50/70 text-gray-700 hover:border-gray-300"
                     }`}
                   >
                     <span className="flex items-center gap-2.5 min-w-0">
@@ -268,7 +274,7 @@ export function TechStackSection() {
                       </span>
                       <span className="truncate">{row.label}</span>
                     </span>
-                    <span className="text-[10px] font-mono text-gray-400 shrink-0">
+                    <span className="text-[10px] font-mono text-gray-600 shrink-0">
                       {row.code}
                     </span>
                   </button>
@@ -277,34 +283,37 @@ export function TechStackSection() {
             </div>
           </div>
 
-          {/* Card 3 (Full-Width): Unified Cross-Channel Context + Top-to-Bottom Bidirectional Same-Language Flow */}
-          <div className="md:col-span-2 rounded-2xl border border-gray-200 bg-white p-6 sm:p-8 space-y-6">
+          {/* Card 3 (Full-Width): Split Same-Language Transcript Diff (replaces duplicate hub beam diagram) */}
+          <div className="md:col-span-2 rounded-2xl border border-gray-200 bg-white p-6 sm:p-8 space-y-5 shadow-2xs">
             <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
               <div className="space-y-1 max-w-xl">
-                <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-teal-700">
+                <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#0F766E]">
                   <Sparkles className="w-3.5 h-3.5" />
                   Bidirectional Multilingual Memory
                 </div>
                 <h3 className="text-lg font-semibold text-gray-950">
                   Unified Cross-Channel Context
                 </h3>
-                <p className="text-xs sm:text-sm text-gray-500">
-                  Any language streams in on the left; Synthycon resolves slot &amp; profile
-                  context in the center and replies in the exact same language on the right.
+                <p className="text-xs sm:text-sm text-gray-600">
+                  Every call and WhatsApp chat updates one live patient profile—Maya remembers context and replies in the caller’s exact language.
                 </p>
               </div>
 
-              {/* Compact Interactive Language Switcher */}
-              <div className="flex flex-wrap items-center gap-1.5">
+              <div role="tablist" aria-label="Multilingual conversation examples" className="flex flex-wrap items-center gap-1.5">
                 {CONTEXT_TURNS.map((t, i) => (
                   <button
                     key={t.id}
                     type="button"
-                    onClick={() => setActiveTurnIdx(i)}
+                    role="tab"
+                    aria-selected={i === activeTurnIdx}
+                    onClick={() => {
+                      setActiveTurnIdx(i);
+                      setTurnAuto(false);
+                    }}
                     className={`rounded-full px-2.5 py-1 text-[11px] font-medium border transition-all cursor-pointer ${
                       i === activeTurnIdx
                         ? `${t.badgeClass} shadow-2xs`
-                        : "bg-gray-50 text-gray-600 border-gray-200 hover:bg-gray-100"
+                        : "bg-gray-50 text-gray-700 border-gray-200 hover:bg-gray-100"
                     }`}
                   >
                     {t.lang}
@@ -313,101 +322,60 @@ export function TechStackSection() {
               </div>
             </div>
 
-            {/* Compact Horizontal Flow: LEFT (Incoming) -> CENTER (Synthycon Hub) -> RIGHT (Same-Language Reply) */}
-            <div className="relative rounded-2xl border border-gray-200/80 bg-[#F8FAFC] p-4 sm:p-5 overflow-hidden">
-              <div className="grid grid-cols-1 lg:grid-cols-[1fr_168px_1fr] items-center gap-3 lg:gap-2 relative">
-                {/* LEFT: Incoming Language Query */}
-                <div className="rounded-xl border border-gray-200 bg-white px-4 py-3 shadow-xs">
-                  <div className="flex items-center justify-between gap-2 mb-1">
-                    <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-gray-400">
-                      <User className="w-3 h-3 text-gray-500" />
-                      Incoming
-                    </span>
-                    <span className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${activeTurn.badgeClass}`}>
-                      {activeTurn.lang}
-                    </span>
-                  </div>
-                  <div className="text-[13.5px] font-semibold text-gray-950 leading-snug">
-                    {activeTurn.incoming}
-                  </div>
-                  <div className="text-[11px] text-gray-500 mt-0.5">
-                    {activeTurn.incomingGloss}
-                  </div>
+            <div className="grid grid-cols-1 lg:grid-cols-[1fr_auto_1fr] items-stretch gap-4 rounded-2xl border border-gray-200/80 bg-[#F8FAFC] p-4 sm:p-5">
+              {/* Left: Caller Input */}
+              <div className="rounded-xl border border-gray-200 bg-white px-4 py-3.5 shadow-xs flex flex-col justify-between">
+                <div className="flex items-center justify-between gap-2 mb-2">
+                  <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-gray-600">
+                    <User className="w-3 h-3 text-gray-600" />
+                    Patient Speaks / Messages
+                  </span>
+                  <span className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${activeTurn.badgeClass}`}>
+                    {activeTurn.lang}
+                  </span>
                 </div>
-
-                {/* CENTER: Synthycon Hub with Horizontal Animated Beams */}
-                <div className="flex flex-col items-center justify-center py-2 lg:py-0">
-                  <div className="relative flex items-center justify-center w-full h-12">
-                    <svg
-                      viewBox="0 0 168 48"
-                      fill="none"
-                      className="hidden lg:block w-full h-12"
-                    >
-                      <path
-                        id="ctx-beam-in"
-                        d="M 0 24 L 62 24"
-                        stroke={activeTurn.beamColor}
-                        strokeOpacity="0.55"
-                        strokeWidth="2"
-                        strokeDasharray="4 4"
-                      />
-                      <path
-                        id="ctx-beam-out"
-                        d="M 106 24 L 168 24"
-                        stroke={activeTurn.beamColor}
-                        strokeOpacity="0.7"
-                        strokeWidth="2"
-                        strokeDasharray="4 4"
-                      />
-                      <circle r="3" fill={activeTurn.beamColor}>
-                        <animateMotion dur="1.1s" repeatCount="indefinite">
-                          <mpath href="#ctx-beam-in" />
-                        </animateMotion>
-                      </circle>
-                      <circle r="3" fill={activeTurn.beamColor}>
-                        <animateMotion dur="1.1s" repeatCount="indefinite">
-                          <mpath href="#ctx-beam-out" />
-                        </animateMotion>
-                      </circle>
-                    </svg>
-
-                    <div className="lg:absolute lg:inset-0 flex items-center justify-center pointer-events-none">
-                      <div className="w-11 h-11 rounded-xl bg-[#071426] shadow-md border border-slate-800 flex items-center justify-center">
-                        <Image
-                          src="/brand/logos/synthycon-symbol-reverse.svg"
-                          alt="Synthycon Context Engine"
-                          width={22}
-                          height={22}
-                          className="w-5 h-5"
-                        />
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-white border border-gray-200 px-2.5 py-0.5 text-[10px] font-medium text-gray-600 shadow-2xs whitespace-nowrap">
-                    <Mic className="w-3 h-3 text-teal-600 shrink-0" />
-                    <MessageSquare className="w-3 h-3 text-emerald-600 shrink-0" />
-                    <span>{activeTurn.channel}</span>
-                  </div>
+                <div className="text-[14px] font-semibold text-gray-950 leading-snug">
+                  {activeTurn.incoming}
                 </div>
+                <div className="text-[11px] text-gray-600 mt-1.5">
+                  {activeTurn.incomingGloss}
+                </div>
+              </div>
 
-                {/* RIGHT: Matched Same-Language Reply */}
-                <div className="rounded-xl border border-teal-200/80 bg-white px-4 py-3 shadow-xs">
-                  <div className="flex items-center justify-between gap-2 mb-1">
-                    <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-teal-700">
-                      <MessageSquare className="w-3 h-3 text-teal-600" />
-                      Same-Language Reply
-                    </span>
-                    <span className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${activeTurn.badgeClass}`}>
-                      {activeTurn.lang}
-                    </span>
-                  </div>
-                  <div className="text-[13.5px] font-semibold text-gray-950 leading-snug">
-                    {activeTurn.reply}
-                  </div>
-                  <div className="text-[11px] text-gray-500 mt-0.5">
-                    {activeTurn.replyGloss}
-                  </div>
+              {/* Center Bridge Badge */}
+              <div className="flex lg:flex-col items-center justify-center gap-2 px-1 py-1">
+                <div className="w-10 h-10 rounded-xl bg-[#071426] shadow-md border border-slate-800 flex items-center justify-center shrink-0">
+                  <Image
+                    src="/brand/logos/synthycon-symbol-reverse.svg"
+                    alt="Synthycon Context Engine"
+                    width={20}
+                    height={20}
+                    className="w-5 h-5"
+                  />
+                </div>
+                <span className="inline-flex items-center gap-1 rounded-full bg-white border border-gray-200 px-2.5 py-0.5 text-[10px] font-medium text-gray-700 whitespace-nowrap shadow-2xs">
+                  <Mic className="w-3 h-3 text-teal-600 shrink-0" />
+                  <span>{activeTurn.channel}</span>
+                  <ArrowRight className="w-2.5 h-2.5 text-gray-500" />
+                </span>
+              </div>
+
+              {/* Right: Verified Output */}
+              <div className="rounded-xl border border-teal-200/90 bg-white px-4 py-3.5 shadow-xs flex flex-col justify-between">
+                <div className="flex items-center justify-between gap-2 mb-2">
+                  <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-[#0F766E]">
+                    <MessageSquare className="w-3 h-3 text-[#0F766E]" />
+                    Same-Language Reply + Slot Synced
+                  </span>
+                  <span className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${activeTurn.badgeClass}`}>
+                    {activeTurn.lang}
+                  </span>
+                </div>
+                <div className="text-[14px] font-semibold text-gray-950 leading-snug">
+                  {activeTurn.reply}
+                </div>
+                <div className="text-[11px] text-gray-600 mt-1.5">
+                  {activeTurn.replyGloss}
                 </div>
               </div>
             </div>

@@ -370,35 +370,38 @@ section.patient-follow-up-board article>div:last-child{display:flex;gap:6px}@med
 
 @keyframes synthycon-word-enter {
   0% {
-    transform: translate3d(0, 105%, 0);
+    transform: translate3d(0, 100%, 0);
     opacity: 0;
-    filter: blur(4px);
   }
   100% {
     transform: translate3d(0, 0%, 0);
     opacity: 1;
-    filter: blur(0px);
   }
 }
 @keyframes synthycon-word-exit {
   0% {
     transform: translate3d(0, 0%, 0);
     opacity: 1;
-    filter: blur(0px);
   }
   100% {
-    transform: translate3d(0, -105%, 0);
+    transform: translate3d(0, -100%, 0);
     opacity: 0;
-    filter: blur(4px);
   }
 }
 .synthycon-word-enter {
-  animation: synthycon-word-enter 0.62s cubic-bezier(0.16, 1, 0.3, 1) both;
-  will-change: transform, opacity, filter;
+  animation: synthycon-word-enter 0.56s cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: transform, opacity;
 }
 .synthycon-word-exit {
-  animation: synthycon-word-exit 0.52s cubic-bezier(0.16, 1, 0.3, 1) both;
-  will-change: transform, opacity, filter;
+  animation: synthycon-word-exit 0.48s cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: transform, opacity;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 .synthycon-roller-mask {
   -webkit-mask-image: linear-gradient(to bottom, transparent 0%, black 14%, black 86%, transparent 100%);
@@ -406,9 +409,10 @@ section.patient-follow-up-board article>div:last-child{display:flex;gap:6px}@med
 }
 @media (prefers-reduced-motion: reduce) {
   .synthycon-word-enter,
-  .synthycon-word-exit {
-    animation: none;
-    filter: none;
+  .synthycon-word-exit,
+  .synthycon-border-beam-wrap::before,
+  .synthycon-shimmer-btn::after {
+    animation: none !important;
   }
 }
 

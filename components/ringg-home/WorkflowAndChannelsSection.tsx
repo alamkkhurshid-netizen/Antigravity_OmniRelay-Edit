@@ -38,7 +38,7 @@ const CHANNEL_WORKFLOWS: Record<ChannelKey, ChannelWorkflowConfig> = {
       { step: "Trigger", title: "Inbound or Reminder Call", detail: "Patient dials reception or triggers missed-call recovery." },
       { step: "Reason", title: "Maya Multilingual Engine", detail: "Detects script, checks live PDF tariffs & doctor roster." },
       { step: "Action", title: "Lock Slot & Deposit", detail: "Confirms chamber time & sends optional Razorpay link." },
-      { step: "Sync", title: "WhatsApp + 5-Star Guard", detail: "Sends clinic map pin, 24h reminders & feedback check." },
+      { step: "Sync", title: "WhatsApp + Review Invite", detail: "Sends clinic map pin, 24h reminders & post-visit check-in." },
     ],
     icon: PhoneCall,
   },
@@ -76,7 +76,7 @@ const CHANNEL_WORKFLOWS: Record<ChannelKey, ChannelWorkflowConfig> = {
       { step: "Trigger", title: "Doctor Issues Digital Rx", detail: "Clinician completes consultation in Doctor Workspace." },
       { step: "Reason", title: "Parse Medications & Follow-up", detail: "Extracts dosage schedules, lab tests & return date." },
       { step: "Action", title: "Generate 2-Page PDF + Pass", detail: "Builds verified QR Care Passport linked to mobile ID." },
-      { step: "Sync", title: "Voice & WhatsApp Adherence", detail: "Activates CareCall AI pill reminders & 5-star review guard." },
+      { step: "Sync", title: "Voice & WhatsApp Adherence", detail: "Activates pill reminders & post-visit review invites." },
     ],
     icon: FileText,
   },
@@ -89,7 +89,7 @@ const CHANNEL_WORKFLOWS: Record<ChannelKey, ChannelWorkflowConfig> = {
     bullets: [
       "Mobile-first booking links mapped per clinic & doctor",
       "Verified walk-in conversions synced back to Meta CAPI",
-      "5-star Google review routing with private 1–3 star shield",
+      "Post-visit service recovery alerts + one-tap Google review invitations",
     ],
     nodes: [
       { step: "Trigger", title: "Ad Click or QR Scan", detail: "Visitor arrives from Google, Instagram, or clinic standee." },
@@ -110,6 +110,9 @@ export function WorkflowAndChannelsSection() {
 
   useEffect(() => {
     if (!autoCycle || hovered) return;
+    if (typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      return;
+    }
     const timer = window.setInterval(() => {
       setChannel((prev) => {
         const idx = CHANNEL_ORDER.indexOf(prev);
@@ -124,24 +127,27 @@ export function WorkflowAndChannelsSection() {
 
   return (
     <section
-      className="bg-gray-50/70 py-20 sm:py-24 px-5 sm:px-8 border-b border-gray-100"
+      className="border-y border-gray-200/80 bg-[#F8FAFC] py-18 sm:py-22 px-4 sm:px-6 lg:px-8"
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
     >
       <div className="max-w-6xl mx-auto space-y-10">
-        {/* Unified Merged Header + Auto-Cycling Channel Switcher */}
+        {/* Unified Header + Channel Switcher */}
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
           <div className="space-y-2 max-w-2xl">
-            <h2 className="text-3xl sm:text-4xl font-semibold tracking-tight text-gray-950">
+            <h2 className="text-3xl sm:text-[40px] font-semibold tracking-[-0.025em] leading-[1.12] text-gray-950">
               One agent. Every channel. One canvas.
             </h2>
-            <p className="text-base text-gray-500">
-              Orchestrate voice pickup, WhatsApp, Care Pass delivery, and closed-loop ad attribution
-              inside one unified workflow engine.
+            <p className="text-sm sm:text-base text-gray-600 leading-relaxed">
+              Orchestrate voice pickup, WhatsApp, Care Pass delivery, and closed-loop ad attribution inside one unified workflow engine.
             </p>
           </div>
 
-          <div className="inline-flex flex-wrap gap-1.5 rounded-2xl border border-gray-200 bg-white p-1.5 shadow-2xs">
+          <div
+            role="tablist"
+            aria-label="Channel workflows"
+            className="inline-flex flex-wrap gap-1.5 rounded-2xl border border-gray-200 bg-white p-1.5 shadow-2xs"
+          >
             {CHANNEL_ORDER.map((key) => {
               const item = CHANNEL_WORKFLOWS[key];
               const isActive = channel === key;
@@ -149,14 +155,16 @@ export function WorkflowAndChannelsSection() {
                 <button
                   key={key}
                   type="button"
+                  role="tab"
+                  aria-selected={isActive}
                   onClick={() => {
                     setChannel(key);
                     setAutoCycle(false);
                   }}
                   className={`rounded-xl px-3.5 py-2 text-xs sm:text-[13px] font-medium transition-all cursor-pointer inline-flex items-center gap-1.5 ${
                     isActive
-                      ? "bg-gray-950 text-white shadow-xs"
-                      : "text-gray-600 hover:bg-gray-100 hover:text-gray-950"
+                      ? "bg-[#071426] text-white shadow-xs"
+                      : "text-gray-700 hover:bg-gray-100 hover:text-gray-950"
                   }`}
                 >
                   {isActive && autoCycle && (
@@ -176,12 +184,12 @@ export function WorkflowAndChannelsSection() {
             {current.nodes.map((node, idx) => (
               <div key={node.step}>
                 <div className="rounded-xl border border-gray-200/90 bg-white px-4 py-3 shadow-2xs flex items-start gap-3">
-                  <span className="shrink-0 rounded-md bg-gray-950 text-white px-2 py-0.5 text-[10px] font-mono font-semibold mt-0.5">
+                  <span className="shrink-0 rounded-md bg-[#071426] text-white px-2 py-0.5 text-[10px] font-mono font-semibold mt-0.5">
                     0{idx + 1} · {node.step}
                   </span>
                   <div className="min-w-0">
                     <div className="text-[13px] font-semibold text-gray-950">{node.title}</div>
-                    <p className="text-[11.5px] text-gray-500 mt-0.5 leading-snug">{node.detail}</p>
+                    <p className="text-[11.5px] text-gray-600 mt-0.5 leading-snug">{node.detail}</p>
                   </div>
                 </div>
                 {idx < current.nodes.length - 1 && (
@@ -208,7 +216,7 @@ export function WorkflowAndChannelsSection() {
               <h3 className="text-2xl font-semibold text-gray-950 tracking-tight">
                 {current.title}
               </h3>
-              <p className="text-sm sm:text-base text-gray-500 leading-relaxed">
+              <p className="text-sm sm:text-base text-gray-600 leading-relaxed">
                 {current.subtitle}
               </p>
             </div>

@@ -27,7 +27,6 @@ export const viewport: Viewport = {
   themeColor: "#071426",
   width: "device-width",
   initialScale: 1,
-  maximumScale: 1,
 };
 
 const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://synthycon.com").replace(/\/$/, "");

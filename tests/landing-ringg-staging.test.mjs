@@ -46,8 +46,9 @@ test("Ringg-style Synthycon staging homepage renders all sections using Synthyco
   const flowApi = read("app/api/custom-flow-inquiries/route.ts");
   const layout = read("app/layout.tsx");
   assert.match(nav, /bg-\[#4F46E5\]/);
-  assert.match(nav, /Book a Demo/);
+  assert.match(nav, /Try Live Demo/);
   assert.match(layout, /\/favicon\.svg\?v=3/);
+  assert.doesNotMatch(layout, /maximumScale:\s*1/);
   assert.match(hero, /synthycon-roller-mask/);
   assert.match(hero, /\+91/);
   assert.match(hero, /Global Voice & WhatsApp Ready/);
@@ -67,6 +68,7 @@ test("Ringg-style Synthycon staging homepage renders all sections using Synthyco
     "RevenueLeakRealitySection must sit immediately after HeroSection"
   );
   assert.match(healthcare, /clinics, hospitals &amp; diagnostics worldwide/i);
+  assert.match(healthcare, /href="\/clinics"/);
   assert.match(healthcare, /30–500 Bed Hospitals/);
   assert.match(healthcare, /Dental, IVF/);
   assert.match(healthcare, /APAC · MEA · Europe · USA/);
@@ -85,12 +87,15 @@ test("Ringg-style Synthycon staging homepage renders all sections using Synthyco
   assert.match(continuum, /SynthyCare Patient Companion/);
   assert.match(continuum, /DoctorConnect/);
   assert.match(continuum, /Synthycon Clinic Cloud/);
+  assert.doesNotMatch(continuum, /bolna-path/);
   assert.match(integrations, /INBOUND_TRIGGERS/);
   assert.match(integrations, /\/logos\/google-sheets\.svg/);
   assert.match(integrations, /\/logos\/practo\.svg/);
   assert.match(workflow, /One agent\. Every channel\. One canvas\./);
   assert.match(workflow, /CHANNEL_ORDER/);
+  assert.doesNotMatch(workflow + useCases, /review shield|1–3 star shield/i);
   assert.match(useCases, /TAB_ORDER/);
+  assert.match(security, /bg-\[#071426\]/);
   assert.match(security, /Myna/);
   assert.match(security, /\/logos\/myna\.png/);
   assert.match(security, /aria-expanded/);
@@ -103,6 +108,7 @@ test("Ringg-style Synthycon staging homepage renders all sections using Synthyco
   assert.match(footer, /\/logos\/make-in-india\.svg/);
   assert.match(footer, /\/logos\/startup-india\.png/);
   assert.match(footer, /\/logos\/digital-india\.png/);
+  assert.doesNotMatch(footer, /chatgpt\.svg|grok\.svg/);
   assert.match(footer, /Therasynergy Biomedex/);
   assert.match(footer, /Synthycon Voice vs Others/);
   assert.match(footer, /\/alternatives\/bolna/);

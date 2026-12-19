@@ -25,16 +25,16 @@ import {
 } from "@/lib/seo/jsonld";
 
 export const metadata: Metadata = {
-  title: "Synthycon — Synthycon Voice & Flow Powering Outcomes",
+  title: "Synthycon — AI Voice Reception & 0% Markup WhatsApp for Clinics",
   description:
-    "Qualify more leads, automate bookings, and resolve support requests with Synthycon Voice, Synthycon Flow, and zero-markup WhatsApp automation.",
+    "Never miss a patient call or leave an OPD slot empty again. Answer calls in <1s across languages, lock doctor slots, cut no-shows with 0% markup WhatsApp, and grow 5★ Google reviews.",
   alternates: {
     canonical: "/",
   },
   openGraph: {
-    title: "Synthycon — Synthycon Voice & Flow Powering Outcomes",
+    title: "Synthycon — AI Voice Reception & 0% Markup WhatsApp for Clinics",
     description:
-      "24/7 multilingual Synthycon Voice, zero-markup WhatsApp automation, live slot booking, and Care Pass OS.",
+      "24/7 multilingual AI reception (Maya), 0% markup WhatsApp reminders, live slot locking, and Care Pass OS for clinics & hospitals.",
     url: "/",
     type: "website",
   },

@@ -7,22 +7,22 @@ import { Lock, Server, ShieldCheck, HeartPulse, ChevronDown } from "lucide-react
 
 const COMPLIANCE_BADGES = [
   {
-    name: "GDPR Compliant",
+    name: "GDPR Privacy Alignment",
     src: "/logos/compliance/gdpr-user.png",
     fullBleed: true,
   },
   {
-    name: "HIPAA Compliant",
+    name: "HIPAA Controls Alignment",
     src: "/logos/compliance/hipaa-user.png",
     fullBleed: false,
   },
   {
-    name: "ISO 27001 Certified",
+    name: "ISO 27001 Cloud Infra",
     src: "/logos/compliance/iso27001-user.png",
     fullBleed: false,
   },
   {
-    name: "AICPA SOC 2",
+    name: "SOC 2 Cloud Infra",
     src: "/logos/compliance/soc2-user.png",
     fullBleed: true,
   },
@@ -32,7 +32,7 @@ const SECURITY_CARDS = [
   {
     icon: Server,
     title: "Mumbai Core Hosting",
-    desc: "Core voice servers and tenant databases run in Mumbai, India with strict row-level isolation.",
+    desc: "Core voice servers and clinic databases run in Mumbai, India with strict row-level tenant isolation.",
   },
   {
     icon: ShieldCheck,
@@ -56,19 +56,25 @@ export function SecuritySection() {
   const activeDetail = SECURITY_CARDS.find((c) => c.title === expandedTitle);
 
   return (
-    <section id="security" className="bg-white py-20 sm:py-24 px-5 sm:px-8 border-b border-gray-100">
+    <section
+      id="security"
+      className="border-y border-slate-800 bg-[#071426] py-18 sm:py-22 px-4 sm:px-6 lg:px-8 text-white"
+    >
       <div className="max-w-6xl mx-auto space-y-6">
-        {/* Ringg-Style Split Card with Highlighted Myna Stack & Original Transparent Compliance Seals */}
-        <div className="rounded-3xl border border-gray-200 bg-[#FAFAFA] p-7 sm:p-12 flex flex-col md:flex-row md:items-center justify-between gap-10">
-          <div className="space-y-5 max-w-lg">
-            <h2 className="text-3xl sm:text-[42px] font-semibold tracking-tight text-gray-950 leading-[1.1]">
-              Private when you need it.
+        {/* Full-Bleed Dark Obsidian Trust Vault with High-Contrast Compliance Seals */}
+        <div className="rounded-3xl border border-white/15 bg-slate-950/60 p-7 sm:p-11 flex flex-col md:flex-row md:items-center justify-between gap-10 shadow-2xl">
+          <div className="space-y-5 max-w-xl">
+            <div className="inline-flex items-center gap-2 rounded-full border border-teal-400/30 bg-teal-500/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-teal-200">
+              <ShieldCheck className="w-3.5 h-3.5 text-teal-300" />
+              Clinical Privacy &amp; Governance
+            </div>
+            <h2 className="text-3xl sm:text-[40px] font-semibold tracking-[-0.025em] text-white leading-[1.12]">
+              Built for clinical privacy &amp; DPDP Act 2023.
             </h2>
 
-            <p className="text-[15px] sm:text-base text-gray-600 leading-relaxed">
-              Synthycon Voice deploys the whole stack on-premise or in your private cloud, with a
-              small language model,{" "}
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-teal-50 border border-teal-200 pl-1.5 pr-2.5 py-0.5 text-sm font-semibold text-teal-900 shadow-2xs align-baseline">
+            <p className="text-[15px] sm:text-base text-slate-300 leading-relaxed">
+              Patient records stay isolated per clinic on encrypted Mumbai servers—or deploy a private VPC / on-premise stack powered by{" "}
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-white border border-white/20 pl-1.5 pr-2.5 py-0.5 text-sm font-semibold text-gray-950 shadow-2xs align-baseline">
                 <Image
                   src="/logos/myna.png"
                   alt="Myna"
@@ -78,52 +84,57 @@ export function SecuritySection() {
                 />
                 <span>Myna</span>
               </span>{" "}
-              speech-to-text and a text-to-speech model, all hosted in-house.
+              speech models for multi-hospital groups.
             </p>
 
             <div className="pt-1 flex flex-wrap items-center gap-3">
               <Link
                 href="/privacy"
-                className="inline-flex items-center justify-center rounded-full border border-gray-300 bg-white hover:bg-gray-50 px-5 py-2 text-xs sm:text-sm font-medium text-gray-900 transition-colors shadow-2xs"
+                className="inline-flex items-center justify-center rounded-full bg-white hover:bg-slate-100 px-5 py-2.5 text-xs sm:text-sm font-semibold text-gray-950 transition-colors shadow-xs"
               >
                 Trust &amp; Privacy Center
               </Link>
               <Link
                 href="/data-deletion"
-                className="text-xs sm:text-sm font-medium text-gray-600 hover:text-gray-950 underline underline-offset-4"
+                className="text-xs sm:text-sm font-medium text-teal-300 hover:text-teal-200 underline underline-offset-4"
               >
                 DPDP Data Deletion Policy
               </Link>
             </div>
           </div>
 
-          {/* 2x2 User-Uploaded Compliance Seals */}
-          <div className="grid grid-cols-2 gap-4 shrink-0 self-start md:self-center">
-            {COMPLIANCE_BADGES.map((badge) => (
-              <div
-                key={badge.name}
-                className="w-24 h-24 sm:w-28 sm:h-28 rounded-2xl border border-gray-200/80 bg-white p-1.5 flex items-center justify-center shadow-2xs hover:border-gray-300 transition-colors overflow-hidden"
-                title={badge.name}
-              >
-                <Image
-                  src={badge.src}
-                  alt={badge.name}
-                  width={112}
-                  height={112}
-                  className={
-                    badge.fullBleed
-                      ? "w-full h-full object-cover rounded-xl"
-                      : "w-full h-full object-contain p-1"
-                  }
-                />
-              </div>
-            ))}
+          {/* 2x2 User-Uploaded Compliance Seals on Crisp Elevated White Tiles */}
+          <div className="space-y-2 shrink-0 self-start md:self-center">
+            <div className="grid grid-cols-2 gap-4">
+              {COMPLIANCE_BADGES.map((badge) => (
+                <div
+                  key={badge.name}
+                  className="w-24 h-24 sm:w-28 sm:h-28 rounded-2xl border border-white/20 bg-white p-1.5 flex items-center justify-center shadow-lg overflow-hidden"
+                  title={badge.name}
+                >
+                  <Image
+                    src={badge.src}
+                    alt={badge.name}
+                    width={112}
+                    height={112}
+                    className={
+                      badge.fullBleed
+                        ? "w-full h-full object-cover rounded-xl"
+                        : "w-full h-full object-contain p-1"
+                    }
+                  />
+                </div>
+              ))}
+            </div>
+            <p className="text-[10.5px] text-slate-400 text-center">
+              Privacy controls &amp; infrastructure security alignment
+            </p>
           </div>
         </div>
 
-        {/* Compact Single-Row Click-to-Expand Security Safeguards */}
+        {/* Click-to-Expand Security Safeguards */}
         <div className="space-y-2.5">
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
             {SECURITY_CARDS.map((card) => {
               const Icon = card.icon;
               const isOpen = expandedTitle === card.title;
@@ -135,23 +146,23 @@ export function SecuritySection() {
                   aria-expanded={isOpen}
                   className={`text-left rounded-xl border px-3.5 py-3 flex items-center justify-between gap-2 transition-all cursor-pointer ${
                     isOpen
-                      ? "border-gray-900 bg-gray-950 text-white shadow-xs"
-                      : "border-gray-200 bg-white text-gray-900 hover:border-gray-300"
+                      ? "border-teal-400/60 bg-white/10 text-white shadow-xs"
+                      : "border-white/10 bg-white/[0.04] text-slate-200 hover:border-white/25 hover:bg-white/[0.08]"
                   }`}
                 >
                   <span className="flex items-center gap-2 min-w-0">
                     <Icon
                       className={`w-4 h-4 shrink-0 ${
-                        isOpen ? "text-teal-400" : "text-gray-600"
+                        isOpen ? "text-teal-300" : "text-slate-300"
                       }`}
                     />
-                    <span className="text-xs sm:text-[13px] font-medium truncate">
+                    <span className="text-xs sm:text-[13px] font-medium">
                       {card.title}
                     </span>
                   </span>
                   <ChevronDown
                     className={`w-3.5 h-3.5 shrink-0 transition-transform ${
-                      isOpen ? "rotate-180 text-teal-300" : "text-gray-400"
+                      isOpen ? "rotate-180 text-teal-300" : "text-slate-400"
                     }`}
                   />
                 </button>
@@ -160,8 +171,8 @@ export function SecuritySection() {
           </div>
 
           {activeDetail && (
-            <div className="rounded-xl border border-gray-200/80 bg-gray-50/80 px-4 py-2.5 text-xs sm:text-[13px] text-gray-700 flex items-center gap-2">
-              <span className="font-semibold text-gray-950">{activeDetail.title}:</span>
+            <div className="rounded-xl border border-white/15 bg-slate-950/70 px-4 py-3 text-xs sm:text-[13px] text-slate-200 flex flex-wrap items-center gap-2">
+              <span className="font-semibold text-teal-300">{activeDetail.title}:</span>
               <span>{activeDetail.desc}</span>
             </div>
           )}

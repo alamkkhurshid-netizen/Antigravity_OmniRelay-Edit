@@ -66,16 +66,16 @@ const USE_CASES: Record<TabKey, UseCaseItem[]> = {
     },
     {
       id: "cart",
-      title: "Abandoned cart & quote recovery",
-      vertical: "E-Commerce",
-      desc: "Recover dropped carts and pending quotes with a friendly voice check-in and one-tap WhatsApp checkout.",
+      title: "High-value procedure & surgery pickup",
+      vertical: "Dental, Ortho & IVF",
+      desc: "Answer Google & Meta consult leads in <10 seconds in English, Hindi, or regional languages and book specialist evaluations.",
       icon: ShoppingCart,
-      previewHeader: "Retail Order Desk",
-      previewLang: "Voice + WhatsApp Pay",
+      previewHeader: "Procedure Inquiry Desk",
+      previewLang: "Voice + Pre-Visit Guide",
       dialogue: [
-        { speaker: "maya", text: "Hi! You left your order at checkout earlier — want me to apply your bundle discount and resend the UPI link?" },
-        { speaker: "caller", text: "Yes, send the link on WhatsApp please." },
-        { speaker: "maya", text: "Done! Sent your one-tap payment link and express dispatch ETA right to your WhatsApp." },
+        { speaker: "maya", text: "Hello! Saw your dental implant enquiry — would you like tomorrow's specialist evaluation slot and fee breakdown?" },
+        { speaker: "caller", text: "Yes, evening around 6 PM works if Dr. Sen is available." },
+        { speaker: "maya", text: "Confirmed for tomorrow 6:00 PM! Sending your clinic pin and estimate PDF on WhatsApp right now." },
       ],
     },
     {
@@ -124,16 +124,16 @@ const USE_CASES: Record<TabKey, UseCaseItem[]> = {
     },
     {
       id: "reviews",
-      title: "5★ Google review shield",
-      vertical: "Local Reputation",
-      desc: "Route delighted customers to Google Business reviews while escalating unhappy feedback privately to management.",
+      title: "Automated Google review growth",
+      vertical: "Patient Experience",
+      desc: "Check in post-visit: escalate operational feedback privately to your manager and send every patient a one-tap Google review link on WhatsApp.",
       icon: Star,
-      previewHeader: "Feedback & Review Guard",
-      previewLang: "Post-Visit Call",
+      previewHeader: "Feedback & Review Loop",
+      previewLang: "Post-Visit Check-In",
       dialogue: [
-        { speaker: "maya", text: "Thank you for visiting today! How was your consultation experience on a scale of 1 to 5?" },
-        { speaker: "caller", text: "It was great, 5 out of 5!" },
-        { speaker: "maya", text: "Wonderful to hear! Sending our one-tap Google review link to your WhatsApp right now." },
+        { speaker: "maya", text: "Thank you for visiting today! How did everything go with your consultation on a scale of 1 to 5?" },
+        { speaker: "caller", text: "Wait time was zero, 5 out of 5!" },
+        { speaker: "maya", text: "Thank you! Sharing our one-tap Google review link on WhatsApp right now." },
       ],
     },
     {
@@ -168,16 +168,16 @@ const USE_CASES: Record<TabKey, UseCaseItem[]> = {
     },
     {
       id: "orderstatus",
-      title: "Order status & storefront FAQ",
-      vertical: "Retail & Services",
-      desc: "Resolve tracking, delivery timing, and clinic tariff questions 24/7 directly from your uploaded knowledge.",
+      title: "Lab report readiness & repeat test alerts",
+      vertical: "Pathology & Labs",
+      desc: "Resolve report-ready calls, fasting rules, and tariff questions 24/7 directly from your clinic's approved knowledge base.",
       icon: PackageSearch,
-      previewHeader: "Order & Tariff Desk",
-      previewLang: "RAG Knowledge Grounded",
+      previewHeader: "Diagnostics Helpdesk",
+      previewLang: "Report & Tariff Sync",
       dialogue: [
-        { speaker: "maya", text: "Your order #4821 is out for delivery today between 2 PM and 5 PM. Need to reschedule?" },
-        { speaker: "caller", text: "No, today is fine — thanks!" },
-        { speaker: "maya", text: "Great! Live tracking link shared on WhatsApp." },
+        { speaker: "maya", text: "Your HbA1c & Thyroid report #4821 is ready! Shall I send the verified PDF to your WhatsApp?" },
+        { speaker: "caller", text: "Yes, please send it now." },
+        { speaker: "maya", text: "Sent! I also shared Dr. Sen's earliest evening review slot if you'd like to discuss the report." },
       ],
     },
     {
@@ -196,9 +196,9 @@ const USE_CASES: Record<TabKey, UseCaseItem[]> = {
     },
     {
       id: "brochure",
-      title: "PDF brochure & tariff dispatch",
-      vertical: "All Businesses",
-      desc: "Send approved fee cards, doctor schedules, or service brochures right during an active voice call.",
+      title: "PDF package & tariff brochure dispatch",
+      vertical: "Clinics & Service Teams",
+      desc: "Send approved health checkup cards, doctor timings, or service brochures right during an active voice call.",
       icon: FileText,
       previewHeader: "Voice-to-WhatsApp Kit",
       previewLang: "Instant Document Push",
@@ -224,6 +224,9 @@ export function UseCasesSection() {
 
   useEffect(() => {
     if (!autoCycle || hovered || stageMode === "custom_form") return;
+    if (typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      return;
+    }
     const timer = window.setInterval(() => {
       setSelection((prev) => {
         const list = USE_CASES[prev.tab];
@@ -300,31 +303,40 @@ export function UseCasesSection() {
   return (
     <section
       id="custom-voice-flow"
-      className="bg-white py-20 sm:py-24 px-6 border-b border-gray-100"
+      className="bg-white py-18 sm:py-22 px-4 sm:px-6 lg:px-8 border-b border-gray-100"
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
     >
       <div className="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
-        {/* LEFT COLUMN: Ringg-style Use-Case Tabs & Accordion List */}
+        {/* LEFT COLUMN: Use-Case Tabs & Accordion List */}
         <div className="lg:col-span-6 space-y-6">
           <div className="space-y-4">
             <div className="flex items-center gap-2.5">
-              <span className="h-2.5 w-2.5 rounded-full bg-teal-600" />
-              <h2 className="text-2xl sm:text-3xl font-semibold tracking-tight text-gray-950">
-                Synthycon Voice &amp; Flow for every use case
+              <span className="h-2.5 w-2.5 rounded-full bg-teal-600 shrink-0" />
+              <h2 className="text-3xl sm:text-[40px] font-semibold tracking-[-0.025em] leading-[1.12] text-gray-950">
+                Synthycon Voice &amp; Flow for every clinic workflow
               </h2>
             </div>
+            <p className="text-sm text-gray-600 leading-relaxed">
+              Built for OPD desks, diagnostic chains, and specialty care — and easily adaptable to high-touch service teams.
+            </p>
 
-            <div className="inline-flex rounded-full border border-gray-200 bg-gray-50 p-1">
+            <div
+              role="tablist"
+              aria-label="Workflow categories"
+              className="inline-flex rounded-full border border-gray-200 bg-gray-50 p-1"
+            >
               {(["activate", "retain", "support"] as const).map((key) => {
                 const active = tab === key;
                 return (
                   <button
                     key={key}
                     type="button"
+                    role="tab"
+                    aria-selected={active}
                     onClick={() => handleTabSwitch(key)}
                     className={`rounded-full px-5 py-1.5 text-sm font-medium capitalize transition-colors cursor-pointer ${
-                      active ? "bg-white text-gray-950 shadow-xs" : "text-gray-500 hover:text-gray-900"
+                      active ? "bg-white text-gray-950 shadow-xs" : "text-gray-600 hover:text-gray-950"
                     }`}
                   >
                     {key}
@@ -342,40 +354,41 @@ export function UseCasesSection() {
                 <div key={item.id} className="py-4">
                   <button
                     type="button"
+                    aria-expanded={isSelected}
                     onClick={() => {
                       setSelection({ tab, id: item.id });
                       setStageMode("preview");
                       setAutoCycle(false);
                     }}
-                    className="w-full text-left flex items-center justify-between gap-4 group cursor-pointer"
+                    className="w-full text-left flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5 sm:gap-4 group cursor-pointer"
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       <span
                         className={`w-8 h-8 rounded-lg border flex items-center justify-center shrink-0 transition-colors ${
                           isSelected
-                            ? "border-gray-950 bg-gray-950 text-white"
-                            : "border-gray-200 bg-gray-50 text-gray-600 group-hover:border-gray-300"
+                            ? "border-[#071426] bg-[#071426] text-white"
+                            : "border-gray-200 bg-gray-50 text-gray-700 group-hover:border-gray-300"
                         }`}
                       >
                         <Icon className="w-4 h-4" />
                       </span>
                       <span
-                        className={`text-base font-medium transition-colors truncate ${
-                          isSelected ? "text-gray-950 font-semibold" : "text-gray-700 group-hover:text-gray-950"
+                        className={`text-sm sm:text-base font-medium transition-colors ${
+                          isSelected ? "text-gray-950 font-semibold" : "text-gray-800 group-hover:text-gray-950"
                         }`}
                       >
                         {item.title}
                       </span>
                     </div>
 
-                    <span className="shrink-0 rounded-full border border-gray-200 bg-gray-50 px-3 py-0.5 text-xs font-medium text-gray-600">
+                    <span className="shrink-0 rounded-full border border-gray-200 bg-gray-50 px-3 py-0.5 text-xs font-medium text-gray-600 ml-11 sm:ml-0">
                       {item.vertical}
                     </span>
                   </button>
 
                   {isSelected && (
                     <div className="mt-3 pl-11 pr-2 space-y-2.5">
-                      <p className="text-sm text-gray-500 leading-relaxed">{item.desc}</p>
+                      <p className="text-sm text-gray-600 leading-relaxed">{item.desc}</p>
                       <button
                         type="button"
                         onClick={() => setStageMode("custom_form")}
@@ -398,13 +411,19 @@ export function UseCasesSection() {
             <div className="relative z-10 rounded-[22px] bg-white overflow-hidden">
               {/* Top Mode Switch Bar */}
               <div className="border-b border-gray-100 bg-gray-50/80 px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
-                <div className="inline-flex rounded-full border border-gray-200 bg-white p-0.5 text-xs">
+                <div
+                  role="tablist"
+                  aria-label="Preview or custom setup"
+                  className="inline-flex rounded-full border border-gray-200 bg-white p-0.5 text-xs"
+                >
                   <button
                     type="button"
+                    role="tab"
+                    aria-selected={stageMode === "preview"}
                     onClick={() => setStageMode("preview")}
                     className={`rounded-full px-3.5 py-1.5 font-medium transition-colors cursor-pointer ${
                       stageMode === "preview"
-                        ? "bg-gray-950 text-white"
+                        ? "bg-[#071426] text-white"
                         : "text-gray-600 hover:text-gray-950"
                     }`}
                   >
@@ -412,6 +431,8 @@ export function UseCasesSection() {
                   </button>
                   <button
                     type="button"
+                    role="tab"
+                    aria-selected={stageMode === "custom_form"}
                     onClick={() => setStageMode("custom_form")}
                     className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 font-medium transition-colors cursor-pointer ${
                       stageMode === "custom_form"
@@ -424,7 +445,7 @@ export function UseCasesSection() {
                   </button>
                 </div>
 
-                <span className="text-[11px] font-mono text-gray-400">
+                <span className="text-[11px] font-mono text-gray-600">
                   {stageMode === "preview" ? selectedItem.previewLang : "Tailored Setup"}
                 </span>
               </div>
@@ -488,7 +509,7 @@ export function UseCasesSection() {
                     <button
                       type="button"
                       onClick={() => setStageMode("custom_form")}
-                      className="synthycon-shimmer-btn shrink-0 rounded-full bg-gray-950 hover:bg-gray-800 px-4 py-2 text-xs font-medium text-white transition-colors cursor-pointer"
+                      className="synthycon-shimmer-btn shrink-0 rounded-full bg-[#4F46E5] hover:bg-[#4338CA] px-4 py-2 text-xs font-semibold text-white transition-colors cursor-pointer"
                     >
                       Build Custom Flow →
                     </button>
@@ -517,18 +538,20 @@ export function UseCasesSection() {
                           <input
                             type="text"
                             required
+                            aria-label="Your Name"
                             value={name}
                             onChange={(e) => setName(e.target.value)}
                             placeholder="Your Name *"
-                            className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3.5 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 focus:border-teal-600 focus:bg-white focus:outline-none"
+                            className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3.5 py-2.5 text-sm text-gray-900 placeholder:text-gray-500 focus:border-teal-600 focus:bg-white focus:ring-2 focus:ring-teal-500/20 focus:outline-none"
                           />
                           <input
                             type="text"
                             required
+                            aria-label="Clinic or Business Name"
                             value={businessName}
                             onChange={(e) => setBusinessName(e.target.value)}
                             placeholder="Clinic or Business Name *"
-                            className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3.5 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 focus:border-teal-600 focus:bg-white focus:outline-none"
+                            className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3.5 py-2.5 text-sm text-gray-900 placeholder:text-gray-500 focus:border-teal-600 focus:bg-white focus:ring-2 focus:ring-teal-500/20 focus:outline-none"
                           />
                         </div>
 
@@ -537,13 +560,13 @@ export function UseCasesSection() {
                             aria-label="Select industry"
                             value={industry}
                             onChange={(e) => setIndustry(e.target.value)}
-                            className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3.5 py-2.5 text-sm text-gray-900 focus:border-teal-600 focus:bg-white focus:outline-none"
+                            className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3.5 py-2.5 text-sm text-gray-900 focus:border-teal-600 focus:bg-white focus:ring-2 focus:ring-teal-500/20 focus:outline-none"
                           >
                             <option value="Healthcare & Clinics">Healthcare &amp; Clinics</option>
                             <option value="Diagnostics & Pathology">Diagnostics &amp; Pathology</option>
                             <option value="IVF & Specialty Hospitals">IVF &amp; Specialty Hospitals</option>
-                            <option value="Retail & E-Commerce">Retail &amp; E-Commerce</option>
-                            <option value="Hospitality & Travel">Hospitality &amp; Travel</option>
+                            <option value="Dental & Procedure Centres">Dental &amp; Procedure Centres</option>
+                            <option value="Hospitality & Services">Hospitality &amp; Services</option>
                             <option value="Other Service Business">Other Service Business</option>
                           </select>
 
@@ -552,7 +575,7 @@ export function UseCasesSection() {
                               aria-label="Country code"
                               value={countryCode}
                               onChange={(e) => setCountryCode(e.target.value)}
-                              className="rounded-xl border border-gray-200 bg-gray-50 px-2.5 py-2.5 text-xs font-medium text-gray-800 focus:outline-none shrink-0"
+                              className="rounded-xl border border-gray-200 bg-gray-50 px-2.5 py-2.5 text-xs font-medium text-gray-800 focus:border-teal-600 focus:ring-2 focus:ring-teal-500/20 focus:outline-none shrink-0"
                             >
                               <option value="+91">🇮🇳 +91</option>
                               <option value="+1">🇺🇸 +1</option>
@@ -564,10 +587,11 @@ export function UseCasesSection() {
                             <input
                               type="tel"
                               required
+                              aria-label="WhatsApp or Mobile Number"
                               value={phone}
                               onChange={(e) => setPhone(e.target.value)}
                               placeholder="WhatsApp / Mobile *"
-                              className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 focus:border-teal-600 focus:bg-white focus:outline-none"
+                              className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2.5 text-sm text-gray-900 placeholder:text-gray-500 focus:border-teal-600 focus:bg-white focus:ring-2 focus:ring-teal-500/20 focus:outline-none"
                             />
                           </div>
                         </div>
@@ -575,10 +599,11 @@ export function UseCasesSection() {
                         <textarea
                           rows={3}
                           required
+                          aria-label="Ideal voice and WhatsApp workflow"
                           value={workflowGoal}
                           onChange={(e) => setWorkflowGoal(e.target.value)}
                           placeholder="Describe your ideal voice & WhatsApp flow (e.g., 24/7 Hindi/English booking + 24h reminder + HMS sync) *"
-                          className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3.5 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 focus:border-teal-600 focus:bg-white focus:outline-none resize-none"
+                          className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3.5 py-2.5 text-sm text-gray-900 placeholder:text-gray-500 focus:border-teal-600 focus:bg-white focus:ring-2 focus:ring-teal-500/20 focus:outline-none resize-none"
                         />
 
                         {formError && (
@@ -590,7 +615,7 @@ export function UseCasesSection() {
                         <button
                           type="submit"
                           disabled={submitting}
-                          className="synthycon-shimmer-btn w-full inline-flex items-center justify-center gap-2 rounded-full bg-gray-950 hover:bg-gray-800 disabled:opacity-60 px-6 py-3 text-sm font-medium text-white transition-colors cursor-pointer"
+                          className="synthycon-shimmer-btn w-full inline-flex items-center justify-center gap-2 rounded-full bg-[#4F46E5] hover:bg-[#4338CA] disabled:opacity-60 px-6 py-3 text-sm font-semibold text-white transition-colors cursor-pointer"
                         >
                           {submitting ? (
                             <>

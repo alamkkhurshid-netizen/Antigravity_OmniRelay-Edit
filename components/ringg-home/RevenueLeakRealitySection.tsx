@@ -387,7 +387,11 @@ export function RevenueLeakRealitySection() {
               />
               <div className="mt-1 flex justify-between text-[11px] text-gray-500">
                 <span>1 call</span>
-                <span>India avg: 4–18 missed calls/day</span>
+                <span>
+                  {region === "india"
+                    ? "India avg: 4–18 missed calls/day"
+                    : "Global avg: ~29% inbound calls missed"}
+                </span>
                 <span>40 calls</span>
               </div>
             </div>
@@ -444,7 +448,11 @@ export function RevenueLeakRealitySection() {
               />
               <div className="mt-1 flex justify-between text-[11px] text-gray-500">
                 <span>5%</span>
-                <span>47-clinic avg: 19.4% → 7.1% w/ T-3h WhatsApp</span>
+                <span>
+                  {region === "india"
+                    ? "47-clinic avg: 19.4% → 7.1% w/ T-3h WhatsApp"
+                    : "Cochrane / global benchmark: ~1/3 visits disrupted"}
+                </span>
                 <span>35%</span>
               </div>
             </div>
@@ -471,7 +479,11 @@ export function RevenueLeakRealitySection() {
               />
               <div className="mt-1 flex justify-between text-[11px] text-gray-500">
                 <span>500 views</span>
-                <span>328-clinic benchmark: 3,000+ views</span>
+                <span>
+                  {region === "india"
+                    ? "328-clinic benchmark: 3,000+ views"
+                    : "Yext 692,855-profile benchmark: 4.5–4.9★ trust"}
+                </span>
                 <span>15,000 views</span>
               </div>
             </div>

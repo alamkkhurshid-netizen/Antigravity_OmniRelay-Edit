@@ -12,7 +12,7 @@ const FAQS = [
   },
   {
     q: "Which languages does Maya support?",
-    a: "Maya speaks natural Indian English, Hindi, and Bengali out of the box and switches smoothly mid-call across major regional Indian languages.",
+    a: "Maya speaks natural Indian English, Hindi, and Bengali out of the box—and supports Tamil, Telugu, Marathi, Arabic, and 25+ configurable regional and global language packs mid-call.",
   },
   {
     q: "Do you charge any markup on WhatsApp Business API messages?",
@@ -39,8 +39,6 @@ const INFRA_STACK_LOGOS: Array<{ name: string; src: string; showLabel?: boolean 
   { name: "Pipecat", src: "/logos/pipecat.svg" },
   { name: "Sarvam AI", src: "/logos/sarvam.svg" },
   { name: "Google Gemini", src: "/logos/gemini.svg" },
-  { name: "OpenAI ChatGPT", src: "/logos/chatgpt.svg" },
-  { name: "Grok", src: "/logos/grok.svg" },
 ];
 
 const AUTHORITY_BADGES = [
@@ -73,19 +71,19 @@ export function CtaFaqFooterSection() {
   return (
     <>
       {/* Final CTA Banner */}
-      <section className="bg-white py-20 sm:py-24 px-6 border-b border-gray-100">
+      <section className="bg-white py-18 sm:py-22 px-4 sm:px-6 lg:px-8 border-b border-gray-100">
         <div className="max-w-4xl mx-auto text-center space-y-6">
-          <h2 className="text-3xl sm:text-5xl font-semibold tracking-tight text-gray-950">
+          <h2 className="text-3xl sm:text-[42px] font-semibold tracking-[-0.025em] leading-[1.12] text-gray-950">
             Stop losing 1 in 4 callers to voicemail and empty slots.
           </h2>
-          <p className="text-base sm:text-lg text-gray-500 max-w-2xl mx-auto">
-            Launch <strong className="font-medium text-gray-900">24/7 Synthycon Voice reception</strong> — a dedicated platform engineered for{" "}
-            <strong className="font-medium text-gray-900">Revenue Growth</strong>, automating zero-markup WhatsApp reminders, live slot locking, and 4.5★+ reputation protection in minutes.
+          <p className="text-base sm:text-lg text-gray-600 max-w-2xl mx-auto leading-relaxed">
+            Forward missed calls to <strong className="font-semibold text-gray-950">Maya in 10 minutes</strong>. Keep your existing phone number, HMS, and doctor schedules—and pay{" "}
+            <strong className="font-semibold text-gray-950">0% markup</strong> on Meta WhatsApp messages.
           </p>
           <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
             <Link
               href="/login?mode=signup"
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-full bg-gray-950 hover:bg-gray-800 px-7 py-3.5 text-sm font-medium text-white transition-colors"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-full bg-[#4F46E5] hover:bg-[#4338CA] px-7 py-3.5 text-sm font-semibold text-white transition-colors shadow-sm"
             >
               Get Started
               <ArrowRight className="w-4 h-4" />
@@ -101,9 +99,9 @@ export function CtaFaqFooterSection() {
       </section>
 
       {/* AI Voice Agent FAQs */}
-      <section className="bg-white py-20 sm:py-24 px-6">
+      <section className="bg-[#F8FAFC] py-18 sm:py-22 px-4 sm:px-6 lg:px-8">
         <div className="max-w-3xl mx-auto space-y-10">
-          <h2 className="text-2xl sm:text-3xl font-semibold tracking-tight text-gray-950 text-center">
+          <h2 className="text-3xl sm:text-[40px] font-semibold tracking-[-0.025em] leading-[1.12] text-gray-950 text-center">
             Synthycon Voice &amp; Flow FAQs
           </h2>
 
@@ -114,11 +112,12 @@ export function CtaFaqFooterSection() {
                 <div key={item.q} className="py-5">
                   <button
                     type="button"
+                    aria-expanded={isOpen}
                     onClick={() => setOpenFaq(isOpen ? null : idx)}
                     className="w-full flex items-center justify-between gap-4 text-left cursor-pointer"
                   >
                     <span className="text-sm sm:text-base font-medium text-gray-950">{item.q}</span>
-                    <span className="text-gray-400 shrink-0">
+                    <span className="text-gray-600 shrink-0">
                       {isOpen ? <Minus className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
                     </span>
                   </button>
@@ -133,9 +132,9 @@ export function CtaFaqFooterSection() {
       </section>
 
       {/* Pre-Footer Subtle Infrastructure & AI Stack Strip */}
-      <section className="border-t border-gray-100 bg-gray-50/70 py-7 px-6">
+      <section className="border-t border-gray-200/80 bg-white py-7 px-4 sm:px-6 lg:px-8">
         <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
-          <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-gray-500 shrink-0">
+          <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-gray-600 shrink-0">
             Powered by Proven Stack &amp; Speech Engines
           </span>
           <div className="flex flex-wrap items-center justify-center gap-x-7 gap-y-3">
@@ -164,9 +163,9 @@ export function CtaFaqFooterSection() {
       </section>
 
       {/* Clean Minimal Footer */}
-      <footer className="bg-gray-950 text-gray-300 pt-16 pb-10 px-6">
-        <div className="max-w-7xl mx-auto grid grid-cols-2 md:grid-cols-5 gap-8 pb-12 border-b border-white/10">
-          <div className="col-span-2 space-y-4">
+      <footer className="bg-gray-950 text-gray-300 pt-16 pb-10 px-4 sm:px-6 lg:px-8">
+        <div className="max-w-6xl mx-auto grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-8 pb-12 border-b border-white/10">
+          <div className="sm:col-span-2 space-y-4">
             <div className="space-y-2">
               <Image
                 src="/brand/logos/synthycon-logo-reverse.svg"
@@ -180,7 +179,7 @@ export function CtaFaqFooterSection() {
               </div>
             </div>
             <p className="text-xs text-gray-400 leading-relaxed max-w-sm">
-              Engineered as a dedicated platform for a <strong className="text-gray-200 font-medium">Revenue Growth Engine</strong> — uniting Synthycon Voice, Synthycon Flow, zero-markup WhatsApp automation, and Clinic Operations OS.
+              AI voice reception, 0% markup WhatsApp automation, and Patient Care Pass software built for clinics, diagnostic chains, and specialty hospitals.
             </p>
             <div className="text-xs text-gray-400 space-y-1">
               <div>Kolkata, West Bengal, India</div>
@@ -247,7 +246,7 @@ export function CtaFaqFooterSection() {
           </div>
         </div>
 
-        <div className="max-w-7xl mx-auto pt-6 flex flex-col md:flex-row items-center justify-between gap-5 text-xs text-gray-500">
+        <div className="max-w-6xl mx-auto pt-6 flex flex-col md:flex-row items-center justify-between gap-5 text-xs text-gray-400">
           <div className="flex flex-wrap items-center justify-center md:justify-start gap-2">
             <span>© 2026 Synthycon · A Therasynergy Biomedex Company. All rights reserved.</span>
           </div>

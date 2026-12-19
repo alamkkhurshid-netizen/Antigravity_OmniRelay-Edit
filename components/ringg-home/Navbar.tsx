@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { ArrowRight, ChevronDown, Menu, X } from "lucide-react";
@@ -9,7 +9,7 @@ const PLATFORM_ITEMS = [
   { label: "Synthycon Voice (Maya)", desc: "24/7 multilingual inbound & outbound calls", href: "/solutions/ai-voice-receptionist" },
   { label: "Synthycon Flow & WhatsApp", desc: "Official Cloud API with 0% markup", href: "/solutions/whatsapp-clinic-booking" },
   { label: "Clinics & Hospitals OS", desc: "OPD queue, Digital Rx & Care Pass", href: "/clinics" },
-  { label: "5★ Review Guard", desc: "Automated Google review growth", href: "/clinics#reviews" },
+  { label: "Google Review Growth", desc: "Service recovery & 5★ review invitations", href: "/clinics#reviews" },
 ];
 
 const SOLUTION_ITEMS = [
@@ -23,9 +23,20 @@ export function Navbar() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [openDropdown, setOpenDropdown] = useState<"platform" | "solutions" | null>(null);
 
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setOpenDropdown(null);
+        setMobileOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
   return (
     <header className="sticky top-0 inset-x-0 z-50 bg-white/95 backdrop-blur-md border-b border-gray-200/80">
-      <div className="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between gap-6">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
         <Link href="/" className="flex items-center gap-2.5 shrink-0">
           <Image
             src="/brand/logos/synthycon-logo.svg"
@@ -45,11 +56,13 @@ export function Navbar() {
           >
             <button
               type="button"
+              aria-expanded={openDropdown === "platform"}
+              aria-haspopup="true"
               onClick={() => setOpenDropdown(openDropdown === "platform" ? null : "platform")}
               className="inline-flex items-center gap-1 text-sm font-medium text-gray-700 hover:text-gray-950 py-2 transition-colors cursor-pointer"
             >
               Platform
-              <ChevronDown className="w-3.5 h-3.5 text-gray-400" />
+              <ChevronDown className="w-3.5 h-3.5 text-gray-500" />
             </button>
             {openDropdown === "platform" && (
               <div className="absolute left-0 top-full pt-1 w-72">
@@ -62,7 +75,7 @@ export function Navbar() {
                       className="block rounded-xl px-3 py-2.5 hover:bg-gray-50 transition-colors"
                     >
                       <div className="text-sm font-medium text-gray-950">{item.label}</div>
-                      <div className="text-xs text-gray-500 mt-0.5">{item.desc}</div>
+                      <div className="text-xs text-gray-600 mt-0.5">{item.desc}</div>
                     </Link>
                   ))}
                 </div>
@@ -77,11 +90,13 @@ export function Navbar() {
           >
             <button
               type="button"
+              aria-expanded={openDropdown === "solutions"}
+              aria-haspopup="true"
               onClick={() => setOpenDropdown(openDropdown === "solutions" ? null : "solutions")}
               className="inline-flex items-center gap-1 text-sm font-medium text-gray-700 hover:text-gray-950 py-2 transition-colors cursor-pointer"
             >
               Solutions
-              <ChevronDown className="w-3.5 h-3.5 text-gray-400" />
+              <ChevronDown className="w-3.5 h-3.5 text-gray-500" />
             </button>
             {openDropdown === "solutions" && (
               <div className="absolute left-0 top-full pt-1 w-72">
@@ -94,7 +109,7 @@ export function Navbar() {
                       className="block rounded-xl px-3 py-2.5 hover:bg-gray-50 transition-colors"
                     >
                       <div className="text-sm font-medium text-gray-950">{item.label}</div>
-                      <div className="text-xs text-gray-500 mt-0.5">{item.desc}</div>
+                      <div className="text-xs text-gray-600 mt-0.5">{item.desc}</div>
                     </Link>
                   ))}
                 </div>
@@ -110,24 +125,25 @@ export function Navbar() {
           </Link>
         </nav>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2.5 sm:gap-3">
           <Link
             href="/login"
-            className="hidden lg:inline-flex items-center justify-center px-3 py-2 text-[13px] font-medium text-gray-600 hover:text-gray-950 transition-colors"
+            className="hidden lg:inline-flex items-center justify-center px-3 py-2 text-[13px] font-medium text-gray-700 hover:text-gray-950 transition-colors"
           >
             Log in
           </Link>
           <a
             href="#hero-try"
-            className="group hidden sm:inline-flex items-center gap-1.5 rounded-lg bg-[#4F46E5] hover:bg-[#4338CA] px-4 py-2 text-[13px] font-semibold text-white shadow-xs transition-all active:scale-[0.98]"
+            className="group inline-flex items-center gap-1.5 rounded-full bg-[#4F46E5] hover:bg-[#4338CA] px-3.5 sm:px-4 py-2 text-xs sm:text-[13px] font-semibold text-white shadow-xs transition-all active:scale-[0.98]"
           >
-            <span>Book a Demo</span>
+            <span>Try Live Demo</span>
             <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
           </a>
 
           <button
             type="button"
             onClick={() => setMobileOpen(!mobileOpen)}
+            aria-expanded={mobileOpen}
             aria-label={mobileOpen ? "Close menu" : "Open menu"}
             className="lg:hidden rounded-lg p-2 text-gray-700 hover:bg-gray-100"
           >
@@ -137,10 +153,23 @@ export function Navbar() {
       </div>
 
       {mobileOpen && (
-        <div className="lg:hidden border-t border-gray-200 bg-white px-6 py-5 space-y-4">
+        <div className="lg:hidden border-t border-gray-200 bg-white px-5 py-5 space-y-4 max-h-[82vh] overflow-y-auto">
           <div className="space-y-1">
-            <div className="text-xs font-semibold uppercase tracking-wider text-gray-400 px-2 pb-1">Platform</div>
+            <div className="text-xs font-semibold uppercase tracking-wider text-gray-500 px-2 pb-1">Platform</div>
             {PLATFORM_ITEMS.map((item) => (
+              <Link
+                key={item.label}
+                href={item.href}
+                onClick={() => setMobileOpen(false)}
+                className="block rounded-lg px-2 py-2 text-sm font-medium text-gray-800 hover:bg-gray-50"
+              >
+                {item.label}
+              </Link>
+            ))}
+          </div>
+          <div className="space-y-1 pt-2 border-t border-gray-100">
+            <div className="text-xs font-semibold uppercase tracking-wider text-gray-500 px-2 pb-1">Solutions</div>
+            {SOLUTION_ITEMS.map((item) => (
               <Link
                 key={item.label}
                 href={item.href}
@@ -163,15 +192,15 @@ export function Navbar() {
             <a
               href="#hero-try"
               onClick={() => setMobileOpen(false)}
-              className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#4F46E5] hover:bg-[#4338CA] py-2.5 text-sm font-semibold text-white"
+              className="inline-flex items-center justify-center gap-1.5 rounded-full bg-[#4F46E5] hover:bg-[#4338CA] py-2.5 text-sm font-semibold text-white"
             >
-              <span>Book a Demo</span>
+              <span>Try Live Demo</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </a>
             <Link
               href="/login"
               onClick={() => setMobileOpen(false)}
-              className="inline-flex items-center justify-center rounded-lg border border-gray-200 py-2.5 text-sm font-medium text-gray-800"
+              className="inline-flex items-center justify-center rounded-full border border-gray-200 py-2.5 text-sm font-medium text-gray-800"
             >
               Log in
             </Link>

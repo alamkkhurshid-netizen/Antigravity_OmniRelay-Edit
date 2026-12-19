@@ -23,14 +23,14 @@ import { PatientExperienceSandbox } from "@/components/sandbox/patient-experienc
 import { CountryFlagSvg } from "./CountryFlagSvg";
 
 const HERO_CYCLES = [
-  { engine: "Synthycon Voice", outcome: "Revenue Growth", color: "#059669" },
-  { engine: "Synthycon Flow", outcome: "Customer Satisfaction", color: "#4F46E5" },
-  { engine: "Synthycon WhatsApp", outcome: "Client Satisfaction", color: "#0284C7" },
-  { engine: "Synthycon Voice", outcome: "Patient Satisfaction", color: "#0F766E" },
-  { engine: "Synthycon Flow", outcome: "Healthcare & Clinics", color: "#0284C7" },
-  { engine: "Synthycon WhatsApp", outcome: "Diagnostic Chains", color: "#6366F1" },
-  { engine: "Synthycon Voice", outcome: "Retail & E-Commerce", color: "#D97706" },
-  { engine: "Synthycon Flow", outcome: "Hospitality Teams", color: "#BE123C" },
+  { engine: "Synthycon Voice", outcome: "Missed-Call Recovery", color: "#0F766E" },
+  { engine: "Synthycon Flow", outcome: "Patient Satisfaction", color: "#059669" },
+  { engine: "Synthycon WhatsApp", outcome: "Customer Satisfaction", color: "#4F46E5" },
+  { engine: "Synthycon Voice", outcome: "Client Satisfaction", color: "#0284C7" },
+  { engine: "Synthycon Flow", outcome: "Healthcare & Clinics", color: "#0F766E" },
+  { engine: "Synthycon WhatsApp", outcome: "Diagnostic Chains", color: "#4F46E5" },
+  { engine: "Synthycon Voice", outcome: "5★ Google Reviews", color: "#059669" },
+  { engine: "Synthycon Flow", outcome: "OPD Slot Utilization", color: "#0F766E" },
 ] as const;
 
 const ENGINE_LABELS = ["Synthycon Voice", "Synthycon Flow", "Synthycon WhatsApp"] as const;
@@ -171,6 +171,17 @@ export function HeroSection() {
     return () => window.removeEventListener("resize", syncWidths);
   }, [cycle.activeIdx, activeCycle.engine]);
 
+  useEffect(() => {
+    if (!sandboxModalOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setSandboxModalOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [sandboxModalOpen]);
+
   const handleSelectShot = (id: ShowcaseId) => {
     setActiveShot(id);
     const el = cardRefs.current[id];
@@ -292,7 +303,7 @@ export function HeroSection() {
         <h1
           onMouseEnter={() => setHoverPaused(true)}
           onMouseLeave={() => setHoverPaused(false)}
-          className="flex flex-col lg:flex-row items-center justify-center gap-x-3 gap-y-1 text-[28px] sm:text-4xl lg:text-[42px] xl:text-[48px] font-semibold tracking-[-0.03em] leading-[1.2] text-gray-950 lg:whitespace-nowrap mx-auto"
+          className="flex flex-col lg:flex-row items-center justify-center gap-x-3 gap-y-1 text-[23px] sm:text-4xl lg:text-[42px] xl:text-[48px] font-semibold tracking-[-0.03em] leading-[1.2] text-gray-950 lg:whitespace-nowrap mx-auto"
         >
           <span
             ref={slotARef}
@@ -331,7 +342,7 @@ export function HeroSection() {
             })}
           </span>
 
-          <span className="text-gray-400 font-medium">powering</span>
+          <span className="text-gray-600 font-medium">powering</span>
 
           <span
             ref={slotBRef}
@@ -376,103 +387,98 @@ export function HeroSection() {
         </h1>
 
         {/* Outcome-First Positioning: Attended -> Satisfied -> Repeat Visits, Referrals & 5-Star Reviews */}
-        <p className="text-[13.5px] sm:text-[15.5px] text-gray-500 max-w-2xl mx-auto leading-relaxed">
-          India’s first agentic <strong className="font-medium text-gray-900">Revenue Growth &amp; Operations Engine</strong> — so every enquiry is{" "}
-          <strong className="font-medium text-gray-900">Attended</strong>, every journey ends{" "}
-          <strong className="font-medium text-gray-900">Satisfied</strong>, and satisfied customers reward you with{" "}
-          <strong className="font-medium text-gray-900">revisits, referrals &amp; 5★ Google reviews</strong> — live today for{" "}
-          <strong className="font-medium text-gray-900">clinics, hospitals &amp; diagnostics</strong> worldwide.
+        <p className="text-[13.5px] sm:text-[15.5px] text-gray-600 max-w-2xl mx-auto leading-relaxed">
+          Never miss an inbound patient call—or leave an OPD slot empty again. Every enquiry is{" "}
+          <strong className="font-semibold text-gray-950">Attended</strong> in under 1 second, every journey ends{" "}
+          <strong className="font-semibold text-gray-950">Satisfied</strong>, and happy patients reward your clinic with{" "}
+          <strong className="font-semibold text-gray-950">revisits, referrals &amp; 5★ Google reviews</strong>.
         </p>
 
         {/* Clean Single Country Code Pill with Inline SVG Flag + Phone Input + Cached Demo Trigger */}
         <form
           onSubmit={handleTrySubmit}
-          className="max-w-xl mx-auto rounded-full border border-gray-200 bg-white p-1.5 pl-2.5 shadow-lg shadow-gray-200/50 hover:border-gray-300 transition-colors flex items-center gap-2"
+          className="max-w-xl mx-auto rounded-full border border-gray-200 bg-white p-1.5 pl-2 sm:pl-2.5 shadow-lg shadow-gray-200/50 hover:border-gray-300 focus-within:ring-2 focus-within:ring-[#0F766E]/25 focus-within:border-[#0F766E] transition-all flex items-center gap-1.5 sm:gap-2"
         >
-          <div className="relative inline-flex items-center gap-1.5 rounded-full bg-gray-50 border border-gray-200 pl-2.5 pr-2 py-2 shrink-0">
+          <div className="relative inline-flex items-center gap-1 rounded-full bg-gray-50 border border-gray-200 pl-2 pr-1.5 py-2 shrink-0">
             <CountryFlagSvg code={countryCode} />
             <select
               aria-label="Country calling code"
               value={countryCode}
               onChange={(e) => setCountryCode(e.target.value)}
-              className="appearance-none bg-transparent pr-4 text-xs font-semibold text-gray-800 focus:outline-none cursor-pointer"
+              className="w-[54px] sm:w-auto appearance-none bg-transparent pr-4 text-xs font-semibold text-gray-800 focus:outline-none cursor-pointer"
             >
               {COUNTRY_OPTIONS.map((c) => (
                 <option key={c.code} value={c.code}>
-                  {c.code} ({c.name})
+                  {c.code} · {c.name}
                 </option>
               ))}
             </select>
-            <ChevronDown className="w-3 h-3 text-gray-400 pointer-events-none absolute right-2" />
+            <ChevronDown className="w-3 h-3 text-gray-500 pointer-events-none absolute right-1.5" />
           </div>
 
           <input
             type="tel"
             value={phoneInput}
             onChange={(e) => setPhoneInput(e.target.value)}
-            placeholder="Enter mobile / WhatsApp number (live global preview)"
+            placeholder="Enter WhatsApp / mobile number"
             aria-label="Phone number"
-            className="flex-1 min-w-0 bg-transparent text-xs sm:text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none"
+            className="flex-1 min-w-0 bg-transparent text-xs sm:text-sm text-gray-900 placeholder:text-gray-500 focus:outline-none"
           />
 
           <button
             type="submit"
-            className="synthycon-shimmer-btn shrink-0 inline-flex items-center gap-1.5 rounded-full bg-gray-950 hover:bg-gray-800 px-3.5 sm:px-5 py-2.5 text-xs sm:text-sm font-medium text-white transition-colors cursor-pointer"
+            className="synthycon-shimmer-btn shrink-0 inline-flex items-center gap-1.5 rounded-full bg-[#4F46E5] hover:bg-[#4338CA] px-3.5 sm:px-5 py-2.5 text-xs sm:text-sm font-semibold text-white transition-colors cursor-pointer"
           >
             <Phone className="w-3.5 h-3.5" />
-            <span className="hidden xs:inline sm:inline">Try Synthycon Voice</span>
+            <span className="hidden sm:inline">Try Synthycon Voice</span>
             <span className="sm:hidden">Try Voice</span>
           </button>
         </form>
 
-        <p className="text-[11px] text-gray-500 px-2 inline-flex flex-wrap items-center justify-center gap-1.5">
-          <span>Live Synthycon Voice &amp; WhatsApp previews worldwide —</span>
-          <span className="inline-flex items-center gap-1.5 font-medium text-gray-700">
-            <CountryFlagSvg code="+91" className="w-3.5 h-2.5 rounded-[1.5px] ring-1 ring-black/10" />
-            India (+91)
-          </span>
-          <span>· UAE (+971) · UK (+44) · USA (+1) · Singapore (+65) &amp; beyond.</span>
-        </p>
-
-        {/* Agentic Outcome Loop + Quick Jump to Revenue Leak Cockpit */}
-        <div className="pt-1 flex flex-wrap items-center justify-center gap-2">
-          <div className="inline-flex flex-wrap items-center justify-center gap-1.5 rounded-full border border-gray-200 bg-gray-50/90 px-3.5 py-1 text-[11px] font-medium text-gray-700 shadow-2xs">
-            <span className="font-semibold text-gray-950">01 Attended</span>
-            <span className="text-gray-400">-&gt;</span>
-            <span className="font-semibold text-teal-800">02 Satisfied</span>
-            <span className="text-gray-400">-&gt;</span>
-            <span className="font-semibold text-indigo-700">03 Revisits, Referrals &amp; 5★ Reviews</span>
-          </div>
-          <a
-            href="#revenue-reality"
-            className="inline-flex items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50/80 hover:bg-rose-100/80 px-3 py-1 text-[11px] font-semibold text-rose-800 transition-colors"
-          >
-            <span className="h-1.5 w-1.5 rounded-full bg-rose-600 animate-pulse" />
-            See What Unanswered Calls Cost Daily ↓
-          </a>
-        </div>
-
-        {/* Readiness Badge Directly Before Device Showcase */}
-        <div className="flex justify-center">
-          <div className="inline-flex items-center gap-2 rounded-full border border-teal-200 bg-teal-50/85 px-3.5 py-1 text-[11px] font-semibold text-teal-900 shadow-2xs">
-            <span className="h-1.5 w-1.5 rounded-full bg-teal-600 animate-pulse" />
-            Live Today · Clinics &amp; Hospitals Ready Out-of-the-Box
+        {/* Compact Single Trust & Outcome Hook Strip (raises phone showcase above the fold) */}
+        <div className="space-y-1.5">
+          <p className="text-[11px] text-gray-600 px-2">
+            Instant interactive preview — no sales spam, no credit card.
+          </p>
+          <div className="flex flex-wrap items-center justify-center gap-2 text-[11px] px-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-teal-200 bg-teal-50/80 px-3 py-1 font-medium text-teal-900">
+              <span className="h-1.5 w-1.5 rounded-full bg-teal-600 animate-pulse" />
+              Global Voice &amp; WhatsApp Ready:
+              <CountryFlagSvg code="+91" className="w-3.5 h-2.5 rounded-[1.5px] ring-1 ring-black/10" />
+              <span>IN (+91) · UAE · UK · USA · SG</span>
+            </span>
+            <span className="hidden md:inline-flex items-center gap-1.5 rounded-full border border-gray-200 bg-gray-50 px-3 py-1 font-medium text-gray-700">
+              <span>01 Attended → 02 Satisfied → 03 Revisits, Referrals &amp; 5★ Reviews</span>
+            </span>
+            <a
+              href="#revenue-reality"
+              className="inline-flex items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50/90 hover:bg-rose-100/90 px-3 py-1 font-semibold text-rose-800 transition-colors"
+            >
+              <span className="h-1.5 w-1.5 rounded-full bg-rose-500 animate-pulse" />
+              See What Unanswered Calls Cost Daily ↓
+            </a>
           </div>
         </div>
 
         {/* Mobile Screen Trio + Switchable Executive Web Views */}
-        <div className="pt-1 space-y-3.5">
+        <div className="pt-1 space-y-3">
           {/* Interactive View Switch Pills (Mobile & Desktop) */}
-          <div className="flex items-center justify-start sm:justify-center gap-1.5 overflow-x-auto pb-1 px-1 no-scrollbar">
+          <div
+            role="tablist"
+            aria-label="Synthycon product views"
+            className="flex items-center justify-start sm:justify-center gap-1.5 overflow-x-auto pb-1 px-1 no-scrollbar"
+          >
             {SHOWCASE_TABS.map((t) => (
               <button
                 key={t.id}
                 type="button"
+                role="tab"
+                aria-selected={activeShot === t.id}
                 onClick={() => handleSelectShot(t.id)}
                 className={`shrink-0 rounded-full px-3 py-1 text-[11.5px] font-medium transition-colors cursor-pointer ${
                   activeShot === t.id
-                    ? "bg-gray-950 text-white shadow-2xs"
-                    : "bg-gray-100 text-gray-600 hover:bg-gray-200"
+                    ? "bg-[#071426] text-white shadow-2xs"
+                    : "bg-gray-100 text-gray-700 hover:bg-gray-200"
                 }`}
               >
                 {t.label}
@@ -481,25 +487,25 @@ export function HeroSection() {
           </div>
 
           {/* Floating Popover Overview Bar */}
-          <div className="inline-flex flex-wrap items-center justify-center gap-2 rounded-2xl sm:rounded-full border border-gray-200 bg-gray-950 text-white px-4 py-1.5 text-xs shadow-md max-w-full">
+          <div className="inline-flex flex-wrap items-center justify-center gap-2 rounded-2xl sm:rounded-full border border-slate-800 bg-[#071426] text-white px-4 py-1.5 text-xs shadow-md max-w-full">
             <span className="inline-flex items-center gap-1 rounded-full bg-teal-500/20 text-teal-300 px-2 py-0.5 text-[10px] font-semibold">
               <Sparkles className="w-3 h-3" />
               {selectedPop.badge}
             </span>
             <span className="font-semibold">{selectedPop.title}:</span>
-            <span className="text-gray-300 text-[11px] sm:text-xs">{selectedPop.summary}</span>
+            <span className="text-slate-300 text-[11px] sm:text-xs">{selectedPop.summary}</span>
           </div>
 
           {/* Stage: 3 Mobile Screens OR Web Browser Frame for Dashboard/Analytics */}
-          <div className="relative mx-auto max-w-4xl pt-2 pb-1">
+          <div className="relative mx-auto max-w-4xl pt-2 pb-1 sm:min-h-[455px] flex items-center justify-center">
             {activeShot === "dashboard" || activeShot === "analytics" ? (
-              <div className="mx-auto max-w-2xl rounded-2xl border border-gray-200 bg-white p-5 shadow-2xl text-left transition-all">
+              <div className="w-full mx-auto max-w-2xl rounded-2xl border border-gray-200 bg-white p-5 shadow-2xl text-left transition-all">
                 <div className="flex items-center justify-between pb-3 border-b border-gray-100">
                   <div className="flex items-center gap-1.5">
                     <span className="w-2.5 h-2.5 rounded-full bg-rose-400" />
                     <span className="w-2.5 h-2.5 rounded-full bg-amber-400" />
                     <span className="w-2.5 h-2.5 rounded-full bg-emerald-400" />
-                    <span className="ml-2 text-xs font-mono text-gray-400">care.synthycon.com/app</span>
+                    <span className="ml-2 text-xs font-mono text-gray-600">care.synthycon.com/app</span>
                   </div>
                   <button
                     type="button"
@@ -515,13 +521,13 @@ export function HeroSection() {
                     <div className="flex items-center justify-between">
                       <div>
                         <div className="text-sm font-semibold text-gray-950">Executive Daily Dashboard</div>
-                        <div className="text-xs text-gray-500">Live multi-doctor OPD bookings &amp; counter settlement</div>
+                        <div className="text-xs text-gray-600">Live multi-doctor OPD bookings &amp; counter settlement</div>
                       </div>
                       <span className="rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">
                         6 Doctors in OPD
                       </span>
                     </div>
-                    <div className="grid grid-cols-3 gap-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                       <div className="rounded-xl bg-[#071426] text-white p-3.5">
                         <div className="text-[10px] text-teal-300 uppercase tracking-wider">Bookings Today</div>
                         <div className="text-2xl font-bold mt-1">42</div>
@@ -575,6 +581,8 @@ export function HeroSection() {
                     cardRefs.current.calls = el;
                   }}
                   type="button"
+                  aria-label="Preview Calls Desk screen"
+                  aria-pressed={activeShot === "calls"}
                   onMouseEnter={() => setActiveShot("calls")}
                   onClick={() => handleSelectShot("calls")}
                   className={`snap-center shrink-0 w-[198px] sm:w-[206px] aspect-[9/19] text-left rounded-[36px] border-[5px] bg-[#071426] text-white p-3.5 shadow-2xl transition-all duration-300 cursor-pointer flex flex-col justify-between ${
@@ -637,6 +645,8 @@ export function HeroSection() {
                     cardRefs.current.patient = el;
                   }}
                   type="button"
+                  aria-label="Preview Patient Care Pass screen"
+                  aria-pressed={activeShot === "patient"}
                   onMouseEnter={() => setActiveShot("patient")}
                   onClick={() => handleSelectShot("patient")}
                   className={`snap-center shrink-0 w-[198px] sm:w-[206px] aspect-[9/19] text-left rounded-[36px] border-[5px] bg-white p-3.5 shadow-2xl transition-all duration-300 cursor-pointer flex flex-col justify-between ${
@@ -694,6 +704,8 @@ export function HeroSection() {
                     cardRefs.current.whatsapp_rx = el;
                   }}
                   type="button"
+                  aria-label="Preview WhatsApp plus 2-Page Digital Rx screen"
+                  aria-pressed={activeShot === "whatsapp_rx"}
                   onMouseEnter={() => setActiveShot("whatsapp_rx")}
                   onClick={() => handleSelectShot("whatsapp_rx")}
                   className={`snap-center shrink-0 w-[198px] sm:w-[206px] aspect-[9/19] text-left rounded-[36px] border-[5px] bg-[#ECFDF5] p-3.5 shadow-2xl transition-all duration-300 cursor-pointer flex flex-col justify-between ${
