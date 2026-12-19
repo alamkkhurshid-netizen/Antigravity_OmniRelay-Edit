@@ -1,5 +1,6 @@
 export { Navbar } from "./Navbar";
 export { HeroStackLogoCluster } from "./HeroStackLogoCluster";
+export { SynthyconSplash } from "./SynthyconSplash";
 export { HeroSection } from "./HeroSection";
 export { UseCasesSection } from "./UseCasesSection";
 export { GlobalHealthcareReadySection } from "./GlobalHealthcareReadySection";

@@ -361,13 +361,63 @@ section.patient-follow-up-board article>div:last-child{display:flex;gap:6px}@med
   }
 }
 .synthycon-stack-fan {
+  --x: var(--mx, 0px);
   animation: synthycon-stack-fan var(--dur, 0.6s) cubic-bezier(0.22, 1, 0.36, 1) var(--delay, 0s) both;
+}
+@media (min-width: 640px) {
+  .synthycon-stack-fan {
+    --x: var(--dx, var(--mx, 0px));
+  }
+}
+@keyframes synAuraBreathe {
+  0%, 100% { transform: scale(0.96); opacity: 0.78; }
+  50% { transform: scale(1.06); opacity: 1; }
+}
+@keyframes synUpperAssemble {
+  0% { transform: translate(-14px, -10px); opacity: 0; stroke-dashoffset: 185; fill-opacity: 0; stroke-opacity: 1; }
+  52% { transform: translate(0px, 0px); opacity: 1; stroke-dashoffset: 0; fill-opacity: 0; stroke-opacity: 1; }
+  100% { transform: translate(0px, 0px); opacity: 1; stroke-dashoffset: 0; fill-opacity: 1; stroke-opacity: 0; }
+}
+@keyframes synLowerAssemble {
+  0% { transform: translate(14px, 10px) rotate(180deg); opacity: 0; stroke-dashoffset: 185; fill-opacity: 0; stroke-opacity: 1; }
+  52% { transform: translate(0px, 0px) rotate(180deg); opacity: 1; stroke-dashoffset: 0; fill-opacity: 0; stroke-opacity: 1; }
+  100% { transform: translate(0px, 0px) rotate(180deg); opacity: 1; stroke-dashoffset: 0; fill-opacity: 1; stroke-opacity: 0; }
+}
+@keyframes synNexusPulse {
+  0% { transform: scale(0.2); opacity: 0; stroke-width: 2.2px; }
+  30% { opacity: 0.85; }
+  100% { transform: scale(2.8); opacity: 0; stroke-width: 0.4px; }
+}
+@keyframes synMarkGlideLeft {
+  0% { transform: translateX(425.8px); }
+  100% { transform: translateX(0px); }
+}
+@keyframes synLetterRise {
+  0% { transform: translateY(52px); opacity: 0; }
+  100% { transform: translateY(0px); opacity: 1; }
+}
+@keyframes synSheenGlide {
+  0% { transform: translateX(-260px); opacity: 0; }
+  20% { opacity: 1; }
+  80% { opacity: 1; }
+  100% { transform: translateX(1260px); opacity: 0; }
+}
+@keyframes synSubtitleFade {
+  0% { opacity: 0; transform: translateY(8px); letter-spacing: 0.34em; }
+  100% { opacity: 0.88; transform: translateY(0px); letter-spacing: 0.28em; }
+}
+@keyframes synHairlineSweep {
+  0% { transform: scaleX(0); }
+  100% { transform: scaleX(1); }
 }
 @media (prefers-reduced-motion: reduce) {
   .synthycon-stack-fan {
     animation: none;
     transform: translate3d(var(--x, 0px), var(--y, 0px), 0) scale(1) rotate(var(--r, 0deg));
     opacity: 1;
+  }
+  .synthycon-splash-curtain {
+    display: none !important;
   }
 }
 
