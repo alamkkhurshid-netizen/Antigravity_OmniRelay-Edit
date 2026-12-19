@@ -355,46 +355,7 @@ export function PricingPlansMatrix() {
           </div>
         </div>
 
-        {/* Full-Width Dark Enterprise Section (Webflow Enterprise Template Pattern) */}
-        <div className="rounded-3xl border border-slate-800 bg-[#071426] text-white p-7 sm:p-10 shadow-xl grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-          <div className="lg:col-span-5 space-y-4">
-            <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-teal-300">
-              <Building2 className="w-3.5 h-3.5" />
-              Custom Scale &amp; Dedicated SLA
-            </div>
-            <h3 className="text-2xl sm:text-3xl font-semibold tracking-tight text-white">
-              Enterprise
-            </h3>
-            <p className="text-sm text-slate-300 leading-relaxed max-w-md">
-              For hospital networks, multi-city diagnostic chains, and custom multi-vertical organizations needing a flexible, dedicated deployment.
-            </p>
-            <div className="pt-1">
-              <a
-                href="#pricing-contact"
-                className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#4F46E5] hover:bg-[#4338CA] px-7 py-3 text-xs sm:text-sm font-semibold text-white transition-colors shadow-lg shadow-indigo-500/25"
-              >
-                Talk to us
-                <ArrowRight className="w-4 h-4" />
-              </a>
-            </div>
-          </div>
-
-          <div className="lg:col-span-7 space-y-4 lg:border-l lg:border-white/10 lg:pl-8">
-            <div className="inline-flex items-center rounded-md bg-white/10 px-3 py-1 text-xs font-semibold text-teal-200">
-              Everything in Hospital &amp; Chain, plus:
-            </div>
-            <ul className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3 text-[13px] text-slate-200">
-              {ENTERPRISE_FEATURES.map((feat) => (
-                <li key={feat} className="flex items-start gap-2.5">
-                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-teal-300" />
-                  <span>{feat}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </div>
-
-        {/* Pay-As-You-Go Model: ₹999 + GST (or $12 / mo) with Progressive Voice Slabs */}
+        {/* Pay-As-You-Go Model: ₹999 + GST (or $12 / mo) with Progressive Voice Slabs (Directly after 4 Plans) */}
         <MagicCard
           spotlightColor="rgba(79, 70, 229, 0.12)"
           className="relative overflow-hidden rounded-3xl border border-indigo-200/90 bg-gradient-to-br from-indigo-50/60 via-white to-teal-50/50 p-6 sm:p-8 shadow-xs"
@@ -525,6 +486,45 @@ export function PricingPlansMatrix() {
             </div>
           </div>
         </MagicCard>
+
+        {/* Full-Width Dark Enterprise Section (Directly after Pay-As-You-Go) */}
+        <div className="rounded-3xl border border-slate-800 bg-[#071426] text-white p-7 sm:p-10 shadow-xl grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+          <div className="lg:col-span-5 space-y-4">
+            <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-teal-300">
+              <Building2 className="w-3.5 h-3.5" />
+              Custom Scale &amp; Dedicated SLA
+            </div>
+            <h3 className="text-2xl sm:text-3xl font-semibold tracking-tight text-white">
+              Enterprise
+            </h3>
+            <p className="text-sm text-slate-300 leading-relaxed max-w-md">
+              For hospital networks, multi-city diagnostic chains, and custom multi-vertical organizations needing a flexible, dedicated deployment.
+            </p>
+            <div className="pt-1">
+              <a
+                href="#pricing-contact"
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#4F46E5] hover:bg-[#4338CA] px-7 py-3 text-xs sm:text-sm font-semibold text-white transition-colors shadow-lg shadow-indigo-500/25"
+              >
+                Talk to us
+                <ArrowRight className="w-4 h-4" />
+              </a>
+            </div>
+          </div>
+
+          <div className="lg:col-span-7 space-y-4 lg:border-l lg:border-white/10 lg:pl-8">
+            <div className="inline-flex items-center rounded-md bg-white/10 px-3 py-1 text-xs font-semibold text-teal-200">
+              Everything in Hospital &amp; Chain, plus:
+            </div>
+            <ul className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3 text-[13px] text-slate-200">
+              {ENTERPRISE_FEATURES.map((feat) => (
+                <li key={feat} className="flex items-start gap-2.5">
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-teal-300" />
+                  <span>{feat}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
 
         {/* Visiting Doctor DOC-ID & Synthycon Care Pass (Directly Below Pay-As-You-Go Plan) */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5 items-stretch">

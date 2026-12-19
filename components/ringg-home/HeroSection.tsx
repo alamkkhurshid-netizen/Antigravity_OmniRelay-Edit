@@ -484,7 +484,7 @@ export function HeroSection() {
               </div>
             ) : (
               <div className="flex items-center justify-start sm:justify-center gap-4 sm:gap-6 overflow-x-auto snap-x snap-mandatory px-6 sm:px-2 py-3 no-scrollbar">
-                {/* Mobile Frame 1: Calls Desk (Exact original aspect ratio) */}
+                {/* Mobile Frame 1: Calls Desk (Exact 374x820 un-squished phone chassis) */}
                 <button
                   ref={(el) => {
                     cardRefs.current.calls = el;
@@ -494,7 +494,7 @@ export function HeroSection() {
                   aria-pressed={activeShot === "calls"}
                   onMouseEnter={() => setActiveShot("calls")}
                   onClick={() => handleSelectShot("calls")}
-                  className={`snap-center shrink-0 h-[370px] sm:h-[420px] aspect-[374/820] overflow-hidden rounded-[28px] border-2 bg-[#0d1620] shadow-xl transition-all duration-300 cursor-pointer ${
+                  className={`snap-center shrink-0 h-[375px] sm:h-[420px] aspect-[374/820] overflow-hidden rounded-[28px] border-2 bg-[#0d1620] shadow-xl transition-all duration-300 cursor-pointer ${
                     activeShot === "calls"
                       ? "border-teal-400 -translate-y-1.5 scale-[1.02] ring-4 ring-teal-500/20"
                       : "border-slate-700/80 opacity-95 hover:opacity-100"
@@ -505,12 +505,12 @@ export function HeroSection() {
                     alt="Synthycon Voice live call pickup and instant WhatsApp confirmation"
                     width={374}
                     height={820}
-                    sizes="(max-width: 640px) 170px, 192px"
+                    sizes="(max-width: 640px) 171px, 192px"
                     className="w-full h-full object-cover"
                   />
                 </button>
 
-                {/* Mobile Frame 2: Patient Care Pass (Exact original aspect ratio) */}
+                {/* Mobile Frame 2: Patient Care Pass (Matching 374x820 un-squished phone chassis) */}
                 <button
                   ref={(el) => {
                     cardRefs.current.patient = el;
@@ -520,24 +520,24 @@ export function HeroSection() {
                   aria-pressed={activeShot === "patient"}
                   onMouseEnter={() => setActiveShot("patient")}
                   onClick={() => handleSelectShot("patient")}
-                  className={`snap-center shrink-0 h-[370px] sm:h-[420px] aspect-[434/820] overflow-hidden rounded-[28px] border-2 bg-white shadow-xl transition-all duration-300 cursor-pointer ${
+                  className={`snap-center shrink-0 h-[375px] sm:h-[420px] aspect-[374/820] overflow-hidden rounded-[28px] border-2 bg-[#0d1620] shadow-xl transition-all duration-300 cursor-pointer ${
                     activeShot === "patient"
-                      ? "border-teal-600 -translate-y-1.5 scale-[1.02] ring-4 ring-teal-500/20"
-                      : "border-gray-300 opacity-95 hover:opacity-100"
+                      ? "border-teal-400 -translate-y-1.5 scale-[1.02] ring-4 ring-teal-500/20"
+                      : "border-slate-700/80 opacity-95 hover:opacity-100"
                   }`}
                 >
                   <Image
                     src="/showcase/care-pass.webp"
                     alt="Patient Care Pass with token number, dose alarm, and 2-page digital Rx"
-                    width={434}
+                    width={374}
                     height={820}
                     priority
-                    sizes="(max-width: 640px) 196px, 222px"
+                    sizes="(max-width: 640px) 171px, 192px"
                     className="w-full h-full object-cover"
                   />
                 </button>
 
-                {/* Mobile Frame 3: WhatsApp + 2-Page Digital Rx (Exact 9:16 original ratio) */}
+                {/* Mobile Frame 3: WhatsApp + 2-Page Digital Rx (Matching 374x820 un-squished phone chassis) */}
                 <button
                   ref={(el) => {
                     cardRefs.current.whatsapp_rx = el;
@@ -547,18 +547,18 @@ export function HeroSection() {
                   aria-pressed={activeShot === "whatsapp_rx"}
                   onMouseEnter={() => setActiveShot("whatsapp_rx")}
                   onClick={() => handleSelectShot("whatsapp_rx")}
-                  className={`snap-center shrink-0 h-[370px] sm:h-[420px] aspect-[9/16] overflow-hidden rounded-[28px] border-2 bg-[#F7F7F7] shadow-xl transition-all duration-300 cursor-pointer ${
+                  className={`snap-center shrink-0 h-[375px] sm:h-[420px] aspect-[374/820] overflow-hidden rounded-[28px] border-2 bg-[#0d1620] shadow-xl transition-all duration-300 cursor-pointer ${
                     activeShot === "whatsapp_rx"
-                      ? "border-emerald-600 -translate-y-1.5 scale-[1.02] ring-4 ring-emerald-500/20"
-                      : "border-gray-300 opacity-95 hover:opacity-100"
+                      ? "border-emerald-400 -translate-y-1.5 scale-[1.02] ring-4 ring-emerald-500/20"
+                      : "border-slate-700/80 opacity-95 hover:opacity-100"
                   }`}
                 >
                   <Image
                     src="/showcase/whatsapp-rx.webp"
                     alt="Synthycon official WhatsApp booking and 2-page digital prescription PDF"
-                    width={461}
+                    width={374}
                     height={820}
-                    sizes="(max-width: 640px) 208px, 236px"
+                    sizes="(max-width: 640px) 171px, 192px"
                     className="w-full h-full object-cover"
                   />
                 </button>

@@ -101,6 +101,10 @@ test("Ringg-style Synthycon staging homepage renders all sections using Synthyco
   assert.match(pricingMatrix, /7-day free trial/);
   assert.match(pricingMatrix, /trial=7d/);
   assert.ok(
+    pricingMatrix.indexOf("Pay-As-You-Go Model") < pricingMatrix.indexOf("Custom Scale &amp; Dedicated SLA"),
+    "Pay-As-You-Go must come after the 4 core plans and before Enterprise"
+  );
+  assert.ok(
     pricingMatrix.indexOf("Visiting Doctor DOC-ID") > pricingMatrix.indexOf("Pay-As-You-Go Model"),
     "Visiting Doctor DOC-ID and Care Pass must appear below Pay-As-You-Go"
   );
@@ -171,8 +175,6 @@ test("Ringg-style Synthycon staging homepage renders all sections using Synthyco
   assert.match(hero, /Hospitality Teams/);
   assert.match(hero, /Patient Care Pass/);
   assert.match(hero, /aspect-\[374\/820\]/);
-  assert.match(hero, /aspect-\[434\/820\]/);
-  assert.match(hero, /aspect-\[9\/16\]/);
   assert.match(hero, /CountryFlagSvg/);
   assert.doesNotMatch(hero, /\biPhone\b/i, "Hero should not contain iPhone brand text");
   assert.match(
