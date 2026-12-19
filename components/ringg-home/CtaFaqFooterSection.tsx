@@ -32,6 +32,23 @@ const FAQS = [
   },
 ];
 
+const INFRA_STACK_LOGOS = [
+  { name: "Plivo", src: "/logos/plivo.svg" },
+  { name: "LiveKit", src: "/logos/livekit.svg" },
+  { name: "Pipecat", src: "/logos/pipecat.svg" },
+  { name: "Sarvam AI", src: "/logos/sarvam.svg" },
+  { name: "Google Gemini", src: "/logos/gemini.svg" },
+  { name: "OpenAI ChatGPT", src: "/logos/chatgpt.svg" },
+  { name: "Grok", src: "/logos/grok.svg" },
+];
+
+const AUTHORITY_BADGES = [
+  { name: "Make in India", src: "/logos/make-in-india.svg", width: 54 },
+  { name: "Startup India", src: "/logos/startup-india.png", width: 64 },
+  { name: "DPIIT", src: "/logos/dpiit.png", width: 52 },
+  { name: "Digital India", src: "/logos/digital-india.png", width: 58 },
+];
+
 export function CtaFaqFooterSection() {
   const [openFaq, setOpenFaq] = useState<number | null>(0);
 
@@ -96,6 +113,32 @@ export function CtaFaqFooterSection() {
         </div>
       </section>
 
+      {/* Pre-Footer Subtle Infrastructure & AI Stack Strip */}
+      <section className="border-t border-gray-100 bg-gray-50/70 py-7 px-6">
+        <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
+          <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-gray-500 shrink-0">
+            Powered by Proven Stack &amp; Speech Engines
+          </span>
+          <div className="flex flex-wrap items-center justify-center gap-x-7 gap-y-3">
+            {INFRA_STACK_LOGOS.map((item) => (
+              <div
+                key={item.name}
+                title={item.name}
+                className="flex items-center gap-1.5 opacity-70 hover:opacity-100 transition-opacity grayscale hover:grayscale-0"
+              >
+                <Image
+                  src={item.src}
+                  alt={item.name}
+                  width={76}
+                  height={20}
+                  className="h-4 sm:h-[18px] w-auto object-contain"
+                />
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
       {/* Clean Minimal Footer */}
       <footer className="bg-gray-950 text-gray-300 pt-16 pb-10 px-6">
         <div className="max-w-7xl mx-auto grid grid-cols-2 md:grid-cols-5 gap-8 pb-12 border-b border-white/10">
@@ -149,9 +192,30 @@ export function CtaFaqFooterSection() {
           </div>
         </div>
 
-        <div className="max-w-7xl mx-auto pt-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-gray-500">
-          <div>© 2026 Synthycon. All rights reserved.</div>
-          <div>0% WhatsApp API Markup · Mumbai Core Hosting</div>
+        <div className="max-w-7xl mx-auto pt-6 flex flex-col md:flex-row items-center justify-between gap-5 text-xs text-gray-500">
+          <div className="flex flex-wrap items-center justify-center md:justify-start gap-3">
+            <span>© 2026 Synthycon. All rights reserved.</span>
+            <span className="text-gray-700">·</span>
+            <span>0% WhatsApp API Markup · Mumbai Core Hosting</span>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-center gap-2.5">
+            {AUTHORITY_BADGES.map((badge) => (
+              <div
+                key={badge.name}
+                title={badge.name}
+                className="rounded-md bg-white/95 px-2.5 py-1 flex items-center justify-center shadow-2xs"
+              >
+                <Image
+                  src={badge.src}
+                  alt={badge.name}
+                  width={badge.width}
+                  height={22}
+                  className="h-4 sm:h-[18px] w-auto object-contain"
+                />
+              </div>
+            ))}
+          </div>
         </div>
       </footer>
     </>

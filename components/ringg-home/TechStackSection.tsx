@@ -198,29 +198,29 @@ export function TechStackSection() {
 
           {/* Card 3 (Full-Width): Unified Cross-Channel Context + Top-to-Bottom Bidirectional Same-Language Flow */}
           <div className="md:col-span-2 rounded-2xl border border-gray-200 bg-white p-6 sm:p-8 space-y-6">
-            <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+            <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
               <div className="space-y-1 max-w-xl">
                 <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-teal-700">
                   <Sparkles className="w-3.5 h-3.5" />
                   Bidirectional Multilingual Memory
                 </div>
-                <h3 className="text-xl font-semibold text-gray-950">
+                <h3 className="text-lg font-semibold text-gray-950">
                   Unified Cross-Channel Context
                 </h3>
-                <p className="text-sm text-gray-500">
-                  Different languages stream in on top; Synthycon understands caller intent inside
-                  one continuous patient profile and replies fluently in the exact same language below.
+                <p className="text-xs sm:text-sm text-gray-500">
+                  Any language streams in on the left; Synthycon resolves slot &amp; profile
+                  context in the center and replies in the exact same language on the right.
                 </p>
               </div>
 
-              {/* Interactive Language Loop Switcher */}
+              {/* Compact Interactive Language Switcher */}
               <div className="flex flex-wrap items-center gap-1.5">
                 {CONTEXT_TURNS.map((t, i) => (
                   <button
                     key={t.id}
                     type="button"
                     onClick={() => setActiveTurnIdx(i)}
-                    className={`rounded-full px-3 py-1 text-xs font-medium border transition-all cursor-pointer ${
+                    className={`rounded-full px-2.5 py-1 text-[11px] font-medium border transition-all cursor-pointer ${
                       i === activeTurnIdx
                         ? `${t.badgeClass} shadow-2xs`
                         : "bg-gray-50 text-gray-600 border-gray-200 hover:bg-gray-100"
@@ -232,122 +232,98 @@ export function TechStackSection() {
               </div>
             </div>
 
-            {/* Animated Vertical Language Flow: TOP (Different Languages In) -> SYNTHYCON CORE -> BOTTOM (Same-Language Reply) */}
-            <div className="relative rounded-2xl border border-gray-200/80 bg-[#F8FAFC] p-5 sm:p-7 overflow-hidden">
-              <div className="max-w-3xl mx-auto flex flex-col items-center">
-                {/* TOP: Incoming Query Stream */}
-                <div className="w-full rounded-2xl border border-gray-200 bg-white px-5 py-3.5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div className="flex items-start gap-3">
-                    <div className="w-8 h-8 rounded-full bg-gray-100 border border-gray-200 flex items-center justify-center shrink-0 mt-0.5 text-gray-700">
-                      <User className="w-4 h-4" />
-                    </div>
-                    <div>
-                      <div className="flex items-center gap-2 mb-0.5">
-                        <span className="text-[10.5px] font-semibold uppercase tracking-wider text-gray-400">
-                          Incoming Audio / Text
-                        </span>
-                        <span className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${activeTurn.badgeClass}`}>
-                          {activeTurn.lang}
-                        </span>
-                      </div>
-                      <div className="text-sm sm:text-[15px] font-semibold text-gray-950">
-                        {activeTurn.incoming}
-                      </div>
-                      <div className="text-[11px] text-gray-500 mt-0.5">
-                        {activeTurn.incomingGloss}
-                      </div>
-                    </div>
+            {/* Compact Horizontal Flow: LEFT (Incoming) -> CENTER (Synthycon Hub) -> RIGHT (Same-Language Reply) */}
+            <div className="relative rounded-2xl border border-gray-200/80 bg-[#F8FAFC] p-4 sm:p-5 overflow-hidden">
+              <div className="grid grid-cols-1 lg:grid-cols-[1fr_132px_1fr] items-center gap-3 lg:gap-2 relative">
+                {/* LEFT: Incoming Language Query */}
+                <div className="rounded-xl border border-gray-200 bg-white px-4 py-3 shadow-xs">
+                  <div className="flex items-center justify-between gap-2 mb-1">
+                    <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-gray-400">
+                      <User className="w-3 h-3 text-gray-500" />
+                      Incoming
+                    </span>
+                    <span className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${activeTurn.badgeClass}`}>
+                      {activeTurn.lang}
+                    </span>
+                  </div>
+                  <div className="text-[13.5px] font-semibold text-gray-950 leading-snug">
+                    {activeTurn.incoming}
+                  </div>
+                  <div className="text-[11px] text-gray-500 mt-0.5">
+                    {activeTurn.incomingGloss}
                   </div>
                 </div>
 
-                {/* Top -> Center Animated SVG Beam */}
-                <div className="h-10 w-16 flex items-center justify-center relative">
-                  <svg viewBox="0 0 40 40" className="w-10 h-10" fill="none">
+                {/* CENTER: Synthycon Hub with Horizontal Animated Beams */}
+                <div className="relative flex flex-col items-center justify-center py-2 lg:py-0">
+                  <svg
+                    viewBox="0 0 132 48"
+                    fill="none"
+                    className="hidden lg:block w-full h-12"
+                  >
                     <path
-                      id="ctx-beam-top"
-                      d="M20 0 L20 40"
-                      stroke={activeTurn.beamColor}
-                      strokeOpacity="0.45"
-                      strokeWidth="2"
-                      strokeDasharray="4 4"
-                    />
-                    <circle r="3.5" fill={activeTurn.beamColor}>
-                      <animateMotion dur="1.1s" repeatCount="indefinite">
-                        <mpath href="#ctx-beam-top" />
-                      </animateMotion>
-                    </circle>
-                  </svg>
-                </div>
-
-                {/* CENTER: Synthycon Context Engine */}
-                <div className="w-full max-w-md rounded-2xl bg-[#071426] text-white px-5 py-3 shadow-md border border-slate-800 flex items-center justify-between gap-4">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-white/10 border border-white/10 flex items-center justify-center shrink-0">
-                      <Image
-                        src="/brand/logos/synthycon-symbol-reverse.svg"
-                        alt="Synthycon"
-                        width={22}
-                        height={22}
-                        className="w-5 h-5"
-                      />
-                    </div>
-                    <div>
-                      <div className="text-xs font-semibold text-white">
-                        Synthycon Context Engine
-                      </div>
-                      <div className="text-[11px] text-teal-300">
-                        Detected {activeTurn.lang} · Calendar &amp; Profile Synced
-                      </div>
-                    </div>
-                  </div>
-                  <div className="hidden sm:flex items-center gap-1.5 text-[10.5px] font-medium text-slate-300 bg-white/5 border border-white/10 rounded-full px-2.5 py-1">
-                    <Mic className="w-3 h-3 text-teal-400" />
-                    <MessageSquare className="w-3 h-3 text-emerald-400" />
-                    <span>{activeTurn.channel}</span>
-                  </div>
-                </div>
-
-                {/* Center -> Bottom Animated SVG Beam */}
-                <div className="h-10 w-16 flex items-center justify-center relative">
-                  <svg viewBox="0 0 40 40" className="w-10 h-10" fill="none">
-                    <path
-                      id="ctx-beam-bottom"
-                      d="M20 0 L20 40"
+                      id="ctx-beam-in"
+                      d="M 0 24 L 44 24"
                       stroke={activeTurn.beamColor}
                       strokeOpacity="0.55"
                       strokeWidth="2"
                       strokeDasharray="4 4"
                     />
-                    <circle r="3.5" fill={activeTurn.beamColor}>
+                    <path
+                      id="ctx-beam-out"
+                      d="M 88 24 L 132 24"
+                      stroke={activeTurn.beamColor}
+                      strokeOpacity="0.7"
+                      strokeWidth="2"
+                      strokeDasharray="4 4"
+                    />
+                    <circle r="3" fill={activeTurn.beamColor}>
                       <animateMotion dur="1.1s" repeatCount="indefinite">
-                        <mpath href="#ctx-beam-bottom" />
+                        <mpath href="#ctx-beam-in" />
+                      </animateMotion>
+                    </circle>
+                    <circle r="3" fill={activeTurn.beamColor}>
+                      <animateMotion dur="1.1s" repeatCount="indefinite">
+                        <mpath href="#ctx-beam-out" />
                       </animateMotion>
                     </circle>
                   </svg>
+
+                  <div className="lg:absolute lg:inset-0 flex flex-col items-center justify-center pointer-events-none">
+                    <div className="w-11 h-11 rounded-xl bg-[#071426] shadow-md border border-slate-800 flex items-center justify-center">
+                      <Image
+                        src="/brand/logos/synthycon-symbol-reverse.svg"
+                        alt="Synthycon Context Engine"
+                        width={22}
+                        height={22}
+                        className="w-5 h-5"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="mt-1.5 lg:mt-2 flex items-center gap-1 text-[10px] font-medium text-gray-500">
+                    <Mic className="w-3 h-3 text-teal-600" />
+                    <MessageSquare className="w-3 h-3 text-emerald-600" />
+                    <span>{activeTurn.channel}</span>
+                  </div>
                 </div>
 
-                {/* BOTTOM: Same-Language Matched Reply */}
-                <div className="w-full rounded-2xl border border-teal-200/80 bg-white px-5 py-3.5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div className="flex items-start gap-3">
-                    <div className="w-8 h-8 rounded-full bg-teal-50 border border-teal-200 flex items-center justify-center shrink-0 mt-0.5 text-teal-700">
-                      <MessageSquare className="w-4 h-4" />
-                    </div>
-                    <div>
-                      <div className="flex items-center gap-2 mb-0.5">
-                        <span className="text-[10.5px] font-semibold uppercase tracking-wider text-teal-700">
-                          Matched Same-Language Reply
-                        </span>
-                        <span className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${activeTurn.badgeClass}`}>
-                          {activeTurn.lang}
-                        </span>
-                      </div>
-                      <div className="text-sm sm:text-[15px] font-semibold text-gray-950">
-                        {activeTurn.reply}
-                      </div>
-                      <div className="text-[11px] text-gray-500 mt-0.5">
-                        {activeTurn.replyGloss}
-                      </div>
-                    </div>
+                {/* RIGHT: Matched Same-Language Reply */}
+                <div className="rounded-xl border border-teal-200/80 bg-white px-4 py-3 shadow-xs">
+                  <div className="flex items-center justify-between gap-2 mb-1">
+                    <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-teal-700">
+                      <MessageSquare className="w-3 h-3 text-teal-600" />
+                      Same-Language Reply
+                    </span>
+                    <span className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${activeTurn.badgeClass}`}>
+                      {activeTurn.lang}
+                    </span>
+                  </div>
+                  <div className="text-[13.5px] font-semibold text-gray-950 leading-snug">
+                    {activeTurn.reply}
+                  </div>
+                  <div className="text-[11px] text-gray-500 mt-0.5">
+                    {activeTurn.replyGloss}
                   </div>
                 </div>
               </div>

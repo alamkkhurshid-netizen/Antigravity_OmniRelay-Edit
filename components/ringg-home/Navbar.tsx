@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { ChevronDown, Menu, X } from "lucide-react";
+import { ArrowRight, ChevronDown, Menu, X } from "lucide-react";
 
 const PLATFORM_ITEMS = [
   { label: "Synthycon Voice (Maya)", desc: "24/7 multilingual inbound & outbound calls", href: "/solutions/ai-voice-receptionist" },
@@ -110,22 +110,20 @@ export function Navbar() {
           </Link>
         </nav>
 
-        <div className="flex items-center gap-2.5">
-          <a
-            href="#hero-try"
-            className="hidden sm:inline-flex synthycon-border-beam-wrap rounded-full shadow-[0_0_24px_rgba(15,118,110,0.28)] hover:shadow-[0_0_32px_rgba(15,118,110,0.45)] transition-shadow"
-          >
-            <span className="synthycon-shimmer-btn inline-flex items-center gap-2 rounded-full bg-gray-950 hover:bg-gray-900 px-4 py-1.5 text-sm font-semibold text-white transition-colors">
-              <span className="h-2 w-2 rounded-full bg-teal-400 animate-pulse" />
-              Book a Demo
-            </span>
-          </a>
+        <div className="flex items-center gap-3">
           <Link
             href="/login"
-            className="hidden lg:inline-flex items-center justify-center rounded-full border border-gray-200 bg-white hover:bg-gray-50 px-4 py-2 text-sm font-medium text-gray-800 transition-colors"
+            className="hidden lg:inline-flex items-center justify-center px-3 py-2 text-[13px] font-medium text-gray-600 hover:text-gray-950 transition-colors"
           >
             Log in
           </Link>
+          <a
+            href="#hero-try"
+            className="group hidden sm:inline-flex items-center gap-1.5 rounded-lg bg-[#0F766E] hover:bg-[#0D9488] px-4 py-2 text-[13px] font-semibold text-white shadow-xs transition-all active:scale-[0.98]"
+          >
+            <span>Book a Demo</span>
+            <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
+          </a>
 
           <button
             type="button"
@@ -165,15 +163,15 @@ export function Navbar() {
             <a
               href="#hero-try"
               onClick={() => setMobileOpen(false)}
-              className="inline-flex items-center justify-center gap-2 rounded-full bg-gray-950 py-2.5 text-sm font-semibold text-white shadow-[0_0_18px_rgba(15,118,110,0.25)]"
+              className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#0F766E] hover:bg-[#0D9488] py-2.5 text-sm font-semibold text-white"
             >
-              <span className="h-2 w-2 rounded-full bg-teal-400 animate-pulse" />
-              Book a Demo
+              <span>Book a Demo</span>
+              <ArrowRight className="w-3.5 h-3.5" />
             </a>
             <Link
               href="/login"
               onClick={() => setMobileOpen(false)}
-              className="inline-flex items-center justify-center rounded-full border border-gray-200 py-2.5 text-sm font-medium text-gray-800"
+              className="inline-flex items-center justify-center rounded-lg border border-gray-200 py-2.5 text-sm font-medium text-gray-800"
             >
               Log in
             </Link>

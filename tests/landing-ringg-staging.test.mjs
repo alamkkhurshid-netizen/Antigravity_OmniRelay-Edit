@@ -36,9 +36,11 @@ test("Ringg-style Synthycon staging homepage renders all sections using Synthyco
   const integrations = read("components/ringg-home/IntegrationsGridSection.tsx");
   const workflow = read("components/ringg-home/WorkflowAndChannelsSection.tsx");
   const techStack = read("components/ringg-home/TechStackSection.tsx");
+  const security = read("components/ringg-home/SecuritySection.tsx");
   const flowApi = read("app/api/custom-flow-inquiries/route.ts");
   const layout = read("app/layout.tsx");
-  assert.match(nav, /synthycon-border-beam-wrap/);
+  assert.match(nav, /bg-\[#0F766E\]/);
+  assert.match(nav, /Book a Demo/);
   assert.match(layout, /\/favicon\.svg\?v=3/);
   assert.match(hero, /synthycon-roller-mask/);
   assert.match(hero, /\+91/);
@@ -55,11 +57,21 @@ test("Ringg-style Synthycon staging homepage renders all sections using Synthyco
   assert.match(continuum, /DoctorConnect/);
   assert.match(continuum, /Synthycon Clinic Cloud/);
   assert.match(integrations, /INBOUND_TRIGGERS/);
+  assert.match(integrations, /\/logos\/google-sheets\.svg/);
+  assert.match(integrations, /\/logos\/practo\.svg/);
+  assert.match(workflow, /One agent\. Every channel\. One canvas\./);
+  assert.match(security, /Myna/);
+  assert.match(security, /\/logos\/compliance\/gdpr-badge\.svg/);
+  assert.match(security, /\/logos\/compliance\/iso-27001\.png/);
+  assert.match(footer, /\/logos\/plivo\.svg/);
+  assert.match(footer, /\/logos\/make-in-india\.svg/);
+  assert.match(footer, /\/logos\/startup-india\.png/);
+  assert.match(footer, /\/logos\/digital-india\.png/);
   assert.match(techStack, /Unified Cross-Channel Context/);
   assert.match(techStack, /15\+ languages/);
   assert.doesNotMatch(techStack, /Zero Missed Peak/);
   assert.doesNotMatch(
-    hero + integrations + workflow + healthcare + continuum + techStack,
+    hero + integrations + workflow + healthcare + continuum + techStack + security,
     /\bPWA\b/,
     "Public landing components must not contain PWA jargon"
   );
