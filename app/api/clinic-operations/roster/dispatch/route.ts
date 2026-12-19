@@ -172,7 +172,7 @@ export async function POST(request: Request) {
   const targetClinicEmail = dispatchConfig.clinic_email || onboardingProfile?.email;
 
   const rosterData = buildDailyRosterData({
-    organizationName: organization.name || onboardingProfile?.business_name || "OmniRelay Clinic",
+    organizationName: organization.name || onboardingProfile?.business_name || "Synthycon Clinic",
     date: requestedDate,
     appointments: (appointments as any) || [],
     resources: resources || [],
@@ -182,7 +182,7 @@ export async function POST(request: Request) {
   });
 
   const apiKey = process.env.RESEND_API_KEY;
-  const fromEmail = process.env.NOTIFICATION_FROM_EMAIL || "OmniRelay <notifications@omnirelay.in>";
+  const fromEmail = process.env.NOTIFICATION_FROM_EMAIL || "Synthycon <notifications@omnirelay.in>";
   const results: EmailSendResult[] = [];
 
   // 1. Dispatch to Clinic Email
@@ -223,7 +223,7 @@ export async function POST(request: Request) {
   // 2. Dispatch to Doctors (Email + WhatsApp with DOC-ID)
   if (sendToDoctors) {
     const adminDb = createAdminClient();
-    const appUrl = (process.env.NEXT_PUBLIC_APP_URL || "https://omnirelay-main.vercel.app").replace(/\/+$/, "");
+    const appUrl = (process.env.NEXT_PUBLIC_APP_URL || "https://care.synthycon.com").replace(/\/+$/, "");
     const [{ data: netLinks }] = await Promise.all([
       adminDb
         .from("doctor_clinic_links")

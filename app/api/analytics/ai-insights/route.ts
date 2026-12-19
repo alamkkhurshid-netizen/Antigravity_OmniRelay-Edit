@@ -98,7 +98,7 @@ export async function POST(request: Request) {
 
   // Gemini Operational Narration (docs/ANALYTICS_AI_OPS_FOUNDATION.md Stage 14E)
   try {
-    const systemPrompt = `You are the OmniRelay Clinic Operations AI Advisor.
+    const systemPrompt = `You are the Synthycon Clinic Operations AI Advisor.
 Your job is to analyze aggregate clinic operational metrics and provide a concise, high-impact executive briefing for the clinic owner.
 Follow these strict guidelines:
 1. Answer the three core operational questions:

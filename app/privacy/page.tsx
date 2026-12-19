@@ -3,15 +3,15 @@ import { LegalPage } from "@/components/legal-page";
 
 export const metadata: Metadata = {
   title: "Privacy Policy",
-  description: "How OmniRelay collects, uses, shares and protects personal information.",
+  description: "How Synthycon collects, uses, shares and protects personal information.",
 };
 
 const sections = [
   {
     title: "Scope and who we are",
     paragraphs: [
-      "This Privacy Policy explains how OmniRelay collects, uses, stores and shares personal information when people visit our website, create a workspace, connect a communications channel, use booking and automation features, or communicate with a business that uses OmniRelay.",
-      "A business using OmniRelay generally controls the information about its own customers, patients or guests. OmniRelay processes that information on the business’s instructions. For account, product, security and website information, OmniRelay acts as the responsible service provider.",
+      "This Privacy Policy explains how Synthycon collects, uses, stores and shares personal information when people visit our website, create a workspace, connect a communications channel, use booking and automation features, or communicate with a business that uses Synthycon.",
+      "A business using Synthycon generally controls the information about its own customers, patients or guests. Synthycon processes that information on the business’s instructions. For account, product, security and website information, Synthycon acts as the responsible service provider.",
     ],
   },
   {
@@ -20,7 +20,7 @@ const sections = [
       "Account and workspace information, including name, email address, profile image, login identifiers, business category, locations, services, team members and preferences.",
       "Customer and conversation information, including names, phone numbers, channel identifiers, messages, attachments, delivery status and communication consent.",
       "Booking information, including service, provider, location, date and time, notes, age, locality, pincode and health concern when a clinic chooses to collect it.",
-      "Payment information such as payment status, amount, gateway order and transaction identifiers. OmniRelay does not store full card or UPI credentials.",
+      "Payment information such as payment status, amount, gateway order and transaction identifiers. Synthycon does not store full card or UPI credentials.",
       "Integration information from services connected by a workspace, including Meta, WhatsApp, Instagram, Google and automation providers.",
       "Knowledge and AI information supplied to configure agents, including approved FAQs, policies, service descriptions, prompts, responses, evaluations and handoff records.",
       "Technical and usage information, including IP address, browser, device, authentication events, logs, webhook activity, feature usage and error diagnostics.",
@@ -40,20 +40,20 @@ const sections = [
   {
     title: "Legal grounds and consent",
     paragraphs: [
-      "Depending on the context and applicable law, we process information to perform a contract, operate the service at a customer’s request, comply with law, protect legitimate interests such as security and reliability, or based on consent. A business using OmniRelay is responsible for obtaining the notices and consents required for its communications, bookings, marketing and sensitive information.",
+      "Depending on the context and applicable law, we process information to perform a contract, operate the service at a customer’s request, comply with law, protect legitimate interests such as security and reliability, or based on consent. A business using Synthycon is responsible for obtaining the notices and consents required for its communications, bookings, marketing and sensitive information.",
     ],
   },
   {
     title: "WhatsApp, Instagram and Meta data",
     paragraphs: [
-      "When a workspace connects Meta products, OmniRelay processes authorized account identifiers, business account and phone-number identifiers, access credentials, messages and webhook events to provide the requested messaging service. We use this data only to operate the connected features, secure the integration, support the workspace and comply with Meta platform requirements.",
+      "When a workspace connects Meta products, Synthycon processes authorized account identifiers, business account and phone-number identifiers, access credentials, messages and webhook events to provide the requested messaging service. We use this data only to operate the connected features, secure the integration, support the workspace and comply with Meta platform requirements.",
       "Meta and its services process information under their own terms and privacy policies. Disconnecting an integration stops future channel processing but does not automatically remove records that must be retained for security, billing, dispute resolution or legal compliance.",
     ],
   },
   {
     title: "AI and health-related information",
     paragraphs: [
-      "OmniRelay may help a business answer questions, collect booking details and automate operational steps. AI output may be incomplete or incorrect and must not be treated as diagnosis, prescription, emergency advice or a substitute for a qualified professional.",
+      "Synthycon may help a business answer questions, collect booking details and automate operational steps. AI output may be incomplete or incorrect and must not be treated as diagnosis, prescription, emergency advice or a substitute for a qualified professional.",
       "Clinic workspaces should collect only the minimum health-related information needed for scheduling or authorised care communications. Businesses remain responsible for clinical records, professional obligations, consent and applicable health-data requirements.",
     ],
   },
@@ -80,18 +80,18 @@ const sections = [
       "Complain to an applicable data-protection authority.",
     ],
     paragraphs: [
-      "If your information belongs to a business using OmniRelay, contact that business first because it controls the record. You may also contact us and we will help route or process the request after appropriate verification.",
+      "If your information belongs to a business using Synthycon, contact that business first because it controls the record. You may also contact us and we will help route or process the request after appropriate verification.",
     ],
   },
   {
     title: "Children, changes and contact",
     paragraphs: [
-      "OmniRelay is a business service and is not directed to children. A business that handles a minor’s information must obtain appropriate guardian authority and comply with applicable law.",
+      "Synthycon is a business service and is not directed to children. A business that handles a minor’s information must obtain appropriate guardian authority and comply with applicable law.",
       "We may update this Policy as the service and legal requirements evolve. Material changes will be communicated through the service or another appropriate channel. Questions and privacy requests may be sent to therasynergybiomedex@gmail.com.",
     ],
   },
 ];
 
 export default function PrivacyPage() {
-  return <LegalPage eyebrow="LEGAL · PRIVACY" title="Privacy Policy" summary="How OmniRelay handles information across conversations, bookings, connected channels, payments and AI-assisted workflows." sections={sections}/>;
+  return <LegalPage eyebrow="LEGAL · PRIVACY" title="Privacy Policy" summary="How Synthycon handles information across conversations, bookings, connected channels, payments and AI-assisted workflows." sections={sections}/>;
 }

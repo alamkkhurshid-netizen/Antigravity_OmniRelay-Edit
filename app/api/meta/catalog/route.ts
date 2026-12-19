@@ -31,17 +31,17 @@ export async function GET(request: Request) {
   const xml = `<?xml version="1.0"?>
 <rss xmlns:g="http://base.google.com/ns/1.0" version="2.0">
   <channel>
-    <title>OmniRelay Dynamic Catalog</title>
-    <link>https://omnirelay.io</link>
-    <description>Auto-generated feed from OmniRelay Retail</description>
+    <title>Synthycon Dynamic Catalog</title>
+    <link>https://synthycon.com</link>
+    <description>Auto-generated feed from Synthycon Retail</description>
     ${products?.map(p => `
     <item>
       <g:id>${p.id}</g:id>
       <g:title>${escapeXml(p.name)}</g:title>
       <g:description>${escapeXml(p.description || p.name)}</g:description>
-      <g:link>https://omnirelay.io/product/${p.id}</g:link>
-      <g:image_link>${p.image_url || "https://omnirelay.io/placeholder.png"}</g:image_link>
-      <g:brand>OmniRelay Brand</g:brand>
+      <g:link>https://synthycon.com/product/${p.id}</g:link>
+      <g:image_link>${p.image_url || "https://synthycon.com/placeholder.png"}</g:image_link>
+      <g:brand>Synthycon Brand</g:brand>
       <g:condition>new</g:condition>
       <g:availability>${p.stock_quantity > 0 ? 'in stock' : 'out of stock'}</g:availability>
       <g:price>${p.price} INR</g:price>

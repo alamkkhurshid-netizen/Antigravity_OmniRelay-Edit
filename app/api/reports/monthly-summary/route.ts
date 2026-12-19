@@ -132,7 +132,7 @@ export async function GET(request: Request) {
     return new Response(html, {
       headers: {
         "Content-Type": "text/html; charset=utf-8",
-        "Content-Disposition": `inline; filename="omnirelay-report-${month.toLowerCase().replace(/\s+/g, "-")}.html"`,
+        "Content-Disposition": `inline; filename="synthycon-report-${month.toLowerCase().replace(/\s+/g, "-")}.html"`,
       },
     });
   }

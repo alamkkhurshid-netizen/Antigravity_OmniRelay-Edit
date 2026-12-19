@@ -36,7 +36,7 @@ export function getPublicAppBaseUrl(requestOrigin?: string): string {
     process.env.NEXT_PUBLIC_APP_URL ||
     process.env.NEXT_PUBLIC_SITE_URL ||
     (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "");
-  const base = (envUrl || requestOrigin || "https://app.omnirelay.in").replace(/\/+$/, "");
+  const base = (envUrl || requestOrigin || "https://care.synthycon.com").replace(/\/+$/, "");
   return base;
 }
 

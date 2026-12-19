@@ -79,7 +79,7 @@ export async function GET(request: Request) {
   }
 
   const rosterData = buildDailyRosterData({
-    organizationName: organization.name || "OmniRelay Clinic",
+    organizationName: organization.name || "Synthycon Clinic",
     date: requestedDate,
     appointments: (appointments as any) || [],
     resources: resources || [],

@@ -70,7 +70,7 @@ export async function POST(request: Request) {
         );
       }
 
-      const storeUrl = `https://${organization.id}.omnirelay.com/store`;
+      const storeUrl = `https://${organization.id}.synthycon.com/store`;
       const recoveryMessage = buildAbandonedCartRecoveryMessage(typedCart, storeUrl);
 
       // Stamp recovery_sent_at to guarantee exactly one nudge is sent

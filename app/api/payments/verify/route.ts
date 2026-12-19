@@ -43,7 +43,7 @@ export async function POST(request:Request) {
     const receiptEmail = String(confirmation.customer_email ?? input.customer_email ?? "").trim();
     const amountPaise = Number(confirmation.amount_paise ?? input.amount_paise ?? 0);
     if (receiptEmail.includes("@") && amountPaise > 0) {
-      const orgName = String(confirmation.organization_name ?? "OmniRelay Clinic");
+      const orgName = String(confirmation.organization_name ?? "Synthycon Clinic");
       const sender = resolveEmailSender({
         orgName,
         orgExtra: (confirmation.organization_extra as Record<string, unknown> | null) || null,

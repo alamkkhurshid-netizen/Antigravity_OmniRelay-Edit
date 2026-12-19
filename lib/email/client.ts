@@ -1,7 +1,7 @@
 import type { SendEmailInput, SendEmailResult } from "./types.ts";
 
 const RESEND_API_URL = "https://api.resend.com/emails";
-const DEFAULT_FROM = "OmniRelay <notifications@omnirelay.in>";
+const DEFAULT_FROM = "Synthycon <notifications@omnirelay.in>";
 
 function maskEmail(email: string): string {
   const [local, domain] = email.split("@");

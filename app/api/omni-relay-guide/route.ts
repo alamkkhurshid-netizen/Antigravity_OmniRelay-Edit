@@ -16,13 +16,13 @@ export async function POST(request: Request) {
   const question = String(payload.question ?? "").trim();
   if (question.length < 2 || question.length > 800) return NextResponse.json({ error: "Ask a question between 2 and 800 characters." }, { status: 400 });
   const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) return NextResponse.json({ error: "OmniRelay Guide is being configured. Add the Gemini API key to enable answers." }, { status: 503 });
+  if (!apiKey) return NextResponse.json({ error: "Synthycon Guide is being configured. Add the Gemini API key to enable answers." }, { status: 503 });
   const history = Array.isArray(payload.history) ? payload.history.slice(-6).map(cleanTurn).filter(Boolean) : [];
   const guide = guideContextForConversation(String(payload.pathname ?? ""), question, Array.isArray(payload.history) ? payload.history.slice(-6) : []);
   const contents = [...history, { role: "user", parts: [{ text: question }] }];
   const model = process.env.GEMINI_MODEL ?? "gemini-2.5-flash";
   const upstream = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`, { method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey }, body: JSON.stringify({ systemInstruction: { parts: [{ text: guideSystemPrompt(guide.primary, guide.related) }] }, contents, generationConfig: { temperature: 0.1, maxOutputTokens: 420 } }) }).catch(() => null);
-  if (!upstream?.ok || !upstream.body) return NextResponse.json({ error: "OmniRelay Guide is temporarily unavailable. Please try again." }, { status: 503 });
+  if (!upstream?.ok || !upstream.body) return NextResponse.json({ error: "Synthycon Guide is temporarily unavailable. Please try again." }, { status: 503 });
   const reader = upstream.body.getReader(); const decoder = new TextDecoder(); let buffer = "";
   const emitEvents = (controller: ReadableStreamDefaultController<Uint8Array>, final = false) => { const events = buffer.split(/\r?\n\r?\n/); buffer = final ? "" : (events.pop() ?? ""); for (const event of final ? events.filter(Boolean) : events) for (const rawLine of event.split(/\r?\n/)) { const line = rawLine.trim(); if (!line.startsWith("data:")) continue; try { const text = textFromGeminiEvent(JSON.parse(line.slice(5).trim())); if (text) controller.enqueue(encoder.encode(text)); } catch { /* Ignore a malformed upstream event. */ } } };
   const stream = new ReadableStream<Uint8Array>({ async pull(controller) { const { done, value } = await reader.read(); if (done) { buffer += decoder.decode(); emitEvents(controller, true); controller.close(); return; } buffer += decoder.decode(value, { stream: true }); emitEvents(controller); }, cancel() { void reader.cancel(); } });

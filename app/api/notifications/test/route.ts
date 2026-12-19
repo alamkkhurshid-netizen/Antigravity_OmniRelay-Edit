@@ -23,7 +23,7 @@ export async function POST() {
     organization_id: context.organization.id,
     recipient_user_id: context.user.id,
     notification_type: "serious_action",
-    title: "OmniRelay mobile alert test",
+    title: "Synthycon mobile alert test",
     body: "This is a patient-free device test. No clinic action is required.",
     href: "/app/action-centre",
     entity_type: "device_push_test",

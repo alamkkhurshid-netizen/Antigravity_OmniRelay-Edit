@@ -49,7 +49,7 @@ export default async function OemTenantsPage() {
         </span>
         <h1 className="text-3xl font-black tracking-tight text-white mt-1">Tenant Clinics</h1>
         <p className="mt-1 text-sm text-slate-400">
-          Manage, search, monitor, and configure all clinic organizations across the OmniRelay platform.
+          Manage, search, monitor, and configure all clinic organizations across the Synthycon platform.
         </p>
       </header>
 

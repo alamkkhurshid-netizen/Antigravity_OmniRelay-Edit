@@ -10,7 +10,7 @@ export async function POST(request: Request) {
 
     const body = await request.json().catch(() => ({}));
     const message = String(body.message ?? "").trim();
-    const subject = String(body.subject ?? "OmniRelay Product Support Request").trim();
+    const subject = String(body.subject ?? "Synthycon Product Support Request").trim();
     const email = String(body.email ?? user?.email ?? "").trim();
     const name = String(body.name ?? "").trim();
     const phone = String(body.phone ?? "").trim();
@@ -68,14 +68,14 @@ export async function POST(request: Request) {
       from: process.env.NOTIFICATION_FROM_EMAIL || "support@omnirelay.in",
       to: ["support@synthycon.com"],
       replyTo: email || undefined,
-      subject: `[OmniRelay Support ${ticketNumber}] ${subject} (${priority.toUpperCase()})`,
+      subject: `[Synthycon Support ${ticketNumber}] ${subject} (${priority.toUpperCase()})`,
       templateId: "support_ticket",
       organizationId: organization?.id,
       html: `
         <div style="font-family: sans-serif; max-width: 600px; padding: 20px; border: 1px solid #e2e8f0; border-radius: 8px;">
           <h2 style="color: #0d9488; margin-top: 0;">New Support Ticket: ${escapeHtml(ticketNumber)}</h2>
           <p><strong>Priority:</strong> <span style="text-transform: uppercase; color: ${priority === "urgent" ? "#e11d48" : "#0f172a"};">${escapeHtml(priority)}</span></p>
-          <p><strong>Clinic / Org:</strong> ${escapeHtml(organization?.name || "OmniRelay Workspace")}</p>
+          <p><strong>Clinic / Org:</strong> ${escapeHtml(organization?.name || "Synthycon Workspace")}</p>
           <p><strong>User:</strong> ${escapeHtml(name || "Staff Member")} (${escapeHtml(email)}${phone ? `, ${escapeHtml(phone)}` : ""})</p>
           <p><strong>Page URL:</strong> ${escapeHtml(pathname)}</p>
           <hr style="border: 0; border-top: 1px solid #e2e8f0; margin: 16px 0;" />

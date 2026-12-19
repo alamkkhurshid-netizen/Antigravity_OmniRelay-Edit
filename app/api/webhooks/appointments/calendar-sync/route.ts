@@ -36,7 +36,7 @@ export async function POST(request: Request) {
     const details = appointmentDetails as any;
     const doctorName = details?.resource?.name || "Doctor";
     const serviceName = details?.service?.name || "Consultation";
-    const clinicName = details?.location?.name || details?.organization?.name || "OmniRelay Clinic";
+    const clinicName = details?.location?.name || details?.organization?.name || "Synthycon Clinic";
 
     const startTime = new Date(record.starts_at);
     const endTime = record.ends_at ? new Date(record.ends_at) : new Date(startTime.getTime() + 30 * 60000); // default 30m
@@ -52,7 +52,7 @@ export async function POST(request: Request) {
         summary: `Appointment with ${doctorName}`,
         description: `Service: ${serviceName}\nClinic: ${clinicName}`,
         location: clinicName,
-        url: `${process.env.NEXT_PUBLIC_APP_URL || "https://omnirelay.in"}/manage`,
+        url: `${process.env.NEXT_PUBLIC_APP_URL || "https://care.synthycon.com"}/manage`,
       });
 
       const icsString = cal.toString();
@@ -64,7 +64,7 @@ export async function POST(request: Request) {
         serviceName,
         dateTimeLabel: startTime.toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }),
         bookingReference: record.booking_reference || undefined,
-        manageUrl: `${process.env.NEXT_PUBLIC_APP_URL || "https://omnirelay.in"}/manage`,
+        manageUrl: `${process.env.NEXT_PUBLIC_APP_URL || "https://care.synthycon.com"}/manage`,
         hasIcsAttachment: true,
       });
 
@@ -108,7 +108,7 @@ export async function POST(request: Request) {
           const oauth2Client = new google.auth.OAuth2(
             process.env.GOOGLE_CLIENT_ID,
             process.env.GOOGLE_CLIENT_SECRET,
-            `${process.env.NEXT_PUBLIC_APP_URL || 'https://omnirelay.in'}/api/auth/google-calendar/callback`
+            `${process.env.NEXT_PUBLIC_APP_URL || 'https://care.synthycon.com'}/api/auth/google-calendar/callback`
           );
 
           oauth2Client.setCredentials({
@@ -122,7 +122,7 @@ export async function POST(request: Request) {
             calendarId: "primary",
             requestBody: {
               summary: `[OMNI] ${serviceName} - ${record.customer_name || 'Patient'}`,
-              description: `Patient Phone: ${record.customer_phone || 'N/A'}\nPatient Email: ${record.customer_email || 'N/A'}\nNotes: ${record.notes || 'None'}\n\nManaged by OmniRelay`,
+              description: `Patient Phone: ${record.customer_phone || 'N/A'}\nPatient Email: ${record.customer_email || 'N/A'}\nNotes: ${record.notes || 'None'}\n\nManaged by Synthycon`,
               start: { dateTime: startTime.toISOString() },
               end: { dateTime: endTime.toISOString() },
             }

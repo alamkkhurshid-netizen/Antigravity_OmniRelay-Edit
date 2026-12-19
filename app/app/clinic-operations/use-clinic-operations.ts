@@ -201,7 +201,7 @@ export function useClinicOperations(today: string) {
     const blob = new Blob([template], { type: "text/csv" });
     const link = document.createElement("a");
     link.href = URL.createObjectURL(blob);
-    link.download = "omnirelay-doctor-import-template.csv";
+    link.download = "synthycon-doctor-import-template.csv";
     link.click();
     URL.revokeObjectURL(link.href);
   }

@@ -72,7 +72,7 @@ export async function POST(req: Request) {
 
       // 3. Inject RAG context into the Gemini Prompt
       const prompt = `
-        You are the OmniRelay AI Customer Support & Sales Agent.
+        You are the Synthycon AI Customer Support & Sales Agent.
         Analyze the incoming user message and generate a response based strictly on the provided Knowledge Base context.
         
         Knowledge Base Context:

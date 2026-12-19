@@ -52,7 +52,7 @@ export async function GET(req: Request) {
       // and use the healthy system token to alert the founder about failing tenant tokens!)
       
       // For this MVP, we simulate sending a warning
-      const messageText = `⚠️ *Back-Office Admin Alert* ⚠️\n\nA critical issue was detected with the OmniRelay Meta API Token. \nError: ${result.error?.message || "Unknown error"}\n\nPlease refresh the token in Meta Business Settings immediately.`;
+      const messageText = `⚠️ *Back-Office Admin Alert* ⚠️\n\nA critical issue was detected with the Synthycon Meta API Token. \nError: ${result.error?.message || "Unknown error"}\n\nPlease refresh the token in Meta Business Settings immediately.`;
       
       await fetch(`https://graph.facebook.com/v20.0/${phoneNumberId}/messages`, {
         method: "POST",

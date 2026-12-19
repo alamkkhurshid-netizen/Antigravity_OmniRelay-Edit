@@ -55,7 +55,7 @@ export async function GET(req: Request) {
     // 3. Formulate the Strategy Prompt
     const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash" });
     const prompt = `
-      You are the OmniRelay "Growth & Strategy Officer" Agent.
+      You are the Synthycon "Growth & Strategy Officer" Agent.
       It is Monday morning. You are preparing a concise, high-impact weekly WhatsApp brief for the Founder.
       
       Weekly Metrics:

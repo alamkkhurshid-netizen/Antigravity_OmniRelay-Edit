@@ -162,7 +162,7 @@ test("resolveEmailSender supports Option 1 (Gmail Reply-To) and Option 2 (Verifi
     platformFromEmail: "OmniRelay <notifications@omnirelay.in>",
   });
   assert.equal(opt1.mode, "platform_reply_to");
-  assert.equal(opt1.from, "Neoclinic via OmniRelay <notifications@omnirelay.in>");
+  assert.equal(opt1.from, "Neoclinic via Synthycon <notifications@omnirelay.in>");
   assert.equal(opt1.replyTo, "neoclinic@gmail.com");
 
   // Option 2 (unverified): fails open to Option 1
@@ -178,7 +178,7 @@ test("resolveEmailSender supports Option 1 (Gmail Reply-To) and Option 2 (Verifi
     platformFromEmail: "notifications@omnirelay.in",
   });
   assert.equal(unverified.mode, "platform_reply_to");
-  assert.equal(unverified.from, "Apollo Care via OmniRelay <notifications@omnirelay.in>");
+  assert.equal(unverified.from, "Apollo Care via Synthycon <notifications@omnirelay.in>");
 
   // Option 2 (verified custom domain): uses clinic's own domain
   const verified = resolveEmailSender({

@@ -26,8 +26,8 @@ export const OMNIRELAY_MASTER_KNOWLEDGE: KnowledgeCard[] = [
       "campaign", "broadcast", "campaigns", "bulk message", "bulk whatsapp", "marketing campaign",
       "care campaign", "emergency notice", "audience", "dispatch", "poster", "flyer"
     ],
-    what: "Campaigns is OmniRelay's Broadcast Composer for delivering health packages, screening camps, clinic announcements, and emergency notices to patient WhatsApp numbers. It supports both registered CRM patients and external CSV contact uploads with approved Meta WhatsApp templates.",
-    why: "Clinics often need to announce new doctors, seasonal health checkup camps, or holiday hours to hundreds of patients without being banned by Meta. OmniRelay guarantees 100% Meta compliance by validating template parameters, filtering communication opt-outs, and separating Utility from Marketing broadcasts.",
+    what: "Campaigns is Synthycon's Broadcast Composer for delivering health packages, screening camps, clinic announcements, and emergency notices to patient WhatsApp numbers. It supports both registered CRM patients and external CSV contact uploads with approved Meta WhatsApp templates.",
+    why: "Clinics often need to announce new doctors, seasonal health checkup camps, or holiday hours to hundreds of patients without being banned by Meta. Synthycon guarantees 100% Meta compliance by validating template parameters, filtering communication opt-outs, and separating Utility from Marketing broadcasts.",
     how: [
       "Click 'New campaign' on the Campaigns page (/app/campaigns).",
       "Select Campaign Type: Marketing (Health Packages, Eye Camps), Care Update (Chronic Recall, Health Guidance), or Emergency Disruption.",
@@ -35,7 +35,7 @@ export const OMNIRELAY_MASTER_KNOWLEDGE: KnowledgeCard[] = [
       "Select the approved Meta template matching your category.",
       "Type the message details (which bind directly into Meta template variable {{3}}).",
       "Attach an image flyer (JPEG/PNG up to 10MB) or PDF brochure tariff sheet (up to 10MB) if desired.",
-      "Optionally add a website or booking link (e.g., https://omnirelay.in/book/neoclinic) to render a one-tap appointment button.",
+      "Optionally add a website or booking link (e.g., https://care.synthycon.com/book/neoclinic) to render a one-tap appointment button.",
       "Review the real-time WhatsApp preview bubble and click 'Schedule Campaign'."
     ],
     watchOut: [
@@ -51,7 +51,7 @@ export const OMNIRELAY_MASTER_KNOWLEDGE: KnowledgeCard[] = [
     faqs: [
       {
         q: "Can I send photos or PDF brochures with my campaign?",
-        a: "Yes! OmniRelay supports direct upload of JPEG/PNG images (up to 10MB) and PDF documents (such as test tariff brochures). These are delivered as WhatsApp media cards."
+        a: "Yes! Synthycon supports direct upload of JPEG/PNG images (up to 10MB) and PDF documents (such as test tariff brochures). These are delivered as WhatsApp media cards."
       },
       {
         q: "What happens to uploaded campaign files after dispatch?",
@@ -68,17 +68,17 @@ export const OMNIRELAY_MASTER_KNOWLEDGE: KnowledgeCard[] = [
       "csv", "excel", "upload contacts", "sample csv", "import phone numbers", "audience upload",
       "download sample", "e164", "phone format", "contact list"
     ],
-    what: "The CSV Audience Upload feature allows clinics to import existing patient lists from Excel or external hospital management systems into a campaign. OmniRelay provides a downloadable sample CSV template with pre-validated headers (`phone`, `name`, `health_concern`).",
+    what: "The CSV Audience Upload feature allows clinics to import existing patient lists from Excel or external hospital management systems into a campaign. Synthycon provides a downloadable sample CSV template with pre-validated headers (`phone`, `name`, `health_concern`).",
     why: "Many clinics maintain patient databases in Excel or billing software. This feature eliminates manual typing, formats phone numbers to international E.164 standards (+91 for India), and flags invalid or duplicate rows before sending.",
     how: [
       "Open the New Campaign modal and click 'Upload CSV Contact List'.",
       "Click 'Download Sample CSV' to get the correctly formatted template.",
       "Fill your patient details in Excel or Google Sheets and save as .CSV.",
       "Upload your file via drag-and-drop or file picker.",
-      "OmniRelay instantly parses the rows, displaying valid contacts, duplicates removed, and invalid rows."
+      "Synthycon instantly parses the rows, displaying valid contacts, duplicates removed, and invalid rows."
     ],
     watchOut: [
-      "Phone numbers must include country code (e.g. +91 98315 82626) or 10 digits (9831582626). OmniRelay automatically standardizes them.",
+      "Phone numbers must include country code (e.g. +91 98315 82626) or 10 digits (9831582626). Synthycon automatically standardizes them.",
       "Duplicate phone numbers in the CSV are automatically merged to prevent sending duplicate messages to the same patient."
     ],
     examples: [
@@ -99,21 +99,21 @@ export const OMNIRELAY_MASTER_KNOWLEDGE: KnowledgeCard[] = [
       "whatsapp", "meta", "cloud api", "coexistence", "embedded signup", "waba", "phone id",
       "meta connection", "qr", "live status", "whatsapp business"
     ],
-    what: "WhatsApp Integration connects the clinic's business phone number directly to Meta Cloud API via Meta Embedded Signup. It supports both dedicated Cloud API numbers and 'Coexistence Mode' where clinic staff retain their existing WhatsApp Business mobile app while OmniRelay automates reminders in the background.",
-    why: "Clinics cannot afford to lose their existing WhatsApp chat history or give up their mobile phone app. Coexistence allows OmniRelay to send official template messages while the clinic continues chatting on their phone app.",
+    what: "WhatsApp Integration connects the clinic's business phone number directly to Meta Cloud API via Meta Embedded Signup. It supports both dedicated Cloud API numbers and 'Coexistence Mode' where clinic staff retain their existing WhatsApp Business mobile app while Synthycon automates reminders in the background.",
+    why: "Clinics cannot afford to lose their existing WhatsApp chat history or give up their mobile phone app. Coexistence allows Synthycon to send official template messages while the clinic continues chatting on their phone app.",
     how: [
       "Navigate to Integrations (/app/integrations).",
       "Click 'Continue with Meta' to start the official Embedded Signup popup.",
       "Log in to your Meta Business Manager and select your WhatsApp Business Account (WABA).",
       "If Meta offers Coexistence for your existing number, select it to keep your phone app active. If not, connect a dedicated business SIM.",
-      "Verify via 6-digit SMS/Voice OTP. OmniRelay records the connection and provisions webhooks automatically."
+      "Verify via 6-digit SMS/Voice OTP. Synthycon records the connection and provisions webhooks automatically."
     ],
     watchOut: [
       "Never disconnect a live number without guidance as it pauses all automated appointment reminders.",
       "Coexistence availability is determined by Meta based on phone number history and account standing."
     ],
     examples: [
-      "Neoclinic connected +91 89108 60959 in Coexistence mode. Receptionists reply on their Android phone while OmniRelay sends automated 24h reminders from the Cloud API."
+      "Neoclinic connected +91 89108 60959 in Coexistence mode. Receptionists reply on their Android phone while Synthycon sends automated 24h reminders from the Cloud API."
     ],
     quickAction: { label: "Go to Integrations", href: "/app/integrations" }
   },
@@ -126,16 +126,16 @@ export const OMNIRELAY_MASTER_KNOWLEDGE: KnowledgeCard[] = [
       "templates", "approved templates", "11/11", "14 templates", "meta templates",
       "template readiness", "template approval", "confirmation template", "reminder template"
     ],
-    what: "The Template Library manages the pre-approved WhatsApp message formats required by Meta. OmniRelay organizes all 14 underlying database event triggers into 11 human-readable operational cards: Confirmation, Appointment Reminders (combining 24h & 2h), Cancellation, Reschedule, Follow-Up, Doctor Shift Roster, Emergency Notice, Booking Resume, Payment Action, Care Campaign, and Marketing Campaign.",
+    what: "The Template Library manages the pre-approved WhatsApp message formats required by Meta. Synthycon organizes all 14 underlying database event triggers into 11 human-readable operational cards: Confirmation, Appointment Reminders (combining 24h & 2h), Cancellation, Reschedule, Follow-Up, Doctor Shift Roster, Emergency Notice, Booking Resume, Payment Action, Care Campaign, and Marketing Campaign.",
     why: "Meta strictly prohibits sending free-form automated WhatsApp messages outside the 24-hour service window. Pre-approved templates ensure 100% deliverability for appointment reminders, clinic notices, and prescription follow-ups without risk of phone number banning.",
     how: [
-      "OmniRelay automatically seeds all standard healthcare templates into your Meta WABA upon connection.",
+      "Synthycon automatically seeds all standard healthcare templates into your Meta WABA upon connection.",
       "The Integrations page displays the real-time readiness status (e.g., '11/11 Meta-approved utility messages').",
-      "When an appointment is booked or rescheduled, OmniRelay automatically injects the patient name, doctor, and date/time into the corresponding approved template."
+      "When an appointment is booked or rescheduled, Synthycon automatically injects the patient name, doctor, and date/time into the corresponding approved template."
     ],
     watchOut: [
       "11/11 displayed on the dashboard represents 100% template readiness. All 14 underlying triggers are fully covered because 24h & 2h reminders are bundled into a single card.",
-      "Never alter variable place-holders like {{1}} or {{2}} directly in Meta Business Manager without updating OmniRelay variable maps."
+      "Never alter variable place-holders like {{1}} or {{2}} directly in Meta Business Manager without updating Synthycon variable maps."
     ],
     examples: [
       "Booking Confirmation: 'Hello Rahul, your appointment with Dr Ananya Sen is confirmed on 22 Nov at 11:00 AM. Chamber 1. Reference: OR-28491.'"
@@ -156,19 +156,19 @@ export const OMNIRELAY_MASTER_KNOWLEDGE: KnowledgeCard[] = [
       "doctor shift", "chamber", "reschedule", "cancel appointment", "double booking"
     ],
     what: "The Appointments Manager is the operational calendar for clinic receptionists and doctors. It provides Week and Agenda views, slot calculation, double-booking prevention, attendance updating, clinical documentation, and instant WhatsApp confirmations.",
-    why: "Double-booking and scheduling chaos damage clinic reputation. OmniRelay uses database-level exclusion locks so two patients can never be scheduled in the same chamber with the same doctor at the same time.",
+    why: "Double-booking and scheduling chaos damage clinic reputation. Synthycon uses database-level exclusion locks so two patients can never be scheduled in the same chamber with the same doctor at the same time.",
     how: [
       "Open Appointments (/app/appointments).",
       "Click 'New appointment' or choose an open calendar slot.",
       "Enter patient details, choose doctor, chamber, service, and start time.",
-      "Click 'Create appointment'. OmniRelay locks the slot and sends an instant WhatsApp confirmation to the patient and an in-app Bell alert to clinic staff."
+      "Click 'Create appointment'. Synthycon locks the slot and sends an instant WhatsApp confirmation to the patient and an in-app Bell alert to clinic staff."
     ],
     watchOut: [
       "Always set up Doctor availability in Business Setup before taking bookings.",
       "To reschedule a patient, use the 'Reschedule' button on their appointment card to select a new live slot rather than creating a duplicate booking."
     ],
     examples: [
-      "Dr. Alam visits Mon, Wed, Fri from 10:00 AM to 1:00 PM. OmniRelay generates 15-minute bookable slots and marks them unavailable as soon as patients book."
+      "Dr. Alam visits Mon, Wed, Fri from 10:00 AM to 1:00 PM. Synthycon generates 15-minute bookable slots and marks them unavailable as soon as patients book."
     ],
     quickAction: { label: "Open Appointments", href: "/app/appointments" }
   },
@@ -211,12 +211,12 @@ export const OMNIRELAY_MASTER_KNOWLEDGE: KnowledgeCard[] = [
       "booking concierge", "qr code", "wa.me", "doctor directory", "clinic brochure",
       "timings", "front desk", "menu", "patient booking", "self booking"
     ],
-    what: "Booking Concierge is OmniRelay's 24/7 automated WhatsApp booking assistant. Patients scan a clinic QR code or tap a wa.me link to view available doctors, read clinic timings, check fees, book slots, make online payments, or speak to reception.",
+    what: "Booking Concierge is Synthycon's 24/7 automated WhatsApp booking assistant. Patients scan a clinic QR code or tap a wa.me link to view available doctors, read clinic timings, check fees, book slots, make online payments, or speak to reception.",
     why: "Over 60% of appointment requests come after clinic operating hours. The WhatsApp Concierge captures these bookings automatically without human staff having to answer phone calls at night.",
     how: [
       "Generate the clinic QR poster or link from /app/booking-concierge.",
       "Patients scan the QR code which opens WhatsApp with a pre-filled greeting ('Hi').",
-      "OmniRelay presents interactive buttons: 1. Choose appointment, 2. Doctor directory & brochure, 3. Clinic timings, 4. Speak to team.",
+      "Synthycon presents interactive buttons: 1. Choose appointment, 2. Doctor directory & brochure, 3. Clinic timings, 4. Speak to team.",
       "The patient selects doctor, date, and time, enters their name, and receives their confirmed booking reference."
     ],
     watchOut: [
@@ -237,13 +237,13 @@ export const OMNIRELAY_MASTER_KNOWLEDGE: KnowledgeCard[] = [
       "payment", "razorpay", "deposit", "consultation fee", "pay at clinic", "pay now",
       "online payment", "no-show protection", "refund"
     ],
-    what: "OmniRelay supports three flexible payment modes for appointments: 1. Pay at Clinic (cash/card during visit), 2. Pay Now (full fee via Razorpay UPI/cards), and 3. Pay Deposit (nominal advance fee, e.g. ₹100, to secure the slot and eliminate no-shows).",
+    what: "Synthycon supports three flexible payment modes for appointments: 1. Pay at Clinic (cash/card during visit), 2. Pay Now (full fee via Razorpay UPI/cards), and 3. Pay Deposit (nominal advance fee, e.g. ₹100, to secure the slot and eliminate no-shows).",
     why: "Unpaid bookings often result in 20-30% patient no-show rates. Collecting a nominal deposit or advance consultation fee cuts no-shows by more than 85% while giving patients the convenience of instant UPI payments.",
     how: [
       "Configure consultation fees for each doctor in Settings (/app/settings).",
       "Enable payment modes: choose Pay at Clinic, Pay Now, or Pay Deposit.",
       "During booking (via Web or WhatsApp), the patient sees the doctor's fee and can complete Razorpay checkout.",
-      "Once payment succeeds, OmniRelay locks the slot and marks payment status as 'paid' or 'deposit_paid'."
+      "Once payment succeeds, Synthycon locks the slot and marks payment status as 'paid' or 'deposit_paid'."
     ],
     watchOut: [
       "In demo/test mode, Razorpay test checkout allows full workflow testing without real money.",
@@ -290,13 +290,13 @@ export const OMNIRELAY_MASTER_KNOWLEDGE: KnowledgeCard[] = [
       "pwa", "mobile app", "install app", "service worker", "lock screen alert",
       "web push", "enable alerts", "omnirelay-sw.js", "android", "ios"
     ],
-    what: "OmniRelay is a certified Progressive Web App (PWA). Clinic staff can install it directly from Chrome or Safari onto Android, iPhone, Windows, or Mac. It features a background Service Worker (`omnirelay-sw.js`) that delivers WebPush alerts to device lock screens even when the browser is closed.",
+    what: "Synthycon is a certified Progressive Web App (PWA). Clinic staff can install it directly from Chrome or Safari onto Android, iPhone, Windows, or Mac. It features a background Service Worker (`omnirelay-sw.js`) that delivers WebPush alerts to device lock screens even when the browser is closed.",
     why: "Doctors and clinic managers are constantly on the move. PWA push alerts turn their smartphone into an instant clinic monitor without requiring app store downloads or developer licenses.",
     how: [
-      "Open https://omnirelay.in in Chrome or Edge and click 'Install OmniRelay' or 'Add to Home Screen'.",
+      "Open https://care.synthycon.com in Chrome or Edge and click 'Install Synthycon' or 'Add to Home Screen'.",
       "Click 'Enable alerts' in the top header or notification dropdown to grant push permissions.",
-      "OmniRelay registers the device via WebPush. When a booking or emergency disruption occurs, an alert sounds on the phone's lock screen.",
-      "Tapping the lock-screen notification opens OmniRelay directly to the appointment."
+      "Synthycon registers the device via WebPush. When a booking or emergency disruption occurs, an alert sounds on the phone's lock screen.",
+      "Tapping the lock-screen notification opens Synthycon directly to the appointment."
     ],
     watchOut: [
       "On iOS devices, WebPush requires iOS 16.4+ and adding the app to the Home Screen via Safari.",
@@ -320,7 +320,7 @@ export const OMNIRELAY_MASTER_KNOWLEDGE: KnowledgeCard[] = [
       "family booking", "consent", "opt in", "duplicate patient"
     ],
     what: "Contacts is the centralized patient directory. It links patient identity, booking history, verified mobile numbers, communication consents (care vs. marketing), guardian/family relationships, digital prescriptions, and encounter clinical notes.",
-    why: "Maintaining duplicate patient records leads to missing medical histories and sending messages to wrong numbers. OmniRelay automatically reconciles appointments by phone number to create a unified Patient 360 profile.",
+    why: "Maintaining duplicate patient records leads to missing medical histories and sending messages to wrong numbers. Synthycon automatically reconciles appointments by phone number to create a unified Patient 360 profile.",
     how: [
       "Navigate to Contacts (/app/contacts).",
       "Search by patient name, phone number, or health concern.",
@@ -350,7 +350,7 @@ export const OMNIRELAY_MASTER_KNOWLEDGE: KnowledgeCard[] = [
     how: [
       "Open Care Plans (/app/care-plans).",
       "Use 'Set all' to apply a standard 10-day review for today's OPD batch, adjusting exceptions manually.",
-      "OmniRelay assigns a staff owner and calculates the exact recall date.",
+      "Synthycon assigns a staff owner and calculates the exact recall date.",
       "If the review date arrives without a booking, an alert appears in the Action Centre for staff follow-up."
     ],
     watchOut: [
@@ -358,7 +358,7 @@ export const OMNIRELAY_MASTER_KNOWLEDGE: KnowledgeCard[] = [
       "Follow-up plans are for routine clinical continuity, never for emergency triage."
     ],
     examples: [
-      "Following a diabetic review, the doctor sets a 30D recall. OmniRelay automatically queues a WhatsApp check-in message 3 days prior to the review date."
+      "Following a diabetic review, the doctor sets a 30D recall. Synthycon automatically queues a WhatsApp check-in message 3 days prior to the review date."
     ],
     quickAction: { label: "View Care Plans", href: "/app/care-plans" }
   },
@@ -375,7 +375,7 @@ export const OMNIRELAY_MASTER_KNOWLEDGE: KnowledgeCard[] = [
       "voice", "voice ai", "phone call", "telephony", "voice booking", "call log",
       "reception escalation", "voice availability", "audio recording"
     ],
-    what: "Voice AI is OmniRelay's conversational telephone assistant. It answers incoming clinic phone calls, checks doctor availability in real time, books appointments over voice, logs call transcripts, and escalates to human receptionists when complex clinical assistance is required.",
+    what: "Voice AI is Synthycon's conversational telephone assistant. It answers incoming clinic phone calls, checks doctor availability in real time, books appointments over voice, logs call transcripts, and escalates to human receptionists when complex clinical assistance is required.",
     why: "Clinic phone lines are frequently busy during morning OPD hours, resulting in frustrated patients and lost bookings. Voice AI handles simultaneous telephone calls with zero hold time.",
     how: [
       "When a patient calls the clinic number, Voice AI greets them conversationally.",
@@ -434,14 +434,14 @@ export const OMNIRELAY_MASTER_KNOWLEDGE: KnowledgeCard[] = [
       "waba calc", "calculator", "whatsapp cost", "rate card", "billing", "wallet",
       "razorpay topup", "paise", "utility rate", "marketing rate"
     ],
-    what: "WABA Calc is OmniRelay's communications cost simulator located in the header bar and Billing page. It calculates exact monthly WhatsApp utility and marketing costs based on doctor capacity, patient volume, and working days.",
+    what: "WABA Calc is Synthycon's communications cost simulator located in the header bar and Billing page. It calculates exact monthly WhatsApp utility and marketing costs based on doctor capacity, patient volume, and working days.",
     why: "WhatsApp charges businesses per delivered conversation. Clinics need complete transparency into monthly costs before launching campaigns or automated reminders.",
     how: [
       "Click 'WABA Calc' in the top header or Billing page.",
       "Enter average patients seen per doctor per day, active doctors, and working days (default 26).",
       "The calculator models 3 core utility messages per booked patient: confirmation, 24h reminder, and 2h reminder.",
       "Optionally add follow-up recalls, medication reminders, or consented marketing broadcast numbers.",
-      "OmniRelay displays the exact base Meta rate + platform fee breakdown in paise and INR."
+      "Synthycon displays the exact base Meta rate + platform fee breakdown in paise and INR."
     ],
     watchOut: [
       "Enter patients per single doctor, not the total clinic volume, so doctor capacity calculates accurately.",

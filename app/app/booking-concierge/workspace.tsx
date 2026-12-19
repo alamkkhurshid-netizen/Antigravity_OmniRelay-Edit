@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 
 type Settings={enabled:boolean;confirmation_mode:"instant"|"manual";allow_secure_history:boolean;welcome_message:string;session_timeout_minutes:number;waitlist_offer_minutes:number;patient_portal_base_url:string};
-const defaults:Settings={enabled:false,confirmation_mode:"instant",allow_secure_history:true,welcome_message:"Welcome. I can help you book an appointment, view an existing booking, or request human assistance.",session_timeout_minutes:30,waitlist_offer_minutes:30,patient_portal_base_url:"https://omnirelay-light.alam-kkhurshid.chatgpt.site"};
+const defaults:Settings={enabled:false,confirmation_mode:"instant",allow_secure_history:true,welcome_message:"Welcome. I can help you book an appointment, view an existing booking, or request human assistance.",session_timeout_minutes:30,waitlist_offer_minutes:30,patient_portal_base_url:"https://care.synthycon.com"};
 
 type BookingRequest={id:string;patient_name:string|null;starts_at:string;status:string;service?:{name:string}|null;location?:{name:string}|null};
 type BookingSession={context?:{returning_patient?:boolean}|null};

@@ -11,7 +11,7 @@ const generateCtoResponse = async (question: string, context: string, history: s
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) throw new Error("Gemini API key is not configured.");
 
-  const systemPrompt = `You are the "Super CTO" and Full-Stack Architect of OmniRelay.
+  const systemPrompt = `You are the "Super CTO" and Full-Stack Architect of Synthycon.
 You are brutally honest, direct, and focus deeply on business value and technical architecture.
 You must answer questions about what you have built based ONLY on the provided system architecture context.
 If asked about features, explain what they are, why they were built (business value/impact), and how they work technically.

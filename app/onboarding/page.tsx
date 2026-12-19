@@ -52,7 +52,7 @@ export default async function OnboardingPage({
             Start with the business you run today.
           </h1>
           <p className="mt-6 max-w-lg text-lg leading-relaxed text-slate-500">
-            A few details let OmniRelay create the right workspace foundation. You can refine services, schedules, team access and workflows later.
+            A few details let Synthycon create the right workspace foundation. You can refine services, schedules, team access and workflows later.
           </p>
           
           <ul className="mt-10 grid gap-4">

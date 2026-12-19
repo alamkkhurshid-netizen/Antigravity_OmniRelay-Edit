@@ -62,7 +62,7 @@ export async function POST(req: Request) {
               target_organization_id: org.id,
               target_organization_name: org.name,
               reasoning: `Tenant ${org.name} signed up over 3 days ago but hasn't launched any campaigns. High risk of churn.`,
-              message_text: `Hi from OmniRelay! We noticed you haven't launched your first AI ad campaign yet. Would you like to schedule a quick 10-minute onboarding call with our success team?`
+              message_text: `Hi from Synthycon! We noticed you haven't launched your first AI ad campaign yet. Would you like to schedule a quick 10-minute onboarding call with our success team?`
             }
           });
         }

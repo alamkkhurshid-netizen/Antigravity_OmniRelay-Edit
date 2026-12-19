@@ -494,7 +494,7 @@ export function generateAnalyticsCsv(result: ClinicAnalyticsResult, clinicName: 
   const bom = "\uFEFF";
   const lines: string[] = [];
 
-  lines.push(`OMNIRELAY CLINIC ANALYTICS & OPERATIONAL SCORECARD`);
+  lines.push(`SYNTHYCON CLINIC ANALYTICS & OPERATIONAL SCORECARD`);
   lines.push(`Clinic:,"${clinicName.replace(/"/g, '""')}"`);
   lines.push(`Reporting Period:,${result.range.toUpperCase()}`);
   lines.push(`Doctor Filter:,${result.doctorFilter}`);

@@ -71,7 +71,7 @@ export async function POST(request: Request) {
         templateId: "support_ticket",
         html: `
           <div style="font-family:sans-serif;max-width:560px;padding:20px;border:1px solid #e2e8f0;border-radius:10px;">
-            <h2 style="margin-top:0;color:#0d9488;">OmniRelay Email Sender Test</h2>
+            <h2 style="margin-top:0;color:#0d9488;">Synthycon Email Sender Test</h2>
             <p>This test confirms your email configuration for <strong>${escapeHtml(organization.name)}</strong>.</p>
             <p><strong>Active Mode:</strong> ${escapeHtml(resolved.mode)}</p>
             <p><strong>From Header:</strong> <code>${escapeHtml(resolved.from)}</code></p>
@@ -101,7 +101,7 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           error:
-            "Free webmail domains (Gmail, Yahoo, Outlook) cannot be verified as a custom sender domain. Choose Option 1 (OmniRelay Domain + Reply-To) instead.",
+            "Free webmail domains (Gmail, Yahoo, Outlook) cannot be verified as a custom sender domain. Choose Option 1 (Synthycon Domain + Reply-To) instead.",
         },
         { status: 400 }
       );

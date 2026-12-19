@@ -186,19 +186,19 @@ export interface LowWalletAlertEmailParams {
 export function renderLowWalletAlertEmail(p: LowWalletAlertEmailParams): { subject: string; html: string; text: string } {
   const isCritical = p.alertType === "critical";
   const accent = isCritical ? "#dc2626" : "#d97706";
-  const subject = `[${isCritical ? "CRITICAL" : "LOW BALANCE"}] OmniRelay Wallet Balance: INR ${p.balanceInr.toFixed(2)}`;
+  const subject = `[${isCritical ? "CRITICAL" : "LOW BALANCE"}] Synthycon Wallet Balance: INR ${p.balanceInr.toFixed(2)}`;
 
   const bodyHtml = `
     <p style="margin-top:0;">Hello ${escapeHtml(p.orgName)} Team,</p>
-    <p>Your OmniRelay operational wallet balance is currently <strong>INR ${escapeHtml(p.balanceInr.toFixed(2))}</strong>.</p>
+    <p>Your Synthycon operational wallet balance is currently <strong>INR ${escapeHtml(p.balanceInr.toFixed(2))}</strong>.</p>
     <p>${isCritical ? "Outbound reminders and AI voice services may pause shortly unless topped up." : "Please top up your wallet soon to avoid any interruption in calls or WhatsApp reminders."}</p>
     <p style="margin-top:20px;"><a href="${escapeHtml(p.billingUrl)}" style="display:inline-block;background:${accent};color:#ffffff;text-decoration:none;padding:10px 18px;border-radius:6px;font-weight:600;font-size:14px;">Top Up Wallet Now</a></p>
   `;
 
   return {
     subject,
-    html: wrapLayout({ orgName: "OmniRelay Billing", title: isCritical ? "Critical: Wallet Balance Low" : "Low Wallet Balance Warning", accentColor: accent, bodyHtml, footerNote: "Automated 24h-deduplicated alert from OmniRelay Billing Engine." }),
-    text: `${p.orgName}: OmniRelay wallet balance is INR ${p.balanceInr.toFixed(2)}. Top up at ${p.billingUrl}`,
+    html: wrapLayout({ orgName: "Synthycon Billing", title: isCritical ? "Critical: Wallet Balance Low" : "Low Wallet Balance Warning", accentColor: accent, bodyHtml, footerNote: "Automated 24h-deduplicated alert from Synthycon Billing Engine." }),
+    text: `${p.orgName}: Synthycon wallet balance is INR ${p.balanceInr.toFixed(2)}. Top up at ${p.billingUrl}`,
   };
 }
 

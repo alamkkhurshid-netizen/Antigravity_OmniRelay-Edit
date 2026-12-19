@@ -13,7 +13,7 @@ test("OmniRelay Guide keeps CTO-style page help separate from tenant data", asyn
   ]);
   for (const routeName of ["/app", "/app/action-centre", "/app/conversations", "/app/contacts", "/app/care-plans", "/app/team", "/app/appointments", "/app/clinic-operations", "/app/booking-concierge", "/app/agents", "/app/automations", "/app/campaigns", "/app/operations", "/app/readiness", "/app/integrations", "/app/activity", "/app/billing", "/app/settings"]) assert.match(knowledge, new RegExp(routeName.replaceAll("/", "\\/")));
   assert.match(knowledge, /practical CTO-style product advisor/i);
-  assert.match(knowledge, /I don't have verified OmniRelay guidance for that/i);
+  assert.match(knowledge, /I don't have verified Synthycon guidance for that/i);
   assert.match(knowledge, /therasynergybiomedex@gmail\.com/);
   assert.match(route, /GEMINI_API_KEY/);
   assert.match(route, /streamGenerateContent\?alt=sse/);
@@ -23,9 +23,9 @@ test("OmniRelay Guide keeps CTO-style page help separate from tenant data", asyn
   assert.match(route, /guideContextForConversation/);
   assert.match(route, /slice\(-6\)/);
   assert.match(route, /maxOutputTokens: 420/);
-  assert.match(knowledge, /CONCRETE OMNIRELAY EXAMPLES/);
+  assert.match(knowledge, /CONCRETE SYNTHYCON EXAMPLES/);
   assert.match(knowledge, /planned pilot start date/i);
-  assert.match(knowledge, /Verified OmniRelay product catalogue/);
+  assert.match(knowledge, /Verified Synthycon product catalogue/);
   assert.match(knowledge, /Notifications and daily attention/);
   assert.match(knowledge, /Safe first-time clinic setup/);
   assert.match(knowledge, /Guide safety and answer boundaries/);
@@ -38,5 +38,5 @@ test("OmniRelay Guide keeps CTO-style page help separate from tenant data", asyn
   assert.match(panel, /Practical help, in context/);
   assert.match(panel, /Verified product help/);
   assert.match(panel, /Do not enter patient, customer, payment or secret data/);
-  assert.match(shell, /<OmniRelayGuide \/>/);
+  assert.match(shell, /<SynthyconGuide \/>/);
 });

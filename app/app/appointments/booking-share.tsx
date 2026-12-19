@@ -144,7 +144,7 @@ export function BookingShare({ slug, whatsappNumber, businessName, businessCateg
       setError(printError instanceof Error ? printError.message : "Unable to create the printable QR.");
     } finally { setGenerating(false); }
   }
-  const safeName = businessName.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "omnirelay";
+  const safeName = businessName.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "synthycon";
 
   return <>
     <button className="secondary-calendar-button inline-flex items-center gap-2" onClick={openShare}><QrCode size={16} aria-hidden="true" />Share booking QR</button>

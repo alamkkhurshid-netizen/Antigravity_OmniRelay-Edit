@@ -68,7 +68,7 @@ export async function GET(
     }
 
     const org = Array.isArray(patient.organization) ? patient.organization[0] : patient.organization;
-    const orgName = org?.name || "OmniRelay Clinic";
+    const orgName = org?.name || "Synthycon Clinic";
 
     // 4. Fetch Appointments (Scoped by RLS, bounded window)
     const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
@@ -121,7 +121,7 @@ export async function GET(
         summary: `[${orgName}] ${serviceName} with ${doctorName}`,
         description: `Scheduled appointment at ${orgName}.\nView details in the patient portal.`,
         location: locationAddress ? `${locationName}, ${locationAddress}` : locationName,
-        url: `${process.env.NEXT_PUBLIC_APP_URL || 'https://omnirelay-main.vercel.app'}/manage`,
+        url: `${process.env.NEXT_PUBLIC_APP_URL || 'https://care.synthycon.com'}/manage`,
       });
     }
 

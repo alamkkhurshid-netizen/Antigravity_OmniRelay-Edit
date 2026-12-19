@@ -77,7 +77,7 @@ export async function POST(request:Request) {
       headers:{"Content-Type":"application/json",Authorization:`Basic ${btoa(`${keyId}:${keySecret}`)}`},
       body:JSON.stringify({
         amount:intent.amount_paise,currency:intent.currency,receipt:intent.booking_reference,
-        notes:{booking_reference:intent.booking_reference,source:"OmniRelay"},
+        notes:{booking_reference:intent.booking_reference,source:"Synthycon"},
       }),
     });
     const orderData=await orderResponse.json().catch(()=>null) as RazorpayOrder&{error?:{description?:string}};

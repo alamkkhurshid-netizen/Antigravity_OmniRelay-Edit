@@ -258,6 +258,6 @@ test("S9-16: Root error boundary and PWA manifest exist and are well-formed", ()
   const manifestPath = path.resolve(__dirname, "../public/manifest.json");
   assert.ok(fs.existsSync(manifestPath), "public/manifest.json must exist");
   const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf-8"));
-  assert.equal(manifest.name, "OmniRelay Clinic Operations");
+  assert.equal(manifest.name, "Synthycon Clinic Operations");
   assert.ok(manifest.icons.length >= 2, "Must define maskable icons");
 });

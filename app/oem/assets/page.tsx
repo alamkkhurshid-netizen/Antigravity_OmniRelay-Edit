@@ -17,7 +17,7 @@ export default function OemAssetsPage() {
             <h2 className="text-lg font-bold text-white">PWA & Branding Manifests</h2>
             <p className="mt-1 text-sm text-slate-400">
               The PWA asset generator has successfully run. All tenant workspaces are currently 
-              serving the global OmniRelay splash screens and icons to their users when installed 
+              serving the global Synthycon splash screens and icons to their users when installed 
               as a Progressive Web App.
             </p>
             

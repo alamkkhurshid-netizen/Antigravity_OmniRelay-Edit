@@ -69,7 +69,7 @@ export async function GET(
     }
 
     const org = Array.isArray(resource.organization) ? resource.organization[0] : resource.organization;
-    const orgName = org?.name || "OmniRelay Clinic";
+    const orgName = org?.name || "Synthycon Clinic";
     const doctorName = resource.name;
 
     // 4. Fetch Appointments (Scoped by RLS, bounded window)
@@ -116,9 +116,9 @@ export async function GET(
         start: startTime,
         end: endTime,
         summary: `[${serviceName}] ${appt.customer_name || 'Patient'}`,
-        description: `Consultation scheduled at ${orgName}.\nView full patient chart in the OmniRelay Clinical Portal.`,
+        description: `Consultation scheduled at ${orgName}.\nView full patient chart in the Synthycon Clinical Portal.`,
         location: locationName,
-        url: `${process.env.NEXT_PUBLIC_APP_URL || 'https://omnirelay-main.vercel.app'}/app/appointments`,
+        url: `${process.env.NEXT_PUBLIC_APP_URL || 'https://care.synthycon.com'}/app/appointments`,
       });
     }
 

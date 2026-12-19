@@ -3,21 +3,21 @@ import { LegalPage } from "@/components/legal-page";
 
 export const metadata: Metadata = {
   title: "User Data Deletion",
-  description: "Instructions for requesting deletion of data associated with OmniRelay.",
+  description: "Instructions for requesting deletion of data associated with Synthycon.",
 };
 
 const sections = [
   {
     title: "Request deletion",
     paragraphs: [
-      "You can request deletion of your OmniRelay account and associated personal information by emailing therasynergybiomedex@gmail.com with the subject “OmniRelay data deletion request”. Send the request from the email address connected to your OmniRelay account whenever possible.",
+      "You can request deletion of your Synthycon account and associated personal information by emailing therasynergybiomedex@gmail.com with the subject “Synthycon data deletion request”. Send the request from the email address connected to your Synthycon account whenever possible.",
       "Include your full name, account email, workspace or business name, and whether you want the entire account deleted or only information associated with a connected Meta, WhatsApp, Instagram or Facebook account. Do not send passwords, access tokens, payment credentials or medical documents by email.",
     ],
   },
   {
-    title: "If you contacted an OmniRelay business",
+    title: "If you contacted an Synthycon business",
     paragraphs: [
-      "If you are a patient, customer or guest who communicated with a business using OmniRelay, contact that business first. The business controls its customer, booking and conversation records and can identify the correct information.",
+      "If you are a patient, customer or guest who communicated with a business using Synthycon, contact that business first. The business controls its customer, booking and conversation records and can identify the correct information.",
       "You may also email us with the business name, your phone or channel identifier and an approximate interaction date. We will verify and route the request to the relevant business or assist it in completing the request.",
     ],
   },
@@ -25,9 +25,9 @@ const sections = [
     title: "Disconnect Meta permissions",
     items: [
       "Open Facebook or Meta Accounts Center and review Apps and Websites or Business Integrations.",
-      "Select OmniRelay and remove the permissions you no longer wish to grant.",
-      "Removing permissions stops future authorised access but does not by itself delete information already lawfully stored in an OmniRelay workspace.",
-      "Submit the deletion request described above if you also want stored OmniRelay data removed.",
+      "Select Synthycon and remove the permissions you no longer wish to grant.",
+      "Removing permissions stops future authorised access but does not by itself delete information already lawfully stored in an Synthycon workspace.",
+      "Submit the deletion request described above if you also want stored Synthycon data removed.",
     ],
   },
   {
@@ -41,7 +41,7 @@ const sections = [
     title: "What we delete",
     items: [
       "Account profile and workspace membership information associated with the verified request.",
-      "Connected-channel identifiers and credentials controlled by OmniRelay.",
+      "Connected-channel identifiers and credentials controlled by Synthycon.",
       "Conversation, contact, booking, knowledge, automation and configuration data controlled by the requesting workspace, subject to the limitations below.",
       "Derived or cached personal information that can reasonably be associated with the verified account.",
     ],
@@ -69,5 +69,5 @@ const sections = [
 ];
 
 export default function DataDeletionPage() {
-  return <LegalPage eyebrow="PRIVACY · USER CONTROL" title="User Data Deletion" summary="A clear process for removing an OmniRelay account, connected Meta data or customer information held in a business workspace." sections={sections}/>;
+  return <LegalPage eyebrow="PRIVACY · USER CONTROL" title="User Data Deletion" summary="A clear process for removing an Synthycon account, connected Meta data or customer information held in a business workspace." sections={sections}/>;
 }

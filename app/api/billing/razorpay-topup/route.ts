@@ -48,7 +48,7 @@ export async function POST(request: Request) {
           orderId: rawId,
           amountInr: gstBreakdown.totalPayableInr,
           customerId: user.id,
-          customerEmail: user.email || "billing@omnirelay.ai",
+          customerEmail: user.email || "billing@synthycon.com",
           notes: {
             organization_id,
             base_amount_inr: String(amount_inr),

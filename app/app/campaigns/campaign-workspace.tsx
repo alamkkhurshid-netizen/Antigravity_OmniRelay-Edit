@@ -983,7 +983,7 @@ export function CampaignWorkspace({
                   type="url"
                   value={f.actionLink}
                   onChange={(e) => setF({ ...f, actionLink: e.target.value })}
-                  placeholder="e.g. https://neoclinic.in/camp or https://omnirelay.in/book/neoclinic"
+                  placeholder="e.g. https://neoclinic.in/camp or https://care.synthycon.com/book/neoclinic"
                   className="mt-1"
                 />
               </label>

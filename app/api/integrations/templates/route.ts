@@ -266,7 +266,7 @@ export const STANDARD_TEMPLATES = [
       "5": "claim_url"
     },
     body_text: "Hello Dr. {{1}}, {{2}} ({{3}}) has added your OPD schedule on Synthycon. Your portable Doctor ID is {{4}}. Claim & sync all your clinics here: {{5}}. Thanks You.",
-    sample_values: ["Khurshid Alam", "Neoclinic", "CLN-8821", "DOC-1082", "https://omnirelay-main.vercel.app/onboarding?doc=DOC-1042"]
+    sample_values: ["Khurshid Alam", "Neoclinic", "CLN-8821", "DOC-1082", "https://care.synthycon.com/onboarding?doc=DOC-1042"]
   },
   {
     event_type: "doctor_daily_roster_summary",
@@ -284,7 +284,7 @@ export const STANDARD_TEMPLATES = [
       "7": "action_url"
     },
     body_text: "Hello Dr. {{1}}, your OPD summary for {{2}} at {{3}}: {{4}} patient(s) scheduled ({{5}} confirmed). Your Synthycon Doctor ID: {{6}}. View/Manage: {{7}}",
-    sample_values: ["Khurshid Alam", "08 Dec 2026", "Neoclinic", "10", "9", "DOC-1042", "https://omnirelay-main.vercel.app/onboarding?doc=DOC-1042"]
+    sample_values: ["Khurshid Alam", "08 Dec 2026", "Neoclinic", "10", "9", "DOC-1042", "https://care.synthycon.com/onboarding?doc=DOC-1042"]
   }
 ];
 
@@ -389,7 +389,7 @@ export async function POST(request: Request) {
           welcome_message: "Welcome. I can help you book an appointment, view an existing booking, or speak with our team.",
           session_timeout_minutes: 30,
           waitlist_offer_minutes: 30,
-          patient_portal_base_url: "https://omnirelay.in",
+          patient_portal_base_url: "https://care.synthycon.com",
         });
       } else if (!existingSettings.enabled) {
         await supabase
@@ -425,7 +425,7 @@ export async function POST(request: Request) {
         success: true,
         action,
         count: upserted?.length ?? rowsToUpsert.length,
-        message: `Activated ${rowsToUpsert.length} templates in OmniRelay and enabled WhatsApp Booking Concierge.`,
+        message: `Activated ${rowsToUpsert.length} templates in Synthycon and enabled WhatsApp Booking Concierge.`,
       });
     }
 
@@ -440,7 +440,7 @@ export async function POST(request: Request) {
             allow_secure_history: true,
             session_timeout_minutes: 30,
             waitlist_offer_minutes: 30,
-            patient_portal_base_url: "https://omnirelay.in",
+            patient_portal_base_url: "https://care.synthycon.com",
             updated_at: nowIso,
           },
           { onConflict: "organization_id" }

@@ -149,7 +149,7 @@ test("generateDailyRosterCsv outputs compliant CSV with UTF-8 BOM and two clear 
   assert.ok(csv.startsWith("\uFEFF"));
 
   // Contains Title & Metadata
-  assert.match(csv, /OMNIRELAY — CLINIC DAILY PATIENT BOOKING STORY/);
+  assert.match(csv, /SYNTHYCON — CLINIC DAILY PATIENT BOOKING STORY/);
   assert.match(csv, /City Polyclinic/);
   assert.match(csv, /2026-09-19/);
 

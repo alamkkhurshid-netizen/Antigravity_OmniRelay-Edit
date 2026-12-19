@@ -44,7 +44,7 @@ export async function POST() {
     .from("onboarding_tokens")
     .insert({
       organization_id: organization.id,
-      name: `OmniRelay embedded signup ${new Date().toISOString()}`,
+      name: `Synthycon embedded signup ${new Date().toISOString()}`,
       service: "whatsapp",
       callback_url: getWhatsAppWebhookCallbackUrl(),
       verify_token: verifyToken,

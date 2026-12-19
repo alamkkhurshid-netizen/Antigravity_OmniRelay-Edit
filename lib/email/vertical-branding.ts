@@ -56,7 +56,7 @@ const VERTICAL_MAP: Record<string, VerticalEmailCopy> = {
     bookingLabel: "Booking",
     venueLabel: "Organization",
     accentColor: "#0f766e",
-    defaultFooterNote: "Thank you for choosing OmniRelay.",
+    defaultFooterNote: "Thank you for choosing Synthycon.",
   },
 };
 

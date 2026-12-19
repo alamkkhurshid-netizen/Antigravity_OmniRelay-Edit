@@ -123,7 +123,7 @@ export async function POST(req: Request) {
     const safeContext = JSON.stringify(errorPayload.context || {}).slice(0, 1500);
 
     const prompt = `
-      You are the OmniRelay "Super CTO" Autonomous Agent.
+      You are the Synthycon "Super CTO" Autonomous Agent.
       An error has been caught in the production system.
       
       Error Message: ${safeMessage}

@@ -12,7 +12,7 @@ export default function RootError({
 }) {
   useEffect(() => {
     // In production, log to Sentry or internal error aggregator
-    console.error("OmniRelay Application Error:", error);
+    console.error("Synthycon Application Error:", error);
   }, [error]);
 
   return (

@@ -46,9 +46,9 @@ export async function createCashfreeOrder(params: CashfreeOrderParams): Promise<
   const validPhone = phone.length >= 10 ? phone.slice(-10) : "9999999999";
   const validEmail = params.customerEmail && params.customerEmail.includes("@")
     ? params.customerEmail
-    : "billing@omnirelay.ai";
+    : "billing@synthycon.com";
 
-  const appBaseUrl = (process.env.NEXT_PUBLIC_APP_URL || "https://omnirelay.in").replace(/\/+$/, "");
+  const appBaseUrl = (process.env.NEXT_PUBLIC_APP_URL || "https://care.synthycon.com").replace(/\/+$/, "");
   const resolvedReturnUrl = params.returnUrl || `${appBaseUrl}/app/billing?order_id=${encodeURIComponent(params.orderId)}`;
   const resolvedNotifyUrl = params.notifyUrl || `${appBaseUrl}/api/billing/webhook`;
 
@@ -220,7 +220,7 @@ export async function createCashfreeSubscription(
   const validEmail =
     params.customerEmail && params.customerEmail.includes("@")
       ? params.customerEmail
-      : "billing@omnirelay.ai";
+      : "billing@synthycon.com";
 
   const payload = {
     subscription_id: params.subscriptionId,

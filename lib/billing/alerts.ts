@@ -73,9 +73,9 @@ export async function dispatchThresholdAlertIfNeeded(
     const extra = (org?.extra || {}) as Record<string, any>;
     const billingEmail = extra?.billing?.email || profile?.email;
     if (billingEmail && String(billingEmail).includes("@")) {
-      const appUrl = process.env.NEXT_PUBLIC_APP_URL || "https://omnirelay.in";
+      const appUrl = process.env.NEXT_PUBLIC_APP_URL || "https://care.synthycon.com";
       const rendered = renderLowWalletAlertEmail({
-        orgName: org?.name || "OmniRelay Clinic",
+        orgName: org?.name || "Synthycon Clinic",
         alertType,
         balanceInr,
         billingUrl: `${appUrl}/app/billing`,
@@ -142,7 +142,7 @@ export async function dispatchVoiceQuotaAlertIfNeeded(
     ]);
     const extra = (org?.extra || {}) as Record<string, any>;
     const billingEmail = extra?.billing?.email || profile?.email;
-    const appUrl = process.env.NEXT_PUBLIC_APP_URL || "https://omnirelay.in";
+    const appUrl = process.env.NEXT_PUBLIC_APP_URL || "https://care.synthycon.com";
 
     if (billingEmail && String(billingEmail).includes("@")) {
       await sendEmail({
@@ -232,7 +232,7 @@ export async function sendGstInvoiceEmailIfNeeded(params: {
   });
 
   const invoiceHtml = renderInvoiceHtml(invoiceData);
-  const appUrl = (process.env.NEXT_PUBLIC_APP_URL || "https://omnirelay.in").replace(/\/+$/, "");
+  const appUrl = (process.env.NEXT_PUBLIC_APP_URL || "https://care.synthycon.com").replace(/\/+$/, "");
   const invoiceUrl = `${appUrl}/api/billing/invoices/${encodeURIComponent(params.referenceId)}`;
   const sender = resolveEmailSender({ orgName: "Synthycon Billing", orgExtra: null });
 

@@ -13,8 +13,8 @@ test("PWA Manifest & App-Like Experience: Configuration & Icons", () => {
   assert.ok(fs.existsSync(manifestPath), "public/manifest.json must exist");
 
   const manifestContent = JSON.parse(fs.readFileSync(manifestPath, "utf-8"));
-  assert.equal(manifestContent.name, "OmniRelay Clinic Operations");
-  assert.equal(manifestContent.short_name, "OmniRelay");
+  assert.equal(manifestContent.name, "Synthycon Clinic Operations");
+  assert.equal(manifestContent.short_name, "Synthycon");
   assert.equal(manifestContent.start_url, "/app");
   assert.equal(manifestContent.display, "standalone");
   assert.equal(manifestContent.theme_color, "#071426");

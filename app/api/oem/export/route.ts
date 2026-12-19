@@ -122,7 +122,7 @@ export async function GET(request: Request) {
         status: 200,
         headers: {
           "Content-Type": "text/csv; charset=utf-8",
-          "Content-Disposition": `attachment; filename="omnirelay-oem-billing-${today}.csv"`,
+          "Content-Disposition": `attachment; filename="synthycon-oem-billing-${today}.csv"`,
           "Cache-Control": "no-store, no-cache, must-revalidate",
         },
       });
@@ -150,7 +150,7 @@ export async function GET(request: Request) {
         status: 200,
         headers: {
           "Content-Type": "text/csv; charset=utf-8",
-          "Content-Disposition": `attachment; filename="omnirelay-oem-audit-${today}.csv"`,
+          "Content-Disposition": `attachment; filename="synthycon-oem-audit-${today}.csv"`,
           "Cache-Control": "no-store, no-cache, must-revalidate",
         },
       });
@@ -182,7 +182,7 @@ export async function GET(request: Request) {
         status: 200,
         headers: {
           "Content-Type": "text/csv; charset=utf-8",
-          "Content-Disposition": `attachment; filename="omnirelay-oem-ledger-${today}.csv"`,
+          "Content-Disposition": `attachment; filename="synthycon-oem-ledger-${today}.csv"`,
           "Cache-Control": "no-store, no-cache, must-revalidate",
         },
       });
@@ -244,7 +244,7 @@ export async function GET(request: Request) {
       status: 200,
       headers: {
         "Content-Type": "text/csv; charset=utf-8",
-        "Content-Disposition": `attachment; filename="omnirelay-oem-tenants-${today}.csv"`,
+        "Content-Disposition": `attachment; filename="synthycon-oem-tenants-${today}.csv"`,
         "Cache-Control": "no-store, no-cache, must-revalidate",
       },
     });

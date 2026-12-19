@@ -4,7 +4,7 @@ import { StorefrontClient } from "./storefront-client";
 import { RetailProduct, RetailCategory } from "@/lib/retail/catalog";
 
 export const metadata = {
-  title: "Online Store — Powered by OmniRelay",
+  title: "Online Store — Powered by Synthycon",
   description: "Browse products and order directly on WhatsApp.",
 };
 

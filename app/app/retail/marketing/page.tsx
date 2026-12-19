@@ -21,7 +21,7 @@ export default async function MarketingAutopilotPage() {
     .order("created_at", { ascending: false });
 
   const hasCapi = !!(orgData?.meta_pixel_id && orgData?.meta_access_token);
-  const catalogUrl = `https://omnirelay.io/api/meta/catalog?org_id=${organization.id}`;
+  const catalogUrl = `https://synthycon.com/api/meta/catalog?org_id=${organization.id}`;
 
   return (
     <div className="flex flex-col gap-6 pb-12">

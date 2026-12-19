@@ -1,5 +1,5 @@
 /**
- * OmniRelay Monthly Clinic Executive Report Generator
+ * Synthycon Monthly Clinic Executive Report Generator
  * S9-04: Automated Monthly Performance Summary (PDF / Email / HTML)
  * 
  * Complies with strict Zero-PHI constraints and tenant data isolation.
@@ -157,7 +157,7 @@ export function generateMonthlyReportHtml(metrics: MonthlyReportMetrics): string
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>OmniRelay Monthly Executive Report — ${metrics.month}</title>
+  <title>Synthycon Monthly Executive Report — ${metrics.month}</title>
   <style>
     @page { size: A4; margin: 20mm; }
     body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color: #1e293b; line-height: 1.5; margin: 0; padding: 24px; }
@@ -183,7 +183,7 @@ export function generateMonthlyReportHtml(metrics: MonthlyReportMetrics): string
 <body>
   <div class="header">
     <div>
-      <h1 class="title">OmniRelay Monthly Executive Performance Report</h1>
+      <h1 class="title">Synthycon Monthly Executive Performance Report</h1>
       <div class="subtitle">${metrics.organizationName} · Reporting Period: ${metrics.month}</div>
     </div>
     <div style="text-align: right; font-size: 12px; color: #64748b;">
@@ -297,7 +297,7 @@ export function generateMonthlyReportHtml(metrics: MonthlyReportMetrics): string
   </ul>
 
   <div class="footer">
-    Strict Zero-PHI Certified · Confidential report for ${metrics.organizationName} administration only · Powered by OmniRelay Operations Engine
+    Strict Zero-PHI Certified · Confidential report for ${metrics.organizationName} administration only · Powered by Synthycon Operations Engine
   </div>
 </body>
 </html>`;
@@ -312,9 +312,9 @@ export function generateMonthlyEmailSummary(metrics: MonthlyReportMetrics): {
   html: string;
 } {
   const grossInr = (metrics.financials.grossRevenuePaise / 100).toLocaleString("en-IN");
-  const subject = `OmniRelay Monthly Executive Report: ${metrics.organizationName} (${metrics.month})`;
+  const subject = `Synthycon Monthly Executive Report: ${metrics.organizationName} (${metrics.month})`;
 
-  const text = `OmniRelay Monthly Performance Report — ${metrics.month}
+  const text = `Synthycon Monthly Performance Report — ${metrics.month}
 Clinic: ${metrics.organizationName}
 
 Summary Highlights:
@@ -327,11 +327,11 @@ Summary Highlights:
 Operational Recommendations:
 ${metrics.operationalRecommendations.map((r) => `- ${r}`).join("\n")}
 
-Log in to your OmniRelay dashboard at /app/analytics to inspect interactive charts and drill-downs.`;
+Log in to your Synthycon dashboard at /app/analytics to inspect interactive charts and drill-downs.`;
 
   const html = `<div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; color: #1e293b; padding: 20px;">
   <div style="background: #0f766e; color: #fff; padding: 16px; border-radius: 8px 8px 0 0;">
-    <h2 style="margin: 0; font-size: 18px;">OmniRelay Monthly Performance Report</h2>
+    <h2 style="margin: 0; font-size: 18px;">Synthycon Monthly Performance Report</h2>
     <div style="font-size: 13px; opacity: 0.9;">${metrics.organizationName} · ${metrics.month}</div>
   </div>
   <div style="border: 1px solid #e2e8f0; border-top: none; padding: 20px; border-radius: 0 0 8px 8px;">
@@ -348,7 +348,7 @@ Log in to your OmniRelay dashboard at /app/analytics to inspect interactive char
       ${metrics.operationalRecommendations.map((r) => `<li>${r}</li>`).join("")}
     </ul>
     <div style="margin-top: 24px; text-align: center;">
-      <a href="https://omnirelay.app/app/analytics" style="display: inline-block; background: #0f766e; color: #fff; text-decoration: none; padding: 10px 20px; border-radius: 6px; font-weight: bold; font-size: 13px;">View Interactive Analytics</a>
+      <a href="https://care.synthycon.com/app/analytics" style="display: inline-block; background: #0f766e; color: #fff; text-decoration: none; padding: 10px 20px; border-radius: 6px; font-weight: bold; font-size: 13px;">View Interactive Analytics</a>
     </div>
   </div>
 </div>`;

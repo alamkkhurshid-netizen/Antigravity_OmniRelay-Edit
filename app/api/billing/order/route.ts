@@ -78,8 +78,8 @@ export async function POST(request: Request) {
           amountInr: totalAmountPaise / 100,
           customerId: user.id,
           customerName: organization.name || "Clinic Owner",
-          customerEmail: user.email || "billing@omnirelay.ai",
-          returnUrl: `${process.env.NEXT_PUBLIC_APP_URL || "https://omnirelay.in"}/app/billing?subscription_id={subscription_id}`,
+          customerEmail: user.email || "billing@synthycon.com",
+          returnUrl: `${process.env.NEXT_PUBLIC_APP_URL || "https://care.synthycon.com"}/app/billing?subscription_id={subscription_id}`,
         });
 
         await admin.from("saas_billing_orders").update({ provider_order_id: subResult.subscriptionId }).eq("id", billingOrder.id);
@@ -106,7 +106,7 @@ export async function POST(request: Request) {
         orderId: `cf_${billingOrder.id.replace(/-/g, "").slice(0, 32)}`,
         amountInr: totalAmountPaise / 100,
         customerId: user.id,
-        customerEmail: user.email || "billing@omnirelay.ai",
+        customerEmail: user.email || "billing@synthycon.com",
         customerName: organization.name || "Clinic Owner",
         notes: {
           billing_order_id: billingOrder.id,
@@ -146,7 +146,7 @@ export async function POST(request: Request) {
   const response = await fetch("https://api.razorpay.com/v1/orders", {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Basic ${btoa(`${keyId}:${keySecret}`)}` },
-    body: JSON.stringify({ amount: plan.monthly_price_paise, currency: plan.currency, receipt, notes: { billing_order_id: billingOrder.id, organization_id: organization.id, plan_id: plan.id, source: "OmniRelay SaaS" } }),
+    body: JSON.stringify({ amount: plan.monthly_price_paise, currency: plan.currency, receipt, notes: { billing_order_id: billingOrder.id, organization_id: organization.id, plan_id: plan.id, source: "Synthycon SaaS" } }),
   });
   const result = await response.json().catch(() => null) as { id?: string; error?: { description?: string } } | null;
   if (!response.ok || !result?.id) {

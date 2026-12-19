@@ -4,7 +4,7 @@ import Link from "next/link";
 import { ShieldAlert, Users, CreditCard, Activity, Box } from "lucide-react";
 
 export const metadata = {
-  title: "OEM Control Panel | OmniRelay",
+  title: "OEM Control Panel | Synthycon",
   description: "Platform administration and global oversight.",
 };
 
