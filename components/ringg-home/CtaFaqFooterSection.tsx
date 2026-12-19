@@ -100,8 +100,8 @@ export function SiteFooter() {
         </div>
       </section>
 
-      {/* Clean Minimal Footer */}
-      <footer className="bg-gray-950 text-gray-300 pt-16 pb-10 px-4 sm:px-6 lg:px-8">
+      {/* Clean Minimal Footer with LotWorks-style Oversized Brand Watermark */}
+      <footer className="bg-gray-950 text-gray-300 pt-16 pb-0 px-4 sm:px-6 lg:px-8 overflow-hidden">
         <div className="max-w-6xl mx-auto grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-8 pb-12 border-b border-white/10">
           <div className="sm:col-span-2 space-y-4">
             <div className="space-y-2">
@@ -208,6 +208,16 @@ export function SiteFooter() {
               </div>
             ))}
           </div>
+        </div>
+
+        {/* Oversized Cropped Synthycon Watermark Strip */}
+        <div
+          aria-hidden="true"
+          className="mt-8 sm:mt-10 w-full overflow-hidden select-none pointer-events-none flex justify-center"
+        >
+          <span className="text-[19vw] sm:text-[16vw] lg:text-[15.2vw] font-bold tracking-[-0.045em] leading-[0.76] text-white/[0.045] translate-y-[10%] whitespace-nowrap">
+            Synthycon
+          </span>
         </div>
       </footer>
     </>

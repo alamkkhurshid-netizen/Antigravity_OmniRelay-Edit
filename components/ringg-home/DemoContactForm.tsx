@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Image from "next/image";
 import {
   ArrowRight,
   Calendar,
@@ -203,12 +204,20 @@ export function DemoContactForm({
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 rounded-3xl border border-gray-200 bg-white overflow-hidden shadow-2xl shadow-slate-900/10">
-      {/* Left Branded Contact Information Panel */}
+      {/* Left Branded Contact Information Panel with Background Synthycon Watermark */}
       <div
         className={`lg:col-span-5 relative flex flex-col justify-between overflow-hidden bg-gradient-to-br from-[#2E1065] via-[#4F46E5] to-[#0F766E] text-white text-left ${
           compact ? "p-6 sm:p-7" : "p-7 sm:p-9"
         }`}
       >
+        <Image
+          src="/brand/logos/synthycon-symbol-reverse.svg"
+          alt=""
+          width={260}
+          height={260}
+          aria-hidden="true"
+          className="pointer-events-none select-none absolute -bottom-10 -left-10 w-60 h-60 opacity-[0.09] -rotate-12"
+        />
         <div
           aria-hidden="true"
           className="pointer-events-none absolute -bottom-16 -right-14 h-52 w-52 rounded-full bg-rose-300/30"

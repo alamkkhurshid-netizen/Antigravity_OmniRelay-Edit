@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import Image from "next/image";
 import { CheckCircle2, ArrowRight, ShieldCheck, BadgePercent, Stethoscope } from "lucide-react";
 import { Navbar, HeroStackLogoCluster, SiteFooter } from "@/components/ringg-home";
 import { DemoContactForm } from "@/components/ringg-home/DemoContactForm";
@@ -237,8 +238,16 @@ export default function PricingPage() {
 
       <main className="flex-1">
         {/* Opening Hero Matching Homepage Fanned Stack Cluster */}
-        <section className="border-b border-gray-200/80 bg-white pt-12 pb-12 sm:pt-16 sm:pb-14 px-4 sm:px-6 lg:px-8">
-          <div className="max-w-6xl mx-auto text-center space-y-5">
+        <section className="relative overflow-hidden border-b border-gray-200/80 bg-white pt-12 pb-12 sm:pt-16 sm:pb-14 px-4 sm:px-6 lg:px-8">
+          <Image
+            src="/brand/logos/synthycon-symbol.svg"
+            alt=""
+            width={340}
+            height={340}
+            aria-hidden="true"
+            className="pointer-events-none select-none hidden md:block absolute -left-16 -bottom-16 w-72 h-72 opacity-[0.035] -rotate-12"
+          />
+          <div className="relative z-10 max-w-6xl mx-auto text-center space-y-5">
             <HeroStackLogoCluster />
 
             <div className="inline-flex items-center gap-2 rounded-full border border-teal-200 bg-teal-50/80 px-3.5 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#0F766E]">
@@ -382,9 +391,17 @@ export default function PricingPage() {
             {/* Bottom Pay-As-You-Go Model: ₹999 + GST with Cumulative Progressive Voice Slabs */}
             <MagicCard
               spotlightColor="rgba(79, 70, 229, 0.12)"
-              className="rounded-3xl border border-indigo-200/90 bg-gradient-to-br from-indigo-50/60 via-white to-teal-50/50 p-6 sm:p-8 shadow-xs"
+              className="relative overflow-hidden rounded-3xl border border-indigo-200/90 bg-gradient-to-br from-indigo-50/60 via-white to-teal-50/50 p-6 sm:p-8 shadow-xs"
             >
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+              <Image
+                src="/brand/logos/synthycon-symbol.svg"
+                alt=""
+                width={260}
+                height={260}
+                aria-hidden="true"
+                className="pointer-events-none select-none absolute -left-10 -bottom-12 w-56 h-56 opacity-[0.045] -rotate-12"
+              />
+              <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
                 <div className="lg:col-span-8 space-y-4">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="rounded-full bg-[#4F46E5] px-3 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-white">

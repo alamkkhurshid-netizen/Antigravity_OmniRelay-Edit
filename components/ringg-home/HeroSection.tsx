@@ -483,8 +483,8 @@ export function HeroSection() {
                 )}
               </div>
             ) : (
-              <div className="flex items-center justify-start sm:justify-center gap-5 sm:gap-7 overflow-x-auto snap-x snap-mandatory px-6 sm:px-2 py-2 no-scrollbar">
-                {/* Mobile Frame 1: Calls Desk (Fast WebP) */}
+              <div className="flex items-center justify-start sm:justify-center gap-5 sm:gap-7 overflow-x-auto snap-x snap-mandatory px-6 sm:px-2 py-3 no-scrollbar">
+                {/* Mobile Frame 1: Calls Desk (Exact 9:16 uncropped frame) */}
                 <button
                   ref={(el) => {
                     cardRefs.current.calls = el;
@@ -494,23 +494,23 @@ export function HeroSection() {
                   aria-pressed={activeShot === "calls"}
                   onMouseEnter={() => setActiveShot("calls")}
                   onClick={() => handleSelectShot("calls")}
-                  className={`snap-center shrink-0 w-[198px] sm:w-[210px] aspect-[9/19] overflow-hidden rounded-[34px] border-[5px] bg-[#071426] shadow-2xl transition-all duration-300 cursor-pointer ${
+                  className={`snap-center shrink-0 w-[200px] sm:w-[216px] aspect-[9/16] overflow-hidden rounded-[28px] border-2 bg-[#0d1620] shadow-xl transition-all duration-300 cursor-pointer ${
                     activeShot === "calls"
-                      ? "border-teal-400 -translate-y-1.5 scale-[1.02] ring-4 ring-teal-500/15"
-                      : "border-slate-800 opacity-95 hover:opacity-100"
+                      ? "border-teal-400 -translate-y-1.5 scale-[1.02] ring-4 ring-teal-500/20"
+                      : "border-slate-700/80 opacity-95 hover:opacity-100"
                   }`}
                 >
                   <Image
                     src="/showcase/calls-live.webp"
                     alt="Synthycon Voice live call pickup and instant WhatsApp confirmation"
                     width={420}
-                    height={923}
-                    sizes="(max-width: 640px) 198px, 210px"
-                    className="w-full h-full object-cover object-top"
+                    height={747}
+                    sizes="(max-width: 640px) 200px, 216px"
+                    className="w-full h-full object-contain"
                   />
                 </button>
 
-                {/* Mobile Frame 2: Patient Care Pass (Fast WebP) */}
+                {/* Mobile Frame 2: Patient Care Pass (Exact 9:16 uncropped frame) */}
                 <button
                   ref={(el) => {
                     cardRefs.current.patient = el;
@@ -520,24 +520,24 @@ export function HeroSection() {
                   aria-pressed={activeShot === "patient"}
                   onMouseEnter={() => setActiveShot("patient")}
                   onClick={() => handleSelectShot("patient")}
-                  className={`snap-center shrink-0 w-[198px] sm:w-[210px] aspect-[9/19] overflow-hidden rounded-[34px] border-[5px] bg-white shadow-2xl transition-all duration-300 cursor-pointer ${
+                  className={`snap-center shrink-0 w-[200px] sm:w-[216px] aspect-[9/16] overflow-hidden rounded-[28px] border-2 bg-white shadow-xl transition-all duration-300 cursor-pointer ${
                     activeShot === "patient"
-                      ? "border-teal-600 -translate-y-1.5 scale-[1.02] ring-4 ring-teal-500/15"
-                      : "border-gray-900 opacity-95 hover:opacity-100"
+                      ? "border-teal-600 -translate-y-1.5 scale-[1.02] ring-4 ring-teal-500/20"
+                      : "border-gray-300 opacity-95 hover:opacity-100"
                   }`}
                 >
                   <Image
                     src="/showcase/care-pass.webp"
                     alt="Patient Care Pass with token number, dose alarm, and 2-page digital Rx"
                     width={420}
-                    height={753}
+                    height={747}
                     priority
-                    sizes="(max-width: 640px) 198px, 210px"
-                    className="w-full h-full object-cover object-top"
+                    sizes="(max-width: 640px) 200px, 216px"
+                    className="w-full h-full object-contain"
                   />
                 </button>
 
-                {/* Mobile Frame 3: WhatsApp + 2-Page Digital Rx (Fast WebP) */}
+                {/* Mobile Frame 3: WhatsApp + 2-Page Digital Rx (Exact 9:16 uncropped frame) */}
                 <button
                   ref={(el) => {
                     cardRefs.current.whatsapp_rx = el;
@@ -547,19 +547,19 @@ export function HeroSection() {
                   aria-pressed={activeShot === "whatsapp_rx"}
                   onMouseEnter={() => setActiveShot("whatsapp_rx")}
                   onClick={() => handleSelectShot("whatsapp_rx")}
-                  className={`snap-center shrink-0 w-[198px] sm:w-[210px] aspect-[9/19] overflow-hidden rounded-[34px] border-[5px] bg-[#ECFDF5] shadow-2xl transition-all duration-300 cursor-pointer ${
+                  className={`snap-center shrink-0 w-[200px] sm:w-[216px] aspect-[9/16] overflow-hidden rounded-[28px] border-2 bg-[#F7F7F7] shadow-xl transition-all duration-300 cursor-pointer ${
                     activeShot === "whatsapp_rx"
                       ? "border-emerald-600 -translate-y-1.5 scale-[1.02] ring-4 ring-emerald-500/20"
-                      : "border-gray-900 opacity-95 hover:opacity-100"
+                      : "border-gray-300 opacity-95 hover:opacity-100"
                   }`}
                 >
                   <Image
                     src="/showcase/whatsapp-rx.webp"
                     alt="Synthycon official WhatsApp booking and 2-page digital prescription PDF"
                     width={420}
-                    height={753}
-                    sizes="(max-width: 640px) 198px, 210px"
-                    className="w-full h-full object-cover object-top"
+                    height={747}
+                    sizes="(max-width: 640px) 200px, 216px"
+                    className="w-full h-full object-contain"
                   />
                 </button>
               </div>

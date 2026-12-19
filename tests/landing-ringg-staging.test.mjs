@@ -154,7 +154,7 @@ test("Ringg-style Synthycon staging homepage renders all sections using Synthyco
   assert.match(hero, /Retail & E-Commerce/);
   assert.match(hero, /Hospitality Teams/);
   assert.match(hero, /Patient Care Pass/);
-  assert.match(hero, /aspect-\[9\/19\]/);
+  assert.match(hero, /aspect-\[9\/16\]/);
   assert.match(hero, /CountryFlagSvg/);
   assert.doesNotMatch(hero, /\biPhone\b/i, "Hero should not contain iPhone brand text");
   assert.match(
@@ -205,6 +205,11 @@ test("Ringg-style Synthycon staging homepage renders all sections using Synthyco
   assert.match(footer, /\/logos\/digital-india\.png/);
   assert.doesNotMatch(footer, /chatgpt\.svg|grok\.svg/);
   assert.match(footer, /Therasynergy Biomedex/);
+  assert.match(footer, /text-white\/\[0\.045\]/);
+  assert.match(demoForm, /synthycon-symbol-reverse\.svg/);
+  assert.match(pricingPage, /synthycon-symbol\.svg/);
+  assert.match(loginPage, /LoginFeatureShowcase/);
+  assert.match(loginPage, /lg:h-dvh lg:overflow-hidden/);
   assert.match(footer, /Synthycon Voice vs Others/);
   assert.match(footer, /\/alternatives\/bolna/);
   assert.doesNotMatch(footer, /0% WhatsApp API Markup · Mumbai Core Hosting/);

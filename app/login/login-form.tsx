@@ -127,9 +127,9 @@ function LoginFormInner() {
   }
 
   return (
-    <div className="w-full max-w-md rounded-2xl border border-gray-200/90 bg-white p-7 sm:p-8 shadow-lg shadow-gray-200/50">
+    <div className="w-full max-w-md rounded-2xl border border-gray-200/90 bg-white p-5 sm:p-6 shadow-lg shadow-gray-200/50">
       {/* Mode Toggle Tabs */}
-      <div className="flex rounded-xl bg-gray-100 p-1 mb-6 border border-gray-200/70">
+      <div className="flex rounded-xl bg-gray-100 p-1 mb-4 border border-gray-200/70">
         <button
           type="button"
           onClick={() => { setMode("signin"); setMessage(""); setSuccessNotice(""); }}
@@ -160,7 +160,7 @@ function LoginFormInner() {
       <h2 className="text-2xl sm:text-3xl font-semibold tracking-[-0.025em] text-gray-950 mb-2">
         {mode === "signup" ? "Create your workspace" : mode === "forgot" ? "Reset your password" : "Sign in to your workspace"}
       </h2>
-      <p className="text-sm leading-relaxed text-gray-600 mb-6">
+      <p className="text-xs sm:text-sm leading-relaxed text-gray-600 mb-4">
         {mode === "signup"
           ? "Start recovering missed calls, confirming OPD slots, and automating 0% markup WhatsApp journeys."
           : mode === "forgot"
@@ -185,25 +185,25 @@ function LoginFormInner() {
               <button
                 onClick={googleSignIn}
                 disabled={busy}
-                className="inline-flex min-h-[48px] w-full items-center justify-center gap-3 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50 hover:border-slate-300 disabled:opacity-50 transition-all shadow-sm"
+                className="inline-flex min-h-[42px] w-full items-center justify-center gap-3 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50 hover:border-slate-300 disabled:opacity-50 transition-all shadow-sm"
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src="/google-g.png" alt="" className="w-5 h-5 object-contain" aria-hidden="true" />
                 {mode === "signup" ? "Sign up with Google" : "Continue with Google"}
               </button>
 
-              <div className="my-6 flex items-center gap-4 text-xs font-medium text-slate-400 uppercase tracking-widest before:h-px before:flex-1 before:bg-slate-100 after:h-px after:flex-1 after:bg-slate-100">
+              <div className="my-4 flex items-center gap-4 text-xs font-medium text-slate-400 uppercase tracking-widest before:h-px before:flex-1 before:bg-slate-100 after:h-px after:flex-1 after:bg-slate-100">
                 or
               </div>
             </>
           )}
 
-          <form className="grid gap-4" onSubmit={handleSubmit}>
-            <div className="grid gap-1.5 text-sm font-semibold text-slate-700">
+          <form className="grid gap-3" onSubmit={handleSubmit}>
+            <div className="grid gap-1 text-sm font-semibold text-slate-700">
               <label htmlFor="email">Work email</label>
               <input
                 id="email"
-                className="min-h-[46px] rounded-xl border border-gray-200 bg-white px-4 text-sm outline-none focus:border-[#0F766E] focus:ring-4 focus:ring-[#0F766E]/10 transition-all text-gray-950 placeholder:text-gray-400"
+                className="min-h-[42px] rounded-xl border border-gray-200 bg-white px-4 text-sm outline-none focus:border-[#0F766E] focus:ring-4 focus:ring-[#0F766E]/10 transition-all text-gray-950 placeholder:text-gray-400"
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
@@ -228,7 +228,7 @@ function LoginFormInner() {
                 </div>
                 <input
                   id="password"
-                  className="min-h-[46px] rounded-xl border border-gray-200 bg-white px-4 text-sm outline-none focus:border-[#0F766E] focus:ring-4 focus:ring-[#0F766E]/10 transition-all text-gray-950 placeholder:text-gray-400"
+                  className="min-h-[42px] rounded-xl border border-gray-200 bg-white px-4 text-sm outline-none focus:border-[#0F766E] focus:ring-4 focus:ring-[#0F766E]/10 transition-all text-gray-950 placeholder:text-gray-400"
                   type="password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
@@ -289,7 +289,7 @@ function LoginFormInner() {
         </div>
       )}
 
-      <div className="mt-6 text-center">
+      <div className="mt-4 text-center">
         {mode === "signin" ? (
           <p className="text-xs text-gray-600">
             Don&apos;t have a workspace yet?{" "}
@@ -315,7 +315,7 @@ function LoginFormInner() {
         )}
       </div>
 
-      <p className="mt-6 text-xs leading-relaxed text-slate-400 text-center">
+      <p className="mt-4 text-xs leading-relaxed text-slate-400 text-center">
         By continuing, you agree to Synthycon&apos;s{" "}
         <a href="/terms" className="hover:text-slate-600 underline underline-offset-2">
           Terms
