@@ -14,193 +14,603 @@ import {
   FileText,
   Clock,
   PhoneForwarded,
+  Sparkles,
+  CheckCircle2,
+  ArrowRight,
+  Loader2,
+  PhoneCall,
 } from "lucide-react";
 
 type TabKey = "activate" | "retain" | "support";
 
-const USE_CASES: Record<
-  TabKey,
-  Array<{
-    title: string;
-    vertical: string;
-    desc: string;
-    icon: React.ComponentType<{ className?: string }>;
-  }>
-> = {
+type UseCaseItem = {
+  id: string;
+  title: string;
+  vertical: string;
+  desc: string;
+  icon: React.ComponentType<{ className?: string }>;
+  previewHeader: string;
+  previewLang: string;
+  dialogue: Array<{ speaker: "maya" | "caller"; text: string }>;
+};
+
+const USE_CASES: Record<TabKey, UseCaseItem[]> = {
   activate: [
     {
+      id: "booking",
       title: "Appointment booking & rescheduling",
       vertical: "Healthcare",
-      desc: "Your voice AI agent answers patient enquiries, checks live doctor slots, and confirms the booking right on the call.",
+      desc: "Synthycon Voice answers patient enquiries, checks live doctor slots, and confirms the booking right on the call.",
       icon: CalendarCheck,
+      previewHeader: "Hospital OPD Desk",
+      previewLang: "EN · HI · BN Live Call",
+      dialogue: [
+        { speaker: "maya", text: "Namaste! Welcome to Aurelia Medicity. Would you like to book an OPD consultation today?" },
+        { speaker: "caller", text: "Haan, Dr. Sengupta ka kal subah ka slot chahiye." },
+        { speaker: "maya", text: "Dr. Sengupta is available tomorrow at 11:30 AM in Salt Lake. Locking your slot and sending your WhatsApp Care Pass now." },
+      ],
     },
     {
+      id: "qualification",
       title: "Discovery & lead qualification",
-      vertical: "Clinics & Services",
-      desc: "Maya calls or answers every ad lead, runs qualification in their preferred language, and books high-intent slots.",
+      vertical: "Clinics & IVF",
+      desc: "Calls or answers every ad lead in English, Hindi, or Bengali, qualifies intent, and books high-value consults.",
       icon: UserCheck,
+      previewHeader: "IVF & Fertility Desk",
+      previewLang: "Bengali · Ad Lead Pickup",
+      dialogue: [
+        { speaker: "maya", text: "Nomoshkar! Saw your fertility consultation request — prefer Salt Lake or South Kolkata centre?" },
+        { speaker: "caller", text: "Salt Lake branch, ei week-er Friday bikal hole bhalo hoy." },
+        { speaker: "maya", text: "Friday 4:30 PM confirmed with our senior specialist. Sharing the clinic map and checklist on WhatsApp." },
+      ],
     },
     {
+      id: "cart",
       title: "Abandoned cart & quote recovery",
-      vertical: "E-commerce",
-      desc: "Win back dropped carts or service quotes with a timely WhatsApp nudge and instant one-tap checkout confirmation.",
+      vertical: "E-Commerce",
+      desc: "Recover dropped carts and pending quotes with a friendly voice check-in and one-tap WhatsApp checkout.",
       icon: ShoppingCart,
+      previewHeader: "Retail Order Desk",
+      previewLang: "Voice + WhatsApp Pay",
+      dialogue: [
+        { speaker: "maya", text: "Hi! You left your order at checkout earlier — want me to apply your bundle discount and resend the UPI link?" },
+        { speaker: "caller", text: "Yes, send the link on WhatsApp please." },
+        { speaker: "maya", text: "Done! Sent your one-tap payment link and express dispatch ETA right to your WhatsApp." },
+      ],
     },
     {
-      title: "Multi-branch consultation intake",
-      vertical: "Specialty Hospitals",
-      desc: "Route callers cleanly across departments, chambers, and diagnostic centres with zero manual reception transfers.",
+      id: "intake",
+      title: "Multi-branch package inquiry",
+      vertical: "Diagnostics",
+      desc: "Share instant scan pricing, fasting prep rules, and home sample collection bookings across all centres.",
       icon: Stethoscope,
-    },
-    {
-      title: "Brochure & tariff auto-dispatch",
-      vertical: "All Businesses",
-      desc: "Share approved clinic PDF brochures, package fees, and clickable booking cards on WhatsApp right during the call.",
-      icon: FileText,
-    },
-    {
-      title: "Instant web-to-call callback",
-      vertical: "Lead Conversion",
-      desc: "Turn incoming web form or QR scan requests into immediate AI voice conversations before prospects call a competitor.",
-      icon: PhoneForwarded,
+      previewHeader: "Diagnostic Network",
+      previewLang: "MRI & Home Collection",
+      dialogue: [
+        { speaker: "maya", text: "Our MRI Abdomen slot is open tomorrow at 8:15 AM. Note that 6 hours of fasting is required." },
+        { speaker: "caller", text: "Okay, book that 8:15 AM slot." },
+        { speaker: "maya", text: "Slot locked! I have scheduled an evening fasting reminder on your WhatsApp." },
+      ],
     },
   ],
   retain: [
     {
-      title: "24h & 2h appointment reminders",
+      id: "reminders",
+      title: "24h & 2h OPD visit reminders",
       vertical: "Healthcare",
-      desc: "Automated voice and WhatsApp reminders confirm attendance ahead of time and offer one-tap slot rescheduling.",
+      desc: "Confirm attendance automatically ahead of visits and re-open cancelled slots instantaneously.",
       icon: Bell,
+      previewHeader: "24h Reminder Flow",
+      previewLang: "Outbound Cached Call",
+      dialogue: [
+        { speaker: "maya", text: "Hello! Reminder for your 10:30 AM consultation tomorrow at Neoclinic. Shall I keep your slot confirmed?" },
+        { speaker: "caller", text: "Yes, I will be on time." },
+        { speaker: "maya", text: "Thank you! Your token and directions are pinned on WhatsApp." },
+      ],
     },
     {
-      title: "Post-consultation & Care Pass follow-up",
+      id: "carepass",
+      title: "Post-discharge & Care Pass follow-up",
       vertical: "Clinics",
-      desc: "Send printable 2-page prescriptions, pill reminders, and follow-up visit alerts directly to the patient's WhatsApp.",
+      desc: "Deliver 2-page Digital Rx PDFs, dose reminders, and follow-up nudges directly to patients' phones.",
       icon: HeartHandshake,
+      previewHeader: "Care Pass Follow-Up",
+      previewLang: "Rx + Pill Alarms",
+      dialogue: [
+        { speaker: "maya", text: "Your Digital Rx from Dr. Roy is ready! Would you like daily morning pill alerts activated on WhatsApp?" },
+        { speaker: "caller", text: "Yes please activate morning reminders." },
+        { speaker: "maya", text: "Activated! Your 2-page Rx PDF and follow-up date are saved inside your Care Pass." },
+      ],
     },
     {
+      id: "reviews",
       title: "5★ Google review shield",
       vertical: "Local Reputation",
-      desc: "Route delighted customers to leave a 5-star Google review while escalating neutral or unhappy feedback privately.",
+      desc: "Route delighted customers to Google Business reviews while escalating unhappy feedback privately to management.",
       icon: Star,
+      previewHeader: "Feedback & Review Guard",
+      previewLang: "Post-Visit Call",
+      dialogue: [
+        { speaker: "maya", text: "Thank you for visiting today! How was your consultation experience on a scale of 1 to 5?" },
+        { speaker: "caller", text: "It was great, 5 out of 5!" },
+        { speaker: "maya", text: "Wonderful to hear! Sending our one-tap Google review link to your WhatsApp right now." },
+      ],
     },
     {
-      title: "Seasonal & vaccination recall",
+      id: "recall",
+      title: "Seasonal & repeat checkup recall",
       vertical: "Preventive Care",
       desc: "Re-engage overdue follow-up patients and repeat buyers automatically on approved WhatsApp templates.",
       icon: RefreshCw,
-    },
-    {
-      title: "Re-engagement & reactivation",
-      vertical: "Retail & Services",
-      desc: "Bring lapsed shoppers or inquiry leads back with personalised voice outreach and direct booking links.",
-      icon: ShoppingCart,
-    },
-    {
-      title: "Queue & prep confirmations",
-      vertical: "Diagnostics",
-      desc: "Confirm fasting instructions or arrival tokens ahead of morning scan and OPD schedules to cut empty slots.",
-      icon: Clock,
+      previewHeader: "Recall Automation",
+      previewLang: "TRAI Hygiene Clean",
+      dialogue: [
+        { speaker: "maya", text: "Hi! Your 6-month dental checkup is due next week — want me to reserve Saturday morning for you?" },
+        { speaker: "caller", text: "Sure, 11 AM works." },
+        { speaker: "maya", text: "Reserved Saturday 11:00 AM! Confirmation sent on WhatsApp." },
+      ],
     },
   ],
   support: [
     {
-      title: "OT delay & schedule updates",
-      vertical: "Healthcare",
-      desc: "Notify affected patients in seconds when a consultant runs late and rebook confirmed slots automatically.",
+      id: "delays",
+      title: "OT delay & instant rescheduling",
+      vertical: "Specialty Hospitals",
+      desc: "Notify affected patients automatically if a surgeon runs late and shift slots with zero front-desk chaos.",
       icon: Clock,
+      previewHeader: "Schedule Update Desk",
+      previewLang: "1-Click Broadcast + Voice",
+      dialogue: [
+        { speaker: "maya", text: "Quick update: Dr. Sen's OPD is shifted by 45 minutes today due to an OT procedure. Keep your shifted slot?" },
+        { speaker: "caller", text: "Yes, 12:15 PM works well." },
+        { speaker: "maya", text: "Updated! Your revised arrival token is now live on your Care Pass." },
+      ],
     },
     {
-      title: "Order status & tracking",
-      vertical: "E-commerce",
-      desc: "Answer delivery, order tracking, and store timing enquiries automatically over voice and WhatsApp chat.",
+      id: "orderstatus",
+      title: "Order status & storefront FAQ",
+      vertical: "Retail & Services",
+      desc: "Resolve tracking, delivery timing, and clinic tariff questions 24/7 directly from your uploaded knowledge.",
       icon: PackageSearch,
+      previewHeader: "Order & Tariff Desk",
+      previewLang: "RAG Knowledge Grounded",
+      dialogue: [
+        { speaker: "maya", text: "Your order #4821 is out for delivery today between 2 PM and 5 PM. Need to reschedule?" },
+        { speaker: "caller", text: "No, today is fine — thanks!" },
+        { speaker: "maya", text: "Great! Live tracking link shared on WhatsApp." },
+      ],
     },
     {
-      title: "L0 reception query containment",
-      vertical: "All Businesses",
-      desc: "Handle directions, doctor availability, fees, and report readiness questions 24/7 from your verified knowledge base.",
-      icon: FileText,
-    },
-    {
-      title: "Urgent escalation & warm handoff",
-      vertical: "Safety Boundary",
-      desc: "Trigger 108 emergency guidance and alert your human desk instantly whenever urgent or complex clinical cases arise.",
+      id: "escalation",
+      title: "Urgent 108 guidance & warm handoff",
+      vertical: "Clinical Safety",
+      desc: "Trigger 108 emergency guidance immediately on red-flag keywords and escalate complex calls to your human desk.",
       icon: PhoneForwarded,
+      previewHeader: "Safety Guardrail",
+      previewLang: "Non-Diagnostic Escalation",
+      dialogue: [
+        { speaker: "caller", text: "Meri mother ko severe chest pain ho raha hai." },
+        { speaker: "maya", text: "Please call 108 emergency services or visit the nearest ER immediately. Connecting you to our duty desk right now." },
+        { speaker: "maya", text: "Urgent priority alert dispatched to Centre Head & Reception." },
+      ],
     },
     {
-      title: "Self-service reschedule & cancel",
-      vertical: "Appointment Ops",
-      desc: "Let callers modify or cancel bookings over voice or WhatsApp while updating live clinic capacity in real time.",
-      icon: CalendarCheck,
-    },
-    {
-      title: "Bilingual & regional support",
-      vertical: "Multi-Language",
-      desc: "Switch smoothly mid-call across English, Hindi, Bengali, and major Indian regional languages.",
-      icon: UserCheck,
+      id: "brochure",
+      title: "PDF brochure & tariff dispatch",
+      vertical: "All Businesses",
+      desc: "Send approved fee cards, doctor schedules, or service brochures right during an active voice call.",
+      icon: FileText,
+      previewHeader: "Voice-to-WhatsApp Kit",
+      previewLang: "Instant Document Push",
+      dialogue: [
+        { speaker: "caller", text: "Can you share full package pricing and doctor timings?" },
+        { speaker: "maya", text: "Sending our verified brochure PDF and live booking link directly to your WhatsApp now!" },
+        { speaker: "maya", text: "You can tap any doctor inside the link to lock a slot." },
+      ],
     },
   ],
 };
 
 export function UseCasesSection() {
   const [tab, setTab] = useState<TabKey>("activate");
+  const [selectedId, setSelectedId] = useState<string>(USE_CASES.activate[0].id);
+  const [stageMode, setStageMode] = useState<"preview" | "custom_form">("preview");
+
+  // Stylish custom voice flow request form state
+  const [name, setName] = useState("");
+  const [businessName, setBusinessName] = useState("");
+  const [industry, setIndustry] = useState("Healthcare & Clinics");
+  const [countryCode, setCountryCode] = useState("+91");
+  const [phone, setPhone] = useState("");
+  const [workflowGoal, setWorkflowGoal] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [formSuccess, setFormSuccess] = useState<{ requestCode: string; e164: string } | null>(null);
+
+  const items = USE_CASES[tab];
+  const selectedItem = items.find((item) => item.id === selectedId) ?? items[0];
+
+  const handleTabSwitch = (nextTab: TabKey) => {
+    setTab(nextTab);
+    setSelectedId(USE_CASES[nextTab][0].id);
+    setStageMode("preview");
+  };
+
+  const handleCustomFlowSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setFormError(null);
+    setSubmitting(true);
+    try {
+      const res = await fetch("/api/custom-flow-inquiries", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name,
+          businessName,
+          industry,
+          countryCode,
+          phone,
+          workflowGoal,
+        }),
+      });
+      const json = (await res.json()) as {
+        success?: boolean;
+        error?: string;
+        requestCode?: string;
+        e164?: string;
+      };
+      if (!res.ok || !json.success) {
+        setFormError(json.error || "Please check your details and try again.");
+        return;
+      }
+      setFormSuccess({
+        requestCode: json.requestCode || "FLW-SAVED",
+        e164: json.e164 || `${countryCode}${phone}`,
+      });
+    } catch {
+      setFormError("Network error submitting your custom flow request.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   return (
-    <section className="bg-white py-20 sm:py-24 px-6 border-b border-gray-100">
-      <div className="max-w-6xl mx-auto space-y-12">
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
-          <div className="space-y-2 max-w-xl">
-            <h2 className="text-3xl sm:text-4xl font-semibold tracking-tight text-gray-950">
-              Synthycon Voice &amp; Flow for every use case
-            </h2>
-            <p className="text-base text-gray-500">
-              Launch pre-trained reception, reminder, follow-up, and support workflows across every stage of the customer lifecycle.
-            </p>
+    <section id="custom-voice-flow" className="bg-white py-20 sm:py-24 px-6 border-b border-gray-100">
+      <div className="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
+        {/* LEFT COLUMN: Ringg-style Use-Case Tabs & Accordion List */}
+        <div className="lg:col-span-6 space-y-6">
+          <div className="space-y-4">
+            <div className="flex items-center gap-2.5">
+              <span className="h-2.5 w-2.5 rounded-full bg-teal-600" />
+              <h2 className="text-2xl sm:text-3xl font-semibold tracking-tight text-gray-950">
+                Synthycon Voice &amp; Flow for every use case
+              </h2>
+            </div>
+
+            <div className="inline-flex rounded-full border border-gray-200 bg-gray-50 p-1">
+              {(["activate", "retain", "support"] as const).map((key) => {
+                const active = tab === key;
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => handleTabSwitch(key)}
+                    className={`rounded-full px-5 py-1.5 text-sm font-medium capitalize transition-colors cursor-pointer ${
+                      active ? "bg-white text-gray-950 shadow-xs" : "text-gray-500 hover:text-gray-900"
+                    }`}
+                  >
+                    {key}
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
-          <div className="inline-flex rounded-full border border-gray-200 bg-gray-50 p-1 w-fit">
-            {(["activate", "retain", "support"] as const).map((key) => {
-              const active = tab === key;
+          <div className="divide-y divide-gray-200 border-t border-b border-gray-200">
+            {items.map((item) => {
+              const Icon = item.icon;
+              const isSelected = selectedItem.id === item.id;
               return (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => setTab(key)}
-                  className={`rounded-full px-5 py-1.5 text-sm font-medium capitalize transition-colors cursor-pointer ${
-                    active ? "bg-gray-950 text-white shadow-xs" : "text-gray-600 hover:text-gray-950"
-                  }`}
-                >
-                  {key}
-                </button>
+                <div key={item.id} className="py-4">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedId(item.id);
+                      setStageMode("preview");
+                    }}
+                    className="w-full text-left flex items-center justify-between gap-4 group cursor-pointer"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span
+                        className={`w-8 h-8 rounded-lg border flex items-center justify-center shrink-0 transition-colors ${
+                          isSelected
+                            ? "border-gray-950 bg-gray-950 text-white"
+                            : "border-gray-200 bg-gray-50 text-gray-600 group-hover:border-gray-300"
+                        }`}
+                      >
+                        <Icon className="w-4 h-4" />
+                      </span>
+                      <span
+                        className={`text-base font-medium transition-colors truncate ${
+                          isSelected ? "text-gray-950 font-semibold" : "text-gray-700 group-hover:text-gray-950"
+                        }`}
+                      >
+                        {item.title}
+                      </span>
+                    </div>
+
+                    <span className="shrink-0 rounded-full border border-gray-200 bg-gray-50 px-3 py-0.5 text-xs font-medium text-gray-600">
+                      {item.vertical}
+                    </span>
+                  </button>
+
+                  {isSelected && (
+                    <div className="mt-3 pl-11 pr-2 space-y-2.5">
+                      <p className="text-sm text-gray-500 leading-relaxed">{item.desc}</p>
+                      <button
+                        type="button"
+                        onClick={() => setStageMode("custom_form")}
+                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-teal-700 hover:text-teal-900 transition-colors cursor-pointer"
+                      >
+                        <span>Customize this flow for your business</span>
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  )}
+                </div>
               );
             })}
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-          {USE_CASES[tab].map((card) => {
-            const Icon = card.icon;
-            return (
-              <div
-                key={card.title}
-                className="rounded-2xl border border-gray-200 bg-white p-6 hover:border-gray-300 transition-colors flex flex-col justify-between space-y-5"
-              >
-                <div className="space-y-3.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="w-9 h-9 rounded-xl border border-gray-200 bg-gray-50 flex items-center justify-center text-gray-700">
-                      <Icon className="w-4 h-4" />
-                    </div>
-                    <span className="rounded-full bg-gray-100 px-2.5 py-0.5 text-[11px] font-medium text-gray-600">
-                      {card.vertical}
-                    </span>
-                  </div>
-                  <h3 className="text-base font-semibold text-gray-950">{card.title}</h3>
-                  <p className="text-sm text-gray-500 leading-relaxed">{card.desc}</p>
+        {/* RIGHT COLUMN: Stylish BorderBeam Stage (Live Call Flow + Build Custom Voice Flow Contact Form) */}
+        <div className="lg:col-span-6">
+          <div className="synthycon-border-beam-wrap rounded-3xl bg-gray-200/80 shadow-xl shadow-gray-200/60">
+            <div className="relative z-10 rounded-[22px] bg-white overflow-hidden">
+              {/* Top Mode Switch Bar */}
+              <div className="border-b border-gray-100 bg-gray-50/80 px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
+                <div className="inline-flex rounded-full border border-gray-200 bg-white p-0.5 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => setStageMode("preview")}
+                    className={`rounded-full px-3.5 py-1.5 font-medium transition-colors cursor-pointer ${
+                      stageMode === "preview"
+                        ? "bg-gray-950 text-white"
+                        : "text-gray-600 hover:text-gray-950"
+                    }`}
+                  >
+                    Live Call Preview
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setStageMode("custom_form")}
+                    className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 font-medium transition-colors cursor-pointer ${
+                      stageMode === "custom_form"
+                        ? "bg-teal-700 text-white"
+                        : "text-gray-600 hover:text-gray-950"
+                    }`}
+                  >
+                    <Sparkles className="w-3 h-3" />
+                    Build Custom Voice Flow
+                  </button>
                 </div>
+
+                <span className="text-[11px] font-mono text-gray-400">
+                  {stageMode === "preview" ? selectedItem.previewLang : "Tailored Setup"}
+                </span>
               </div>
-            );
-          })}
+
+              {stageMode === "preview" ? (
+                /* Ringg-style Clean Dotted Stage Phone Dialogue Card */
+                <div
+                  className="p-6 sm:p-8 min-h-[430px] flex flex-col justify-between"
+                  style={{
+                    backgroundImage: "radial-gradient(#E5E7EB 1px, transparent 1px)",
+                    backgroundSize: "18px 18px",
+                  }}
+                >
+                  <div className="max-w-sm mx-auto w-full rounded-[28px] border border-gray-200 bg-white shadow-lg overflow-hidden">
+                    <div className="px-4 py-3 border-b border-gray-100 flex items-center justify-between bg-gray-50/70">
+                      <div className="flex items-center gap-2.5">
+                        <div className="w-8 h-8 rounded-full bg-teal-50 border border-teal-200 text-teal-700 flex items-center justify-center text-xs font-bold">
+                          S
+                        </div>
+                        <div>
+                          <div className="text-xs font-semibold text-gray-950">{selectedItem.previewHeader}</div>
+                          <div className="inline-flex items-center gap-1 text-[10px] text-emerald-600 font-medium">
+                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                            Synthycon Voice · Live Flow
+                          </div>
+                        </div>
+                      </div>
+                      <PhoneCall className="w-4 h-4 text-gray-400" />
+                    </div>
+
+                    <div className="p-4 space-y-3 bg-white">
+                      {selectedItem.dialogue.map((msg, i) => (
+                        <div
+                          key={i}
+                          className={`flex ${msg.speaker === "caller" ? "justify-end" : "justify-start"}`}
+                        >
+                          <div
+                            className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed ${
+                              msg.speaker === "caller"
+                                ? "bg-gray-950 text-white rounded-br-sm"
+                                : "bg-gray-100 text-gray-800 rounded-bl-sm"
+                            }`}
+                          >
+                            {msg.text}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Clear bottom callout inviting custom workflow request */}
+                  <div className="mt-6 rounded-2xl border border-gray-200 bg-white/95 backdrop-blur-xs p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-xs">
+                    <div>
+                      <div className="text-xs font-semibold text-gray-950">
+                        Need a custom Synthycon Voice flow for your business?
+                      </div>
+                      <div className="text-[11px] text-gray-500">
+                        Share your routing rules, languages &amp; CRM — we build it for you.
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setStageMode("custom_form")}
+                      className="synthycon-shimmer-btn shrink-0 rounded-full bg-gray-950 hover:bg-gray-800 px-4 py-2 text-xs font-medium text-white transition-colors cursor-pointer"
+                    >
+                      Build Custom Flow →
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                /* Stylish "Build Your Custom Synthycon Voice Flow" Contact Form */
+                <div className="p-6 sm:p-8 min-h-[430px]">
+                  {!formSuccess ? (
+                    <div className="space-y-5">
+                      <div className="space-y-1.5">
+                        <div className="inline-flex items-center gap-1.5 rounded-full bg-teal-50 border border-teal-200 px-2.5 py-0.5 text-[11px] font-semibold text-teal-800">
+                          <Sparkles className="w-3 h-3" />
+                          Custom Workflow Architecture
+                        </div>
+                        <h3 className="text-xl font-semibold tracking-tight text-gray-950">
+                          Build your custom Synthycon Voice flow
+                        </h3>
+                        <p className="text-xs text-gray-500 leading-relaxed">
+                          Tell us your industry, languages, and target workflow (bookings, recalls, orders, or support) — our engineering team configures it directly on top of your existing tools.
+                        </p>
+                      </div>
+
+                      <form onSubmit={handleCustomFlowSubmit} className="space-y-3.5">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <input
+                            type="text"
+                            required
+                            value={name}
+                            onChange={(e) => setName(e.target.value)}
+                            placeholder="Your Name *"
+                            className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3.5 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 focus:border-teal-600 focus:bg-white focus:outline-none"
+                          />
+                          <input
+                            type="text"
+                            required
+                            value={businessName}
+                            onChange={(e) => setBusinessName(e.target.value)}
+                            placeholder="Clinic or Business Name *"
+                            className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3.5 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 focus:border-teal-600 focus:bg-white focus:outline-none"
+                          />
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <select
+                            aria-label="Select industry"
+                            value={industry}
+                            onChange={(e) => setIndustry(e.target.value)}
+                            className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3.5 py-2.5 text-sm text-gray-900 focus:border-teal-600 focus:bg-white focus:outline-none"
+                          >
+                            <option value="Healthcare & Clinics">Healthcare &amp; Clinics</option>
+                            <option value="Diagnostics & Pathology">Diagnostics &amp; Pathology</option>
+                            <option value="IVF & Specialty Hospitals">IVF &amp; Specialty Hospitals</option>
+                            <option value="Retail & E-Commerce">Retail &amp; E-Commerce</option>
+                            <option value="Hospitality & Travel">Hospitality &amp; Travel</option>
+                            <option value="Other Service Business">Other Service Business</option>
+                          </select>
+
+                          <div className="flex gap-1.5">
+                            <select
+                              aria-label="Country code"
+                              value={countryCode}
+                              onChange={(e) => setCountryCode(e.target.value)}
+                              className="rounded-xl border border-gray-200 bg-gray-50 px-2.5 py-2.5 text-xs font-medium text-gray-800 focus:outline-none shrink-0"
+                            >
+                              <option value="+91">🇮🇳 +91</option>
+                              <option value="+1">🇺🇸 +1</option>
+                              <option value="+44">🇬🇧 +44</option>
+                              <option value="+971">🇦🇪 +971</option>
+                              <option value="+880">🇧🇩 +880</option>
+                              <option value="+65">🇸🇬 +65</option>
+                            </select>
+                            <input
+                              type="tel"
+                              required
+                              value={phone}
+                              onChange={(e) => setPhone(e.target.value)}
+                              placeholder="WhatsApp / Mobile *"
+                              className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 focus:border-teal-600 focus:bg-white focus:outline-none"
+                            />
+                          </div>
+                        </div>
+
+                        <textarea
+                          rows={3}
+                          required
+                          value={workflowGoal}
+                          onChange={(e) => setWorkflowGoal(e.target.value)}
+                          placeholder="Describe your ideal voice & WhatsApp flow (e.g., 24/7 Hindi/English booking + 24h reminder + HMS sync) *"
+                          className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3.5 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 focus:border-teal-600 focus:bg-white focus:outline-none resize-none"
+                        />
+
+                        {formError && (
+                          <p className="rounded-xl bg-rose-50 border border-rose-200 px-3 py-2 text-xs font-medium text-rose-700">
+                            {formError}
+                          </p>
+                        )}
+
+                        <button
+                          type="submit"
+                          disabled={submitting}
+                          className="synthycon-shimmer-btn w-full inline-flex items-center justify-center gap-2 rounded-full bg-gray-950 hover:bg-gray-800 disabled:opacity-60 px-6 py-3 text-sm font-medium text-white transition-colors cursor-pointer"
+                        >
+                          {submitting ? (
+                            <>
+                              <Loader2 className="w-4 h-4 animate-spin" />
+                              Submitting Custom Flow...
+                            </>
+                          ) : (
+                            <>
+                              <span>Request Custom Synthycon Voice Flow</span>
+                              <ArrowRight className="w-4 h-4" />
+                            </>
+                          )}
+                        </button>
+                      </form>
+                    </div>
+                  ) : (
+                    <div className="py-12 text-center space-y-4">
+                      <div className="mx-auto w-12 h-12 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                        <CheckCircle2 className="w-7 h-7" />
+                      </div>
+                      <div className="space-y-1">
+                        <div className="font-mono text-xs font-semibold text-teal-700">
+                          REQUEST RECEIVED · {formSuccess.requestCode}
+                        </div>
+                        <h3 className="text-xl font-semibold text-gray-950">
+                          Custom Voice Flow Brief Logged
+                        </h3>
+                        <p className="text-sm text-gray-500 max-w-sm mx-auto leading-relaxed">
+                          Thank you, <span className="font-medium text-gray-900">{name}</span>. Our solutions team will connect with{" "}
+                          <span className="font-medium text-gray-900">{businessName}</span> on{" "}
+                          <span className="font-mono">{formSuccess.e164}</span>.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setFormSuccess(null);
+                          setWorkflowGoal("");
+                        }}
+                        className="rounded-full border border-gray-200 px-5 py-2 text-xs font-medium text-gray-700 hover:bg-gray-50 cursor-pointer"
+                      >
+                        Submit Another Workflow
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
         </div>
       </div>
     </section>

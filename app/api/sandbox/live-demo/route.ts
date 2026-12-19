@@ -10,7 +10,7 @@ import {
   getClientIp,
   hashIdentity,
   hashOtp,
-  normalizeIndianPhone,
+  normalizeSandboxPhone,
   todayIstDateKey,
 } from "@/lib/sandbox/demo-engine";
 
@@ -20,12 +20,13 @@ export async function POST(request: Request) {
       challengeId?: string;
       otpCode?: string;
       phone?: string;
+      countryCode?: string;
       visitorName?: string;
     };
 
     const challengeId = String(body.challengeId || "").trim();
     const otpCode = String(body.otpCode || "").trim();
-    const phoneInfo = normalizeIndianPhone(body.phone || "");
+    const phoneInfo = normalizeSandboxPhone(body.phone || "", body.countryCode || "+91");
     const visitorName = String(body.visitorName || "").trim().slice(0, 48) || "Guest";
 
     if (!challengeId || !/^\d{6}$/.test(otpCode) || !phoneInfo.valid) {
@@ -36,7 +37,7 @@ export async function POST(request: Request) {
     }
 
     const admin = createAdminClient();
-    const phoneHash = hashIdentity("phone", phoneInfo.digits10);
+    const phoneHash = hashIdentity("phone", phoneInfo.identityKey);
     const ipHash = hashIdentity("ip", getClientIp(request));
 
     const { data: run, error: fetchErr } = await admin
@@ -129,7 +130,9 @@ export async function POST(request: Request) {
       .eq("id", challengeId);
 
     let fallbackReason: string | null = null;
-    if ((phoneUsed ?? 0) > 0) {
+    if (!phoneInfo.isIndia) {
+      fallbackReason = "global_browser_preview";
+    } else if ((phoneUsed ?? 0) > 0) {
       fallbackReason = "already_used";
     } else if ((ipUsedToday ?? 0) >= SANDBOX_MAX_CALLS_PER_IP_DAY) {
       fallbackReason = "ip_limit_reached";

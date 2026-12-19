@@ -27,4 +27,13 @@ test("Ringg-style Synthycon staging homepage renders all sections using Synthyco
   assert.match(nav, /\/brand\/logos\/synthycon-logo\.svg/);
   assert.match(footer, /\/brand\/logos\/synthycon-logo-reverse\.svg/);
   assert.doesNotMatch(nav + footer + home, /Ringg AI|Ringg\.AI|Stoic AI|admin@ringg\.ai/i);
+
+  const hero = read("components/ringg-home/HeroSection.tsx");
+  const useCases = read("components/ringg-home/UseCasesSection.tsx");
+  const flowApi = read("app/api/custom-flow-inquiries/route.ts");
+  assert.match(hero, /synthycon-roller-mask/);
+  assert.match(hero, /\+91/);
+  assert.match(hero, /Patient Care Pass/);
+  assert.match(useCases, /\/api\/custom-flow-inquiries/);
+  assert.match(flowApi, /normalizeSandboxPhone/);
 });

@@ -42,6 +42,59 @@ export function normalizeIndianPhone(raw: string): {
   };
 }
 
+export function normalizeSandboxPhone(
+  raw: string,
+  countryCodeRaw = "+91"
+): {
+  valid: boolean;
+  isIndia: boolean;
+  identityKey: string;
+  e164: string;
+  metaTo: string;
+  masked: string;
+} {
+  const ccDigits = String(countryCodeRaw || "+91").replace(/\D/g, "") || "91";
+  if (ccDigits === "91" && !String(raw || "").trim().startsWith("+")) {
+    const inRes = normalizeIndianPhone(raw);
+    return {
+      valid: inRes.valid,
+      isIndia: true,
+      identityKey: inRes.digits10,
+      e164: inRes.e164,
+      metaTo: inRes.metaTo,
+      masked: inRes.masked,
+    };
+  }
+
+  const trimmed = String(raw || "").trim();
+  const digitsOnly = trimmed.replace(/\D/g, "");
+  const fullDigits = trimmed.startsWith("+")
+    ? digitsOnly
+    : `${ccDigits}${digitsOnly.replace(/^0+/, "")}`;
+
+  if (fullDigits.startsWith("91") && fullDigits.length === 12) {
+    const inRes = normalizeIndianPhone(fullDigits);
+    return {
+      valid: inRes.valid,
+      isIndia: true,
+      identityKey: inRes.digits10,
+      e164: inRes.e164,
+      metaTo: inRes.metaTo,
+      masked: inRes.masked,
+    };
+  }
+
+  const valid = /^[1-9]\d{7,14}$/.test(fullDigits);
+  return {
+    valid,
+    isIndia: false,
+    identityKey: fullDigits,
+    e164: valid ? `+${fullDigits}` : "",
+    metaTo: valid ? fullDigits : "",
+    masked: valid ? `+${fullDigits.slice(0, 3)}••••${fullDigits.slice(-4)}` : "",
+  };
+}
+
 export function hashIdentity(prefix: string, value: string): string {
   return crypto
     .createHmac("sha256", signingSecret())

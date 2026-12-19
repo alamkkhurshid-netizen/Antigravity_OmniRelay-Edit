@@ -58,9 +58,11 @@ const PATIENT_STAGES = [
 export function PatientExperienceSandbox({
   surface = "clinic",
   initialPhone = "",
+  initialCountryCode = "+91",
 }: {
   surface?: "home" | "clinic";
   initialPhone?: string;
+  initialCountryCode?: string;
 }) {
   const [homeTab, setHomeTab] = useState<"clinic_flagship" | "custom_workflow">(
     "clinic_flagship"
@@ -70,6 +72,7 @@ export function PatientExperienceSandbox({
   const [businessName, setBusinessName] = useState("");
   const [doctorName, setDoctorName] = useState("");
   const [workflowGoal, setWorkflowGoal] = useState("");
+  const [countryCode, setCountryCode] = useState(initialCountryCode);
   const [phone, setPhone] = useState(initialPhone);
   const [visitorName, setVisitorName] = useState("");
   const [honeypot, setHoneypot] = useState("");
@@ -150,6 +153,7 @@ export function PatientExperienceSandbox({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           phone,
+          countryCode,
           mode: effectiveMode,
           vertical: effectiveMode === "custom_business" ? vertical : "healthcare",
           businessName: effectiveMode === "standard" ? STANDARD_CLINIC : businessName.trim(),
@@ -202,6 +206,7 @@ export function PatientExperienceSandbox({
           challengeId,
           otpCode: otpCode.trim(),
           phone,
+          countryCode,
           visitorName: visitorName.trim() || "Guest",
         }),
       });
@@ -253,6 +258,9 @@ export function PatientExperienceSandbox({
 
   const fallbackBanner = (reason?: string | null) => {
     if (!reason) return null;
+    if (reason === "global_browser_preview") {
+      return "Worldwide WhatsApp Verified! Direct PSTN demo calling currently routes via India (+91 primary) — your Care Pass WhatsApp link and instant cached browser voice preview are unlocked below!";
+    }
     if (reason === "already_used") {
       return "Your mobile number already used its 1 complimentary live voice call — instant Care Pass & browser audio preview are unlocked below at zero wait!";
     }
@@ -497,19 +505,39 @@ export function PatientExperienceSandbox({
             </div>
           )}
 
-          <div className="grid sm:grid-cols-[1.2fr_0.8fr] gap-2">
-            <input
-              type="tel"
-              inputMode="tel"
-              placeholder="Mobile No. (Active Call + WhatsApp) *"
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-              className={`w-full rounded-xl border px-3 py-2.5 text-xs font-semibold outline-none ${
-                isDark
-                  ? "bg-[#071426] border-white/20 text-white placeholder:text-slate-400 focus:border-[#18bfc5]"
-                  : "bg-slate-50 border-slate-300 text-slate-900 placeholder:text-slate-400 focus:border-[#087fb9]"
-              }`}
-            />
+          <div className="grid sm:grid-cols-[1.35fr_0.65fr] gap-2">
+            <div className="flex gap-1.5">
+              <select
+                aria-label="Country code"
+                value={countryCode}
+                onChange={(e) => setCountryCode(e.target.value)}
+                className={`rounded-xl border px-2 py-2.5 text-xs font-semibold outline-none shrink-0 ${
+                  isDark
+                    ? "bg-[#071426] border-white/20 text-white"
+                    : "bg-slate-50 border-slate-300 text-slate-900"
+                }`}
+              >
+                <option value="+91">IN +91</option>
+                <option value="+1">US +1</option>
+                <option value="+44">UK +44</option>
+                <option value="+971">AE +971</option>
+                <option value="+880">BD +880</option>
+                <option value="+65">SG +65</option>
+                <option value="+61">AU +61</option>
+              </select>
+              <input
+                type="tel"
+                inputMode="tel"
+                placeholder="WhatsApp / Mobile *"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                className={`w-full rounded-xl border px-3 py-2.5 text-xs font-semibold outline-none ${
+                  isDark
+                    ? "bg-[#071426] border-white/20 text-white placeholder:text-slate-400 focus:border-[#18bfc5]"
+                    : "bg-slate-50 border-slate-300 text-slate-900 placeholder:text-slate-400 focus:border-[#087fb9]"
+                }`}
+              />
+            </div>
             <input
               type="text"
               placeholder="Your Name (optional)"

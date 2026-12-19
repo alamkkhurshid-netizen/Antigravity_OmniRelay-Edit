@@ -412,3 +412,45 @@ section.patient-follow-up-board article>div:last-child{display:flex;gap:6px}@med
   }
 }
 
+@keyframes synthycon-beam-spin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+.synthycon-border-beam-wrap {
+  position: relative;
+  overflow: hidden;
+  padding: 1.5px;
+}
+.synthycon-border-beam-wrap::before {
+  content: "";
+  position: absolute;
+  inset: -120%;
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg 260deg,
+    rgba(15, 118, 110, 0.75) 300deg,
+    rgba(56, 189, 248, 0.85) 335deg,
+    transparent 360deg
+  );
+  animation: synthycon-beam-spin 6s linear infinite;
+  pointer-events: none;
+}
+@keyframes synthycon-shimmer-sweep {
+  0% { transform: translateX(-140%) skewX(-18deg); }
+  100% { transform: translateX(240%) skewX(-18deg); }
+}
+.synthycon-shimmer-btn {
+  position: relative;
+  overflow: hidden;
+}
+.synthycon-shimmer-btn::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 45%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.22), transparent);
+  animation: synthycon-shimmer-sweep 3.2s ease-in-out infinite;
+  pointer-events: none;
+}
+

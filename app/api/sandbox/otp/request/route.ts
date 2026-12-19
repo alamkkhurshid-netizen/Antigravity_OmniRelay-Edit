@@ -9,7 +9,7 @@ import {
   getClientIp,
   hashIdentity,
   hashOtp,
-  normalizeIndianPhone,
+  normalizeSandboxPhone,
   sendSandboxOtpWhatsApp,
   todayIstDateKey,
   verifyBotProtection,
@@ -19,6 +19,7 @@ export async function POST(request: Request) {
   try {
     const body = (await request.json().catch(() => ({}))) as {
       phone?: string;
+      countryCode?: string;
       mode?: SandboxMode;
       vertical?: SandboxVertical;
       businessName?: string;
@@ -42,10 +43,16 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: false, error: botCheck.error }, { status: 400 });
     }
 
-    const phoneInfo = normalizeIndianPhone(body.phone || "");
+    const phoneInfo = normalizeSandboxPhone(body.phone || "", body.countryCode || "+91");
     if (!phoneInfo.valid) {
       return NextResponse.json(
-        { ok: false, error: "Please enter a valid 10-digit Indian mobile number (+91)." },
+        {
+          ok: false,
+          error:
+            (body.countryCode || "+91") === "+91"
+              ? "Please enter a valid 10-digit Indian mobile number (+91)."
+              : "Please enter a valid WhatsApp mobile number with country code.",
+        },
         { status: 400 }
       );
     }
@@ -72,7 +79,7 @@ export async function POST(request: Request) {
     const workflowGoal = String(body.workflowGoal || "").trim().slice(0, 120) || null;
 
     const admin = createAdminClient();
-    const phoneHash = hashIdentity("phone", phoneInfo.digits10);
+    const phoneHash = hashIdentity("phone", phoneInfo.identityKey);
     const ipHash = hashIdentity("ip", ip);
 
     const fifteenMinsAgo = new Date(Date.now() - 15 * 60 * 1000).toISOString();
