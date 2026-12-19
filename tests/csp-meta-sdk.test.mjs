@@ -49,6 +49,11 @@ test("middleware defines a strict Content Security Policy allowing Meta SDK and 
     "frame-src must include https://web.facebook.com"
   );
   assert.ok(
+    directives["frame-src"].includes("https://cal.com") &&
+      directives["frame-src"].includes("https://*.cal.com"),
+    "frame-src must include https://cal.com and https://*.cal.com for Cal.com booking embeds"
+  );
+  assert.ok(
     !directives["frame-src"].includes("*") && !directives["frame-src"].includes("https:"),
     "frame-src must not allow blanket wildcard origins"
   );

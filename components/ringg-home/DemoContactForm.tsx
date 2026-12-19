@@ -315,7 +315,6 @@ export function DemoContactForm({
                   className={`w-full rounded-2xl border border-gray-200 bg-white ${
                     compact ? "h-[430px] sm:h-[470px]" : "h-[520px] sm:h-[580px]"
                   }`}
-                  allow="camera; microphone; fullscreen"
                 />
 
                 <div className="flex flex-wrap items-center justify-between gap-2 text-[11.5px] text-gray-500">
@@ -507,7 +506,6 @@ export function DemoContactForm({
               className={`w-full rounded-2xl border border-gray-200 bg-white ${
                 compact ? "h-[400px] sm:h-[440px]" : "h-[480px] sm:h-[520px]"
               }`}
-              allow="camera; microphone; fullscreen"
             />
 
             <div className="flex flex-wrap gap-2.5">
