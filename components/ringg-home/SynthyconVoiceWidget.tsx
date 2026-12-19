@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import {
@@ -24,16 +24,18 @@ type ConciergeMessage = {
   actionCard?: { label: string; href: string };
 };
 
-type SpeechRecognitionCtor = new () => {
+type SpeechRecognitionInstance = {
   lang: string;
   interimResults: boolean;
   continuous: boolean;
   onresult: ((ev: { results: ArrayLike<{ isFinal: boolean; 0: { transcript: string } }> }) => void) | null;
-  onerror: (() => void) | null;
+  onerror: ((ev: { error?: string }) => void) | null;
   onend: (() => void) | null;
   start: () => void;
   stop: () => void;
 };
+
+type SpeechRecognitionCtor = new () => SpeechRecognitionInstance;
 
 const QUICK_PROMPTS = [
   "What does Synthycon offer?",
@@ -69,23 +71,38 @@ export function SynthyconVoiceWidget() {
   const [soundOn, setSoundOn] = useState(true);
   const [inputText, setInputText] = useState("");
   const [interimText, setInterimText] = useState("");
-  const [listening, setListening] = useState(false);
+  const [voiceActive, setVoiceActive] = useState(false);
   const [thinking, setThinking] = useState(false);
   const [speaking, setSpeaking] = useState(false);
+  const [micHint, setMicHint] = useState<string | null>(null);
   const [messages, setMessages] = useState<ConciergeMessage[]>([
     {
       id: "welcome",
       role: "assistant",
-      text: "Hi, I'm Myna — Synthycon's own language model. Ask me about our 4 workflows, ₹399–₹7,499 pricing, 0% WhatsApp markup, or speak live!",
-      cachedLabel: "Myna Ready",
+      text: "Hi, I'm Myna — Synthycon's own language model. Tap the mic to start hands-free voice chat, or ask me about pricing, workflows, WhatsApp, or integrations.",
+      cachedLabel: "Myna 24kHz",
     },
   ]);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
-  const recognitionRef = useRef<InstanceType<SpeechRecognitionCtor> | null>(null);
+  const recognitionRef = useRef<SpeechRecognitionInstance | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const scrollEndRef = useRef<HTMLDivElement | null>(null);
+
+  // Refs prevent stale closures inside Web Speech callbacks & keep mic alive continuously!
+  const voiceSessionActiveRef = useRef(false);
+  const botBusyRef = useRef(false);
+  const languageRef = useRef<DemoLanguageId>(language);
+  const soundOnRef = useRef(soundOn);
+  const messagesRef = useRef<ConciergeMessage[]>(messages);
   const msgSeqRef = useRef(0);
+
+  useEffect(() => {
+    languageRef.current = language;
+    soundOnRef.current = soundOn;
+    messagesRef.current = messages;
+  }, [language, soundOn, messages]);
+
   const nextMsgId = (prefix: string) => {
     msgSeqRef.current += 1;
     return `${prefix}_${msgSeqRef.current}`;
@@ -135,213 +152,358 @@ export function SynthyconVoiceWidget() {
     }
   }, [messages, interimText, open]);
 
-  function stopPlayback() {
+  const stopPlayback = useCallback(() => {
     if (audioRef.current) {
       audioRef.current.pause();
       audioRef.current = null;
     }
-    if (typeof window !== "undefined" && "speechSynthesis" in window) {
-      window.speechSynthesis.cancel();
-    }
     setSpeaking(false);
-  }
+  }, []);
 
-  function playReplyAudio(answer: string, audioDataUrl?: string | null) {
-    if (!soundOn) return;
-    stopPlayback();
-
-    if (audioDataUrl) {
-      const audio = new Audio(audioDataUrl);
-      audioRef.current = audio;
-      setSpeaking(true);
-      audio.onended = () => setSpeaking(false);
-      audio.onerror = () => setSpeaking(false);
-      void audio.play().catch(() => setSpeaking(false));
-      return;
-    }
-
-    if (typeof window !== "undefined" && "speechSynthesis" in window) {
-      const u = new SpeechSynthesisUtterance(answer);
-      const found = DEMO_LANGUAGES.find((l) => l.id === language);
-      u.lang = found?.sarvamCode || "en-IN";
-      u.onend = () => setSpeaking(false);
-      u.onerror = () => setSpeaking(false);
-      setSpeaking(true);
-      window.speechSynthesis.speak(u);
-    }
-  }
-
-  async function submitQuestion(text: string, audioBlob?: Blob) {
-    const clean = text.trim();
-    if (!clean && !audioBlob) return;
-
-    stopPlayback();
-    bumpGlobalEngagement();
-    const userMsgId = nextMsgId("u");
-    if (clean) {
-      setMessages((prev) => [...prev, { id: userMsgId, role: "user", text: clean }]);
-    }
-    setInputText("");
-    setInterimText("");
-    setThinking(true);
-
+  const stopRecognitionHardware = useCallback(() => {
     try {
-      let res: Response;
-      const historyPayload = messages.slice(-4).map((m) => ({ role: m.role, text: m.text }));
-      if (audioBlob) {
-        const fd = new FormData();
-        fd.append("audio", audioBlob, "voice.webm");
-        fd.append("language", language);
-        fd.append("wantAudio", soundOn ? "true" : "false");
-        fd.append("history", JSON.stringify(historyPayload));
-        res = await fetch("/api/public-voice-concierge", { method: "POST", body: fd });
-      } else {
-        res = await fetch("/api/public-voice-concierge", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            question: clean,
-            language,
-            wantAudio: soundOn,
-            history: historyPayload,
-          }),
-        });
+      recognitionRef.current?.stop();
+    } catch {
+      // Ignore already stopped
+    }
+    recognitionRef.current = null;
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
+      try {
+        mediaRecorderRef.current.stop();
+      } catch {
+        // Ignore
+      }
+    }
+    mediaRecorderRef.current = null;
+  }, []);
+
+  const endVoiceSession = useCallback(() => {
+    voiceSessionActiveRef.current = false;
+    botBusyRef.current = false;
+    setVoiceActive(false);
+    setInterimText("");
+    stopRecognitionHardware();
+    stopPlayback();
+  }, [stopPlayback, stopRecognitionHardware]);
+
+  useEffect(() => {
+    return () => {
+      endVoiceSession();
+    };
+  }, [endVoiceSession]);
+
+  const startSpeechCycleRef = useRef<() => void>(() => {});
+
+  const resumeListeningIfActive = useCallback(() => {
+    botBusyRef.current = false;
+    setSpeaking(false);
+    if (voiceSessionActiveRef.current) {
+      window.setTimeout(() => {
+        if (voiceSessionActiveRef.current && !botBusyRef.current) {
+          startSpeechCycleRef.current();
+        }
+      }, 220);
+    }
+  }, []);
+
+  const playWarmAudio = useCallback(
+    (audioUrl?: string | null, audioDataUrl?: string | null) => {
+      const src = audioDataUrl || audioUrl;
+      if (!soundOnRef.current || !src) {
+        resumeListeningIfActive();
+        return;
       }
 
-      const json = (await res.json()) as {
-        ok?: boolean;
-        question?: string;
-        answer?: string;
-        error?: string;
-        ragCached?: boolean;
-        ttsCached?: boolean;
-        audioDataUrl?: string | null;
-        actionCard?: { label: string; href: string };
-      };
+      stopPlayback();
+      botBusyRef.current = true;
+      setSpeaking(true);
 
-      if (!res.ok || !json.ok || !json.answer) {
+      const audio = new Audio(src);
+      audioRef.current = audio;
+      audio.onended = () => {
+        audioRef.current = null;
+        resumeListeningIfActive();
+      };
+      audio.onerror = () => {
+        audioRef.current = null;
+        resumeListeningIfActive();
+      };
+      void audio.play().catch(() => {
+        audioRef.current = null;
+        resumeListeningIfActive();
+      });
+    },
+    [resumeListeningIfActive, stopPlayback]
+  );
+
+  const submitQuestion = useCallback(
+    async (text: string, audioBlob?: Blob) => {
+      const clean = text.trim();
+      if (!clean && !audioBlob) {
+        resumeListeningIfActive();
+        return;
+      }
+
+      stopPlayback();
+      stopRecognitionHardware();
+      botBusyRef.current = true;
+      bumpGlobalEngagement();
+
+      const userMsgId = nextMsgId("u");
+      if (clean) {
+        setMessages((prev) => [...prev, { id: userMsgId, role: "user", text: clean }]);
+      }
+      setInputText("");
+      setInterimText("");
+      setMicHint(null);
+      setThinking(true);
+
+      try {
+        let res: Response;
+        const historyPayload = messagesRef.current
+          .slice(-6)
+          .map((m) => ({ role: m.role, text: m.text }));
+
+        if (audioBlob) {
+          const fd = new FormData();
+          fd.append("audio", audioBlob, "voice.webm");
+          fd.append("language", languageRef.current);
+          fd.append("wantAudio", soundOnRef.current ? "true" : "false");
+          fd.append("history", JSON.stringify(historyPayload));
+          res = await fetch("/api/public-voice-concierge", { method: "POST", body: fd });
+        } else {
+          res = await fetch("/api/public-voice-concierge", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              question: clean,
+              language: languageRef.current,
+              wantAudio: soundOnRef.current,
+              history: historyPayload,
+            }),
+          });
+        }
+
+        const json = (await res.json()) as {
+          ok?: boolean;
+          question?: string;
+          answer?: string;
+          error?: string;
+          answerSource?: string;
+          ttsCached?: boolean;
+          audioUrl?: string | null;
+          audioDataUrl?: string | null;
+          actionCard?: { label: string; href: string };
+        };
+
+        if (!res.ok || !json.ok || !json.answer) {
+          setMessages((prev) => [
+            ...prev,
+            {
+              id: nextMsgId("e"),
+              role: "assistant",
+              text: json.error || "Could not reach Myna right now. Please try again.",
+            },
+          ]);
+          resumeListeningIfActive();
+          return;
+        }
+
+        if (!clean && json.question) {
+          setMessages((prev) => [
+            ...prev,
+            { id: userMsgId, role: "user", text: json.question || "" },
+          ]);
+        }
+
+        const badge =
+          json.audioUrl || json.ttsCached
+            ? "Myna Cached · ₹0"
+            : json.answerSource === "groq"
+            ? "Myna Groq Live"
+            : json.answerSource === "gemini"
+            ? "Myna Gemini Live"
+            : "Myna RAG";
+
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: nextMsgId("a"),
+            role: "assistant",
+            text: json.answer || "",
+            cachedLabel: badge,
+            actionCard: json.actionCard,
+          },
+        ]);
+
+        playWarmAudio(json.audioUrl, json.audioDataUrl);
+      } catch {
         setMessages((prev) => [
           ...prev,
           {
             id: nextMsgId("e"),
             role: "assistant",
-            text: json.error || "Could not reach Myna right now. Please try again.",
+            text: "Network hiccup connecting to Myna. Please try again.",
           },
         ]);
-        return;
+        resumeListeningIfActive();
+      } finally {
+        setThinking(false);
       }
+    },
+    [playWarmAudio, resumeListeningIfActive, stopPlayback, stopRecognitionHardware]
+  );
 
-      if (!clean && json.question) {
-        setMessages((prev) => [
-          ...prev,
-          { id: userMsgId, role: "user", text: json.question || "" },
-        ]);
-      }
+  const startSpeechCycle = useCallback(() => {
+    if (!voiceSessionActiveRef.current || botBusyRef.current) return;
 
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: nextMsgId("a"),
-          role: "assistant",
-          text: json.answer || "",
-          cachedLabel: json.ragCached && json.ttsCached ? "Cached · ₹0" : "Myna RAG",
-          actionCard: json.actionCard,
-        },
-      ]);
-
-      playReplyAudio(json.answer, json.audioDataUrl);
-    } catch {
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: nextMsgId("e"),
-          role: "assistant",
-          text: "Network hiccup connecting to Myna. Please try again.",
-        },
-      ]);
-    } finally {
-      setThinking(false);
-    }
-  }
-
-  async function toggleMic() {
-    if (listening) {
-      recognitionRef.current?.stop();
-      if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
-        mediaRecorderRef.current.stop();
-      }
-      setListening(false);
-      return;
-    }
-
-    stopPlayback();
     const SpeechRec =
       typeof window !== "undefined"
-        ? ((window as unknown as { SpeechRecognition?: SpeechRecognitionCtor; webkitSpeechRecognition?: SpeechRecognitionCtor }).SpeechRecognition ||
-            (window as unknown as { webkitSpeechRecognition?: SpeechRecognitionCtor }).webkitSpeechRecognition)
+        ? ((window as unknown as {
+            SpeechRecognition?: SpeechRecognitionCtor;
+            webkitSpeechRecognition?: SpeechRecognitionCtor;
+          }).SpeechRecognition ||
+            (window as unknown as { webkitSpeechRecognition?: SpeechRecognitionCtor })
+              .webkitSpeechRecognition)
         : undefined;
 
     if (SpeechRec) {
       try {
+        stopRecognitionHardware();
         const rec = new SpeechRec();
-        const found = DEMO_LANGUAGES.find((l) => l.id === language);
+        const found = DEMO_LANGUAGES.find((l) => l.id === languageRef.current);
         rec.lang = found?.sarvamCode || "en-IN";
         rec.interimResults = true;
-        rec.continuous = false;
+        rec.continuous = true;
 
-        let finalTranscript = "";
+        let accumulatedFinal = "";
+        let silenceSubmitTimer: number | null = null;
+        let submittedThisTurn = false;
+
+        const flushTranscript = () => {
+          if (silenceSubmitTimer !== null) {
+            window.clearTimeout(silenceSubmitTimer);
+            silenceSubmitTimer = null;
+          }
+          const spoken = accumulatedFinal.trim();
+          if (spoken && !submittedThisTurn) {
+            submittedThisTurn = true;
+            void submitQuestion(spoken);
+          }
+        };
+
         rec.onresult = (ev) => {
           let interim = "";
+          let finals = "";
           for (let i = 0; i < ev.results.length; i++) {
             const r = ev.results[i];
-            if (r.isFinal) finalTranscript += r[0].transcript + " ";
+            if (r.isFinal) finals += r[0].transcript + " ";
             else interim += r[0].transcript;
           }
-          setInterimText((finalTranscript + interim).trim());
-        };
-        rec.onerror = () => setListening(false);
-        rec.onend = () => {
-          setListening(false);
-          const spoken = finalTranscript.trim();
-          if (spoken) {
-            void submitQuestion(spoken);
-          } else {
-            setInterimText("");
+          accumulatedFinal = finals;
+          setInterimText((finals + interim).trim());
+
+          // Submit naturally 1.1s after user pauses finishing a phrase
+          if (silenceSubmitTimer !== null) window.clearTimeout(silenceSubmitTimer);
+          if (finals.trim()) {
+            silenceSubmitTimer = window.setTimeout(flushTranscript, 1100);
           }
         };
+
+        rec.onerror = (ev) => {
+          if (silenceSubmitTimer !== null) window.clearTimeout(silenceSubmitTimer);
+          const errCode = ev?.error || "";
+          if (errCode === "not-allowed" || errCode === "service-not-allowed") {
+            setMicHint("Microphone permission denied — allow mic access in browser bar or type below.");
+            endVoiceSession();
+            return;
+          }
+          // Ignore transient "no-speech" / "aborted" so voice stays active continuously
+        };
+
+        rec.onend = () => {
+          if (silenceSubmitTimer !== null) window.clearTimeout(silenceSubmitTimer);
+          const spoken = accumulatedFinal.trim();
+          if (spoken && !submittedThisTurn) {
+            submittedThisTurn = true;
+            void submitQuestion(spoken);
+            return;
+          }
+          // Keep voice session alive seamlessly across browser auto-timeouts!
+          if (voiceSessionActiveRef.current && !botBusyRef.current) {
+            window.setTimeout(() => {
+              if (voiceSessionActiveRef.current && !botBusyRef.current) {
+                startSpeechCycleRef.current();
+              }
+            }, 250);
+          }
+        };
+
         recognitionRef.current = rec;
-        setListening(true);
         rec.start();
         return;
       } catch {
-        setListening(false);
+        setMicHint("Switch to typing below or allow microphone permissions.");
+        endVoiceSession();
+        return;
       }
     }
 
-    // Fallback: record short WebM audio clip for Groq Whisper transcription
+    // Fallback: record short audio clip for Groq Whisper STT
     if (typeof navigator !== "undefined" && navigator.mediaDevices?.getUserMedia) {
-      try {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        const chunks: BlobPart[] = [];
-        const mr = new MediaRecorder(stream);
-        mr.ondataavailable = (e) => {
-          if (e.data.size > 0) chunks.push(e.data);
-        };
-        mr.onstop = () => {
-          stream.getTracks().forEach((t) => t.stop());
-          setListening(false);
-          if (chunks.length > 0) {
-            const blob = new Blob(chunks, { type: "audio/webm" });
-            void submitQuestion("", blob);
+      navigator.mediaDevices
+        .getUserMedia({ audio: true })
+        .then((stream) => {
+          if (!voiceSessionActiveRef.current) {
+            stream.getTracks().forEach((t) => t.stop());
+            return;
           }
-        };
-        mediaRecorderRef.current = mr;
-        setListening(true);
-        mr.start();
-      } catch {
-        setListening(false);
-      }
+          const chunks: BlobPart[] = [];
+          const mr = new MediaRecorder(stream);
+          mr.ondataavailable = (e) => {
+            if (e.data.size > 0) chunks.push(e.data);
+          };
+          mr.onstop = () => {
+            stream.getTracks().forEach((t) => t.stop());
+            if (chunks.length > 0 && voiceSessionActiveRef.current) {
+              const blob = new Blob(chunks, { type: "audio/webm" });
+              void submitQuestion("", blob);
+            }
+          };
+          mediaRecorderRef.current = mr;
+          mr.start();
+        })
+        .catch(() => {
+          setMicHint("Microphone permission needed — or type your question below.");
+          endVoiceSession();
+        });
+    } else {
+      setMicHint("Live browser microphone not available here — please type below.");
+      endVoiceSession();
     }
+  }, [endVoiceSession, stopRecognitionHardware, submitQuestion]);
+
+  useEffect(() => {
+    startSpeechCycleRef.current = startSpeechCycle;
+  }, [startSpeechCycle]);
+
+  function toggleVoiceSession() {
+    if (voiceActive) {
+      // In MediaRecorder fallback, tapping while recording sends the buffered voice clip immediately
+      if (mediaRecorderRef.current && mediaRecorderRef.current.state === "recording") {
+        mediaRecorderRef.current.stop();
+        return;
+      }
+      endVoiceSession();
+      return;
+    }
+
+    stopPlayback();
+    setMicHint(null);
+    voiceSessionActiveRef.current = true;
+    botBusyRef.current = false;
+    setVoiceActive(true);
+    startSpeechCycle();
   }
 
   return (
@@ -361,8 +523,8 @@ export function SynthyconVoiceWidget() {
           <span>Talk to Myna AI</span>
         </button>
       ) : (
-        <div className="w-[calc(100vw-2rem)] sm:w-[370px] rounded-3xl border border-gray-200 bg-white shadow-2xl shadow-slate-950/25 overflow-hidden flex flex-col">
-          {/* Header matching Synthycon dark-slate + Myna branding */}
+        <div className="w-[calc(100vw-2rem)] sm:w-[375px] rounded-3xl border border-gray-200 bg-white shadow-2xl shadow-slate-950/25 overflow-hidden flex flex-col">
+          {/* Header */}
           <div className="bg-[#071426] text-white px-4 py-3 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2.5 min-w-0">
               <div className="w-8 h-8 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center shrink-0">
@@ -414,7 +576,7 @@ export function SynthyconVoiceWidget() {
               <button
                 type="button"
                 onClick={() => {
-                  stopPlayback();
+                  endVoiceSession();
                   setOpen(false);
                 }}
                 aria-label="Close Synthycon AI concierge"
@@ -479,7 +641,7 @@ export function SynthyconVoiceWidget() {
             <div ref={scrollEndRef} />
           </div>
 
-          {/* Quick Prompt Chips (only early in thread) */}
+          {/* Quick Prompt Chips */}
           {messages.length <= 2 && (
             <div className="px-3 py-2 bg-white border-t border-gray-100 flex flex-wrap gap-1.5">
               {QUICK_PROMPTS.map((q) => (
@@ -503,12 +665,18 @@ export function SynthyconVoiceWidget() {
             }}
             className="p-3 bg-white border-t border-gray-200 space-y-2.5"
           >
+            {micHint && (
+              <div className="rounded-lg bg-amber-50 border border-amber-200 px-2.5 py-1.5 text-[10.5px] font-medium text-amber-900 text-left">
+                {micHint}
+              </div>
+            )}
+
             <div className="flex items-center gap-2">
               <input
                 type="text"
                 value={inputText}
                 onChange={(e) => setInputText(e.target.value)}
-                placeholder="Type or tap mic to speak..."
+                placeholder="Type or keep mic active to talk..."
                 className="flex-1 min-w-0 rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-xs text-gray-900 placeholder:text-gray-400 focus:border-[#4F46E5] focus:bg-white focus:outline-none"
               />
               <button
@@ -524,28 +692,32 @@ export function SynthyconVoiceWidget() {
             <div className="flex items-center justify-center gap-3">
               <button
                 type="button"
-                onClick={() => void toggleMic()}
-                aria-label={listening ? "Stop microphone" : "Speak to Myna"}
-                className={`w-10 h-10 rounded-full border flex items-center justify-center transition-all cursor-pointer ${
-                  listening
-                    ? "bg-[#4F46E5] border-[#4F46E5] text-white ring-4 ring-indigo-500/25 animate-pulse"
-                    : "bg-gray-100 border-gray-200 text-gray-700 hover:bg-gray-200"
+                onClick={toggleVoiceSession}
+                aria-label={voiceActive ? "Turn off continuous microphone" : "Turn on hands-free microphone"}
+                className={`inline-flex items-center gap-2 h-10 px-4 rounded-full border text-xs font-semibold transition-all cursor-pointer ${
+                  voiceActive
+                    ? "bg-[#4F46E5] border-[#4F46E5] text-white ring-4 ring-indigo-500/20"
+                    : "bg-gray-100 border-gray-200 text-gray-800 hover:bg-gray-200"
                 }`}
               >
-                {listening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
+                {voiceActive ? (
+                  <>
+                    <Mic className="w-4 h-4 animate-pulse" />
+                    <span>{speaking ? "Myna Speaking..." : "Listening · Tap to Pause"}</span>
+                  </>
+                ) : (
+                  <>
+                    <MicOff className="w-4 h-4 text-gray-500" />
+                    <span>Hands-Free Mic</span>
+                  </>
+                )}
               </button>
 
-              {(speaking || listening) && (
+              {(voiceActive || speaking) && (
                 <button
                   type="button"
-                  onClick={() => {
-                    if (listening) {
-                      recognitionRef.current?.stop();
-                      setListening(false);
-                    }
-                    stopPlayback();
-                  }}
-                  aria-label="Stop active voice call"
+                  onClick={endVoiceSession}
+                  aria-label="End voice session"
                   className="w-10 h-10 rounded-full bg-rose-500 hover:bg-rose-600 text-white flex items-center justify-center shadow-sm cursor-pointer"
                 >
                   <PhoneOff className="w-4 h-4" />

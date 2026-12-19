@@ -1,7 +1,12 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
-import { getClientIp, todayIstDateKey } from "@/lib/sandbox/demo-engine";
-import { findCachedPublicFaq, retrievePublicRagContext } from "@/lib/ai/synthycon-public-rag";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { getClientIp, hashIdentity, todayIstDateKey } from "@/lib/sandbox/demo-engine";
+import {
+  composeNonRepetitiveRagReply,
+  findCachedPublicFaq,
+  retrievePublicRagContext,
+} from "@/lib/ai/synthycon-public-rag";
 import { DEMO_LANGUAGES, type DemoLanguageId } from "@/lib/sandbox/cached-workflows";
 
 export const dynamic = "force-dynamic";
@@ -17,7 +22,7 @@ const CONCIERGE_DAILY_TTS_LIMIT = Math.max(
   10,
   Number(process.env.CONCIERGE_DAILY_TTS_LIMIT || 150) || 150
 );
-const CONCIERGE_IP_DAILY_LIMIT = 25;
+const CONCIERGE_IP_DAILY_LIMIT = 40;
 
 function getSarvamLangCode(langId: DemoLanguageId): string {
   const found = DEMO_LANGUAGES.find((l) => l.id === langId);
@@ -35,6 +40,22 @@ function sanitizeSpokenText(raw: string): string {
     .replace(/\s{2,}/g, " ")
     .trim()
     .slice(0, 480);
+}
+
+function redactPii(text: string): string {
+  return text
+    .replace(/\b\d{10,14}\b/g, "[phone]")
+    .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, "[email]")
+    .trim();
+}
+
+function normalizeQuestionKey(text: string): string {
+  return redactPii(text)
+    .toLowerCase()
+    .replace(/[^\w\s\u0900-\u0d7f]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 140);
 }
 
 async function transcribeWithGroqWhisper(audioFile: Blob): Promise<string | null> {
@@ -68,12 +89,13 @@ async function generateRagReply({
   languageLabel: string;
   history: HistoryTurn[];
   contextText: string;
-}): Promise<string | null> {
+}): Promise<{ text: string; source: "groq" | "gemini" } | null> {
   const systemPrompt = [
     "You are Myna, Synthycon's own language model and live AI concierge.",
     "Answer ONLY using the verified Synthycon RAG context below. Never invent prices, routes, or unverified features.",
-    `Respond in ${languageLabel} (use clear spoken phrasing suitable for voice playback; keep replies under 3 short crisp sentences, max 75 words, plain text with zero markdown or bullet asterisks).`,
-    "If asked something outside Synthycon's public details, politely invite them to book a 15-minute Zoom call via Cal.com or message WhatsApp +91 93304 83304.",
+    "Never repeat the exact same opening sentence used in earlier assistant turns; answer the user's newest question directly.",
+    `Respond naturally in ${languageLabel} in a calm, warm clinic-ready conversational tone under 3 short sentences (max 70 words, plain text, no bullet symbols).`,
+    "If asked something outside verified Synthycon details, politely invite them to schedule a 15-minute Zoom call via Cal.com or WhatsApp +91 93304 83304.",
     "",
     "VERIFIED SYNTHYCON RAG CONTEXT:",
     contextText,
@@ -85,10 +107,10 @@ async function generateRagReply({
       const messages = [
         { role: "system", content: systemPrompt },
         ...history
-          .slice(-4)
+          .slice(-6)
           .map((h) => ({
             role: h.role === "assistant" ? "assistant" : "user",
-            content: String(h.text || "").slice(0, 300),
+            content: String(h.text || "").slice(0, 320),
           }))
           .filter((m) => m.content),
         { role: "user", content: question },
@@ -102,7 +124,7 @@ async function generateRagReply({
         body: JSON.stringify({
           model: process.env.GROQ_RAG_MODEL || "llama-3.1-8b-instant",
           messages,
-          temperature: 0.2,
+          temperature: 0.25,
           max_tokens: 180,
         }),
       });
@@ -111,7 +133,7 @@ async function generateRagReply({
           choices?: Array<{ message?: { content?: string } }>;
         };
         const out = json.choices?.[0]?.message?.content;
-        if (out?.trim()) return sanitizeSpokenText(out);
+        if (out?.trim()) return { text: sanitizeSpokenText(out), source: "groq" };
       }
     } catch {
       // Fall through to Gemini fallback
@@ -124,10 +146,10 @@ async function generateRagReply({
       const model = process.env.GEMINI_MODEL || "gemini-2.5-flash-lite";
       const contents = [
         ...history
-          .slice(-4)
+          .slice(-6)
           .map((h) => ({
             role: h.role === "assistant" ? "model" : "user",
-            parts: [{ text: String(h.text || "").slice(0, 300) }],
+            parts: [{ text: String(h.text || "").slice(0, 320) }],
           }))
           .filter((m) => m.parts[0].text),
         { role: "user", parts: [{ text: question }] },
@@ -143,7 +165,7 @@ async function generateRagReply({
           body: JSON.stringify({
             systemInstruction: { parts: [{ text: systemPrompt }] },
             contents,
-            generationConfig: { temperature: 0.2, maxOutputTokens: 180 },
+            generationConfig: { temperature: 0.25, maxOutputTokens: 180 },
           }),
         }
       );
@@ -152,10 +174,10 @@ async function generateRagReply({
           candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
         };
         const text = json.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("") || "";
-        if (text.trim()) return sanitizeSpokenText(text);
+        if (text.trim()) return { text: sanitizeSpokenText(text), source: "gemini" };
       }
     } catch {
-      // Ignore upstream errors gracefully
+      // Fall through to non-repetitive RAG composer
     }
   }
 
@@ -172,7 +194,7 @@ async function synthesizeMynaAudio({
   const sarvamLang = getSarvamLangCode(langId);
   const hashKey = crypto
     .createHash("sha256")
-    .update(`${sarvamLang}:${text}`)
+    .update(`${sarvamLang}:shruti:${text}`)
     .digest("hex");
 
   const existing = ttsAudioCache.get(hashKey);
@@ -203,10 +225,11 @@ async function synthesizeMynaAudio({
       body: JSON.stringify({
         text: text.slice(0, 420),
         target_language_code: sarvamLang,
-        speaker: "priya",
+        speaker: "shruti",
         model: "bulbul:v3",
-        pace: 1.02,
-        speech_sample_rate: 16000,
+        pace: 0.89,
+        temperature: 0.45,
+        speech_sample_rate: 24000,
         output_audio_codec: "mp3",
       }),
     });
@@ -233,6 +256,7 @@ async function synthesizeMynaAudio({
 export async function POST(request: Request) {
   try {
     const ip = getClientIp(request);
+    const ipHash = hashIdentity("ip", ip);
     const today = todayIstDateKey();
     const now = Date.now();
     const record = ipRateWindows.get(ip);
@@ -245,12 +269,12 @@ export async function POST(request: Request) {
           }
         : { day: today, count: 0, recentTs: [] };
 
-    if (freshRecord.count >= CONCIERGE_IP_DAILY_LIMIT || freshRecord.recentTs.length >= 12) {
+    if (freshRecord.count >= CONCIERGE_IP_DAILY_LIMIT || freshRecord.recentTs.length >= 16) {
       return NextResponse.json(
         {
           ok: false,
           error:
-            "Session question limit reached. Feel free to book a 15-minute live Zoom call on Cal.com or message +91 93304 83304 on WhatsApp.",
+            "Session question limit reached. Feel free to book a 15-minute Zoom call on Cal.com or message +91 93304 83304 on WhatsApp.",
         },
         { status: 429 }
       );
@@ -308,21 +332,19 @@ export async function POST(request: Request) {
       );
     }
 
-    // Step 1: Zero-cost FAQ cache when visitor speaks English (or default EN)
+    const recentAssistantReplies = history
+      .filter((h) => h.role === "assistant")
+      .map((h) => String(h.text || ""));
+
     const cachedFaq = langId === "en-IN" ? findCachedPublicFaq(question) : null;
-    const chunks = retrievePublicRagContext(
+    const { chunks, topScore } = retrievePublicRagContext(
       question,
       history.map((h) => String(h.text || ""))
     );
 
     let replyText = cachedFaq?.answer || null;
-    let ragCached = Boolean(cachedFaq);
-    const primaryAction =
-      cachedFaq?.actionHref
-        ? { label: cachedFaq.actionLabel || "Learn More", href: cachedFaq.actionHref }
-        : chunks[0]?.actionHref
-        ? { label: chunks[0].actionLabel || "Explore", href: chunks[0].actionHref }
-        : { label: "Book 15-Min Call", href: "/book-a-demo" };
+    let answerSource: "faq_cache" | "groq" | "gemini" | "rag_composed" = "faq_cache";
+    const matchedFaqId = cachedFaq?.id || null;
 
     if (!replyText) {
       const contextText = chunks
@@ -335,17 +357,65 @@ export async function POST(request: Request) {
         contextText,
       });
       if (llmReply) {
-        replyText = llmReply;
+        replyText = llmReply.text;
+        answerSource = llmReply.source;
       } else {
-        // Pure deterministic zero-API fallback using top RAG chunk
-        replyText = sanitizeSpokenText(chunks[0].content);
-        ragCached = true;
+        replyText = composeNonRepetitiveRagReply(chunks, question, recentAssistantReplies);
+        answerSource = "rag_composed";
       }
     }
 
-    const { audioDataUrl, ttsCached } = wantAudio
-      ? await synthesizeMynaAudio({ text: replyText, langId })
-      : { audioDataUrl: null, ttsCached: false };
+    const primaryAction =
+      cachedFaq?.actionHref
+        ? { label: cachedFaq.actionLabel || "Learn More", href: cachedFaq.actionHref }
+        : chunks[0]?.actionHref
+        ? { label: chunks[0].actionLabel || "Explore", href: chunks[0].actionHref }
+        : { label: "Book 15-Min Call", href: "/book-a-demo" };
+
+    let audioDataUrl: string | null = null;
+    let audioUrl: string | null = null;
+    let ttsCached = false;
+    let ttsSource: "faq_audio" | "sarvam_live" | "sarvam_cache" | "text_only" = "text_only";
+
+    if (wantAudio) {
+      if (cachedFaq?.audioUrl) {
+        audioUrl = cachedFaq.audioUrl;
+        ttsCached = true;
+        ttsSource = "faq_audio";
+      } else {
+        const sarvamRes = await synthesizeMynaAudio({ text: replyText, langId });
+        audioDataUrl = sarvamRes.audioDataUrl;
+        ttsCached = sarvamRes.ttsCached;
+        if (audioDataUrl) {
+          ttsSource = sarvamRes.ttsCached ? "sarvam_cache" : "sarvam_live";
+        }
+      }
+    }
+
+    // Asynchronously log redacted question into concierge_question_logs for self-improvement
+    try {
+      const admin = createAdminClient();
+      const needsReview = !matchedFaqId && topScore < 6;
+      void Promise.resolve(
+        admin.from("concierge_question_logs").insert({
+          question_normalized: normalizeQuestionKey(question),
+          question_redacted: redactPii(question).slice(0, 300),
+          language: langId,
+          answer_source: answerSource,
+          matched_faq_id: matchedFaqId,
+          rag_chunk_ids: chunks.map((c) => c.id),
+          top_score: topScore,
+          tts_source: ttsSource,
+          needs_review: needsReview,
+          ip_hash: ipHash,
+          created_day: today,
+        })
+      ).catch(() => {
+        // Non-blocking telemetry
+      });
+    } catch {
+      // Non-blocking if admin env absent in unit test environment
+    }
 
     return NextResponse.json(
       {
@@ -354,8 +424,10 @@ export async function POST(request: Request) {
         answer: replyText,
         language: langId,
         mynaModel: "Myna · Synthycon Language Model",
-        ragCached,
+        answerSource,
+        ragCached: answerSource === "faq_cache",
         ttsCached,
+        audioUrl,
         audioDataUrl,
         actionCard: primaryAction,
       },

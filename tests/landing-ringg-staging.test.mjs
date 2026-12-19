@@ -268,7 +268,14 @@ test("Ringg-style Synthycon staging homepage renders all sections using Synthyco
   assert.match(conciergeApi, /llama-3\.1-8b-instant/);
   assert.match(conciergeApi, /gemini-2\.5-flash-lite/);
   assert.match(conciergeApi, /bulbul:v3/);
+  assert.match(conciergeApi, /shruti/);
+  assert.match(conciergeApi, /concierge_question_logs/);
+  assert.match(ragMod, /composeNonRepetitiveRagReply/);
+  assert.match(ragMod, /\/audio\/faq\/faq_greeting\.mp3/);
   assert.match(voiceWidget, /Synthycon.*Own Language Model/);
+  assert.match(voiceWidget, /voiceSessionActiveRef/);
+  assert.match(voiceWidget, /rec\.continuous = true/);
+  assert.doesNotMatch(voiceWidget, /speechSynthesis/);
   assert.match(chrome, /<SynthyconVoiceWidget/);
   assert.match(sandbox, /Powered by Myna/);
   assert.match(sandbox, /getCachedDemoAudioUrl/);
