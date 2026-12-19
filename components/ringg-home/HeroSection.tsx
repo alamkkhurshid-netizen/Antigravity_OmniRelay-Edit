@@ -39,7 +39,7 @@ const CAPABILITY_STRIP = [
 export function HeroSection() {
   const [phoneInput, setPhoneInput] = useState("");
   const [sandboxModalOpen, setSandboxModalOpen] = useState(false);
-  const [cycle, setCycle] = useState<{ current: number; prev: number }>({ current: 0, prev: -1 });
+  const [cycle, setCycle] = useState<{ activeIdx: number; prevIdx: number }>({ activeIdx: 0, prevIdx: -1 });
   const [hoverPaused, setHoverPaused] = useState(false);
 
   const slotARef = useRef<HTMLSpanElement | null>(null);
@@ -54,20 +54,20 @@ export function HeroSection() {
     }
     const timer = window.setInterval(() => {
       setCycle((s) => ({
-        current: (s.current + 1) % HERO_CYCLES.length,
-        prev: s.current,
+        activeIdx: (s.activeIdx + 1) % HERO_CYCLES.length,
+        prevIdx: s.activeIdx,
       }));
     }, 3200);
     return () => window.clearInterval(timer);
   }, [hoverPaused]);
 
-  const activeCycle = HERO_CYCLES[cycle.current];
-  const prevCycle = cycle.prev >= 0 ? HERO_CYCLES[cycle.prev] : null;
+  const activeCycle = HERO_CYCLES[cycle.activeIdx];
+  const prevCycle = cycle.prevIdx >= 0 ? HERO_CYCLES[cycle.prevIdx] : null;
 
   useEffect(() => {
     const syncWidths = () => {
       const activeA = engineSpanRefs.current[activeCycle.engine];
-      const activeB = outcomeSpanRefs.current[cycle.current];
+      const activeB = outcomeSpanRefs.current[cycle.activeIdx];
       if (slotARef.current && activeA) {
         slotARef.current.style.width = `${Math.ceil(activeA.getBoundingClientRect().width)}px`;
       }
@@ -82,7 +82,7 @@ export function HeroSection() {
     }
     window.addEventListener("resize", syncWidths);
     return () => window.removeEventListener("resize", syncWidths);
-  }, [cycle.current, activeCycle.engine]);
+  }, [cycle.activeIdx, activeCycle.engine]);
 
   const handleTrySubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -190,7 +190,7 @@ export function HeroSection() {
               const isCurrent = activeCycle.engine === label;
               const isPrev = prevCycle?.engine === label && !isCurrent;
               const animClass =
-                isCurrent && cycle.prev !== -1
+                isCurrent && cycle.prevIdx !== -1
                   ? "synthycon-word-enter"
                   : isPrev
                     ? "synthycon-word-exit"
@@ -227,10 +227,10 @@ export function HeroSection() {
               {activeCycle.outcome}
             </span>
             {HERO_CYCLES.map((item, idx) => {
-              const isCurrent = idx === cycle.current;
-              const isPrev = idx === cycle.prev && !isCurrent;
+              const isCurrent = idx === cycle.activeIdx;
+              const isPrev = idx === cycle.prevIdx && !isCurrent;
               const animClass =
-                isCurrent && cycle.prev !== -1
+                isCurrent && cycle.prevIdx !== -1
                   ? "synthycon-word-enter"
                   : isPrev
                     ? "synthycon-word-exit"
