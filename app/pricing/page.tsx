@@ -52,6 +52,8 @@ const CORE_PLANS = [
     ctaLabel: "Start Clinic CRM",
     ctaHref: "/login?mode=signup&plan=starter",
     featured: false,
+    cardSurface: "border-sky-200/90 bg-sky-50/75",
+    badgeClass: "bg-white/90 text-sky-900 border border-sky-200/80",
   },
   {
     name: "Voice Starter",
@@ -70,6 +72,8 @@ const CORE_PLANS = [
     ctaLabel: "Launch Voice AI",
     ctaHref: "/login?mode=signup&plan=voice_starter",
     featured: false,
+    cardSurface: "border-teal-200/90 bg-teal-50/75",
+    badgeClass: "bg-white/90 text-teal-900 border border-teal-200/80",
   },
   {
     name: "Pro Growth",
@@ -88,6 +92,8 @@ const CORE_PLANS = [
     ctaLabel: "Scale Clinic Growth",
     ctaHref: "/login?mode=signup&plan=pro_growth",
     featured: true,
+    cardSurface: "border-slate-800 bg-[#071426]",
+    badgeClass: "bg-teal-400/15 text-teal-200 border border-teal-400/30",
   },
   {
     name: "Hospital & Chain",
@@ -106,6 +112,8 @@ const CORE_PLANS = [
     ctaLabel: "Launch Hospital OS",
     ctaHref: "/login?mode=signup&plan=hospital",
     featured: false,
+    cardSurface: "border-indigo-200/90 bg-indigo-50/75",
+    badgeClass: "bg-white/90 text-indigo-900 border border-indigo-200/80",
   },
 ];
 
@@ -165,11 +173,7 @@ function PlanCardInner({ plan }: { plan: (typeof CORE_PLANS)[number] }) {
         <div className="flex items-center justify-between gap-2 min-h-[28px]">
           <h3 className="text-lg font-semibold tracking-tight">{plan.name}</h3>
           <span
-            className={`rounded-full px-2.5 py-0.5 text-[10.5px] font-semibold uppercase tracking-wide shrink-0 ${
-              plan.featured
-                ? "bg-teal-400/15 text-teal-200 border border-teal-400/30"
-                : "bg-gray-100 text-gray-700"
-            }`}
+            className={`rounded-full px-2.5 py-0.5 text-[10.5px] font-semibold uppercase tracking-wide shrink-0 ${plan.badgeClass}`}
           >
             {plan.badge}
           </span>
@@ -292,7 +296,7 @@ export default function PricingPage() {
                   <MagicCard
                     key={plan.name}
                     spotlightColor="rgba(15, 118, 110, 0.1)"
-                    className="rounded-2xl border border-gray-200/90 bg-white p-6 text-gray-950 shadow-2xs hover:shadow-md transition-shadow"
+                    className={`rounded-2xl border p-6 text-gray-950 shadow-2xs hover:shadow-md transition-shadow ${plan.cardSurface}`}
                   >
                     <PlanCardInner plan={plan} />
                   </MagicCard>

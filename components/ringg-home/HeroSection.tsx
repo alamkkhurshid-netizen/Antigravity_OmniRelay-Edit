@@ -1,18 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Image from "next/image";
 import {
   Phone,
   X,
-  MessageCircle,
   BarChart3,
-  QrCode,
-  FileText,
   Sparkles,
-  CheckCircle2,
   ChevronDown,
-  Wifi,
-  BatteryCharging,
 } from "lucide-react";
 import { PatientExperienceSandbox } from "@/components/sandbox/patient-experience-sandbox";
 import { CountryFlagSvg } from "./CountryFlagSvg";
@@ -489,7 +484,7 @@ export function HeroSection() {
               </div>
             ) : (
               <div className="flex items-center justify-start sm:justify-center gap-5 sm:gap-7 overflow-x-auto snap-x snap-mandatory px-6 sm:px-2 py-2 no-scrollbar">
-                {/* Mobile Frame 1: Calls Desk */}
+                {/* Mobile Frame 1: Calls Desk (Fast WebP) */}
                 <button
                   ref={(el) => {
                     cardRefs.current.calls = el;
@@ -499,61 +494,23 @@ export function HeroSection() {
                   aria-pressed={activeShot === "calls"}
                   onMouseEnter={() => setActiveShot("calls")}
                   onClick={() => handleSelectShot("calls")}
-                  className={`snap-center shrink-0 w-[198px] sm:w-[206px] aspect-[9/19] text-left rounded-[36px] border-[5px] bg-[#071426] text-white p-3.5 shadow-2xl transition-all duration-300 cursor-pointer flex flex-col justify-between ${
+                  className={`snap-center shrink-0 w-[198px] sm:w-[210px] aspect-[9/19] overflow-hidden rounded-[34px] border-[5px] bg-[#071426] shadow-2xl transition-all duration-300 cursor-pointer ${
                     activeShot === "calls"
                       ? "border-teal-400 -translate-y-1.5 scale-[1.02] ring-4 ring-teal-500/15"
-                      : "border-slate-800 opacity-90 hover:opacity-100"
+                      : "border-slate-800 opacity-95 hover:opacity-100"
                   }`}
                 >
-                  <div>
-                    {/* Mobile Status Bar & Notch */}
-                    <div className="flex items-center justify-between text-[9px] font-semibold text-slate-300 px-1 mb-2">
-                      <span>9:41</span>
-                      <div className="w-16 h-3.5 rounded-full bg-black border border-slate-800" />
-                      <span className="inline-flex items-center gap-1">
-                        <Wifi className="w-2.5 h-2.5" />
-                        <BatteryCharging className="w-3 h-3" />
-                      </span>
-                    </div>
-
-                    <div className="flex items-center justify-between text-[10px] text-slate-400 pb-2 border-b border-white/10">
-                      <span className="font-mono text-teal-300">● 00:24 LIVE</span>
-                      <span>Calls Desk</span>
-                    </div>
-
-                    <div className="pt-6 text-center space-y-2.5">
-                      <div className="mx-auto w-12 h-12 rounded-full bg-teal-500/20 border border-teal-400/30 flex items-center justify-center text-teal-300">
-                        <Phone className="w-5 h-5" />
-                      </div>
-                      <div>
-                        <div className="text-xs font-semibold">Synthycon Voice</div>
-                        <div className="text-[10px] text-slate-300 mt-0.5">EN · HI · BN Auto-Switch</div>
-                      </div>
-                      <div className="flex items-center justify-center gap-1 h-5 pt-1">
-                        {[35, 70, 100, 60, 85, 45, 75].map((bar, idx) => (
-                          <span
-                            key={idx}
-                            className="w-1 rounded-full bg-teal-400/80"
-                            style={{ height: `${bar}%` }}
-                          />
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="space-y-3">
-                    <div className="rounded-xl bg-white/10 border border-white/10 p-2.5 text-[10.5px] text-teal-200 leading-snug">
-                      “Booked Dr. Sen · Tomorrow 11:30 AM”
-                    </div>
-                    <div className="rounded-xl bg-teal-500/15 border border-teal-400/25 px-2.5 py-1.5 flex items-center justify-between text-[10px]">
-                      <span className="text-teal-200">WhatsApp Sent</span>
-                      <span className="font-mono text-teal-300">&lt; 600ms</span>
-                    </div>
-                    <div className="mx-auto w-16 h-1 rounded-full bg-white/30" />
-                  </div>
+                  <Image
+                    src="/showcase/calls-live.webp"
+                    alt="Synthycon Voice live call pickup and instant WhatsApp confirmation"
+                    width={420}
+                    height={923}
+                    sizes="(max-width: 640px) 198px, 210px"
+                    className="w-full h-full object-cover object-top"
+                  />
                 </button>
 
-                {/* Mobile Frame 2: Patient Care Pass */}
+                {/* Mobile Frame 2: Patient Care Pass (Fast WebP) */}
                 <button
                   ref={(el) => {
                     cardRefs.current.patient = el;
@@ -563,56 +520,24 @@ export function HeroSection() {
                   aria-pressed={activeShot === "patient"}
                   onMouseEnter={() => setActiveShot("patient")}
                   onClick={() => handleSelectShot("patient")}
-                  className={`snap-center shrink-0 w-[198px] sm:w-[206px] aspect-[9/19] text-left rounded-[36px] border-[5px] bg-white p-3.5 shadow-2xl transition-all duration-300 cursor-pointer flex flex-col justify-between ${
+                  className={`snap-center shrink-0 w-[198px] sm:w-[210px] aspect-[9/19] overflow-hidden rounded-[34px] border-[5px] bg-white shadow-2xl transition-all duration-300 cursor-pointer ${
                     activeShot === "patient"
                       ? "border-teal-600 -translate-y-1.5 scale-[1.02] ring-4 ring-teal-500/15"
                       : "border-gray-900 opacity-95 hover:opacity-100"
                   }`}
                 >
-                  <div>
-                    <div className="flex items-center justify-between text-[9px] font-semibold text-gray-700 px-1 mb-2">
-                      <span>9:41</span>
-                      <div className="w-16 h-3.5 rounded-full bg-gray-950" />
-                      <span className="inline-flex items-center gap-1">
-                        <Wifi className="w-2.5 h-2.5" />
-                        <BatteryCharging className="w-3 h-3" />
-                      </span>
-                    </div>
-
-                    <div className="flex items-center justify-between text-[10px] text-gray-500 pb-2 border-b border-gray-100">
-                      <span className="font-semibold text-teal-700">Patient Care Pass</span>
-                      <QrCode className="w-3.5 h-3.5 text-gray-800" />
-                    </div>
-
-                    <div className="pt-3.5 space-y-2.5">
-                      <div className="rounded-2xl bg-teal-50 border border-teal-200/80 p-3">
-                        <div className="text-[9px] font-mono text-teal-700">TOKEN #14 · CONFIRMED</div>
-                        <div className="text-xs font-semibold text-gray-950 mt-0.5">Dr. A. Sengupta</div>
-                        <div className="text-[10.5px] text-gray-600">Tomorrow · 11:30 AM</div>
-                      </div>
-                      <div className="rounded-xl bg-gray-50 border border-gray-200/80 p-2.5 space-y-1.5">
-                        <div className="text-[10px] font-semibold text-gray-900">Care Passport Timeline</div>
-                        <div className="flex items-center gap-1.5 text-[10px] text-gray-700">
-                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                          <span>8:00 AM Dose Alarm Active</span>
-                        </div>
-                        <div className="flex items-center gap-1.5 text-[10px] text-gray-700">
-                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                          <span>2-Page Digital Rx Saved</span>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="space-y-3">
-                    <div className="rounded-xl bg-gray-950 text-white text-center py-1.5 text-[10px] font-medium">
-                      Zero App Install Needed
-                    </div>
-                    <div className="mx-auto w-16 h-1 rounded-full bg-gray-300" />
-                  </div>
+                  <Image
+                    src="/showcase/care-pass.webp"
+                    alt="Patient Care Pass with token number, dose alarm, and 2-page digital Rx"
+                    width={420}
+                    height={753}
+                    priority
+                    sizes="(max-width: 640px) 198px, 210px"
+                    className="w-full h-full object-cover object-top"
+                  />
                 </button>
 
-                {/* Mobile Frame 3: WhatsApp + 2-Page Digital Rx */}
+                {/* Mobile Frame 3: WhatsApp + 2-Page Digital Rx (Fast WebP) */}
                 <button
                   ref={(el) => {
                     cardRefs.current.whatsapp_rx = el;
@@ -622,54 +547,20 @@ export function HeroSection() {
                   aria-pressed={activeShot === "whatsapp_rx"}
                   onMouseEnter={() => setActiveShot("whatsapp_rx")}
                   onClick={() => handleSelectShot("whatsapp_rx")}
-                  className={`snap-center shrink-0 w-[198px] sm:w-[206px] aspect-[9/19] text-left rounded-[36px] border-[5px] bg-[#ECFDF5] p-3.5 shadow-2xl transition-all duration-300 cursor-pointer flex flex-col justify-between ${
+                  className={`snap-center shrink-0 w-[198px] sm:w-[210px] aspect-[9/19] overflow-hidden rounded-[34px] border-[5px] bg-[#ECFDF5] shadow-2xl transition-all duration-300 cursor-pointer ${
                     activeShot === "whatsapp_rx"
                       ? "border-emerald-600 -translate-y-1.5 scale-[1.02] ring-4 ring-emerald-500/20"
                       : "border-gray-900 opacity-95 hover:opacity-100"
                   }`}
                 >
-                  <div>
-                    <div className="flex items-center justify-between text-[9px] font-semibold text-emerald-950 px-1 mb-2">
-                      <span>9:41</span>
-                      <div className="w-16 h-3.5 rounded-full bg-gray-950" />
-                      <span className="inline-flex items-center gap-1">
-                        <Wifi className="w-2.5 h-2.5" />
-                        <BatteryCharging className="w-3 h-3" />
-                      </span>
-                    </div>
-
-                    <div className="flex items-center justify-between pb-2 border-b border-emerald-200/80">
-                      <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-900">
-                        <MessageCircle className="w-3.5 h-3.5" />
-                        WhatsApp + Rx
-                      </span>
-                      <span className="text-[9px] font-semibold bg-white px-1.5 py-0.5 rounded text-emerald-700 border border-emerald-200/60">
-                        0% Markup
-                      </span>
-                    </div>
-
-                    <div className="pt-3.5 space-y-2.5">
-                      <div className="rounded-2xl bg-white p-2.5 text-[10.5px] text-gray-800 shadow-xs leading-snug border border-emerald-100">
-                        Appointment confirmed! View your <strong>2-Page Digital Rx</strong> &amp; clinic pin.
-                      </div>
-                      <div className="rounded-xl bg-white border border-emerald-200 p-2.5 flex items-center gap-2">
-                        <div className="w-7 h-7 rounded-lg bg-emerald-100 text-emerald-800 flex items-center justify-center shrink-0">
-                          <FileText className="w-3.5 h-3.5" />
-                        </div>
-                        <div>
-                          <div className="text-[10px] font-semibold text-gray-950">Digital_Rx_QR.pdf</div>
-                          <div className="text-[9px] text-emerald-700">Instant PDF Sent · Verified</div>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="space-y-3">
-                    <div className="rounded-xl bg-emerald-700 text-white text-center py-1.5 text-[10px] font-medium">
-                      Direct Meta Cloud API
-                    </div>
-                    <div className="mx-auto w-16 h-1 rounded-full bg-emerald-900/25" />
-                  </div>
+                  <Image
+                    src="/showcase/whatsapp-rx.webp"
+                    alt="Synthycon official WhatsApp booking and 2-page digital prescription PDF"
+                    width={420}
+                    height={753}
+                    sizes="(max-width: 640px) 198px, 210px"
+                    className="w-full h-full object-cover object-top"
+                  />
                 </button>
               </div>
             )}

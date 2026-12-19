@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import Image from "next/image";
 import { ArrowRight, ChevronDown, Menu, X } from "lucide-react";
@@ -225,32 +226,35 @@ export function Navbar() {
         </div>
       )}
 
-      {demoModalOpen && (
-        <div
-          className="fixed inset-0 z-[115] bg-black/55 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Contact & Try Live Demo"
-          onClick={() => setDemoModalOpen(false)}
-        >
-          <div className="relative w-full max-w-4xl my-8" onClick={(e) => e.stopPropagation()}>
-            <button
-              type="button"
-              onClick={() => setDemoModalOpen(false)}
-              aria-label="Close contact dialog"
-              className="absolute -top-3 -right-3 z-20 rounded-full bg-white border border-gray-200 p-2 text-gray-700 shadow-lg hover:bg-gray-50 cursor-pointer"
-            >
-              <X className="w-4 h-4" />
-            </button>
-            <DemoContactForm
-              compact
-              source="navbar_try_live_demo"
-              heading="Contact Information"
-              subheading="Fill up the form and our Team will get back to you within 24 hours, or ping us directly on WhatsApp."
-            />
-          </div>
-        </div>
-      )}
+      {demoModalOpen &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[200] bg-black/60 backdrop-blur-xs flex items-start sm:items-center justify-center p-4 sm:p-6 overflow-y-auto"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Contact & Try Live Demo"
+            onClick={() => setDemoModalOpen(false)}
+          >
+            <div className="relative w-full max-w-4xl my-auto" onClick={(e) => e.stopPropagation()}>
+              <button
+                type="button"
+                onClick={() => setDemoModalOpen(false)}
+                aria-label="Close contact dialog"
+                className="absolute -top-3 -right-3 z-20 rounded-full bg-white border border-gray-200 p-2 text-gray-700 shadow-lg hover:bg-gray-50 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+              <DemoContactForm
+                compact
+                source="navbar_try_live_demo"
+                heading="Contact Information"
+                subheading="Fill up the form and our Team will get back to you within 24 hours, or ping us directly on WhatsApp."
+              />
+            </div>
+          </div>,
+          document.body
+        )}
     </header>
   );
 }
