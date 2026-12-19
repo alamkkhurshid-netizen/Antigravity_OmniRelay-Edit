@@ -9,6 +9,7 @@ import {
   ArrowUpRight,
   CheckCircle2,
 } from "lucide-react";
+import { CountryFlagSvg } from "./CountryFlagSvg";
 
 const HEALTHCARE_FORMATS = [
   {
@@ -27,7 +28,7 @@ const HEALTHCARE_FORMATS = [
   },
   {
     id: "hospitals",
-    title: "30–150 Bed Hospitals",
+    title: "30–500 Bed Hospitals",
     tag: "Multi-Department Access",
     summary:
       "Unify central reception queues, doctor roster lookups, discharge follow-ups, and department handoffs on one auditable Clinic Cloud.",
@@ -54,14 +55,14 @@ const HEALTHCARE_FORMATS = [
     accent: "bg-indigo-50 text-indigo-700 border-indigo-200",
   },
   {
-    id: "cross-border",
-    title: "IVF & Cross-Border Centres",
-    tag: "International Patient Care",
+    id: "dental-ivf-global",
+    title: "Dental, IVF & Cross-Border Centres",
+    tag: "Procedure & Global Continuity",
     summary:
-      "Deliver timezone-aware post-procedure guidance, Care Passport vaults, and multilingual voice check-ins for local and overseas patients.",
+      "Automate dental chair follow-ups, aligner/implant stage recalls, IVF treatment check-ins, and multilingual Care Pass guidance globally.",
     highlights: [
+      "Dental chair & implant stage recall flows",
       "Multi-country dialing & regional packs",
-      "Family Circle caregiver permissions",
       "Verified mobile Care Passport vault",
     ],
     icon: Globe2,
@@ -70,11 +71,31 @@ const HEALTHCARE_FORMATS = [
 ];
 
 const GLOBAL_MARKETS = [
-  { flag: "🇮🇳", label: "India Primary · +91" },
-  { flag: "🇦🇪", label: "UAE · +971" },
-  { flag: "🇬🇧", label: "UK · +44" },
-  { flag: "🇺🇸", label: "North America · +1" },
-  { flag: "🇸🇬", label: "Singapore · +65" },
+  {
+    code: "+91",
+    label: "India Primary · +91",
+    pillTone: "border-orange-200/90 bg-gradient-to-r from-orange-50/70 via-white to-emerald-50/70 text-gray-800",
+  },
+  {
+    code: "+971",
+    label: "UAE · +971",
+    pillTone: "border-emerald-200/90 bg-gradient-to-r from-rose-50/60 via-white to-emerald-50/60 text-gray-800",
+  },
+  {
+    code: "+44",
+    label: "UK · +44",
+    pillTone: "border-blue-200/90 bg-gradient-to-r from-blue-50/65 via-white to-rose-50/55 text-gray-800",
+  },
+  {
+    code: "+1",
+    label: "North America · +1",
+    pillTone: "border-indigo-200/90 bg-gradient-to-r from-rose-50/60 via-white to-indigo-50/65 text-gray-800",
+  },
+  {
+    code: "+65",
+    label: "Singapore · +65",
+    pillTone: "border-rose-200/90 bg-gradient-to-r from-rose-50/70 via-white to-gray-50 text-gray-800",
+  },
 ];
 
 export function GlobalHealthcareReadySection() {
@@ -93,7 +114,7 @@ export function GlobalHealthcareReadySection() {
             <h2 className="text-3xl sm:text-[42px] font-semibold tracking-tight text-gray-950 leading-[1.12]">
               Built for clinics, hospitals &amp; diagnostics worldwide.
             </h2>
-            <p className="mt-4 text-[15px] sm:text-[16px] text-gray-600 leading-relaxed">
+            <p className="mt-4 text-[14.5px] sm:text-[15.5px] text-gray-600 leading-relaxed">
               While Synthycon Flow adapts to any service business, our healthcare stack is
               production-ready out of the box — engineered in India for medical teams
               operating locally or across borders.
@@ -161,18 +182,18 @@ export function GlobalHealthcareReadySection() {
           })}
         </div>
 
-        {/* Regional deployment bar */}
-        <div className="mt-8 rounded-2xl border border-gray-200/80 bg-gray-50/70 px-5 py-3.5 flex flex-wrap items-center justify-between gap-4">
+        {/* Regional deployment bar with full-color inline vector SVG flags */}
+        <div className="mt-8 rounded-2xl border border-gray-200/80 bg-gray-50/75 px-5 py-3.5 flex flex-wrap items-center justify-between gap-4">
           <div className="text-[12.5px] font-medium text-gray-700">
             Ready for multi-region voice &amp; WhatsApp routing:
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2.5">
             {GLOBAL_MARKETS.map((mkt) => (
               <span
                 key={mkt.label}
-                className="inline-flex items-center gap-1.5 rounded-full bg-white border border-gray-200/80 px-3 py-1 text-[12px] font-medium text-gray-700 shadow-2xs"
+                className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-[12px] font-medium shadow-2xs ${mkt.pillTone}`}
               >
-                <span>{mkt.flag}</span>
+                <CountryFlagSvg code={mkt.code} />
                 <span>{mkt.label}</span>
               </span>
             ))}

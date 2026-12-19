@@ -18,6 +18,7 @@ import {
   Stethoscope,
   Volume2,
 } from "lucide-react";
+import { CountryFlagSvg } from "@/components/ringg-home/CountryFlagSvg";
 
 type SandboxMode = "standard" | "custom_clinic" | "custom_business";
 type SandboxVertical = "healthcare" | "hospitality" | "retail";
@@ -521,24 +522,29 @@ export function PatientExperienceSandbox({
 
           <div className="grid sm:grid-cols-[1.35fr_0.65fr] gap-2">
             <div className="flex gap-1.5">
-              <select
-                aria-label="Country code"
-                value={countryCode}
-                onChange={(e) => setCountryCode(e.target.value)}
-                className={`rounded-xl border px-2 py-2.5 text-xs font-semibold outline-none shrink-0 ${
+              <div
+                className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-2.5 shrink-0 ${
                   isDark
                     ? "bg-[#071426] border-white/20 text-white"
                     : "bg-slate-50 border-slate-300 text-slate-900"
                 }`}
               >
-                <option value="+91">🇮🇳 +91</option>
-                <option value="+1">🇺🇸 +1</option>
-                <option value="+44">🇬🇧 +44</option>
-                <option value="+971">🇦🇪 +971</option>
-                <option value="+880">🇧🇩 +880</option>
-                <option value="+65">🇸🇬 +65</option>
-                <option value="+61">🇦🇺 +61</option>
-              </select>
+                <CountryFlagSvg code={countryCode} />
+                <select
+                  aria-label="Country code"
+                  value={countryCode}
+                  onChange={(e) => setCountryCode(e.target.value)}
+                  className="bg-transparent text-xs font-semibold outline-none cursor-pointer"
+                >
+                  <option value="+91" className="text-slate-900">+91</option>
+                  <option value="+1" className="text-slate-900">+1</option>
+                  <option value="+44" className="text-slate-900">+44</option>
+                  <option value="+971" className="text-slate-900">+971</option>
+                  <option value="+880" className="text-slate-900">+880</option>
+                  <option value="+65" className="text-slate-900">+65</option>
+                  <option value="+61" className="text-slate-900">+61</option>
+                </select>
+              </div>
               <input
                 type="tel"
                 inputMode="tel"

@@ -15,8 +15,12 @@ import {
   FileText,
   Sparkles,
   CheckCircle2,
+  ChevronDown,
+  Wifi,
+  BatteryCharging,
 } from "lucide-react";
 import { PatientExperienceSandbox } from "@/components/sandbox/patient-experience-sandbox";
+import { CountryFlagSvg } from "./CountryFlagSvg";
 
 const HERO_CYCLES = [
   { engine: "Synthycon Voice", outcome: "Revenue Growth", color: "#059669" },
@@ -30,23 +34,23 @@ const HERO_CYCLES = [
 const ENGINE_LABELS = ["Synthycon Voice", "Synthycon Flow", "Synthycon WhatsApp"] as const;
 
 const COUNTRY_OPTIONS = [
-  { code: "+91", flag: "🇮🇳" },
-  { code: "+1", flag: "🇺🇸" },
-  { code: "+44", flag: "🇬🇧" },
-  { code: "+971", flag: "🇦🇪" },
-  { code: "+880", flag: "🇧🇩" },
-  { code: "+65", flag: "🇸🇬" },
-  { code: "+61", flag: "🇦🇺" },
+  { code: "+91", name: "India" },
+  { code: "+1", name: "USA" },
+  { code: "+44", name: "UK" },
+  { code: "+971", name: "UAE" },
+  { code: "+880", name: "Bangladesh" },
+  { code: "+65", name: "Singapore" },
+  { code: "+61", name: "Australia" },
 ] as const;
 
-type ShowcaseId = "calls" | "dashboard" | "analytics" | "patient" | "whatsapp_rx";
+type ShowcaseId = "calls" | "patient" | "whatsapp_rx" | "dashboard" | "analytics";
 
 const SHOWCASE_TABS: Array<{ id: ShowcaseId; label: string }> = [
-  { id: "calls", label: "Calls" },
-  { id: "dashboard", label: "Dashboard" },
-  { id: "analytics", label: "Analytics" },
-  { id: "patient", label: "Care Pass" },
-  { id: "whatsapp_rx", label: "WhatsApp Rx" },
+  { id: "calls", label: "iPhone · Calls" },
+  { id: "patient", label: "iPhone · Care Pass" },
+  { id: "whatsapp_rx", label: "iPhone · WhatsApp Rx" },
+  { id: "dashboard", label: "Executive Dashboard" },
+  { id: "analytics", label: "Revenue Analytics" },
 ];
 
 const SHOWCASE_POPOVERS: Record<
@@ -183,15 +187,15 @@ export function HeroSection() {
 
   return (
     <section id="hero-try" className="relative overflow-hidden bg-white pt-10 pb-14 sm:pt-12 sm:pb-16 px-4 sm:px-6 border-b border-gray-100">
-      {/* Subtle Global Dotted Vector Map Background with India Highlighted as Primary */}
-      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-[520px] opacity-55">
+      {/* Subtle Ambient Dot Grid with Edge-Positioned Global Nodes (clear of center copy) */}
+      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-[520px] opacity-45">
         <svg viewBox="0 0 1200 480" fill="none" className="w-full h-full object-cover">
           <defs>
-            <pattern id="world-dots" x="0" y="0" width="18" height="18" patternUnits="userSpaceOnUse">
-              <circle cx="2" cy="2" r="1.2" fill="#E5E7EB" />
+            <pattern id="world-dots" x="0" y="0" width="20" height="20" patternUnits="userSpaceOnUse">
+              <circle cx="2" cy="2" r="1.1" fill="#E5E7EB" />
             </pattern>
-            <radialGradient id="map-fade" cx="50%" cy="42%" r="55%">
-              <stop offset="0%" stopColor="white" stopOpacity="1" />
+            <radialGradient id="map-fade" cx="50%" cy="38%" r="58%">
+              <stop offset="0%" stopColor="white" stopOpacity="0.95" />
               <stop offset="100%" stopColor="white" stopOpacity="0" />
             </radialGradient>
             <mask id="world-mask">
@@ -199,18 +203,12 @@ export function HeroSection() {
             </mask>
           </defs>
           <rect width="1200" height="480" fill="url(#world-dots)" mask="url(#world-mask)" />
-          <path d="M760 225 Q540 120 260 175" stroke="#0F766E" strokeOpacity="0.18" strokeWidth="1.2" strokeDasharray="4 4" />
-          <path d="M760 225 Q640 135 530 155" stroke="#0284C7" strokeOpacity="0.18" strokeWidth="1.2" strokeDasharray="4 4" />
-          <path d="M760 225 Q700 190 660 215" stroke="#0F766E" strokeOpacity="0.22" strokeWidth="1.2" strokeDasharray="4 4" />
-          <path d="M760 225 Q860 250 930 300" stroke="#059669" strokeOpacity="0.18" strokeWidth="1.2" strokeDasharray="4 4" />
-          <path d="M760 225 Q900 310 1000 365" stroke="#4F46E5" strokeOpacity="0.16" strokeWidth="1.2" strokeDasharray="4 4" />
-          <circle cx="760" cy="225" r="14" fill="#0F766E" fillOpacity="0.10" />
-          <circle cx="760" cy="225" r="4.5" fill="#0F766E" />
-          <circle cx="260" cy="175" r="3" fill="#94A3B8" />
-          <circle cx="530" cy="155" r="3" fill="#94A3B8" />
-          <circle cx="660" cy="215" r="3" fill="#94A3B8" />
-          <circle cx="930" cy="300" r="3" fill="#94A3B8" />
-          <circle cx="1000" cy="365" r="3" fill="#94A3B8" />
+          <path d="M120 130 Q360 35 600 62" stroke="#0F766E" strokeOpacity="0.14" strokeWidth="1.2" strokeDasharray="4 4" />
+          <path d="M1080 130 Q840 35 600 62" stroke="#0284C7" strokeOpacity="0.14" strokeWidth="1.2" strokeDasharray="4 4" />
+          <circle cx="120" cy="130" r="10" fill="#0F766E" fillOpacity="0.08" />
+          <circle cx="120" cy="130" r="3.2" fill="#0F766E" fillOpacity="0.65" />
+          <circle cx="1080" cy="130" r="10" fill="#0284C7" fillOpacity="0.08" />
+          <circle cx="1080" cy="130" r="3.2" fill="#0284C7" fillOpacity="0.65" />
         </svg>
       </div>
 
@@ -376,28 +374,32 @@ export function HeroSection() {
         </h1>
 
         {/* Horizontal Revenue & Operations Architecture first -> Live today for Healthcare globally */}
-        <p className="text-sm sm:text-lg text-gray-500 max-w-3xl mx-auto leading-relaxed">
+        <p className="text-[13.5px] sm:text-[15.5px] text-gray-500 max-w-2xl mx-auto leading-relaxed">
           India’s first unified <strong className="font-medium text-gray-900">Revenue &amp; Operations Architecture</strong> — engineered to automate calls, WhatsApp, and customer journeys worldwide, live today for{" "}
           <strong className="font-medium text-gray-900">clinics, hospitals &amp; diagnostics</strong>.
         </p>
 
-        {/* Clean Single Country Code Pill + Phone Input + Cached Demo Trigger */}
+        {/* Clean Single Country Code Pill with Inline SVG Flag + Phone Input + Cached Demo Trigger */}
         <form
           onSubmit={handleTrySubmit}
           className="max-w-xl mx-auto rounded-full border border-gray-200 bg-white p-1.5 pl-2.5 shadow-lg shadow-gray-200/50 hover:border-gray-300 transition-colors flex items-center gap-2"
         >
-          <select
-            aria-label="Country calling code"
-            value={countryCode}
-            onChange={(e) => setCountryCode(e.target.value)}
-            className="rounded-full bg-gray-50 border border-gray-200 px-3 py-2 text-xs font-semibold text-gray-800 focus:outline-none cursor-pointer shrink-0"
-          >
-            {COUNTRY_OPTIONS.map((c) => (
-              <option key={c.code} value={c.code}>
-                {c.flag} {c.code}
-              </option>
-            ))}
-          </select>
+          <div className="relative inline-flex items-center gap-1.5 rounded-full bg-gray-50 border border-gray-200 pl-2.5 pr-2 py-2 shrink-0">
+            <CountryFlagSvg code={countryCode} />
+            <select
+              aria-label="Country calling code"
+              value={countryCode}
+              onChange={(e) => setCountryCode(e.target.value)}
+              className="appearance-none bg-transparent pr-4 text-xs font-semibold text-gray-800 focus:outline-none cursor-pointer"
+            >
+              {COUNTRY_OPTIONS.map((c) => (
+                <option key={c.code} value={c.code}>
+                  {c.code} ({c.name})
+                </option>
+              ))}
+            </select>
+            <ChevronDown className="w-3 h-3 text-gray-400 pointer-events-none absolute right-2" />
+          </div>
 
           <input
             type="tel"
@@ -422,22 +424,35 @@ export function HeroSection() {
           </button>
         </form>
 
-        <p className="text-[11px] text-gray-400 px-2">
-          Live cached Synthycon Voice calls active for <strong className="text-gray-600">🇮🇳 India (+91 primary)</strong> · Worldwide WhatsApp + instant browser voice preview globally.
+        <p className="text-[11px] text-gray-400 px-2 inline-flex flex-wrap items-center justify-center gap-1.5">
+          <span>Live cached Synthycon Voice calls active for</span>
+          <span className="inline-flex items-center gap-1 font-medium text-gray-700">
+            <CountryFlagSvg code="+91" className="w-3.5 h-2.5 rounded-[1.5px] ring-1 ring-black/10" />
+            India (+91 primary)
+          </span>
+          <span>· Worldwide WhatsApp + instant browser voice preview globally.</span>
         </p>
 
-        {/* Overlapping 5-Screen Mobile & Browser Showcase */}
-        <div className="pt-3 space-y-3.5">
-          {/* Mobile Quick Switch Pills (< lg) */}
-          <div className="flex lg:hidden items-center justify-start sm:justify-center gap-1.5 overflow-x-auto pb-1 px-1 no-scrollbar">
+        {/* Readiness Badge Directly Before Device Showcase */}
+        <div className="pt-1 flex justify-center">
+          <div className="inline-flex items-center gap-2 rounded-full border border-teal-200 bg-teal-50/85 px-3.5 py-1 text-[11px] font-semibold text-teal-900 shadow-2xs">
+            <span className="h-1.5 w-1.5 rounded-full bg-teal-600 animate-pulse" />
+            Live Today · Clinics &amp; Hospitals Ready Out-of-the-Box
+          </div>
+        </div>
+
+        {/* Apple iPhone 14 Mobile Trio + Switchable Executive Web Views */}
+        <div className="pt-1 space-y-3.5">
+          {/* Interactive View Switch Pills (Mobile & Desktop) */}
+          <div className="flex items-center justify-start sm:justify-center gap-1.5 overflow-x-auto pb-1 px-1 no-scrollbar">
             {SHOWCASE_TABS.map((t) => (
               <button
                 key={t.id}
                 type="button"
                 onClick={() => handleSelectShot(t.id)}
-                className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium transition-colors cursor-pointer ${
+                className={`shrink-0 rounded-full px-3 py-1 text-[11.5px] font-medium transition-colors cursor-pointer ${
                   activeShot === t.id
-                    ? "bg-gray-950 text-white"
+                    ? "bg-gray-950 text-white shadow-2xs"
                     : "bg-gray-100 text-gray-600 hover:bg-gray-200"
                 }`}
               >
@@ -456,191 +471,269 @@ export function HeroSection() {
             <span className="text-gray-300 text-[11px] sm:text-xs">{selectedPop.summary}</span>
           </div>
 
-          {/* 5 Screens: Horizontal snap carousel on mobile/tablet, 3D overlapping fan on desktop */}
-          <div className="relative mx-auto max-w-5xl pt-2 pb-2">
-            <div className="flex lg:grid lg:grid-cols-5 gap-4 lg:gap-0 overflow-x-auto lg:overflow-visible snap-x snap-mandatory pb-4 lg:pb-0 px-4 lg:px-0 lg:h-[290px] items-center">
-              {/* 1. Mobile Calls Frame (iPhone Bezel) */}
-              <button
-                ref={(el) => {
-                  cardRefs.current.calls = el;
-                }}
-                type="button"
-                onMouseEnter={() => setActiveShot("calls")}
-                onClick={() => handleSelectShot("calls")}
-                className={`snap-center shrink-0 w-[230px] lg:w-auto text-left rounded-[32px] border-[4px] bg-[#071426] text-white p-3.5 shadow-xl transition-all duration-300 cursor-pointer lg:-mr-4 lg:translate-y-3 ${
-                  activeShot === "calls"
-                    ? "border-teal-400 lg:z-40 lg:-translate-y-1 lg:scale-[1.03]"
-                    : "border-slate-800 lg:z-10 hover:lg:z-30"
-                }`}
-              >
-                <div className="mx-auto w-14 h-3 rounded-full bg-black/60 mb-2.5" />
-                <div className="flex items-center justify-between text-[10px] text-slate-400 pb-2 border-b border-white/10">
-                  <span className="font-mono text-teal-300">● 00:24 LIVE</span>
-                  <span>Calls Desk</span>
-                </div>
-                <div className="py-3 text-center space-y-1.5">
-                  <div className="mx-auto w-9 h-9 rounded-full bg-teal-500/20 flex items-center justify-center text-teal-300">
-                    <Phone className="w-4 h-4" />
+          {/* Stage: 3 True Apple iPhone 14 Screens OR Mac Browser Frame for Dashboard/Analytics */}
+          <div className="relative mx-auto max-w-4xl pt-2 pb-1">
+            {activeShot === "dashboard" || activeShot === "analytics" ? (
+              <div className="mx-auto max-w-2xl rounded-2xl border border-gray-200 bg-white p-5 shadow-2xl text-left transition-all">
+                <div className="flex items-center justify-between pb-3 border-b border-gray-100">
+                  <div className="flex items-center gap-1.5">
+                    <span className="w-2.5 h-2.5 rounded-full bg-rose-400" />
+                    <span className="w-2.5 h-2.5 rounded-full bg-amber-400" />
+                    <span className="w-2.5 h-2.5 rounded-full bg-emerald-400" />
+                    <span className="ml-2 text-xs font-mono text-gray-400">care.synthycon.com/app</span>
                   </div>
-                  <div className="text-xs font-semibold">Synthycon Voice</div>
-                  <div className="text-[10px] text-slate-300">EN · HI · BN Auto-Switch</div>
+                  <button
+                    type="button"
+                    onClick={() => handleSelectShot("calls")}
+                    className="text-[11px] font-medium text-teal-700 hover:underline cursor-pointer"
+                  >
+                    Back to iPhone 14 Views
+                  </button>
                 </div>
-                <div className="rounded-xl bg-white/10 p-2 text-[10px] text-teal-200 leading-snug">
-                  “Booked Dr. Sen · Tomorrow 11:30 AM”
-                </div>
-                <div className="mx-auto w-12 h-1 rounded-full bg-white/25 mt-3" />
-              </button>
 
-              {/* 2. Executive Dashboard (Browser Frame) */}
-              <button
-                ref={(el) => {
-                  cardRefs.current.dashboard = el;
-                }}
-                type="button"
-                onMouseEnter={() => setActiveShot("dashboard")}
-                onClick={() => handleSelectShot("dashboard")}
-                className={`snap-center shrink-0 w-[250px] lg:w-auto text-left rounded-2xl border bg-white p-3.5 shadow-xl transition-all duration-300 cursor-pointer lg:-mr-4 lg:-translate-y-2 ${
-                  activeShot === "dashboard"
-                    ? "border-gray-950 ring-2 ring-gray-950/10 lg:z-40 lg:-translate-y-4 lg:scale-[1.03]"
-                    : "border-gray-200 lg:z-20 hover:lg:z-30"
-                }`}
-              >
-                <div className="flex items-center gap-1 pb-2 border-b border-gray-100">
-                  <span className="w-2 h-2 rounded-full bg-rose-400" />
-                  <span className="w-2 h-2 rounded-full bg-amber-400" />
-                  <span className="w-2 h-2 rounded-full bg-emerald-400" />
-                  <span className="ml-1.5 text-[10px] font-mono text-gray-400 truncate">care.synthycon.com/app</span>
-                </div>
-                <div className="pt-2.5 space-y-2">
-                  <div className="text-[11px] font-semibold text-gray-900">Executive Dashboard</div>
-                  <div className="grid grid-cols-2 gap-1.5">
-                    <div className="rounded-lg bg-[#071426] text-white p-2">
-                      <div className="text-[9px] text-teal-300">BOOKINGS</div>
-                      <div className="text-sm font-bold">42</div>
+                {activeShot === "dashboard" ? (
+                  <div className="pt-4 space-y-4">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <div className="text-sm font-semibold text-gray-950">Executive Daily Dashboard</div>
+                        <div className="text-xs text-gray-500">Live multi-doctor OPD bookings &amp; counter settlement</div>
+                      </div>
+                      <span className="rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">
+                        6 Doctors in OPD
+                      </span>
                     </div>
-                    <div className="rounded-lg bg-emerald-50 border border-emerald-100 p-2">
-                      <div className="text-[9px] text-emerald-700">REVENUE</div>
-                      <div className="text-sm font-bold text-emerald-950">₹84.5k</div>
+                    <div className="grid grid-cols-3 gap-3">
+                      <div className="rounded-xl bg-[#071426] text-white p-3.5">
+                        <div className="text-[10px] text-teal-300 uppercase tracking-wider">Bookings Today</div>
+                        <div className="text-2xl font-bold mt-1">42</div>
+                        <div className="text-[11px] text-slate-300 mt-0.5">+18% vs yesterday</div>
+                      </div>
+                      <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-3.5">
+                        <div className="text-[10px] text-emerald-700 uppercase tracking-wider font-semibold">Revenue</div>
+                        <div className="text-2xl font-bold text-emerald-950 mt-1">₹84.5k</div>
+                        <div className="text-[11px] text-emerald-700 mt-0.5">UPI + Cash reconciled</div>
+                      </div>
+                      <div className="rounded-xl bg-gray-50 border border-gray-200 p-3.5">
+                        <div className="text-[10px] text-gray-500 uppercase tracking-wider font-semibold">Voice Handled</div>
+                        <div className="text-2xl font-bold text-gray-950 mt-1">96.4%</div>
+                        <div className="text-[11px] text-gray-600 mt-0.5">0 missed calls</div>
+                      </div>
                     </div>
                   </div>
-                  <div className="rounded-lg bg-gray-50 border border-gray-100 px-2 py-1.5 text-[10px] text-gray-600 flex justify-between">
-                    <span>Doctors in OPD</span>
-                    <span className="font-semibold text-gray-950">6 Live</span>
+                ) : (
+                  <div className="pt-4 space-y-4">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <div className="text-sm font-semibold text-gray-950 flex items-center gap-1.5">
+                          <BarChart3 className="w-4 h-4 text-indigo-600" />
+                          Revenue Analytics &amp; Meta CAPI Attribution
+                        </div>
+                        <div className="text-xs text-gray-500">Ad-to-walk-in ROI &amp; missed-call recovery trend</div>
+                      </div>
+                      <span className="text-xs font-mono font-semibold text-emerald-600 bg-emerald-50 border border-emerald-200 rounded-full px-2.5 py-0.5">
+                        +31% ROAS
+                      </span>
+                    </div>
+                    <div className="pt-2 flex items-end gap-2.5 h-32 px-2">
+                      {[46, 58, 54, 72, 81, 88, 95].map((h, i) => (
+                        <div key={i} className="flex-1 flex flex-col items-center gap-1.5 h-full justify-end">
+                          <div
+                            className="w-full rounded-t-lg bg-indigo-500/85"
+                            style={{ height: `${h}%` }}
+                          />
+                          <span className="text-[10px] text-gray-400">D{i + 1}</span>
+                        </div>
+                      ))}
+                    </div>
                   </div>
-                </div>
-              </button>
+                )}
+              </div>
+            ) : (
+              <div className="flex items-center justify-start sm:justify-center gap-5 sm:gap-7 overflow-x-auto snap-x snap-mandatory px-6 sm:px-2 py-2 no-scrollbar">
+                {/* iPhone 14 Frame 1: Calls Desk */}
+                <button
+                  ref={(el) => {
+                    cardRefs.current.calls = el;
+                  }}
+                  type="button"
+                  onMouseEnter={() => setActiveShot("calls")}
+                  onClick={() => handleSelectShot("calls")}
+                  className={`snap-center shrink-0 w-[198px] sm:w-[206px] aspect-[9/19] text-left rounded-[36px] border-[5px] bg-[#071426] text-white p-3.5 shadow-2xl transition-all duration-300 cursor-pointer flex flex-col justify-between ${
+                    activeShot === "calls"
+                      ? "border-teal-400 -translate-y-1.5 scale-[1.02] ring-4 ring-teal-500/15"
+                      : "border-slate-800 opacity-90 hover:opacity-100"
+                  }`}
+                >
+                  <div>
+                    {/* iPhone 14 Status Bar & Notch */}
+                    <div className="flex items-center justify-between text-[9px] font-semibold text-slate-300 px-1 mb-2">
+                      <span>9:41</span>
+                      <div className="w-16 h-3.5 rounded-full bg-black border border-slate-800" />
+                      <span className="inline-flex items-center gap-1">
+                        <Wifi className="w-2.5 h-2.5" />
+                        <BatteryCharging className="w-3 h-3" />
+                      </span>
+                    </div>
 
-              {/* 3. Revenue Analytics (Card Frame) */}
-              <button
-                ref={(el) => {
-                  cardRefs.current.analytics = el;
-                }}
-                type="button"
-                onMouseEnter={() => setActiveShot("analytics")}
-                onClick={() => handleSelectShot("analytics")}
-                className={`snap-center shrink-0 w-[235px] lg:w-auto text-left rounded-2xl border bg-white p-3.5 shadow-xl transition-all duration-300 cursor-pointer lg:-mr-4 lg:translate-y-4 ${
-                  activeShot === "analytics"
-                    ? "border-indigo-500 ring-2 ring-indigo-500/15 lg:z-40 lg:translate-y-0 lg:scale-[1.03]"
-                    : "border-gray-200 lg:z-30 hover:lg:z-40"
-                }`}
-              >
-                <div className="flex items-center justify-between pb-2 border-b border-gray-100">
-                  <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-indigo-700">
-                    <BarChart3 className="w-3.5 h-3.5" />
-                    Revenue Analytics
-                  </span>
-                  <span className="text-[10px] font-mono text-emerald-600">+31% ROAS</span>
-                </div>
-                <div className="pt-3 flex items-end gap-1.5 h-16">
-                  {[48, 62, 58, 76, 84, 91].map((h, i) => (
-                    <div
-                      key={i}
-                      className="flex-1 rounded-t bg-indigo-500/85"
-                      style={{ height: `${h}%` }}
-                    />
-                  ))}
-                </div>
-                <div className="pt-2 text-[10px] text-gray-500 flex justify-between">
-                  <span>Cached Pickup</span>
-                  <span className="font-semibold text-gray-900">24×7 Live</span>
-                </div>
-              </button>
+                    <div className="flex items-center justify-between text-[10px] text-slate-400 pb-2 border-b border-white/10">
+                      <span className="font-mono text-teal-300">● 00:24 LIVE</span>
+                      <span>Calls Desk</span>
+                    </div>
 
-              {/* 4. Mobile Patient Interface (iPhone Bezel) */}
-              <button
-                ref={(el) => {
-                  cardRefs.current.patient = el;
-                }}
-                type="button"
-                onMouseEnter={() => setActiveShot("patient")}
-                onClick={() => handleSelectShot("patient")}
-                className={`snap-center shrink-0 w-[230px] lg:w-auto text-left rounded-[32px] border-[4px] bg-white p-3.5 shadow-xl transition-all duration-300 cursor-pointer lg:-mr-4 lg:-translate-y-1 ${
-                  activeShot === "patient"
-                    ? "border-teal-600 ring-2 ring-teal-500/15 lg:z-40 lg:-translate-y-4 lg:scale-[1.03]"
-                    : "border-gray-300 lg:z-20 hover:lg:z-30"
-                }`}
-              >
-                <div className="mx-auto w-14 h-3 rounded-full bg-gray-900 mb-2.5" />
-                <div className="flex items-center justify-between text-[10px] text-gray-500 pb-2 border-b border-gray-100">
-                  <span className="font-semibold text-teal-700">Patient Care Pass</span>
-                  <QrCode className="w-3.5 h-3.5 text-gray-700" />
-                </div>
-                <div className="pt-2.5 space-y-2">
-                  <div className="rounded-xl bg-teal-50 border border-teal-100 p-2">
-                    <div className="text-[9px] font-mono text-teal-700">TOKEN #14 · CONFIRMED</div>
-                    <div className="text-xs font-semibold text-gray-950">Dr. A. Sengupta</div>
-                    <div className="text-[10px] text-gray-600">Tomorrow · 11:30 AM</div>
+                    <div className="pt-6 text-center space-y-2.5">
+                      <div className="mx-auto w-12 h-12 rounded-full bg-teal-500/20 border border-teal-400/30 flex items-center justify-center text-teal-300">
+                        <Phone className="w-5 h-5" />
+                      </div>
+                      <div>
+                        <div className="text-xs font-semibold">Synthycon Voice</div>
+                        <div className="text-[10px] text-slate-300 mt-0.5">EN · HI · BN Auto-Switch</div>
+                      </div>
+                      <div className="flex items-center justify-center gap-1 h-5 pt-1">
+                        {[35, 70, 100, 60, 85, 45, 75].map((bar, idx) => (
+                          <span
+                            key={idx}
+                            className="w-1 rounded-full bg-teal-400/80"
+                            style={{ height: `${bar}%` }}
+                          />
+                        ))}
+                      </div>
+                    </div>
                   </div>
-                  <div className="flex items-center gap-1.5 text-[10px] text-gray-700">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                    <span>Dose alarms &amp; Rx vault ready</span>
-                  </div>
-                </div>
-                <div className="mx-auto w-12 h-1 rounded-full bg-gray-300 mt-3" />
-              </button>
 
-              {/* 5. Mobile WhatsApp + Digital Rx (iPhone Bezel) */}
-              <button
-                ref={(el) => {
-                  cardRefs.current.whatsapp_rx = el;
-                }}
-                type="button"
-                onMouseEnter={() => setActiveShot("whatsapp_rx")}
-                onClick={() => handleSelectShot("whatsapp_rx")}
-                className={`snap-center shrink-0 w-[230px] lg:w-auto text-left rounded-[32px] border-[4px] bg-[#ECFDF5] p-3.5 shadow-xl transition-all duration-300 cursor-pointer lg:translate-y-3 ${
-                  activeShot === "whatsapp_rx"
-                    ? "border-emerald-600 ring-2 ring-emerald-500/20 lg:z-40 lg:-translate-y-1 lg:scale-[1.03]"
-                    : "border-emerald-300 lg:z-10 hover:lg:z-30"
-                }`}
-              >
-                <div className="mx-auto w-14 h-3 rounded-full bg-emerald-950 mb-2.5" />
-                <div className="flex items-center justify-between pb-2 border-b border-emerald-200/70">
-                  <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-800">
-                    <MessageCircle className="w-3.5 h-3.5" />
-                    WhatsApp + Rx
-                  </span>
-                  <span className="text-[9px] font-semibold bg-white px-1.5 py-0.5 rounded text-emerald-700">
-                    0% Markup
-                  </span>
-                </div>
-                <div className="pt-2.5 space-y-2">
-                  <div className="rounded-xl bg-white p-2 text-[10px] text-gray-800 shadow-xs leading-snug">
-                    Appointment confirmed! View your <strong>2-Page Digital Rx</strong> &amp; clinic pin.
+                  <div className="space-y-3">
+                    <div className="rounded-xl bg-white/10 border border-white/10 p-2.5 text-[10.5px] text-teal-200 leading-snug">
+                      “Booked Dr. Sen · Tomorrow 11:30 AM”
+                    </div>
+                    <div className="rounded-xl bg-teal-500/15 border border-teal-400/25 px-2.5 py-1.5 flex items-center justify-between text-[10px]">
+                      <span className="text-teal-200">WhatsApp Sent</span>
+                      <span className="font-mono text-teal-300">&lt; 600ms</span>
+                    </div>
+                    <div className="mx-auto w-16 h-1 rounded-full bg-white/30" />
                   </div>
-                  <div className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-800">
-                    <FileText className="w-3 h-3" />
-                    <span>Instant PDF Sent</span>
+                </button>
+
+                {/* iPhone 14 Frame 2: Patient Care Pass */}
+                <button
+                  ref={(el) => {
+                    cardRefs.current.patient = el;
+                  }}
+                  type="button"
+                  onMouseEnter={() => setActiveShot("patient")}
+                  onClick={() => handleSelectShot("patient")}
+                  className={`snap-center shrink-0 w-[198px] sm:w-[206px] aspect-[9/19] text-left rounded-[36px] border-[5px] bg-white p-3.5 shadow-2xl transition-all duration-300 cursor-pointer flex flex-col justify-between ${
+                    activeShot === "patient"
+                      ? "border-teal-600 -translate-y-1.5 scale-[1.02] ring-4 ring-teal-500/15"
+                      : "border-gray-900 opacity-95 hover:opacity-100"
+                  }`}
+                >
+                  <div>
+                    <div className="flex items-center justify-between text-[9px] font-semibold text-gray-700 px-1 mb-2">
+                      <span>9:41</span>
+                      <div className="w-16 h-3.5 rounded-full bg-gray-950" />
+                      <span className="inline-flex items-center gap-1">
+                        <Wifi className="w-2.5 h-2.5" />
+                        <BatteryCharging className="w-3 h-3" />
+                      </span>
+                    </div>
+
+                    <div className="flex items-center justify-between text-[10px] text-gray-500 pb-2 border-b border-gray-100">
+                      <span className="font-semibold text-teal-700">Patient Care Pass</span>
+                      <QrCode className="w-3.5 h-3.5 text-gray-800" />
+                    </div>
+
+                    <div className="pt-3.5 space-y-2.5">
+                      <div className="rounded-2xl bg-teal-50 border border-teal-200/80 p-3">
+                        <div className="text-[9px] font-mono text-teal-700">TOKEN #14 · CONFIRMED</div>
+                        <div className="text-xs font-semibold text-gray-950 mt-0.5">Dr. A. Sengupta</div>
+                        <div className="text-[10.5px] text-gray-600">Tomorrow · 11:30 AM</div>
+                      </div>
+                      <div className="rounded-xl bg-gray-50 border border-gray-200/80 p-2.5 space-y-1.5">
+                        <div className="text-[10px] font-semibold text-gray-900">Care Passport Timeline</div>
+                        <div className="flex items-center gap-1.5 text-[10px] text-gray-700">
+                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                          <span>8:00 AM Dose Alarm Active</span>
+                        </div>
+                        <div className="flex items-center gap-1.5 text-[10px] text-gray-700">
+                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                          <span>2-Page Digital Rx Saved</span>
+                        </div>
+                      </div>
+                    </div>
                   </div>
-                </div>
-                <div className="mx-auto w-12 h-1 rounded-full bg-emerald-900/25 mt-3" />
-              </button>
-            </div>
+
+                  <div className="space-y-3">
+                    <div className="rounded-xl bg-gray-950 text-white text-center py-1.5 text-[10px] font-medium">
+                      Zero App Install Needed
+                    </div>
+                    <div className="mx-auto w-16 h-1 rounded-full bg-gray-300" />
+                  </div>
+                </button>
+
+                {/* iPhone 14 Frame 3: WhatsApp + 2-Page Digital Rx */}
+                <button
+                  ref={(el) => {
+                    cardRefs.current.whatsapp_rx = el;
+                  }}
+                  type="button"
+                  onMouseEnter={() => setActiveShot("whatsapp_rx")}
+                  onClick={() => handleSelectShot("whatsapp_rx")}
+                  className={`snap-center shrink-0 w-[198px] sm:w-[206px] aspect-[9/19] text-left rounded-[36px] border-[5px] bg-[#ECFDF5] p-3.5 shadow-2xl transition-all duration-300 cursor-pointer flex flex-col justify-between ${
+                    activeShot === "whatsapp_rx"
+                      ? "border-emerald-600 -translate-y-1.5 scale-[1.02] ring-4 ring-emerald-500/20"
+                      : "border-gray-900 opacity-95 hover:opacity-100"
+                  }`}
+                >
+                  <div>
+                    <div className="flex items-center justify-between text-[9px] font-semibold text-emerald-950 px-1 mb-2">
+                      <span>9:41</span>
+                      <div className="w-16 h-3.5 rounded-full bg-gray-950" />
+                      <span className="inline-flex items-center gap-1">
+                        <Wifi className="w-2.5 h-2.5" />
+                        <BatteryCharging className="w-3 h-3" />
+                      </span>
+                    </div>
+
+                    <div className="flex items-center justify-between pb-2 border-b border-emerald-200/80">
+                      <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-900">
+                        <MessageCircle className="w-3.5 h-3.5" />
+                        WhatsApp + Rx
+                      </span>
+                      <span className="text-[9px] font-semibold bg-white px-1.5 py-0.5 rounded text-emerald-700 border border-emerald-200/60">
+                        0% Markup
+                      </span>
+                    </div>
+
+                    <div className="pt-3.5 space-y-2.5">
+                      <div className="rounded-2xl bg-white p-2.5 text-[10.5px] text-gray-800 shadow-xs leading-snug border border-emerald-100">
+                        Appointment confirmed! View your <strong>2-Page Digital Rx</strong> &amp; clinic pin.
+                      </div>
+                      <div className="rounded-xl bg-white border border-emerald-200 p-2.5 flex items-center gap-2">
+                        <div className="w-7 h-7 rounded-lg bg-emerald-100 text-emerald-800 flex items-center justify-center shrink-0">
+                          <FileText className="w-3.5 h-3.5" />
+                        </div>
+                        <div>
+                          <div className="text-[10px] font-semibold text-gray-950">Digital_Rx_QR.pdf</div>
+                          <div className="text-[9px] text-emerald-700">Instant PDF Sent · Verified</div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="space-y-3">
+                    <div className="rounded-xl bg-emerald-700 text-white text-center py-1.5 text-[10px] font-medium">
+                      Direct Meta Cloud API
+                    </div>
+                    <div className="mx-auto w-16 h-1 rounded-full bg-emerald-900/25" />
+                  </div>
+                </button>
+              </div>
+            )}
           </div>
         </div>
 
-        {/* Clean monochrome capability strip */}
-        <div className="pt-4 border-t border-gray-100">
-          <div className="flex flex-wrap items-center justify-center gap-x-8 gap-y-2 text-xs sm:text-sm font-medium text-gray-500">
+        {/* Quiet compact capability strip */}
+        <div className="pt-3 border-t border-gray-100">
+          <div className="flex flex-wrap items-center justify-center gap-x-5 sm:gap-x-7 gap-y-1.5 text-[11px] sm:text-[12px] font-medium text-gray-500">
             {CAPABILITY_STRIP.map((item) => (
               <span key={item} className="whitespace-nowrap">
                 {item}

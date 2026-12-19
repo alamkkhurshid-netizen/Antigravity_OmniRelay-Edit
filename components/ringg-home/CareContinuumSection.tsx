@@ -1,80 +1,147 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Image from "next/image";
 import {
   PhoneCall,
-  ShieldCheck,
   Building2,
   HeartPulse,
   Stethoscope,
-  QrCode,
-  CheckCircle2,
-  Activity,
-  Users,
-  Sparkles,
-  Award,
-  Clock,
-  AlertCircle,
-  MessageSquare,
-  Lock,
+  ShieldCheck,
   Pause,
   Play,
-  ArrowDown,
   ArrowRight,
+  FileText,
 } from "lucide-react";
 
 type PillarId = 1 | 2 | 3 | 4;
 
-type PillarMeta = {
+type PillarConfig = {
   id: PillarId;
-  shortLabel: string;
+  num: string;
   title: string;
-  liveEvent: string;
-  metricBadge: string;
-  accentDot: string;
-  activeRing: string;
+  subtitle: string;
+  chips: string[];
+  liveSentence: string;
+  detailSteps: Array<{ title: string; note: string }>;
+  icon: React.ComponentType<{ className?: string }>;
+  dotColor: string;
+  badgeColor: string;
+  ringClass: string;
 };
 
-const PILLARS: PillarMeta[] = [
+const PILLARS: PillarConfig[] = [
   {
     id: 1,
-    shortLabel: "1 · Synthycon Access",
+    num: "01",
     title: "Synthycon Access",
-    liveEvent:
-      "Patient scans QR / calls Maya Access Desk -> slot verified -> Care Visit confirmed.",
-    metricBadge: "< 600ms Voice Pickup",
-    accentDot: "bg-teal-500",
-    activeRing: "ring-2 ring-teal-500/80 border-teal-400 shadow-[0_14px_40px_rgba(20,184,166,0.16)]",
+    subtitle: "QR, Maya Voice & WhatsApp intake",
+    chips: ["Identity Gateway", "Maya Desk", "Verified Visit"],
+    liveSentence:
+      "Maya answered inbound call in Hindi/English and confirmed Dr. Sen’s 11:30 AM OPD slot.",
+    detailSteps: [
+      {
+        title: "Clinic Identity Gateway",
+        note: "Dedicated QR, phone, WhatsApp & booking page",
+      },
+      {
+        title: "Maya Access Desk",
+        note: "Enquiries, booking, reschedule, callback & handoff",
+      },
+      {
+        title: "Verified Care Visit",
+        note: "Clinic, doctor, service & encounter confirmation",
+      },
+    ],
+    icon: PhoneCall,
+    dotColor: "#0F766E",
+    badgeColor: "bg-teal-50 text-teal-800 border-teal-200",
+    ringClass:
+      "border-teal-400 shadow-[0_14px_38px_rgba(15,118,110,0.12)] ring-2 ring-teal-500/15",
   },
   {
     id: 2,
-    shortLabel: "2 · Clinic Cloud",
+    num: "02",
     title: "Synthycon Clinic Cloud",
-    liveEvent:
-      "Encounter recorded in ClinicOS & Doctor Workspace -> OPD revenue & exceptions reconciled.",
-    metricBadge: "100% Counter Audit",
-    accentDot: "bg-sky-500",
-    activeRing: "ring-2 ring-sky-500/80 border-sky-400 shadow-[0_14px_40px_rgba(14,165,233,0.16)]",
+    subtitle: "Operations, clinical records & counter audit",
+    chips: ["ClinicOS", "Doctor Desk", "Revenue Audit"],
+    liveSentence:
+      "Visit encounter logged in ClinicOS Workspace — ₹800 counter payment & attendance reconciled.",
+    detailSteps: [
+      {
+        title: "ClinicOS Workspace",
+        note: "Schedule, CRM, inbox, tasks, consent & timeline",
+      },
+      {
+        title: "Doctor Workspace",
+        note: "Consultation records, Rx docs & authorised chat",
+      },
+      {
+        title: "Revenue Intelligence",
+        note: "Access, conversion, attendance & reconciliation",
+      },
+    ],
+    icon: Building2,
+    dotColor: "#0284C7",
+    badgeColor: "bg-sky-50 text-sky-800 border-sky-200",
+    ringClass:
+      "border-sky-400 shadow-[0_14px_38px_rgba(2,132,199,0.12)] ring-2 ring-sky-500/15",
   },
   {
     id: 3,
-    shortLabel: "3 · Patient Companion",
+    num: "03",
     title: "SynthyCare Patient Companion",
-    liveEvent:
-      "CarePass unlocked on verified mobile -> CareCall AI, Family Circle & DailyWell earn CarePoints.",
-    metricBadge: "Zero-App Mobile Pass",
-    accentDot: "bg-emerald-500",
-    activeRing: "ring-2 ring-emerald-500/80 border-emerald-400 shadow-[0_14px_40px_rgba(16,185,129,0.16)]",
+    subtitle: "Patient-owned health vault & adherence loop",
+    chips: ["CarePass", "CareCall AI", "CarePoints"],
+    liveSentence:
+      "CarePass unlocked on verified mobile — 8:00 PM dose voice reminder & CarePoints active.",
+    detailSteps: [
+      {
+        title: "CarePass Invitation → Care Passport",
+        note: "Zero-app health vault: visits, prescriptions & reports",
+      },
+      {
+        title: "CareCall AI · Family Circle · DailyWell AI",
+        note: "Voice pill alarms, elder-parent sharing & daily habits",
+      },
+      {
+        title: "My Health Review → CarePoints",
+        note: "Adherence curves & rewards for healthy follow-up",
+      },
+    ],
+    icon: HeartPulse,
+    dotColor: "#059669",
+    badgeColor: "bg-emerald-50 text-emerald-800 border-emerald-200",
+    ringClass:
+      "border-emerald-400 shadow-[0_14px_38px_rgba(5,150,105,0.12)] ring-2 ring-emerald-500/15",
   },
   {
     id: 4,
-    shortLabel: "4 · DoctorConnect",
+    num: "04",
     title: "DoctorConnect",
-    liveEvent:
-      "Time-limited Care Window or Priority Callback routed under doctor Clinical Control.",
-    metricBadge: "Doctor-Gated Windows",
-    accentDot: "bg-violet-500",
-    activeRing: "ring-2 ring-violet-500/80 border-violet-400 shadow-[0_14px_40px_rgba(139,92,246,0.16)]",
+    subtitle: "Scoped post-visit windows with clinical control",
+    chips: ["Consult Window", "Priority Callback", "Control"],
+    liveSentence:
+      "Time-limited Care Window opened safely — doctor retains full Clinical Control.",
+    detailSteps: [
+      {
+        title: "Consult Window",
+        note: "Paid, scheduled digital consultation",
+      },
+      {
+        title: "Priority Callback & Care Window",
+        note: "Urgent human callback (non-emergency) & post-visit chat",
+      },
+      {
+        title: "Clinical Control",
+        note: "Doctor can close, redirect, block misuse or escalate",
+      },
+    ],
+    icon: Stethoscope,
+    dotColor: "#6366F1",
+    badgeColor: "bg-indigo-50 text-indigo-800 border-indigo-200",
+    ringClass:
+      "border-indigo-400 shadow-[0_14px_38px_rgba(99,102,241,0.12)] ring-2 ring-indigo-500/15",
   },
 ];
 
@@ -87,55 +154,65 @@ const TRUST_CLAUSES = [
   "Emergency disclaimer",
 ];
 
-function AnimatedEdgePill({
-  label,
-  active,
-  direction = "down",
+function PillarCard({
+  pillar,
+  isActive,
+  onSelect,
 }: {
-  label: string;
-  active?: boolean;
-  direction?: "down" | "right";
+  pillar: PillarConfig;
+  isActive: boolean;
+  onSelect: () => void;
 }) {
+  const Icon = pillar.icon;
   return (
-    <div className="flex flex-col items-center justify-center my-1.5 relative">
-      <div
-        className={`relative flex items-center justify-center ${
-          direction === "down" ? "h-8 w-8" : "w-10 h-6"
-        }`}
-      >
-        <svg
-          className={direction === "down" ? "w-5 h-8" : "w-10 h-5"}
-          viewBox={direction === "down" ? "0 0 20 32" : "0 0 40 20"}
-          fill="none"
-        >
-          <path
-            d={direction === "down" ? "M10 0 L10 30" : "M0 10 L38 10"}
-            stroke={active ? "#0d9488" : "#cbd5e1"}
-            strokeWidth="1.75"
-            strokeDasharray="4 4"
-            className="transition-colors duration-300"
-          />
-          {active && (
-            <circle r="3" fill="#0d9488">
-              <animateMotion
-                dur="1.4s"
-                repeatCount="indefinite"
-                path={direction === "down" ? "M10 0 L10 30" : "M0 10 L38 10"}
-              />
-            </circle>
-          )}
-        </svg>
+    <button
+      type="button"
+      onClick={onSelect}
+      onMouseEnter={onSelect}
+      className={`w-full text-left rounded-2xl border bg-white p-4 sm:p-5 transition-all duration-300 cursor-pointer ${
+        isActive
+          ? `${pillar.ringClass} scale-[1.015]`
+          : "border-gray-200/90 shadow-xs hover:border-gray-300"
+      }`}
+    >
+      <div className="flex items-center justify-between gap-2 mb-2">
+        <div className="flex items-center gap-2.5">
+          <div
+            className={`w-8 h-8 rounded-xl border flex items-center justify-center ${pillar.badgeColor}`}
+          >
+            <Icon className="w-4 h-4" />
+          </div>
+          <div>
+            <div className="text-[10px] font-mono uppercase tracking-wider text-gray-400">
+              {pillar.num}
+            </div>
+            <h3 className="text-sm font-semibold text-gray-950 leading-tight">
+              {pillar.title}
+            </h3>
+          </div>
+        </div>
+        {isActive && (
+          <span className="h-2 w-2 rounded-full bg-teal-500 animate-pulse shrink-0" />
+        )}
       </div>
-      <span
-        className={`text-[10.5px] font-medium px-2 py-0.5 rounded-full border transition-colors ${
-          active
-            ? "bg-teal-50 text-teal-800 border-teal-200"
-            : "bg-white/90 text-gray-500 border-gray-200/80"
-        }`}
-      >
-        {label}
-      </span>
-    </div>
+
+      <p className="text-[12px] text-gray-500 mb-3 leading-snug">{pillar.subtitle}</p>
+
+      <div className="flex flex-wrap gap-1.5">
+        {pillar.chips.map((chip) => (
+          <span
+            key={chip}
+            className={`rounded-full px-2.5 py-0.5 text-[10.5px] font-medium border ${
+              isActive
+                ? pillar.badgeColor
+                : "bg-gray-50 text-gray-600 border-gray-200/70"
+            }`}
+          >
+            {chip}
+          </span>
+        ))}
+      </div>
+    </button>
   );
 }
 
@@ -147,13 +224,13 @@ export function CareContinuumSection() {
     if (!isAutoPlaying) return;
     const timer = setInterval(() => {
       setActivePillar((prev) => (prev === 4 ? 1 : ((prev + 1) as PillarId)));
-    }, 3400);
+    }, 3600);
     return () => clearInterval(timer);
   }, [isAutoPlaying]);
 
-  const currentMeta = PILLARS.find((p) => p.id === activePillar) ?? PILLARS[0];
+  const current = PILLARS.find((p) => p.id === activePillar) ?? PILLARS[0];
 
-  const handleSelectPillar = (id: PillarId) => {
+  const handleSelect = (id: PillarId) => {
     setActivePillar(id);
     setIsAutoPlaying(false);
   };
@@ -161,709 +238,242 @@ export function CareContinuumSection() {
   return (
     <section
       id="care-continuum"
-      className="border-t border-gray-100 bg-gradient-to-b from-gray-50/70 via-white to-gray-50/60 py-20 sm:py-24 overflow-hidden"
+      className="border-t border-gray-100 bg-white py-20 sm:py-24"
     >
-      <div className="max-w-[1200px] mx-auto px-5 sm:px-8">
-        {/* Header */}
-        <div className="text-center max-w-3xl mx-auto mb-10">
-          <div className="inline-flex items-center gap-2 rounded-full border border-gray-200 bg-white px-3.5 py-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-gray-700 shadow-2xs mb-4">
-            <span className="h-2 w-2 rounded-full bg-teal-500 animate-pulse" />
+      <div className="max-w-[1160px] mx-auto px-5 sm:px-8">
+        {/* Crisp Editorial Header */}
+        <div className="text-center max-w-2xl mx-auto mb-10">
+          <div className="inline-flex items-center gap-2 rounded-full border border-gray-200 bg-gray-50 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-gray-700 mb-3.5">
+            <span className="h-1.5 w-1.5 rounded-full bg-teal-600 animate-pulse" />
             Synthycon Care Continuum
           </div>
-          <h2 className="text-2xl sm:text-[38px] font-semibold tracking-tight text-gray-950 leading-[1.15]">
-            From Patient Access to Connected Care, Daily Health and Revenue Intelligence
+          <h2 className="text-3xl sm:text-[40px] font-semibold tracking-tight text-gray-950 leading-[1.14]">
+            One connected loop from first call to continuous care.
           </h2>
-          <p className="mt-3.5 text-[14.5px] sm:text-[15.5px] text-gray-600 leading-relaxed">
-            Every touchpoint connects under one encrypted trust spine — eliminating fragmented
-            call centres, unlogged clinic walk-ins, and lost post-visit engagement.
+          <p className="mt-3 text-[14px] sm:text-[15px] text-gray-500 leading-relaxed">
+            Every enquiry, clinic encounter, patient companion pass, and doctor follow-up
+            flows through one auditable trust fabric.
           </p>
         </div>
 
-        {/* Interactive Step Controller + Live Signal Ticker */}
-        <div className="mb-8 rounded-2xl border border-gray-200/90 bg-white p-3 sm:p-4 shadow-xs">
-          <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-2">
-              {PILLARS.map((pillar) => {
-                const isActive = pillar.id === activePillar;
-                return (
-                  <button
-                    key={pillar.id}
-                    type="button"
-                    onClick={() => handleSelectPillar(pillar.id)}
-                    className={`inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-[12.5px] font-medium transition-all cursor-pointer ${
-                      isActive
-                        ? "bg-gray-950 text-white shadow-xs"
-                        : "bg-gray-100/80 text-gray-700 hover:bg-gray-200/70"
-                    }`}
-                  >
-                    <span
-                      className={`h-2 w-2 rounded-full ${
-                        isActive ? "bg-teal-400 animate-pulse" : pillar.accentDot
-                      }`}
-                    />
-                    {pillar.shortLabel}
-                  </button>
-                );
-              })}
-            </div>
+        {/* Bolna-Style Calm Light Canvas */}
+        <div className="relative rounded-3xl border border-gray-200/85 bg-[#F7F8FA] p-5 sm:p-8 lg:p-10 overflow-hidden">
+          {/* Subtle dot grid texture */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 opacity-45"
+            style={{
+              backgroundImage: "radial-gradient(#D1D5DB 1px, transparent 1px)",
+              backgroundSize: "20px 20px",
+            }}
+          />
 
-            <div className="flex items-center justify-between lg:justify-end gap-3 border-t lg:border-t-0 pt-2.5 lg:pt-0 border-gray-100">
-              <span className="text-[11.5px] font-semibold text-teal-700 bg-teal-50 border border-teal-200/80 rounded-full px-2.5 py-1">
-                {currentMeta.metricBadge}
-              </span>
+          <div className="relative z-10 space-y-6">
+            {/* Top Bolna-Style Floating "Live" Bubble + Playback Control */}
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
+              <div className="hidden sm:block w-28" />
+
+              <div className="relative w-full max-w-xl rounded-2xl border border-gray-200/90 bg-white px-4 py-3 shadow-[0_8px_24px_rgba(15,23,42,0.05)]">
+                <div className="flex items-center justify-between gap-3 mb-1.5">
+                  <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-gray-700">
+                    <FileText className="w-3.5 h-3.5 text-teal-600" />
+                    Step {current.num} · {current.title}
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-gray-100 px-2.5 py-0.5 text-[10.5px] font-semibold text-gray-700">
+                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                    Live
+                  </span>
+                </div>
+                <p className="text-[12.5px] sm:text-[13px] text-gray-600 leading-snug">
+                  {current.liveSentence}
+                </p>
+                {/* Downward speech triangle like Bolna */}
+                <div
+                  aria-hidden="true"
+                  className="hidden lg:block absolute -bottom-2 left-1/2 -translate-x-1/2 w-3.5 h-3.5 bg-white border-r border-b border-gray-200/90 rotate-45"
+                />
+              </div>
+
               <button
                 type="button"
-                onClick={() => setIsAutoPlaying((prev) => !prev)}
-                className="inline-flex items-center gap-1.5 rounded-full border border-gray-200 bg-white px-3 py-1 text-[12px] font-medium text-gray-700 hover:bg-gray-50 cursor-pointer"
-                aria-label={isAutoPlaying ? "Pause live continuum cycle" : "Resume live continuum cycle"}
+                onClick={() => setIsAutoPlaying((p) => !p)}
+                className="inline-flex items-center gap-1.5 rounded-full border border-gray-200 bg-white px-3 py-1.5 text-[11.5px] font-medium text-gray-700 shadow-2xs hover:bg-gray-50 cursor-pointer shrink-0"
               >
                 {isAutoPlaying ? (
                   <>
-                    <Pause className="w-3.5 h-3.5" />
-                    Live Flow
+                    <Pause className="w-3 h-3" /> Pause Flow
                   </>
                 ) : (
                   <>
-                    <Play className="w-3.5 h-3.5" />
-                    Resume Flow
+                    <Play className="w-3 h-3" /> Play Flow
                   </>
                 )}
               </button>
             </div>
-          </div>
 
-          <div className="mt-3 pt-3 border-t border-gray-100 flex items-center gap-2.5 text-[12.5px] text-gray-700">
-            <span className="inline-flex items-center gap-1 rounded-md bg-gray-950 text-white px-2 py-0.5 text-[10.5px] font-semibold uppercase tracking-wider shrink-0">
-              Signal
-            </span>
-            <span className="font-medium text-gray-900">{currentMeta.title}:</span>
-            <span className="text-gray-600 truncate">{currentMeta.liveEvent}</span>
-          </div>
-        </div>
+            {/* DESKTOP BOLNA RADIAL CANVAS (4 clean cards orbiting Glowing Synthycon Core) */}
+            <div className="hidden lg:block relative py-4">
+              <div className="grid grid-cols-[1fr_240px_1fr] items-center gap-6 relative">
+                {/* Animated Curved Bezier Conduits connecting Center Orb to 4 Nodes */}
+                <svg
+                  viewBox="0 0 1000 320"
+                  fill="none"
+                  className="pointer-events-none absolute inset-0 w-full h-full"
+                  preserveAspectRatio="none"
+                >
+                  {/* Center (500, 160) -> Top-Left (240, 75) */}
+                  <path
+                    id="bolna-path-1"
+                    d="M 500 160 C 400 160, 350 75, 250 75"
+                    stroke={activePillar === 1 ? "#0F766E" : "#CBD5E1"}
+                    strokeWidth={activePillar === 1 ? "2.4" : "1.5"}
+                    className="transition-all duration-300"
+                  />
+                  {/* Center (500, 160) -> Bottom-Left (240, 245) */}
+                  <path
+                    id="bolna-path-2"
+                    d="M 500 160 C 400 160, 350 245, 250 245"
+                    stroke={activePillar === 2 ? "#0284C7" : "#CBD5E1"}
+                    strokeWidth={activePillar === 2 ? "2.4" : "1.5"}
+                    className="transition-all duration-300"
+                  />
+                  {/* Center (500, 160) -> Top-Right (750, 75) */}
+                  <path
+                    id="bolna-path-3"
+                    d="M 500 160 C 600 160, 650 75, 750 75"
+                    stroke={activePillar === 3 ? "#059669" : "#CBD5E1"}
+                    strokeWidth={activePillar === 3 ? "2.4" : "1.5"}
+                    className="transition-all duration-300"
+                  />
+                  {/* Center (500, 160) -> Bottom-Right (750, 245) */}
+                  <path
+                    id="bolna-path-4"
+                    d="M 500 160 C 600 160, 650 245, 750 245"
+                    stroke={activePillar === 4 ? "#6366F1" : "#CBD5E1"}
+                    strokeWidth={activePillar === 4 ? "2.4" : "1.5"}
+                    className="transition-all duration-300"
+                  />
 
-        {/* ============================================================ */}
-        {/* DESKTOP ANIMATED CARE CONTINUUM DIAGRAM (lg and above)        */}
-        {/* ============================================================ */}
-        <div className="hidden lg:block relative">
-          {/* TIER 1: 1 SYNTHYCON ACCESS */}
-          <div className="max-w-[410px] mx-auto">
-            <div
-              onClick={() => handleSelectPillar(1)}
-              className={`rounded-2xl border bg-[#ecf8f6]/90 p-5 cursor-pointer transition-all duration-500 ${
-                activePillar === 1
-                  ? PILLARS[0].activeRing
-                  : "border-teal-200/80 hover:border-teal-300"
-              }`}
-            >
-              <div className="flex items-center justify-between mb-3">
-                <div className="text-[12.5px] font-bold uppercase tracking-[0.1em] text-teal-900 flex items-center gap-2">
-                  <span className="w-5 h-5 rounded-md bg-teal-600 text-white inline-flex items-center justify-center text-[11px] font-bold">
-                    1
-                  </span>
-                  Synthycon Access
-                </div>
-                {activePillar === 1 && (
-                  <span className="text-[10.5px] font-semibold text-teal-700 bg-white border border-teal-200 rounded-full px-2 py-0.5">
-                    Active Intake
-                  </span>
-                )}
-              </div>
-
-              {/* 3 vertical nodes */}
-              <div className="space-y-0">
-                <div className="rounded-xl border border-teal-200/80 bg-white px-4 py-2.5 shadow-2xs flex items-start gap-3">
-                  <QrCode className="w-4 h-4 text-teal-700 mt-0.5 shrink-0" />
-                  <div>
-                    <div className="text-[12.5px] font-semibold text-gray-950">
-                      Clinic Identity Gateway
-                    </div>
-                    <div className="text-[11.5px] text-gray-600">
-                      Dedicated QR, phone, WhatsApp and booking page
-                    </div>
-                  </div>
-                </div>
-
-                <AnimatedEdgePill label="patient initiates" active={activePillar === 1} />
-
-                <div className="rounded-xl border border-teal-200/80 bg-white px-4 py-2.5 shadow-2xs flex items-start gap-3">
-                  <PhoneCall className="w-4 h-4 text-teal-700 mt-0.5 shrink-0" />
-                  <div>
-                    <div className="text-[12.5px] font-semibold text-gray-950">
-                      Maya Access Desk
-                    </div>
-                    <div className="text-[11.5px] text-gray-600">
-                      Enquiries, booking, reschedule, cancel, callback and handoff
-                    </div>
-                  </div>
-                </div>
-
-                <AnimatedEdgePill label="appointment completed" active={activePillar === 1} />
-
-                <div className="rounded-xl border border-teal-200/80 bg-white px-4 py-2.5 shadow-2xs flex items-start gap-3">
-                  <CheckCircle2 className="w-4 h-4 text-teal-700 mt-0.5 shrink-0" />
-                  <div>
-                    <div className="text-[12.5px] font-semibold text-gray-950">
-                      Verified Care Visit
-                    </div>
-                    <div className="text-[11.5px] text-gray-600">
-                      Clinic, doctor, service and encounter confirmation
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* DEDICATED BRANCH CONDUIT SVG BAND (Tier 1 -> Left Companion & Right Cloud) */}
-          <div className="relative h-14 w-full max-w-[1140px] mx-auto">
-            <svg
-              viewBox="0 0 1140 56"
-              fill="none"
-              className="w-full h-full overflow-visible"
-              preserveAspectRatio="none"
-            >
-              {/* Left branch path: Verified Care Visit -> CarePass Invitation */}
-              <path
-                id="path-access-to-carepass"
-                d="M 540 0 L 540 22 L 220 22 L 220 56"
-                stroke={activePillar === 1 || activePillar === 3 ? "#0d9488" : "#cbd5e1"}
-                strokeWidth="2"
-                strokeDasharray="5 5"
-                className="transition-colors duration-300"
-              />
-              {/* Right branch path: Verified Care Visit -> Synthycon Clinic Cloud */}
-              <path
-                id="path-access-to-cloud"
-                d="M 600 0 L 600 22 L 940 22 L 940 56"
-                stroke={activePillar === 1 || activePillar === 2 ? "#0284c7" : "#cbd5e1"}
-                strokeWidth="2"
-                strokeDasharray="5 5"
-                className="transition-colors duration-300"
-              />
-
-              {/* Moving particle pulses */}
-              {(activePillar === 1 || activePillar === 3) && (
-                <circle r="4" fill="#10b981">
-                  <animateMotion dur="2s" repeatCount="indefinite">
-                    <mpath href="#path-access-to-carepass" />
-                  </animateMotion>
-                </circle>
-              )}
-              {(activePillar === 1 || activePillar === 2) && (
-                <circle r="4" fill="#0ea5e9">
-                  <animateMotion dur="2s" repeatCount="indefinite">
-                    <mpath href="#path-access-to-cloud" />
-                  </animateMotion>
-                </circle>
-              )}
-            </svg>
-
-            <span className="absolute left-[18%] top-2.5 bg-white border border-gray-200 rounded-full px-2.5 py-0.5 text-[10.5px] font-medium text-gray-600 shadow-2xs">
-              verified post-visit invite
-            </span>
-            <span className="absolute right-[15%] top-2.5 bg-white border border-gray-200 rounded-full px-2.5 py-0.5 text-[10.5px] font-medium text-gray-600 shadow-2xs">
-              encounter recorded
-            </span>
-          </div>
-
-          {/* TIER 2: 3-COLUMN ARCHITECTURE (Companion | Animated Conduit | Trust + DoctorConnect + Cloud) */}
-          <div className="max-w-[1140px] mx-auto grid grid-cols-[440px_68px_1fr] items-stretch">
-            {/* LEFT COLUMN: 3 SYNTHYCARE PATIENT COMPANION */}
-            <div
-              onClick={() => handleSelectPillar(3)}
-              className={`rounded-2xl border bg-[#ecfbf6]/80 p-5 cursor-pointer transition-all duration-500 flex flex-col justify-between ${
-                activePillar === 3
-                  ? PILLARS[2].activeRing
-                  : "border-emerald-200/85 hover:border-emerald-300"
-              }`}
-            >
-              <div>
-                <div className="flex items-center justify-between mb-3">
-                  <div className="text-[12.5px] font-bold uppercase tracking-[0.1em] text-emerald-950 flex items-center gap-2">
-                    <span className="w-5 h-5 rounded-md bg-emerald-600 text-white inline-flex items-center justify-center text-[11px] font-bold">
-                      3
-                    </span>
-                    SynthyCare Patient Companion
-                  </div>
-                  {activePillar === 3 && (
-                    <span className="text-[10.5px] font-semibold text-emerald-800 bg-white border border-emerald-200 rounded-full px-2 py-0.5">
-                      Patient Vault Live
-                    </span>
-                  )}
-                </div>
-
-                {/* CarePass Invitation */}
-                <div className="rounded-xl border border-emerald-200/90 bg-white px-4 py-2.5 shadow-2xs max-w-[290px] mx-auto text-center">
-                  <div className="text-[12.5px] font-semibold text-gray-950">
-                    CarePass Invitation
-                  </div>
-                  <div className="text-[11px] text-gray-600">
-                    Post-visit activation on verified mobile identity
-                  </div>
-                </div>
-
-                <AnimatedEdgePill label="activate" active={activePillar === 3} />
-
-                {/* Care Passport */}
-                <div className="rounded-xl border border-emerald-300/90 bg-white px-4 py-3 shadow-xs max-w-[310px] mx-auto text-center">
-                  <div className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-gray-950">
-                    <HeartPulse className="w-4 h-4 text-emerald-600" />
-                    Care Passport
-                  </div>
-                  <div className="text-[11px] text-gray-600 mt-0.5">
-                    Patient-controlled health vault, visits, prescriptions and reports
-                  </div>
-                </div>
-
-                {/* 3 branching modules */}
-                <div className="mt-4 grid grid-cols-3 gap-2">
-                  <div className="rounded-xl border border-emerald-200/80 bg-white p-2.5 shadow-2xs">
-                    <div className="flex items-center gap-1 text-[11.5px] font-semibold text-gray-950 mb-1">
-                      <PhoneCall className="w-3 h-3 text-emerald-600 shrink-0" />
-                      CareCall AI
-                    </div>
-                    <p className="text-[10px] text-gray-600 leading-snug">
-                      Custom voice reminders, medication acknowledgement and escalation
-                    </p>
-                  </div>
-                  <div className="rounded-xl border border-emerald-200/80 bg-white p-2.5 shadow-2xs">
-                    <div className="flex items-center gap-1 text-[11.5px] font-semibold text-gray-950 mb-1">
-                      <Users className="w-3 h-3 text-emerald-600 shrink-0" />
-                      Family Circle
-                    </div>
-                    <p className="text-[10px] text-gray-600 leading-snug">
-                      Elder-parent support, caregiver permissions and shared routines
-                    </p>
-                  </div>
-                  <div className="rounded-xl border border-emerald-200/80 bg-white p-2.5 shadow-2xs">
-                    <div className="flex items-center gap-1 text-[11.5px] font-semibold text-gray-950 mb-1">
-                      <Sparkles className="w-3 h-3 text-emerald-600 shrink-0" />
-                      DailyWell AI
-                    </div>
-                    <p className="text-[10px] text-gray-600 leading-snug">
-                      Rise routine, food lens, activity, meditation, sleep and habits
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              {/* Lower tier inside Patient Companion */}
-              <div className="mt-4 space-y-2.5">
-                <div className="flex justify-center">
-                  <ArrowDown className="w-4 h-4 text-emerald-500/80" />
-                </div>
-
-                <div className="rounded-xl border border-emerald-200/80 bg-white px-4 py-2.5 shadow-2xs max-w-[300px] mx-auto text-center">
-                  <div className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-gray-950">
-                    <Activity className="w-3.5 h-3.5 text-emerald-600" />
-                    My Health Review
-                  </div>
-                  <div className="text-[10.5px] text-gray-600">
-                    Self-reported adherence, vital and habit trends with monthly curves
-                  </div>
-                </div>
-
-                <AnimatedEdgePill label="engagement" active={activePillar === 3} />
-
-                <div className="rounded-xl border border-emerald-300 bg-white px-4 py-2.5 shadow-2xs max-w-[300px] mx-auto text-center">
-                  <div className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-gray-950">
-                    <Award className="w-3.5 h-3.5 text-amber-500" />
-                    CarePoints
-                  </div>
-                  <div className="text-[10.5px] text-gray-600">
-                    Rewards for healthy engagement, records and appropriate follow-up
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* CENTER GUTTER: ANIMATED SVG CONDUITS BETWEEN PILLAR 3 & TRUST / DOCTORCONNECT / CLOUD */}
-            <div className="relative flex flex-col justify-between py-10">
-              <svg viewBox="0 0 68 520" fill="none" className="w-full h-full">
-                {/* Care Passport <-> Trust Fabric */}
-                <path
-                  id="bridge-trust"
-                  d="M 0 110 L 68 110"
-                  stroke="#0f172a"
-                  strokeWidth="1.75"
-                  strokeDasharray="4 4"
-                />
-                <circle r="3.5" fill="#14b8a6">
-                  <animateMotion dur="1.8s" repeatCount="indefinite">
-                    <mpath href="#bridge-trust" />
-                  </animateMotion>
-                </circle>
-
-                {/* Care Passport -> DoctorConnect (treating relationship) */}
-                <path
-                  id="bridge-doctorconnect"
-                  d="M 0 230 C 28 230, 40 230, 68 230"
-                  stroke={activePillar === 4 || activePillar === 3 ? "#7c3aed" : "#cbd5e1"}
-                  strokeWidth="2"
-                />
-                {(activePillar === 4 || activePillar === 3) && (
-                  <circle r="3.5" fill="#7c3aed">
+                  {/* Smooth glowing light particle traveling along active beam */}
+                  <circle r="4.5" fill={current.dotColor}>
                     <animateMotion dur="1.6s" repeatCount="indefinite">
-                      <mpath href="#bridge-doctorconnect" />
+                      <mpath href={`#bolna-path-${activePillar}`} />
                     </animateMotion>
                   </circle>
-                )}
+                </svg>
 
-                {/* Scoped & revocable access -> Clinic Cloud */}
-                <path
-                  id="bridge-cloud"
-                  d="M 0 430 L 68 430"
-                  stroke={activePillar === 2 || activePillar === 3 ? "#0284c7" : "#cbd5e1"}
-                  strokeWidth="2"
-                  strokeDasharray="5 4"
-                />
-                {(activePillar === 2 || activePillar === 3) && (
-                  <circle r="3.5" fill="#0284c7">
-                    <animateMotion dur="1.7s" repeatCount="indefinite">
-                      <mpath href="#bridge-cloud" />
-                    </animateMotion>
-                  </circle>
-                )}
-              </svg>
-
-              <span className="absolute left-1/2 -translate-x-1/2 top-[38%] bg-white border border-violet-200 rounded-md px-1.5 py-0.5 text-[9px] font-semibold text-violet-700 whitespace-nowrap shadow-2xs">
-                treating link
-              </span>
-              <span className="absolute left-1/2 -translate-x-1/2 bottom-[14%] bg-white border border-sky-200 rounded-md px-1.5 py-0.5 text-[9px] font-semibold text-sky-700 whitespace-nowrap shadow-2xs">
-                scoped access
-              </span>
-            </div>
-
-            {/* RIGHT COLUMN: TRUST FABRIC + 4 DOCTORCONNECT + 2 SYNTHYCON CLINIC CLOUD */}
-            <div className="flex flex-col justify-between gap-4">
-              {/* SYNTHYCON TRUST FABRIC */}
-              <div className="rounded-xl bg-[#071426] text-white px-5 py-3.5 shadow-md border border-slate-800 relative overflow-hidden">
-                <div className="flex items-center justify-center gap-2 text-[11.5px] font-bold uppercase tracking-[0.16em] text-teal-300 mb-1.5">
-                  <ShieldCheck className="w-4 h-4 text-teal-400" />
-                  Synthycon Trust Fabric
+                {/* Left Column: 01 Access + 02 Clinic Cloud */}
+                <div className="space-y-6 relative z-10">
+                  <PillarCard
+                    pillar={PILLARS[0]}
+                    isActive={activePillar === 1}
+                    onSelect={() => handleSelect(1)}
+                  />
+                  <PillarCard
+                    pillar={PILLARS[1]}
+                    isActive={activePillar === 2}
+                    onSelect={() => handleSelect(2)}
+                  />
                 </div>
-                <div className="flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 text-[11px] text-slate-200">
-                  {TRUST_CLAUSES.map((clause, idx) => (
-                    <span key={clause} className="inline-flex items-center gap-2.5">
-                      <span>{clause}</span>
-                      {idx < TRUST_CLAUSES.length - 1 && (
-                        <span className="text-slate-600">|</span>
-                      )}
-                    </span>
-                  ))}
-                </div>
-              </div>
 
-              {/* 4 DOCTORCONNECT */}
-              <div
-                onClick={() => handleSelectPillar(4)}
-                className={`rounded-2xl border bg-[#f5f3ff]/80 p-5 cursor-pointer transition-all duration-500 ${
-                  activePillar === 4
-                    ? PILLARS[3].activeRing
-                    : "border-violet-200/85 hover:border-violet-300"
-                }`}
-              >
-                <div className="flex items-center justify-between mb-3">
-                  <div className="text-[12.5px] font-bold uppercase tracking-[0.1em] text-violet-950 flex items-center gap-2">
-                    <span className="w-5 h-5 rounded-md bg-violet-600 text-white inline-flex items-center justify-center text-[11px] font-bold">
-                      4
-                    </span>
-                    DoctorConnect
+                {/* Center Concentric Glowing Orb (Bolna Focal Hub) */}
+                <div className="relative z-10 flex flex-col items-center justify-center">
+                  <div className="relative flex items-center justify-center w-44 h-44">
+                    <div className="absolute inset-0 rounded-full bg-teal-400/10 animate-ping [animation-duration:3.5s]" />
+                    <div className="absolute inset-4 rounded-full bg-gradient-to-tr from-sky-500/15 via-teal-400/20 to-emerald-400/15 border border-teal-300/40" />
+                    <div className="relative w-24 h-24 rounded-full bg-gradient-to-br from-[#071426] via-[#0F4C5C] to-[#0F766E] shadow-[0_14px_38px_rgba(15,118,110,0.35)] border-4 border-white flex flex-col items-center justify-center">
+                      <Image
+                        src="/brand/logos/synthycon-symbol-reverse.svg"
+                        alt="Synthycon Core"
+                        width={32}
+                        height={32}
+                        className="w-8 h-8"
+                      />
+                    </div>
                   </div>
-                  <span className="text-[10.5px] font-medium text-violet-700 bg-white border border-violet-200 rounded-full px-2.5 py-0.5">
-                    treating relationship &amp; boundaries
+                  <span className="mt-1 rounded-full bg-white border border-gray-200/90 px-3 py-0.5 text-[10.5px] font-semibold text-gray-800 shadow-2xs">
+                    Trust Fabric Core
                   </span>
                 </div>
 
-                <div className="grid grid-cols-3 gap-2.5">
-                  <div className="rounded-xl border border-violet-200/80 bg-white p-3 shadow-2xs">
-                    <div className="flex items-center gap-1.5 text-[12px] font-semibold text-gray-950 mb-1">
-                      <Clock className="w-3.5 h-3.5 text-violet-600 shrink-0" />
-                      Consult Window
-                    </div>
-                    <p className="text-[10.5px] text-gray-600 leading-snug">
-                      Paid, scheduled digital consultation
-                    </p>
-                  </div>
-
-                  <div className="rounded-xl border border-amber-300/90 bg-amber-50/75 p-3 shadow-2xs">
-                    <div className="flex items-center gap-1.5 text-[12px] font-semibold text-amber-950 mb-1">
-                      <AlertCircle className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                      Priority Callback
-                    </div>
-                    <p className="text-[10.5px] text-amber-900/85 leading-snug">
-                      Urgent human response request — not an emergency service
-                    </p>
-                  </div>
-
-                  <div className="rounded-xl border border-violet-200/80 bg-white p-3 shadow-2xs">
-                    <div className="flex items-center gap-1.5 text-[12px] font-semibold text-gray-950 mb-1">
-                      <MessageSquare className="w-3.5 h-3.5 text-violet-600 shrink-0" />
-                      Care Window
-                    </div>
-                    <p className="text-[10.5px] text-gray-600 leading-snug">
-                      Time-limited post-visit messages
-                    </p>
-                  </div>
-                </div>
-
-                <AnimatedEdgePill
-                  label="clinical escalation & boundaries"
-                  active={activePillar === 4}
-                />
-
-                <div className="rounded-xl border border-violet-300/90 bg-white px-4 py-2.5 shadow-2xs text-center max-w-[380px] mx-auto">
-                  <div className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-gray-950">
-                    <Lock className="w-3.5 h-3.5 text-violet-600" />
-                    Clinical Control
-                  </div>
-                  <div className="text-[10.5px] text-gray-600">
-                    Doctor can close, redirect, block misuse or escalate appropriately
-                  </div>
+                {/* Right Column: 03 Patient Companion + 04 DoctorConnect */}
+                <div className="space-y-6 relative z-10">
+                  <PillarCard
+                    pillar={PILLARS[2]}
+                    isActive={activePillar === 3}
+                    onSelect={() => handleSelect(3)}
+                  />
+                  <PillarCard
+                    pillar={PILLARS[3]}
+                    isActive={activePillar === 4}
+                    onSelect={() => handleSelect(4)}
+                  />
                 </div>
               </div>
+            </div>
 
-              {/* Outcome & follow-up conduit */}
-              <div className="flex items-center justify-center">
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-sky-200 bg-white px-3 py-0.5 text-[10.5px] font-medium text-sky-800 shadow-2xs">
-                  <ArrowDown className="w-3 h-3 text-sky-600" />
-                  outcome and follow-up synced to Clinic Cloud
+            {/* MOBILE & TABLET CLEAN VIEW (< lg) */}
+            <div className="lg:hidden grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              {PILLARS.map((p) => (
+                <PillarCard
+                  key={p.id}
+                  pillar={p}
+                  isActive={activePillar === p.id}
+                  onSelect={() => handleSelect(p.id)}
+                />
+              ))}
+            </div>
+
+            {/* Focused Step Detail Strip (Progressive Disclosure for the Active Pillar) */}
+            <div className="rounded-2xl border border-gray-200/90 bg-white p-4 sm:p-5 shadow-2xs">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-3 pb-2.5 border-b border-gray-100">
+                <div className="text-xs font-semibold text-gray-900">
+                  Inside {current.num} · {current.title}
+                </div>
+                <span className="text-[11px] text-gray-500">
+                  Click any card above to inspect workflow stages
                 </span>
               </div>
 
-              {/* 2 SYNTHYCON CLINIC CLOUD */}
-              <div
-                onClick={() => handleSelectPillar(2)}
-                className={`rounded-2xl border bg-[#eef6fc]/85 p-5 cursor-pointer transition-all duration-500 ${
-                  activePillar === 2
-                    ? PILLARS[1].activeRing
-                    : "border-sky-200/85 hover:border-sky-300"
-                }`}
-              >
-                <div className="flex items-center justify-between mb-3">
-                  <div className="text-[12.5px] font-bold uppercase tracking-[0.1em] text-sky-950 flex items-center gap-2">
-                    <span className="w-5 h-5 rounded-md bg-sky-600 text-white inline-flex items-center justify-center text-[11px] font-bold">
-                      2
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                {current.detailSteps.map((step, idx) => (
+                  <div
+                    key={step.title}
+                    className="rounded-xl bg-gray-50/80 border border-gray-200/70 p-3 flex items-start gap-2.5"
+                  >
+                    <span className="w-5 h-5 rounded-full bg-gray-950 text-white text-[10px] font-bold flex items-center justify-center shrink-0 mt-0.5">
+                      {idx + 1}
                     </span>
-                    Synthycon Clinic Cloud
+                    <div className="min-w-0">
+                      <div className="text-[12.5px] font-semibold text-gray-950 flex items-center gap-1">
+                        <span className="truncate">{step.title}</span>
+                        {idx < current.detailSteps.length - 1 && (
+                          <ArrowRight className="hidden md:inline w-3 h-3 text-gray-400 shrink-0" />
+                        )}
+                      </div>
+                      <p className="text-[11px] text-gray-600 mt-0.5 leading-snug">
+                        {step.note}
+                      </p>
+                    </div>
                   </div>
-                  {activePillar === 2 && (
-                    <span className="text-[10.5px] font-semibold text-sky-800 bg-white border border-sky-200 rounded-full px-2 py-0.5">
-                      Revenue &amp; Ops Sync
-                    </span>
+                ))}
+              </div>
+            </div>
+
+            {/* Clean Footer Governance Spine: Synthycon Trust Fabric */}
+            <div className="rounded-2xl bg-[#071426] text-white px-4 py-3 flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 text-[11px]">
+              <span className="inline-flex items-center gap-1.5 font-semibold text-teal-300 uppercase tracking-wider mr-1">
+                <ShieldCheck className="w-3.5 h-3.5" />
+                Synthycon Trust Fabric:
+              </span>
+              {TRUST_CLAUSES.map((clause, i) => (
+                <span key={clause} className="inline-flex items-center gap-2.5 text-slate-300">
+                  <span>{clause}</span>
+                  {i < TRUST_CLAUSES.length - 1 && (
+                    <span className="text-slate-600">·</span>
                   )}
-                </div>
-
-                {/* Top Workspace */}
-                <div className="rounded-xl border border-sky-200/90 bg-white px-4 py-2.5 shadow-2xs text-center mb-3">
-                  <div className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-gray-950">
-                    <Building2 className="w-4 h-4 text-sky-600" />
-                    ClinicOS Workspace
-                  </div>
-                  <div className="text-[11px] text-gray-600">
-                    Schedule, CRM, inbox, tasks, consent and patient timeline
-                  </div>
-                </div>
-
-                {/* Bottom Two Workspaces */}
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="rounded-xl border border-sky-200/85 bg-white p-3 shadow-2xs">
-                    <div className="flex items-center gap-1.5 text-[12px] font-semibold text-gray-950 mb-1">
-                      <Stethoscope className="w-3.5 h-3.5 text-sky-600 shrink-0" />
-                      Doctor Workspace
-                    </div>
-                    <p className="text-[10.5px] text-gray-600 leading-snug">
-                      Consultation records, documents, follow-ups and authorised chat
-                    </p>
-                  </div>
-                  <div className="rounded-xl border border-sky-200/85 bg-white p-3 shadow-2xs">
-                    <div className="flex items-center gap-1.5 text-[12px] font-semibold text-gray-950 mb-1">
-                      <Activity className="w-3.5 h-3.5 text-sky-600 shrink-0" />
-                      Revenue Intelligence
-                    </div>
-                    <p className="text-[10.5px] text-gray-600 leading-snug">
-                      Access, conversion, attendance, exceptions and reconciliation
-                    </p>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* ============================================================ */}
-        {/* MOBILE VERTICAL CONNECTED SPINE (< lg viewports)              */}
-        {/* ============================================================ */}
-        <div className="lg:hidden space-y-4">
-          {/* Pillar 1 */}
-          <div
-            onClick={() => handleSelectPillar(1)}
-            className={`rounded-2xl border bg-[#ecf8f6]/90 p-4 transition-all ${
-              activePillar === 1 ? PILLARS[0].activeRing : "border-teal-200"
-            }`}
-          >
-            <div className="text-[12px] font-bold uppercase tracking-wider text-teal-900 mb-2.5 flex items-center gap-2">
-              <span className="w-5 h-5 rounded bg-teal-600 text-white inline-flex items-center justify-center text-[11px]">
-                1
-              </span>
-              Synthycon Access
-            </div>
-            <div className="space-y-2 text-[12px]">
-              <div className="rounded-xl bg-white border border-teal-200/80 p-3">
-                <div className="font-semibold text-gray-950">Clinic Identity Gateway</div>
-                <div className="text-gray-600 text-[11px]">
-                  Dedicated QR, phone, WhatsApp and booking page
-                </div>
-              </div>
-              <div className="flex justify-center">
-                <ArrowDown className="w-3.5 h-3.5 text-teal-600" />
-              </div>
-              <div className="rounded-xl bg-white border border-teal-200/80 p-3">
-                <div className="font-semibold text-gray-950">Maya Access Desk</div>
-                <div className="text-gray-600 text-[11px]">
-                  Enquiries, booking, reschedule, cancel, callback and handoff
-                </div>
-              </div>
-              <div className="flex justify-center">
-                <ArrowDown className="w-3.5 h-3.5 text-teal-600" />
-              </div>
-              <div className="rounded-xl bg-white border border-teal-200/80 p-3">
-                <div className="font-semibold text-gray-950">Verified Care Visit</div>
-                <div className="text-gray-600 text-[11px]">
-                  Clinic, doctor, service and encounter confirmation
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Trust Fabric Mobile Pill */}
-          <div className="rounded-xl bg-[#071426] text-white p-4 text-center">
-            <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-teal-300 mb-1.5">
-              <ShieldCheck className="w-3.5 h-3.5" />
-              Synthycon Trust Fabric
-            </div>
-            <div className="text-[11px] text-slate-300 leading-relaxed">
-              {TRUST_CLAUSES.join(" · ")}
-            </div>
-          </div>
-
-          {/* Pillar 2 Mobile */}
-          <div
-            onClick={() => handleSelectPillar(2)}
-            className={`rounded-2xl border bg-[#eef6fc]/90 p-4 transition-all ${
-              activePillar === 2 ? PILLARS[1].activeRing : "border-sky-200"
-            }`}
-          >
-            <div className="text-[12px] font-bold uppercase tracking-wider text-sky-950 mb-2.5 flex items-center gap-2">
-              <span className="w-5 h-5 rounded bg-sky-600 text-white inline-flex items-center justify-center text-[11px]">
-                2
-              </span>
-              Synthycon Clinic Cloud
-            </div>
-            <div className="space-y-2 text-[12px]">
-              <div className="rounded-xl bg-white border border-sky-200/80 p-3">
-                <div className="font-semibold text-gray-950">ClinicOS Workspace</div>
-                <div className="text-gray-600 text-[11px]">
-                  Schedule, CRM, inbox, tasks, consent and patient timeline
-                </div>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                <div className="rounded-xl bg-white border border-sky-200/80 p-3">
-                  <div className="font-semibold text-gray-950">Doctor Workspace</div>
-                  <div className="text-gray-600 text-[11px]">
-                    Consultation records, documents, follow-ups and authorised chat
-                  </div>
-                </div>
-                <div className="rounded-xl bg-white border border-sky-200/80 p-3">
-                  <div className="font-semibold text-gray-950">Revenue Intelligence</div>
-                  <div className="text-gray-600 text-[11px]">
-                    Access, conversion, attendance, exceptions and reconciliation
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Pillar 3 Mobile */}
-          <div
-            onClick={() => handleSelectPillar(3)}
-            className={`rounded-2xl border bg-[#ecfbf6]/90 p-4 transition-all ${
-              activePillar === 3 ? PILLARS[2].activeRing : "border-emerald-200"
-            }`}
-          >
-            <div className="text-[12px] font-bold uppercase tracking-wider text-emerald-950 mb-2.5 flex items-center gap-2">
-              <span className="w-5 h-5 rounded bg-emerald-600 text-white inline-flex items-center justify-center text-[11px]">
-                3
-              </span>
-              SynthyCare Patient Companion
-            </div>
-            <div className="space-y-2 text-[12px]">
-              <div className="rounded-xl bg-white border border-emerald-200/80 p-3">
-                <div className="font-semibold text-gray-950">
-                  CarePass Invitation <ArrowRight className="inline w-3 h-3 mx-1" /> Care Passport
-                </div>
-                <div className="text-gray-600 text-[11px]">
-                  Post-visit mobile activation into patient-controlled health vault
-                </div>
-              </div>
-              <div className="grid grid-cols-3 gap-1.5">
-                <div className="rounded-lg bg-white border border-emerald-200/80 p-2 text-center">
-                  <div className="font-semibold text-gray-950 text-[11px]">CareCall AI</div>
-                </div>
-                <div className="rounded-lg bg-white border border-emerald-200/80 p-2 text-center">
-                  <div className="font-semibold text-gray-950 text-[11px]">Family Circle</div>
-                </div>
-                <div className="rounded-lg bg-white border border-emerald-200/80 p-2 text-center">
-                  <div className="font-semibold text-gray-950 text-[11px]">DailyWell AI</div>
-                </div>
-              </div>
-              <div className="rounded-xl bg-white border border-emerald-200/80 p-3">
-                <div className="font-semibold text-gray-950">
-                  My Health Review <ArrowRight className="inline w-3 h-3 mx-1" /> CarePoints
-                </div>
-                <div className="text-gray-600 text-[11px]">
-                  Adherence curves &amp; rewards for healthy follow-up engagement
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Pillar 4 Mobile */}
-          <div
-            onClick={() => handleSelectPillar(4)}
-            className={`rounded-2xl border bg-[#f5f3ff]/90 p-4 transition-all ${
-              activePillar === 4 ? PILLARS[3].activeRing : "border-violet-200"
-            }`}
-          >
-            <div className="text-[12px] font-bold uppercase tracking-wider text-violet-950 mb-2.5 flex items-center gap-2">
-              <span className="w-5 h-5 rounded bg-violet-600 text-white inline-flex items-center justify-center text-[11px]">
-                4
-              </span>
-              DoctorConnect
-            </div>
-            <div className="space-y-2 text-[12px]">
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                <div className="rounded-xl bg-white border border-violet-200/80 p-2.5">
-                  <div className="font-semibold text-gray-950">Consult Window</div>
-                  <div className="text-gray-600 text-[11px]">Paid scheduled digital consult</div>
-                </div>
-                <div className="rounded-xl bg-amber-50 border border-amber-200 p-2.5">
-                  <div className="font-semibold text-amber-950">Priority Callback</div>
-                  <div className="text-amber-900/80 text-[11px]">
-                    Urgent response (non-emergency)
-                  </div>
-                </div>
-                <div className="rounded-xl bg-white border border-violet-200/80 p-2.5">
-                  <div className="font-semibold text-gray-950">Care Window</div>
-                  <div className="text-gray-600 text-[11px]">Time-limited post-visit chat</div>
-                </div>
-              </div>
-              <div className="rounded-xl bg-white border border-violet-200/80 p-3">
-                <div className="font-semibold text-gray-950">Clinical Control</div>
-                <div className="text-gray-600 text-[11px]">
-                  Doctor can close, redirect, block misuse or escalate appropriately
-                </div>
-              </div>
+                </span>
+              ))}
             </div>
           </div>
         </div>
