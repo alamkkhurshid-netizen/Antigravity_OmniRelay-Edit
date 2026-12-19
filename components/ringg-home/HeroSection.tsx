@@ -1,8 +1,20 @@
 "use client";
 
-import { useState } from "react";
-import { ArrowRight, Phone, X } from "lucide-react";
+import { useState, type CSSProperties } from "react";
+import Image from "next/image";
+import { ArrowRight, Phone, X, Calendar, Globe, FileSpreadsheet, CreditCard } from "lucide-react";
 import { PatientExperienceSandbox } from "@/components/sandbox/patient-experience-sandbox";
+
+function stackVar(x: string, y: string, r: string, s: string, dur: string, delay: string): CSSProperties {
+  return {
+    "--x": x,
+    "--y": y,
+    "--r": r,
+    "--s": s,
+    "--dur": dur,
+    "--delay": delay,
+  } as CSSProperties;
+}
 
 const CAPABILITY_STRIP = [
   "PSTN & WhatsApp Voice",
@@ -24,10 +36,85 @@ export function HeroSection() {
 
   return (
     <section id="hero-try" className="bg-white pt-16 pb-16 sm:pt-24 sm:pb-20 px-6 border-b border-gray-100">
-      <div className="max-w-5xl mx-auto text-center space-y-8">
-        <div className="inline-flex items-center gap-2 rounded-full border border-gray-200 bg-gray-50 px-3.5 py-1 text-xs font-medium text-gray-600">
-          <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-          Multilingual Voice AI &amp; Zero-Markup WhatsApp OS
+      <div className="max-w-5xl mx-auto text-center space-y-6">
+        {/* Ringg-style Fanned Stack Logos spreading out from behind the Synthycon Center Mark */}
+        <div className="relative h-16 w-full flex items-center justify-center" aria-hidden="true">
+          {/* Far Left (desktop): Sheets / CRM */}
+          <div className="hidden sm:flex absolute inset-0 items-center justify-center" style={{ zIndex: 5 }}>
+            <div
+              style={stackVar("-106px", "9px", "-12deg", "0.3", "0.65s", "0.72s")}
+              className="synthycon-stack-fan flex h-9 w-9 items-center justify-center rounded-xl border border-gray-200 bg-white text-emerald-600 shadow-[0_3px_10px_rgba(0,0,0,0.06)]"
+            >
+              <FileSpreadsheet className="w-4 h-4" />
+            </div>
+          </div>
+
+          {/* Outer Left: WhatsApp */}
+          <div className="absolute inset-0 flex items-center justify-center" style={{ zIndex: 10 }}>
+            <div
+              style={stackVar("-70px", "5px", "-8deg", "0.3", "0.6s", "0.58s")}
+              className="synthycon-stack-fan flex h-10 w-10 items-center justify-center rounded-xl border border-gray-200 bg-white shadow-[0_3px_10px_rgba(0,0,0,0.06)]"
+            >
+              <Image src="/logos/whatsapp.svg" alt="" width={22} height={22} className="h-5 w-5" />
+            </div>
+          </div>
+
+          {/* Inner Left: Calendar / Chat */}
+          <div className="absolute inset-0 flex items-center justify-center" style={{ zIndex: 20 }}>
+            <div
+              style={stackVar("-36px", "1px", "-4deg", "0.3", "0.6s", "0.42s")}
+              className="synthycon-stack-fan flex h-11 w-11 items-center justify-center rounded-xl border border-gray-200 bg-white text-sky-600 shadow-[0_4px_12px_rgba(0,0,0,0.07)]"
+            >
+              <Calendar className="w-5 h-5" />
+            </div>
+          </div>
+
+          {/* Center Front: Official Synthycon Emblem */}
+          <div className="absolute inset-0 flex items-center justify-center" style={{ zIndex: 30 }}>
+            <div
+              style={stackVar("0px", "0px", "0deg", "0.6", "0.42s", "0s")}
+              className="synthycon-stack-fan flex h-12 w-12 items-center justify-center rounded-2xl bg-[#071426] border border-slate-700/80 shadow-[0_8px_24px_rgba(7,20,38,0.22)]"
+            >
+              <Image
+                src="/brand/logos/synthycon-symbol-reverse.svg"
+                alt="Synthycon"
+                width={28}
+                height={28}
+                priority
+                className="h-7 w-7"
+              />
+            </div>
+          </div>
+
+          {/* Inner Right: Web & Messaging */}
+          <div className="absolute inset-0 flex items-center justify-center" style={{ zIndex: 20 }}>
+            <div
+              style={stackVar("36px", "1px", "4deg", "0.3", "0.6s", "0.48s")}
+              className="synthycon-stack-fan flex h-11 w-11 items-center justify-center rounded-xl border border-gray-200 bg-white text-indigo-600 shadow-[0_4px_12px_rgba(0,0,0,0.07)]"
+            >
+              <Globe className="w-5 h-5" />
+            </div>
+          </div>
+
+          {/* Outer Right: Voice Phone */}
+          <div className="absolute inset-0 flex items-center justify-center" style={{ zIndex: 10 }}>
+            <div
+              style={stackVar("70px", "5px", "8deg", "0.3", "0.6s", "0.64s")}
+              className="synthycon-stack-fan flex h-10 w-10 items-center justify-center rounded-xl border border-gray-200 bg-white text-[#0F766E] shadow-[0_3px_10px_rgba(0,0,0,0.06)]"
+            >
+              <Phone className="w-4 h-4" />
+            </div>
+          </div>
+
+          {/* Far Right (desktop): Chat / Payments */}
+          <div className="hidden sm:flex absolute inset-0 items-center justify-center" style={{ zIndex: 5 }}>
+            <div
+              style={stackVar("106px", "9px", "12deg", "0.3", "0.65s", "0.78s")}
+              className="synthycon-stack-fan flex h-9 w-9 items-center justify-center rounded-xl border border-gray-200 bg-white text-amber-600 shadow-[0_3px_10px_rgba(0,0,0,0.06)]"
+            >
+              <CreditCard className="w-4 h-4" />
+            </div>
+          </div>
         </div>
 
         <h1 className="text-4xl sm:text-6xl font-semibold tracking-[-0.03em] leading-[1.08] text-gray-950 max-w-3xl mx-auto">

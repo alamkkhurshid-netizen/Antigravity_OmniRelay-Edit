@@ -1,4 +1,5 @@
-import { Check, Zap } from "lucide-react";
+import Image from "next/image";
+import { Zap, User, Mic, MessageSquare } from "lucide-react";
 
 const LANGUAGE_PILLS = [
   { lang: "English", hello: "Hello" },
@@ -96,20 +97,36 @@ export function TechStackSection() {
             <div className="space-y-1.5">
               <h3 className="text-lg font-semibold text-gray-950">Unified Cross-Channel Context</h3>
               <p className="text-sm text-gray-500">
-                Every voice call, WhatsApp thread, booking slot, and Digital Rx lives inside one continuous patient or customer profile.
+                Every voice call, WhatsApp thread, booking slot, and Digital Rx lives inside one continuous customer profile.
               </p>
             </div>
-            <div className="space-y-2 text-xs text-gray-700">
-              {[
-                "Shared memory across PSTN calls, WhatsApp, and web booking",
-                "Zero hallucinated fees — strictly grounded to your uploaded roster",
-                "0% WhatsApp API markup — clinics pay Meta directly",
-              ].map((line) => (
-                <div key={line} className="flex items-center gap-2">
-                  <Check className="w-4 h-4 text-emerald-600 shrink-0" />
-                  <span>{line}</span>
+            <div className="relative rounded-xl bg-gray-50 border border-gray-100 px-6 py-5 flex items-center justify-between">
+              <div className="relative z-10 flex h-9 w-9 items-center justify-center rounded-full bg-white border border-gray-200 text-gray-700 shadow-xs">
+                <User className="w-4 h-4" />
+              </div>
+
+              <div className="flex-1 border-t border-dashed border-gray-300 mx-2" />
+
+              <div className="relative z-10 flex h-11 w-11 items-center justify-center rounded-xl bg-[#071426] shadow-sm">
+                <Image
+                  src="/brand/logos/synthycon-symbol-reverse.svg"
+                  alt="Synthycon"
+                  width={24}
+                  height={24}
+                  className="h-6 w-6"
+                />
+              </div>
+
+              <div className="flex-1 border-t border-dashed border-gray-300 mx-2" />
+
+              <div className="relative z-10 flex flex-col gap-2">
+                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-white border border-gray-200 text-[#0F766E] shadow-xs">
+                  <Mic className="w-3.5 h-3.5" />
                 </div>
-              ))}
+                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-white border border-gray-200 text-emerald-600 shadow-xs">
+                  <MessageSquare className="w-3.5 h-3.5" />
+                </div>
+              </div>
             </div>
           </div>
         </div>
