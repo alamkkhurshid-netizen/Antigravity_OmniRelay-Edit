@@ -31,6 +31,9 @@ Synthycon Care Pass starts as a clinic-gifted Patient Health Vault (`/patient`, 
 3. **Food & Calories Tracking + AI Dietitian** (daily calorie budget, Indian meal logs, Gemini Vision meal photo analysis, personalized AI dietitian guidance)
 4. **Fitness Add-On Capabilities** (Daily 4–5 workout photo Gemini calorie/exercise sheet, Smartwatch/Wearable Health Connect/HealthKit analytics sheet, and **Live 1:1 AI Video Coach** via Multimodal Live / cost-optimized Realtime API)
 
+#### Care Hub Discovery Decision (Locked)
+- **Option A Selected:** Paid Plus Add-On modules (**Meditation & Sleep**, **To-Do & Two-Step AI Calls**, **Food/Calories & AI Dietitian**, **Fitness AI Photo/Watch/1:1 Video Coach**) appear cleanly inside **Care Hub** with subtle **`Plus`** badges and an interactive 1-tap preview/upgrade drawer — keeping **Home** focused 100% on daily vitals, adherence, and visits.
+
 #### Patient Identity Graph (`PAT-ID` + Unique Phone Number)
 - Once onboarded, any user can add **family members** (`patient_guardians`) or **doctors** using either **`PAT-ID`** or **mobile phone number** as the unique primary identifier, paired with their complete demographic profile.
 
@@ -123,10 +126,50 @@ To prevent an endless vertical feed as new modules are added, the Patient UI alw
 
 ---
 
-## 5. Phased Implementation Plan (Safe, Non-Breaking Order)
+## 5. Closed-Loop Clinical Ecosystem Flow (Patient Habits -> Doctor Portfolio -> Clinician Validation)
 
-- **Phase 0 (Architecture & Modular Registry — Next Step Before UI Build):**
-  - Introduce `lib/patient/modules-registry.ts` defining clean module metadata (`id`, `title`, `category`, `status: 'live' | 'scaffold' | 'planned'`, `routeOrTab`, `icon`) and empty-state/coming-soon preview drawers inside **Care Hub** so every future module already has a home in navigation.
+To make Care Pass medically essential (not a standalone "for fun" wellness tracker), **all daily health modules feed a clean pre-visit clinical loop** inside the Doctor/Clinic CRM:
+
+```text
+[Patient Super-App Modules]
+  ├─ Medicine Timing & T+10m Voice Confirmations
+  ├─ BP, Blood Sugar & Weight Vitals
+  ├─ Sleep Duration & Bedtime Consistency
+  ├─ Meditation & Recovery Minutes
+  ├─ Food / Calories & AI Dietitian Logs
+  └─ Fitness Photo Logs, Watch Telemetry & Calories Burned
+          │
+          ▼  (DPDP Consent-Gated Rollup via PAT-ID / phone_e164)
+[7d / 30d Clinical Headline Aggregator]
+  • Computes averages, % adherence, trends & anomaly flags
+  • Prevents raw log noise in the doctor's view
+          │
+          ▼
+[Doctor CRM — 30-Second Pre-Visit Patient Portfolio Header]
+  (app/app/contacts/patient-directory.tsx)
+  • Displayed directly beside Lab Reports & Digital Rx before consultation:
+    - Medicine Adherence: e.g., 94% on-time (10:30 AM slot)
+    - BP & Fasting Sugar Avg + variance arrows
+    - Sleep Avg (h/night), Meditation (min/day)
+    - Avg Intake vs Active Burn (kcal/day)
+          │
+          ▼  (1-Click "Clinician Validated & Reviewed")
+[Patient Care Pass Verification Stamp + Doctor Advice Sync]
+  • Shows "Validated by Dr. [Name] · [Date]" inside Patient Care Pass
+  • Locks clinical accountability and drives daily patient retention
+```
+
+### Key Guardrails for the Ecosystem Data Bridge
+1. **DPDP Explicit Consent First:** Patients toggle *"Share Daily Vitals, Meds, Sleep, Diet & Fitness with Linked Clinics"* (`patient_consent_events`), revocable anytime.
+2. **Headline Metrics Only (Zero Doctor Overload):** The CRM Portfolio shows **rolled-up 7d/30d clinical KPIs + red/amber anomaly flags**, with optional drill-down charts — never raw unfiltered photo/diary feeds.
+3. **Clinician Validation Closes the Loop:** When the doctor taps **Validate Lifestyle Brief** in the CRM (optionally adding a 1-line clinical note), it stamps the record with `validated_by_doctor`, `validated_at`, and pushes a live summary card back to the patient's **Reports / Home** feed.
+
+---
+
+## 6. Phased Implementation Plan (Safe, Non-Breaking Order)
+
+- **Phase 0 (Architecture, Ecosystem Contract & Modular Registry):**
+  - Introduce `lib/patient/modules-registry.ts` (Free Core vs Paid `Plus` badges + preview drawers inside **Care Hub**) and define the **Clinical Lifestyle Headline Summary** contract (`patient_clinical_lifestyle_summary` + `doctor_lifestyle_validations`).
 - **Phase 1 (Upmarket UI Overhaul of Live Patient Portal):**
   - Apply the clean `#F7F8FA` minimalist shell, Hero Care Score bar, `2×2` BP/Sugar/Doses/Coins grid, Slide-up Bottom Drawers, and Floating Pill Dock across existing live features (**Vault, Reports, Chat, Bookings**) with zero API/data regression.
 - **Phase 2 (Two-Step AI Medicine Call Automation + Guardian Sync + Alarm UI):**
