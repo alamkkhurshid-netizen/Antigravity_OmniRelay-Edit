@@ -180,3 +180,19 @@ To make Care Pass medically essential (not a standalone "for fun" wellness track
   - Wire 4–5/day Gemini Vision workout & meal photo analysis + unified analytics table export.
 - **Phase 4 (Live 1:1 Multimodal Video Coach + Capacitor Native Watch Sync & Lock-Screen Alarms):**
   - Add WebRTC Live Video Coach + native Android/iOS Health Connect / HealthKit and `AlarmManager` bridge.
+
+---
+
+## 7. Shipped Medics Booking, Doctor 360° & Attributed Reports Hub (Latest Update)
+
+1. **Prominent Clinic Switcher & Top Upcoming Bookings Hero (`app/patient/patient-portal.tsx`, `components/patient/medics-booking-sheets.tsx`):**
+   - Home renders a clickable clinic header pill (`Aurelia Medicity · Kolkata ▾`) and places the **Upcoming Bookings Carousel** at the very top of Home with direct actions (`Reschedule`, `Cancel`, `Book Again`, `+ Book New`) and 1-tap navigation to `ClinicBookingSheet` or `Doctor360Sheet`.
+   - Zero internal `CRM Login` or developer theme labels exist anywhere inside `/patient`.
+2. **Clinic Profile & Live Booking Window (`ClinicBookingSheet` + `app/api/patient/booking-directory/route.ts`):**
+   - Displays verified clinic address/PIN, Call/WhatsApp quick actions, existing bookings at that clinic, and a live booking composer supporting **`For Me` vs `For Someone Else`** (family/guest details + `create_public_appointment_v2` / `attach_public_booking_identity`).
+3. **Doctor 360° Window (`Doctor360Sheet`) & Visited Doctors Directory (`DoctorsDirectoryModal`):**
+   - Displays all mapped chambers (`doctor_clinic_links` + `network_doctors`) with per-chamber services, active bookings with that doctor, `For Me` / `For Others` booking, and `Visits`, `Rx`, and `Labs` tabs.
+4. **Top Quick-Access `ReportsHubSheet` & Doctor-Attributed Upload (`supabase/migrations/20261220150000_patient_documents_doctor_attribution.sql`):**
+   - Home's `Reports` tile and top notification bell open `ReportsHubSheet`, organizing doctor remarks (`Dr. X · Clinic Y · Re: [Report]`) and uploaded lab reports grouped by doctor & clinic.
+   - Upload modal pairs each report with an **"Ordered By / Send To Doctor (`Dr. X · Clinic Y`)"** selector writing `doctor_name`, `resource_id`, and `network_doctor_id` on `patient_documents` and notifying both the ordering doctor and clinic CRM desk (`organization_id`).
+

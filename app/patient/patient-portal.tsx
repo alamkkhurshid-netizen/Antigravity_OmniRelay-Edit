@@ -3,6 +3,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PatientWorkspaceEnhanced } from "@/components/patient/patient-workspace-enhanced";
 import { PatientWhatsappChat } from "@/components/patient/patient-whatsapp-chat";
+import {
+  ClinicBookingSheet,
+  Doctor360Sheet,
+  DoctorsDirectoryModal,
+  ReportsHubSheet,
+  type DirectoryClinic,
+  type DirectoryDoctor,
+  type PortalApptSummary,
+} from "@/components/patient/medics-booking-sheets";
 import { createClient } from "@/lib/supabase/client";
 import { expandIndianDose, parseScheduleSlots } from "@/lib/rx/indian-rx-helpers";
 import {
@@ -14,6 +23,7 @@ import {
   Clock,
   ShieldCheck,
   ChevronRight,
+  ChevronDown,
   Download,
   AlertCircle,
   Loader2,
@@ -29,10 +39,10 @@ import {
   Stethoscope,
   Pill,
   Star,
-  MapPin,
   LogOut,
   HeartPulse,
   Mail,
+  Building2,
 } from "lucide-react";
 
 type Payment = {
@@ -118,13 +128,18 @@ type VaultDocument = {
   doctor_remark?: string | null;
   reviewed_by?: string | null;
   reviewed_at?: string | null;
+  doctor_name?: string | null;
+  clinic_name?: string | null;
+  organization_id?: string | null;
   created_at: string;
 };
 
 type DoctorMessage = {
   id: string;
   document_id?: string | null;
+  document_title?: string | null;
   doctor_name: string;
+  clinic_name?: string | null;
   message: string;
   is_read?: boolean;
   created_at: string;
@@ -242,10 +257,21 @@ export function PatientPortal({ token }: { token: string }) {
   const [uploadModalOpen, setUploadModalOpen] = useState(false);
   const [uploadTitle, setUploadTitle] = useState("");
   const [uploadType, setUploadType] = useState<"lab_report" | "prescription" | "imaging" | "other">("lab_report");
+  const [uploadDoctorName, setUploadDoctorName] = useState("");
+  const [uploadOrganizationId, setUploadOrganizationId] = useState("");
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
   const [uploadSuccess, setUploadSuccess] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Interactive Booking & Clinical Hub Modals/Sheets
+  const [directoryClinics, setDirectoryClinics] = useState<DirectoryClinic[]>([]);
+  const [directoryDoctors, setDirectoryDoctors] = useState<DirectoryDoctor[]>([]);
+  const [activeClinicSheet, setActiveClinicSheet] = useState<DirectoryClinic | null>(null);
+  const [activeDoctorSheet, setActiveDoctorSheet] = useState<DirectoryDoctor | null>(null);
+  const [doctorsDirectoryOpen, setDoctorsDirectoryOpen] = useState(false);
+  const [reportsHubOpen, setReportsHubOpen] = useState(false);
+  const [bookingBanner, setBookingBanner] = useState("");
 
   // Clinical Chat State
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
@@ -278,13 +304,20 @@ export function PatientPortal({ token }: { token: string }) {
   const load = useCallback(async () => {
     setBusy(true);
     try {
-      const response = await fetch(`/api/patient/portal?token=${encodeURIComponent(token)}`, {
-        cache: "no-store",
-        referrerPolicy: "no-referrer",
-        credentials: "same-origin",
-      });
-      const body = await response.json();
-      if (!response.ok) {
+      const [portalRes, dirRes] = await Promise.all([
+        fetch(`/api/patient/portal?token=${encodeURIComponent(token)}`, {
+          cache: "no-store",
+          referrerPolicy: "no-referrer",
+          credentials: "same-origin",
+        }),
+        fetch(`/api/patient/booking-directory?token=${encodeURIComponent(token)}`, {
+          cache: "no-store",
+          referrerPolicy: "no-referrer",
+          credentials: "same-origin",
+        }).catch(() => null),
+      ]);
+      const body = await portalRes.json();
+      if (!portalRes.ok) {
         setError(body.error);
         setData(null);
       } else {
@@ -293,6 +326,11 @@ export function PatientPortal({ token }: { token: string }) {
         if (!isDemoPortal) {
           window.history.replaceState({}, "", "/patient");
         }
+      }
+      if (dirRes && dirRes.ok) {
+        const dirBody = await dirRes.json();
+        if (Array.isArray(dirBody.clinics)) setDirectoryClinics(dirBody.clinics);
+        if (Array.isArray(dirBody.doctors)) setDirectoryDoctors(dirBody.doctors);
       }
     } catch {
       setError("Network error connecting to your Health Vault.");
@@ -508,11 +546,45 @@ export function PatientPortal({ token }: { token: string }) {
     setUploading(true);
     setUploadSuccess("");
 
+    const chosenDoctorName = uploadDoctorName || doctorName;
+    const matchedDoc = directoryDoctors.find(
+      (d) =>
+        d.full_name.replace(/^Dr\.\s*/i, "").trim().toLowerCase() ===
+        chosenDoctorName.replace(/^Dr\.\s*/i, "").trim().toLowerCase()
+    );
+    const chosenChamber = matchedDoc?.chambers.find(
+      (ch) => !uploadOrganizationId || ch.organization_id === uploadOrganizationId
+    ) || matchedDoc?.chambers[0];
+    const resolvedOrgId = uploadOrganizationId || chosenChamber?.organization_id || data?.organization?.id || "";
+    const resolvedClinicName = chosenChamber?.clinic_name || data?.organization?.name || data?.business || "Primary Clinic";
+
     if (isDemoPortal) {
-      setUploadSuccess("Preview mode: lab upload UI validated! Live patient sessions save encrypted files to DPDP Health Vault.");
+      const demoNewDoc: VaultDocument = {
+        id: `demo-doc-${crypto.randomUUID()}`,
+        title: uploadTitle || selectedFile.name,
+        document_type: uploadType,
+        storage_path: "",
+        file_url: null,
+        mime_type: selectedFile.type || "application/pdf",
+        file_size_bytes: selectedFile.size,
+        uploaded_by_patient: true,
+        doctor_name: chosenDoctorName,
+        clinic_name: resolvedClinicName,
+        organization_id: resolvedOrgId || null,
+        doctor_remark: null,
+        created_at: new Date().toISOString(),
+      };
+      setData((prev) =>
+        prev ? { ...prev, documents: [demoNewDoc, ...(prev.documents ?? [])] } : prev
+      );
+      setUploadSuccess(`Shared with ${chosenDoctorName} & ${resolvedClinicName} CRM Desk!`);
       setSelectedFile(null);
       setUploadTitle("");
       setUploading(false);
+      setTimeout(() => {
+        setUploadModalOpen(false);
+        setUploadSuccess("");
+      }, 1100);
       return;
     }
 
@@ -520,6 +592,10 @@ export function PatientPortal({ token }: { token: string }) {
     formData.append("file", selectedFile);
     formData.append("documentType", uploadType);
     formData.append("title", uploadTitle || selectedFile.name);
+    if (chosenDoctorName) formData.append("doctorName", chosenDoctorName);
+    if (resolvedOrgId) formData.append("organizationId", resolvedOrgId);
+    if (chosenChamber?.resource_id) formData.append("resourceId", chosenChamber.resource_id);
+    if (matchedDoc?.doctor_id) formData.append("networkDoctorId", matchedDoc.doctor_id);
 
     try {
       const res = await fetch("/api/patient/portal/upload", {
@@ -532,7 +608,7 @@ export function PatientPortal({ token }: { token: string }) {
       if (!res.ok) {
         alert(body.error || "Upload failed.");
       } else {
-        setUploadSuccess("Document uploaded securely to your Health Vault!");
+        setUploadSuccess(`Uploaded & shared with ${chosenDoctorName} and clinic desk!`);
         setSelectedFile(null);
         setUploadTitle("");
         setTimeout(() => {
@@ -572,7 +648,26 @@ export function PatientPortal({ token }: { token: string }) {
 
   async function act(action: "cancel" | "reschedule", appointment: Appointment, startsAt?: string) {
     if (isDemoPortal) {
-      setError("Interactive Preview Mode: rescheduling & cancellation write to Supabase in live patient links.");
+      setData((prev) => {
+        if (!prev) return prev;
+        return {
+          ...prev,
+          appointments: prev.appointments.map((a) =>
+            a.id === appointment.id
+              ? {
+                  ...a,
+                  status: action === "cancel" ? "cancelled" : "confirmed",
+                  starts_at: startsAt || a.starts_at,
+                }
+              : a
+          ),
+        };
+      });
+      setBookingBanner(
+        action === "cancel"
+          ? `Appointment with ${appointment.provider} cancelled.`
+          : `Appointment with ${appointment.provider} rescheduled.`
+      );
       setMoving(null);
       return;
     }
@@ -601,6 +696,104 @@ export function PatientPortal({ token }: { token: string }) {
     setData(null);
     setError("You have signed out. Request a fresh secure link in WhatsApp whenever you need access.");
     setBusy(false);
+  }
+
+  function openClinicBySlugOrName(slugOrName?: string) {
+    const q = (slugOrName || "").trim().toLowerCase();
+    const matched =
+      directoryClinics.find((c) => c.slug.toLowerCase() === q || c.name.toLowerCase() === q) ||
+      directoryClinics[0] || {
+        organization_id: data?.organization?.id || "primary-clinic",
+        name: data?.organization?.name || data?.business || "Aurelia Medicity · Kolkata",
+        slug: data?.organization?.slug || data?.appointments?.[0]?.slug || "aurelia-medicity",
+        locality: data?.organization?.locality || data?.patient?.locality || "Salt Lake Sector V, Kolkata",
+        pincode: data?.organization?.pincode || data?.patient?.pincode || "700091",
+        phone: "+91 93304 83304",
+        locations: [{ id: "loc-1", name: "Main Chamber" }],
+        services: [{ id: "svc-1", name: "OPD Consultation", duration_minutes: 20, price_paise: 80000 }],
+        resources: [{ id: "doc-1", name: data?.primary_doctor ? `Dr. ${data.primary_doctor}` : "Dr. Aarav Sengupta (MD)" }],
+        assignments: [],
+      };
+    setActiveDoctorSheet(null);
+    setDoctorsDirectoryOpen(false);
+    setActiveClinicSheet(matched);
+  }
+
+  function openDoctorByName(name: string) {
+    const needle = name.replace(/^Dr\.\s*/i, "").trim().toLowerCase();
+    const matched =
+      directoryDoctors.find(
+        (d) =>
+          d.full_name.replace(/^Dr\.\s*/i, "").trim().toLowerCase() === needle ||
+          d.full_name.toLowerCase().includes(needle)
+      ) ||
+      directoryDoctors[0] || {
+        key: needle || "primary-doc",
+        full_name: name.startsWith("Dr.") ? name : `Dr. ${name}`,
+        specialty: "Attending Specialist",
+        phone_e164: "+91 93304 83304",
+        chambers: [
+          {
+            organization_id: data?.organization?.id || "primary-clinic",
+            clinic_name: data?.organization?.name || data?.business || "Aurelia Medicity · Kolkata",
+            clinic_slug: data?.organization?.slug || "aurelia-medicity",
+            role: "Primary Consultant",
+            payment_mode: "pay_at_location",
+            location_id: data?.appointments?.[0]?.location_id || null,
+            chamber_name: data?.appointments?.[0]?.location || "Main Chamber",
+            locality: data?.organization?.locality || "Salt Lake Sector V, Kolkata",
+            pincode: data?.organization?.pincode || "700091",
+            phone: "+91 93304 83304",
+            resource_id: data?.appointments?.[0]?.resource_id || null,
+            services: [{ id: "svc-1", name: "OPD Consultation", duration_minutes: 20, price_paise: 80000 }],
+          },
+        ],
+      };
+    setActiveClinicSheet(null);
+    setDoctorsDirectoryOpen(false);
+    setReportsHubOpen(false);
+    setActiveDoctorSheet(matched);
+  }
+
+  function openUploadForDoctor(targetDoctorName?: string, targetOrgId?: string | null) {
+    const resolvedDoc = targetDoctorName || doctorName;
+    const matchedDoc = directoryDoctors.find(
+      (d) => d.full_name.replace(/^Dr\.\s*/i, "").trim().toLowerCase() === resolvedDoc.replace(/^Dr\.\s*/i, "").trim().toLowerCase()
+    );
+    const resolvedOrg =
+      targetOrgId ||
+      matchedDoc?.chambers[0]?.organization_id ||
+      directoryDoctors[0]?.chambers[0]?.organization_id ||
+      data?.organization?.id ||
+      "";
+    setUploadDoctorName(matchedDoc?.full_name || resolvedDoc);
+    setUploadOrganizationId(resolvedOrg);
+    setUploadModalOpen(true);
+  }
+
+  function handleBookingConfirmed(newAppt: PortalApptSummary, bookingRef: string) {
+    const apptRecord: Appointment = {
+      id: newAppt.id,
+      starts_at: newAppt.starts_at,
+      ends_at: newAppt.ends_at,
+      status: newAppt.status,
+      payment_status: "pay_at_clinic",
+      payment: null,
+      service_id: newAppt.service_id,
+      location_id: newAppt.location_id,
+      resource_id: newAppt.resource_id,
+      service: newAppt.service,
+      location: newAppt.location,
+      provider: newAppt.provider,
+      slug: newAppt.slug,
+    };
+    setData((prev) =>
+      prev ? { ...prev, appointments: [apptRecord, ...prev.appointments] } : prev
+    );
+    setBookingBanner(`Booking confirmed (${bookingRef}) · ${newAppt.provider}`);
+    if (!isDemoPortal) {
+      void load();
+    }
   }
 
   const upcoming = (data?.appointments ?? [])
@@ -806,19 +999,17 @@ export function PatientPortal({ token }: { token: string }) {
           </div>
         )}
 
-        {/* Top Preview Banner when testing via ?demo=portal */}
-        {isDemoPortal && data && (
-          <div className="bg-[#E8F3F1] border-b border-[#199A8E]/15 px-4 py-2 flex items-center justify-between gap-2 text-[11px] text-[#101623]">
-            <span className="font-semibold flex items-center gap-1.5">
-              <span className="size-2 rounded-full bg-[#199A8E]" />
-              Interactive Preview · Medics Clinical Theme
-            </span>
-            <a
-              href="/login?next=/app/contacts"
-              className="font-bold text-[#199A8E] underline shrink-0"
+        {/* Booking Confirmation Toast Banner */}
+        {bookingBanner && (
+          <div className="bg-[#E8F3F1] border-b border-[#199A8E]/20 px-4 py-2 flex items-center justify-between gap-2 text-xs text-[#101623]">
+            <span className="font-medium text-[#199A8E]">{bookingBanner}</span>
+            <button
+              type="button"
+              onClick={() => setBookingBanner("")}
+              className="text-[#717784] hover:text-[#101623] px-1 cursor-pointer"
             >
-              CRM Login
-            </a>
+              ✕
+            </button>
           </div>
         )}
 
@@ -875,11 +1066,16 @@ export function PatientPortal({ token }: { token: string }) {
               {activeTab === "home" && (
                 <div className="px-5 pt-5 pb-4 space-y-5">
                   <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <p className="text-[11px] font-semibold text-[#199A8E] flex items-center gap-1.5 mb-1">
-                        <ShieldCheck className="size-3.5" />
-                        <span>{data.organization?.name || data.business || "Synthycon Care Pass"}</span>
-                      </p>
+                    <div className="min-w-0">
+                      <button
+                        type="button"
+                        onClick={() => openClinicBySlugOrName(data.organization?.slug || data.appointments?.[0]?.slug || data.business)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#E8F3F1] hover:bg-[#d8ebe8] text-[12px] font-semibold text-[#199A8E] transition mb-2 max-w-full cursor-pointer"
+                      >
+                        <ShieldCheck className="size-3.5 shrink-0" />
+                        <span className="truncate">{data.organization?.name || data.business || "Aurelia Medicity · Kolkata"}</span>
+                        <ChevronDown className="size-3.5 shrink-0" />
+                      </button>
                       <h1 className="text-[22px] leading-[29px] font-semibold text-[#101623] tracking-tight">
                         Find your desired
                         <br />
@@ -887,13 +1083,10 @@ export function PatientPortal({ token }: { token: string }) {
                       </h1>
                     </div>
 
-                    <div className="flex items-center gap-2 pt-1">
+                    <div className="flex items-center gap-2 pt-1 shrink-0">
                       <button
                         type="button"
-                        onClick={() => {
-                          setScheduleSubTab("reports");
-                          setActiveTab("schedule");
-                        }}
+                        onClick={() => setReportsHubOpen(true)}
                         aria-label="Open doctor messages & lab reports"
                         className="relative size-10 rounded-full bg-[#FBFBFB] border border-[#E8F3F1] hover:bg-[#E8F3F1] grid place-items-center text-[#101623] transition cursor-pointer"
                       >
@@ -912,7 +1105,7 @@ export function PatientPortal({ token }: { token: string }) {
                       type="search"
                       value={homeSearch}
                       onChange={(e) => setHomeSearch(e.target.value)}
-                      placeholder="Search doctor, medicines, lab reports..."
+                      placeholder="Search clinic, doctor, medicines, lab reports..."
                       className="w-full bg-transparent text-xs text-[#101623] placeholder:text-[#717784] focus:outline-none"
                     />
                   </div>
@@ -922,37 +1115,197 @@ export function PatientPortal({ token }: { token: string }) {
                       <div className="font-semibold text-[#101623]">Quick Matches</div>
                       <button
                         type="button"
-                        onClick={() => {
-                          setScheduleSubTab("upcoming");
-                          setActiveTab("schedule");
-                        }}
+                        onClick={() => openClinicBySlugOrName(data.organization?.slug || data.business)}
                         className="w-full text-left px-3 py-2 rounded-xl bg-white border border-[#E8F3F1] hover:border-[#199A8E] flex items-center justify-between cursor-pointer"
                       >
-                        <span>Appointments &amp; {doctorName}</span>
+                        <span>{data.organization?.name || data.business} · Clinic Booking</span>
                         <ChevronRight className="size-4 text-[#199A8E]" />
                       </button>
                       <button
                         type="button"
-                        onClick={() => {
-                          setScheduleSubTab("reports");
-                          setActiveTab("schedule");
-                        }}
+                        onClick={() => setDoctorsDirectoryOpen(true)}
                         className="w-full text-left px-3 py-2 rounded-xl bg-white border border-[#E8F3F1] hover:border-[#199A8E] flex items-center justify-between cursor-pointer"
                       >
-                        <span>Digital Prescriptions ({data.prescriptions.length}) &amp; Reports ({data.documents?.length ?? 0})</span>
+                        <span>Visited Doctors ({directoryDoctors.length || 1}) &amp; Chambers</span>
+                        <ChevronRight className="size-4 text-[#199A8E]" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setReportsHubOpen(true)}
+                        className="w-full text-left px-3 py-2 rounded-xl bg-white border border-[#E8F3F1] hover:border-[#199A8E] flex items-center justify-between cursor-pointer"
+                      >
+                        <span>Reports ({data.documents?.length ?? 0}) &amp; Doctor Remarks ({data.doctor_messages?.length ?? 0})</span>
                         <ChevronRight className="size-4 text-[#199A8E]" />
                       </button>
                     </div>
                   )}
 
+                  {/* Top Upcoming Bookings Carousel (Prominent Quick-Action Hub) */}
+                  <div className="space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <h2 className="text-[16px] font-semibold text-[#101623]">Upcoming Bookings</h2>
+                      <div className="flex items-center gap-3">
+                        <button
+                          type="button"
+                          onClick={() => openClinicBySlugOrName(data.organization?.slug || data.business)}
+                          className="text-xs font-semibold text-[#199A8E] hover:underline cursor-pointer"
+                        >
+                          + Book New
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setScheduleSubTab("upcoming");
+                            setActiveTab("schedule");
+                          }}
+                          className="text-xs font-medium text-[#717784] hover:text-[#101623] cursor-pointer"
+                        >
+                          See all
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="flex gap-3 overflow-x-auto snap-x snap-mandatory pb-1">
+                      {upcoming.length === 0 ? (
+                        <div className="min-w-full snap-center rounded-[16px] bg-gradient-to-br from-[#199A8E] to-[#148278] text-white p-4 space-y-3">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[11px] font-semibold bg-white/15 px-2.5 py-0.5 rounded-full">
+                              Care Pass Active
+                            </span>
+                            <span className="text-[11px] text-white/80">Instant Booking</span>
+                          </div>
+                          <div>
+                            <div className="text-[15px] font-semibold">No upcoming clinic visits</div>
+                            <p className="text-xs text-white/85 mt-0.5">
+                              Book a visit for yourself or family members in seconds.
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => openClinicBySlugOrName(data.organization?.slug || data.business)}
+                            className="inline-flex items-center gap-1.5 h-9 px-4 rounded-full bg-white text-[#199A8E] text-xs font-semibold cursor-pointer"
+                          >
+                            <Calendar className="size-3.5" />
+                            <span>Book Visit Now</span>
+                          </button>
+                        </div>
+                      ) : (
+                        upcoming.map((a, idx) => {
+                          const clinicTitle = a.location || data.organization?.name || data.business || "Clinic Visit";
+                          const isPrimary = idx === 0;
+                          return (
+                            <div
+                              key={a.id}
+                              className={`min-w-[88%] snap-center rounded-[16px] p-4 space-y-3 border transition ${
+                                isPrimary
+                                  ? "bg-[#199A8E] border-[#199A8E] text-white shadow-[0_12px_28px_-10px_rgba(25,154,142,0.45)]"
+                                  : "bg-white border-[#E8F3F1] text-[#101623]"
+                              }`}
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => openClinicBySlugOrName(a.slug || clinicTitle)}
+                                  className={`inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-0.5 rounded-full truncate max-w-[70%] cursor-pointer ${
+                                    isPrimary
+                                      ? "bg-white/20 text-white hover:bg-white/30"
+                                      : "bg-[#E8F3F1] text-[#199A8E] hover:bg-[#d8ebe8]"
+                                  }`}
+                                >
+                                  <Building2 className="size-3 shrink-0" />
+                                  <span className="truncate">{clinicTitle}</span>
+                                  <ChevronRight className="size-3 shrink-0" />
+                                </button>
+                                <span
+                                  className={`text-[11px] font-semibold uppercase tracking-wide ${
+                                    isPrimary ? "text-white/90" : "text-[#199A8E]"
+                                  }`}
+                                >
+                                  {a.status}
+                                </span>
+                              </div>
+
+                              <div>
+                                <button
+                                  type="button"
+                                  onClick={() => openDoctorByName(a.provider)}
+                                  className={`text-left text-[16px] font-semibold hover:underline flex items-center gap-1.5 cursor-pointer ${
+                                    isPrimary ? "text-white" : "text-[#101623]"
+                                  }`}
+                                >
+                                  <span>{a.provider}</span>
+                                  <ChevronRight className="size-4 shrink-0" />
+                                </button>
+                                <p
+                                  className={`text-xs mt-0.5 truncate ${
+                                    isPrimary ? "text-white/85" : "text-[#717784]"
+                                  }`}
+                                >
+                                  {a.service}
+                                </p>
+                              </div>
+
+                              <div
+                                className={`flex items-center gap-2 text-xs ${
+                                  isPrimary ? "text-white/95" : "text-[#555555]"
+                                }`}
+                              >
+                                <Calendar className="size-3.5 shrink-0" />
+                                <span>{format(a.starts_at, true)}</span>
+                              </div>
+
+                              <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setMoving(a);
+                                    setDate(dateKey(new Date()));
+                                    setScheduleSubTab("upcoming");
+                                    setActiveTab("schedule");
+                                  }}
+                                  className={`h-8 px-3 rounded-full text-[11px] font-semibold cursor-pointer transition ${
+                                    isPrimary
+                                      ? "bg-white text-[#199A8E] hover:bg-[#E8F3F1]"
+                                      : "bg-[#199A8E] text-white hover:bg-[#148278]"
+                                  }`}
+                                >
+                                  Reschedule
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => confirm(`Cancel visit with ${a.provider}?`) && act("cancel", a)}
+                                  className={`h-8 px-3 rounded-full text-[11px] font-semibold cursor-pointer transition ${
+                                    isPrimary
+                                      ? "bg-white/15 text-white hover:bg-white/25"
+                                      : "bg-rose-50 text-rose-600 hover:bg-rose-100"
+                                  }`}
+                                >
+                                  Cancel
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => openDoctorByName(a.provider)}
+                                  className={`h-8 px-3 rounded-full text-[11px] font-semibold cursor-pointer transition ${
+                                    isPrimary
+                                      ? "bg-white/15 text-white hover:bg-white/25"
+                                      : "bg-[#E8F3F1] text-[#199A8E] hover:bg-[#d8ebe8]"
+                                  }`}
+                                >
+                                  Book Again
+                                </button>
+                              </div>
+                            </div>
+                          );
+                        })
+                      )}
+                    </div>
+                  </div>
+
                   {/* Medics 4-Tile Category Grid */}
                   <div className="grid grid-cols-4 gap-3 text-center">
                     <button
                       type="button"
-                      onClick={() => {
-                        setScheduleSubTab("upcoming");
-                        setActiveTab("schedule");
-                      }}
+                      onClick={() => setDoctorsDirectoryOpen(true)}
                       className="flex flex-col items-center gap-1.5 group cursor-pointer"
                     >
                       <div className="w-full h-14 rounded-[16px] bg-white border border-[#F2F4F7] shadow-[0_12px_32px_-8px_rgba(0,0,0,0.08)] group-hover:border-[#199A8E]/40 grid place-items-center text-[#199A8E] transition">
@@ -977,10 +1330,7 @@ export function PatientPortal({ token }: { token: string }) {
 
                     <button
                       type="button"
-                      onClick={() => {
-                        setScheduleSubTab("reports");
-                        setActiveTab("schedule");
-                      }}
+                      onClick={() => setReportsHubOpen(true)}
                       className="flex flex-col items-center gap-1.5 group cursor-pointer"
                     >
                       <div className="w-full h-14 rounded-[16px] bg-white border border-[#F2F4F7] shadow-[0_12px_32px_-8px_rgba(0,0,0,0.08)] group-hover:border-[#199A8E]/40 grid place-items-center text-[#199A8E] transition">
@@ -1028,66 +1378,66 @@ export function PatientPortal({ token }: { token: string }) {
                       <h2 className="text-[16px] font-semibold text-[#101623]">Your Care Team</h2>
                       <button
                         type="button"
-                        onClick={() => setActiveTab("chat")}
+                        onClick={() => setDoctorsDirectoryOpen(true)}
                         className="text-xs font-medium text-[#199A8E] hover:underline cursor-pointer"
                       >
-                        Message doctor
+                        See all doctors
                       </button>
                     </div>
 
                     <div className="flex gap-3 overflow-x-auto pb-1">
-                      <button
-                        type="button"
-                        onClick={() => setActiveTab("chat")}
-                        className="min-w-[155px] rounded-[12px] border border-[#E8F3F1] bg-white p-3 text-left hover:border-[#199A8E] transition space-y-2 shrink-0 cursor-pointer"
-                      >
-                        <div className="size-14 rounded-full bg-[#E8F3F1] text-[#199A8E] mx-auto grid place-items-center">
-                          <Stethoscope className="size-6" />
-                        </div>
-                        <div>
-                          <div className="text-xs font-semibold text-[#101623] truncate">
-                            Dr. {resolvedPrimaryDoctor}
+                      {(directoryDoctors.length > 0
+                        ? directoryDoctors
+                        : [
+                            {
+                              key: "primary",
+                              full_name: `Dr. ${resolvedPrimaryDoctor}`,
+                              specialty: "Attending Consultant",
+                              phone_e164: "+91 93304 83304",
+                              chambers: [
+                                {
+                                  organization_id: data.organization?.id || "primary",
+                                  clinic_name: data.organization?.name || data.business,
+                                  clinic_slug: data.organization?.slug || "aurelia-medicity",
+                                  role: "Primary",
+                                  payment_mode: "pay_at_location",
+                                  location_id: null,
+                                  chamber_name: "Main Chamber",
+                                  locality: data.organization?.locality || "Salt Lake",
+                                  pincode: data.organization?.pincode || "700091",
+                                  phone: "+91 93304 83304",
+                                  resource_id: null,
+                                  services: [],
+                                },
+                              ],
+                            },
+                          ]
+                      ).map((doc) => (
+                        <button
+                          key={doc.key}
+                          type="button"
+                          onClick={() => openDoctorByName(doc.full_name)}
+                          className="min-w-[162px] rounded-[12px] border border-[#E8F3F1] bg-white p-3 text-left hover:border-[#199A8E] transition space-y-2 shrink-0 cursor-pointer"
+                        >
+                          <div className="size-12 rounded-full bg-[#E8F3F1] text-[#199A8E] mx-auto grid place-items-center">
+                            <Stethoscope className="size-5" />
                           </div>
-                          <div className="text-[11px] text-[#717784] truncate">
-                            {data.organization?.name || data.business}
+                          <div>
+                            <div className="text-xs font-semibold text-[#101623] truncate">
+                              {doc.full_name}
+                            </div>
+                            <div className="text-[11px] text-[#717784] truncate">
+                              {doc.specialty}
+                            </div>
                           </div>
-                        </div>
-                        <div className="flex items-center justify-between text-[10px]">
-                          <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-[#E8F3F1] text-[#199A8E] font-semibold">
-                            <Star className="size-2.5 fill-[#199A8E]" /> Verified
-                          </span>
-                          <span className="text-[#717784] flex items-center gap-0.5 truncate">
-                            <MapPin className="size-2.5" /> Primary
-                          </span>
-                        </div>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setScheduleSubTab("upcoming");
-                          setActiveTab("schedule");
-                        }}
-                        className="min-w-[155px] rounded-[12px] border border-[#E8F3F1] bg-[#FBFBFB] p-3 text-left hover:border-[#199A8E] transition space-y-2 shrink-0 cursor-pointer"
-                      >
-                        <div className="size-14 rounded-full bg-[#E8F3F1] text-[#199A8E] mx-auto grid place-items-center">
-                          <Calendar className="size-6" />
-                        </div>
-                        <div>
-                          <div className="text-xs font-semibold text-[#101623] truncate">
-                            {upcoming.length > 0 ? `${upcoming.length} Upcoming Visit` : "Book Follow-Up"}
+                          <div className="flex items-center justify-between text-[10px]">
+                            <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-[#E8F3F1] text-[#199A8E] font-semibold">
+                              <Star className="size-2.5 fill-[#199A8E]" /> {doc.chambers.length} {doc.chambers.length === 1 ? "clinic" : "clinics"}
+                            </span>
+                            <span className="text-[#199A8E] font-semibold">Open →</span>
                           </div>
-                          <div className="text-[11px] text-[#717784] truncate">
-                            {upcoming[0] ? format(upcoming[0].starts_at, false) : "Instant clinic slot"}
-                          </div>
-                        </div>
-                        <div className="flex items-center justify-between text-[10px]">
-                          <span className="px-1.5 py-0.5 rounded bg-[#E8F3F1] text-[#199A8E] font-semibold">
-                            Schedule
-                          </span>
-                          <span className="text-[#199A8E] font-semibold">Open →</span>
-                        </div>
-                      </button>
+                        </button>
+                      ))}
                     </div>
                   </div>
 
@@ -1103,6 +1453,7 @@ export function PatientPortal({ token }: { token: string }) {
                         setScheduleSubTab("upcoming");
                         setActiveTab("schedule");
                       }}
+                      hideBookingsCarousel={true}
                       demoMode={isDemoPortal}
                     />
                   </div>
@@ -1115,12 +1466,12 @@ export function PatientPortal({ token }: { token: string }) {
                         <span>Upload Lab Reports or Scans</span>
                       </h3>
                       <p className="text-[11px] text-[#555555] mt-0.5">
-                        Share blood tests directly with {doctorName}.
+                        Share directly with {doctorName} &amp; clinic desk.
                       </p>
                     </div>
                     <button
                       type="button"
-                      onClick={() => setUploadModalOpen(true)}
+                      onClick={() => openUploadForDoctor(doctorName, data.organization?.id)}
                       className="bg-[#199A8E] hover:bg-[#148278] text-white font-semibold text-xs px-3.5 py-2 rounded-full transition shrink-0 flex items-center gap-1 cursor-pointer"
                     >
                       <Plus className="size-3.5" />
@@ -1220,14 +1571,29 @@ export function PatientPortal({ token }: { token: string }) {
                           <div key={a.id} className="rounded-[12px] border border-[#E8F3F1] bg-white p-4 space-y-3.5">
                             <div className="flex items-start justify-between gap-3">
                               <div className="min-w-0">
-                                <h3 className="text-[16px] font-semibold text-[#101623] truncate">{a.provider}</h3>
-                                <p className="text-xs text-[#717784] truncate">
+                                <button
+                                  type="button"
+                                  onClick={() => openDoctorByName(a.provider)}
+                                  className="text-[15px] font-semibold text-[#101623] hover:text-[#199A8E] truncate text-left block cursor-pointer"
+                                >
+                                  {a.provider}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => openClinicBySlugOrName(a.slug || a.location)}
+                                  className="text-xs text-[#717784] hover:text-[#199A8E] truncate text-left block cursor-pointer"
+                                >
                                   {a.service} · {a.location}
-                                </p>
+                                </button>
                               </div>
-                              <div className="size-11 rounded-full bg-[#E8F3F1] text-[#199A8E] grid place-items-center shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => openDoctorByName(a.provider)}
+                                aria-label={`Open ${a.provider} profile`}
+                                className="size-11 rounded-full bg-[#E8F3F1] text-[#199A8E] grid place-items-center shrink-0 cursor-pointer"
+                              >
                                 <Stethoscope className="size-5" />
-                              </div>
+                              </button>
                             </div>
 
                             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#555555]">
@@ -1332,11 +1698,23 @@ export function PatientPortal({ token }: { token: string }) {
                         past.map((a) => (
                           <div key={a.id} className="rounded-[12px] border border-[#E8F3F1] bg-white p-4 space-y-2">
                             <div className="flex items-start justify-between gap-3">
-                              <div>
-                                <div className="text-[15px] font-semibold text-[#101623]">{a.provider}</div>
-                                <div className="text-xs text-[#717784]">{a.service} · {a.location}</div>
+                              <div className="min-w-0">
+                                <button
+                                  type="button"
+                                  onClick={() => openDoctorByName(a.provider)}
+                                  className="text-[15px] font-semibold text-[#101623] hover:text-[#199A8E] truncate text-left block cursor-pointer"
+                                >
+                                  {a.provider}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => openClinicBySlugOrName(a.slug || a.location)}
+                                  className="text-xs text-[#717784] hover:text-[#199A8E] truncate text-left block cursor-pointer"
+                                >
+                                  {a.service} · {a.location}
+                                </button>
                               </div>
-                              <span className="text-[10px] font-semibold uppercase px-2 py-0.5 rounded-full bg-[#E8F3F1] text-[#199A8E] capitalize">
+                              <span className="text-[10px] font-semibold uppercase px-2 py-0.5 rounded-full bg-[#E8F3F1] text-[#199A8E] capitalize shrink-0">
                                 {a.status.replace("_", " ")}
                               </span>
                             </div>
@@ -1355,28 +1733,40 @@ export function PatientPortal({ token }: { token: string }) {
                       {(data.doctor_messages?.length ?? 0) > 0 && (
                         <div className="space-y-2">
                           <div className="text-xs font-semibold text-[#101623]">
-                            Doctor Messages ({data.doctor_messages?.length})
+                            Doctor Messages on Your Reports ({data.doctor_messages?.length})
                           </div>
                           {data.doctor_messages!.map((msg) => (
                             <div key={msg.id} className="rounded-[12px] bg-[#E8F3F1] border border-[#199A8E]/20 p-3.5 space-y-1">
-                              <div className="flex items-center justify-between text-[11px]">
-                                <span className="font-semibold text-[#199A8E]">{msg.doctor_name}</span>
-                                <span className="text-[#717784]">{format(msg.created_at, true)}</span>
+                              <div className="flex items-center justify-between gap-2 text-[11px]">
+                                <button
+                                  type="button"
+                                  onClick={() => openDoctorByName(msg.doctor_name)}
+                                  className="font-semibold text-[#199A8E] hover:underline cursor-pointer text-left truncate"
+                                >
+                                  {msg.doctor_name}
+                                  {msg.clinic_name ? ` · ${msg.clinic_name}` : ""}
+                                </button>
+                                <span className="text-[#717784] shrink-0">{format(msg.created_at, true)}</span>
                               </div>
+                              {msg.document_title && (
+                                <div className="text-[11px] font-semibold text-[#101623]">
+                                  Re: {msg.document_title}
+                                </div>
+                              )}
                               <p className="text-xs text-[#101623] leading-relaxed">{msg.message}</p>
                             </div>
                           ))}
                         </div>
                       )}
 
-                      <div className="space-y-2.5">
+                      <div className="space-y-3">
                         <div className="flex items-center justify-between">
                           <h3 className="text-xs font-semibold text-[#101623]">
-                            Lab Reports &amp; Scans ({data.documents?.length ?? 0})
+                            Lab Reports &amp; Scans by Doctor ({data.documents?.length ?? 0})
                           </h3>
                           <button
                             type="button"
-                            onClick={() => setUploadModalOpen(true)}
+                            onClick={() => openUploadForDoctor(doctorName, data.organization?.id)}
                             className="text-xs font-semibold text-[#199A8E] hover:underline cursor-pointer"
                           >
                             + Add Document
@@ -1388,52 +1778,88 @@ export function PatientPortal({ token }: { token: string }) {
                             <FileText className="size-7 text-[#199A8E] mx-auto" />
                             <p className="text-xs font-semibold text-[#101623]">No reports uploaded yet</p>
                             <p className="text-[11px] text-[#717784]">
-                              Upload blood tests or imaging scans for doctor review.
+                              Upload blood tests or imaging scans under a doctor so both doctor &amp; clinic CRM desk can review.
                             </p>
                           </div>
                         ) : (
-                          data.documents.map((doc) => (
-                            <div key={doc.id} className="rounded-[12px] border border-[#E8F3F1] bg-white p-3.5 space-y-2">
-                              <div className="flex items-start justify-between gap-2">
-                                <div className="min-w-0">
-                                  <div className="flex items-center gap-1.5 flex-wrap">
-                                    <span className="text-xs font-semibold text-[#101623]">{doc.title}</span>
-                                    <span
-                                      className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
-                                        doc.doctor_remark
-                                          ? "bg-[#E8F3F1] text-[#199A8E]"
-                                          : "bg-amber-50 text-amber-800"
-                                      }`}
-                                    >
-                                      {doc.doctor_remark ? "Doctor Reviewed" : "Pending Review"}
-                                    </span>
-                                  </div>
-                                  <div className="text-[10px] text-[#717784] mt-0.5">
-                                    {doc.document_type.replace("_", " ").toUpperCase()} · {format(doc.created_at, true)}
-                                  </div>
-                                </div>
-                                {doc.file_url && (
-                                  <a
-                                    href={doc.file_url}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#E8F3F1] text-[11px] font-semibold text-[#199A8E] shrink-0"
+                          (() => {
+                            const groups = new Map<string, { dr: string; cln: string; orgId?: string | null; docs: VaultDocument[] }>();
+                            for (const d of data.documents) {
+                              const dr = d.doctor_name || d.reviewed_by || doctorName;
+                              const cln = d.clinic_name || data.organization?.name || data.business;
+                              const k = `${dr}__${cln}`;
+                              if (!groups.has(k)) {
+                                groups.set(k, { dr, cln, orgId: d.organization_id, docs: [] });
+                              }
+                              groups.get(k)!.docs.push(d);
+                            }
+                            return Array.from(groups.values()).map((grp) => (
+                              <div key={`${grp.dr}-${grp.cln}`} className="rounded-[14px] border border-[#E8F3F1] bg-[#FBFBFB] p-3 space-y-2.5">
+                                <div className="flex items-center justify-between gap-2 pb-1 border-b border-[#E8F3F1]">
+                                  <button
+                                    type="button"
+                                    onClick={() => openDoctorByName(grp.dr)}
+                                    className="text-left min-w-0 cursor-pointer"
                                   >
-                                    Open <ExternalLink className="size-3" />
-                                  </a>
-                                )}
-                              </div>
-                              {doc.doctor_remark && (
-                                <div className="rounded-xl bg-[#E8F3F1]/70 p-2.5 text-xs text-[#101623]">
-                                  <div className="text-[10px] font-semibold text-[#199A8E] mb-0.5">
-                                    {doc.reviewed_by || "Doctor"}
-                                    {doc.reviewed_at ? ` · ${format(doc.reviewed_at, true)}` : ""}
-                                  </div>
-                                  <p>{doc.doctor_remark}</p>
+                                    <div className="text-xs font-semibold text-[#101623] hover:text-[#199A8E] truncate">
+                                      {grp.dr}
+                                    </div>
+                                    <div className="text-[11px] text-[#717784] truncate">{grp.cln}</div>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => openUploadForDoctor(grp.dr, grp.orgId)}
+                                    className="px-2.5 py-1 rounded-full bg-[#E8F3F1] text-[11px] font-semibold text-[#199A8E] shrink-0 cursor-pointer"
+                                  >
+                                    + Upload
+                                  </button>
                                 </div>
-                              )}
-                            </div>
-                          ))
+
+                                {grp.docs.map((doc) => (
+                                  <div key={doc.id} className="rounded-[12px] border border-[#E8F3F1] bg-white p-3 space-y-2">
+                                    <div className="flex items-start justify-between gap-2">
+                                      <div className="min-w-0">
+                                        <div className="flex items-center gap-1.5 flex-wrap">
+                                          <span className="text-xs font-semibold text-[#101623]">{doc.title}</span>
+                                          <span
+                                            className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                                              doc.doctor_remark
+                                                ? "bg-[#E8F3F1] text-[#199A8E]"
+                                                : "bg-amber-50 text-amber-800"
+                                            }`}
+                                          >
+                                            {doc.doctor_remark ? "Doctor Reviewed" : "Sent to Doctor & Desk"}
+                                          </span>
+                                        </div>
+                                        <div className="text-[10px] text-[#717784] mt-0.5">
+                                          {doc.document_type.replace("_", " ").toUpperCase()} · {format(doc.created_at, true)}
+                                        </div>
+                                      </div>
+                                      {doc.file_url && (
+                                        <a
+                                          href={doc.file_url}
+                                          target="_blank"
+                                          rel="noopener noreferrer"
+                                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#E8F3F1] text-[11px] font-semibold text-[#199A8E] shrink-0"
+                                        >
+                                          Open <ExternalLink className="size-3" />
+                                        </a>
+                                      )}
+                                    </div>
+                                    {doc.doctor_remark && (
+                                      <div className="rounded-xl bg-[#E8F3F1]/70 p-2.5 text-xs text-[#101623]">
+                                        <div className="text-[10px] font-semibold text-[#199A8E] mb-0.5">
+                                          {doc.reviewed_by || grp.dr}
+                                          {doc.reviewed_at ? ` · ${format(doc.reviewed_at, true)}` : ""}
+                                        </div>
+                                        <p>{doc.doctor_remark}</p>
+                                      </div>
+                                    )}
+                                  </div>
+                                ))}
+                              </div>
+                            ));
+                          })()
                         )}
                       </div>
 
@@ -1748,19 +2174,56 @@ export function PatientPortal({ token }: { token: string }) {
               </div>
             )}
 
-            {/* Document Upload Modal */}
+            {/* Document Upload Modal (With Doctor & Clinic CRM Routing) */}
             {uploadModalOpen && (
-              <div className="fixed inset-0 bg-[#101623]/55 z-50 flex items-end sm:items-center justify-center p-3">
+              <div className="fixed inset-0 bg-[#101623]/55 z-[60] flex items-end sm:items-center justify-center p-3">
                 <div className="bg-white w-full max-w-sm rounded-3xl p-5 space-y-3.5 shadow-2xl">
                   <div className="flex items-center justify-between border-b border-[#E8F3F1] pb-2.5">
-                    <h3 className="text-xs font-bold text-[#101623] flex items-center gap-1.5">
+                    <h3 className="text-xs font-semibold text-[#101623] flex items-center gap-1.5">
                       <UploadCloud className="size-4 text-[#199A8E]" />
-                      <span>Upload Medical Document</span>
+                      <span>Upload Report to Doctor &amp; Clinic</span>
                     </h3>
-                    <button onClick={() => setUploadModalOpen(false)} className="text-[#717784] hover:text-[#101623] font-bold">✕</button>
+                    <button onClick={() => setUploadModalOpen(false)} className="text-[#717784] hover:text-[#101623] font-semibold cursor-pointer">✕</button>
                   </div>
 
                   <form onSubmit={handleDocumentUpload} className="space-y-3">
+                    <div>
+                      <label className="text-[11px] font-semibold text-[#101623] block mb-1">
+                        Ordered By / Send To Doctor
+                      </label>
+                      <select
+                        value={`${uploadDoctorName || doctorName}::${uploadOrganizationId}`}
+                        onChange={(e) => {
+                          const [drName, orgId] = e.target.value.split("::");
+                          setUploadDoctorName(drName || doctorName);
+                          setUploadOrganizationId(orgId || "");
+                        }}
+                        className="w-full text-xs p-2.5 rounded-xl border border-[#E8F3F1] bg-[#FBFBFB] text-[#101623]"
+                      >
+                        {(directoryDoctors.length > 0
+                          ? directoryDoctors.flatMap((doc) =>
+                              doc.chambers.map((ch) => ({
+                                key: `${doc.full_name}::${ch.organization_id}`,
+                                label: `${doc.full_name} · ${ch.clinic_name}`,
+                              }))
+                            )
+                          : [
+                              {
+                                key: `${doctorName}::${data.organization?.id || ""}`,
+                                label: `${doctorName} · ${data.organization?.name || data.business}`,
+                              },
+                            ]
+                        ).map((opt) => (
+                          <option key={opt.key} value={opt.key}>
+                            {opt.label}
+                          </option>
+                        ))}
+                      </select>
+                      <p className="text-[10px] text-[#199A8E] mt-1">
+                        Visible immediately to the selected doctor &amp; clinic CRM desk for remarks.
+                      </p>
+                    </div>
+
                     <div>
                       <label className="text-[11px] font-semibold text-[#101623] block mb-1">Document Category</label>
                       <select
@@ -1768,10 +2231,10 @@ export function PatientPortal({ token }: { token: string }) {
                         onChange={(e) => setUploadType(e.target.value as any)}
                         className="w-full text-xs p-2.5 rounded-xl border border-[#E8F3F1] bg-[#FBFBFB]"
                       >
-                        <option value="lab_report">🔬 Diagnostic Lab Report (Blood, Urine)</option>
-                        <option value="prescription">📋 Prescription Scan</option>
-                        <option value="imaging">🩻 Imaging / X-Ray / Scan</option>
-                        <option value="other">📄 Other Clinical Record</option>
+                        <option value="lab_report">Diagnostic Lab Report (Blood, Urine)</option>
+                        <option value="prescription">Prescription Scan</option>
+                        <option value="imaging">Imaging / X-Ray / Scan</option>
+                        <option value="other">Other Clinical Record</option>
                       </select>
                     </div>
 
@@ -1879,6 +2342,101 @@ export function PatientPortal({ token }: { token: string }) {
                 <span className="text-[11px]">Profile</span>
               </button>
             </nav>
+
+            {/* Interactive Sheets & Directories */}
+            {activeClinicSheet && (
+              <ClinicBookingSheet
+                clinic={activeClinicSheet}
+                clinicsList={directoryClinics.length > 0 ? directoryClinics : [activeClinicSheet]}
+                upcomingAtClinic={upcoming.filter(
+                  (a) =>
+                    a.slug === activeClinicSheet.slug ||
+                    a.location.toLowerCase().includes(activeClinicSheet.name.split("·")[0].trim().toLowerCase())
+                )}
+                demoMode={isDemoPortal}
+                selfName={data.patient.full_name}
+                selfPhone={data.patient.phone || "+91 98300 00000"}
+                onClose={() => setActiveClinicSheet(null)}
+                onSelectDoctor={(name) => openDoctorByName(name)}
+                onRescheduleAppt={(appt) => {
+                  const found = upcoming.find((u) => u.id === appt.id);
+                  setActiveClinicSheet(null);
+                  if (found) {
+                    setMoving(found);
+                    setDate(dateKey(new Date()));
+                    setScheduleSubTab("upcoming");
+                    setActiveTab("schedule");
+                  }
+                }}
+                onCancelAppt={(appt) => {
+                  const found = upcoming.find((u) => u.id === appt.id);
+                  if (found && confirm(`Cancel booking with ${found.provider}?`)) {
+                    void act("cancel", found);
+                  }
+                }}
+                onBookingConfirmed={handleBookingConfirmed}
+              />
+            )}
+
+            {activeDoctorSheet && (
+              <Doctor360Sheet
+                doctor={activeDoctorSheet}
+                allUpcoming={upcoming}
+                allPast={past}
+                allPrescriptions={data.prescriptions}
+                allDocuments={data.documents ?? []}
+                demoMode={isDemoPortal}
+                selfName={data.patient.full_name}
+                selfPhone={data.patient.phone || "+91 98300 00000"}
+                onClose={() => setActiveDoctorSheet(null)}
+                onOpenClinic={(slug) => openClinicBySlugOrName(slug)}
+                onOpenChatWithDoctor={() => {
+                  setActiveDoctorSheet(null);
+                  setActiveTab("chat");
+                }}
+                onOpenUploadForDoctor={(drName, orgId) => openUploadForDoctor(drName, orgId)}
+                onRescheduleAppt={(appt) => {
+                  const found = upcoming.find((u) => u.id === appt.id);
+                  setActiveDoctorSheet(null);
+                  if (found) {
+                    setMoving(found);
+                    setDate(dateKey(new Date()));
+                    setScheduleSubTab("upcoming");
+                    setActiveTab("schedule");
+                  }
+                }}
+                onCancelAppt={(appt) => {
+                  const found = upcoming.find((u) => u.id === appt.id);
+                  if (found && confirm(`Cancel visit with ${found.provider}?`)) {
+                    void act("cancel", found);
+                  }
+                }}
+                onBookingConfirmed={handleBookingConfirmed}
+              />
+            )}
+
+            {doctorsDirectoryOpen && (
+              <DoctorsDirectoryModal
+                doctors={directoryDoctors}
+                appointments={[...upcoming, ...past]}
+                onSelectDoctor={(doc) => {
+                  setDoctorsDirectoryOpen(false);
+                  setActiveDoctorSheet(doc);
+                }}
+                onClose={() => setDoctorsDirectoryOpen(false)}
+              />
+            )}
+
+            {reportsHubOpen && (
+              <ReportsHubSheet
+                documents={data.documents ?? []}
+                doctorMessages={data.doctor_messages ?? []}
+                defaultClinicName={data.organization?.name || data.business || "Clinic"}
+                onClose={() => setReportsHubOpen(false)}
+                onOpenUploadForDoctor={(drName, orgId) => openUploadForDoctor(drName, orgId)}
+                onSelectDoctorByName={(drName) => openDoctorByName(drName)}
+              />
+            )}
           </>
         )}
       </main>

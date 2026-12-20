@@ -72,6 +72,30 @@ export async function POST(request: Request) {
     const file = formData.get("file") as File | null;
     const documentType = (formData.get("documentType") as string) || "lab_report";
     const customTitle = (formData.get("title") as string) || "";
+    const doctorName = String(formData.get("doctorName") ?? "").trim() || null;
+    const resourceIdRaw = String(formData.get("resourceId") ?? "").trim();
+    const networkDoctorIdRaw = String(formData.get("networkDoctorId") ?? "").trim();
+    const appointmentIdRaw = String(formData.get("appointmentId") ?? "").trim();
+    const targetOrgIdRaw = String(formData.get("organizationId") ?? "").trim();
+
+    const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    const resourceId = uuidRegex.test(resourceIdRaw) ? resourceIdRaw : null;
+    const networkDoctorId = uuidRegex.test(networkDoctorIdRaw) ? networkDoctorIdRaw : null;
+    const appointmentId = uuidRegex.test(appointmentIdRaw) ? appointmentIdRaw : null;
+    let targetOrganizationId = activeSession.organization_id;
+
+    // Allow patient to route upload to another linked clinic where the ordering doctor sits
+    if (uuidRegex.test(targetOrgIdRaw) && targetOrgIdRaw !== activeSession.organization_id) {
+      const { data: linkMatch } = await admin
+        .from("appointments")
+        .select("id")
+        .eq("organization_id", targetOrgIdRaw)
+        .limit(1)
+        .maybeSingle();
+      if (linkMatch) {
+        targetOrganizationId = targetOrgIdRaw;
+      }
+    }
 
     if (!file) {
       return NextResponse.json({ error: "No file was provided." }, { status: 400 });
@@ -127,39 +151,58 @@ export async function POST(request: Request) {
 
     const title = customTitle.trim() || file.name.replace(/\.[^/.]+$/, "");
 
-    // Insert into patient_documents
-    const { data: docRecord, error: insertErr } = await admin
+    // Insert into patient_documents (routes to BOTH clinic CRM organization_id AND ordering doctor)
+    const baseDocPayload = {
+      id: docId,
+      organization_id: targetOrganizationId,
+      patient_id: activeSession.patient_id,
+      document_type: ["prescription", "lab_report", "imaging", "referral", "consent", "other"].includes(documentType) ? documentType : "lab_report",
+      title,
+      storage_bucket: targetBucket,
+      storage_path: storagePath,
+      file_url: fileUrl,
+      mime_type: file.type,
+      file_size_bytes: file.size,
+      uploaded_by_patient: true,
+    };
+
+    let docInsert = await admin
       .from("patient_documents")
       .insert({
-        id: docId,
-        organization_id: activeSession.organization_id,
-        patient_id: activeSession.patient_id,
-        document_type: ["prescription", "lab_report", "imaging", "referral", "consent", "other"].includes(documentType) ? documentType : "lab_report",
-        title,
-        storage_bucket: targetBucket,
-        storage_path: storagePath,
-        file_url: fileUrl,
-        mime_type: file.type,
-        file_size_bytes: file.size,
-        uploaded_by_patient: true,
+        ...baseDocPayload,
+        doctor_name: doctorName,
+        resource_id: resourceId,
+        network_doctor_id: networkDoctorId,
+        appointment_id: appointmentId,
       })
       .select("id, title, document_type, file_url, storage_path, mime_type, file_size_bytes, created_at")
       .single();
+
+    // Backward-compatible fallback if doctor attribution migration hasn't been pushed yet
+    if (docInsert.error && /column|schema cache/i.test(docInsert.error.message || "")) {
+      docInsert = await admin
+        .from("patient_documents")
+        .insert(baseDocPayload)
+        .select("id, title, document_type, file_url, storage_path, mime_type, file_size_bytes, created_at")
+        .single();
+    }
+
+    const { data: docRecord, error: insertErr } = docInsert;
 
     if (insertErr) {
       console.error("[PATIENT_VAULT_UPLOAD] Record insertion error:", insertErr);
       return NextResponse.json({ error: "File uploaded, but could not link to patient vault." }, { status: 500 });
     }
 
-    // Notify clinic staff/doctor that new record was uploaded
+    // Notify Clinic CRM Desk & Ordering Doctor in CRM (/app/contacts)
     try {
       await admin.from("app_notifications").insert({
-        organization_id: activeSession.organization_id,
+        organization_id: targetOrganizationId,
         notification_type: "record_uploaded",
         priority: "normal",
-        title: `Medical Record Uploaded: ${title}`,
-        body: `Patient uploaded a ${documentType.replace("_", " ")} (${(file.size / 1024).toFixed(0)} KB).`,
-        href: "/app/appointments",
+        title: doctorName ? `Lab/Scan for ${doctorName}: ${title}` : `Medical Record Uploaded: ${title}`,
+        body: `Patient uploaded a ${documentType.replace("_", " ")} (${(file.size / 1024).toFixed(0)} KB)${doctorName ? ` assigned to ${doctorName}` : ""}.`,
+        href: "/app/contacts",
         entity_type: "patient_document",
         entity_id: docId,
         escalation_level: 0,

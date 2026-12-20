@@ -220,6 +220,7 @@ export function PatientWorkspaceEnhanced({
   doctorName,
   latestPrescriptionMedicines = [],
   onOpenScheduleTab,
+  hideBookingsCarousel = false,
   demoMode = false,
 }: {
   defaultName: string;
@@ -229,6 +230,7 @@ export function PatientWorkspaceEnhanced({
   doctorName: string;
   latestPrescriptionMedicines?: Array<{ medicine_name: string; dosage: string }>;
   onOpenScheduleTab?: () => void;
+  hideBookingsCarousel?: boolean;
   demoMode?: boolean;
 }) {
   const [loading, setLoading] = useState(true);
@@ -1275,10 +1277,10 @@ export function PatientWorkspaceEnhanced({
                 <Unlock className="w-7 h-7 text-[#4ADE80] animate-pulse" />
               </div>
               <div className="space-y-1">
-                <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-white/20 text-white text-[10px] font-extrabold uppercase tracking-widest">
+                <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-white/20 text-white text-[10px] font-semibold uppercase tracking-wide">
                   <Sparkles className="w-3 h-3" /> Care Pass Unlocked
                 </div>
-                <h2 className="text-lg font-black text-white leading-snug pt-1">
+                <h2 className="text-lg font-semibold text-white leading-snug pt-1">
                   Welcome to {welcomeClinic}
                 </h2>
                 <p className="text-xs text-slate-300 leading-relaxed">
@@ -1288,7 +1290,7 @@ export function PatientWorkspaceEnhanced({
               <button
                 type="button"
                 onClick={dismissWelcomeUnlock}
-                className="w-full h-10 rounded-xl bg-gradient-to-r from-[#52D1C6] to-[#199A8E] hover:opacity-95 text-white text-xs font-extrabold tracking-wide shadow-lg transition"
+                className="w-full h-10 rounded-xl bg-gradient-to-r from-[#52D1C6] to-[#199A8E] hover:opacity-95 text-white text-xs font-semibold tracking-wide shadow-lg transition"
               >
                 Open My Care Pass →
               </button>
@@ -1305,10 +1307,10 @@ export function PatientWorkspaceEnhanced({
             className="w-full max-w-sm rounded-3xl bg-white p-5 shadow-2xl border border-[#E8F3F1] space-y-3.5"
           >
             <div className="space-y-1">
-              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#E8F3F1] text-[#199A8E] text-[10px] font-extrabold uppercase tracking-wider border border-[#199A8E]/25">
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#E8F3F1] text-[#199A8E] text-[10px] font-semibold uppercase tracking-wider border border-[#199A8E]/25">
                 Care Pass Signup
               </div>
-              <h2 className="text-base font-black text-slate-900">Complete Your Patient Profile</h2>
+              <h2 className="text-base font-semibold text-slate-900">Complete Your Patient Profile</h2>
               <p className="text-[11px] text-slate-500">
                 Please confirm your mandatory details to activate your permanent Care Pass (always signed in).
               </p>
@@ -1368,7 +1370,7 @@ export function PatientWorkspaceEnhanced({
             <button
               type="submit"
               disabled={savingProfile}
-              className="w-full h-10 rounded-xl bg-[#199A8E] hover:bg-[#148278] text-white text-xs font-extrabold transition disabled:opacity-60"
+              className="w-full h-10 rounded-xl bg-[#199A8E] hover:bg-[#148278] text-white text-xs font-semibold transition disabled:opacity-60"
             >
               {savingProfile ? "Creating Care Pass..." : "Complete Signup & Enter →"}
             </button>
@@ -1611,14 +1613,14 @@ export function PatientWorkspaceEnhanced({
                       strokeDashoffset={offset}
                     />
                   </svg>
-                  <span className="absolute text-[11px] font-black text-white">{ringPct}%</span>
+                  <span className="absolute text-[11px] font-semibold text-white">{ringPct}%</span>
                 </div>
                 <div>
-                  <div className="text-xs font-extrabold text-white">Today&apos;s Care Ring</div>
+                  <div className="text-xs font-semibold text-white">Today&apos;s Care Ring</div>
                   <div className="text-[10px] text-slate-300">
                     {doneTasks}/{totalTasks} daily actions done · {careCoins.current_streak}d streak
                   </div>
-                  <div className="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-full bg-amber-400/20 text-amber-300 text-[10px] font-extrabold">
+                  <div className="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-full bg-amber-400/20 text-amber-300 text-[10px] font-semibold">
                     <Coins className="w-3 h-3" /> {careCoins.balance} Health Coins · {careCoins.multiplier}x
                   </div>
                 </div>
@@ -1627,7 +1629,7 @@ export function PatientWorkspaceEnhanced({
                 type="button"
                 disabled={careCoins.checked_in_today || retentionBusy}
                 onClick={() => void handleDailyCheckin()}
-                className={`shrink-0 px-3 py-2 rounded-xl text-[11px] font-extrabold transition ${
+                className={`shrink-0 px-3 py-2 rounded-xl text-[11px] font-semibold transition ${
                   careCoins.checked_in_today
                     ? "bg-[#E8F3F1]0/20 text-emerald-300 border border-emerald-400/30"
                     : "bg-[#F97316] hover:bg-[#ea580c] text-white shadow-sm"
@@ -1677,14 +1679,14 @@ export function PatientWorkspaceEnhanced({
         return (
           <div className="bg-amber-50/70 rounded-2xl border border-amber-200 p-3.5 space-y-2">
             <div className="flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wider text-amber-800">
+              <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-amber-800">
                 <Lightbulb className="w-3.5 h-3.5 text-[#F97316]" /> Daily 60-Sec Doctor Tip · {tip.tag}
               </span>
               <button
                 type="button"
                 disabled={careCoins.daily_tip_claimed_today || retentionBusy}
                 onClick={() => void handleClaimDailyTip()}
-                className={`px-2.5 py-1 rounded-lg text-[10px] font-extrabold transition ${
+                className={`px-2.5 py-1 rounded-lg text-[10px] font-semibold transition ${
                   careCoins.daily_tip_claimed_today
                     ? "bg-emerald-100 text-emerald-800"
                     : "bg-[#199A8E] text-white hover:bg-[#148278]"
@@ -1693,7 +1695,7 @@ export function PatientWorkspaceEnhanced({
                 {careCoins.daily_tip_claimed_today ? "Claimed +10 ✓" : "Read & Claim +10"}
               </button>
             </div>
-            <div className="text-xs font-extrabold text-slate-900">{tip.title}</div>
+            <div className="text-xs font-semibold text-slate-900">{tip.title}</div>
             <p className="text-[11px] text-slate-600 leading-relaxed">{tip.body}</p>
             <div className="text-[10px] font-semibold text-slate-500">{tip.doctor}</div>
           </div>
@@ -1733,13 +1735,13 @@ export function PatientWorkspaceEnhanced({
           <div className="bg-white rounded-2xl border border-[#E8F3F1] p-3.5 space-y-2.5 shadow-sm">
             <div className="flex items-center justify-between">
               <div>
-                <div className="text-xs font-extrabold text-slate-900 inline-flex items-center gap-1.5">
+                <div className="text-xs font-semibold text-slate-900 inline-flex items-center gap-1.5">
                   <TrendingUp className="w-3.5 h-3.5 text-[#199A8E]" /> Personal Care Score
                 </div>
                 <div className="text-[10px] text-slate-500">Live 0–1000 index from habits, streaks &amp; vitals</div>
               </div>
               <div className="text-right">
-                <span className="text-lg font-black text-[#199A8E]">{careScore}</span>
+                <span className="text-lg font-semibold text-[#199A8E]">{careScore}</span>
                 <span className="text-[10px] font-bold text-slate-400"> / 1000</span>
               </div>
             </div>
@@ -1783,7 +1785,7 @@ export function PatientWorkspaceEnhanced({
       {family.length > 0 && (
         <div className="bg-white rounded-2xl border border-[#E8F3F1] p-3.5 space-y-2.5 shadow-sm">
           <div className="flex items-center justify-between">
-            <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-slate-900">
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-900">
               <Users className="w-3.5 h-3.5 text-[#199A8E]" /> Family Care Hub
             </span>
             <span className="text-[10px] font-semibold text-slate-500">
@@ -1834,10 +1836,10 @@ export function PatientWorkspaceEnhanced({
       {/* 1f. Health Coins Rewards & Clinic Perks */}
       <div className="bg-white rounded-2xl border border-[#E8F3F1] p-3.5 space-y-2.5 shadow-sm">
         <div className="flex items-center justify-between">
-          <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-slate-900">
+          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-900">
             <Gift className="w-3.5 h-3.5 text-[#F97316]" /> Redeem Health Coins
           </span>
-          <span className="inline-flex items-center gap-1 text-[11px] font-extrabold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200">
+          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200">
             <Award className="w-3 h-3" /> {careCoins.balance} Coins
           </span>
         </div>
@@ -1869,17 +1871,18 @@ export function PatientWorkspaceEnhanced({
                   : "bg-slate-50/50 border-slate-100 opacity-60 cursor-not-allowed"
               }`}
             >
-              <div className="text-[10px] font-extrabold text-slate-900 leading-snug">{perk.title}</div>
+              <div className="text-[10px] font-semibold text-slate-900 leading-snug">{perk.title}</div>
               <div className="text-[10px] font-bold text-[#F97316] mt-1">{perk.cost} Coins</div>
             </button>
           ))}
         </div>
       </div>
 
-      {/* 2. DigiYatra-Style Swipeable Booking Deck (Latest First, Cross-Clinic) */}
+      {/* 2. DigiYatra-Style Swipeable Booking Deck (hidden when Top-of-Home Hero Carousel is active) */}
+      {!hideBookingsCarousel && (
       <div>
         <div className="flex items-center justify-between mb-2 px-1">
-          <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
+          <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
             Synthycon Care Pass · Swipe Bookings
           </h3>
           <div className="flex items-center gap-2">
@@ -1979,7 +1982,7 @@ export function PatientWorkspaceEnhanced({
               <a
                 href={`tel:${clinicPhone}`}
                 style={{ color: "#ffffff" }}
-                className="inline-flex items-center justify-center gap-1.5 h-9 rounded-xl bg-gradient-to-r from-[#199A8E] to-[#137A70] border border-white/30 !text-white text-[11px] font-extrabold tracking-wide shadow-sm hover:opacity-95"
+                className="inline-flex items-center justify-center gap-1.5 h-9 rounded-xl bg-gradient-to-r from-[#199A8E] to-[#137A70] border border-white/30 !text-white text-[11px] font-semibold tracking-wide shadow-sm hover:opacity-95"
               >
                 <PhoneCall className="w-3.5 h-3.5 text-[#E8F3F1] shrink-0" />
                 <span className="!text-white">Call to Book</span>
@@ -1991,7 +1994,7 @@ export function PatientWorkspaceEnhanced({
                 target="_blank"
                 rel="noopener noreferrer"
                 style={{ color: "#ffffff" }}
-                className="inline-flex items-center justify-center gap-1.5 h-9 rounded-xl bg-[#16A34A] !text-white text-[11px] font-extrabold tracking-wide shadow-sm hover:bg-[#15803D]"
+                className="inline-flex items-center justify-center gap-1.5 h-9 rounded-xl bg-[#16A34A] !text-white text-[11px] font-semibold tracking-wide shadow-sm hover:bg-[#15803D]"
               >
                 <MessageCircle className="w-3.5 h-3.5 text-white shrink-0" />
                 <span className="!text-white">WhatsApp Booking</span>
@@ -2193,13 +2196,14 @@ export function PatientWorkspaceEnhanced({
               type="button"
               disabled={!selectedNewSlot || apptActionBusy}
               onClick={() => void handleCrossClinicReschedule()}
-              className="w-full h-9 rounded-xl bg-[#199A8E] text-white text-xs font-bold disabled:opacity-50"
+              className="w-full h-9 rounded-xl bg-[#199A8E] text-white text-xs font-semibold disabled:opacity-50"
             >
               {apptActionBusy ? "Updating CRM..." : "Confirm New Time"}
             </button>
           </div>
         )}
       </div>
+      )}
 
       {/* 3. Medicine Reminders + Offline .ics Alarm + Handwritten Rx Scanner */}
       <div className="bg-white rounded-2xl p-4 border border-[#E8F3F1] shadow-sm space-y-3">
@@ -2278,7 +2282,7 @@ export function PatientWorkspaceEnhanced({
                   </div>
                 </div>
                 {item.needs_verification ? (
-                  <span className="px-2 py-0.5 rounded bg-amber-200 text-amber-900 text-[9px] font-extrabold shrink-0">
+                  <span className="px-2 py-0.5 rounded bg-amber-200 text-amber-900 text-[9px] font-semibold shrink-0">
                     Unclear · Verify with Clinic
                   </span>
                 ) : (
@@ -2435,7 +2439,7 @@ export function PatientWorkspaceEnhanced({
               <div className="bg-rose-600 text-white px-4 py-3 flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <Hospital className="w-4 h-4" />
-                  <span className="text-xs font-extrabold truncate max-w-[230px]">
+                  <span className="text-xs font-semibold truncate max-w-[230px]">
                     {emergencyPopupQuery}
                   </span>
                 </div>
@@ -2459,7 +2463,7 @@ export function PatientWorkspaceEnhanced({
                 <a
                   href="tel:108"
                   style={{ color: "#ffffff" }}
-                  className="inline-flex items-center justify-center gap-1.5 px-3.5 h-9 rounded-xl bg-rose-600 !text-white text-xs font-extrabold"
+                  className="inline-flex items-center justify-center gap-1.5 px-3.5 h-9 rounded-xl bg-rose-600 !text-white text-xs font-semibold"
                 >
                   <PhoneCall className="w-3.5 h-3.5" /> Call 108
                 </a>
@@ -2468,7 +2472,7 @@ export function PatientWorkspaceEnhanced({
                   target="_blank"
                   rel="noopener noreferrer"
                   style={{ color: "#ffffff" }}
-                  className="flex-1 inline-flex items-center justify-center gap-1.5 h-9 rounded-xl bg-[#199A8E] !text-white text-xs font-extrabold"
+                  className="flex-1 inline-flex items-center justify-center gap-1.5 h-9 rounded-xl bg-[#199A8E] !text-white text-xs font-semibold"
                 >
                   <ExternalLink className="w-3.5 h-3.5" /> Open Full Google Maps
                 </a>
@@ -2672,7 +2676,7 @@ export function PatientWorkspaceEnhanced({
             </div>
             {missionType === "math" ? (
               <div className="flex items-center gap-2">
-                <span className="text-sm font-extrabold text-[#101623] font-mono">
+                <span className="text-sm font-semibold text-[#101623] font-mono">
                   {mathNums[0]} + {mathNums[1]} =
                 </span>
                 <input
@@ -2831,7 +2835,7 @@ export function PatientWorkspaceEnhanced({
               <div className="bg-gradient-to-r from-[#199A8E] to-[#137A70] text-white px-4 py-3.5 flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <Sparkles className="w-4 h-4 text-[#E8F3F1]" />
-                  <span className="text-xs font-extrabold">MedGemma AI Health Guide</span>
+                  <span className="text-xs font-semibold">MedGemma AI Health Guide</span>
                 </div>
                 <button
                   type="button"
@@ -2868,7 +2872,7 @@ export function PatientWorkspaceEnhanced({
                     <Link
                       href={`/book/${clinicSlug}`}
                       style={{ color: "#ffffff" }}
-                      className="flex-1 h-9 rounded-xl bg-[#087fb9] !text-white text-xs font-extrabold inline-flex items-center justify-center"
+                      className="flex-1 h-9 rounded-xl bg-[#087fb9] !text-white text-xs font-semibold inline-flex items-center justify-center"
                     >
                       Book Doctor →
                     </Link>
@@ -2942,7 +2946,7 @@ export function PatientWorkspaceEnhanced({
         <div className="rounded-2xl border-2 border-[#F97316] bg-gradient-to-r from-orange-50 via-white to-amber-50 p-3.5 shadow-md space-y-2">
           <div className="flex items-start justify-between gap-2">
             <div>
-              <span className="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase tracking-wider text-[#EA580C]">
+              <span className="inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-[#EA580C]">
                 <Bell className="w-3 h-3" /> Clinic Announcement
               </span>
               <h4 className="text-xs font-bold text-[#101623] mt-0.5">{popupBroadcast.title}</h4>
@@ -2998,7 +3002,7 @@ export function PatientWorkspaceEnhanced({
             <div className="flex items-center justify-between gap-2">
               <h3 className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
                 <BookOpen className="w-4 h-4 text-[#F97316]" /> Broadcasts &amp; Downloads
-                <span className="px-1.5 py-0.5 rounded-full bg-orange-100 text-[#EA580C] text-[10px] font-extrabold">
+                <span className="px-1.5 py-0.5 rounded-full bg-orange-100 text-[#EA580C] text-[10px] font-semibold">
                   {scopedResources.length}
                 </span>
               </h3>
@@ -3020,12 +3024,12 @@ export function PatientWorkspaceEnhanced({
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5 flex-wrap">
                       {social && (
-                        <span className={`px-1.5 py-0.5 rounded text-[9px] font-extrabold ${social.badge}`}>
+                        <span className={`px-1.5 py-0.5 rounded text-[9px] font-semibold ${social.badge}`}>
                           {social.label}
                         </span>
                       )}
                       {res.category && res.category !== "general" && res.category !== "social" && (
-                        <span className="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[9px] font-extrabold uppercase">
+                        <span className="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[9px] font-semibold uppercase">
                           {res.category.replace("_", " ")}
                         </span>
                       )}
@@ -3069,7 +3073,7 @@ export function PatientWorkspaceEnhanced({
                 <div className="text-[11px] font-semibold text-white leading-snug line-clamp-2">
                   {item.title}
                 </div>
-                <div className="text-xs font-extrabold text-[#4ADE80] mt-1.5">
+                <div className="text-xs font-semibold text-[#4ADE80] mt-1.5">
                   ₹{item.price_inr}
                 </div>
               </Link>
@@ -3097,7 +3101,7 @@ export function PatientWorkspaceEnhanced({
               {shareWallet?.is_unlocked ? <Unlock className="w-4 h-4" /> : <Lock className="w-4 h-4" />}
             </span>
             <div>
-              <div className="text-xs font-extrabold text-slate-900">
+              <div className="text-xs font-semibold text-slate-900">
                 Exclusive Care Pass · Share Gate
               </div>
               <div className="text-[10px] text-slate-500">
@@ -3106,7 +3110,7 @@ export function PatientWorkspaceEnhanced({
             </div>
           </div>
           <span
-            className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wide ${
+            className={`px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wide ${
               shareWallet?.is_unlocked
                 ? "bg-emerald-100 text-emerald-800"
                 : "bg-slate-100 text-slate-600"
@@ -3186,7 +3190,7 @@ export function PatientWorkspaceEnhanced({
                 <div className="text-[10px] font-bold uppercase tracking-wider text-[#199A8E]">
                   Your Weekly Exclusive Invite Code
                 </div>
-                <div className="text-sm font-black font-mono text-slate-900 tracking-wide">
+                <div className="text-sm font-semibold font-mono text-slate-900 tracking-wide">
                   {shareWallet.invite_code}
                 </div>
               </div>
@@ -3225,7 +3229,7 @@ export function PatientWorkspaceEnhanced({
             type="button"
             disabled={unlockingShare}
             onClick={() => void handleUnlockSharePass()}
-            className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#199A8E] to-[#52D1C6] hover:opacity-95 text-white text-xs font-extrabold py-2.5 px-4 shadow-sm transition"
+            className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#199A8E] to-[#52D1C6] hover:opacity-95 text-white text-xs font-semibold py-2.5 px-4 shadow-sm transition"
           >
             {unlockingShare ? (
               <Loader2 className="w-4 h-4 animate-spin" />
@@ -3252,7 +3256,7 @@ export function PatientWorkspaceEnhanced({
             <div className="flex items-center gap-2">
               <Sparkles className="w-4 h-4 text-[#F97316]" />
               <div>
-                <div className="text-xs font-extrabold text-white">
+                <div className="text-xs font-semibold text-white">
                   Synthycon OEM Wellness &amp; Supplement Picks
                 </div>
                 <div className="text-[10px] text-slate-300">
@@ -3287,7 +3291,7 @@ export function PatientWorkspaceEnhanced({
                       {offer.subtitle}
                     </p>
                   </div>
-                  <div className="text-[11px] font-extrabold text-[#4ADE80]">
+                  <div className="text-[11px] font-semibold text-[#4ADE80]">
                     {offer.cta_label || "Explore Offer"} →
                   </div>
                 </a>
@@ -3303,7 +3307,7 @@ export function PatientWorkspaceEnhanced({
                 onClick={() =>
                   void handleSaveConsent({ ...consent, personalized_wellness_offers: true })
                 }
-                className="shrink-0 px-3 py-1.5 rounded-lg bg-[#F97316] hover:bg-[#ea580c] text-white text-[10px] font-extrabold transition"
+                className="shrink-0 px-3 py-1.5 rounded-lg bg-[#F97316] hover:bg-[#ea580c] text-white text-[10px] font-semibold transition"
               >
                 Enable Picks
               </button>

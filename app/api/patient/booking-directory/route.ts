@@ -1,0 +1,563 @@
+import { NextResponse } from "next/server";
+import { createClient } from "@supabase/supabase-js";
+import { supabaseUrl } from "@/lib/supabase/config";
+
+export const dynamic = "force-dynamic";
+
+const cookieName = "omnirelay_patient_session";
+const headers = { "Cache-Control": "no-store, max-age=0", "Referrer-Policy": "no-referrer" };
+
+function adminClient() {
+  const secret = process.env.SUPABASE_SECRET_KEY;
+  if (!secret) return null;
+  return createClient(supabaseUrl, secret, { auth: { persistSession: false, autoRefreshToken: false } });
+}
+
+function cookieValue(request: Request) {
+  const cookie = request.headers.get("cookie") ?? "";
+  const value = cookie
+    .split(";")
+    .map((part) => part.trim())
+    .find((part) => part.startsWith(`${cookieName}=`));
+  return value ? decodeURIComponent(value.slice(cookieName.length + 1)) : "";
+}
+
+function buildDemoDirectory() {
+  const now = new Date();
+  const slotDates = Array.from({ length: 5 }, (_, dIdx) => {
+    const d = new Date(now.getTime() + (dIdx + 1) * 86400 * 1000);
+    const yyyy = d.getUTCFullYear();
+    const mm = String(d.getUTCMonth() + 1).padStart(2, "0");
+    const dd = String(d.getUTCDate()).padStart(2, "0");
+    return `${yyyy}-${mm}-${dd}`;
+  });
+
+  const clinics = [
+    {
+      organization_id: "demo-org-aurelia",
+      cln_code: "CLN-KOL-001",
+      name: "Aurelia Medicity · Kolkata",
+      slug: "aurelia-medicity",
+      locality: "Salt Lake Sector V, Kolkata",
+      pincode: "700091",
+      phone: "+91 93304 83304",
+      locations: [
+        {
+          id: "demo-loc-1",
+          name: "Main Chamber · Salt Lake Sector V",
+          address: { line1: "Plot DN-12, Sector V", city: "Kolkata", postal_code: "700091" },
+          phone: "+91 93304 83304",
+        },
+      ],
+      services: [
+        { id: "demo-svc-1", name: "Follow-Up Consultation & Report Review", duration_minutes: 20, price_paise: 80000, payment_mode: "pay_at_location" },
+        { id: "demo-svc-2", name: "First OPD Consultation", duration_minutes: 30, price_paise: 120000, payment_mode: "pay_at_location" },
+        { id: "demo-svc-3", name: "Comprehensive Diabetes & Metabolic Panel", duration_minutes: 30, price_paise: 180000, payment_mode: "pay_at_location" },
+      ],
+      resources: [
+        {
+          id: "demo-doc-1",
+          name: "Dr. Aarav Sengupta (MD)",
+          specialization: "Internal Medicine & Diabetology",
+          doc_code: "DOC-KOL-014",
+        },
+        {
+          id: "demo-doc-2",
+          name: "Dr. Ishita Sen",
+          specialization: "Cardiology & Preventive Health",
+          doc_code: "DOC-KOL-029",
+        },
+      ],
+      assignments: [
+        {
+          resource_id: "demo-doc-1",
+          location_id: "demo-loc-1",
+          services: [
+            { service_id: "demo-svc-1", payment_mode: "pay_at_location" },
+            { service_id: "demo-svc-2", payment_mode: "pay_at_location" },
+          ],
+        },
+        {
+          resource_id: "demo-doc-2",
+          location_id: "demo-loc-1",
+          services: [
+            { service_id: "demo-svc-2", payment_mode: "pay_at_location" },
+            { service_id: "demo-svc-3", payment_mode: "pay_at_location" },
+          ],
+        },
+      ],
+    },
+    {
+      organization_id: "demo-org-citydiag",
+      cln_code: "CLN-KOL-009",
+      name: "City Diagnostics & Speciality · Park Street",
+      slug: "city-diagnostics-kolkata",
+      locality: "Park Street, Kolkata",
+      pincode: "700016",
+      phone: "+91 98300 11223",
+      locations: [
+        {
+          id: "demo-loc-2",
+          name: "Park Street Speciality Wing",
+          address: { line1: "42B Park Street", city: "Kolkata", postal_code: "700016" },
+          phone: "+91 98300 11223",
+        },
+      ],
+      services: [
+        { id: "demo-svc-4", name: "Evening Chamber Consultation", duration_minutes: 20, price_paise: 100000, payment_mode: "pay_at_location" },
+        { id: "demo-svc-5", name: "Fasting Lipid + HbA1c Screening", duration_minutes: 15, price_paise: 145000, payment_mode: "pay_at_location" },
+      ],
+      resources: [
+        {
+          id: "demo-doc-1-park",
+          name: "Dr. Aarav Sengupta (MD)",
+          specialization: "Internal Medicine & Diabetology",
+          doc_code: "DOC-KOL-014",
+        },
+      ],
+      assignments: [
+        {
+          resource_id: "demo-doc-1-park",
+          location_id: "demo-loc-2",
+          services: [
+            { service_id: "demo-svc-4", payment_mode: "pay_at_location" },
+            { service_id: "demo-svc-5", payment_mode: "pay_at_location" },
+          ],
+        },
+      ],
+    },
+  ];
+
+  const doctors = [
+    {
+      key: "DOC-KOL-014",
+      doc_code: "DOC-KOL-014",
+      full_name: "Dr. Aarav Sengupta (MD)",
+      specialty: "Internal Medicine & Diabetology",
+      phone_e164: "+91 98301 55440",
+      chambers: [
+        {
+          organization_id: "demo-org-aurelia",
+          clinic_name: "Aurelia Medicity · Kolkata",
+          clinic_slug: "aurelia-medicity",
+          cln_code: "CLN-KOL-001",
+          role: "owner",
+          payment_mode: "online_and_offline",
+          location_id: "demo-loc-1",
+          chamber_name: "Main Chamber · Salt Lake Sector V",
+          locality: "Salt Lake Sector V, Kolkata",
+          pincode: "700091",
+          phone: "+91 93304 83304",
+          resource_id: "demo-doc-1",
+          services: clinics[0].services.slice(0, 2),
+        },
+        {
+          organization_id: "demo-org-citydiag",
+          clinic_name: "City Diagnostics & Speciality · Park Street",
+          clinic_slug: "city-diagnostics-kolkata",
+          cln_code: "CLN-KOL-009",
+          role: "visiting",
+          payment_mode: "pay_at_clinic",
+          location_id: "demo-loc-2",
+          chamber_name: "Park Street Speciality Wing",
+          locality: "Park Street, Kolkata",
+          pincode: "700016",
+          phone: "+91 98300 11223",
+          resource_id: "demo-doc-1-park",
+          services: clinics[1].services,
+        },
+      ],
+    },
+    {
+      key: "DOC-KOL-029",
+      doc_code: "DOC-KOL-029",
+      full_name: "Dr. Ishita Sen",
+      specialty: "Cardiology & Preventive Health",
+      phone_e164: "+91 98302 66771",
+      chambers: [
+        {
+          organization_id: "demo-org-aurelia",
+          clinic_name: "Aurelia Medicity · Kolkata",
+          clinic_slug: "aurelia-medicity",
+          cln_code: "CLN-KOL-001",
+          role: "owner",
+          payment_mode: "online_and_offline",
+          location_id: "demo-loc-1",
+          chamber_name: "Main Chamber · Salt Lake Sector V",
+          locality: "Salt Lake Sector V, Kolkata",
+          pincode: "700091",
+          phone: "+91 93304 83304",
+          resource_id: "demo-doc-2",
+          services: clinics[0].services.slice(1),
+        },
+      ],
+    },
+  ];
+
+  return {
+    clinics,
+    doctors,
+    demoDates: slotDates,
+  };
+}
+
+export async function GET(request: Request) {
+  const url = new URL(request.url);
+  if (url.searchParams.get("demo") === "portal" || url.searchParams.get("token") === "demo-portal") {
+    return NextResponse.json(buildDemoDirectory(), { headers });
+  }
+
+  try {
+    const admin = adminClient();
+    if (!admin) return NextResponse.json({ error: "Service unavailable." }, { status: 503, headers });
+
+    const sessionToken = cookieValue(request) || request.headers.get("x-patient-session-token") || "";
+    if (!/^[a-f0-9]{64}$/.test(sessionToken)) {
+      return NextResponse.json({ error: "Unauthorized session." }, { status: 401, headers });
+    }
+
+    const { data: portalData } = await admin.rpc("get_patient_portal", { p_token: sessionToken });
+    if (!portalData?.patient?.id) {
+      return NextResponse.json({ error: "Invalid session." }, { status: 401, headers });
+    }
+
+    const { data: patientProf } = await admin
+      .from("patient_profiles")
+      .select("id, organization_id, full_name, phone")
+      .eq("id", portalData.patient.id)
+      .maybeSingle();
+
+    if (!patientProf) {
+      return NextResponse.json({ error: "Patient profile not found." }, { status: 404, headers });
+    }
+
+    // Collect all linked organization IDs from profile + cross-clinic appointments
+    const orgIdSet = new Set<string>([patientProf.organization_id]);
+    const visitedDoctorsByRes = new Map<string, { name: string; orgId: string }>();
+
+    const digits = String(patientProf.phone ?? "").replace(/\D/g, "");
+    const last10 = digits.length >= 10 ? digits.slice(-10) : digits;
+    if (last10) {
+      const { data: appts } = await admin
+        .from("appointments")
+        .select("organization_id, resource_id, network_doctor_id, resource:booking_resources(id, name)")
+        .ilike("customer_phone", `%${last10}`)
+        .limit(40);
+      for (const a of appts ?? []) {
+        if (a.organization_id) orgIdSet.add(a.organization_id);
+        const resObj = Array.isArray((a as any).resource) ? (a as any).resource[0] : (a as any).resource;
+        if (a.resource_id && resObj?.name) {
+          visitedDoctorsByRes.set(String(a.resource_id), {
+            name: String(resObj.name),
+            orgId: String(a.organization_id),
+          });
+        }
+      }
+    }
+
+    const orgIds = Array.from(orgIdSet);
+    const [{ data: orgRows }, { data: bpRows }, { data: linkRows }] = await Promise.all([
+      admin.from("organizations").select("id, name, cln_code, category, phone").in("id", orgIds),
+      admin.from("booking_pages").select("organization_id, slug, active").in("organization_id", orgIds).eq("active", true),
+      admin
+        .from("doctor_clinic_links")
+        .select("doctor_id, organization_id, resource_id, role, status, payment_mode, doctor:network_doctors(id, doc_code, full_name, specialty, phone_e164), org:organizations(id, name, cln_code, phone)")
+        .in("organization_id", orgIds)
+        .eq("status", "active"),
+    ]);
+
+    const slugByOrg = new Map<string, string>();
+    for (const bp of bpRows ?? []) {
+      if (!slugByOrg.has(bp.organization_id)) slugByOrg.set(bp.organization_id, bp.slug);
+    }
+
+    // Also inspect doctor_ids we matched so we pull ALL their mapped chambers across ANY clinic
+    const matchedDoctorIds = Array.from(
+      new Set(
+        (linkRows ?? [])
+          .map((l: any) => l.doctor_id)
+          .filter(Boolean)
+      )
+    );
+
+    const allDocChambersRes =
+      matchedDoctorIds.length > 0
+        ? await admin
+            .from("doctor_clinic_links")
+            .select("doctor_id, organization_id, resource_id, role, status, payment_mode, doctor:network_doctors(id, doc_code, full_name, specialty, phone_e164), org:organizations(id, name, cln_code, phone)")
+            .in("doctor_id", matchedDoctorIds)
+            .eq("status", "active")
+        : { data: [] as any[] };
+
+    const allLinks = (allDocChambersRes.data && allDocChambersRes.data.length > 0 ? allDocChambersRes.data : linkRows) ?? [];
+    for (const l of allLinks as any[]) {
+      if (l.organization_id) orgIdSet.add(String(l.organization_id));
+    }
+
+    const fullOrgIds = Array.from(orgIdSet);
+    const { data: extraBpRows } = fullOrgIds.length
+      ? await admin.from("booking_pages").select("organization_id, slug, active").in("organization_id", fullOrgIds).eq("active", true)
+      : { data: [] as any[] };
+
+    for (const bp of extraBpRows ?? []) {
+      if (!slugByOrg.has(bp.organization_id)) slugByOrg.set(bp.organization_id, bp.slug);
+    }
+
+    // Hydrate public booking page details (locations, services, resources, assignments) per slug
+    const pageByOrg = new Map<string, any>();
+    await Promise.all(
+      Array.from(slugByOrg.entries()).map(async ([oid, slug]) => {
+        const { data: pubPage } = await admin.rpc("get_public_booking_page", { p_slug: slug });
+        if (pubPage) pageByOrg.set(oid, pubPage);
+      })
+    );
+
+    const clinics = fullOrgIds.map((oid) => {
+      const orgRow = (orgRows ?? []).find((o: any) => o.id === oid) as any;
+      const pubPage = pageByOrg.get(oid);
+      const firstLoc = pubPage?.locations?.[0];
+      const addrObj = firstLoc?.address || {};
+      const locality =
+        [addrObj.line1, addrObj.city].filter(Boolean).join(", ") ||
+        portalData?.organization?.locality ||
+        "";
+      return {
+        organization_id: oid,
+        cln_code: orgRow?.cln_code || null,
+        name: orgRow?.name || pubPage?.business?.name || portalData?.business || "Clinic",
+        slug: slugByOrg.get(oid) || pubPage?.slug || "",
+        locality,
+        pincode: addrObj.postal_code || portalData?.organization?.pincode || "",
+        phone: firstLoc?.phone || orgRow?.phone || "",
+        locations: pubPage?.locations ?? [],
+        services: pubPage?.services ?? [],
+        resources: pubPage?.resources ?? [],
+        assignments: pubPage?.assignments ?? [],
+      };
+    });
+
+    // Build Doctor 360 directory with all mapped chambers
+    const doctorMap = new Map<string, any>();
+    for (const l of allLinks as any[]) {
+      const docObj = Array.isArray(l.doctor) ? l.doctor[0] : l.doctor;
+      const orgObj = Array.isArray(l.org) ? l.org[0] : l.org;
+      if (!docObj?.id) continue;
+
+      const clinicInfo = clinics.find((c) => c.organization_id === l.organization_id);
+      const clinicServices = clinicInfo?.services ?? [];
+      const matchingLoc =
+        clinicInfo?.assignments?.find((a: any) => a.resource_id === l.resource_id)?.location_id ||
+        clinicInfo?.locations?.[0]?.id ||
+        null;
+
+      if (!doctorMap.has(docObj.id)) {
+        doctorMap.set(docObj.id, {
+          key: docObj.doc_code || docObj.id,
+          doctor_id: docObj.id,
+          doc_code: docObj.doc_code || null,
+          full_name: docObj.full_name,
+          specialty: docObj.specialty || "General Practice",
+          phone_e164: docObj.phone_e164 || "",
+          chambers: [],
+        });
+      }
+
+      const entry = doctorMap.get(docObj.id);
+      const alreadyAdded = entry.chambers.some(
+        (ch: any) => ch.organization_id === l.organization_id && ch.resource_id === l.resource_id
+      );
+      if (!alreadyAdded) {
+        entry.chambers.push({
+          organization_id: l.organization_id,
+          clinic_name: orgObj?.name || clinicInfo?.name || "Clinic",
+          clinic_slug: clinicInfo?.slug || "",
+          cln_code: orgObj?.cln_code || clinicInfo?.cln_code || null,
+          role: l.role || "owner",
+          payment_mode: l.payment_mode || "online_and_offline",
+          location_id: matchingLoc,
+          chamber_name: clinicInfo?.locations?.[0]?.name || orgObj?.name || "Main Chamber",
+          locality: clinicInfo?.locality || "",
+          pincode: clinicInfo?.pincode || "",
+          phone: clinicInfo?.phone || orgObj?.phone || "",
+          resource_id: l.resource_id,
+          services: clinicServices,
+        });
+      }
+    }
+
+    // Fallback: include primary_doctor / visited resources if not yet in network_doctors
+    if (doctorMap.size === 0 && clinics.length > 0) {
+      const c0 = clinics[0];
+      const res0 = c0.resources?.[0];
+      doctorMap.set("primary-doc", {
+        key: "primary-doc",
+        doc_code: null,
+        full_name: res0?.name || portalData.primary_doctor || "Attending Doctor",
+        specialty: res0?.specialization || "Specialist Care",
+        phone_e164: c0.phone || "",
+        chambers: [
+          {
+            organization_id: c0.organization_id,
+            clinic_name: c0.name,
+            clinic_slug: c0.slug,
+            cln_code: c0.cln_code,
+            role: "owner",
+            payment_mode: "pay_at_clinic",
+            location_id: c0.locations?.[0]?.id || null,
+            chamber_name: c0.locations?.[0]?.name || c0.name,
+            locality: c0.locality,
+            pincode: c0.pincode,
+            phone: c0.phone,
+            resource_id: res0?.id || null,
+            services: c0.services,
+          },
+        ],
+      });
+    }
+
+    return NextResponse.json(
+      {
+        clinics,
+        doctors: Array.from(doctorMap.values()),
+      },
+      { headers }
+    );
+  } catch (err: any) {
+    console.error("[PATIENT_BOOKING_DIR_GET]", err);
+    return NextResponse.json({ error: err?.message || "Failed to load directory." }, { status: 500, headers });
+  }
+}
+
+export async function POST(request: Request) {
+  try {
+    const body = (await request.json().catch(() => ({}))) as {
+      demo?: boolean;
+      slug?: string;
+      organization_id?: string;
+      resource_id?: string;
+      location_id?: string;
+      service_id?: string;
+      starts_at?: string;
+      for_whom?: "self" | "other";
+      patient_name?: string;
+      patient_phone?: string;
+      relation?: string;
+      contact_name?: string;
+      contact_phone?: string;
+      notes?: string;
+      service_name?: string;
+      clinic_name?: string;
+      doctor_name?: string;
+      location_name?: string;
+    };
+
+    if (!body.starts_at || Number.isNaN(Date.parse(body.starts_at))) {
+      return NextResponse.json({ error: "Please choose a valid appointment date & time." }, { status: 400, headers });
+    }
+
+    if (body.demo) {
+      return NextResponse.json(
+        {
+          ok: true,
+          preview: true,
+          booking_reference: `OMNI-DEMO${Math.floor(1000 + Math.random() * 9000)}`,
+          appointment: {
+            id: `demo-apt-${Date.now()}`,
+            starts_at: body.starts_at,
+            ends_at: new Date(Date.parse(body.starts_at) + 30 * 60000).toISOString(),
+            status: "confirmed",
+            payment_status: "pay_at_clinic",
+            payment: null,
+            service_id: body.service_id || "demo-svc-1",
+            location_id: body.location_id || "demo-loc-1",
+            resource_id: body.resource_id || "demo-doc-1",
+            service: body.service_name || "Consultation",
+            location: body.location_name || body.clinic_name || "Main Chamber",
+            provider: body.doctor_name || "Attending Doctor",
+            slug: body.slug || "aurelia-medicity",
+            patient_label: body.for_whom === "other" ? `${body.patient_name || "Family"} (${body.relation || "Family"})` : "Self",
+          },
+        },
+        { headers }
+      );
+    }
+
+    const admin = adminClient();
+    if (!admin) return NextResponse.json({ error: "Service unavailable." }, { status: 503, headers });
+
+    const sessionToken = cookieValue(request) || request.headers.get("x-patient-session-token") || "";
+    if (!/^[a-f0-9]{64}$/.test(sessionToken)) {
+      return NextResponse.json({ error: "Unauthorized session." }, { status: 401, headers });
+    }
+
+    const { data: portalData } = await admin.rpc("get_patient_portal", { p_token: sessionToken });
+    if (!portalData?.patient?.id) {
+      return NextResponse.json({ error: "Invalid portal session." }, { status: 401, headers });
+    }
+
+    const { data: patientProf } = await admin
+      .from("patient_profiles")
+      .select("id, full_name, phone, email")
+      .eq("id", portalData.patient.id)
+      .maybeSingle();
+
+    const pSlug = String(body.slug ?? "").trim();
+    const pResource = String(body.resource_id ?? "").trim();
+    const pLocation = String(body.location_id ?? "").trim();
+    const pService = String(body.service_id ?? "").trim();
+    if (!pSlug || !pResource || !pLocation || !pService) {
+      return NextResponse.json({ error: "Incomplete clinic, doctor, or service selection." }, { status: 400, headers });
+    }
+
+    const isOther = body.for_whom === "other";
+    const customerName = (isOther ? body.patient_name : patientProf?.full_name || body.patient_name || "").trim();
+    const customerPhone = (isOther ? body.patient_phone : patientProf?.phone || body.patient_phone || "").trim();
+    const contactName = (body.contact_name || patientProf?.full_name || customerName).trim();
+    const contactPhone = (body.contact_phone || patientProf?.phone || customerPhone).trim();
+
+    if (!customerName || !customerPhone) {
+      return NextResponse.json({ error: "Patient name and phone number are required." }, { status: 400, headers });
+    }
+
+    const { data: created, error: createErr } = await admin.rpc("create_public_appointment_v2", {
+      p_slug: pSlug,
+      p_resource_id: pResource,
+      p_location_id: pLocation,
+      p_service_id: pService,
+      p_starts_at: body.starts_at,
+      p_customer_name: customerName,
+      p_customer_phone: customerPhone,
+      p_customer_email: patientProf?.email || "",
+      p_notes: body.notes || (isOther ? `Booked via Care Pass for ${body.relation || "family"}` : "Booked via Care Pass"),
+      p_intake: {
+        care_communications_consent: true,
+        marketing_consent: false,
+      },
+    });
+
+    if (createErr || !created) {
+      return NextResponse.json({ error: createErr?.message || "Could not reserve slot." }, { status: 409, headers });
+    }
+
+    await admin.rpc("attach_public_booking_identity", {
+      p_booking_reference: created.booking_reference,
+      p_manage_token: created.manage_token,
+      p_booking_contact_name: contactName,
+      p_booking_contact_phone: contactPhone,
+      p_patient_relationship: isOther ? body.relation || "child" : "self",
+      p_patient_date_of_birth: null,
+    });
+
+    return NextResponse.json(
+      {
+        ok: true,
+        booking_reference: created.booking_reference,
+        starts_at: created.starts_at,
+      },
+      { headers }
+    );
+  } catch (err: any) {
+    console.error("[PATIENT_BOOKING_DIR_POST]", err);
+    return NextResponse.json({ error: err?.message || "Failed to book appointment." }, { status: 500, headers });
+  }
+}

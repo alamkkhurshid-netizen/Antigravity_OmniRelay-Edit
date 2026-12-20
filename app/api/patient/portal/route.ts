@@ -143,7 +143,12 @@ function buildDemoPortalPayload() {
         mime_type: "application/pdf",
         file_size_bytes: 184320,
         uploaded_by_patient: false,
+        doctor_name: "Dr. Aarav Sengupta (MD)",
+        clinic_name: "Aurelia Medicity · Kolkata",
+        organization_id: "demo-org-aurelia",
         doctor_remark: "Reviewed by Dr. Sengupta — continue morning dose and repeat HbA1c in 7 days.",
+        reviewed_by: "Dr. Aarav Sengupta (MD)",
+        reviewed_at: pastStart,
         created_at: pastStart,
       },
       {
@@ -155,15 +160,40 @@ function buildDemoPortalPayload() {
         mime_type: "application/pdf",
         file_size_bytes: 412000,
         uploaded_by_patient: true,
+        doctor_name: "Dr. Aarav Sengupta (MD)",
+        clinic_name: "Aurelia Medicity · Kolkata",
+        organization_id: "demo-org-aurelia",
         doctor_remark: "Received on Care Vault. Will discuss values at Friday review.",
+        reviewed_by: "Dr. Aarav Sengupta (MD)",
+        reviewed_at: pastStart,
+        created_at: pastStart,
+      },
+      {
+        id: "demo-doc-3",
+        title: "12-Lead ECG & Lipid Baseline.pdf",
+        document_type: "imaging",
+        storage_path: "",
+        file_url: null,
+        mime_type: "application/pdf",
+        file_size_bytes: 305120,
+        uploaded_by_patient: true,
+        doctor_name: "Dr. Ishita Sen",
+        clinic_name: "Aurelia Medicity · Kolkata",
+        organization_id: "demo-org-aurelia",
+        doctor_remark: null,
+        reviewed_by: null,
+        reviewed_at: null,
         created_at: pastStart,
       },
     ],
     doctor_messages: [
       {
         id: "demo-msg-1",
+        document_id: "demo-doc-2",
+        document_title: "Fasting Lipid & HbA1c Report.pdf",
         doctor_name: "Dr. Aarav Sengupta (MD)",
-        message: "Please upload your fasting blood report before Friday 11:00 AM so I can finalize your next 30-day dose.",
+        clinic_name: "Aurelia Medicity · Kolkata",
+        message: "Please upload your repeat fasting blood report before Friday 11:00 AM so I can finalize your next 30-day dose.",
         is_read: false,
         created_at: pastStart,
       },
@@ -204,7 +234,7 @@ export async function GET(request: Request) {
     const [docsRes, msgsRes] = await Promise.all([
       admin
         .from("patient_documents")
-        .select("id, title, document_type, storage_path, file_url, mime_type, file_size_bytes, uploaded_by_patient, doctor_remark, reviewed_by, reviewed_at, created_at")
+        .select("*")
         .eq("patient_id", patientId)
         .order("created_at", { ascending: false })
         .limit(50),
@@ -216,9 +246,33 @@ export async function GET(request: Request) {
         .limit(30),
     ]);
     if (Array.isArray(docsRes.data) && docsRes.data.length > 0) {
-      enrichedDocs = docsRes.data;
+      const docOrgIds = Array.from(new Set(docsRes.data.map((d: any) => d.organization_id).filter(Boolean)));
+      const { data: docOrgs } = docOrgIds.length
+        ? await admin.from("organizations").select("id, name").in("id", docOrgIds)
+        : { data: [] as any[] };
+      const orgNameMap = new Map<string, string>((docOrgs ?? []).map((o: any) => [String(o.id), String(o.name)]));
+      const fallbackDocName = (data as Record<string, any>)?.primary_doctor
+        ? `Dr. ${(data as Record<string, any>).primary_doctor}`
+        : "Attending Doctor";
+      const fallbackClinicName = String((data as Record<string, any>)?.business ?? "Clinic");
+
+      enrichedDocs = docsRes.data.map((d: any) => ({
+        ...d,
+        doctor_name: d.doctor_name || d.reviewed_by || fallbackDocName,
+        clinic_name: orgNameMap.get(String(d.organization_id)) || fallbackClinicName,
+      }));
     }
-    doctorMessages = msgsRes.data ?? [];
+    const docTitleMap = new Map<string, string>(
+      (enrichedDocs ?? []).map((d: any) => [String(d.id), String(d.title)])
+    );
+    const docClinicMap = new Map<string, string>(
+      (enrichedDocs ?? []).map((d: any) => [String(d.id), String(d.clinic_name || "")])
+    );
+    doctorMessages = (msgsRes.data ?? []).map((m: any) => ({
+      ...m,
+      document_title: m.document_id ? docTitleMap.get(String(m.document_id)) || null : null,
+      clinic_name: (m.document_id ? docClinicMap.get(String(m.document_id)) : "") || String((data as Record<string, any>)?.business ?? "Clinic"),
+    }));
   }
   const response = NextResponse.json(
     { ...data, documents: enrichedDocs, doctor_messages: doctorMessages, data_requests: dataRequests ?? [] },
