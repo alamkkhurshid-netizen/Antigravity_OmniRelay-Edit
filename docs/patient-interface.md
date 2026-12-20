@@ -9,6 +9,31 @@
 
 Synthycon Care Pass starts as a clinic-gifted Patient Health Vault (`/patient`, `care.synthycon.com`) and evolves cleanly into a **10-module Patient & Family Health Super-App** powered by Myna Voice AI, Gemini Vision/Live, and Capacitor native mobile hooks (`com.synthycon.care`).
 
+### Top-Level Commercial Tiering, Year-1 Retention Gate & Identity Rules
+
+#### Tier 1: Free Core Clinic Care Pass (Year 1 Sponsored + Activity Renewal)
+- **Eligibility:** **100% Free in Year 1** as long as the patient's clinic / hospital / doctor maintains an active Synthycon subscription.
+- **Post-Year-1 Retention Rule:** Free tier continues automatically after Year 1 only when the user meets tracked Synthycon engagement criteria:
+  - Clinic referrals sent & converted
+  - Doctor referrals / invites
+  - Active app usage cadence & streaks
+- **Post-Year-1 Fallback:** If renewal criteria are not met after Year 1, non-essential Care Pass features lock/downgrade cleanly while **appointment Booking in the app always remains free and accessible**.
+- **Included Free Core Features (Already Built):**
+  1. **Vault** (`PAT-ID` & unique phone number identity, 5-field profile, Family Member linking via `PAT-ID`/phone, Doctor linking, BP/Sugar/Weight logs, Digital Rx & `.ics` alarms, MedGemma & AQI)
+  2. **Reports** (Lab/scan uploads, Doctor Reviewed badges, remarks, push messages)
+  3. **Urgent Chat** (Doctor Direct 24h free window + Clinic Desk + Emergency Override)
+  4. **Bookings** (DigiYatra cross-clinic visits, Schedule/Reschedule/Cancel, DPDP privacy controls)
+  5. **Curated YouTube Fitness Videos (Free Section)** — Synthycon-curated & edited condition-safe exercise playlists.
+
+#### Tier 2: Synthycon Plus (Paid Add-On Tier on Top of Core Care Pass)
+1. **Meditation & Sleep Application** (sleep tracking, bedtime/wake alarms, calm meditation/breathing tracks, recovery score)
+2. **To-Do & Advanced Reminder Application** (dedicated **Alarm App**, universal custom reminders + **Two-Step AI Medicine Call Automation** `T+0` + `T+10m` parent confirmation & child notification sync)
+3. **Food & Calories Tracking + AI Dietitian** (daily calorie budget, Indian meal logs, Gemini Vision meal photo analysis, personalized AI dietitian guidance)
+4. **Fitness Add-On Capabilities** (Daily 4–5 workout photo Gemini calorie/exercise sheet, Smartwatch/Wearable Health Connect/HealthKit analytics sheet, and **Live 1:1 AI Video Coach** via Multimodal Live / cost-optimized Realtime API)
+
+#### Patient Identity Graph (`PAT-ID` + Unique Phone Number)
+- Once onboarded, any user can add **family members** (`patient_guardians`) or **doctors** using either **`PAT-ID`** or **mobile phone number** as the unique primary identifier, paired with their complete demographic profile.
+
 ### Top-Level Navigation Shell (Always 5 Clean Floating Pill Tabs)
 To prevent an endless vertical feed as new modules are added, the Patient UI always keeps a clean **Floating Pill Bottom Dock** (`max 5` items):
 
@@ -38,19 +63,19 @@ To prevent an endless vertical feed as new modules are added, the Patient UI alw
 
 ## 3. Complete Super-App Module Inventory (Framework Ready -> Incremental Rollout)
 
-### Core Live Clinical Modules (Phase 1 Visual Redesign First)
+### Core Free Clinical Modules (Phase 1 Visual Redesign First — Live Today)
 1. **Health Vault & Care Pass Home**
-   - `PAT-ID` member badge, 5-field profile (`name`, `phone`, `age`, `gender`, `email`, `pin_code`), Care Score progress bar, `2×2` Vitals/Coins/Doses grid, Family member switcher, slide-up bottom drawers for logging BP, Blood Sugar, and Weight.
+   - `PAT-ID` & unique mobile identity, 5-field profile (`name`, `phone`, `age`, `gender`, `email`, `pin_code`), Care Score progress bar, `2×2` Vitals/Coins/Doses grid, Family member & Doctor linking via `PAT-ID`/phone, slide-up bottom drawers for logging BP, Blood Sugar, and Weight.
 2. **Reports & Doctor Remarks**
    - Chronological PDF/photo lab uploads (`patient_documents`), doctor review status & remarks, push messages.
 3. **Urgent Clinical Chat**
    - Real-time Doctor Direct vs Clinic Desk vs Emergency tabs synced with clinic CRM.
 4. **Bookings & Digital Rx**
-   - DigiYatra appointment cards, 1-tap reschedule/cancel, Digital Rx schedule slots (`Morning · Noon · Evening · Bedtime`), DPDP requests.
+   - DigiYatra appointment cards, 1-tap reschedule/cancel, Digital Rx schedule slots (`Morning · Noon · Evening · Bedtime`), DPDP requests (always open even post-Year 1).
 
-### Planned Expansion Modules (Scaffolded Inside **Care Hub** Modular Registry)
+### Paid Add-On Modules (Plus Tier — Scaffolded Inside **Care Hub** Modular Registry)
 
-#### 5. Medication Adherence + Two-Step AI Call Automation + Family Guardian Sync
+#### 5. To-Do App + Medication Two-Step AI Call Automation + Family Guardian Sync *(Paid Add-On)*
 - **Use Case:** A family member living away (e.g., son/daughter) links via **`PAT-ID`** / Guardian invite (`patient_guardians`) and schedules parent medication times (e.g., `10:30 AM`).
 - **Automated Two-Step Calling Flow:**
   1. **Call 1 (`T+0`, e.g., `10:30 AM`):** Myna / Synthycon Voice places an automated outbound call in the parent's preferred language reminding them to take the scheduled dose.
@@ -58,25 +83,25 @@ To prevent an endless vertical feed as new modules are added, the Patient UI alw
   3. **Live Family Sync:** Confirmation writes immediately to adherence logs (`Taken · Confirmed at 10:41 AM`), notifies the child's app in real time, and alerts/escalates if unconfirmed after retries.
 - **Customizability:** Patient or guardian can customize dose times, callback delay (`5 / 10 / 15 min`), voice vs WhatsApp fallback, and snooze rules.
 
-#### 6. Dedicated Alarm & Morning Routine App
+#### 6. Dedicated Alarm & Morning Routine App *(Included in Plus Reminder/Sleep Suite)*
 - **Features:** Fully customizable recurring alarms (Early Wake-Up, Medication, Hydration, Fasting Window, Bedtime) with custom ringtones, labels, days-of-week recurrence, snooze, and optional verification missions.
 - **Platform Note:** Web PWA exports `.ics` calendar alarms + foreground audio; true background lock-screen override uses the native **Capacitor** wrapper (`SCHEDULE_EXACT_ALARM` + `USE_FULL_SCREEN_INTENT` on Android, Alarm/Local Notifications on iOS).
 
-#### 7. Sleep Tracking Module
-- **Features:** Target bedtime & wake schedule, logged sleep duration, quality rating, consistency streak, weekly sleep chart, and wearable sleep import (once watch sync connects).
+#### 7. Meditation & Sleep Tracking Application *(Paid Add-On)*
+- **Features:** Target bedtime & wake schedule, logged sleep duration, quality rating, consistency streak, weekly sleep chart, guided meditation tracks, and wearable sleep import (once watch sync connects).
 
-#### 8. Calories & Nutrition Tracking Module
-- **Features:** Daily calorie budget, meal buckets (Breakfast, Lunch, Evening Snack, Dinner), hydration glasses counter, quick Indian meal presets, and optional Gemini Vision meal-photo calorie estimation.
+#### 8. Food, Calories Tracking & AI Dietitian *(Paid Add-On)*
+- **Features:** Daily calorie budget, meal buckets (Breakfast, Lunch, Evening Snack, Dinner), hydration glasses counter, quick Indian meal presets, Gemini Vision meal-photo calorie estimation, and interactive AI Dietitian Q&A/meal tuning.
 
-#### 9. Fitness Super-Module (4 Sub-Capabilities)
-1. **Curated YouTube Therapy & Exercise Library:** Admin/doctor-curated embedded YouTube playlists tagged by condition (diabetes walk, knee rehab, posture, prenatal, light cardio).
-2. **Daily Exercise Photo Journal + Gemini Vision Calorie Sheet:** User captures/uploads **4–5 workout photos/day** -> Gemini Vision analyzes posture/activity, estimates duration & calories burned -> appends structured rows into a **daily/weekly Exercise & Calorie Sheet** in Supabase.
-3. **Live 1:1 Video Form Coaching:** Real-time camera stream providing live spoken posture & rep correction (*"doing right or wrong"*).
-   - *Architecture Note:* Implemented via **WebRTC / Multimodal Live Video+Voice API** (OpenAI Realtime or Gemini Multimodal Live API) rather than static HTTP request/response, gated by tier/minutes quota due to streaming token cost.
-4. **Smartwatch / Wearable Sync + Unified Analytics Sheet:** Syncs steps, heart rate, active calories, and sleep into a unified patient metrics sheet + trend analysis.
+#### 9. Fitness Super-Module *(Free Curated Videos + Paid AI Add-Ons)*
+1. **Curated YouTube Therapy & Exercise Library *(FREE Core)*:** Admin/doctor-curated embedded YouTube playlists with Synthycon edits tagged by condition (diabetes walk, knee rehab, posture, prenatal, light cardio).
+2. **Daily Exercise Photo Journal + Gemini Vision Calorie Sheet *(Paid Add-On)*:** User captures/uploads **4–5 workout photos/day** -> Gemini Vision analyzes posture/activity, estimates duration & calories burned -> appends structured rows into a **daily/weekly Exercise & Calorie Sheet** in Supabase.
+3. **Live 1:1 AI Video Form Coaching *(Paid Add-On)*:** Real-time camera stream providing live spoken posture & rep correction (*"doing right or wrong"*).
+   - *Architecture Note:* Implemented via **WebRTC / Multimodal Live Video+Voice API** (Gemini Multimodal Live API for lowest COGS, or OpenAI Realtime) gated by tier/minutes quota due to streaming token cost.
+4. **Smartwatch / Wearable Sync + Unified Analytics Sheet *(Paid Add-On)*:** Syncs steps, heart rate, active calories, and sleep into a unified patient metrics sheet + trend analysis.
    - *Platform Note:* Requires native bridge (**Health Connect on Android / Apple HealthKit on iOS via Capacitor**, plus optional Web Bluetooth for supported BLE bands) because browser PWAs cannot read Apple Watch or Wear OS background sensors directly.
 
-#### 10. Universal To-Do & Custom Reminders Hub
+#### 10. Universal To-Do & Custom Reminders Hub *(Paid Add-On)*
 - **Features:** Personal daily health & lifestyle checklist (walk, fasting test prep, water, medicines, doctor follow-up, custom tasks) with selectable reminder channel per item: **In-App Alarm**, **WhatsApp**, or **Two-Step AI Voice Call**.
 
 ---
