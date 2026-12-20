@@ -122,7 +122,8 @@ To prevent an endless vertical feed as new modules are added, the Patient UI alw
 | **Calories & Nutrition** | Pending user's preferred Figma link | _TBD — awaiting Figma URL_ | _TBD_ | Calorie ring, macro/meal breakdown cards, quick food log drawer |
 | **Fitness (YouTube, Photo AI, Live 1:1 Video, Watch Sheet)** | Pending user's preferred Figma link | _TBD — awaiting Figma URL_ | _TBD_ | 4 clean sub-cards: Curated Videos, Daily 4–5 Photo Log + Gemini Analysis Sheet, Live 1:1 Coach session, Watch Sync |
 | **To-Do & Custom Reminders** | Pending user's preferred Figma link | _TBD — awaiting Figma URL_ | _TBD_ | Clean checkbox list + `+ Add Reminder` bottom drawer with Push / WhatsApp / AI Call selector |
-| **Reports / Chat / Bookings** | Active live logic — will adopt Global Shell visual system | Shares Global Shell (`patient-portal.tsx`) | — | Preserve DPDP token vault, Doctor Remarks, 3s Chat Polling, DigiYatra swipe cards |
+| **Urgent Clinical Chat (`Chat` Tab)** | Figma kit applied (`PatientWhatsappChat`) — **Built** | `https://www.figma.com/design/wt4JKzKRKlHTsKPFA0JADj/WhatsApp-UI-Clone-%E2%80%93-Modern-Chat-App-UI-Kit--Figma---Community-` | `1:5590` (`Chat list`), `1:5655` (`Search`), `1:5745` (`Messages`), `1:6095` (`Contact info`) | Modern iOS WhatsApp light theme: `#FFFFFF` Chat list with `#D0FECF`/`#15603E` filter pills, `#1DAB61` rings/badges, `#F5F2EB` warm doodle thread, `#D0FECF` / `#FFFFFF` SVG-tailed bubbles, `#34B7F1` blue ticks |
+| **Reports / Bookings** | Active live logic — will adopt Global Shell visual system | Shares Global Shell (`patient-portal.tsx`) | — | Preserve DPDP token vault, Doctor Remarks, DigiYatra swipe cards |
 
 ---
 

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Brand } from "@/components/brand";
 import { PatientWorkspaceEnhanced } from "@/components/patient/patient-workspace-enhanced";
+import { PatientWhatsappChat } from "@/components/patient/patient-whatsapp-chat";
 import { createClient } from "@/lib/supabase/client";
 import { expandIndianDose, parseScheduleSlots } from "@/lib/rx/indian-rx-helpers";
 import {
@@ -13,9 +14,6 @@ import {
   Calendar,
   Clock,
   ShieldCheck,
-  CheckCheck,
-  Send,
-  Paperclip,
   ChevronRight,
   Download,
   AlertCircle,
@@ -438,11 +436,10 @@ export function PatientPortal({ token }: { token: string }) {
   }, [chatMessages, activeTab]);
 
   // 4. Handle Chat Message Submission (Patient to Doctor)
-  async function handleSendChatMessage(e: React.FormEvent) {
-    e.preventDefault();
-    if (!chatDraft.trim() || chatSending) return;
+  async function submitChatText(rawText: string) {
+    const text = rawText.trim();
+    if (!text || chatSending) return;
 
-    const text = chatDraft.trim();
     setChatDraft("");
     setChatError("");
     setChatSending(true);
@@ -493,6 +490,11 @@ export function PatientPortal({ token }: { token: string }) {
     } finally {
       setChatSending(false);
     }
+  }
+
+  function handleSendChatMessage(e: React.FormEvent) {
+    e.preventDefault();
+    void submitChatText(chatDraft);
   }
 
   // 5. Handle Document Upload Submission
@@ -1217,203 +1219,38 @@ export function PatientPortal({ token }: { token: string }) {
                 </div>
               )}
 
-              {/* TAB 3: WHATSAPP-STYLED URGENT CARE CHAT INTERFACE */}
+              {/* TAB 3: FIGMA-MATCHED WHATSAPP URGENT CARE CHAT INTERFACE */}
               {activeTab === "chat" && (
-                <div className="flex flex-col h-full min-h-[500px]">
-                  {/* WhatsApp-Style Emerald Top Banner */}
-                  <div className="bg-[#075E54] text-white px-3.5 py-2.5 flex items-center justify-between shadow-md">
-                    <div className="flex items-center gap-2.5">
-                      <div className="size-9 rounded-full bg-white text-emerald-800 font-bold grid place-items-center text-xs shadow-xs">
-                        👨‍⚕️
-                      </div>
-                      <div>
-                        <h2 className="text-xs font-bold text-white flex items-center gap-1.5">
-                          <span>{chatContext?.doctor_name || doctorName}</span>
-                          {chatContext?.doctor_code && (
-                            <span className="font-mono text-[9px] bg-white/15 px-1.5 py-0.5 rounded">{chatContext.doctor_code}</span>
-                          )}
-                          <CheckCircle2 className="size-3 text-emerald-300 fill-emerald-300" />
-                        </h2>
-                        <p className="text-[10px] text-emerald-100/90 flex items-center gap-1">
-                          <span className="size-1.5 rounded-full bg-emerald-300 animate-pulse"></span>
-                          <span>
-                            {chatContext?.is_within_free_window
-                              ? "24h Free Post-Visit Doctor Window Active"
-                              : "24h Window Ended · Clinic Desk & Emergency Open"}
-                          </span>
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                      {availableChatClinics.length > 1 && (
-                        <select
-                          aria-label="Switch Clinic"
-                          value={selectedChatOrgId}
-                          onChange={(e) => {
-                            setSelectedChatOrgId(e.target.value);
-                            setChatError("");
-                          }}
-                          className="max-w-[140px] truncate rounded-full bg-emerald-950/60 text-[10px] font-semibold text-emerald-100 border border-emerald-400/30 px-2 py-1 focus:outline-none"
-                        >
-                          {availableChatClinics.map((clinic) => (
-                            <option key={clinic.id} value={clinic.id} className="bg-slate-900 text-white">
-                              {clinic.name}
-                            </option>
-                          ))}
-                        </select>
-                      )}
-                      <div className="text-[10px] text-emerald-200 bg-emerald-900/40 px-2 py-1 rounded-full border border-emerald-400/20">
-                        Encrypted
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* WhatsApp-Style Wallpaper & Message Thread Area */}
-                  <div className="flex-1 bg-[#EFEAE2] p-3 space-y-2.5 min-h-[420px] overflow-y-auto">
-                    <div className="text-center my-1">
-                      <span className="bg-[#ffffff]/80 text-[#54656f] text-[10px] px-2.5 py-1 rounded-lg shadow-2xs font-medium">
-                        Messages are shared directly with {doctorName} and clinical staff.
-                      </span>
-                    </div>
-
-                    {chatLoading && chatMessages.length === 0 ? (
-                      <div className="text-center py-8">
-                        <Loader2 className="size-5 animate-spin text-slate-400 mx-auto" />
-                        <span className="text-[11px] text-slate-500">Loading conversation history…</span>
-                      </div>
-                    ) : (
-                      chatMessages.map((msg) => {
-                        const isPatient = msg.direction === "incoming";
-                        return (
-                          <div
-                            key={msg.id}
-                            className={`flex ${isPatient ? "justify-end" : "justify-start"}`}
-                          >
-                            <div
-                              className={`max-w-[85%] rounded-2xl px-3 py-2 shadow-xs text-xs relative ${
-                                isPatient
-                                  ? "bg-[#D9FDD3] text-slate-900 rounded-tr-xs"
-                                  : "bg-white text-slate-900 rounded-tl-xs"
-                              }`}
-                            >
-                              {msg.attachmentUrl && (
-                                <div className="mb-1.5 rounded-lg overflow-hidden border border-black/10 bg-black/5">
-                                  {msg.attachmentType === "image" ? (
-                                    <img src={msg.attachmentUrl} alt="Clinical attachment" className="max-h-48 w-full object-cover" />
-                                  ) : (
-                                    <a
-                                      href={msg.attachmentUrl}
-                                      target="_blank"
-                                      rel="noopener noreferrer"
-                                      className="p-2 flex items-center gap-2 text-emerald-800 text-xs font-semibold"
-                                    >
-                                      <FileText className="size-4" />
-                                      <span>View Attached Medical Report</span>
-                                    </a>
-                                  )}
-                                </div>
-                              )}
-                              {!isPatient && msg.senderLabel && (
-                                <div className="text-[10px] font-extrabold text-[#087fb9] mb-0.5">
-                                  {msg.senderLabel}
-                                </div>
-                              )}
-                              <p className="leading-relaxed whitespace-pre-wrap">{msg.text}</p>
-                              <div className="flex items-center justify-end gap-1 mt-1 text-[9px] text-slate-400">
-                                <span>
-                                  {new Intl.DateTimeFormat("en-IN", { hour: "numeric", minute: "2-digit" }).format(new Date(msg.timestamp))}
-                                </span>
-                                {isPatient && <CheckCheck className="size-3 text-sky-500" />}
-                              </div>
-                            </div>
-                          </div>
-                        );
-                      })
-                    )}
-                    <div ref={chatEndRef} />
-                  </div>
-
-                  {/* Scope Selector: Direct to Consulted Doctor (24h Free) vs Clinic Reception vs Emergency (Always Free) */}
-                  <div className="bg-white border-t border-slate-200 px-2.5 py-2 space-y-1.5">
-                    <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
-                      <button
-                        type="button"
-                        disabled={chatContext?.is_within_free_window === false}
-                        onClick={() => {
-                          setChatScope("doctor_direct");
-                          setChatError("");
-                        }}
-                        className={`px-2.5 py-1 rounded-full font-bold transition ${
-                          chatScope === "doctor_direct"
-                            ? "bg-[#075E54] text-white"
-                            : "bg-slate-100 text-slate-700 disabled:opacity-40"
-                        }`}
-                      >
-                        Dr. {chatContext?.doctor_name || doctorName} {chatContext?.is_within_free_window === false ? "(24h Expired)" : "(24h Free)"}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setChatScope("clinic_desk");
-                          setChatError("");
-                        }}
-                        className={`px-2.5 py-1 rounded-full font-bold transition ${
-                          chatScope === "clinic_desk" ? "bg-[#087fb9] text-white" : "bg-slate-100 text-slate-700"
-                        }`}
-                      >
-                        Clinic Reception (Free)
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setChatScope("emergency");
-                          setChatError("");
-                        }}
-                        className={`px-2.5 py-1 rounded-full font-bold transition ${
-                          chatScope === "emergency" ? "bg-rose-600 text-white" : "bg-rose-50 text-rose-700"
-                        }`}
-                      >
-                        🚨 Emergency (Free)
-                      </button>
-                    </div>
-                    {chatScope === "emergency" && (
-                      <div className="text-[10px] text-rose-700 font-medium">
-                        Routes directly to Dr. {chatContext?.doctor_name || doctorName}. For life-threatening emergencies, call 108 or visit the nearest ER.
-                      </div>
-                    )}
-                    {chatError && (
-                      <div className="text-[10px] text-rose-700 font-semibold">{chatError}</div>
-                    )}
-                  </div>
-
-                  {/* WhatsApp-Style Bottom Chat Input Bar */}
-                  <form onSubmit={handleSendChatMessage} className="bg-[#F0F2F5] p-2 flex items-center gap-2 border-t border-slate-200">
-                    <button
-                      type="button"
-                      onClick={() => setUploadModalOpen(true)}
-                      className="p-2 text-slate-500 hover:text-emerald-700 transition"
-                      title="Attach report"
-                    >
-                      <Paperclip className="size-5" />
-                    </button>
-                    <input
-                      type="text"
-                      value={chatDraft}
-                      onChange={(e) => setChatDraft(e.target.value)}
-                      placeholder={`Message ${doctorName}…`}
-                      className="flex-1 bg-white rounded-full px-4 py-2 text-xs border-none focus:outline-none focus:ring-1 focus:ring-emerald-500 shadow-2xs text-slate-800"
-                    />
-                    <button
-                      type="submit"
-                      disabled={chatSending || !chatDraft.trim()}
-                      className="size-9 rounded-full bg-[#00A884] hover:bg-[#075E54] text-white grid place-items-center transition shadow-xs disabled:opacity-50"
-                      title="Send message"
-                    >
-                      {chatSending ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
-                    </button>
-                  </form>
-                </div>
+                <PatientWhatsappChat
+                  doctorName={doctorName}
+                  businessName={data.organization?.name || data.business || "Clinic"}
+                  patientName={data.patient.full_name}
+                  messages={chatMessages}
+                  chatDraft={chatDraft}
+                  onChatDraftChange={setChatDraft}
+                  onSendMessage={handleSendChatMessage}
+                  onQuickSendText={(text) => {
+                    void submitChatText(text);
+                  }}
+                  chatSending={chatSending}
+                  chatLoading={chatLoading}
+                  chatScope={chatScope}
+                  onChangeScope={(scope) => {
+                    setChatScope(scope);
+                    setChatError("");
+                  }}
+                  selectedChatOrgId={selectedChatOrgId}
+                  onSelectChatOrgId={(orgId) => {
+                    setSelectedChatOrgId(orgId);
+                    setChatError("");
+                  }}
+                  availableClinics={availableChatClinics}
+                  chatError={chatError}
+                  chatContext={chatContext}
+                  onOpenUploadModal={() => setUploadModalOpen(true)}
+                  onOpenBookingsTab={() => setActiveTab("bookings")}
+                  chatEndRef={chatEndRef}
+                />
               )}
 
               {/* TAB 3: BOOKINGS & APPOINTMENT MANAGEMENT */}
