@@ -1,0 +1,112 @@
+# Synthycon Care Pass — Patient Super-App Architecture & Figma UI Registry
+
+> **Living Specification (`docs/patient-interface.md`)**  
+> Purpose: Centralize the complete module framework, navigation shell, technical constraints, phased roadmap, and per-module **Figma UI design links** so modules can be developed incrementally without losing context, regressing live clinic features, or cluttering the mobile UX.
+
+---
+
+## 1. Super-App Vision & Core Shell Strategy
+
+Synthycon Care Pass starts as a clinic-gifted Patient Health Vault (`/patient`, `care.synthycon.com`) and evolves cleanly into a **10-module Patient & Family Health Super-App** powered by Myna Voice AI, Gemini Vision/Live, and Capacitor native mobile hooks (`com.synthycon.care`).
+
+### Top-Level Navigation Shell (Always 5 Clean Floating Pill Tabs)
+To prevent an endless vertical feed as new modules are added, the Patient UI always keeps a clean **Floating Pill Bottom Dock** (`max 5` items):
+
+| Bottom Tab | Primary Role | What Lives Inside |
+|---|---|---|
+| **1. Home (Today)** | Daily Snapshot & Quick Log | Greeting + Avatar header, Hero **Care Score** bar, **2×2 Insights Grid** (BP, Blood Sugar, Today's Doses, Health Coins), Personalized Care Routine card, 7-day trend |
+| **2. Care Hub** | Super-App Module Launcher | Modular grid opening dedicated drawers/sub-views: **Medication & Call Automation**, **Alarm App**, **Sleep**, **Calories**, **Fitness (YouTube / Photo Log / Live Video / Watch)**, **To-Do & Custom Reminders**, **MedGemma & AQI**, **Wellness Store** |
+| **3. Reports** | Clinical Diagnostics Vault | Upload lab/imaging reports, `Doctor Reviewed` / `Pending Review` badges, doctor remarks & push messages |
+| **4. Urgent Chat** | Live Clinic & Doctor Messaging | WhatsApp-style **Doctor Direct** (`24h` free post-visit window), **Clinic Desk**, and **Emergency Override** |
+| **5. Bookings** | Visits, Rx & DPDP Rights | Cross-clinic DigiYatra swipe cards, schedule/reschedule/cancel, 2-Page Digital Rx PDFs, DPDP export/erasure requests |
+
+---
+
+## 2. Live Foundation Already in Codebase (Preserve 100%)
+
+| Component / Route / Migration | Current Capability |
+|---|---|
+| `app/patient/page.tsx` & `app/patient/patient-portal.tsx` | Mobile-first PWA container, DPDP token/cookie vault, `?demo=portal` interactive preview, Left Portfolio Sidebar with avatar upload, 4-tab layout |
+| `components/patient/patient-workspace-enhanced.tsx` | 5-field patient profile (`patient_accounts`), Family Hub (`patient_guardians`), BP/Sugar/Weight vitals + sparklines, Health Coins & Streaks, 7-day Habit Matrix, AI Rx Scan, Offline `.ics` alarms, MedGemma Guide, Local AQI |
+| `app/api/patient/portal/route.ts` & `app/api/patient/workspace/route.ts` | Authenticated patient portal fetch, vitals logging (`add_vitals_log`), profile save, reminders, coins, bookings |
+| `app/api/patient/scan-prescription/route.ts` & `lib/ai/model-resolver.ts` | Gemini Vision Rx extraction + auto-resolving rolling Gemini/Groq model fallback |
+| `supabase/migrations/20260801124500_allow_guardian_managed_patients.sql` | Guardian / Family linking foundation (`patient_guardians`) |
+| `supabase/migrations/20261206110000_patient_habits_and_alarms.sql` | Habit state + alarm schedule persistence |
+| `capacitor.config.ts` & `docs/android-play-store-alarm.md` | Native Android wrapper (`com.synthycon.care`) for lock-screen alarms (`AlarmManager`) and future Health Connect / HealthKit wearable bridges |
+
+---
+
+## 3. Complete Super-App Module Inventory (Framework Ready -> Incremental Rollout)
+
+### Core Live Clinical Modules (Phase 1 Visual Redesign First)
+1. **Health Vault & Care Pass Home**
+   - `PAT-ID` member badge, 5-field profile (`name`, `phone`, `age`, `gender`, `email`, `pin_code`), Care Score progress bar, `2×2` Vitals/Coins/Doses grid, Family member switcher, slide-up bottom drawers for logging BP, Blood Sugar, and Weight.
+2. **Reports & Doctor Remarks**
+   - Chronological PDF/photo lab uploads (`patient_documents`), doctor review status & remarks, push messages.
+3. **Urgent Clinical Chat**
+   - Real-time Doctor Direct vs Clinic Desk vs Emergency tabs synced with clinic CRM.
+4. **Bookings & Digital Rx**
+   - DigiYatra appointment cards, 1-tap reschedule/cancel, Digital Rx schedule slots (`Morning · Noon · Evening · Bedtime`), DPDP requests.
+
+### Planned Expansion Modules (Scaffolded Inside **Care Hub** Modular Registry)
+
+#### 5. Medication Adherence + Two-Step AI Call Automation + Family Guardian Sync
+- **Use Case:** A family member living away (e.g., son/daughter) links via **`PAT-ID`** / Guardian invite (`patient_guardians`) and schedules parent medication times (e.g., `10:30 AM`).
+- **Automated Two-Step Calling Flow:**
+  1. **Call 1 (`T+0`, e.g., `10:30 AM`):** Myna / Synthycon Voice places an automated outbound call in the parent's preferred language reminding them to take the scheduled dose.
+  2. **Call 2 (`T+10 min`, e.g., `10:40 AM`):** Follow-up verification call asks *"Have you taken your medicine?"* (DTMF keypress `1` or natural voice `"Yes"`).
+  3. **Live Family Sync:** Confirmation writes immediately to adherence logs (`Taken · Confirmed at 10:41 AM`), notifies the child's app in real time, and alerts/escalates if unconfirmed after retries.
+- **Customizability:** Patient or guardian can customize dose times, callback delay (`5 / 10 / 15 min`), voice vs WhatsApp fallback, and snooze rules.
+
+#### 6. Dedicated Alarm & Morning Routine App
+- **Features:** Fully customizable recurring alarms (Early Wake-Up, Medication, Hydration, Fasting Window, Bedtime) with custom ringtones, labels, days-of-week recurrence, snooze, and optional verification missions.
+- **Platform Note:** Web PWA exports `.ics` calendar alarms + foreground audio; true background lock-screen override uses the native **Capacitor** wrapper (`SCHEDULE_EXACT_ALARM` + `USE_FULL_SCREEN_INTENT` on Android, Alarm/Local Notifications on iOS).
+
+#### 7. Sleep Tracking Module
+- **Features:** Target bedtime & wake schedule, logged sleep duration, quality rating, consistency streak, weekly sleep chart, and wearable sleep import (once watch sync connects).
+
+#### 8. Calories & Nutrition Tracking Module
+- **Features:** Daily calorie budget, meal buckets (Breakfast, Lunch, Evening Snack, Dinner), hydration glasses counter, quick Indian meal presets, and optional Gemini Vision meal-photo calorie estimation.
+
+#### 9. Fitness Super-Module (4 Sub-Capabilities)
+1. **Curated YouTube Therapy & Exercise Library:** Admin/doctor-curated embedded YouTube playlists tagged by condition (diabetes walk, knee rehab, posture, prenatal, light cardio).
+2. **Daily Exercise Photo Journal + Gemini Vision Calorie Sheet:** User captures/uploads **4–5 workout photos/day** -> Gemini Vision analyzes posture/activity, estimates duration & calories burned -> appends structured rows into a **daily/weekly Exercise & Calorie Sheet** in Supabase.
+3. **Live 1:1 Video Form Coaching:** Real-time camera stream providing live spoken posture & rep correction (*"doing right or wrong"*).
+   - *Architecture Note:* Implemented via **WebRTC / Multimodal Live Video+Voice API** (OpenAI Realtime or Gemini Multimodal Live API) rather than static HTTP request/response, gated by tier/minutes quota due to streaming token cost.
+4. **Smartwatch / Wearable Sync + Unified Analytics Sheet:** Syncs steps, heart rate, active calories, and sleep into a unified patient metrics sheet + trend analysis.
+   - *Platform Note:* Requires native bridge (**Health Connect on Android / Apple HealthKit on iOS via Capacitor**, plus optional Web Bluetooth for supported BLE bands) because browser PWAs cannot read Apple Watch or Wear OS background sensors directly.
+
+#### 10. Universal To-Do & Custom Reminders Hub
+- **Features:** Personal daily health & lifestyle checklist (walk, fasting test prep, water, medicines, doctor follow-up, custom tasks) with selectable reminder channel per item: **In-App Alarm**, **WhatsApp**, or **Two-Step AI Voice Call**.
+
+---
+
+## 4. Per-Module Figma UI Reference Registry
+
+> Paste Figma `/design/<fileKey>/...` URLs here per module as you select them. Every entry keeps its exact Figma `fileKey`, target `nodeId`(s), and key screens to replicate.
+
+| Module / Screen | Aesthetic Direction / Status | Figma `/design/...` URL | Key Reference Nodes (`nodeId`) | Adaptation Notes |
+|---|---|---|---|---|
+| **Global Shell & Home Redesign** | Reference benchmark reviewed (X "Redesign" screenshot + Silent Moon `Home`) — **Next to build** | `https://www.figma.com/design/hGEyecgq8KNA4i2XhnkdNF/Meditation-app-UI--Community-` | `1:2` (`home`), `1:1192` (`Meditate v2`), `1:1462` (`COURSE Details`), `1:1608` (`choose topic`), `1:3480`–`1:3661` (`welcome`/`sign up`), `3:2` (`sleep`) | Keep `#F7F8FA` airy ground, soft white `rounded-2xl` cards, greeting + avatar top bar, Care Score bar, `2×2` Insights grid, dark/accent routine banner, floating pill dock |
+| **Medication + Two-Step Call Reminders** | Pending user's preferred Figma link | _TBD — awaiting Figma URL_ | `1:3427` (`Reminders` day/time UI also usable from Silent Moon) | Must show Parent/Child link badge (`PAT-ID`), `T+0` call time, `T+10m` confirmation status badge, live guardian feed |
+| **Alarm App** | Pending user's preferred Figma link | _TBD — awaiting Figma URL_ | `1:3427` (`Reminders`) | Time wheel, repeat day pills (`S M T W T F S`), alarm toggles, wake-up mission badge |
+| **Sleep Tracking** | Pending user's preferred Figma link | _TBD — awaiting Figma URL_ | `3:2` (`sleep`), `3:3216` (`sleep music`) | Calm dark/twilight card view or mist card showing bedtime, wake time, duration, recovery quality |
+| **Calories & Nutrition** | Pending user's preferred Figma link | _TBD — awaiting Figma URL_ | _TBD_ | Calorie ring, macro/meal breakdown cards, quick food log drawer |
+| **Fitness (YouTube, Photo AI, Live 1:1 Video, Watch Sheet)** | Pending user's preferred Figma link | _TBD — awaiting Figma URL_ | _TBD_ | 4 clean sub-cards: Curated Videos, Daily 4–5 Photo Log + Gemini Analysis Sheet, Live 1:1 Coach session, Watch Sync |
+| **To-Do & Custom Reminders** | Pending user's preferred Figma link | _TBD — awaiting Figma URL_ | _TBD_ | Clean checkbox list + `+ Add Reminder` bottom drawer with Push / WhatsApp / AI Call selector |
+| **Reports / Chat / Bookings** | Active live logic — will adopt Global Shell visual system | Shares Global Shell (`patient-portal.tsx`) | — | Preserve DPDP token vault, Doctor Remarks, 3s Chat Polling, DigiYatra swipe cards |
+
+---
+
+## 5. Phased Implementation Plan (Safe, Non-Breaking Order)
+
+- **Phase 0 (Architecture & Modular Registry — Next Step Before UI Build):**
+  - Introduce `lib/patient/modules-registry.ts` defining clean module metadata (`id`, `title`, `category`, `status: 'live' | 'scaffold' | 'planned'`, `routeOrTab`, `icon`) and empty-state/coming-soon preview drawers inside **Care Hub** so every future module already has a home in navigation.
+- **Phase 1 (Upmarket UI Overhaul of Live Patient Portal):**
+  - Apply the clean `#F7F8FA` minimalist shell, Hero Care Score bar, `2×2` BP/Sugar/Doses/Coins grid, Slide-up Bottom Drawers, and Floating Pill Dock across existing live features (**Vault, Reports, Chat, Bookings**) with zero API/data regression.
+- **Phase 2 (Two-Step AI Medicine Call Automation + Guardian Sync + Alarm UI):**
+  - Add `patient_medication_call_schedules` + cron/voice dispatch (`T+0` reminder + `T+10m` confirmation webhook) writing back to guardian notifications.
+- **Phase 3 (Fitness Photo Journal + Calories + Sleep):**
+  - Wire 4–5/day Gemini Vision workout & meal photo analysis + unified analytics table export.
+- **Phase 4 (Live 1:1 Multimodal Video Coach + Capacitor Native Watch Sync & Lock-Screen Alarms):**
+  - Add WebRTC Live Video Coach + native Android/iOS Health Connect / HealthKit and `AlarmManager` bridge.
