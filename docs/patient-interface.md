@@ -139,13 +139,14 @@ To make Care Pass medically essential (not a standalone "for fun" wellness track
   ├─ Food / Calories & AI Dietitian Logs
   └─ Fitness Photo Logs, Watch Telemetry & Calories Burned
           │
-          ▼  (DPDP Consent-Gated Rollup via PAT-ID / phone_e164)
-[7d / 30d Clinical Headline Aggregator]
-  • Computes averages, % adherence, trends & anomaly flags
+          ▼  (DPDP Consent-Gated Cross-Clinic Rollup via PAT-ID / phone_e164)
+[Monthly (30d) · Quarterly (90d) · Yearly (365d) Clinical Headline Aggregator]
+  • Shared cleanly across all linked clinics & specialists where DPDP consent is ON
+  • Computes averages, % adherence, trends & anomaly flags at a glance
   • Prevents raw log noise in the doctor's view
           │
           ▼
-[Doctor CRM — 30-Second Pre-Visit Patient Portfolio Header]
+[Doctor CRM — Pre-Visit Patient Portfolio Header (30d / 90d / 365d Selector)]
   (app/app/contacts/patient-directory.tsx)
   • Displayed directly beside Lab Reports & Digital Rx before consultation:
     - Medicine Adherence: e.g., 94% on-time (10:30 AM slot)
@@ -154,22 +155,22 @@ To make Care Pass medically essential (not a standalone "for fun" wellness track
     - Avg Intake vs Active Burn (kcal/day)
           │
           ▼  (1-Click "Clinician Validated & Reviewed")
-[Patient Care Pass Verification Stamp + Doctor Advice Sync]
-  • Shows "Validated by Dr. [Name] · [Date]" inside Patient Care Pass
+[Patient Care Pass Verification Stamp + Cross-Specialist Continuity]
+  • Shows "Validated by Dr. [Name] · [Date]" inside Patient Care Pass and linked specialist views
   • Locks clinical accountability and drives daily patient retention
 ```
 
 ### Key Guardrails for the Ecosystem Data Bridge
-1. **DPDP Explicit Consent First:** Patients toggle *"Share Daily Vitals, Meds, Sleep, Diet & Fitness with Linked Clinics"* (`patient_consent_events`), revocable anytime.
-2. **Headline Metrics Only (Zero Doctor Overload):** The CRM Portfolio shows **rolled-up 7d/30d clinical KPIs + red/amber anomaly flags**, with optional drill-down charts — never raw unfiltered photo/diary feeds.
-3. **Clinician Validation Closes the Loop:** When the doctor taps **Validate Lifestyle Brief** in the CRM (optionally adding a 1-line clinical note), it stamps the record with `validated_by_doctor`, `validated_at`, and pushes a live summary card back to the patient's **Reports / Home** feed.
+1. **DPDP Explicit Consent First & Cross-Clinic Continuity:** Patients toggle *"Share Daily Vitals, Meds, Sleep, Diet & Fitness with Linked Clinics"* (`patient_consent_events`), revocable anytime. When ON, the longitudinal summary travels across all linked clinics and specialists tied to the patient's `PAT-ID` / `phone_e164`.
+2. **Monthly / Quarterly / Yearly At-a-Glance Windows (Zero Doctor Overload):** The CRM Portfolio defaults to clean **Monthly (`30d`), Quarterly (`90d`), and Yearly (`365d`)** headline KPIs + red/amber anomaly flags, with optional drill-down charts — never raw unfiltered photo/diary feeds.
+3. **Clinician Validation Closes the Loop:** When the doctor taps **Validate Lifestyle Brief** in the CRM (optionally adding a 1-line clinical note), it stamps the record with `validated_by_doctor`, `validated_at`, and pushes a live summary card back to the patient's **Reports / Home** feed (visible across follow-up visits and linked specialists).
 
 ---
 
 ## 6. Phased Implementation Plan (Safe, Non-Breaking Order)
 
 - **Phase 0 (Architecture, Ecosystem Contract & Modular Registry):**
-  - Introduce `lib/patient/modules-registry.ts` (Free Core vs Paid `Plus` badges + preview drawers inside **Care Hub**) and define the **Clinical Lifestyle Headline Summary** contract (`patient_clinical_lifestyle_summary` + `doctor_lifestyle_validations`).
+  - Introduce `lib/patient/modules-registry.ts` (Free Core vs Paid `Plus` badges + preview drawers inside **Care Hub**) and define the **Monthly (`30d`) / Quarterly (`90d`) / Yearly (`365d`) Clinical Lifestyle Headline Summary** contract (`patient_clinical_lifestyle_summary` + `doctor_lifestyle_validations`).
 - **Phase 1 (Upmarket UI Overhaul of Live Patient Portal):**
   - Apply the clean `#F7F8FA` minimalist shell, Hero Care Score bar, `2×2` BP/Sugar/Doses/Coins grid, Slide-up Bottom Drawers, and Floating Pill Dock across existing live features (**Vault, Reports, Chat, Bookings**) with zero API/data regression.
 - **Phase 2 (Two-Step AI Medicine Call Automation + Guardian Sync + Alarm UI):**
