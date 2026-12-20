@@ -43,6 +43,10 @@ import {
   HeartPulse,
   Mail,
   Building2,
+  LayoutGrid,
+  Users,
+  Check,
+  Activity,
 } from "lucide-react";
 
 type Payment = {
@@ -236,11 +240,28 @@ export function PatientPortal({ token }: { token: string }) {
     reader.readAsDataURL(file);
   }
 
-  // Medics 4-Tab Bottom Navigation: "home" | "chat" | "schedule" | "profile"
-  const [activeTab, setActiveTab] = useState<"home" | "chat" | "schedule" | "profile">("home");
+  // Medics 5-Tab Bottom Navigation: "home" | "care_hub" | "chat" | "schedule" | "profile"
+  const [activeTab, setActiveTab] = useState<"home" | "care_hub" | "chat" | "schedule" | "profile">("home");
+  const [careHubInitialTab, setCareHubInitialTab] = useState<"all" | "vitals" | "meds_habits" | "ai_clinic">("all");
   const [scheduleSubTab, setScheduleSubTab] = useState<"upcoming" | "completed" | "reports">("upcoming");
   const [homeSearch, setHomeSearch] = useState("");
   const [logoutModalOpen, setLogoutModalOpen] = useState(false);
+
+  // Calm Home Live Snapshot State (Family Switcher, Today's Doses & Quick Vitals Modal)
+  const [familyMembers, setFamilyMembers] = useState<Array<{ id: string; full_name: string; relation: string }>>([]);
+  const [activeFamilyId, setActiveFamilyId] = useState<string>("self");
+  const [familyMenuOpen, setFamilyMenuOpen] = useState(false);
+  const [todayDoses, setTodayDoses] = useState<Array<{ id: string; name: string; timing: string; taken: boolean }>>([]);
+  const [latestVital, setLatestVital] = useState<{ bp: string; sugar: string; weight: string }>({
+    bp: "120/78",
+    sugar: "98",
+    weight: "71.0",
+  });
+  const [quickVitalsOpen, setQuickVitalsOpen] = useState(false);
+  const [qvBp, setQvBp] = useState("");
+  const [qvSugar, setQvSugar] = useState("");
+  const [qvWeight, setQvWeight] = useState("");
+  const [qvSaving, setQvSaving] = useState(false);
 
   // PWA Install Prompt State
   const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
@@ -304,7 +325,7 @@ export function PatientPortal({ token }: { token: string }) {
   const load = useCallback(async () => {
     setBusy(true);
     try {
-      const [portalRes, dirRes] = await Promise.all([
+      const [portalRes, dirRes, wsRes] = await Promise.all([
         fetch(`/api/patient/portal?token=${encodeURIComponent(token)}`, {
           cache: "no-store",
           referrerPolicy: "no-referrer",
@@ -315,6 +336,9 @@ export function PatientPortal({ token }: { token: string }) {
           referrerPolicy: "no-referrer",
           credentials: "same-origin",
         }).catch(() => null),
+        isDemoPortal
+          ? Promise.resolve(null)
+          : fetch("/api/patient/workspace", { credentials: "include" }).catch(() => null),
       ]);
       const body = await portalRes.json();
       if (!portalRes.ok) {
@@ -323,6 +347,20 @@ export function PatientPortal({ token }: { token: string }) {
       } else {
         setData(body);
         setError("");
+        const rxItems = Array.isArray(body?.prescriptions?.[0]?.items) ? body.prescriptions[0].items : [];
+        setTodayDoses((prev) =>
+          prev.length > 0
+            ? prev
+            : rxItems.slice(0, 4).map((item: PrescriptionItem, i: number) => ({
+                id: `rx-dose-${i}`,
+                name: `${item.medicine_name}${item.dosage ? ` · ${item.dosage}` : ""}`,
+                timing: `${expandIndianDose(item.frequency)}${item.instructions ? ` · ${item.instructions}` : ""}`,
+                taken: i === 0,
+              }))
+        );
+        if (isDemoPortal) {
+          setFamilyMembers([{ id: "demo-mom", full_name: "Kamala Devi", relation: "Mother" }]);
+        }
         if (!isDemoPortal) {
           window.history.replaceState({}, "", "/patient");
         }
@@ -331,6 +369,30 @@ export function PatientPortal({ token }: { token: string }) {
         const dirBody = await dirRes.json();
         if (Array.isArray(dirBody.clinics)) setDirectoryClinics(dirBody.clinics);
         if (Array.isArray(dirBody.doctors)) setDirectoryDoctors(dirBody.doctors);
+      }
+      if (wsRes && wsRes.ok) {
+        const wsJson = await wsRes.json();
+        if (Array.isArray(wsJson.family_members)) {
+          setFamilyMembers(wsJson.family_members);
+        }
+        if (Array.isArray(wsJson.medicine_reminders) && wsJson.medicine_reminders.length > 0) {
+          setTodayDoses(
+            wsJson.medicine_reminders.slice(0, 5).map((r: { id: string; medicine_name: string; dosage: string; schedule_times?: string[] }) => ({
+              id: r.id,
+              name: `${r.medicine_name}${r.dosage ? ` · ${r.dosage}` : ""}`,
+              timing: Array.isArray(r.schedule_times) && r.schedule_times.length > 0 ? r.schedule_times.join(" · ") : "Daily scheduled",
+              taken: false,
+            }))
+          );
+        }
+        if (Array.isArray(wsJson.vitals_logs) && wsJson.vitals_logs[0]) {
+          const v0 = wsJson.vitals_logs[0];
+          setLatestVital({
+            bp: v0.bp_systolic ? `${v0.bp_systolic}/${v0.bp_diastolic ?? 80}` : "—",
+            sugar: v0.blood_sugar_mg_dl != null ? String(v0.blood_sugar_mg_dl) : "—",
+            weight: v0.weight_kg != null ? String(v0.weight_kg) : "—",
+          });
+        }
       }
     } catch {
       setError("Network error connecting to your Health Vault.");
@@ -796,6 +858,73 @@ export function PatientPortal({ token }: { token: string }) {
     }
   }
 
+  function openCareHubTab(subTab: "all" | "vitals" | "meds_habits" | "ai_clinic" = "all") {
+    setCareHubInitialTab(subTab);
+    setActiveTab("care_hub");
+  }
+
+  async function toggleHomeDose(doseId: string, doseName: string) {
+    setTodayDoses((prev) =>
+      prev.map((d) => (d.id === doseId ? { ...d, taken: !d.taken } : d))
+    );
+    if (!isDemoPortal) {
+      try {
+        await fetch("/api/patient/workspace", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify({
+            action: "mark_medicine_taken",
+            medicine_id: doseId,
+            medicine_name: doseName,
+          }),
+        });
+      } catch {
+        // Ignore silent sync fallback
+      }
+    }
+  }
+
+  async function saveQuickHomeVital(e: React.FormEvent) {
+    e.preventDefault();
+    const bpMatch = qvBp.trim().match(/^(\d{2,3})\s*\/\s*(\d{2,3})$/);
+    const bp_systolic = bpMatch ? Number(bpMatch[1]) : null;
+    const bp_diastolic = bpMatch ? Number(bpMatch[2]) : null;
+    const blood_sugar_mg_dl = qvSugar.trim() ? Number(qvSugar) : null;
+    const weight_kg = qvWeight.trim() ? Number(qvWeight) : null;
+    if (!bp_systolic && !blood_sugar_mg_dl && !weight_kg) return;
+
+    setQvSaving(true);
+    try {
+      if (!isDemoPortal) {
+        await fetch("/api/patient/workspace", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify({
+            action: "add_vitals_log",
+            bp_systolic,
+            bp_diastolic,
+            blood_sugar_mg_dl,
+            weight_kg,
+          }),
+        });
+      }
+      setLatestVital((prev) => ({
+        bp: bp_systolic ? `${bp_systolic}/${bp_diastolic ?? 80}` : prev.bp,
+        sugar: blood_sugar_mg_dl != null ? String(blood_sugar_mg_dl) : prev.sugar,
+        weight: weight_kg != null ? String(weight_kg) : prev.weight,
+      }));
+      setQvBp("");
+      setQvSugar("");
+      setQvWeight("");
+      setQuickVitalsOpen(false);
+      setBookingBanner("Vitals saved & synced with your doctor.");
+    } finally {
+      setQvSaving(false);
+    }
+  }
+
   const upcoming = (data?.appointments ?? [])
     .filter((a) => new Date(a.starts_at) > new Date() && !["cancelled", "completed", "no_show"].includes(a.status))
     .sort((a, b) => +new Date(a.starts_at) - +new Date(b.starts_at));
@@ -807,6 +936,10 @@ export function PatientPortal({ token }: { token: string }) {
   const doctorName = data?.primary_doctor ? `Dr. ${data.primary_doctor}` : "Attending Doctor";
   const resolvedPrimaryDoctor = (data?.primary_doctor || "Aarav Sengupta (MD)").replace(/^Dr\.\s*/i, "");
   const unreadReportsCount = data?.doctor_messages?.length ?? 0;
+  const selfDisplayName = (data?.patient?.full_name || "Patient").split(" (")[0];
+  const selectedFamilyMember = familyMembers.find((f) => f.id === activeFamilyId);
+  const activePatientFirst = (selectedFamilyMember?.full_name || selfDisplayName).split(" ")[0];
+  const pendingDosesCount = todayDoses.filter((d) => !d.taken).length;
 
   return (
     <div className="min-h-screen bg-[#F2F6F5] flex justify-center selection:bg-[#199A8E] selection:text-white">
@@ -881,7 +1014,19 @@ export function PatientPortal({ token }: { token: string }) {
                       activeTab === "home" ? "bg-[#199A8E] text-white" : "text-[#101623] hover:bg-[#E8F3F1]"
                     }`}
                   >
-                    Home, Vitals &amp; Care Hub
+                    Home (Clinical Today)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      openCareHubTab("all");
+                      setPortfolioOpen(false);
+                    }}
+                    className={`w-full text-left px-3.5 py-2.5 rounded-xl transition cursor-pointer ${
+                      activeTab === "care_hub" ? "bg-[#199A8E] text-white" : "text-[#101623] hover:bg-[#E8F3F1]"
+                    }`}
+                  >
+                    Care Hub (Vitals, Alarms &amp; AI)
                   </button>
                   <button
                     type="button"
@@ -1062,43 +1207,108 @@ export function PatientPortal({ token }: { token: string }) {
             {/* Scrollable Content Body */}
             <div className="flex-1 overflow-y-auto pb-24 bg-white">
 
-              {/* TAB 1: MEDICS "HOME" (Figma 1:797) */}
+              {/* TAB 1: CALM CLINICAL "HOME" (5 Focused Blocks, Zero Store Clutter) */}
               {activeTab === "home" && (
-                <div className="px-5 pt-5 pb-4 space-y-5">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <button
-                        type="button"
-                        onClick={() => openClinicBySlugOrName(data.organization?.slug || data.appointments?.[0]?.slug || data.business)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#E8F3F1] hover:bg-[#d8ebe8] text-[12px] font-semibold text-[#199A8E] transition mb-2 max-w-full cursor-pointer"
-                      >
-                        <ShieldCheck className="size-3.5 shrink-0" />
-                        <span className="truncate">{data.organization?.name || data.business || "Aurelia Medicity · Kolkata"}</span>
-                        <ChevronDown className="size-3.5 shrink-0" />
-                      </button>
-                      <h1 className="text-[22px] leading-[29px] font-semibold text-[#101623] tracking-tight">
-                        Find your desired
-                        <br />
-                        health solution
-                      </h1>
-                    </div>
+                <div className="px-5 pt-4 pb-5 space-y-5">
+                  {/* Top Bar: Clinic Switcher + Family Switcher + Notification Bell */}
+                  <div className="flex items-center justify-between gap-2 relative">
+                    <button
+                      type="button"
+                      onClick={() => openClinicBySlugOrName(data.organization?.slug || data.appointments?.[0]?.slug || data.business)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#E8F3F1] hover:bg-[#d8ebe8] text-[12px] font-semibold text-[#199A8E] transition max-w-[52%] cursor-pointer"
+                    >
+                      <ShieldCheck className="size-3.5 shrink-0" />
+                      <span className="truncate">{data.organization?.name || data.business || "Aurelia Medicity · Kolkata"}</span>
+                      <ChevronDown className="size-3.5 shrink-0" />
+                    </button>
 
-                    <div className="flex items-center gap-2 pt-1 shrink-0">
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <div className="relative">
+                        <button
+                          type="button"
+                          onClick={() => setFamilyMenuOpen((v) => !v)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full border border-[#199A8E]/30 bg-white hover:bg-[#E8F3F1] text-[12px] font-semibold text-[#101623] transition cursor-pointer"
+                          title="Switch active family member"
+                        >
+                          <Users className="size-3.5 text-[#199A8E]" />
+                          <span>For: {activePatientFirst}</span>
+                          <ChevronDown className="size-3 text-[#717784]" />
+                        </button>
+
+                        {familyMenuOpen && (
+                          <div className="absolute right-0 mt-1.5 w-52 rounded-2xl bg-white border border-[#E8F3F1] shadow-xl p-1.5 z-30 space-y-1">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setActiveFamilyId("self");
+                                setFamilyMenuOpen(false);
+                              }}
+                              className={`w-full text-left px-3 py-2 rounded-xl text-xs font-semibold flex items-center justify-between cursor-pointer ${
+                                activeFamilyId === "self" ? "bg-[#E8F3F1] text-[#199A8E]" : "text-[#101623] hover:bg-[#FBFBFB]"
+                              }`}
+                            >
+                              <span>{selfDisplayName} (Self)</span>
+                              {activeFamilyId === "self" && <Check className="size-3.5" />}
+                            </button>
+                            {familyMembers.map((fm) => (
+                              <button
+                                key={fm.id}
+                                type="button"
+                                onClick={() => {
+                                  setActiveFamilyId(fm.id);
+                                  setFamilyMenuOpen(false);
+                                }}
+                                className={`w-full text-left px-3 py-2 rounded-xl text-xs font-semibold flex items-center justify-between cursor-pointer ${
+                                  activeFamilyId === fm.id ? "bg-[#E8F3F1] text-[#199A8E]" : "text-[#101623] hover:bg-[#FBFBFB]"
+                                }`}
+                              >
+                                <span className="truncate">{fm.full_name} ({fm.relation})</span>
+                                {activeFamilyId === fm.id && <Check className="size-3.5" />}
+                              </button>
+                            ))}
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setFamilyMenuOpen(false);
+                                openCareHubTab("vitals");
+                              }}
+                              className="w-full text-left px-3 py-2 rounded-xl text-xs font-semibold text-[#199A8E] hover:bg-[#E8F3F1]/60 border-t border-[#F2F4F7] cursor-pointer"
+                            >
+                              + Manage Family (PAT-ID)
+                            </button>
+                          </div>
+                        )}
+                      </div>
+
                       <button
                         type="button"
                         onClick={() => setReportsHubOpen(true)}
                         aria-label="Open doctor messages & lab reports"
-                        className="relative size-10 rounded-full bg-[#FBFBFB] border border-[#E8F3F1] hover:bg-[#E8F3F1] grid place-items-center text-[#101623] transition cursor-pointer"
+                        className="relative size-9 rounded-full bg-[#FBFBFB] border border-[#E8F3F1] hover:bg-[#E8F3F1] grid place-items-center text-[#101623] transition cursor-pointer"
                       >
-                        <Bell className="size-5" />
+                        <Bell className="size-4" />
                         {unreadReportsCount > 0 && (
-                          <span className="absolute top-2 right-2.5 size-2 rounded-full bg-[#199A8E]" />
+                          <span className="absolute top-1.5 right-2 size-2 rounded-full bg-[#199A8E]" />
                         )}
                       </button>
                     </div>
                   </div>
 
-                  {/* Medics Pill Search Bar */}
+                  {/* Personal Reassurance Greeting */}
+                  <div>
+                    <h1 className="text-[22px] leading-[28px] font-semibold text-[#101623] tracking-tight">
+                      Hello, {activePatientFirst}
+                    </h1>
+                    <p className="text-xs text-[#717784] mt-0.5">
+                      {upcoming.length > 0
+                        ? `Next visit ${format(upcoming[0].starts_at, false)}`
+                        : "No pending visits"}
+                      {pendingDosesCount > 0 ? ` · ${pendingDosesCount} tablet waiting today` : ""}
+                      {unreadReportsCount > 0 ? ` · ${unreadReportsCount} doctor note` : ""}
+                    </p>
+                  </div>
+
+                  {/* Unified Clinical Search Bar */}
                   <div className="flex items-center gap-2.5 h-10 rounded-[24px] bg-[#FBFBFB] border border-[#E8F3F1] px-4">
                     <Search className="size-4 text-[#717784] shrink-0" />
                     <input
@@ -1140,7 +1350,7 @@ export function PatientPortal({ token }: { token: string }) {
                     </div>
                   )}
 
-                  {/* Top Upcoming Bookings Carousel (Prominent Quick-Action Hub) */}
+                  {/* Block 1: Top Upcoming Bookings Carousel */}
                   <div className="space-y-2.5">
                     <div className="flex items-center justify-between gap-2">
                       <h2 className="text-[16px] font-semibold text-[#101623]">Upcoming Bookings</h2>
@@ -1301,7 +1511,92 @@ export function PatientPortal({ token }: { token: string }) {
                     </div>
                   </div>
 
-                  {/* Medics 4-Tile Category Grid */}
+                  {/* Block 2: Doctor's Note / Action Requested (High Relief) */}
+                  {data.doctor_messages && data.doctor_messages[0] && (
+                    <div className="rounded-[16px] bg-[#E8F3F1] border border-[#199A8E]/20 p-3.5 space-y-2">
+                      <div className="flex items-center justify-between gap-2 text-xs">
+                        <button
+                          type="button"
+                          onClick={() => openDoctorByName(data.doctor_messages![0].doctor_name)}
+                          className="font-semibold text-[#199A8E] hover:underline truncate text-left cursor-pointer"
+                        >
+                          Doctor&apos;s Note · {data.doctor_messages[0].doctor_name}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            openUploadForDoctor(
+                              data.doctor_messages![0].doctor_name,
+                              data.organization?.id
+                            )
+                          }
+                          className="font-semibold text-[#199A8E] shrink-0 underline cursor-pointer"
+                        >
+                          Upload Report →
+                        </button>
+                      </div>
+                      {data.doctor_messages[0].document_title && (
+                        <div className="text-[11px] font-semibold text-[#101623]">
+                          Re: {data.doctor_messages[0].document_title}
+                        </div>
+                      )}
+                      <p className="text-xs text-[#101623] leading-relaxed">
+                        {data.doctor_messages[0].message}
+                      </p>
+                    </div>
+                  )}
+
+                  {/* Block 3: Today's Medicines (1-Tap Check-In) */}
+                  {todayDoses.length > 0 && (
+                    <div className="rounded-[16px] border border-[#E8F3F1] bg-white p-3.5 space-y-2.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <h2 className="text-[14px] font-semibold text-[#101623]">Today&apos;s Medicines</h2>
+                        <button
+                          type="button"
+                          onClick={() => openCareHubTab("meds_habits")}
+                          className="text-xs font-semibold text-[#199A8E] hover:underline cursor-pointer"
+                        >
+                          Alarms &amp; Rx Scan →
+                        </button>
+                      </div>
+                      <div className="space-y-2">
+                        {todayDoses.slice(0, 3).map((dose) => (
+                          <button
+                            key={dose.id}
+                            type="button"
+                            onClick={() => void toggleHomeDose(dose.id, dose.name)}
+                            className={`w-full text-left flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl border transition cursor-pointer ${
+                              dose.taken
+                                ? "bg-[#E8F3F1]/60 border-[#199A8E]/25"
+                                : "bg-[#FBFBFB] border-[#E8F3F1] hover:border-[#199A8E]"
+                            }`}
+                          >
+                            <div className="min-w-0">
+                              <div
+                                className={`text-xs font-semibold truncate ${
+                                  dose.taken ? "line-through text-[#717784]" : "text-[#101623]"
+                                }`}
+                              >
+                                {dose.name}
+                              </div>
+                              <div className="text-[11px] text-[#717784] truncate">{dose.timing}</div>
+                            </div>
+                            <span
+                              className={`px-2.5 py-1 rounded-full text-[11px] font-semibold shrink-0 ${
+                                dose.taken
+                                  ? "bg-[#199A8E] text-white"
+                                  : "bg-white border border-[#199A8E] text-[#199A8E]"
+                              }`}
+                            >
+                              {dose.taken ? "Taken ✓" : "Mark Done"}
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Block 4: 4 Clinical Quick Tiles */}
                   <div className="grid grid-cols-4 gap-3 text-center">
                     <button
                       type="button"
@@ -1311,21 +1606,7 @@ export function PatientPortal({ token }: { token: string }) {
                       <div className="w-full h-14 rounded-[16px] bg-white border border-[#F2F4F7] shadow-[0_12px_32px_-8px_rgba(0,0,0,0.08)] group-hover:border-[#199A8E]/40 grid place-items-center text-[#199A8E] transition">
                         <Stethoscope className="size-6" />
                       </div>
-                      <span className="text-xs text-[#717784] font-medium">Doctor</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setScheduleSubTab("reports");
-                        setActiveTab("schedule");
-                      }}
-                      className="flex flex-col items-center gap-1.5 group cursor-pointer"
-                    >
-                      <div className="w-full h-14 rounded-[16px] bg-white border border-[#F2F4F7] shadow-[0_12px_32px_-8px_rgba(0,0,0,0.08)] group-hover:border-[#199A8E]/40 grid place-items-center text-[#199A8E] transition">
-                        <Pill className="size-6" />
-                      </div>
-                      <span className="text-xs text-[#717784] font-medium">Pharmacy</span>
+                      <span className="text-xs text-[#717784] font-medium">Doctors</span>
                     </button>
 
                     <button
@@ -1341,6 +1622,17 @@ export function PatientPortal({ token }: { token: string }) {
 
                     <button
                       type="button"
+                      onClick={() => setQuickVitalsOpen(true)}
+                      className="flex flex-col items-center gap-1.5 group cursor-pointer"
+                    >
+                      <div className="w-full h-14 rounded-[16px] bg-white border border-[#F2F4F7] shadow-[0_12px_32px_-8px_rgba(0,0,0,0.08)] group-hover:border-[#199A8E]/40 grid place-items-center text-[#199A8E] transition">
+                        <Activity className="size-6" />
+                      </div>
+                      <span className="text-xs text-[#717784] font-medium">Log Vitals</span>
+                    </button>
+
+                    <button
+                      type="button"
                       onClick={() => setActiveTab("chat")}
                       className="flex flex-col items-center gap-1.5 group cursor-pointer"
                     >
@@ -1351,28 +1643,7 @@ export function PatientPortal({ token }: { token: string }) {
                     </button>
                   </div>
 
-                  {/* Medics Hero Protection Banner */}
-                  <div className="rounded-[14px] bg-[#E8F3F1] p-4 flex items-center justify-between gap-3 relative overflow-hidden">
-                    <div className="space-y-2.5 z-10 max-w-[66%]">
-                      <div className="text-[17px] leading-[22px] font-semibold text-[#101623]">
-                        Early protection for your family health
-                      </div>
-                      <p className="text-[11px] text-[#555555]">
-                        Hi {data.patient.full_name.split(" ")[0]} · Year-1 Clinic Care Pass Active
-                      </p>
-                      <a
-                        href="#medics-workspace"
-                        className="inline-flex items-center justify-center h-[30px] px-4 rounded-[20px] bg-[#199A8E] hover:bg-[#148278] text-white text-xs font-semibold transition"
-                      >
-                        Manage Vitals
-                      </a>
-                    </div>
-                    <div className="size-20 rounded-full bg-white/75 border-4 border-white grid place-items-center text-[#199A8E] shrink-0">
-                      <HeartPulse className="size-9" />
-                    </div>
-                  </div>
-
-                  {/* Medics "Your Care Team" Horizontal Cards */}
+                  {/* Block 5: Your Care Team + Quiet Vitals Snapshot & Care Hub Shortcuts */}
                   <div className="space-y-2.5">
                     <div className="flex items-center justify-between">
                       <h2 className="text-[16px] font-semibold text-[#101623]">Your Care Team</h2>
@@ -1441,43 +1712,85 @@ export function PatientPortal({ token }: { token: string }) {
                     </div>
                   </div>
 
-                  {/* Full Clinical Workspace */}
-                  <div id="medics-workspace" className="pt-1">
-                    <PatientWorkspaceEnhanced
-                      defaultName={data.patient.full_name}
-                      defaultPhone={data.patient.phone}
-                      clinicSlug={data.organization?.slug || data.appointments?.[0]?.slug || "aurelia-medicity"}
-                      doctorName={doctorName}
-                      latestPrescriptionMedicines={data.prescriptions?.[0]?.items ?? []}
-                      onOpenScheduleTab={() => {
-                        setScheduleSubTab("upcoming");
-                        setActiveTab("schedule");
-                      }}
-                      hideBookingsCarousel={true}
-                      demoMode={isDemoPortal}
-                    />
+                  {/* Quiet Vitals Snapshot + 1-Tap Care Hub Strip */}
+                  <div className="rounded-[16px] border border-[#E8F3F1] bg-[#FBFBFB] p-3.5 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="text-xs font-semibold text-[#101623]">
+                        Latest Vitals · BP {latestVital.bp} · Sugar {latestVital.sugar} mg/dL
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => openCareHubTab("vitals")}
+                        className="text-xs font-semibold text-[#199A8E] hover:underline shrink-0 cursor-pointer"
+                      >
+                        Care Hub →
+                      </button>
+                    </div>
+                    <div className="pt-2 border-t border-[#E8F3F1] flex flex-wrap items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => openCareHubTab("vitals")}
+                        className="px-2.5 py-1 rounded-full bg-white border border-[#E8F3F1] hover:border-[#199A8E] text-[11px] font-medium text-[#101623] cursor-pointer"
+                      >
+                        Vitals &amp; Family
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => openCareHubTab("meds_habits")}
+                        className="px-2.5 py-1 rounded-full bg-white border border-[#E8F3F1] hover:border-[#199A8E] text-[11px] font-medium text-[#101623] cursor-pointer"
+                      >
+                        Alarms &amp; Habits
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => openCareHubTab("ai_clinic")}
+                        className="px-2.5 py-1 rounded-full bg-white border border-[#E8F3F1] hover:border-[#199A8E] text-[11px] font-medium text-[#101623] cursor-pointer"
+                      >
+                        MedGemma AI &amp; ER
+                      </button>
+                    </div>
                   </div>
+                </div>
+              )}
 
-                  {/* Quick Upload Card on Home */}
-                  <div className="rounded-[14px] bg-[#E8F3F1] p-4 flex items-center justify-between gap-3">
+              {/* TAB 2: MEDICS "CARE HUB" (100% of Existing Vitals, Family, Alarms, Habits, AI & Discovery Tools) */}
+              {activeTab === "care_hub" && (
+                <div className="px-4 pt-4 pb-6 space-y-4">
+                  <div className="flex items-start justify-between gap-2 px-1">
                     <div>
-                      <h3 className="text-xs font-semibold text-[#101623] flex items-center gap-1.5">
-                        <UploadCloud className="size-4 text-[#199A8E]" />
-                        <span>Upload Lab Reports or Scans</span>
-                      </h3>
-                      <p className="text-[11px] text-[#555555] mt-0.5">
-                        Share directly with {doctorName} &amp; clinic desk.
+                      <h1 className="text-[22px] leading-[28px] font-semibold text-[#101623] tracking-tight">
+                        Care Hub
+                      </h1>
+                      <p className="text-xs text-[#717784] mt-0.5">
+                        Daily vitals, family check-ins, alarms, habits &amp; clinical AI for {activePatientFirst}
                       </p>
                     </div>
                     <button
                       type="button"
-                      onClick={() => openUploadForDoctor(doctorName, data.organization?.id)}
-                      className="bg-[#199A8E] hover:bg-[#148278] text-white font-semibold text-xs px-3.5 py-2 rounded-full transition shrink-0 flex items-center gap-1 cursor-pointer"
+                      onClick={() => setActiveTab("profile")}
+                      className="px-2.5 py-1 rounded-full bg-[#E8F3F1] text-[11px] font-semibold text-[#199A8E] shrink-0 cursor-pointer"
                     >
-                      <Plus className="size-3.5" />
-                      <span>Upload</span>
+                      Perks &amp; Store →
                     </button>
                   </div>
+
+                  <PatientWorkspaceEnhanced
+                    key={careHubInitialTab}
+                    defaultName={data.patient.full_name}
+                    defaultPhone={data.patient.phone}
+                    clinicSlug={data.organization?.slug || data.appointments?.[0]?.slug || "aurelia-medicity"}
+                    doctorName={doctorName}
+                    latestPrescriptionMedicines={data.prescriptions?.[0]?.items ?? []}
+                    onOpenScheduleTab={() => {
+                      setScheduleSubTab("upcoming");
+                      setActiveTab("schedule");
+                    }}
+                    hideBookingsCarousel={true}
+                    sectionFilter="care_hub"
+                    initialCareTab={careHubInitialTab}
+                    hideWelcomePopups={true}
+                    demoMode={isDemoPortal}
+                  />
                 </div>
               )}
 
@@ -2055,82 +2368,99 @@ export function PatientPortal({ token }: { token: string }) {
                     </div>
                   </div>
 
-                  <div className="bg-white rounded-t-[30px] -mt-6 px-5 pt-6 pb-8 flex-1 divide-y divide-[#E8F3F1]">
-                    <button
-                      type="button"
-                      onClick={() => setActiveTab("home")}
-                      className="w-full py-3.5 flex items-center justify-between text-left hover:bg-[#FBFBFB] transition cursor-pointer"
-                    >
-                      <span className="flex items-center gap-3.5">
-                        <span className="size-10 rounded-full bg-[#E8F3F1] text-[#199A8E] grid place-items-center">
-                          <HeartPulse className="size-5" />
+                  <div className="bg-white rounded-t-[30px] -mt-6 px-5 pt-6 pb-8 flex-1 space-y-5">
+                    <div className="divide-y divide-[#E8F3F1]">
+                      <button
+                        type="button"
+                        onClick={() => openCareHubTab("all")}
+                        className="w-full py-3.5 flex items-center justify-between text-left hover:bg-[#FBFBFB] transition cursor-pointer"
+                      >
+                        <span className="flex items-center gap-3.5">
+                          <span className="size-10 rounded-full bg-[#E8F3F1] text-[#199A8E] grid place-items-center">
+                            <HeartPulse className="size-5" />
+                          </span>
+                          <span className="text-[15px] font-semibold text-[#101623]">Care Hub (Vitals, Family &amp; AI)</span>
                         </span>
-                        <span className="text-[15px] font-semibold text-[#101623]">Health Vault, Vitals &amp; Family</span>
-                      </span>
-                      <ChevronRight className="size-4 text-[#717784]" />
-                    </button>
+                        <ChevronRight className="size-4 text-[#717784]" />
+                      </button>
 
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setScheduleSubTab("upcoming");
-                        setActiveTab("schedule");
-                      }}
-                      className="w-full py-3.5 flex items-center justify-between text-left hover:bg-[#FBFBFB] transition cursor-pointer"
-                    >
-                      <span className="flex items-center gap-3.5">
-                        <span className="size-10 rounded-full bg-[#E8F3F1] text-[#199A8E] grid place-items-center">
-                          <Calendar className="size-5" />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setScheduleSubTab("upcoming");
+                          setActiveTab("schedule");
+                        }}
+                        className="w-full py-3.5 flex items-center justify-between text-left hover:bg-[#FBFBFB] transition cursor-pointer"
+                      >
+                        <span className="flex items-center gap-3.5">
+                          <span className="size-10 rounded-full bg-[#E8F3F1] text-[#199A8E] grid place-items-center">
+                            <Calendar className="size-5" />
+                          </span>
+                          <span className="text-[15px] font-semibold text-[#101623]">Appointments</span>
                         </span>
-                        <span className="text-[15px] font-semibold text-[#101623]">Appointments</span>
-                      </span>
-                      <ChevronRight className="size-4 text-[#717784]" />
-                    </button>
+                        <ChevronRight className="size-4 text-[#717784]" />
+                      </button>
 
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setScheduleSubTab("reports");
-                        setActiveTab("schedule");
-                      }}
-                      className="w-full py-3.5 flex items-center justify-between text-left hover:bg-[#FBFBFB] transition cursor-pointer"
-                    >
-                      <span className="flex items-center gap-3.5">
-                        <span className="size-10 rounded-full bg-[#E8F3F1] text-[#199A8E] grid place-items-center">
-                          <FileText className="size-5" />
+                      <button
+                        type="button"
+                        onClick={() => setReportsHubOpen(true)}
+                        className="w-full py-3.5 flex items-center justify-between text-left hover:bg-[#FBFBFB] transition cursor-pointer"
+                      >
+                        <span className="flex items-center gap-3.5">
+                          <span className="size-10 rounded-full bg-[#E8F3F1] text-[#199A8E] grid place-items-center">
+                            <FileText className="size-5" />
+                          </span>
+                          <span className="text-[15px] font-semibold text-[#101623]">Lab Reports &amp; Digital Rx</span>
                         </span>
-                        <span className="text-[15px] font-semibold text-[#101623]">Lab Reports &amp; Digital Rx</span>
-                      </span>
-                      <ChevronRight className="size-4 text-[#717784]" />
-                    </button>
+                        <ChevronRight className="size-4 text-[#717784]" />
+                      </button>
 
-                    <button
-                      type="button"
-                      onClick={() => setActiveTab("chat")}
-                      className="w-full py-3.5 flex items-center justify-between text-left hover:bg-[#FBFBFB] transition cursor-pointer"
-                    >
-                      <span className="flex items-center gap-3.5">
-                        <span className="size-10 rounded-full bg-[#E8F3F1] text-[#199A8E] grid place-items-center">
-                          <MessageSquare className="size-5" />
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab("chat")}
+                        className="w-full py-3.5 flex items-center justify-between text-left hover:bg-[#FBFBFB] transition cursor-pointer"
+                      >
+                        <span className="flex items-center gap-3.5">
+                          <span className="size-10 rounded-full bg-[#E8F3F1] text-[#199A8E] grid place-items-center">
+                            <MessageSquare className="size-5" />
+                          </span>
+                          <span className="text-[15px] font-semibold text-[#101623]">Doctor &amp; Clinic Chat</span>
                         </span>
-                        <span className="text-[15px] font-semibold text-[#101623]">Doctor &amp; Clinic Chat</span>
-                      </span>
-                      <ChevronRight className="size-4 text-[#717784]" />
-                    </button>
+                        <ChevronRight className="size-4 text-[#717784]" />
+                      </button>
 
-                    <button
-                      type="button"
-                      onClick={() => setLogoutModalOpen(true)}
-                      className="w-full py-3.5 flex items-center justify-between text-left hover:bg-rose-50/40 transition cursor-pointer"
-                    >
-                      <span className="flex items-center gap-3.5">
-                        <span className="size-10 rounded-full bg-rose-50 text-rose-500 grid place-items-center">
-                          <LogOut className="size-5" />
+                      <button
+                        type="button"
+                        onClick={() => setLogoutModalOpen(true)}
+                        className="w-full py-3.5 flex items-center justify-between text-left hover:bg-rose-50/40 transition cursor-pointer"
+                      >
+                        <span className="flex items-center gap-3.5">
+                          <span className="size-10 rounded-full bg-rose-50 text-rose-500 grid place-items-center">
+                            <LogOut className="size-5" />
+                          </span>
+                          <span className="text-[15px] font-semibold text-rose-500">Logout</span>
                         </span>
-                        <span className="text-[15px] font-semibold text-rose-500">Logout</span>
-                      </span>
-                      <ChevronRight className="size-4 text-[#717784]" />
-                    </button>
+                        <ChevronRight className="size-4 text-[#717784]" />
+                      </button>
+                    </div>
+
+                    {/* Commercial & Rewards Zone (Separated cleanly from Clinical Home) */}
+                    <div className="pt-2 border-t border-[#E8F3F1] space-y-3">
+                      <div className="text-xs font-semibold text-[#101623]">
+                        Clinic Perks, Coins &amp; Wellness Store
+                      </div>
+                      <PatientWorkspaceEnhanced
+                        defaultName={data.patient.full_name}
+                        defaultPhone={data.patient.phone}
+                        clinicSlug={data.organization?.slug || data.appointments?.[0]?.slug || "aurelia-medicity"}
+                        doctorName={doctorName}
+                        latestPrescriptionMedicines={data.prescriptions?.[0]?.items ?? []}
+                        hideBookingsCarousel={true}
+                        sectionFilter="perks_only"
+                        hideWelcomePopups={true}
+                        demoMode={isDemoPortal}
+                      />
+                    </div>
                   </div>
                 </div>
               )}
@@ -2289,8 +2619,84 @@ export function PatientPortal({ token }: { token: string }) {
               </div>
             )}
 
-            {/* Medics 4-Tab Bottom Navigation Bar */}
-            <nav className="fixed bottom-0 w-full max-w-md bg-white border-t border-[#F2F4F7] px-4 py-2.5 flex items-center justify-around z-40">
+            {/* Quick 10-Second Vitals Modal from Home */}
+            {quickVitalsOpen && (
+              <div className="fixed inset-0 bg-[#101623]/55 z-[60] flex items-end sm:items-center justify-center p-3">
+                <form
+                  onSubmit={(e) => void saveQuickHomeVital(e)}
+                  className="bg-white w-full max-w-sm rounded-3xl p-5 space-y-3.5 shadow-2xl"
+                >
+                  <div className="flex items-center justify-between border-b border-[#E8F3F1] pb-2.5">
+                    <h3 className="text-xs font-semibold text-[#101623] flex items-center gap-1.5">
+                      <Activity className="size-4 text-[#199A8E]" />
+                      <span>Quick Vitals Log · For {activePatientFirst}</span>
+                    </h3>
+                    <button
+                      type="button"
+                      onClick={() => setQuickVitalsOpen(false)}
+                      className="text-[#717784] hover:text-[#101623] font-semibold cursor-pointer"
+                    >
+                      ✕
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2">
+                    <div>
+                      <label className="text-[11px] font-semibold text-[#101623] block mb-1">BP</label>
+                      <input
+                        value={qvBp}
+                        onChange={(e) => setQvBp(e.target.value)}
+                        placeholder="120/80"
+                        className="w-full text-xs p-2.5 rounded-xl border border-[#E8F3F1] bg-[#FBFBFB]"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[11px] font-semibold text-[#101623] block mb-1">Sugar</label>
+                      <input
+                        type="number"
+                        value={qvSugar}
+                        onChange={(e) => setQvSugar(e.target.value)}
+                        placeholder="98"
+                        className="w-full text-xs p-2.5 rounded-xl border border-[#E8F3F1] bg-[#FBFBFB]"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[11px] font-semibold text-[#101623] block mb-1">Weight (kg)</label>
+                      <input
+                        type="number"
+                        step="0.1"
+                        value={qvWeight}
+                        onChange={(e) => setQvWeight(e.target.value)}
+                        placeholder="71.0"
+                        className="w-full text-xs p-2.5 rounded-xl border border-[#E8F3F1] bg-[#FBFBFB]"
+                      />
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between text-[11px]">
+                    <span className="text-[#717784]">Latest: BP {latestVital.bp} · Sugar {latestVital.sugar}</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setQuickVitalsOpen(false);
+                        openCareHubTab("vitals");
+                      }}
+                      className="text-[#199A8E] font-semibold hover:underline cursor-pointer"
+                    >
+                      View Trends →
+                    </button>
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={qvSaving || (!qvBp.trim() && !qvSugar.trim() && !qvWeight.trim())}
+                    className="w-full h-11 rounded-full bg-[#199A8E] hover:bg-[#148278] text-white text-xs font-semibold transition disabled:opacity-50 cursor-pointer"
+                  >
+                    {qvSaving ? "Saving..." : "Save Vitals"}
+                  </button>
+                </form>
+              </div>
+            )}
+
+            {/* Medics 5-Tab Bottom Navigation Bar */}
+            <nav className="fixed bottom-0 w-full max-w-md bg-white border-t border-[#F2F4F7] px-2 py-2.5 grid grid-cols-5 z-40">
               <button
                 type="button"
                 onClick={() => setActiveTab("home")}
@@ -2301,6 +2707,18 @@ export function PatientPortal({ token }: { token: string }) {
               >
                 <Home className={`size-5 ${activeTab === "home" ? "fill-[#199A8E]/15" : ""}`} />
                 <span className="text-[11px]">Home</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => openCareHubTab("all")}
+                aria-label="Care Hub"
+                className={`flex flex-col items-center gap-1 transition cursor-pointer ${
+                  activeTab === "care_hub" ? "text-[#199A8E] font-semibold" : "text-[#717784] hover:text-[#101623]"
+                }`}
+              >
+                <LayoutGrid className={`size-5 ${activeTab === "care_hub" ? "fill-[#199A8E]/15" : ""}`} />
+                <span className="text-[11px]">Care Hub</span>
               </button>
 
               <button
@@ -2325,7 +2743,7 @@ export function PatientPortal({ token }: { token: string }) {
               >
                 <Calendar className={`size-5 ${activeTab === "schedule" ? "fill-[#199A8E]/15" : ""}`} />
                 {unreadReportsCount > 0 && (
-                  <span className="absolute -top-0.5 right-1 size-2 rounded-full bg-[#199A8E]" />
+                  <span className="absolute -top-0.5 right-3 size-2 rounded-full bg-[#199A8E]" />
                 )}
                 <span className="text-[11px]">Schedule</span>
               </button>

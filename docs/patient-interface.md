@@ -196,3 +196,30 @@ To make Care Pass medically essential (not a standalone "for fun" wellness track
    - Home's `Reports` tile and top notification bell open `ReportsHubSheet`, organizing doctor remarks (`Dr. X · Clinic Y · Re: [Report]`) and uploaded lab reports grouped by doctor & clinic.
    - Upload modal pairs each report with an **"Ordered By / Send To Doctor (`Dr. X · Clinic Y`)"** selector writing `doctor_name`, `resource_id`, and `network_doctor_id` on `patient_documents` and notifying both the ordering doctor and clinic CRM desk (`organization_id`).
 
+---
+
+## 8. Cognitive & Behavioral Psychology UX Architecture & Future 4-Hub Upgrade Roadmap
+
+> Recorded permanently from architectural review (`2026-12-20`) so future verticals (**Care Hub**, **To-Do Hub**, **Wellness Hub**, **Fitness Hub**) expand cleanly without re-brainstorming or cluttering Home. Interactive prototype saved at artifact `patient_calm_home_4hubs_mockup.html`.
+
+### Core Psychological Principles Enforced
+1. **Hick's Law & Miller's Law (`4 ± 1` Cognitive Chunks):** Anxious/unwell patients abandon `16`-section Home feeds. Home must stay strictly clinical, personal, and scannable (`< 1.5` mobile screens): Clinic & Family Switcher → Personal Reassurance Greeting → Upcoming Visit → Doctor's Requested Note → Today's 1-Tap Medicine Checklist → 4 Clinical Quick Tiles (`Doctors`, `Reports`, `Log Vitals`, `Urgent`) → Care Team & Vitals Snapshot.
+2. **Emotional Separation (Clinical Trust vs Commercial Upsell):** Commercial modules (**Clinic Pharmacy Store**, **Health Coins Perks**, **OEM Supplement Picks**, **Pass Share Gates**) live strictly in **`Profile`** (or Rewards), never inline on Clinical Home.
+3. **1-Thumb Family Context (`PAT-ID`):** Family member switching (`For: Aarav ▾` ↔ `For: Mom ▾`) belongs in the top bar alongside the clinic selector so caregivers never confuse whose visit, report, or tablet checklist they are viewing.
+
+### Future Pluggable 4-Hub Registry (`lib/patient/hub-registry.ts`) & 3-Layer Spoke Standard
+
+As Synthycon progresses through Phase 2–4 upgrades, every paid and free vertical plugs into a dedicated **`Hubs`** launcher using one standardized **3-Layer Progressive Disclosure Spoke Chrome** (`Layer 1: 1-Glance Status Hero → Layer 2: Max 3 1-Tap Actions → Layer 3: 3 Sub-Tabs`):
+
+1. **Care Hub** *(Free Year 1 Core)* — BP/Sugar/Weight trends, MedGemma Q&A, Family Care Hub, Emergency Hospital Finder → exports 30d/90d/365d vitals summary & flags to Doctor CRM.
+2. **To-Do Hub** *(Core Meds Free + Two-Step AI Calls `Plus`)* — Daily dose checklist, `.ics` & native Capacitor alarms, **Two-Step Parent AI Voice Confirmation Calls (`T+0` + `T+10m`)** synced to child guardian app → exports `% on-time adherence` to Doctor CRM.
+3. **Wellness Hub** *(Paid `Plus`)* — Sleep tracker, bedtime/wake consistency, guided meditation & breathing recovery → exports `sleep avg (h/night)` & calm minutes to Doctor CRM.
+4. **Fitness Hub** *(Curated Rehab Videos Free + AI/Watch `Plus`)* — Curated YouTube workouts, Indian meal & calorie tracking, AI Dietitian, **4–5 Daily Workout Photo Gemini Analysis Sheet**, **Live 1:1 AI Video Coach**, **Smartwatch Health Connect/HealthKit Sync** → exports `kcal intake vs active burn` to Doctor CRM.
+
+### Immediate Live Implementation Policy (Zero Feature Loss)
+- Restructure the currently built features cleanly across **5 Bottom Tabs** (`Home` · `Care Hub` · `Message` · `Schedule` · `Profile`) so **100% of existing built tools remain intact and usable today**:
+  - **`Home`:** Calm 5-block clinical experience + top Family Switcher + Doctor's Note + Today's Doses + 10-second Quick Vitals Log modal.
+  - **`Care Hub`:** Hosts all existing Vitals/Sparklines, Family Care Hub, Medicine Reminders/Rx Scan/Offline Alarms, Habit Matrix/Hydration/Early Wake-Up, Daily Doctor Tip, MedGemma & AQI, Emergency Search, Cross-Clinic Discovery, and Clinic Broadcasts behind clean filter tabs.
+  - **`Profile`:** Preserves Profile/PAT-ID/DPDP settings + houses **Health Coins Rewards, Clinic Pharmacy Store, Weekly Pass Share Gate, and OEM Wellness Picks**.
+
+

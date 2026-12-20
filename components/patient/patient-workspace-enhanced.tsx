@@ -221,6 +221,9 @@ export function PatientWorkspaceEnhanced({
   latestPrescriptionMedicines = [],
   onOpenScheduleTab,
   hideBookingsCarousel = false,
+  sectionFilter = "all",
+  initialCareTab = "all",
+  hideWelcomePopups = false,
   demoMode = false,
 }: {
   defaultName: string;
@@ -231,8 +234,16 @@ export function PatientWorkspaceEnhanced({
   latestPrescriptionMedicines?: Array<{ medicine_name: string; dosage: string }>;
   onOpenScheduleTab?: () => void;
   hideBookingsCarousel?: boolean;
+  sectionFilter?: "all" | "care_hub" | "perks_only";
+  initialCareTab?: "all" | "vitals" | "meds_habits" | "ai_clinic";
+  hideWelcomePopups?: boolean;
   demoMode?: boolean;
 }) {
+  const [careTab, setCareTab] = useState<"all" | "vitals" | "meds_habits" | "ai_clinic">(initialCareTab);
+  const showCareVitals = sectionFilter !== "perks_only" && (careTab === "all" || careTab === "vitals");
+  const showCareMedsHabits = sectionFilter !== "perks_only" && (careTab === "all" || careTab === "meds_habits");
+  const showCareAiClinics = sectionFilter !== "perks_only" && (careTab === "all" || careTab === "ai_clinic");
+  const showPerksAndStore = sectionFilter === "all" || sectionFilter === "perks_only";
   const [loading, setLoading] = useState(true);
   const [account, setAccount] = useState<PatientAccount | null>(null);
   const [family, setFamily] = useState<FamilyMember[]>([]);
@@ -1265,8 +1276,32 @@ export function PatientWorkspaceEnhanced({
 
   return (
     <div className="space-y-4">
+      {sectionFilter === "care_hub" && (
+        <div className="flex gap-1.5 overflow-x-auto pb-1">
+          {[
+            { id: "all", label: "All Care Tools" },
+            { id: "vitals", label: "Vitals & Family" },
+            { id: "meds_habits", label: "Meds & Habits" },
+            { id: "ai_clinic", label: "AI & Clinics" },
+          ].map((pill) => (
+            <button
+              key={pill.id}
+              type="button"
+              onClick={() => setCareTab(pill.id as "all" | "vitals" | "meds_habits" | "ai_clinic")}
+              className={`px-3 py-1.5 rounded-full text-xs font-semibold shrink-0 transition cursor-pointer ${
+                careTab === pill.id
+                  ? "bg-[#199A8E] text-white"
+                  : "bg-[#FBFBFB] border border-[#E8F3F1] text-[#717784] hover:text-[#101623]"
+              }`}
+            >
+              {pill.label}
+            </button>
+          ))}
+        </div>
+      )}
+
       {/* First-Time Clinic Welcome & Care Pass Unlock */}
-      {showWelcomeUnlock && (() => {
+      {!hideWelcomePopups && sectionFilter !== "perks_only" && showWelcomeUnlock && (() => {
         const welcomeClinic =
           (crossAppts.find((a) => a.organization_id === activeOrgId) ?? crossAppts[0])?.clinic_name ||
           "Synthycon Care Clinic";
@@ -1300,7 +1335,7 @@ export function PatientWorkspaceEnhanced({
       })()}
 
       {/* Mandatory Care Pass Signup Gate (Name, Phone, Email, Age, Gender) */}
-      {!showWelcomeUnlock && account && !account.profile_completed && (
+      {!hideWelcomePopups && sectionFilter !== "perks_only" && !showWelcomeUnlock && account && !account.profile_completed && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 backdrop-blur-sm p-4">
           <form
             onSubmit={handleSaveProfile}
@@ -1379,6 +1414,8 @@ export function PatientWorkspaceEnhanced({
       )}
 
       {/* 1. Compact Profile Bar + Family Switcher */}
+      {showCareVitals && (
+      <>
       <div className="bg-white rounded-2xl p-3.5 border border-[#E8F3F1] shadow-sm space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2 min-w-0">
@@ -1832,8 +1869,11 @@ export function PatientWorkspaceEnhanced({
           </div>
         </div>
       )}
+      </>
+      )}
 
       {/* 1f. Health Coins Rewards & Clinic Perks */}
+      {showPerksAndStore && (
       <div className="bg-white rounded-2xl border border-[#E8F3F1] p-3.5 space-y-2.5 shadow-sm">
         <div className="flex items-center justify-between">
           <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-900">
@@ -1877,9 +1917,10 @@ export function PatientWorkspaceEnhanced({
           ))}
         </div>
       </div>
+      )}
 
       {/* 2. DigiYatra-Style Swipeable Booking Deck (hidden when Top-of-Home Hero Carousel is active) */}
-      {!hideBookingsCarousel && (
+      {!hideBookingsCarousel && showCareAiClinics && (
       <div>
         <div className="flex items-center justify-between mb-2 px-1">
           <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
@@ -2206,6 +2247,7 @@ export function PatientWorkspaceEnhanced({
       )}
 
       {/* 3. Medicine Reminders + Offline .ics Alarm + Handwritten Rx Scanner */}
+      {showCareMedsHabits && (
       <div className="bg-white rounded-2xl p-4 border border-[#E8F3F1] shadow-sm space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
@@ -2372,8 +2414,10 @@ export function PatientWorkspaceEnhanced({
           </div>
         )}
       </div>
+      )}
 
       {/* 4. Emergency & Medical Search Engine (Google-backed) */}
+      {showCareAiClinics && (
       <div className="bg-white rounded-2xl p-4 border border-[#E8F3F1] shadow-sm space-y-3">
         <div className="flex items-center justify-between gap-2">
           <h3 className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
@@ -2481,8 +2525,10 @@ export function PatientWorkspaceEnhanced({
           </div>
         )}
       </div>
+      )}
 
       {/* 5. Early Wake-Up Alarm & Erly-Style Habit Tracker (Score + Hydration + 7-Day Matrix + Rest Day) */}
+      {showCareMedsHabits && (
       <div className="bg-white rounded-2xl p-4 border border-[#E8F3F1] shadow-sm space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 flex-wrap">
@@ -2714,8 +2760,10 @@ export function PatientWorkspaceEnhanced({
           </div>
         )}
       </div>
+      )}
 
       {/* 5b. Quick Vitals Log (BP, Blood Sugar, Weight) */}
+      {(showCareVitals || showCareMedsHabits) && (
       <div className="bg-white rounded-2xl p-4 border border-[#E8F3F1] shadow-sm space-y-3">
         <div className="flex items-center justify-between">
           <h3 className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
@@ -2772,8 +2820,11 @@ export function PatientWorkspaceEnhanced({
           </div>
         )}
       </div>
+      )}
 
       {/* 6. MedGemma Health Search & Local Health Radar */}
+      {showCareAiClinics && (
+      <>
       <div className="bg-white rounded-2xl p-4 border border-[#E8F3F1] shadow-sm space-y-3">
         <div className="flex items-center justify-between">
           <h3 className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
@@ -3048,6 +3099,10 @@ export function PatientWorkspaceEnhanced({
       })()}
 
       {/* 9. Clinic Pharmacy & Health Essentials Store */}
+      </>
+      )}
+      {showPerksAndStore && (
+      <>
       <div className="bg-gradient-to-r from-[#199A8E] to-[#137A70] text-white rounded-2xl p-4 space-y-3">
         <div className="flex items-center justify-between">
           <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#E8F3F1]">
@@ -3343,6 +3398,8 @@ export function PatientWorkspaceEnhanced({
           />
         </label>
       </div>
+      </>
+      )}
     </div>
   );
 }
