@@ -4,18 +4,15 @@ import React, { useMemo, useState } from "react";
 import {
   AlertTriangle,
   Building2,
-  Camera,
   ChevronLeft,
   ChevronRight,
   Clock,
   FileText,
   Info,
   Loader2,
-  Lock,
-  Pin,
-  Plus,
+  MessageSquare,
+  Paperclip,
   Search,
-  Send,
   ShieldCheck,
   Stethoscope,
   X,
@@ -67,24 +64,6 @@ type Props = {
   chatEndRef: React.RefObject<HTMLDivElement | null>;
 };
 
-const DOODLE_WALLPAPER_SVG = encodeURIComponent(
-  `<svg xmlns="http://www.w3.org/2000/svg" width="180" height="180" viewBox="0 0 180 180" fill="none" stroke="#8C7E6A" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" opacity="0.16">
-    <path d="M24 30c0-6 5-11 11-11s11 5 11 11-11 17-11 17-11-11-11-17z"/>
-    <circle cx="35" cy="29" r="3"/>
-    <rect x="92" y="18" width="28" height="22" rx="7"/>
-    <path d="M98 40l-4 7 9-4"/>
-    <path d="M148 34h16M156 26v16"/>
-    <circle cx="42" cy="96" r="11"/>
-    <path d="M36 96l4 4 8-8"/>
-    <path d="M104 86c5-5 14-5 19 0 4 4 4 11 0 15l-9.5 9.5L104 101c-4-4-4-11 0-15z"/>
-    <rect x="20" y="142" width="26" height="18" rx="6"/>
-    <path d="M25 149h16M25 154h10"/>
-    <circle cx="96" cy="146" r="10"/>
-    <path d="M96 141v5l3 3"/>
-    <path d="M144 134l14 14m-14 0l14-14" opacity="0.65"/>
-  </svg>`
-);
-
 function formatMsgTime(iso: string) {
   try {
     return new Intl.DateTimeFormat("en-IN", {
@@ -118,17 +97,17 @@ function formatDayLabel(iso: string) {
   }
 }
 
-function WhatsAppDoubleTick({ status }: { status?: string }) {
+function MedicsDoubleTick({ status, light = false }: { status?: string; light?: boolean }) {
   if (status === "sending") {
-    return <Clock className="size-3 text-[#00000066] inline-block shrink-0" />;
+    return <Clock className={`size-3 inline-block shrink-0 ${light ? "text-white/80" : "text-[#ADADAD]"}`} />;
   }
   if (status === "failed") {
-    return <AlertTriangle className="size-3 text-rose-600 inline-block shrink-0" />;
+    return <AlertTriangle className="size-3 text-rose-300 inline-block shrink-0" />;
   }
-  const color = status === "delivered" || status === "read" ? "#34B7F1" : "#667781";
+  const color = light ? "#FFFFFF" : status === "delivered" || status === "read" ? "#199A8E" : "#ADADAD";
   return (
     <svg
-      width="16"
+      width="15"
       height="11"
       viewBox="0 0 16 11"
       fill="none"
@@ -139,33 +118,6 @@ function WhatsAppDoubleTick({ status }: { status?: string }) {
         d="M11.071.653a.457.457 0 0 0-.304-.102.493.493 0 0 0-.381.178l-6.19 7.636-2.405-2.272a.463.463 0 0 0-.336-.146.47.47 0 0 0-.343.146l-.311.31a.445.445 0 0 0-.14.337c0 .136.047.25.14.343l2.996 2.996a.724.724 0 0 0 .501.203.697.697 0 0 0 .546-.266l6.646-8.417a.497.497 0 0 0 .108-.299.441.441 0 0 0-.19-.374l-.337-.273zm3.621 0a.457.457 0 0 0-.304-.102.493.493 0 0 0-.381.178l-6.19 7.636-1.2-1.134-.635.784 1.491 1.492a.724.724 0 0 0 .501.203.697.697 0 0 0 .546-.266l6.646-8.417a.497.497 0 0 0 .108-.299.441.441 0 0 0-.19-.374l-.337-.273z"
         fill={color}
       />
-    </svg>
-  );
-}
-
-function BubbleTail({ side }: { side: "right" | "left" }) {
-  if (side === "right") {
-    return (
-      <svg
-        width="10"
-        height="16"
-        viewBox="0 0 10 16"
-        className="absolute -right-[7px] bottom-0 pointer-events-none"
-        aria-hidden="true"
-      >
-        <path d="M0 0 C1 8 4 12 10 15 L0 15 Z" fill="#D0FECF" />
-      </svg>
-    );
-  }
-  return (
-    <svg
-      width="10"
-      height="16"
-      viewBox="0 0 10 16"
-      className="absolute -left-[7px] bottom-0 pointer-events-none"
-      aria-hidden="true"
-    >
-      <path d="M10 0 C9 8 6 12 0 15 L10 15 Z" fill="#FFFFFF" />
     </svg>
   );
 }
@@ -198,10 +150,11 @@ export function PatientWhatsappChat({
   onOpenBookingsTab,
   chatEndRef,
 }: Props) {
-  // Two-screen WhatsApp Flow matching Figma 1:5590 (Chats list) <-> 1:5745 (Messages thread)
+  // Unified Medics Figma Message History (1:951) <-> Chat with Doctor (1:1060)
   const [viewMode, setViewMode] = useState<"list" | "thread">("list");
+  const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
-  const [filterChip, setFilterChip] = useState<"all" | "unread" | "doctor" | "desk" | "emergency">("all");
+  const [filterChip, setFilterChip] = useState<"all" | "doctor" | "desk" | "emergency">("all");
   const [contactInfoOpen, setContactInfoOpen] = useState(false);
 
   const resolvedDoctorName = (chatContext?.doctor_name || doctorName || "Attending Doctor").replace(/^Dr\.\s*/i, "");
@@ -223,7 +176,6 @@ export function PatientWhatsappChat({
     return groups;
   }, [messages]);
 
-  // Channels shown in the Figma Chat List screen (node 1:5590)
   const channels = useMemo(() => {
     const list = [
       {
@@ -236,7 +188,7 @@ export function PatientWhatsappChat({
             ? lastMsg.text
             : freeWindowActive
               ? "24h free post-visit consultation active"
-              : "24h window ended · Switch to Clinic Desk",
+              : "24h window ended · Switch to Reception",
         time:
           chatScope === "doctor_direct" && lastMsg
             ? formatMsgTime(lastMsg.timestamp)
@@ -244,9 +196,7 @@ export function PatientWhatsappChat({
               ? "Live"
               : "Archive",
         unread: freeWindowActive ? 1 : 0,
-        pinned: true,
-        ringColor: freeWindowActive ? "#1DAB61" : "#94A3B8",
-        avatarBg: "bg-[#E7F8EE] text-[#15603E]",
+        avatarBg: freeWindowActive ? "bg-[#E8F3F1] text-[#199A8E]" : "bg-slate-100 text-slate-500",
         icon: "doctor" as const,
         isPatientLast: chatScope === "doctor_direct" && lastMsg?.direction === "incoming",
       },
@@ -261,9 +211,7 @@ export function PatientWhatsappChat({
             : "Appointments, billing receipts & lab coordination",
         time: chatScope === "clinic_desk" && lastMsg ? formatMsgTime(lastMsg.timestamp) : "24×7",
         unread: 0,
-        pinned: false,
-        ringColor: "#087FB9",
-        avatarBg: "bg-[#E6F4FA] text-[#087FB9]",
+        avatarBg: "bg-[#E8F3F1] text-[#199A8E]",
         icon: "desk" as const,
         isPatientLast: chatScope === "clinic_desk" && lastMsg?.direction === "incoming",
       },
@@ -275,12 +223,10 @@ export function PatientWhatsappChat({
         preview:
           chatScope === "emergency" && lastMsg
             ? lastMsg.text
-            : `Priority clinical escalation to Dr. ${resolvedDoctorName}`,
+            : `Priority escalation directly to Dr. ${resolvedDoctorName}`,
         time: chatScope === "emergency" && lastMsg ? formatMsgTime(lastMsg.timestamp) : "Priority",
         unread: 0,
-        pinned: false,
-        ringColor: "#E11D48",
-        avatarBg: "bg-rose-50 text-rose-700",
+        avatarBg: "bg-rose-50 text-rose-600",
         icon: "emergency" as const,
         isPatientLast: chatScope === "emergency" && lastMsg?.direction === "incoming",
       },
@@ -288,10 +234,7 @@ export function PatientWhatsappChat({
 
     const q = searchQuery.trim().toLowerCase();
     return list.filter((item) => {
-      if (filterChip === "unread" && item.unread === 0) return false;
-      if (filterChip === "doctor" && item.filterType !== "doctor") return false;
-      if (filterChip === "desk" && item.filterType !== "desk") return false;
-      if (filterChip === "emergency" && item.filterType !== "emergency") return false;
+      if (filterChip !== "all" && item.filterType !== filterChip) return false;
       if (!q) return true;
       return (
         item.title.toLowerCase().includes(q) ||
@@ -326,30 +269,36 @@ export function PatientWhatsappChat({
 
   const activeThreadSubtitle =
     chatScope === "clinic_desk"
-      ? "Clinic reception · Always free · tap for info"
+      ? "Clinic reception · Always free"
       : chatScope === "emergency"
-        ? `Priority escalation (${emergencyRemaining}/3 free) · Call 108 for ER`
+        ? `Priority (${emergencyRemaining}/3 free) · Call 108 for ER`
         : freeWindowActive
-          ? "24h Free Post-Visit Window Active · tap for info"
-          : "24h window ended · Switch to Reception or Emergency";
+          ? "Online · 24h Free Window"
+          : "24h Window Ended · Read-Only";
 
   const isDoctorWindowLocked = chatScope === "doctor_direct" && chatContext?.is_within_free_window === false;
 
   // --------------------------------------------------------------------------
-  // VIEW 1: FIGMA "CHAT LIST" (node 1:5590 + 1:5655 Search + 1:1807 Filters)
+  // VIEW 1: MEDICS "MESSAGE HISTORY" (Figma 1:951)
   // --------------------------------------------------------------------------
   if (viewMode === "list") {
     return (
-      <div className="bg-white flex flex-col min-h-[540px] relative text-[#0A0A0A]">
-        {/* Top Action Chrome (matching Figma 1:1748 Header) */}
-        <div className="flex items-center justify-between px-4 pt-3 pb-1">
-          <div className="flex items-center gap-2 min-w-0">
-            {availableClinics.length > 1 ? (
+      <div className="bg-white flex flex-col min-h-[560px] relative text-[#101623] px-5 pt-4 pb-6">
+        {/* Top Row: Bold "Message" Title + Search Icon (matching 1:951) */}
+        <div className="flex items-center justify-between gap-2 mb-4">
+          <div>
+            <h2 className="text-[24px] leading-tight font-semibold text-[#101623]">Message</h2>
+            <p className="text-xs text-[#717784] mt-0.5">
+              {patientName.split(" ")[0]}&apos;s Care Inbox · {businessName}
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            {availableClinics.length > 1 && (
               <select
                 aria-label="Switch clinic"
                 value={selectedChatOrgId}
                 onChange={(e) => onSelectChatOrgId(e.target.value)}
-                className="max-w-[205px] truncate rounded-full bg-[#0A0A0A]/[0.05] px-3 py-1.5 text-xs font-semibold text-[#0A0A0A] border border-black/5 focus:outline-none"
+                className="max-w-[130px] truncate rounded-full bg-[#E8F3F1] px-2.5 py-1.5 text-[11px] font-semibold text-[#199A8E] border border-[#199A8E]/20 focus:outline-none"
               >
                 {availableClinics.map((c) => (
                   <option key={c.id} value={c.id}>
@@ -357,92 +306,72 @@ export function PatientWhatsappChat({
                   </option>
                 ))}
               </select>
-            ) : (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#0A0A0A]/[0.05] px-3 py-1 text-xs font-semibold text-[#0A0A0A]">
-                <ShieldCheck className="size-3.5 text-[#1DAB61]" />
-                <span className="truncate max-w-[180px]">{businessName}</span>
-              </span>
             )}
-          </div>
-
-          <div className="flex items-center gap-2.5 shrink-0">
             <button
               type="button"
-              onClick={onOpenUploadModal}
-              title="Attach lab report or Rx"
-              className="size-7 rounded-full bg-[#0A0A0A]/[0.05] hover:bg-[#0A0A0A]/[0.1] grid place-items-center text-[#0A0A0A] transition cursor-pointer"
+              onClick={() => setSearchOpen((v) => !v)}
+              aria-label="Search messages"
+              className="size-9 rounded-full hover:bg-[#E8F3F1] grid place-items-center text-[#101623] transition cursor-pointer"
             >
-              <Camera className="size-4" />
-            </button>
-            <button
-              type="button"
-              onClick={() => openChannel(freeWindowActive ? "doctor_direct" : "clinic_desk")}
-              title="Open active chat"
-              className="size-7 rounded-full bg-[#1DAB61] hover:bg-[#169954] grid place-items-center text-white transition shadow-xs cursor-pointer"
-            >
-              <Plus className="size-4 stroke-[2.5]" />
+              <Search className="size-5" />
             </button>
           </div>
         </div>
 
-        {/* Bold Title + Search + Filters (matching Figma 1:1803) */}
-        <div className="px-4 pt-1 pb-2 space-y-2.5">
-          <div className="flex items-baseline justify-between">
-            <h2 className="text-[30px] leading-tight font-bold tracking-[-0.03em] text-[#0A0A0A]">
-              Chats
-            </h2>
-            <span className="text-[11px] font-medium text-[#767779]">
-              {patientName.split(" ")[0]}&apos;s Care Inbox
-            </span>
-          </div>
-
-          {/* Search Input (matching Figma 1:1806) */}
-          <div className="flex items-center gap-2 rounded-[10px] bg-[#0A0A0A]/[0.05] px-2.5 h-9">
-            <Search className="size-4 text-[#767779] shrink-0" />
+        {/* Expandable Medics Search Pill */}
+        {searchOpen && (
+          <div className="mb-3 flex items-center gap-2 rounded-[24px] bg-[#FBFBFB] border border-[#E8F3F1] px-3.5 h-10">
+            <Search className="size-4 text-[#ADADAD] shrink-0" />
             <input
               type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search doctors, clinic desk or topics"
-              className="w-full bg-transparent text-sm text-[#0A0A0A] placeholder:text-[#767779] focus:outline-none"
+              placeholder="Search doctors, clinic desk or topics..."
+              className="w-full bg-transparent text-xs text-[#101623] placeholder:text-[#ADADAD] focus:outline-none"
             />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery("")}
+                className="text-[#ADADAD] hover:text-[#101623]"
+              >
+                <X className="size-3.5" />
+              </button>
+            )}
           </div>
+        )}
 
-          {/* Filter Pills (matching Figma 1:1807: #D0FECF + #15603E active / #F4F4F4 default) */}
-          <div className="flex items-center gap-2 overflow-x-auto pb-0.5">
-            {(
-              [
-                { id: "all", label: "All" },
-                { id: "unread", label: "Unread" },
-                { id: "doctor", label: "Doctor (24h)" },
-                { id: "desk", label: "Clinic Desk" },
-                { id: "emergency", label: "Emergency" },
-              ] as const
-            ).map((chip) => {
-              const active = filterChip === chip.id;
-              return (
-                <button
-                  key={chip.id}
-                  type="button"
-                  onClick={() => setFilterChip(chip.id)}
-                  className={`h-[32px] px-3.5 rounded-[19px] text-[13px] font-semibold whitespace-nowrap transition cursor-pointer ${
-                    active
-                      ? "bg-[#D0FECF] text-[#15603E]"
-                      : "bg-[#F4F4F4] text-[#767779] hover:text-[#0A0A0A]"
-                  }`}
-                >
-                  {chip.label}
-                </button>
-              );
-            })}
-          </div>
+        {/* Medics Segmented Track (#E8F3F1 bar + #199A8E active pill) */}
+        <div className="grid grid-cols-4 bg-[#E8F3F1] rounded-[8px] p-1 mb-5">
+          {(
+            [
+              { id: "all", label: "All" },
+              { id: "doctor", label: "Doctor" },
+              { id: "desk", label: "Desk" },
+              { id: "emergency", label: "Urgent" },
+            ] as const
+          ).map((chip) => {
+            const active = filterChip === chip.id;
+            return (
+              <button
+                key={chip.id}
+                type="button"
+                onClick={() => setFilterChip(chip.id)}
+                className={`h-9 rounded-[6px] text-xs font-semibold transition cursor-pointer ${
+                  active ? "bg-[#199A8E] text-white shadow-xs" : "text-[#101623] hover:text-[#199A8E]"
+                }`}
+              >
+                {chip.label}
+              </button>
+            );
+          })}
         </div>
 
-        {/* Channel Rows (matching Figma 1:5596-1:5605) */}
-        <div className="flex-1 divide-y divide-black/[0.08] border-t border-black/[0.08]">
+        {/* Message List Rows (matching Figma 1:951) */}
+        <div className="flex-1 space-y-4">
           {channels.length === 0 ? (
-            <div className="py-12 px-6 text-center text-xs text-[#767779]">
-              No care conversations match your filter.
+            <div className="py-12 text-center text-xs text-[#ADADAD]">
+              No clinical messages match your filter.
             </div>
           ) : (
             channels.map((ch) => (
@@ -450,52 +379,41 @@ export function PatientWhatsappChat({
                 key={ch.scope}
                 type="button"
                 onClick={() => openChannel(ch.scope)}
-                className="w-full flex items-center gap-3.5 px-4 py-3 text-left hover:bg-[#F7F8FA] transition cursor-pointer"
+                className="w-full flex items-center gap-3.5 py-1.5 rounded-xl hover:bg-[#FBFBFB] transition text-left cursor-pointer"
               >
-                {/* 56px Avatar with Figma Updates Ring */}
-                <div
-                  className="relative size-[54px] rounded-full p-[2px] shrink-0"
-                  style={{ border: `2px solid ${ch.ringColor}` }}
-                >
-                  <div className={`size-full rounded-full grid place-items-center ${ch.avatarBg}`}>
-                    {ch.icon === "doctor" && <Stethoscope className="size-6" />}
-                    {ch.icon === "desk" && <Building2 className="size-6" />}
-                    {ch.icon === "emergency" && <AlertTriangle className="size-5" />}
-                  </div>
+                <div className={`size-[50px] rounded-full grid place-items-center shrink-0 ${ch.avatarBg}`}>
+                  {ch.icon === "doctor" && <Stethoscope className="size-5" />}
+                  {ch.icon === "desk" && <Building2 className="size-5" />}
+                  {ch.icon === "emergency" && <AlertTriangle className="size-5" />}
                 </div>
 
-                {/* Title + Preview */}
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-1.5 min-w-0">
-                      <span className="text-[15px] font-semibold text-[#0A0A0A] truncate">
+                      <span className="text-[15.5px] font-semibold text-[#101623] truncate">
                         {ch.title}
                       </span>
-                      <span className="shrink-0 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-black/[0.05] text-[#54656F]">
+                      <span className="shrink-0 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-[#E8F3F1] text-[#199A8E]">
                         {ch.badge}
                       </span>
                     </div>
-                    <span
-                      className={`text-xs shrink-0 ${
-                        ch.unread > 0 ? "text-[#1DAB61] font-semibold" : "text-[#767779]"
-                      }`}
-                    >
+                    <span className="text-[12px] text-[#555555] shrink-0 tabular-nums">
                       {ch.time}
                     </span>
                   </div>
 
-                  <div className="flex items-center justify-between gap-2 mt-0.5">
-                    <p className="text-[13.5px] leading-[18px] text-[#767779] truncate flex items-center gap-1">
-                      {ch.isPatientLast && <WhatsAppDoubleTick status={lastMsg?.status || "read"} />}
-                      <span className="truncate">{ch.preview}</span>
+                  <div className="flex items-center justify-between gap-2 mt-1">
+                    <p className="text-[12.5px] text-[#ADADAD] truncate">
+                      {ch.preview}
                     </p>
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      {ch.pinned && <Pin className="size-3.5 text-[#767779] rotate-45" />}
-                      {ch.unread > 0 && (
-                        <span className="min-w-[18px] h-[18px] px-1.5 rounded-full bg-[#1DAB61] text-white text-[11px] font-semibold grid place-items-center">
+                    <div className="shrink-0">
+                      {ch.unread > 0 ? (
+                        <span className="size-[16px] rounded-full bg-[#199A8E] text-white text-[10px] font-semibold grid place-items-center">
                           {ch.unread}
                         </span>
-                      )}
+                      ) : ch.isPatientLast ? (
+                        <MedicsDoubleTick status={lastMsg?.status || "read"} />
+                      ) : null}
                     </div>
                   </div>
                 </div>
@@ -504,75 +422,54 @@ export function PatientWhatsappChat({
           )}
         </div>
 
-        {/* Bottom End-to-End Encrypted Notice (matching Figma 1:2177) */}
-        <div className="py-5 px-4 flex items-center justify-center gap-1.5 text-[11px] text-[#767779]">
-          <Lock className="size-3 text-[#767779] shrink-0" />
-          <span>
-            Your clinical messages are{" "}
-            <span className="text-[#1DAB61] font-medium">DPDP protected &amp; encrypted</span>
+        {/* Bottom DPDP Privacy Bar + Medics Floating Teal Chat FAB */}
+        <div className="pt-6 flex items-center justify-between gap-3">
+          <span className="text-[11px] text-[#ADADAD] flex items-center gap-1">
+            <ShieldCheck className="size-3.5 text-[#199A8E]" />
+            <span>DPDP encrypted clinical messaging</span>
           </span>
+          <button
+            type="button"
+            onClick={() => openChannel(freeWindowActive ? "doctor_direct" : "clinic_desk")}
+            aria-label="Open active chat"
+            className="size-[52px] rounded-full bg-[#199A8E] hover:bg-[#148278] text-white grid place-items-center shadow-lg shadow-[#199A8E]/25 transition cursor-pointer shrink-0"
+          >
+            <MessageSquare className="size-5 fill-white/15" />
+          </button>
         </div>
       </div>
     );
   }
 
   // --------------------------------------------------------------------------
-  // VIEW 2: FIGMA "MESSAGES" THREAD (node 1:5745)
+  // VIEW 2: MEDICS "CHAT WITH DOCTOR" THREAD (Figma 1:1060)
   // --------------------------------------------------------------------------
   return (
-    <div className="flex flex-col h-full min-h-[540px] relative bg-[#F5F2EB]">
-      {/* Frosted Top Contact Bar (matching Figma 1:5773 Top contact) */}
-      <div className="bg-[#F5F2EB]/95 backdrop-blur-xl border-b border-black/10 px-2.5 py-2 flex items-center justify-between gap-2 sticky top-0 z-20">
-        <div className="flex items-center gap-1 min-w-0 flex-1">
+    <div className="flex flex-col h-full min-h-[560px] bg-white text-[#101623]">
+      {/* Clean White Medics Thread Header */}
+      <div className="px-4 py-3 border-b border-[#F2F4F7] flex items-center justify-between gap-2 bg-white sticky top-0 z-20">
+        <div className="flex items-center gap-2 min-w-0 flex-1">
           <button
             type="button"
             onClick={() => setViewMode("list")}
-            className="flex items-center gap-0.5 py-1 pr-1.5 rounded-lg hover:bg-black/[0.05] text-[#0A0A0A] transition shrink-0 cursor-pointer"
-            title="All care chats"
+            aria-label="Back to Message list"
+            className="size-8 rounded-full hover:bg-[#E8F3F1] grid place-items-center text-[#101623] shrink-0 cursor-pointer"
           >
-            <ChevronLeft className="size-5 stroke-[2.2]" />
-            <span className="text-[13px] font-semibold tabular-nums">
-              {channels.length}
-            </span>
+            <ChevronLeft className="size-5" />
           </button>
 
           <button
             type="button"
             onClick={() => setContactInfoOpen((v) => !v)}
-            className="flex items-center gap-2.5 min-w-0 text-left flex-1 rounded-xl p-1 hover:bg-black/[0.04] transition cursor-pointer"
+            className="min-w-0 flex-1 text-left rounded-lg px-1 py-0.5 hover:bg-[#FBFBFB] cursor-pointer"
           >
-            <div
-              className={`size-9 rounded-full grid place-items-center shrink-0 border border-black/10 ${
-                chatScope === "emergency"
-                  ? "bg-rose-100 text-rose-700"
-                  : chatScope === "clinic_desk"
-                    ? "bg-[#E6F4FA] text-[#087FB9]"
-                    : "bg-[#D0FECF] text-[#15603E]"
-              }`}
-            >
-              {chatScope === "clinic_desk" ? (
-                <Building2 className="size-4" />
-              ) : chatScope === "emergency" ? (
-                <AlertTriangle className="size-4" />
-              ) : (
-                <Stethoscope className="size-4" />
-              )}
+            <div className="flex items-center gap-1.5 min-w-0">
+              <span className="text-[16px] font-semibold text-[#101623] truncate">
+                {activeThreadTitle}
+              </span>
+              <ShieldCheck className="size-4 text-[#199A8E] shrink-0" />
             </div>
-
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-1.5 min-w-0">
-                <span className="text-[14.5px] font-semibold text-[#0A0A0A] truncate">
-                  {activeThreadTitle}
-                </span>
-                <ShieldCheck className="size-3.5 text-[#1DAB61] shrink-0" />
-                {chatContext?.doctor_code && chatScope !== "clinic_desk" && (
-                  <span className="font-mono text-[10px] bg-black/[0.06] text-[#54656F] px-1.5 py-0.5 rounded shrink-0">
-                    {chatContext.doctor_code}
-                  </span>
-                )}
-              </div>
-              <p className="text-[11px] text-[#00000080] truncate">{activeThreadSubtitle}</p>
-            </div>
+            <p className="text-[11px] text-[#717784] truncate">{activeThreadSubtitle}</p>
           </button>
         </div>
 
@@ -582,7 +479,7 @@ export function PatientWhatsappChat({
               aria-label="Switch Clinic"
               value={selectedChatOrgId}
               onChange={(e) => onSelectChatOrgId(e.target.value)}
-              className="max-w-[105px] truncate rounded-full bg-white/85 text-[11px] font-semibold text-[#0A0A0A] border border-black/10 px-2 py-1 focus:outline-none"
+              className="max-w-[100px] truncate rounded-full bg-[#E8F3F1] text-[11px] font-semibold text-[#199A8E] px-2.5 py-1 focus:outline-none"
             >
               {availableClinics.map((clinic) => (
                 <option key={clinic.id} value={clinic.id}>
@@ -594,36 +491,36 @@ export function PatientWhatsappChat({
           <button
             type="button"
             onClick={() => setContactInfoOpen((v) => !v)}
-            aria-label="Contact info"
-            className="size-8 rounded-full hover:bg-black/[0.06] grid place-items-center text-[#0A0A0A] transition cursor-pointer"
+            aria-label="Channel details"
+            className="size-8 rounded-full hover:bg-[#E8F3F1] grid place-items-center text-[#101623] cursor-pointer"
           >
             <Info className="size-4" />
           </button>
         </div>
       </div>
 
-      {/* Expandable Clinical Contact Info Card (inspired by Figma 1:6095 Contact info) */}
+      {/* Expandable Clinical Channel Details Drawer */}
       {contactInfoOpen && (
-        <div className="bg-white border-b border-black/10 px-4 py-3 text-xs space-y-2 shadow-xs z-10">
+        <div className="bg-[#FBFBFB] border-b border-[#E8F3F1] px-4 py-3 text-xs space-y-2.5">
           <div className="flex items-center justify-between">
-            <span className="font-bold text-[#0A0A0A]">Clinical Channel Details</span>
+            <span className="font-semibold text-[#101623]">Clinical Channel Details</span>
             <button
               type="button"
               onClick={() => setContactInfoOpen(false)}
-              className="p-1 text-[#767779] hover:text-[#0A0A0A] cursor-pointer"
+              className="p-1 text-[#717784] hover:text-[#101623] cursor-pointer"
             >
-              <X className="size-3.5" />
+              <X className="size-4" />
             </button>
           </div>
-          <div className="grid grid-cols-2 gap-2 text-[11px] text-[#54656F]">
-            <div className="rounded-lg bg-[#F7F8FA] p-2 border border-black/5">
-              <div className="text-[10px] uppercase tracking-wider text-[#767779]">Clinic</div>
-              <div className="font-semibold text-[#0A0A0A] truncate">{businessName}</div>
+          <div className="grid grid-cols-2 gap-2 text-[11px]">
+            <div className="rounded-xl bg-white p-2.5 border border-[#E8F3F1]">
+              <div className="text-[10px] uppercase tracking-wider text-[#ADADAD]">Clinic</div>
+              <div className="font-semibold text-[#101623] truncate mt-0.5">{businessName}</div>
             </div>
-            <div className="rounded-lg bg-[#F7F8FA] p-2 border border-black/5">
-              <div className="text-[10px] uppercase tracking-wider text-[#767779]">Doctor Window</div>
-              <div className="font-semibold text-[#15603E]">
-                {freeWindowActive ? "24h Free Active" : "Window Ended"}
+            <div className="rounded-xl bg-white p-2.5 border border-[#E8F3F1]">
+              <div className="text-[10px] uppercase tracking-wider text-[#ADADAD]">24h Window</div>
+              <div className="font-semibold text-[#199A8E] mt-0.5">
+                {freeWindowActive ? "Active · Free" : "Window Ended"}
               </div>
             </div>
           </div>
@@ -631,86 +528,125 @@ export function PatientWhatsappChat({
             <button
               type="button"
               onClick={onOpenBookingsTab}
-              className="w-full py-1.5 px-3 rounded-lg bg-[#D0FECF] text-[#15603E] font-semibold text-xs flex items-center justify-center gap-1 cursor-pointer"
+              className="w-full py-2 px-3 rounded-xl bg-[#E8F3F1] text-[#199A8E] font-semibold text-xs flex items-center justify-center gap-1 cursor-pointer"
             >
-              <span>Manage Bookings &amp; Digital Rx</span>
+              <span>Manage Schedule &amp; Digital Rx</span>
               <ChevronRight className="size-3.5" />
             </button>
           )}
         </div>
       )}
 
-      {/* Subtle Warm WhatsApp Wallpaper + Thread Messages (matching Figma 1:5745) */}
-      <div
-        className="flex-1 px-3.5 py-3 space-y-3 overflow-y-auto min-h-[380px] relative"
-        style={{
-          backgroundColor: "#F5F2EB",
-          backgroundImage: `url("data:image/svg+xml,${DOODLE_WALLPAPER_SVG}")`,
-          backgroundSize: "180px 180px",
-        }}
-      >
-        <div className="flex justify-center">
-          <span className="inline-flex items-center gap-1 bg-white/90 border border-black/[0.06] text-[#54656F] text-[11px] px-3 py-1 rounded-[8px] shadow-2xs font-medium">
-            <Lock className="size-3 text-[#1DAB61]" />
-            <span>Messages sync directly with {businessName} care team.</span>
-          </span>
+      {/* White Medics Chat Feed */}
+      <div className="flex-1 px-4 py-4 space-y-4 overflow-y-auto min-h-[360px]">
+        {/* Medics "Consultation Start" Highlight Card */}
+        <div className="rounded-[11px] border border-[#E8F3F1] bg-white px-4 py-3 text-center">
+          <div className="text-[15px] font-semibold text-[#199A8E]">
+            {chatScope === "clinic_desk"
+              ? "Clinic Support Desk"
+              : chatScope === "emergency"
+                ? "Priority Clinical Escalation"
+                : "Consultation Start"}
+          </div>
+          <p className="text-[12px] text-[#ADADAD] mt-0.5">
+            Messages sync directly with {businessName} care team.
+          </p>
         </div>
 
         {chatLoading && messages.length === 0 ? (
           <div className="text-center py-10 space-y-2">
-            <Loader2 className="size-5 animate-spin text-[#1DAB61] mx-auto" />
-            <p className="text-xs text-[#54656F]">Loading conversation history…</p>
+            <Loader2 className="size-5 animate-spin text-[#199A8E] mx-auto" />
+            <p className="text-xs text-[#ADADAD]">Loading conversation history…</p>
           </div>
         ) : (
           groupedMessages.map((group) => (
-            <div key={group.dateLabel} className="space-y-2">
-              {/* Centered Date Balloon (matching Figma 1:3890 Date) */}
-              <div className="flex justify-center pt-1 pb-0.5">
-                <span className="bg-white border border-black/[0.07] rounded-[8px] px-3.5 py-0.5 text-[11.5px] font-semibold text-[#0A0A0A] shadow-2xs">
+            <div key={group.dateLabel} className="space-y-3">
+              <div className="flex justify-center">
+                <span className="bg-[#E8F3F1] text-[#199A8E] rounded-full px-3 py-0.5 text-[11px] font-semibold">
                   {group.dateLabel}
                 </span>
               </div>
 
-              {group.items.map((msg, idx) => {
+              {group.items.map((msg) => {
                 const isPatient = msg.direction === "incoming";
-                const nextMsg = group.items[idx + 1];
-                const isLastInRun = !nextMsg || nextMsg.direction !== msg.direction;
 
-                return (
-                  <div
-                    key={msg.id}
-                    className={`flex ${isPatient ? "justify-end" : "justify-start"}`}
-                  >
-                    <div
-                      className={`relative max-w-[84%] min-w-[92px] rounded-[12px] border border-black/[0.07] px-2.5 pt-1.5 pb-1.5 shadow-[0_1px_0.66px_rgba(0,0,0,0.06)] ${
-                        isPatient
-                          ? "bg-[#D0FECF] text-[#0A0A0A]"
-                          : "bg-white text-[#0A0A0A]"
-                      }`}
-                    >
-                      {isLastInRun && <BubbleTail side={isPatient ? "right" : "left"} />}
-
-                      {!isPatient && msg.senderLabel && (
-                        <div className="text-[11px] font-semibold text-[#15603E] mb-0.5 leading-tight">
-                          {msg.senderLabel}
+                if (isPatient) {
+                  return (
+                    <div key={msg.id} className="flex justify-end">
+                      <div className="max-w-[82%] rounded-l-[10px] rounded-br-[10px] bg-[#199A8E] text-white px-3.5 py-2.5 shadow-xs">
+                        {msg.attachmentUrl && (
+                          <div className="mb-1.5 rounded-lg overflow-hidden border border-white/20">
+                            {msg.attachmentType === "image" ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img src={msg.attachmentUrl} alt="Attachment" className="max-h-44 w-full object-cover" />
+                            ) : (
+                              <a
+                                href={msg.attachmentUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="flex items-center gap-2 p-2 bg-white/15 text-xs font-semibold text-white hover:underline"
+                              >
+                                <FileText className="size-4 shrink-0" />
+                                <span>View Clinical Document</span>
+                              </a>
+                            )}
+                          </div>
+                        )}
+                        <p className="text-[13.5px] leading-[19px] whitespace-pre-wrap break-words">
+                          {msg.text}
+                        </p>
+                        <div className="flex items-center justify-end gap-1.5 mt-1 text-[10px] text-white/80 tabular-nums">
+                          <span>{formatMsgTime(msg.timestamp)}</span>
+                          <MedicsDoubleTick status={msg.status} light />
                         </div>
-                      )}
+                      </div>
+                    </div>
+                  );
+                }
 
+                // Doctor / Clinic Incoming Message (matching 25_Chat: avatar + sender header + #E8F3F1 bubble)
+                return (
+                  <div key={msg.id} className="space-y-1.5">
+                    <div className="flex items-center gap-2.5">
+                      <div
+                        className={`size-9 rounded-full grid place-items-center shrink-0 ${
+                          chatScope === "clinic_desk"
+                            ? "bg-[#E8F3F1] text-[#199A8E]"
+                            : chatScope === "emergency"
+                              ? "bg-rose-50 text-rose-600"
+                              : "bg-[#E8F3F1] text-[#199A8E]"
+                        }`}
+                      >
+                        {chatScope === "clinic_desk" ? (
+                          <Building2 className="size-4" />
+                        ) : chatScope === "emergency" ? (
+                          <AlertTriangle className="size-4" />
+                        ) : (
+                          <Stethoscope className="size-4" />
+                        )}
+                      </div>
+                      <div>
+                        <div className="text-[13.5px] font-semibold text-[#101623] leading-tight">
+                          {msg.senderLabel || `Dr. ${resolvedDoctorName}`}
+                        </div>
+                        <div className="text-[10.5px] text-[#ADADAD] tabular-nums">
+                          {formatMsgTime(msg.timestamp)}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="max-w-[84%] rounded-r-[10px] rounded-bl-[10px] bg-[#E8F3F1] text-[#3B424D] px-3.5 py-2.5">
                       {msg.attachmentUrl && (
-                        <div className="mb-1.5 rounded-[8px] overflow-hidden border border-black/10 bg-black/5">
+                        <div className="mb-1.5 rounded-lg overflow-hidden border border-[#199A8E]/20 bg-white">
                           {msg.attachmentType === "image" ? (
                             // eslint-disable-next-line @next/next/no-img-element
-                            <img
-                              src={msg.attachmentUrl}
-                              alt="Clinical attachment"
-                              className="max-h-48 w-full object-cover"
-                            />
+                            <img src={msg.attachmentUrl} alt="Attachment" className="max-h-44 w-full object-cover" />
                           ) : (
                             <a
                               href={msg.attachmentUrl}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="flex items-center gap-2 p-2.5 bg-[#F7F8FA] text-xs font-semibold text-[#087FB9] hover:underline"
+                              className="flex items-center gap-2 p-2 text-xs font-semibold text-[#199A8E] hover:underline"
                             >
                               <FileText className="size-4 shrink-0" />
                               <span>View Clinical Document</span>
@@ -718,17 +654,9 @@ export function PatientWhatsappChat({
                           )}
                         </div>
                       )}
-
-                      <div className="text-[14.5px] leading-[20px] whitespace-pre-wrap break-words">
-                        <span>{msg.text}</span>
-                        {/* Inline spacer so timestamp + tick align cleanly bottom-right */}
-                        <span className="inline-block w-[62px] h-[1px] align-baseline" aria-hidden="true" />
-                      </div>
-
-                      <div className="flex items-center justify-end gap-1 -mt-3.5 text-[10.5px] text-[#00000080] tabular-nums">
-                        <span>{formatMsgTime(msg.timestamp)}</span>
-                        {isPatient && <WhatsAppDoubleTick status={msg.status} />}
-                      </div>
+                      <p className="text-[13.5px] leading-[19px] whitespace-pre-wrap break-words">
+                        {msg.text}
+                      </p>
                     </div>
                   </div>
                 );
@@ -739,29 +667,29 @@ export function PatientWhatsappChat({
         <div ref={chatEndRef} />
       </div>
 
-      {/* Scope Switcher + Quick Prompts Bar */}
-      <div className="bg-white/95 border-t border-black/10 px-3 py-2 space-y-1.5">
+      {/* Scope Bar + Quick Prompts */}
+      <div className="bg-white border-t border-[#F2F4F7] px-4 py-2 space-y-1.5">
         <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
           <button
             type="button"
             disabled={chatContext?.is_within_free_window === false}
             onClick={() => onChangeScope("doctor_direct")}
-            className={`px-3 py-1 rounded-[19px] text-[11.5px] font-semibold whitespace-nowrap transition cursor-pointer ${
+            className={`px-3 py-1 rounded-full text-[11.5px] font-semibold whitespace-nowrap transition cursor-pointer ${
               chatScope === "doctor_direct"
-                ? "bg-[#D0FECF] text-[#15603E]"
-                : "bg-[#F4F4F4] text-[#767779] disabled:opacity-45 disabled:cursor-not-allowed"
+                ? "bg-[#199A8E] text-white"
+                : "bg-[#E8F3F1] text-[#101623] disabled:opacity-45 disabled:cursor-not-allowed"
             }`}
           >
-            Dr. {resolvedDoctorName} {chatContext?.is_within_free_window === false ? "(24h Ended)" : "(24h Free)"}
+            Dr. {resolvedDoctorName} {chatContext?.is_within_free_window === false ? "(Ended)" : "(24h Free)"}
           </button>
 
           <button
             type="button"
             onClick={() => onChangeScope("clinic_desk")}
-            className={`px-3 py-1 rounded-[19px] text-[11.5px] font-semibold whitespace-nowrap transition cursor-pointer ${
+            className={`px-3 py-1 rounded-full text-[11.5px] font-semibold whitespace-nowrap transition cursor-pointer ${
               chatScope === "clinic_desk"
-                ? "bg-[#D0FECF] text-[#15603E]"
-                : "bg-[#F4F4F4] text-[#767779]"
+                ? "bg-[#199A8E] text-white"
+                : "bg-[#E8F3F1] text-[#101623]"
             }`}
           >
             Clinic Reception (Free)
@@ -770,7 +698,7 @@ export function PatientWhatsappChat({
           <button
             type="button"
             onClick={() => onChangeScope("emergency")}
-            className={`px-3 py-1 rounded-[19px] text-[11.5px] font-semibold whitespace-nowrap transition cursor-pointer ${
+            className={`px-3 py-1 rounded-full text-[11.5px] font-semibold whitespace-nowrap transition cursor-pointer ${
               chatScope === "emergency"
                 ? "bg-rose-600 text-white"
                 : "bg-rose-50 text-rose-700 hover:bg-rose-100"
@@ -787,12 +715,12 @@ export function PatientWhatsappChat({
         )}
 
         {isDoctorWindowLocked && (
-          <div className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1 flex items-center justify-between gap-2">
+          <div className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-2.5 py-1 flex items-center justify-between gap-2">
             <span>24h post-visit doctor chat ended.</span>
             <button
               type="button"
               onClick={() => onChangeScope("clinic_desk")}
-              className="font-bold text-[#15603E] underline shrink-0 cursor-pointer"
+              className="font-bold text-[#199A8E] underline shrink-0 cursor-pointer"
             >
               Switch to Reception
             </button>
@@ -803,7 +731,6 @@ export function PatientWhatsappChat({
           <div className="text-[11px] text-rose-700 font-semibold">{chatError}</div>
         )}
 
-        {/* Quick 1-tap patient chips when composer is empty */}
         {!chatDraft && !isDoctorWindowLocked && onQuickSendText && (
           <div className="flex items-center gap-1.5 overflow-x-auto pt-0.5">
             {QUICK_PROMPTS.map((prompt) => (
@@ -811,7 +738,7 @@ export function PatientWhatsappChat({
                 key={prompt}
                 type="button"
                 onClick={() => onQuickSendText(prompt)}
-                className="px-2.5 py-0.5 rounded-full bg-[#F7F8FA] hover:bg-[#D0FECF]/60 border border-black/10 text-[11px] text-[#54656F] hover:text-[#15603E] whitespace-nowrap transition cursor-pointer"
+                className="px-2.5 py-1 rounded-full bg-[#FBFBFB] hover:bg-[#E8F3F1] border border-[#E8F3F1] text-[11px] text-[#717784] hover:text-[#199A8E] whitespace-nowrap transition cursor-pointer"
               >
                 + {prompt}
               </button>
@@ -820,21 +747,12 @@ export function PatientWhatsappChat({
         )}
       </div>
 
-      {/* Frosted Bottom Input Bar (matching Figma 1:5772 Input bar) */}
+      {/* Medics Bottom Input Bar: Rounded Pill Input + Attachment Icon + Teal Send Pill */}
       <form
         onSubmit={onSendMessage}
-        className="bg-[#F5F2EB]/95 backdrop-blur-xl px-2.5 py-2 flex items-center gap-2 border-t border-black/10"
+        className="bg-white px-4 py-3 flex items-center gap-2.5 border-t border-[#F2F4F7]"
       >
-        <button
-          type="button"
-          onClick={onOpenUploadModal}
-          className="size-8 rounded-full hover:bg-black/[0.06] text-[#0A0A0A] grid place-items-center transition shrink-0 cursor-pointer"
-          title="Attach lab report or scan"
-        >
-          <Plus className="size-5 stroke-[2]" />
-        </button>
-
-        <div className="flex-1 flex items-center bg-white border border-[#B2B2B2]/70 rounded-[18px] px-3.5 py-1.5 shadow-2xs">
+        <div className="flex-1 flex items-center gap-2 h-[46px] rounded-[30px] bg-[#FBFBFB] border border-[#E8F3F1] px-4">
           <input
             type="text"
             value={chatDraft}
@@ -842,32 +760,28 @@ export function PatientWhatsappChat({
             disabled={isDoctorWindowLocked}
             placeholder={
               isDoctorWindowLocked
-                ? "Switch to Clinic Reception to message…"
-                : `Message ${activeThreadTitle}…`
+                ? "Switch to Reception to reply…"
+                : "Type message ..."
             }
-            className="w-full bg-transparent text-[14.5px] text-[#0A0A0A] placeholder:text-[#767779] focus:outline-none disabled:opacity-50"
+            className="w-full bg-transparent text-[13.5px] text-[#101623] placeholder:text-[#ADADAD] focus:outline-none disabled:opacity-50"
           />
-        </div>
-
-        {chatDraft.trim() ? (
-          <button
-            type="submit"
-            disabled={chatSending || isDoctorWindowLocked}
-            className="size-9 rounded-full bg-[#1DAB61] hover:bg-[#169954] text-white grid place-items-center transition shadow-xs disabled:opacity-50 shrink-0 cursor-pointer"
-            title="Send message"
-          >
-            {chatSending ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
-          </button>
-        ) : (
           <button
             type="button"
             onClick={onOpenUploadModal}
-            className="size-9 rounded-full hover:bg-black/[0.06] text-[#0A0A0A] grid place-items-center transition shrink-0 cursor-pointer"
-            title="Upload scan or Rx photo"
+            className="text-[#ADADAD] hover:text-[#199A8E] transition shrink-0 cursor-pointer"
+            title="Attach lab report or scan"
           >
-            <Camera className="size-5" />
+            <Paperclip className="size-4" />
           </button>
-        )}
+        </div>
+
+        <button
+          type="submit"
+          disabled={chatSending || isDoctorWindowLocked || !chatDraft.trim()}
+          className="h-[46px] px-5 rounded-[30px] bg-[#199A8E] hover:bg-[#148278] text-white text-[13.5px] font-semibold flex items-center justify-center gap-1.5 transition shadow-xs disabled:opacity-45 shrink-0 cursor-pointer"
+        >
+          {chatSending ? <Loader2 className="size-4 animate-spin" /> : "Send"}
+        </button>
       </form>
     </div>
   );

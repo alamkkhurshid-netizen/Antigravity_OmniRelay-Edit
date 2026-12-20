@@ -88,24 +88,24 @@ export function DemoCarePassView({
   }
 
   return (
-    <main className="min-h-screen bg-slate-100 py-6 px-4">
-      <div className="mx-auto max-w-md rounded-3xl overflow-hidden bg-slate-50 border border-slate-200 shadow-2xl">
+    <main className="min-h-screen bg-[#F2F6F5] py-6 px-4">
+      <div className="mx-auto max-w-md rounded-3xl overflow-hidden bg-white border border-[#E8F3F1] shadow-xl">
         {/* Header */}
-        <header className="bg-[#071426] text-white px-5 py-4 flex items-center justify-between gap-3">
+        <header className="bg-gradient-to-r from-[#52D1C6] to-[#199A8E] text-white px-5 py-4 flex items-center justify-between gap-3">
           <div>
             <div className="flex items-center gap-2">
-              <span className="text-sm font-extrabold">{clinicName}</span>
-              <span className="rounded-full bg-emerald-500/20 border border-emerald-400/30 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
+              <span className="text-sm font-bold">{clinicName}</span>
+              <span className="rounded-full bg-white/20 px-2 py-0.5 text-[10px] font-semibold text-white">
                 Care Pass Demo
               </span>
             </div>
-            <p className="text-[11px] text-slate-300 mt-0.5">
+            <p className="text-[11px] text-white/90 mt-0.5">
               Interactive Patient Experience · ₹0 Real Charge Preview
             </p>
           </div>
           <Link
             href="/clinics"
-            className="inline-flex items-center gap-1 rounded-xl border border-white/15 bg-white/5 px-2.5 py-1.5 text-[11px] font-bold text-slate-200 hover:bg-white/10"
+            className="inline-flex items-center gap-1 rounded-full border border-white/25 bg-white/15 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-white/25"
           >
             <ArrowLeft className="w-3 h-3" /> Back
           </Link>
@@ -113,67 +113,67 @@ export function DemoCarePassView({
 
         <div className="p-4 space-y-4">
           {/* Welcome Card */}
-          <div className="rounded-2xl bg-white border border-slate-200 p-4 shadow-sm">
+          <div className="rounded-2xl bg-[#E8F3F1] p-4">
             <div className="flex items-center justify-between gap-2">
               <div>
-                <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md">
+                <span className="inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-[#199A8E] bg-white px-2 py-0.5 rounded-full">
                   <ShieldCheck className="w-3 h-3" /> Complimentary Care Pass
                 </span>
-                <h1 className="text-base font-extrabold text-slate-900 mt-1.5">
+                <h1 className="text-base font-bold text-[#101623] mt-1.5">
                   Hello, {visitorName || "Guest Patient"}
                 </h1>
-                <p className="text-xs text-slate-600">
+                <p className="text-xs text-[#555555]">
                   {vertical === "healthcare"
                     ? `Attending Specialist: ${doctorName}`
                     : `Custom Workflow: ${workflowGoal || "Bookings & Automated Follow-ups"}`}
                 </p>
               </div>
               <div className="text-right">
-                <div className="text-[10px] text-slate-400 font-semibold">Value</div>
-                <div className="text-xs font-black text-emerald-700">₹0 / 12 mo</div>
+                <div className="text-[10px] text-[#717784] font-semibold">Value</div>
+                <div className="text-xs font-bold text-[#199A8E]">₹0 / 12 mo</div>
               </div>
             </div>
           </div>
 
           {/* Stage 1 & 2: Booking + Reminders Timeline */}
-          <div className="rounded-2xl bg-white border border-slate-200 p-4 shadow-sm space-y-3">
+          <div className="rounded-2xl bg-white border border-[#E8F3F1] p-4 space-y-3">
             <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2 text-xs font-extrabold text-slate-900">
-                <CalendarClock className="w-4 h-4 text-[#087fb9]" />
+              <div className="flex items-center gap-2 text-xs font-bold text-[#101623]">
+                <CalendarClock className="w-4 h-4 text-[#199A8E]" />
                 <span>Automated Visit Timeline</span>
               </div>
-              <span className="text-[10px] font-bold text-[#087fb9] bg-[#087fb9]/10 px-2 py-0.5 rounded-full">
+              <span className="text-[10px] font-semibold text-[#199A8E] bg-[#E8F3F1] px-2.5 py-0.5 rounded-full">
                 Confirmed
               </span>
             </div>
 
             <div className="space-y-2 text-xs">
-              <div className="flex items-center justify-between rounded-xl bg-slate-50 px-3 py-2">
-                <span className="inline-flex items-center gap-1.5 font-medium text-slate-700">
-                  <PhoneCall className="w-3.5 h-3.5 text-emerald-600" /> AI Voice Slot Booked
+              <div className="flex items-center justify-between rounded-xl bg-[#FBFBFB] border border-[#E8F3F1] px-3 py-2">
+                <span className="inline-flex items-center gap-1.5 font-medium text-[#101623]">
+                  <PhoneCall className="w-3.5 h-3.5 text-[#199A8E]" /> AI Voice Slot Booked
                 </span>
-                <span className="font-bold text-slate-900">Tomorrow · 10:30 AM</span>
+                <span className="font-semibold text-[#101623]">Tomorrow · 10:30 AM</span>
               </div>
-              <div className="flex items-center justify-between rounded-xl bg-slate-50 px-3 py-2">
-                <span className="inline-flex items-center gap-1.5 font-medium text-slate-700">
-                  <MessageCircle className="w-3.5 h-3.5 text-emerald-600" /> WhatsApp 24h &amp; 2h Alerts
+              <div className="flex items-center justify-between rounded-xl bg-[#FBFBFB] border border-[#E8F3F1] px-3 py-2">
+                <span className="inline-flex items-center gap-1.5 font-medium text-[#101623]">
+                  <MessageCircle className="w-3.5 h-3.5 text-[#199A8E]" /> WhatsApp 24h &amp; 2h Alerts
                 </span>
-                <span className="text-[11px] font-bold text-emerald-700">Scheduled</span>
+                <span className="text-[11px] font-semibold text-[#199A8E]">Scheduled</span>
               </div>
             </div>
           </div>
 
           {/* Stage 4 & 5: Sample Digital Rx + Offline ICS Alarms */}
-          <div className="rounded-2xl bg-white border border-slate-200 p-4 shadow-sm space-y-3">
+          <div className="rounded-2xl bg-white border border-[#E8F3F1] p-4 space-y-3">
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-xs font-extrabold text-slate-900">
-                <FileText className="w-4 h-4 text-[#F97316]" />
+              <div className="flex items-center gap-2 text-xs font-bold text-[#101623]">
+                <FileText className="w-4 h-4 text-[#199A8E]" />
                 <span>Sample 2-Page Digital Rx</span>
               </div>
-              <span className="text-[10px] font-bold text-slate-500">Rx #SYN-2026-DEMO</span>
+              <span className="text-[10px] font-semibold text-[#717784]">Rx #SYN-2026-DEMO</span>
             </div>
 
-            <div className="rounded-xl border border-slate-100 bg-slate-50 p-2.5 text-[11px] text-slate-600 flex flex-wrap gap-2">
+            <div className="rounded-xl border border-[#E8F3F1] bg-[#FBFBFB] p-2.5 text-[11px] text-[#555555] flex flex-wrap gap-2">
               <span><strong>Diagnosis:</strong> Acute Gastritis (Demo)</span>
               <span>·</span>
               <span><strong>Follow-up:</strong> After 7 days</span>
@@ -183,10 +183,10 @@ export function DemoCarePassView({
               {SAMPLE_RX_ITEMS.map((item) => (
                 <div
                   key={item.medicine}
-                  className="rounded-xl border border-slate-100 p-2.5 text-xs bg-white"
+                  className="rounded-xl border border-[#E8F3F1] p-2.5 text-xs bg-white"
                 >
-                  <div className="font-bold text-slate-900">{item.medicine}</div>
-                  <div className="mt-1 flex items-center justify-between text-[11px] text-slate-600">
+                  <div className="font-semibold text-[#101623]">{item.medicine}</div>
+                  <div className="mt-1 flex items-center justify-between text-[11px] text-[#555555]">
                     <span>Dosage: <strong>{item.dosage}</strong></span>
                     <span>{item.duration}</span>
                   </div>
@@ -197,24 +197,24 @@ export function DemoCarePassView({
             <button
               type="button"
               onClick={downloadSampleIcs}
-              className="w-full inline-flex items-center justify-center gap-2 h-10 rounded-xl bg-[#071426] hover:bg-[#0B1F3A] text-white text-xs font-bold transition cursor-pointer"
+              className="w-full inline-flex items-center justify-center gap-2 h-10 rounded-full bg-[#199A8E] hover:bg-[#148278] text-white text-xs font-semibold transition cursor-pointer"
             >
-              <Download className="w-4 h-4 text-[#18bfc5]" />
+              <Download className="w-4 h-4 text-white" />
               Download Offline Medicine Alarms (.ics)
             </button>
           </div>
 
           {/* Stage 6: Day-After Sentiment-Gated 5★ Review Demo */}
-          <div className="rounded-2xl bg-white border border-slate-200 p-4 shadow-sm space-y-3">
-            <div className="flex items-center gap-2 text-xs font-extrabold text-slate-900">
-              <Sparkles className="w-4 h-4 text-amber-500" />
+          <div className="rounded-2xl bg-white border border-[#E8F3F1] p-4 space-y-3">
+            <div className="flex items-center gap-2 text-xs font-bold text-[#101623]">
+              <Sparkles className="w-4 h-4 text-[#199A8E]" />
               <span>Day-After Feedback &amp; Review Guard Preview</span>
             </div>
-            <p className="text-[11px] text-slate-600">
+            <p className="text-[11px] text-[#555555]">
               Tap a star to see how Synthycon routes <strong>5★ happy patients to Google Maps</strong>{" "}
               while keeping <strong>1–3★ issues private to management</strong>:
             </p>
-            <div className="flex items-center justify-between gap-1 bg-slate-50 rounded-xl p-2">
+            <div className="flex items-center justify-between gap-1 bg-[#FBFBFB] border border-[#E8F3F1] rounded-xl p-2">
               {[1, 2, 3, 4, 5].map((star) => (
                 <button
                   key={star}
@@ -225,11 +225,11 @@ export function DemoCarePassView({
                   }}
                   className={`flex-1 py-1.5 rounded-lg flex items-center justify-center gap-1 text-xs font-bold transition cursor-pointer ${
                     selectedStar >= star
-                      ? "bg-amber-100 text-amber-700"
-                      : "text-slate-400 hover:bg-white"
+                      ? "bg-[#E8F3F1] text-[#199A8E]"
+                      : "text-[#717784] hover:bg-white"
                   }`}
                 >
-                  <Star className={`w-3.5 h-3.5 ${selectedStar >= star ? "fill-amber-500 text-amber-500" : ""}`} />
+                  <Star className={`w-3.5 h-3.5 ${selectedStar >= star ? "fill-[#199A8E] text-[#199A8E]" : ""}`} />
                   {star}
                 </button>
               ))}
@@ -238,11 +238,11 @@ export function DemoCarePassView({
               <div
                 className={`rounded-xl px-3 py-2 text-[11px] font-semibold flex items-start gap-2 ${
                   selectedStar >= 4
-                    ? "bg-emerald-50 border border-emerald-200 text-emerald-900"
+                    ? "bg-[#E8F3F1] border border-[#199A8E]/20 text-[#101623]"
                     : "bg-rose-50 border border-rose-200 text-rose-900"
                 }`}
               >
-                <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
+                <CheckCircle2 className={`w-4 h-4 shrink-0 mt-0.5 ${selectedStar >= 4 ? "text-[#199A8E]" : "text-rose-600"}`} />
                 <span>
                   {selectedStar >= 4
                     ? `Positive (${selectedStar}★): AI shares ${clinicName}'s Google Review link to grow your Maps ranking.`
@@ -255,13 +255,13 @@ export function DemoCarePassView({
           <div className="space-y-2">
             <Link
               href="/patient?demo=portal"
-              className="w-full inline-flex items-center justify-center gap-2 h-11 rounded-xl bg-[#071426] hover:bg-[#0B1F3A] text-white text-xs font-extrabold shadow-md transition"
+              className="w-full inline-flex items-center justify-center gap-2 h-11 rounded-full bg-[#199A8E] hover:bg-[#148278] text-white text-xs font-semibold shadow-sm transition"
             >
-              Open Full 3-Tab Patient Portal (Rx, Chat &amp; Vault) →
+              Open Full Medics Care Pass Portal →
             </Link>
             <Link
               href="/pricing#simulator"
-              className="w-full inline-flex items-center justify-center gap-2 h-11 rounded-xl bg-[#F97316] hover:bg-[#EA580C] text-white text-xs font-extrabold shadow-md transition"
+              className="w-full inline-flex items-center justify-center gap-2 h-11 rounded-full border border-[#E8F3F1] bg-white hover:bg-[#E8F3F1] text-[#199A8E] text-xs font-semibold transition"
             >
               Calculate Monthly Plan for {clinicName} →
             </Link>

@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Brand } from "@/components/brand";
 import { PatientWorkspaceEnhanced } from "@/components/patient/patient-workspace-enhanced";
 import { PatientWhatsappChat } from "@/components/patient/patient-whatsapp-chat";
 import { createClient } from "@/lib/supabase/client";
@@ -21,14 +20,19 @@ import {
   Plus,
   X,
   Smartphone,
-  Share2,
-  Lock,
-  User,
-  ArrowLeft,
   ExternalLink,
-  Activity,
-  CheckCircle2,
   Menu,
+  Home,
+  User,
+  Bell,
+  Search,
+  Stethoscope,
+  Pill,
+  Star,
+  MapPin,
+  LogOut,
+  HeartPulse,
+  Mail,
 } from "lucide-react";
 
 type Payment = {
@@ -217,23 +221,22 @@ export function PatientPortal({ token }: { token: string }) {
     reader.readAsDataURL(file);
   }
 
-  // App Navigation Tabs: "vault" | "reports" | "chat" | "bookings"
-  const [activeTab, setActiveTab] = useState<"vault" | "reports" | "chat" | "bookings">("vault");
+  // Medics 4-Tab Bottom Navigation: "home" | "chat" | "schedule" | "profile"
+  const [activeTab, setActiveTab] = useState<"home" | "chat" | "schedule" | "profile">("home");
+  const [scheduleSubTab, setScheduleSubTab] = useState<"upcoming" | "completed" | "reports">("upcoming");
+  const [homeSearch, setHomeSearch] = useState("");
+  const [logoutModalOpen, setLogoutModalOpen] = useState(false);
 
   // PWA Install Prompt State
   const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
   const [isStandalone, setIsStandalone] = useState(false);
   const [showIosPrompt, setShowIosPrompt] = useState(false);
 
-  // Reschedule & Data rights modal states
+  // Reschedule modal states
   const [moving, setMoving] = useState<Appointment | null>(null);
   const [date, setDate] = useState(dateKey(new Date()));
   const [slots, setSlots] = useState<Slot[]>([]);
   const [selected, setSelected] = useState("");
-  const [requestOpen, setRequestOpen] = useState(false);
-  const [requestType, setRequestType] = useState("access_export");
-  const [requestSummary, setRequestSummary] = useState("");
-  const [requestMessage, setRequestMessage] = useState("");
 
   // Document Upload State
   const [uploadModalOpen, setUploadModalOpen] = useState(false);
@@ -244,7 +247,7 @@ export function PatientPortal({ token }: { token: string }) {
   const [uploadSuccess, setUploadSuccess] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // WhatsApp Clinical Chat State
+  // Clinical Chat State
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
   const [chatDraft, setChatDraft] = useState("");
   const [chatSending, setChatSending] = useState(false);
@@ -296,7 +299,7 @@ export function PatientPortal({ token }: { token: string }) {
     } finally {
       setBusy(false);
     }
-  }, [token]);
+  }, [isDemoPortal, token]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -538,7 +541,7 @@ export function PatientPortal({ token }: { token: string }) {
           void load();
         }, 1200);
       }
-    } catch (err: any) {
+    } catch {
       alert("Network error uploading file.");
     } finally {
       setUploading(false);
@@ -609,23 +612,25 @@ export function PatientPortal({ token }: { token: string }) {
     .slice(0, 12);
 
   const doctorName = data?.primary_doctor ? `Dr. ${data.primary_doctor}` : "Attending Doctor";
+  const resolvedPrimaryDoctor = (data?.primary_doctor || "Aarav Sengupta (MD)").replace(/^Dr\.\s*/i, "");
+  const unreadReportsCount = data?.doctor_messages?.length ?? 0;
 
   return (
-    <div className="min-h-screen bg-slate-900 flex justify-center selection:bg-emerald-500 selection:text-white">
+    <div className="min-h-screen bg-[#F2F6F5] flex justify-center selection:bg-[#199A8E] selection:text-white">
       {/* Mobile-First Application Container Frame */}
-      <main className="w-full max-w-md min-h-screen bg-[#F8FAFC] flex flex-col shadow-2xl relative border-x border-slate-200/80">
-        {/* Left-Hand Portfolio & Profile Sidebar Drawer */}
+      <main className="w-full max-w-md min-h-screen bg-white flex flex-col shadow-xl relative border-x border-[#E8F3F1]">
+        {/* Left-Hand Quick Care Drawer (accessible from Profile menu) */}
         {portfolioOpen && (
           <div className="fixed inset-0 z-50 flex">
             <div
-              className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs"
+              className="fixed inset-0 bg-[#101623]/50 backdrop-blur-xs"
               onClick={() => setPortfolioOpen(false)}
             />
-            <aside className="relative z-10 w-72 max-w-[82vw] bg-[#071426] text-white h-full flex flex-col justify-between p-5 shadow-2xl border-r border-white/10">
+            <aside className="relative z-10 w-72 max-w-[82vw] bg-white text-[#101623] h-full flex flex-col justify-between p-5 shadow-2xl border-r border-[#E8F3F1]">
               <div className="space-y-5">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <div className="size-7 rounded-lg bg-gradient-to-br from-[#087fb9] to-[#18bfc5] p-1 flex items-center justify-center">
+                    <div className="size-8 rounded-xl bg-gradient-to-br from-[#52D1C6] to-[#199A8E] p-1.5 flex items-center justify-center">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
                         src="/brand/logos/synthycon-symbol-reverse.png"
@@ -633,22 +638,21 @@ export function PatientPortal({ token }: { token: string }) {
                         className="w-full h-full object-contain"
                       />
                     </div>
-                    <span className="text-xs font-extrabold tracking-wide">Synthycon Care Pass</span>
+                    <span className="text-xs font-bold tracking-tight text-[#101623]">Synthycon Care Pass</span>
                   </div>
                   <button
                     type="button"
                     onClick={() => setPortfolioOpen(false)}
                     aria-label="Close sidebar"
-                    className="p-1 text-slate-400 hover:text-white cursor-pointer"
+                    className="p-1.5 rounded-full hover:bg-[#E8F3F1] text-[#717784] hover:text-[#101623] cursor-pointer"
                   >
                     <X className="size-4" />
                   </button>
                 </div>
 
-                {/* Click-to-upload Patient Photo */}
-                <div className="rounded-2xl bg-white/[0.06] border border-white/10 p-4 flex items-center gap-3">
+                <div className="rounded-2xl bg-[#E8F3F1] p-4 flex items-center gap-3">
                   <label className="relative cursor-pointer group shrink-0" title="Click to upload your photo">
-                    <div className="size-14 rounded-full overflow-hidden bg-gradient-to-br from-[#087fb9] to-[#18bfc5] grid place-items-center text-white font-bold text-lg border-2 border-white/25">
+                    <div className="size-12 rounded-full overflow-hidden bg-gradient-to-br from-[#52D1C6] to-[#199A8E] grid place-items-center text-white font-bold text-base border-2 border-white">
                       {avatarUrl ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img src={avatarUrl} alt="Patient" className="w-full h-full object-cover" />
@@ -656,52 +660,35 @@ export function PatientPortal({ token }: { token: string }) {
                         <span>{(data?.patient?.full_name || "P").slice(0, 1)}</span>
                       )}
                     </div>
-                    <span className="absolute -bottom-1 -right-1 size-6 rounded-full bg-[#F97316] text-white grid place-items-center shadow">
-                      <Camera className="size-3" />
-                    </span>
                     <input
                       type="file"
                       accept="image/*"
-                      className="hidden"
+                      className="sr-only"
                       onChange={(e) => handleAvatarUpload(e.target.files?.[0])}
                     />
                   </label>
                   <div className="min-w-0">
-                    <div className="text-sm font-bold text-white truncate">
-                      {data?.patient?.full_name || "Patient"}
+                    <div className="text-xs font-bold text-[#101623] truncate">
+                      {data?.patient?.full_name || "Patient Profile"}
                     </div>
-                    <div className="text-[11px] text-[#18bfc5] truncate">
+                    <div className="text-[11px] font-medium text-[#199A8E] truncate">
                       {data?.organization?.name || data?.business || "Synthycon Clinic"}
                     </div>
-                    <div className="text-[10px] text-slate-400 mt-0.5">Tap photo to update</div>
                   </div>
                 </div>
 
-                {/* Quick Portfolio Navigation */}
                 <nav className="space-y-1.5 text-xs font-semibold">
                   <button
                     type="button"
                     onClick={() => {
-                      setActiveTab("vault");
+                      setActiveTab("home");
                       setPortfolioOpen(false);
                     }}
-                    className={`w-full text-left px-3 py-2.5 rounded-xl transition cursor-pointer ${
-                      activeTab === "vault" ? "bg-[#087fb9] text-white" : "text-slate-300 hover:bg-white/10"
+                    className={`w-full text-left px-3.5 py-2.5 rounded-xl transition cursor-pointer ${
+                      activeTab === "home" ? "bg-[#199A8E] text-white" : "text-[#101623] hover:bg-[#E8F3F1]"
                     }`}
                   >
-                    Profile, BP &amp; Sugar, Meds &amp; Alarms
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setActiveTab("reports");
-                      setPortfolioOpen(false);
-                    }}
-                    className={`w-full text-left px-3 py-2.5 rounded-xl transition cursor-pointer ${
-                      activeTab === "reports" ? "bg-[#087fb9] text-white" : "text-slate-300 hover:bg-white/10"
-                    }`}
-                  >
-                    Lab Reports &amp; Doctor Remarks
+                    Home, Vitals &amp; Care Hub
                   </button>
                   <button
                     type="button"
@@ -709,28 +696,58 @@ export function PatientPortal({ token }: { token: string }) {
                       setActiveTab("chat");
                       setPortfolioOpen(false);
                     }}
-                    className={`w-full text-left px-3 py-2.5 rounded-xl transition cursor-pointer ${
-                      activeTab === "chat" ? "bg-[#087fb9] text-white" : "text-slate-300 hover:bg-white/10"
+                    className={`w-full text-left px-3.5 py-2.5 rounded-xl transition cursor-pointer ${
+                      activeTab === "chat" ? "bg-[#199A8E] text-white" : "text-[#101623] hover:bg-[#E8F3F1]"
                     }`}
                   >
-                    Doctor &amp; Clinic Chat
+                    Doctor &amp; Clinic Messages
                   </button>
                   <button
                     type="button"
                     onClick={() => {
-                      setActiveTab("bookings");
+                      setScheduleSubTab("upcoming");
+                      setActiveTab("schedule");
                       setPortfolioOpen(false);
                     }}
-                    className={`w-full text-left px-3 py-2.5 rounded-xl transition cursor-pointer ${
-                      activeTab === "bookings" ? "bg-[#087fb9] text-white" : "text-slate-300 hover:bg-white/10"
+                    className={`w-full text-left px-3.5 py-2.5 rounded-xl transition cursor-pointer ${
+                      activeTab === "schedule" && scheduleSubTab !== "reports"
+                        ? "bg-[#199A8E] text-white"
+                        : "text-[#101623] hover:bg-[#E8F3F1]"
                     }`}
                   >
-                    Bookings &amp; Reschedule
+                    Schedule &amp; Reschedule
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setScheduleSubTab("reports");
+                      setActiveTab("schedule");
+                      setPortfolioOpen(false);
+                    }}
+                    className={`w-full text-left px-3.5 py-2.5 rounded-xl transition cursor-pointer ${
+                      activeTab === "schedule" && scheduleSubTab === "reports"
+                        ? "bg-[#199A8E] text-white"
+                        : "text-[#101623] hover:bg-[#E8F3F1]"
+                    }`}
+                  >
+                    Lab Reports &amp; Digital Rx
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveTab("profile");
+                      setPortfolioOpen(false);
+                    }}
+                    className={`w-full text-left px-3.5 py-2.5 rounded-xl transition cursor-pointer ${
+                      activeTab === "profile" ? "bg-[#199A8E] text-white" : "text-[#101623] hover:bg-[#E8F3F1]"
+                    }`}
+                  >
+                    Profile &amp; DPDP Settings
                   </button>
                 </nav>
               </div>
 
-              <div className="pt-4 border-t border-white/10 space-y-2">
+              <div className="pt-4 border-t border-[#E8F3F1] space-y-2">
                 {deferredPrompt && (
                   <button
                     type="button"
@@ -738,7 +755,7 @@ export function PatientPortal({ token }: { token: string }) {
                       void handleInstallPwa();
                       setPortfolioOpen(false);
                     }}
-                    className="w-full h-9 rounded-xl bg-[#F97316] text-white text-xs font-bold"
+                    className="w-full h-10 rounded-full bg-[#199A8E] text-white text-xs font-semibold cursor-pointer"
                   >
                     Install App on Home Screen
                   </button>
@@ -748,9 +765,9 @@ export function PatientPortal({ token }: { token: string }) {
                     type="button"
                     onClick={() => {
                       setPortfolioOpen(false);
-                      void signOut();
+                      setLogoutModalOpen(true);
                     }}
-                    className="w-full h-9 rounded-xl border border-white/15 text-slate-300 hover:text-white text-xs font-semibold"
+                    className="w-full h-10 rounded-full bg-rose-50 text-rose-600 hover:bg-rose-100 text-xs font-semibold cursor-pointer"
                   >
                     Sign Out
                   </button>
@@ -760,59 +777,16 @@ export function PatientPortal({ token }: { token: string }) {
           </div>
         )}
 
-        {/* Top App Header */}
-        <header className="bg-[#071426] text-white px-4 py-3 flex items-center justify-between sticky top-0 z-40 shadow-sm border-b border-white/10">
-          <div className="flex items-center gap-2.5">
-            <button
-              type="button"
-              onClick={() => setPortfolioOpen(true)}
-              aria-label="Open portfolio sidebar"
-              className="p-1.5 rounded-lg bg-white/10 hover:bg-white/15 text-slate-200 transition cursor-pointer"
-            >
-              <Menu className="size-4" />
-            </button>
-            <div className="size-8 rounded-xl bg-gradient-to-br from-[#087fb9] to-[#18bfc5] p-1.5 flex items-center justify-center shadow-md shadow-[#087fb9]/25">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src="/brand/logos/synthycon-symbol-reverse.png"
-                alt="Synthycon Care"
-                className="w-full h-full object-contain"
-              />
-            </div>
-            <div>
-              <h1 className="text-xs font-bold tracking-tight text-white flex items-center gap-1.5">
-                <span>{data?.organization?.name || data?.business || "Synthycon Care Pass"}</span>
-                <span className="text-[10px] bg-[#18bfc5]/20 text-[#18bfc5] px-1.5 py-0.5 rounded-full font-medium border border-[#18bfc5]/30">
-                  Verified
-                </span>
-              </h1>
-              <p className="text-[10px] text-slate-400">Care Pass · Profile, BP/Sugar &amp; Rx</p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2">
-            {data && (
-              <button
-                onClick={signOut}
-                className="text-[11px] text-slate-300 hover:text-rose-400 transition font-medium cursor-pointer"
-                title="Sign out"
-              >
-                Sign out
-              </button>
-            )}
-          </div>
-        </header>
-
         {/* PWA Smart "Save as App" Banner */}
         {!isStandalone && deferredPrompt && (
-          <div className="bg-gradient-to-r from-emerald-600 to-teal-600 text-white px-3.5 py-2.5 flex items-center justify-between shadow-md text-xs">
+          <div className="bg-gradient-to-r from-[#199A8E] to-[#52D1C6] text-white px-4 py-2.5 flex items-center justify-between text-xs">
             <div className="flex items-center gap-2">
-              <Smartphone className="size-4 shrink-0 text-emerald-200" />
-              <span>Install Vault on your home screen for 1-tap access.</span>
+              <Smartphone className="size-4 shrink-0" />
+              <span>Install Care Pass on your home screen.</span>
             </div>
             <button
               onClick={handleInstallPwa}
-              className="bg-white text-emerald-900 font-bold px-2.5 py-1 rounded-lg text-xs hover:bg-emerald-50 transition shadow-sm shrink-0"
+              className="bg-white text-[#199A8E] font-bold px-3 py-1 rounded-full text-xs hover:bg-[#E8F3F1] transition shrink-0"
             >
               Install App
             </button>
@@ -821,19 +795,27 @@ export function PatientPortal({ token }: { token: string }) {
 
         {/* iOS Add to Home Screen Hint */}
         {showIosPrompt && (
-          <div className="bg-slate-800 text-slate-200 px-3 py-2 text-[11px] flex items-center justify-between border-b border-slate-700">
-            <span>Tap Share <span className="font-bold">⎋</span> and select <span className="font-bold text-white">&quot;Add to Home Screen&quot;</span></span>
-            <button onClick={() => setShowIosPrompt(false)} className="text-slate-400 hover:text-white ml-2">✕</button>
+          <div className="bg-[#E8F3F1] text-[#101623] px-4 py-2 text-[11px] flex items-center justify-between border-b border-[#199A8E]/15">
+            <span>
+              Tap Share <span className="font-bold">⎋</span> and select{" "}
+              <span className="font-bold text-[#199A8E]">&quot;Add to Home Screen&quot;</span>
+            </span>
+            <button onClick={() => setShowIosPrompt(false)} className="text-[#717784] hover:text-[#101623] ml-2">
+              ✕
+            </button>
           </div>
         )}
 
         {/* Top Preview Banner when testing via ?demo=portal */}
         {isDemoPortal && data && (
-          <div className="bg-teal-50 border-b border-teal-200 px-3.5 py-2 flex items-center justify-between gap-2 text-[11px] text-teal-900">
-            <span className="font-semibold">Interactive Preview Mode · Sample Health Vault</span>
+          <div className="bg-[#E8F3F1] border-b border-[#199A8E]/15 px-4 py-2 flex items-center justify-between gap-2 text-[11px] text-[#101623]">
+            <span className="font-semibold flex items-center gap-1.5">
+              <span className="size-2 rounded-full bg-[#199A8E]" />
+              Interactive Preview · Medics Clinical Theme
+            </span>
             <a
               href="/login?next=/app/contacts"
-              className="font-bold text-teal-700 underline shrink-0"
+              className="font-bold text-[#199A8E] underline shrink-0"
             >
               CRM Login
             </a>
@@ -842,24 +824,24 @@ export function PatientPortal({ token }: { token: string }) {
 
         {/* Loading / Error State Screens */}
         {busy && !data ? (
-          <div className="flex-1 grid place-items-center p-8 text-center">
+          <div className="flex-1 grid place-items-center p-8 text-center bg-white">
             <div className="space-y-3">
-              <Loader2 className="size-8 animate-spin text-emerald-600 mx-auto" />
-              <h2 className="text-sm font-semibold text-slate-700">Accessing verified patient vault…</h2>
-              <p className="text-xs text-slate-400">Secured via WhatsApp authorization</p>
+              <Loader2 className="size-8 animate-spin text-[#199A8E] mx-auto" />
+              <h2 className="text-sm font-semibold text-[#101623]">Accessing verified patient vault…</h2>
+              <p className="text-xs text-[#555555]">Secured via WhatsApp authorization</p>
             </div>
           </div>
         ) : error && !data ? (
-          <div className="flex-1 grid place-items-center p-8 text-center">
+          <div className="flex-1 grid place-items-center p-8 text-center bg-white">
             <div className="space-y-4 max-w-xs">
-              <div className="size-12 rounded-full bg-teal-50 border border-teal-200 text-teal-700 grid place-items-center mx-auto text-xl">
-                🏥
+              <div className="size-14 rounded-2xl bg-[#E8F3F1] text-[#199A8E] grid place-items-center mx-auto">
+                <HeartPulse className="size-7" />
               </div>
               <div className="space-y-1.5">
-                <h2 className="text-sm font-bold text-slate-900">
-                  {token ? "Secure link expired" : "Synthycon Patient Care Portal"}
+                <h2 className="text-base font-bold text-[#101623]">
+                  {token ? "Secure link expired" : "Synthycon Care Pass"}
                 </h2>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-[#555555]">
                   {token
                     ? error
                     : "For DPDP patient privacy, live health vaults open via a clinic-issued WhatsApp link (?token=...)."}
@@ -868,18 +850,18 @@ export function PatientPortal({ token }: { token: string }) {
               <div className="space-y-2 pt-1">
                 <a
                   href="/patient?demo=portal"
-                  className="w-full inline-flex items-center justify-center gap-2 h-10 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition"
+                  className="w-full inline-flex items-center justify-center gap-2 h-11 rounded-full bg-[#199A8E] hover:bg-[#148278] text-white text-xs font-semibold shadow-sm transition"
                 >
                   Open Interactive Patient Portal Preview →
                 </a>
                 <a
                   href="/patient?demo=1"
-                  className="w-full inline-flex items-center justify-center gap-2 h-9 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition"
+                  className="w-full inline-flex items-center justify-center gap-2 h-10 rounded-full border border-[#E8F3F1] bg-white hover:bg-[#FBFBFB] text-[#101623] text-xs font-semibold transition"
                 >
                   Quick Care Pass Summary Card
                 </a>
               </div>
-              <p className="text-[11px] text-slate-400">
+              <p className="text-[11px] text-[#717784]">
                 Registered patients: send any message on your clinic’s WhatsApp to receive a fresh 1-tap vault link.
               </p>
             </div>
@@ -887,339 +869,268 @@ export function PatientPortal({ token }: { token: string }) {
         ) : data && (
           <>
             {/* Scrollable Content Body */}
-            <div className="flex-1 overflow-y-auto pb-20">
-              
-              {/* TAB 1: HEALTH VAULT (Prescriptions + Document Scans + Care Plan) */}
-              {activeTab === "vault" && (
-                <div className="p-4 space-y-4">
-                  {/* Patient Greeting & Quick Stats */}
-                  <div className="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm">
-                    <div className="flex items-start justify-between">
-                      <div>
-                        <span className="text-[10px] uppercase tracking-wider font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-100">
-                          Verified Patient
-                        </span>
-                        <h2 className="text-base font-bold text-slate-900 mt-1">{data.patient.full_name}</h2>
-                        <p className="text-xs text-slate-500">Care Physician: <b>{doctorName}</b></p>
-                      </div>
-                      <div className="size-10 rounded-full bg-emerald-100 text-emerald-700 grid place-items-center font-bold text-sm">
-                        {data.patient.full_name.slice(0, 1)}
-                      </div>
+            <div className="flex-1 overflow-y-auto pb-24 bg-white">
+
+              {/* TAB 1: MEDICS "HOME" (Figma 1:797) */}
+              {activeTab === "home" && (
+                <div className="px-5 pt-5 pb-4 space-y-5">
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <p className="text-[11px] font-semibold text-[#199A8E] flex items-center gap-1.5 mb-1">
+                        <ShieldCheck className="size-3.5" />
+                        <span>{data.organization?.name || data.business || "Synthycon Care Pass"}</span>
+                      </p>
+                      <h1 className="text-[22px] leading-[29px] font-semibold text-[#101623] tracking-tight">
+                        Find your desired
+                        <br />
+                        health solution
+                      </h1>
+                    </div>
+
+                    <div className="flex items-center gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setScheduleSubTab("reports");
+                          setActiveTab("schedule");
+                        }}
+                        aria-label="Open doctor messages & lab reports"
+                        className="relative size-10 rounded-full bg-[#FBFBFB] border border-[#E8F3F1] hover:bg-[#E8F3F1] grid place-items-center text-[#101623] transition cursor-pointer"
+                      >
+                        <Bell className="size-5" />
+                        {unreadReportsCount > 0 && (
+                          <span className="absolute top-2 right-2.5 size-2 rounded-full bg-[#199A8E]" />
+                        )}
+                      </button>
                     </div>
                   </div>
 
-                  {/* Restored DigiYatra-Style Patient Workspace (Profile Creation, BP/Sugar Vitals, Habits, Family, Coins & Rx Scanner) */}
-                  <PatientWorkspaceEnhanced
-                    defaultName={data.patient.full_name}
-                    defaultPhone={data.patient.phone}
-                    clinicSlug={data.organization?.slug || data.appointments?.[0]?.slug || "aurelia-medicity"}
-                    doctorName={doctorName}
-                    latestPrescriptionMedicines={data.prescriptions?.[0]?.items ?? []}
-                    onOpenScheduleTab={() => setActiveTab("bookings")}
-                    demoMode={isDemoPortal}
-                  />
+                  {/* Medics Pill Search Bar */}
+                  <div className="flex items-center gap-2.5 h-10 rounded-[24px] bg-[#FBFBFB] border border-[#E8F3F1] px-4">
+                    <Search className="size-4 text-[#717784] shrink-0" />
+                    <input
+                      type="search"
+                      value={homeSearch}
+                      onChange={(e) => setHomeSearch(e.target.value)}
+                      placeholder="Search doctor, medicines, lab reports..."
+                      className="w-full bg-transparent text-xs text-[#101623] placeholder:text-[#717784] focus:outline-none"
+                    />
+                  </div>
 
-                  {/* Upload Medical Document Action Card */}
-                  <div className="bg-gradient-to-r from-teal-50 to-emerald-50 rounded-2xl p-4 border border-emerald-200/60 shadow-sm flex items-center justify-between">
+                  {homeSearch.trim() && (
+                    <div className="rounded-2xl border border-[#E8F3F1] bg-[#FBFBFB] p-3 space-y-2 text-xs">
+                      <div className="font-semibold text-[#101623]">Quick Matches</div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setScheduleSubTab("upcoming");
+                          setActiveTab("schedule");
+                        }}
+                        className="w-full text-left px-3 py-2 rounded-xl bg-white border border-[#E8F3F1] hover:border-[#199A8E] flex items-center justify-between cursor-pointer"
+                      >
+                        <span>Appointments &amp; {doctorName}</span>
+                        <ChevronRight className="size-4 text-[#199A8E]" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setScheduleSubTab("reports");
+                          setActiveTab("schedule");
+                        }}
+                        className="w-full text-left px-3 py-2 rounded-xl bg-white border border-[#E8F3F1] hover:border-[#199A8E] flex items-center justify-between cursor-pointer"
+                      >
+                        <span>Digital Prescriptions ({data.prescriptions.length}) &amp; Reports ({data.documents?.length ?? 0})</span>
+                        <ChevronRight className="size-4 text-[#199A8E]" />
+                      </button>
+                    </div>
+                  )}
+
+                  {/* Medics 4-Tile Category Grid */}
+                  <div className="grid grid-cols-4 gap-3 text-center">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setScheduleSubTab("upcoming");
+                        setActiveTab("schedule");
+                      }}
+                      className="flex flex-col items-center gap-1.5 group cursor-pointer"
+                    >
+                      <div className="w-full h-14 rounded-[16px] bg-white border border-[#F2F4F7] shadow-[0_12px_32px_-8px_rgba(0,0,0,0.08)] group-hover:border-[#199A8E]/40 grid place-items-center text-[#199A8E] transition">
+                        <Stethoscope className="size-6" />
+                      </div>
+                      <span className="text-xs text-[#717784] font-medium">Doctor</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setScheduleSubTab("reports");
+                        setActiveTab("schedule");
+                      }}
+                      className="flex flex-col items-center gap-1.5 group cursor-pointer"
+                    >
+                      <div className="w-full h-14 rounded-[16px] bg-white border border-[#F2F4F7] shadow-[0_12px_32px_-8px_rgba(0,0,0,0.08)] group-hover:border-[#199A8E]/40 grid place-items-center text-[#199A8E] transition">
+                        <Pill className="size-6" />
+                      </div>
+                      <span className="text-xs text-[#717784] font-medium">Pharmacy</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setScheduleSubTab("reports");
+                        setActiveTab("schedule");
+                      }}
+                      className="flex flex-col items-center gap-1.5 group cursor-pointer"
+                    >
+                      <div className="w-full h-14 rounded-[16px] bg-white border border-[#F2F4F7] shadow-[0_12px_32px_-8px_rgba(0,0,0,0.08)] group-hover:border-[#199A8E]/40 grid place-items-center text-[#199A8E] transition">
+                        <FileText className="size-6" />
+                      </div>
+                      <span className="text-xs text-[#717784] font-medium">Reports</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab("chat")}
+                      className="flex flex-col items-center gap-1.5 group cursor-pointer"
+                    >
+                      <div className="w-full h-14 rounded-[16px] bg-white border border-[#F2F4F7] shadow-[0_12px_32px_-8px_rgba(0,0,0,0.08)] group-hover:border-rose-300 grid place-items-center text-[#199A8E] transition">
+                        <AlertCircle className="size-6" />
+                      </div>
+                      <span className="text-xs text-[#717784] font-medium">Urgent</span>
+                    </button>
+                  </div>
+
+                  {/* Medics Hero Protection Banner */}
+                  <div className="rounded-[14px] bg-[#E8F3F1] p-4 flex items-center justify-between gap-3 relative overflow-hidden">
+                    <div className="space-y-2.5 z-10 max-w-[66%]">
+                      <div className="text-[17px] leading-[22px] font-semibold text-[#101623]">
+                        Early protection for your family health
+                      </div>
+                      <p className="text-[11px] text-[#555555]">
+                        Hi {data.patient.full_name.split(" ")[0]} · Year-1 Clinic Care Pass Active
+                      </p>
+                      <a
+                        href="#medics-workspace"
+                        className="inline-flex items-center justify-center h-[30px] px-4 rounded-[20px] bg-[#199A8E] hover:bg-[#148278] text-white text-xs font-semibold transition"
+                      >
+                        Manage Vitals
+                      </a>
+                    </div>
+                    <div className="size-20 rounded-full bg-white/75 border-4 border-white grid place-items-center text-[#199A8E] shrink-0">
+                      <HeartPulse className="size-9" />
+                    </div>
+                  </div>
+
+                  {/* Medics "Your Care Team" Horizontal Cards */}
+                  <div className="space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <h2 className="text-[16px] font-semibold text-[#101623]">Your Care Team</h2>
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab("chat")}
+                        className="text-xs font-medium text-[#199A8E] hover:underline cursor-pointer"
+                      >
+                        Message doctor
+                      </button>
+                    </div>
+
+                    <div className="flex gap-3 overflow-x-auto pb-1">
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab("chat")}
+                        className="min-w-[155px] rounded-[12px] border border-[#E8F3F1] bg-white p-3 text-left hover:border-[#199A8E] transition space-y-2 shrink-0 cursor-pointer"
+                      >
+                        <div className="size-14 rounded-full bg-[#E8F3F1] text-[#199A8E] mx-auto grid place-items-center">
+                          <Stethoscope className="size-6" />
+                        </div>
+                        <div>
+                          <div className="text-xs font-semibold text-[#101623] truncate">
+                            Dr. {resolvedPrimaryDoctor}
+                          </div>
+                          <div className="text-[11px] text-[#717784] truncate">
+                            {data.organization?.name || data.business}
+                          </div>
+                        </div>
+                        <div className="flex items-center justify-between text-[10px]">
+                          <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-[#E8F3F1] text-[#199A8E] font-semibold">
+                            <Star className="size-2.5 fill-[#199A8E]" /> Verified
+                          </span>
+                          <span className="text-[#717784] flex items-center gap-0.5 truncate">
+                            <MapPin className="size-2.5" /> Primary
+                          </span>
+                        </div>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setScheduleSubTab("upcoming");
+                          setActiveTab("schedule");
+                        }}
+                        className="min-w-[155px] rounded-[12px] border border-[#E8F3F1] bg-[#FBFBFB] p-3 text-left hover:border-[#199A8E] transition space-y-2 shrink-0 cursor-pointer"
+                      >
+                        <div className="size-14 rounded-full bg-[#E8F3F1] text-[#199A8E] mx-auto grid place-items-center">
+                          <Calendar className="size-6" />
+                        </div>
+                        <div>
+                          <div className="text-xs font-semibold text-[#101623] truncate">
+                            {upcoming.length > 0 ? `${upcoming.length} Upcoming Visit` : "Book Follow-Up"}
+                          </div>
+                          <div className="text-[11px] text-[#717784] truncate">
+                            {upcoming[0] ? format(upcoming[0].starts_at, false) : "Instant clinic slot"}
+                          </div>
+                        </div>
+                        <div className="flex items-center justify-between text-[10px]">
+                          <span className="px-1.5 py-0.5 rounded bg-[#E8F3F1] text-[#199A8E] font-semibold">
+                            Schedule
+                          </span>
+                          <span className="text-[#199A8E] font-semibold">Open →</span>
+                        </div>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Full Clinical Workspace */}
+                  <div id="medics-workspace" className="pt-1">
+                    <PatientWorkspaceEnhanced
+                      defaultName={data.patient.full_name}
+                      defaultPhone={data.patient.phone}
+                      clinicSlug={data.organization?.slug || data.appointments?.[0]?.slug || "aurelia-medicity"}
+                      doctorName={doctorName}
+                      latestPrescriptionMedicines={data.prescriptions?.[0]?.items ?? []}
+                      onOpenScheduleTab={() => {
+                        setScheduleSubTab("upcoming");
+                        setActiveTab("schedule");
+                      }}
+                      demoMode={isDemoPortal}
+                    />
+                  </div>
+
+                  {/* Quick Upload Card on Home */}
+                  <div className="rounded-[14px] bg-[#E8F3F1] p-4 flex items-center justify-between gap-3">
                     <div>
-                      <h3 className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
-                        <UploadCloud className="size-4 text-emerald-600" />
-                        <span>Upload Reports or Scans</span>
+                      <h3 className="text-xs font-semibold text-[#101623] flex items-center gap-1.5">
+                        <UploadCloud className="size-4 text-[#199A8E]" />
+                        <span>Upload Lab Reports or Scans</span>
                       </h3>
-                      <p className="text-[11px] text-slate-600 mt-0.5">Sync blood tests or prescriptions with {doctorName}.</p>
+                      <p className="text-[11px] text-[#555555] mt-0.5">
+                        Share blood tests directly with {doctorName}.
+                      </p>
                     </div>
                     <button
                       type="button"
                       onClick={() => setUploadModalOpen(true)}
-                      className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs px-3 py-2 rounded-xl transition shadow-sm shrink-0 flex items-center gap-1.5"
+                      className="bg-[#199A8E] hover:bg-[#148278] text-white font-semibold text-xs px-3.5 py-2 rounded-full transition shrink-0 flex items-center gap-1 cursor-pointer"
                     >
                       <Plus className="size-3.5" />
                       <span>Upload</span>
                     </button>
                   </div>
-
-                  {/* Scanned & Uploaded Reports Section */}
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between">
-                      <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider">
-                        My Uploaded Reports ({data.documents?.length || 0})
-                      </h3>
-                    </div>
-
-                    {!data.documents || data.documents.length === 0 ? (
-                      <div className="bg-white rounded-xl p-4 border border-dashed border-slate-200 text-center space-y-1">
-                        <FileText className="size-6 text-slate-300 mx-auto" />
-                        <p className="text-xs font-medium text-slate-600">No medical documents uploaded yet.</p>
-                        <p className="text-[11px] text-slate-400">Upload lab reports, scans, or physical prescription photos here.</p>
-                      </div>
-                    ) : (
-                      <div className="space-y-2">
-                        {data.documents.map((doc) => (
-                          <div key={doc.id} className="bg-white rounded-xl p-3 border border-slate-200 flex items-center justify-between shadow-xs">
-                            <div className="flex items-center gap-2.5 min-w-0">
-                              <div className="size-8 rounded-lg bg-teal-50 text-teal-700 grid place-items-center shrink-0">
-                                <FileText className="size-4" />
-                              </div>
-                              <div className="min-w-0">
-                                <h4 className="text-xs font-bold text-slate-900 truncate">{doc.title}</h4>
-                                <p className="text-[10px] text-slate-400 flex items-center gap-1">
-                                  <span className="capitalize">{doc.document_type.replace("_", " ")}</span>
-                                  <span>•</span>
-                                  <span>{format(doc.created_at, false)}</span>
-                                </p>
-                              </div>
-                            </div>
-
-                            {doc.file_url ? (
-                              <a
-                                href={doc.file_url}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="p-1.5 rounded-lg text-slate-500 hover:text-emerald-700 hover:bg-emerald-50 transition shrink-0"
-                                title="View/Download"
-                              >
-                                <ExternalLink className="size-4" />
-                              </a>
-                            ) : null}
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Issued Prescriptions Section */}
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between">
-                      <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider">
-                        Prescriptions ({data.prescriptions.length})
-                      </h3>
-                      {data.prescriptions.length > 0 && (
-                        <button
-                          type="button"
-                          onClick={() => window.print()}
-                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 print:hidden"
-                        >
-                          <Download className="size-3" /> Print / Save Schedule
-                        </button>
-                      )}
-                    </div>
-
-                    {data.prescriptions.length === 0 ? (
-                      <p className="text-xs text-slate-400 bg-white p-3 rounded-xl border border-slate-200">
-                        No digital prescriptions issued yet.
-                      </p>
-                    ) : (
-                      data.prescriptions.map((rx) => {
-                        const clinicalTag = rx.diagnosis?.match(/\[Clinical:\s*([^\]]+)\]/i)?.[1]?.trim() || null;
-                        const rxSigner = rx.diagnosis?.match(/\[RxBy:\s*([^\]]+)\]/i)?.[1]?.trim() || doctorName;
-                        const cleanDiag = rx.diagnosis?.replace(/\s*\[(?:Clinical|RxBy):[^\]]+\]/gi, "").trim() || null;
-                        return (
-                        <article key={rx.id} className="bg-white rounded-2xl p-4 border border-slate-200 shadow-xs space-y-3">
-                          <div className="flex items-start justify-between border-b border-slate-100 pb-2">
-                            <div>
-                              <span className="text-[10px] font-mono text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded">
-                                Rx #{rx.prescription_number || "FINAL"}
-                              </span>
-                              <p className="text-xs font-bold text-slate-900 mt-1">{format(rx.issued_at, false)}</p>
-                            </div>
-                            <span className="text-[10px] text-slate-400">Signed by {rxSigner}</span>
-                          </div>
-
-                          {(cleanDiag || clinicalTag) && (
-                            <div className="text-xs space-y-1">
-                              {cleanDiag && (
-                                <div>
-                                  <span className="text-[10px] uppercase font-bold text-slate-400 block">Diagnosis:</span>
-                                  <p className="font-semibold text-slate-800">{cleanDiag}</p>
-                                </div>
-                              )}
-                              {clinicalTag && (
-                                <p className="text-[11px] font-medium text-rose-700 bg-rose-50/70 px-2 py-1 rounded-lg border border-rose-100">
-                                  Allergies / Vitals: {clinicalTag}
-                                </p>
-                              )}
-                            </div>
-                          )}
-
-                          <div className="space-y-1.5">
-                            <span className="text-[10px] uppercase font-bold text-slate-400 block">Prescribed Medicines:</span>
-                            <div className="space-y-1.5">
-                              {rx.items.map((item, i) => {
-                                const slots = parseScheduleSlots(item.frequency, item.dosage, item.instructions);
-                                return (
-                                <div key={i} className="text-xs bg-slate-50 p-2.5 rounded-lg border border-slate-100 space-y-1.5">
-                                  <div className="font-bold text-slate-900 flex items-center justify-between gap-2">
-                                    <span>{item.medicine_name}</span>
-                                    <span className="text-[11px] text-emerald-700 shrink-0">{item.dosage}</span>
-                                  </div>
-                                  <div className="text-[11px] text-slate-600 flex flex-wrap gap-x-2 gap-y-0.5">
-                                    <span>Schedule: {expandIndianDose(item.frequency)}</span>
-                                    {item.duration && <span>• {item.duration}</span>}
-                                  </div>
-                                  {slots.dailyCount > 0 && (
-                                    <div className="grid grid-cols-4 gap-1 text-center text-[10px]">
-                                      <div className={`rounded px-1 py-1 border ${slots.morning ? "bg-teal-50 border-teal-200 text-teal-900 font-semibold" : "bg-white border-slate-100 text-slate-400"}`}>
-                                        <span className="block text-[9px] uppercase">Morning</span>
-                                        {slots.morning || "—"}
-                                      </div>
-                                      <div className={`rounded px-1 py-1 border ${slots.noon ? "bg-teal-50 border-teal-200 text-teal-900 font-semibold" : "bg-white border-slate-100 text-slate-400"}`}>
-                                        <span className="block text-[9px] uppercase">Noon</span>
-                                        {slots.noon || "—"}
-                                      </div>
-                                      <div className={`rounded px-1 py-1 border ${slots.evening ? "bg-teal-50 border-teal-200 text-teal-900 font-semibold" : "bg-white border-slate-100 text-slate-400"}`}>
-                                        <span className="block text-[9px] uppercase">Evening</span>
-                                        {slots.evening || "—"}
-                                      </div>
-                                      <div className={`rounded px-1 py-1 border ${slots.bedtime ? "bg-teal-50 border-teal-200 text-teal-900 font-semibold" : "bg-white border-slate-100 text-slate-400"}`}>
-                                        <span className="block text-[9px] uppercase">Bedtime</span>
-                                        {slots.bedtime || "—"}
-                                      </div>
-                                    </div>
-                                  )}
-                                  {item.instructions && (
-                                    <p className="text-[10px] text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded">
-                                      {item.instructions}
-                                    </p>
-                                  )}
-                                </div>
-                                );
-                              })}
-                            </div>
-                          </div>
-
-                          {rx.advice && (
-                            <div className="text-xs bg-emerald-50/50 p-2.5 rounded-xl border border-emerald-100">
-                              <span className="text-[10px] uppercase font-bold text-emerald-800 block">Doctor Advice:</span>
-                              <p className="text-slate-700 text-[11px] mt-0.5">{rx.advice}</p>
-                            </div>
-                          )}
-                        </article>
-                        );
-                      })
-                    )}
-                  </div>
-
-                  {/* Care Plans & Follow-ups */}
-                  {data.care_plans.length > 0 && (
-                    <div className="space-y-2">
-                      <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider">
-                        Active Care Plans
-                      </h3>
-                      {data.care_plans.map((plan) => (
-                        <div key={plan.id} className="bg-white p-3.5 rounded-xl border border-slate-200 text-xs">
-                          <div className="flex items-center justify-between font-bold text-slate-900">
-                            <span>{plan.title}</span>
-                            <span className="text-[10px] uppercase bg-slate-100 text-slate-600 px-2 py-0.5 rounded-md">
-                              {plan.status}
-                            </span>
-                          </div>
-                          <p className="text-[11px] text-slate-500 mt-1">
-                            Next Clinical Review: <b>{plan.next_review_at ? format(plan.next_review_at) : "Pending"}</b>
-                          </p>
-                        </div>
-                      ))}
-                    </div>
-                  )}
                 </div>
               )}
 
-              {/* TAB 2: DOCTOR REVIEWED LAB REPORTS & PUSH MESSAGES */}
-              {activeTab === "reports" && (
-                <div className="p-4 space-y-4">
-                  <div className="bg-white rounded-2xl p-4 border border-slate-200 shadow-xs flex items-center justify-between gap-3">
-                    <div>
-                      <h2 className="text-sm font-extrabold text-slate-900">Reports &amp; Doctor Remarks</h2>
-                      <p className="text-[11px] text-slate-500">
-                        Chronological history of your lab reports, scans &amp; doctor remarks
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setUploadModalOpen(true)}
-                      className="rounded-xl bg-[#071426] hover:bg-[#0B1F3A] text-white text-[11px] font-bold px-3 py-2 shrink-0 cursor-pointer"
-                    >
-                      + Upload
-                    </button>
-                  </div>
-
-                  {(data.doctor_messages?.length ?? 0) > 0 && (
-                    <div className="space-y-2">
-                      <div className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
-                        Messages from Your Doctor ({data.doctor_messages?.length})
-                      </div>
-                      {data.doctor_messages!.map((msg) => (
-                        <div key={msg.id} className="rounded-2xl bg-gradient-to-r from-[#071426] to-[#0B2A4A] text-white p-3.5 space-y-1 shadow-sm">
-                          <div className="flex items-center justify-between text-[10px]">
-                            <span className="font-extrabold text-[#18bfc5]">{msg.doctor_name}</span>
-                            <span className="text-slate-300">{format(msg.created_at, true)}</span>
-                          </div>
-                          <p className="text-xs text-slate-100 leading-relaxed">{msg.message}</p>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-
-                  <div className="space-y-2.5">
-                    <div className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
-                      Uploaded Reports ({data.documents?.length ?? 0})
-                    </div>
-                    {!data.documents || data.documents.length === 0 ? (
-                      <div className="bg-white rounded-2xl p-6 border border-dashed border-slate-200 text-center space-y-2">
-                        <FileText className="size-8 text-slate-300 mx-auto" />
-                        <p className="text-xs font-semibold text-slate-600">No reports uploaded yet</p>
-                        <p className="text-[11px] text-slate-400">
-                          Upload blood test reports or scans here so your doctor can review them in the CRM and send remarks.
-                        </p>
-                      </div>
-                    ) : (
-                      data.documents.map((doc) => (
-                        <div key={doc.id} className="bg-white rounded-2xl p-3.5 border border-slate-200 shadow-xs space-y-2">
-                          <div className="flex items-start justify-between gap-2">
-                            <div className="min-w-0">
-                              <div className="flex items-center gap-1.5 flex-wrap">
-                                <span className="text-xs font-extrabold text-slate-900">{doc.title}</span>
-                                <span
-                                  className={`px-1.5 py-0.5 rounded text-[9px] font-extrabold uppercase ${
-                                    doc.doctor_remark
-                                      ? "bg-emerald-100 text-emerald-800"
-                                      : "bg-amber-100 text-amber-800"
-                                  }`}
-                                >
-                                  {doc.doctor_remark ? "Doctor Reviewed" : "Pending Review"}
-                                </span>
-                              </div>
-                              <div className="text-[10px] text-slate-500 mt-0.5">
-                                {doc.document_type.replace("_", " ").toUpperCase()} • {format(doc.created_at, true)}
-                              </div>
-                            </div>
-                            {doc.file_url && (
-                              <a
-                                href={doc.file_url}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-emerald-50 text-[11px] font-bold text-[#087fb9] shrink-0"
-                              >
-                                Open <ExternalLink className="size-3" />
-                              </a>
-                            )}
-                          </div>
-                          {doc.doctor_remark && (
-                            <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-2.5 text-xs text-emerald-900">
-                              <div className="text-[10px] font-extrabold text-emerald-700 mb-0.5">
-                                Remark by {doc.reviewed_by || "Doctor"}
-                                {doc.reviewed_at ? ` • ${format(doc.reviewed_at, true)}` : ""}
-                              </div>
-                              <p>{doc.doctor_remark}</p>
-                            </div>
-                          )}
-                        </div>
-                      ))
-                    )}
-                  </div>
-                </div>
-              )}
-
-              {/* TAB 3: FIGMA-MATCHED WHATSAPP URGENT CARE CHAT INTERFACE */}
+              {/* TAB 2: MEDICS "MESSAGE" & "CHAT WITH DOCTOR" */}
               {activeTab === "chat" && (
                 <PatientWhatsappChat
                   doctorName={doctorName}
@@ -1248,151 +1159,614 @@ export function PatientPortal({ token }: { token: string }) {
                   chatError={chatError}
                   chatContext={chatContext}
                   onOpenUploadModal={() => setUploadModalOpen(true)}
-                  onOpenBookingsTab={() => setActiveTab("bookings")}
+                  onOpenBookingsTab={() => {
+                    setScheduleSubTab("upcoming");
+                    setActiveTab("schedule");
+                  }}
                   chatEndRef={chatEndRef}
                 />
               )}
 
-              {/* TAB 3: BOOKINGS & APPOINTMENT MANAGEMENT */}
-              {activeTab === "bookings" && (
-                <div className="p-4 space-y-4">
-                  <div className="space-y-2">
-                    <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider">
-                      Upcoming Consultations ({upcoming.length})
-                    </h3>
-
-                    {upcoming.length === 0 ? (
-                      <div className="bg-white p-4 rounded-xl border border-slate-200 text-center">
-                        <Calendar className="size-6 text-slate-300 mx-auto" />
-                        <p className="text-xs font-medium text-slate-600 mt-1">No upcoming appointments scheduled.</p>
-                      </div>
-                    ) : (
-                      upcoming.map((a) => (
-                        <div key={a.id} className="bg-white rounded-xl p-3.5 border border-slate-200 shadow-xs space-y-2">
-                          <div className="flex items-start justify-between">
-                            <div>
-                              <b className="text-xs text-slate-900 block">{a.service}</b>
-                              <span className="text-[11px] text-slate-500">{a.provider} • {a.location}</span>
-                            </div>
-                            <span className="text-[10px] font-bold uppercase bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded">
-                              {a.status}
-                            </span>
-                          </div>
-
-                          <div className="text-xs font-semibold text-slate-700 bg-slate-50 p-2 rounded-lg">
-                            🕒 {format(a.starts_at)}
-                          </div>
-
-                          <div className="flex items-center gap-2 pt-1 border-t border-slate-100">
-                            <button
-                              onClick={() => {
-                                setMoving(a);
-                                setDate(dateKey(new Date()));
-                              }}
-                              className="text-xs text-emerald-700 font-bold hover:underline flex-1 text-center"
-                            >
-                              Reschedule
-                            </button>
-                            <span className="text-slate-200">|</span>
-                            <button
-                              onClick={() => confirm("Cancel this appointment?") && act("cancel", a)}
-                              className="text-xs text-rose-600 font-bold hover:underline flex-1 text-center"
-                            >
-                              Cancel
-                            </button>
-                          </div>
-                        </div>
-                      ))
-                    )}
+              {/* TAB 3: MEDICS "SCHEDULE" (Upcoming · Past · Reports & Digital Rx) */}
+              {activeTab === "schedule" && (
+                <div className="px-5 pt-4 pb-6 space-y-5">
+                  <div className="flex items-center justify-between">
+                    <h2 className="text-[24px] font-semibold text-[#101623]">Schedule</h2>
+                    <button
+                      type="button"
+                      onClick={() => setUploadModalOpen(true)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#E8F3F1] text-[#199A8E] text-xs font-semibold hover:bg-[#199A8E] hover:text-white transition cursor-pointer"
+                    >
+                      <Plus className="size-3.5" />
+                      <span>Upload Report</span>
+                    </button>
                   </div>
 
-                  {/* Reschedule Drawer Panel */}
-                  {moving && (
-                    <div className="bg-white p-4 rounded-xl border border-emerald-300 shadow-md space-y-3">
-                      <div className="flex items-center justify-between border-b pb-2">
-                        <h4 className="text-xs font-bold text-slate-800">Select New Time for {moving.service}</h4>
-                        <button onClick={() => setMoving(null)} className="text-slate-400 font-bold">✕</button>
-                      </div>
-                      <div className="flex gap-1.5 overflow-x-auto pb-1">
-                        {dates.map((d) => {
-                          const key = dateKey(d);
-                          return (
-                            <button
-                              key={key}
-                              onClick={() => setDate(key)}
-                              className={`px-2.5 py-1.5 rounded-lg text-xs shrink-0 border transition ${
-                                key === date ? "bg-emerald-600 text-white border-emerald-600 font-bold" : "bg-slate-50 text-slate-700 border-slate-200"
-                              }`}
-                            >
-                              <span className="block text-[10px]">{new Intl.DateTimeFormat("en-IN", { weekday: "short" }).format(d)}</span>
-                              <b>{d.getDate()}</b>
-                            </button>
-                          );
-                        })}
-                      </div>
-                      <div className="grid grid-cols-3 gap-1.5 max-h-36 overflow-y-auto">
-                        {slots.map((s) => (
+                  {/* Medics 28_Schedule Segmented Control */}
+                  <div className="grid grid-cols-3 bg-[#E8F3F1] rounded-[8px] p-1">
+                    {(
+                      [
+                        { id: "upcoming", label: `Upcoming (${upcoming.length})` },
+                        { id: "completed", label: `Past (${past.length})` },
+                        { id: "reports", label: "Reports & Rx" },
+                      ] as const
+                    ).map((seg) => {
+                      const active = scheduleSubTab === seg.id;
+                      return (
+                        <button
+                          key={seg.id}
+                          type="button"
+                          onClick={() => setScheduleSubTab(seg.id)}
+                          className={`h-10 rounded-[6px] text-xs font-semibold transition cursor-pointer ${
+                            active ? "bg-[#199A8E] text-white shadow-xs" : "text-[#101623]"
+                          }`}
+                        >
+                          {seg.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {scheduleSubTab === "upcoming" && (
+                    <div className="space-y-4">
+                      {upcoming.length === 0 ? (
+                        <div className="rounded-[12px] border border-[#E8F3F1] bg-white p-6 text-center space-y-2">
+                          <Calendar className="size-7 text-[#199A8E] mx-auto" />
+                          <p className="text-xs font-semibold text-[#101623]">No upcoming consultations</p>
+                          <p className="text-[11px] text-[#717784]">Your booked clinic visits will appear here.</p>
+                        </div>
+                      ) : (
+                        upcoming.map((a) => (
+                          <div key={a.id} className="rounded-[12px] border border-[#E8F3F1] bg-white p-4 space-y-3.5">
+                            <div className="flex items-start justify-between gap-3">
+                              <div className="min-w-0">
+                                <h3 className="text-[16px] font-semibold text-[#101623] truncate">{a.provider}</h3>
+                                <p className="text-xs text-[#717784] truncate">
+                                  {a.service} · {a.location}
+                                </p>
+                              </div>
+                              <div className="size-11 rounded-full bg-[#E8F3F1] text-[#199A8E] grid place-items-center shrink-0">
+                                <Stethoscope className="size-5" />
+                              </div>
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#555555]">
+                              <span className="inline-flex items-center gap-1.5">
+                                <Calendar className="size-3.5 text-[#555555]" />
+                                {format(a.starts_at, false)}
+                              </span>
+                              <span className="inline-flex items-center gap-1.5">
+                                <Clock className="size-3.5 text-[#555555]" />
+                                {new Intl.DateTimeFormat("en-IN", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" }).format(new Date(a.starts_at))}
+                              </span>
+                              <span className="inline-flex items-center gap-1.5 capitalize">
+                                <span className="size-2 rounded-full bg-[#199A8E]" />
+                                {a.status}
+                              </span>
+                            </div>
+
+                            <div className="grid grid-cols-2 gap-3 pt-1">
+                              <button
+                                type="button"
+                                onClick={() => confirm("Cancel this appointment?") && act("cancel", a)}
+                                className="h-11 rounded-[8px] bg-[#E8F3F1] hover:bg-[#d7ece8] text-[#101623] text-xs font-semibold transition cursor-pointer"
+                              >
+                                Cancel
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setMoving(a);
+                                  setDate(dateKey(new Date()));
+                                }}
+                                className="h-11 rounded-[8px] bg-[#199A8E] hover:bg-[#148278] text-white text-xs font-semibold transition cursor-pointer"
+                              >
+                                Reschedule
+                              </button>
+                            </div>
+                          </div>
+                        ))
+                      )}
+
+                      {moving && (
+                        <div className="bg-white p-4 rounded-[12px] border-2 border-[#199A8E] shadow-md space-y-3">
+                          <div className="flex items-center justify-between border-b border-[#E8F3F1] pb-2">
+                            <h4 className="text-xs font-semibold text-[#101623]">Select New Time · {moving.service}</h4>
+                            <button onClick={() => setMoving(null)} className="text-[#717784] hover:text-[#101623] font-bold">✕</button>
+                          </div>
+                          <div className="flex gap-1.5 overflow-x-auto pb-1">
+                            {dates.map((d) => {
+                              const key = dateKey(d);
+                              return (
+                                <button
+                                  key={key}
+                                  onClick={() => setDate(key)}
+                                  className={`px-2.5 py-1.5 rounded-lg text-xs shrink-0 border transition ${
+                                    key === date
+                                      ? "bg-[#199A8E] text-white border-[#199A8E] font-semibold"
+                                      : "bg-[#FBFBFB] text-[#101623] border-[#E8F3F1]"
+                                  }`}
+                                >
+                                  <span className="block text-[10px]">
+                                    {new Intl.DateTimeFormat("en-IN", { weekday: "short" }).format(d)}
+                                  </span>
+                                  <b>{d.getDate()}</b>
+                                </button>
+                              );
+                            })}
+                          </div>
+                          <div className="grid grid-cols-3 gap-1.5 max-h-36 overflow-y-auto">
+                            {slots.map((s) => (
+                              <button
+                                key={s.starts_at}
+                                onClick={() => setSelected(s.starts_at)}
+                                className={`p-1.5 rounded-lg text-xs border text-center transition ${
+                                  selected === s.starts_at
+                                    ? "bg-[#E8F3F1] border-[#199A8E] font-semibold text-[#199A8E]"
+                                    : "bg-white border-[#E8F3F1] text-[#101623]"
+                                }`}
+                              >
+                                {s.label}
+                              </button>
+                            ))}
+                          </div>
                           <button
-                            key={s.starts_at}
-                            onClick={() => setSelected(s.starts_at)}
-                            className={`p-1.5 rounded-md text-xs border text-center transition ${
-                              selected === s.starts_at ? "bg-emerald-100 border-emerald-500 font-bold text-emerald-900" : "bg-white border-slate-200 text-slate-700"
-                            }`}
+                            disabled={!selected || busy}
+                            onClick={() => act("reschedule", moving, selected)}
+                            className="w-full bg-[#199A8E] text-white font-semibold py-2.5 rounded-[8px] text-xs hover:bg-[#148278] disabled:opacity-50"
                           >
-                            {s.label}
+                            Confirm Reschedule
                           </button>
-                        ))}
-                      </div>
-                      <button
-                        disabled={!selected || busy}
-                        onClick={() => act("reschedule", moving, selected)}
-                        className="w-full bg-emerald-600 text-white font-bold py-2 rounded-xl text-xs hover:bg-emerald-700 disabled:opacity-50"
-                      >
-                        Confirm Reschedule
-                      </button>
+                        </div>
+                      )}
                     </div>
                   )}
 
-                  {/* Past Consultations History */}
-                  {past.length > 0 && (
-                    <div className="space-y-2 pt-2">
-                      <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider">
-                        Past Consultations
-                      </h3>
-                      {past.map((a) => (
-                        <div key={a.id} className="bg-white p-3 rounded-xl border border-slate-200 text-xs flex items-center justify-between">
-                          <div>
-                            <b className="text-slate-800 block">{a.service}</b>
-                            <span className="text-[11px] text-slate-400">{format(a.starts_at, false)} • {a.location}</span>
-                          </div>
-                          <span className="text-[10px] text-slate-500 capitalize">{a.status.replace("_", " ")}</span>
+                  {scheduleSubTab === "completed" && (
+                    <div className="space-y-3">
+                      {past.length === 0 ? (
+                        <div className="rounded-[12px] border border-[#E8F3F1] bg-white p-6 text-center text-xs text-[#717784]">
+                          No completed or canceled consultations yet.
                         </div>
-                      ))}
+                      ) : (
+                        past.map((a) => (
+                          <div key={a.id} className="rounded-[12px] border border-[#E8F3F1] bg-white p-4 space-y-2">
+                            <div className="flex items-start justify-between gap-3">
+                              <div>
+                                <div className="text-[15px] font-semibold text-[#101623]">{a.provider}</div>
+                                <div className="text-xs text-[#717784]">{a.service} · {a.location}</div>
+                              </div>
+                              <span className="text-[10px] font-semibold uppercase px-2 py-0.5 rounded-full bg-[#E8F3F1] text-[#199A8E] capitalize">
+                                {a.status.replace("_", " ")}
+                              </span>
+                            </div>
+                            <div className="text-xs text-[#555555] flex items-center gap-2">
+                              <Calendar className="size-3.5" />
+                              <span>{format(a.starts_at)}</span>
+                            </div>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  )}
+
+                  {scheduleSubTab === "reports" && (
+                    <div className="space-y-5">
+                      {(data.doctor_messages?.length ?? 0) > 0 && (
+                        <div className="space-y-2">
+                          <div className="text-xs font-semibold text-[#101623]">
+                            Doctor Messages ({data.doctor_messages?.length})
+                          </div>
+                          {data.doctor_messages!.map((msg) => (
+                            <div key={msg.id} className="rounded-[12px] bg-[#E8F3F1] border border-[#199A8E]/20 p-3.5 space-y-1">
+                              <div className="flex items-center justify-between text-[11px]">
+                                <span className="font-semibold text-[#199A8E]">{msg.doctor_name}</span>
+                                <span className="text-[#717784]">{format(msg.created_at, true)}</span>
+                              </div>
+                              <p className="text-xs text-[#101623] leading-relaxed">{msg.message}</p>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
+                      <div className="space-y-2.5">
+                        <div className="flex items-center justify-between">
+                          <h3 className="text-xs font-semibold text-[#101623]">
+                            Lab Reports &amp; Scans ({data.documents?.length ?? 0})
+                          </h3>
+                          <button
+                            type="button"
+                            onClick={() => setUploadModalOpen(true)}
+                            className="text-xs font-semibold text-[#199A8E] hover:underline cursor-pointer"
+                          >
+                            + Add Document
+                          </button>
+                        </div>
+
+                        {!data.documents || data.documents.length === 0 ? (
+                          <div className="rounded-[12px] p-5 border border-dashed border-[#199A8E]/30 bg-[#FBFBFB] text-center space-y-1.5">
+                            <FileText className="size-7 text-[#199A8E] mx-auto" />
+                            <p className="text-xs font-semibold text-[#101623]">No reports uploaded yet</p>
+                            <p className="text-[11px] text-[#717784]">
+                              Upload blood tests or imaging scans for doctor review.
+                            </p>
+                          </div>
+                        ) : (
+                          data.documents.map((doc) => (
+                            <div key={doc.id} className="rounded-[12px] border border-[#E8F3F1] bg-white p-3.5 space-y-2">
+                              <div className="flex items-start justify-between gap-2">
+                                <div className="min-w-0">
+                                  <div className="flex items-center gap-1.5 flex-wrap">
+                                    <span className="text-xs font-semibold text-[#101623]">{doc.title}</span>
+                                    <span
+                                      className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                                        doc.doctor_remark
+                                          ? "bg-[#E8F3F1] text-[#199A8E]"
+                                          : "bg-amber-50 text-amber-800"
+                                      }`}
+                                    >
+                                      {doc.doctor_remark ? "Doctor Reviewed" : "Pending Review"}
+                                    </span>
+                                  </div>
+                                  <div className="text-[10px] text-[#717784] mt-0.5">
+                                    {doc.document_type.replace("_", " ").toUpperCase()} · {format(doc.created_at, true)}
+                                  </div>
+                                </div>
+                                {doc.file_url && (
+                                  <a
+                                    href={doc.file_url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#E8F3F1] text-[11px] font-semibold text-[#199A8E] shrink-0"
+                                  >
+                                    Open <ExternalLink className="size-3" />
+                                  </a>
+                                )}
+                              </div>
+                              {doc.doctor_remark && (
+                                <div className="rounded-xl bg-[#E8F3F1]/70 p-2.5 text-xs text-[#101623]">
+                                  <div className="text-[10px] font-semibold text-[#199A8E] mb-0.5">
+                                    {doc.reviewed_by || "Doctor"}
+                                    {doc.reviewed_at ? ` · ${format(doc.reviewed_at, true)}` : ""}
+                                  </div>
+                                  <p>{doc.doctor_remark}</p>
+                                </div>
+                              )}
+                            </div>
+                          ))
+                        )}
+                      </div>
+
+                      <div className="space-y-2.5">
+                        <div className="flex items-center justify-between">
+                          <h3 className="text-xs font-semibold text-[#101623]">
+                            Digital Prescriptions ({data.prescriptions.length})
+                          </h3>
+                          {data.prescriptions.length > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => window.print()}
+                              className="inline-flex items-center gap-1 rounded-full border border-[#E8F3F1] bg-white px-3 py-1 text-[11px] font-semibold text-[#199A8E] hover:bg-[#E8F3F1] print:hidden cursor-pointer"
+                            >
+                              <Download className="size-3" /> Print / Save Schedule
+                            </button>
+                          )}
+                        </div>
+                        {data.prescriptions.length === 0 ? (
+                          <p className="text-xs text-[#717784] bg-[#FBFBFB] p-3 rounded-xl border border-[#E8F3F1]">
+                            No digital prescriptions issued yet.
+                          </p>
+                        ) : (
+                          data.prescriptions.map((rx) => {
+                            const clinicalTag = rx.diagnosis?.match(/\[Clinical:\s*([^\]]+)\]/i)?.[1]?.trim() || null;
+                            const rxSigner = rx.diagnosis?.match(/\[RxBy:\s*([^\]]+)\]/i)?.[1]?.trim() || doctorName;
+                            const cleanDiag = rx.diagnosis?.replace(/\s*\[(?:Clinical|RxBy):[^\]]+\]/gi, "").trim() || null;
+                            return (
+                              <article key={rx.id} className="bg-white rounded-[12px] p-4 border border-[#E8F3F1] space-y-3">
+                                <div className="flex items-start justify-between border-b border-[#F2F4F7] pb-2">
+                                  <div>
+                                    <span className="text-[10px] font-mono font-semibold text-[#199A8E] bg-[#E8F3F1] px-2 py-0.5 rounded-full">
+                                      Rx #{rx.prescription_number || "FINAL"}
+                                    </span>
+                                    <p className="text-xs font-semibold text-[#101623] mt-1">{format(rx.issued_at, false)}</p>
+                                  </div>
+                                  <span className="text-[10px] text-[#717784]">Signed by {rxSigner}</span>
+                                </div>
+
+                                {(cleanDiag || clinicalTag) && (
+                                  <div className="text-xs space-y-1">
+                                    {cleanDiag && (
+                                      <div>
+                                        <span className="text-[10px] uppercase font-semibold text-[#717784] block">Diagnosis</span>
+                                        <p className="font-semibold text-[#101623]">{cleanDiag}</p>
+                                      </div>
+                                    )}
+                                    {clinicalTag && (
+                                      <p className="text-[11px] font-medium text-rose-700 bg-rose-50 px-2.5 py-1 rounded-lg">
+                                        Allergies / Vitals: {clinicalTag}
+                                      </p>
+                                    )}
+                                  </div>
+                                )}
+
+                                <div className="space-y-2">
+                                  {rx.items.map((item, i) => {
+                                    const slots = parseScheduleSlots(item.frequency, item.dosage, item.instructions);
+                                    return (
+                                      <div key={i} className="text-xs bg-[#FBFBFB] p-3 rounded-xl border border-[#E8F3F1] space-y-1.5">
+                                        <div className="font-semibold text-[#101623] flex items-center justify-between gap-2">
+                                          <span>{item.medicine_name}</span>
+                                          <span className="text-[11px] text-[#199A8E] shrink-0">{item.dosage}</span>
+                                        </div>
+                                        <div className="text-[11px] text-[#555555]">
+                                          {expandIndianDose(item.frequency)} {item.duration ? `· ${item.duration}` : ""}
+                                        </div>
+                                        {slots.dailyCount > 0 && (
+                                          <div className="grid grid-cols-4 gap-1 text-center text-[10px]">
+                                            <div className={`rounded px-1 py-1 border ${slots.morning ? "bg-[#E8F3F1] border-[#199A8E]/30 text-[#199A8E] font-semibold" : "bg-white border-[#F2F4F7] text-[#717784]"}`}>
+                                              <span className="block text-[9px] uppercase">Morning</span>
+                                              {slots.morning || "—"}
+                                            </div>
+                                            <div className={`rounded px-1 py-1 border ${slots.noon ? "bg-[#E8F3F1] border-[#199A8E]/30 text-[#199A8E] font-semibold" : "bg-white border-[#F2F4F7] text-[#717784]"}`}>
+                                              <span className="block text-[9px] uppercase">Noon</span>
+                                              {slots.noon || "—"}
+                                            </div>
+                                            <div className={`rounded px-1 py-1 border ${slots.evening ? "bg-[#E8F3F1] border-[#199A8E]/30 text-[#199A8E] font-semibold" : "bg-white border-[#F2F4F7] text-[#717784]"}`}>
+                                              <span className="block text-[9px] uppercase">Evening</span>
+                                              {slots.evening || "—"}
+                                            </div>
+                                            <div className={`rounded px-1 py-1 border ${slots.bedtime ? "bg-[#E8F3F1] border-[#199A8E]/30 text-[#199A8E] font-semibold" : "bg-white border-[#F2F4F7] text-[#717784]"}`}>
+                                              <span className="block text-[9px] uppercase">Bedtime</span>
+                                              {slots.bedtime || "—"}
+                                            </div>
+                                          </div>
+                                        )}
+                                        {item.instructions && (
+                                          <p className="text-[10px] text-amber-800 bg-amber-50 px-2 py-0.5 rounded">
+                                            {item.instructions}
+                                          </p>
+                                        )}
+                                      </div>
+                                    );
+                                  })}
+                                </div>
+
+                                {rx.advice && (
+                                  <div className="text-xs bg-[#E8F3F1]/60 p-2.5 rounded-xl">
+                                    <span className="text-[10px] uppercase font-semibold text-[#199A8E] block">Doctor Advice</span>
+                                    <p className="text-[#101623] text-[11px] mt-0.5">{rx.advice}</p>
+                                  </div>
+                                )}
+                              </article>
+                            );
+                          })
+                        )}
+                      </div>
+
+                      {data.care_plans.length > 0 && (
+                        <div className="space-y-2">
+                          <h3 className="text-xs font-semibold text-[#101623]">Active Care Plans</h3>
+                          {data.care_plans.map((plan) => (
+                            <div key={plan.id} className="bg-white p-3.5 rounded-[12px] border border-[#E8F3F1] text-xs">
+                              <div className="flex items-center justify-between font-semibold text-[#101623]">
+                                <span>{plan.title}</span>
+                                <span className="text-[10px] uppercase bg-[#E8F3F1] text-[#199A8E] px-2 py-0.5 rounded-full">
+                                  {plan.status}
+                                </span>
+                              </div>
+                              <p className="text-[11px] text-[#717784] mt-1">
+                                Next Clinical Review: <b>{plan.next_review_at ? format(plan.next_review_at) : "Pending"}</b>
+                              </p>
+                            </div>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>
               )}
+
+              {/* TAB 4: MEDICS "PROFILE" (Figma 1:1113 Gradient Header + White Sheet) */}
+              {activeTab === "profile" && (
+                <div className="flex flex-col min-h-full bg-white">
+                  <div className="bg-gradient-to-b from-[#52D1C6] to-[#199A8E] text-white px-5 pt-5 pb-12 relative overflow-hidden">
+                    <div className="flex items-center justify-between mb-4">
+                      <span className="text-xs font-semibold bg-white/20 px-2.5 py-1 rounded-full">
+                        Care Pass Profile
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setPortfolioOpen(true)}
+                        aria-label="Open quick navigation menu"
+                        className="size-8 rounded-full bg-white/15 hover:bg-white/25 grid place-items-center text-white cursor-pointer"
+                      >
+                        <Menu className="size-4" />
+                      </button>
+                    </div>
+
+                    <div className="flex flex-col items-center text-center space-y-2.5">
+                      <label className="relative cursor-pointer group" title="Upload profile photo">
+                        <div className="size-20 rounded-full overflow-hidden bg-white/20 border-2 border-white grid place-items-center text-2xl font-bold text-white shadow-md">
+                          {avatarUrl ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img src={avatarUrl} alt={data.patient.full_name} className="w-full h-full object-cover" />
+                          ) : (
+                            <span>{data.patient.full_name.slice(0, 1)}</span>
+                          )}
+                        </div>
+                        <span className="absolute bottom-0 right-0 size-6 rounded-full bg-white text-[#199A8E] grid place-items-center shadow-sm">
+                          <Camera className="size-3.5" />
+                        </span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="sr-only"
+                          onChange={(e) => handleAvatarUpload(e.target.files?.[0])}
+                        />
+                      </label>
+
+                      <div>
+                        <h2 className="text-[18px] font-semibold text-white">{data.patient.full_name}</h2>
+                        <p className="text-xs text-white/85">
+                          {data.organization?.name || data.business} · {doctorName}
+                        </p>
+                      </div>
+
+                      <div className="w-full grid grid-cols-3 pt-3 divide-x divide-white/25 text-center">
+                        <div>
+                          <div className="text-[11px] text-white/80">Consultations</div>
+                          <div className="text-base font-bold text-white">{data.appointments.length}</div>
+                        </div>
+                        <div>
+                          <div className="text-[11px] text-white/80">Active Rx</div>
+                          <div className="text-base font-bold text-white">{data.prescriptions.length}</div>
+                        </div>
+                        <div>
+                          <div className="text-[11px] text-white/80">Lab Reports</div>
+                          <div className="text-base font-bold text-white">{data.documents?.length ?? 0}</div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="bg-white rounded-t-[30px] -mt-6 px-5 pt-6 pb-8 flex-1 divide-y divide-[#E8F3F1]">
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab("home")}
+                      className="w-full py-3.5 flex items-center justify-between text-left hover:bg-[#FBFBFB] transition cursor-pointer"
+                    >
+                      <span className="flex items-center gap-3.5">
+                        <span className="size-10 rounded-full bg-[#E8F3F1] text-[#199A8E] grid place-items-center">
+                          <HeartPulse className="size-5" />
+                        </span>
+                        <span className="text-[15px] font-semibold text-[#101623]">Health Vault, Vitals &amp; Family</span>
+                      </span>
+                      <ChevronRight className="size-4 text-[#717784]" />
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setScheduleSubTab("upcoming");
+                        setActiveTab("schedule");
+                      }}
+                      className="w-full py-3.5 flex items-center justify-between text-left hover:bg-[#FBFBFB] transition cursor-pointer"
+                    >
+                      <span className="flex items-center gap-3.5">
+                        <span className="size-10 rounded-full bg-[#E8F3F1] text-[#199A8E] grid place-items-center">
+                          <Calendar className="size-5" />
+                        </span>
+                        <span className="text-[15px] font-semibold text-[#101623]">Appointments</span>
+                      </span>
+                      <ChevronRight className="size-4 text-[#717784]" />
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setScheduleSubTab("reports");
+                        setActiveTab("schedule");
+                      }}
+                      className="w-full py-3.5 flex items-center justify-between text-left hover:bg-[#FBFBFB] transition cursor-pointer"
+                    >
+                      <span className="flex items-center gap-3.5">
+                        <span className="size-10 rounded-full bg-[#E8F3F1] text-[#199A8E] grid place-items-center">
+                          <FileText className="size-5" />
+                        </span>
+                        <span className="text-[15px] font-semibold text-[#101623]">Lab Reports &amp; Digital Rx</span>
+                      </span>
+                      <ChevronRight className="size-4 text-[#717784]" />
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab("chat")}
+                      className="w-full py-3.5 flex items-center justify-between text-left hover:bg-[#FBFBFB] transition cursor-pointer"
+                    >
+                      <span className="flex items-center gap-3.5">
+                        <span className="size-10 rounded-full bg-[#E8F3F1] text-[#199A8E] grid place-items-center">
+                          <MessageSquare className="size-5" />
+                        </span>
+                        <span className="text-[15px] font-semibold text-[#101623]">Doctor &amp; Clinic Chat</span>
+                      </span>
+                      <ChevronRight className="size-4 text-[#717784]" />
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setLogoutModalOpen(true)}
+                      className="w-full py-3.5 flex items-center justify-between text-left hover:bg-rose-50/40 transition cursor-pointer"
+                    >
+                      <span className="flex items-center gap-3.5">
+                        <span className="size-10 rounded-full bg-rose-50 text-rose-500 grid place-items-center">
+                          <LogOut className="size-5" />
+                        </span>
+                        <span className="text-[15px] font-semibold text-rose-500">Logout</span>
+                      </span>
+                      <ChevronRight className="size-4 text-[#717784]" />
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
+
+            {/* Medics Log Out Confirmation Modal (Figma 37_Log Out - 21:2622) */}
+            {logoutModalOpen && (
+              <div className="fixed inset-0 bg-[#101623]/55 z-50 flex items-center justify-center p-5">
+                <div className="bg-white w-full max-w-xs rounded-[24px] p-6 text-center space-y-5 shadow-2xl">
+                  <div className="size-20 rounded-full bg-[#E8F3F1] text-[#199A8E] grid place-items-center mx-auto">
+                    <LogOut className="size-8" />
+                  </div>
+                  <div className="space-y-1.5">
+                    <h3 className="text-[18px] font-bold text-[#101623]">
+                      Are you sure to log out of your Care Pass?
+                    </h3>
+                    <p className="text-xs text-[#717784]">
+                      Your DPDP vault remains saved cleanly for your next clinic visit.
+                    </p>
+                  </div>
+                  <div className="space-y-2.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setLogoutModalOpen(false);
+                        void signOut();
+                      }}
+                      className="w-full h-12 rounded-full bg-[#199A8E] hover:bg-[#148278] text-white text-sm font-semibold transition cursor-pointer"
+                    >
+                      Log Out
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setLogoutModalOpen(false)}
+                      className="w-full h-10 text-sm font-semibold text-[#199A8E] hover:underline cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
 
             {/* Document Upload Modal */}
             {uploadModalOpen && (
-              <div className="fixed inset-0 bg-black/60 z-50 flex items-end sm:items-center justify-center p-3">
-                <div className="bg-white w-full max-w-sm rounded-3xl p-4 space-y-3.5 shadow-2xl animate-in fade-in zoom-in duration-200">
-                  <div className="flex items-center justify-between border-b pb-2">
-                    <h3 className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
-                      <UploadCloud className="size-4 text-emerald-600" />
+              <div className="fixed inset-0 bg-[#101623]/55 z-50 flex items-end sm:items-center justify-center p-3">
+                <div className="bg-white w-full max-w-sm rounded-3xl p-5 space-y-3.5 shadow-2xl">
+                  <div className="flex items-center justify-between border-b border-[#E8F3F1] pb-2.5">
+                    <h3 className="text-xs font-bold text-[#101623] flex items-center gap-1.5">
+                      <UploadCloud className="size-4 text-[#199A8E]" />
                       <span>Upload Medical Document</span>
                     </h3>
-                    <button onClick={() => setUploadModalOpen(false)} className="text-slate-400 hover:text-slate-700 font-bold">✕</button>
+                    <button onClick={() => setUploadModalOpen(false)} className="text-[#717784] hover:text-[#101623] font-bold">✕</button>
                   </div>
 
                   <form onSubmit={handleDocumentUpload} className="space-y-3">
                     <div>
-                      <label className="text-[11px] font-bold text-slate-700 block mb-1">Document Category</label>
+                      <label className="text-[11px] font-semibold text-[#101623] block mb-1">Document Category</label>
                       <select
                         value={uploadType}
                         onChange={(e) => setUploadType(e.target.value as any)}
-                        className="w-full text-xs p-2 rounded-xl border border-slate-200 bg-white"
+                        className="w-full text-xs p-2.5 rounded-xl border border-[#E8F3F1] bg-[#FBFBFB]"
                       >
                         <option value="lab_report">🔬 Diagnostic Lab Report (Blood, Urine)</option>
                         <option value="prescription">📋 Prescription Scan</option>
@@ -1402,30 +1776,30 @@ export function PatientPortal({ token }: { token: string }) {
                     </div>
 
                     <div>
-                      <label className="text-[11px] font-bold text-slate-700 block mb-1">Title (Optional)</label>
+                      <label className="text-[11px] font-semibold text-[#101623] block mb-1">Title (Optional)</label>
                       <input
                         type="text"
                         value={uploadTitle}
                         onChange={(e) => setUploadTitle(e.target.value)}
                         placeholder="e.g. Lipid Profile Oct 2026"
-                        className="w-full text-xs p-2 rounded-xl border border-slate-200"
+                        className="w-full text-xs p-2.5 rounded-xl border border-[#E8F3F1] bg-[#FBFBFB]"
                       />
                     </div>
 
                     <div>
-                      <label className="text-[11px] font-bold text-slate-700 block mb-1">Select File or Photo</label>
+                      <label className="text-[11px] font-semibold text-[#101623] block mb-1">Select File or Photo</label>
                       <input
                         type="file"
                         ref={fileInputRef}
                         accept="image/*,application/pdf"
                         onChange={(e) => setSelectedFile(e.target.files?.[0] || null)}
-                        className="w-full text-xs p-2 rounded-xl border border-dashed border-slate-300 bg-slate-50 file:mr-2 file:py-1 file:px-2.5 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100"
+                        className="w-full text-xs p-2 rounded-xl border border-dashed border-[#199A8E]/40 bg-[#E8F3F1]/40 file:mr-2 file:py-1 file:px-3 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-[#199A8E] file:text-white"
                       />
-                      <p className="text-[10px] text-slate-400 mt-1">Supports PDF, JPG, PNG up to 15MB.</p>
+                      <p className="text-[10px] text-[#717784] mt-1">Supports PDF, JPG, PNG up to 15MB.</p>
                     </div>
 
                     {uploadSuccess && (
-                      <p className="text-xs text-emerald-700 font-semibold bg-emerald-50 p-2 rounded-lg text-center">
+                      <p className="text-xs text-[#199A8E] font-semibold bg-[#E8F3F1] p-2 rounded-xl text-center">
                         ✓ {uploadSuccess}
                       </p>
                     )}
@@ -1434,14 +1808,14 @@ export function PatientPortal({ token }: { token: string }) {
                       <button
                         type="button"
                         onClick={() => setUploadModalOpen(false)}
-                        className="flex-1 py-2 rounded-xl text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 transition"
+                        className="flex-1 py-2.5 rounded-full text-xs font-semibold text-[#101623] bg-[#E8F3F1] hover:bg-[#d7ece8] transition"
                       >
                         Cancel
                       </button>
                       <button
                         type="submit"
                         disabled={uploading || !selectedFile}
-                        className="flex-1 py-2 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 transition disabled:opacity-50 flex items-center justify-center gap-1.5"
+                        className="flex-1 py-2.5 rounded-full text-xs font-semibold text-white bg-[#199A8E] hover:bg-[#148278] transition disabled:opacity-50 flex items-center justify-center gap-1.5"
                       >
                         {uploading ? <Loader2 className="size-3.5 animate-spin" /> : <UploadCloud className="size-3.5" />}
                         <span>{uploading ? "Uploading…" : "Upload Now"}</span>
@@ -1452,61 +1826,57 @@ export function PatientPortal({ token }: { token: string }) {
               </div>
             )}
 
-            {/* Sticky Native App Bottom Navigation Bar */}
-            <nav className="fixed bottom-0 w-full max-w-md bg-white border-t border-slate-200/80 px-3 py-2 flex items-center justify-around z-40 shadow-lg">
+            {/* Medics 4-Tab Bottom Navigation Bar */}
+            <nav className="fixed bottom-0 w-full max-w-md bg-white border-t border-[#F2F4F7] px-4 py-2.5 flex items-center justify-around z-40">
               <button
                 type="button"
-                onClick={() => setActiveTab("vault")}
+                onClick={() => setActiveTab("home")}
+                aria-label="Home"
                 className={`flex flex-col items-center gap-1 transition cursor-pointer ${
-                  activeTab === "vault" ? "text-emerald-700 font-bold" : "text-slate-400 hover:text-slate-700"
+                  activeTab === "home" ? "text-[#199A8E] font-semibold" : "text-[#717784] hover:text-[#101623]"
                 }`}
               >
-                <div className={`p-1 rounded-xl ${activeTab === "vault" ? "bg-emerald-50" : ""}`}>
-                  <FileText className="size-5" />
-                </div>
-                <span className="text-[10px]">Vault</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setActiveTab("reports")}
-                className={`flex flex-col items-center gap-1 transition relative cursor-pointer ${
-                  activeTab === "reports" ? "text-emerald-700 font-bold" : "text-slate-400 hover:text-slate-700"
-                }`}
-              >
-                <div className={`p-1 rounded-xl ${activeTab === "reports" ? "bg-emerald-50" : ""}`}>
-                  <UploadCloud className="size-5" />
-                </div>
-                {(data.doctor_messages?.length ?? 0) > 0 && (
-                  <span className="absolute top-0 right-0 size-2 rounded-full bg-rose-500" />
-                )}
-                <span className="text-[10px]">Reports</span>
+                <Home className={`size-5 ${activeTab === "home" ? "fill-[#199A8E]/15" : ""}`} />
+                <span className="text-[11px]">Home</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => setActiveTab("chat")}
+                aria-label="Message"
                 className={`flex flex-col items-center gap-1 transition relative cursor-pointer ${
-                  activeTab === "chat" ? "text-emerald-700 font-bold" : "text-slate-400 hover:text-slate-700"
+                  activeTab === "chat" ? "text-[#199A8E] font-semibold" : "text-[#717784] hover:text-[#101623]"
                 }`}
               >
-                <div className={`p-1 rounded-xl ${activeTab === "chat" ? "bg-emerald-50" : ""}`}>
-                  <MessageSquare className="size-5 text-[#25D366]" />
-                </div>
-                <span className="text-[10px]">Urgent Chat</span>
+                <Mail className={`size-5 ${activeTab === "chat" ? "fill-[#199A8E]/15" : ""}`} />
+                <span className="text-[11px]">Message</span>
               </button>
 
               <button
                 type="button"
-                onClick={() => setActiveTab("bookings")}
-                className={`flex flex-col items-center gap-1 transition ${
-                  activeTab === "bookings" ? "text-emerald-700 font-bold" : "text-slate-400 hover:text-slate-700"
+                onClick={() => setActiveTab("schedule")}
+                aria-label="Schedule"
+                className={`flex flex-col items-center gap-1 transition relative cursor-pointer ${
+                  activeTab === "schedule" ? "text-[#199A8E] font-semibold" : "text-[#717784] hover:text-[#101623]"
                 }`}
               >
-                <div className={`p-1 rounded-xl ${activeTab === "bookings" ? "bg-emerald-50" : ""}`}>
-                  <Calendar className="size-5" />
-                </div>
-                <span className="text-[10px]">Bookings</span>
+                <Calendar className={`size-5 ${activeTab === "schedule" ? "fill-[#199A8E]/15" : ""}`} />
+                {unreadReportsCount > 0 && (
+                  <span className="absolute -top-0.5 right-1 size-2 rounded-full bg-[#199A8E]" />
+                )}
+                <span className="text-[11px]">Schedule</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveTab("profile")}
+                aria-label="Profile"
+                className={`flex flex-col items-center gap-1 transition cursor-pointer ${
+                  activeTab === "profile" ? "text-[#199A8E] font-semibold" : "text-[#717784] hover:text-[#101623]"
+                }`}
+              >
+                <User className={`size-5 ${activeTab === "profile" ? "fill-[#199A8E]/15" : ""}`} />
+                <span className="text-[11px]">Profile</span>
               </button>
             </nav>
           </>
