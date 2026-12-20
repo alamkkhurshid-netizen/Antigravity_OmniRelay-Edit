@@ -30,6 +30,13 @@ function buildDemoPortalPayload() {
     is_demo: true,
     expires_at: new Date(now + 24 * 3600 * 1000).toISOString(),
     business: "Aurelia Medicity · Kolkata",
+    organization: {
+      id: "demo-org",
+      name: "Aurelia Medicity · Kolkata",
+      slug: "aurelia-medicity",
+      locality: "Salt Lake Sector V, Kolkata",
+      pincode: "700091",
+    },
     primary_doctor: "Aarav Sengupta (MD)",
     patient: {
       full_name: "Aarav Sharma (Preview Patient)",

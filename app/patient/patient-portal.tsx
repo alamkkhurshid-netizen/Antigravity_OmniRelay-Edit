@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Brand } from "@/components/brand";
+import { PatientWorkspaceEnhanced } from "@/components/patient/patient-workspace-enhanced";
 import { createClient } from "@/lib/supabase/client";
 import { expandIndianDose, parseScheduleSlots } from "@/lib/rx/indian-rx-helpers";
 import {
@@ -29,6 +30,7 @@ import {
   ExternalLink,
   Activity,
   CheckCircle2,
+  Menu,
 } from "lucide-react";
 
 type Payment = {
@@ -111,6 +113,18 @@ type VaultDocument = {
   mime_type: string;
   file_size_bytes: number;
   uploaded_by_patient: boolean;
+  doctor_remark?: string | null;
+  reviewed_by?: string | null;
+  reviewed_at?: string | null;
+  created_at: string;
+};
+
+type DoctorMessage = {
+  id: string;
+  document_id?: string | null;
+  doctor_name: string;
+  message: string;
+  is_read?: boolean;
   created_at: string;
 };
 
@@ -129,6 +143,13 @@ type Portal = {
   scope: "bookings" | "records" | "all";
   expires_at: string;
   business: string;
+  organization?: {
+    id?: string;
+    name?: string;
+    slug?: string;
+    locality?: string;
+    pincode?: string;
+  };
   primary_doctor?: string;
   patient: {
     id?: string;
@@ -143,6 +164,7 @@ type Portal = {
   prescriptions: Prescription[];
   care_plans: CarePlan[];
   documents?: VaultDocument[];
+  doctor_messages?: DoctorMessage[];
   data_requests: DataRequest[];
 };
 
@@ -165,9 +187,40 @@ export function PatientPortal({ token }: { token: string }) {
   const [data, setData] = useState<Portal | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(true);
+  const [portfolioOpen, setPortfolioOpen] = useState(false);
+  const [avatarUrl, setAvatarUrl] = useState<string>("");
 
-  // App Navigation Tabs: "vault" | "chat" | "bookings"
-  const [activeTab, setActiveTab] = useState<"vault" | "chat" | "bookings">("vault");
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      try {
+        const saved = window.localStorage.getItem("synthycon_patient_avatar");
+        if (saved) setAvatarUrl(saved);
+      } catch {
+        // Ignore storage restrictions
+      }
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  function handleAvatarUpload(file?: File | null) {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = String(reader.result || "");
+      if (result) {
+        setAvatarUrl(result);
+        try {
+          window.localStorage.setItem("synthycon_patient_avatar", result);
+        } catch {
+          // Ignore quota restrictions
+        }
+      }
+    };
+    reader.readAsDataURL(file);
+  }
+
+  // App Navigation Tabs: "vault" | "reports" | "chat" | "bookings"
+  const [activeTab, setActiveTab] = useState<"vault" | "reports" | "chat" | "bookings">("vault");
 
   // PWA Install Prompt State
   const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
@@ -262,13 +315,15 @@ export function PatientPortal({ token }: { token: string }) {
   // 2. PWA Detection & Installation Event Listener
   useEffect(() => {
     if (typeof window !== "undefined") {
-      const isRunningStandalone = window.matchMedia("(display-mode: standalone)").matches || (window.navigator as any).standalone;
-      setIsStandalone(Boolean(isRunningStandalone));
+      const pwaTimer = window.setTimeout(() => {
+        const isRunningStandalone = window.matchMedia("(display-mode: standalone)").matches || (window.navigator as any).standalone;
+        setIsStandalone(Boolean(isRunningStandalone));
 
-      const isIos = /iPad|iPhone|iPod/.test(navigator.userAgent) && !(window as any).MSStream;
-      if (isIos && !isRunningStandalone) {
-        setShowIosPrompt(true);
-      }
+        const isIos = /iPad|iPhone|iPod/.test(navigator.userAgent) && !(window as any).MSStream;
+        if (isIos && !isRunningStandalone) {
+          setShowIosPrompt(true);
+        }
+      }, 0);
 
       const handleBeforeInstallPrompt = (e: Event) => {
         e.preventDefault();
@@ -276,7 +331,10 @@ export function PatientPortal({ token }: { token: string }) {
       };
 
       window.addEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
-      return () => window.removeEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
+      return () => {
+        window.clearTimeout(pwaTimer);
+        window.removeEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
+      };
     }
   }, []);
 
@@ -554,21 +612,179 @@ export function PatientPortal({ token }: { token: string }) {
     <div className="min-h-screen bg-slate-900 flex justify-center selection:bg-emerald-500 selection:text-white">
       {/* Mobile-First Application Container Frame */}
       <main className="w-full max-w-md min-h-screen bg-[#F8FAFC] flex flex-col shadow-2xl relative border-x border-slate-200/80">
-        
+        {/* Left-Hand Portfolio & Profile Sidebar Drawer */}
+        {portfolioOpen && (
+          <div className="fixed inset-0 z-50 flex">
+            <div
+              className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs"
+              onClick={() => setPortfolioOpen(false)}
+            />
+            <aside className="relative z-10 w-72 max-w-[82vw] bg-[#071426] text-white h-full flex flex-col justify-between p-5 shadow-2xl border-r border-white/10">
+              <div className="space-y-5">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <div className="size-7 rounded-lg bg-gradient-to-br from-[#087fb9] to-[#18bfc5] p-1 flex items-center justify-center">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src="/brand/logos/synthycon-symbol-reverse.png"
+                        alt="Synthycon"
+                        className="w-full h-full object-contain"
+                      />
+                    </div>
+                    <span className="text-xs font-extrabold tracking-wide">Synthycon Care Pass</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setPortfolioOpen(false)}
+                    aria-label="Close sidebar"
+                    className="p-1 text-slate-400 hover:text-white cursor-pointer"
+                  >
+                    <X className="size-4" />
+                  </button>
+                </div>
+
+                {/* Click-to-upload Patient Photo */}
+                <div className="rounded-2xl bg-white/[0.06] border border-white/10 p-4 flex items-center gap-3">
+                  <label className="relative cursor-pointer group shrink-0" title="Click to upload your photo">
+                    <div className="size-14 rounded-full overflow-hidden bg-gradient-to-br from-[#087fb9] to-[#18bfc5] grid place-items-center text-white font-bold text-lg border-2 border-white/25">
+                      {avatarUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={avatarUrl} alt="Patient" className="w-full h-full object-cover" />
+                      ) : (
+                        <span>{(data?.patient?.full_name || "P").slice(0, 1)}</span>
+                      )}
+                    </div>
+                    <span className="absolute -bottom-1 -right-1 size-6 rounded-full bg-[#F97316] text-white grid place-items-center shadow">
+                      <Camera className="size-3" />
+                    </span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => handleAvatarUpload(e.target.files?.[0])}
+                    />
+                  </label>
+                  <div className="min-w-0">
+                    <div className="text-sm font-bold text-white truncate">
+                      {data?.patient?.full_name || "Patient"}
+                    </div>
+                    <div className="text-[11px] text-[#18bfc5] truncate">
+                      {data?.organization?.name || data?.business || "Synthycon Clinic"}
+                    </div>
+                    <div className="text-[10px] text-slate-400 mt-0.5">Tap photo to update</div>
+                  </div>
+                </div>
+
+                {/* Quick Portfolio Navigation */}
+                <nav className="space-y-1.5 text-xs font-semibold">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveTab("vault");
+                      setPortfolioOpen(false);
+                    }}
+                    className={`w-full text-left px-3 py-2.5 rounded-xl transition cursor-pointer ${
+                      activeTab === "vault" ? "bg-[#087fb9] text-white" : "text-slate-300 hover:bg-white/10"
+                    }`}
+                  >
+                    Profile, BP &amp; Sugar, Meds &amp; Alarms
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveTab("reports");
+                      setPortfolioOpen(false);
+                    }}
+                    className={`w-full text-left px-3 py-2.5 rounded-xl transition cursor-pointer ${
+                      activeTab === "reports" ? "bg-[#087fb9] text-white" : "text-slate-300 hover:bg-white/10"
+                    }`}
+                  >
+                    Lab Reports &amp; Doctor Remarks
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveTab("chat");
+                      setPortfolioOpen(false);
+                    }}
+                    className={`w-full text-left px-3 py-2.5 rounded-xl transition cursor-pointer ${
+                      activeTab === "chat" ? "bg-[#087fb9] text-white" : "text-slate-300 hover:bg-white/10"
+                    }`}
+                  >
+                    Doctor &amp; Clinic Chat
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveTab("bookings");
+                      setPortfolioOpen(false);
+                    }}
+                    className={`w-full text-left px-3 py-2.5 rounded-xl transition cursor-pointer ${
+                      activeTab === "bookings" ? "bg-[#087fb9] text-white" : "text-slate-300 hover:bg-white/10"
+                    }`}
+                  >
+                    Bookings &amp; Reschedule
+                  </button>
+                </nav>
+              </div>
+
+              <div className="pt-4 border-t border-white/10 space-y-2">
+                {deferredPrompt && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void handleInstallPwa();
+                      setPortfolioOpen(false);
+                    }}
+                    className="w-full h-9 rounded-xl bg-[#F97316] text-white text-xs font-bold"
+                  >
+                    Install App on Home Screen
+                  </button>
+                )}
+                {data && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPortfolioOpen(false);
+                      void signOut();
+                    }}
+                    className="w-full h-9 rounded-xl border border-white/15 text-slate-300 hover:text-white text-xs font-semibold"
+                  >
+                    Sign Out
+                  </button>
+                )}
+              </div>
+            </aside>
+          </div>
+        )}
+
         {/* Top App Header */}
-        <header className="bg-slate-950 text-white px-4 py-3.5 flex items-center justify-between sticky top-0 z-40 shadow-sm">
-          <div className="flex items-center gap-2">
-            <div className="size-8 rounded-xl bg-gradient-to-tr from-emerald-500 to-teal-400 grid place-items-center text-slate-950 font-black text-sm shadow-md">
-              🏥
+        <header className="bg-[#071426] text-white px-4 py-3 flex items-center justify-between sticky top-0 z-40 shadow-sm border-b border-white/10">
+          <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => setPortfolioOpen(true)}
+              aria-label="Open portfolio sidebar"
+              className="p-1.5 rounded-lg bg-white/10 hover:bg-white/15 text-slate-200 transition cursor-pointer"
+            >
+              <Menu className="size-4" />
+            </button>
+            <div className="size-8 rounded-xl bg-gradient-to-br from-[#087fb9] to-[#18bfc5] p-1.5 flex items-center justify-center shadow-md shadow-[#087fb9]/25">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/brand/logos/synthycon-symbol-reverse.png"
+                alt="Synthycon Care"
+                className="w-full h-full object-contain"
+              />
             </div>
             <div>
               <h1 className="text-xs font-bold tracking-tight text-white flex items-center gap-1.5">
-                <span>{data?.business || "Health Vault"}</span>
-                <span className="text-[10px] bg-emerald-500/20 text-emerald-400 px-1.5 py-0.5 rounded-full font-medium border border-emerald-500/30">
+                <span>{data?.organization?.name || data?.business || "Synthycon Care Pass"}</span>
+                <span className="text-[10px] bg-[#18bfc5]/20 text-[#18bfc5] px-1.5 py-0.5 rounded-full font-medium border border-[#18bfc5]/30">
                   Verified
                 </span>
               </h1>
-              <p className="text-[10px] text-slate-400">Digital Patient Care Portal</p>
+              <p className="text-[10px] text-slate-400">Care Pass · Profile, BP/Sugar &amp; Rx</p>
             </div>
           </div>
 
@@ -576,7 +792,7 @@ export function PatientPortal({ token }: { token: string }) {
             {data && (
               <button
                 onClick={signOut}
-                className="text-[11px] text-slate-400 hover:text-rose-400 transition font-medium"
+                className="text-[11px] text-slate-300 hover:text-rose-400 transition font-medium cursor-pointer"
                 title="Sign out"
               >
                 Sign out
@@ -689,6 +905,17 @@ export function PatientPortal({ token }: { token: string }) {
                       </div>
                     </div>
                   </div>
+
+                  {/* Restored DigiYatra-Style Patient Workspace (Profile Creation, BP/Sugar Vitals, Habits, Family, Coins & Rx Scanner) */}
+                  <PatientWorkspaceEnhanced
+                    defaultName={data.patient.full_name}
+                    defaultPhone={data.patient.phone}
+                    clinicSlug={data.organization?.slug || data.appointments?.[0]?.slug || "aurelia-medicity"}
+                    doctorName={doctorName}
+                    latestPrescriptionMedicines={data.prescriptions?.[0]?.items ?? []}
+                    onOpenScheduleTab={() => setActiveTab("bookings")}
+                    demoMode={isDemoPortal}
+                  />
 
                   {/* Upload Medical Document Action Card */}
                   <div className="bg-gradient-to-r from-teal-50 to-emerald-50 rounded-2xl p-4 border border-emerald-200/60 shadow-sm flex items-center justify-between">
@@ -894,7 +1121,103 @@ export function PatientPortal({ token }: { token: string }) {
                 </div>
               )}
 
-              {/* TAB 2: WHATSAPP-STYLED URGENT CARE CHAT INTERFACE */}
+              {/* TAB 2: DOCTOR REVIEWED LAB REPORTS & PUSH MESSAGES */}
+              {activeTab === "reports" && (
+                <div className="p-4 space-y-4">
+                  <div className="bg-white rounded-2xl p-4 border border-slate-200 shadow-xs flex items-center justify-between gap-3">
+                    <div>
+                      <h2 className="text-sm font-extrabold text-slate-900">Reports &amp; Doctor Remarks</h2>
+                      <p className="text-[11px] text-slate-500">
+                        Chronological history of your lab reports, scans &amp; doctor remarks
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setUploadModalOpen(true)}
+                      className="rounded-xl bg-[#071426] hover:bg-[#0B1F3A] text-white text-[11px] font-bold px-3 py-2 shrink-0 cursor-pointer"
+                    >
+                      + Upload
+                    </button>
+                  </div>
+
+                  {(data.doctor_messages?.length ?? 0) > 0 && (
+                    <div className="space-y-2">
+                      <div className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
+                        Messages from Your Doctor ({data.doctor_messages?.length})
+                      </div>
+                      {data.doctor_messages!.map((msg) => (
+                        <div key={msg.id} className="rounded-2xl bg-gradient-to-r from-[#071426] to-[#0B2A4A] text-white p-3.5 space-y-1 shadow-sm">
+                          <div className="flex items-center justify-between text-[10px]">
+                            <span className="font-extrabold text-[#18bfc5]">{msg.doctor_name}</span>
+                            <span className="text-slate-300">{format(msg.created_at, true)}</span>
+                          </div>
+                          <p className="text-xs text-slate-100 leading-relaxed">{msg.message}</p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  <div className="space-y-2.5">
+                    <div className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
+                      Uploaded Reports ({data.documents?.length ?? 0})
+                    </div>
+                    {!data.documents || data.documents.length === 0 ? (
+                      <div className="bg-white rounded-2xl p-6 border border-dashed border-slate-200 text-center space-y-2">
+                        <FileText className="size-8 text-slate-300 mx-auto" />
+                        <p className="text-xs font-semibold text-slate-600">No reports uploaded yet</p>
+                        <p className="text-[11px] text-slate-400">
+                          Upload blood test reports or scans here so your doctor can review them in the CRM and send remarks.
+                        </p>
+                      </div>
+                    ) : (
+                      data.documents.map((doc) => (
+                        <div key={doc.id} className="bg-white rounded-2xl p-3.5 border border-slate-200 shadow-xs space-y-2">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <span className="text-xs font-extrabold text-slate-900">{doc.title}</span>
+                                <span
+                                  className={`px-1.5 py-0.5 rounded text-[9px] font-extrabold uppercase ${
+                                    doc.doctor_remark
+                                      ? "bg-emerald-100 text-emerald-800"
+                                      : "bg-amber-100 text-amber-800"
+                                  }`}
+                                >
+                                  {doc.doctor_remark ? "Doctor Reviewed" : "Pending Review"}
+                                </span>
+                              </div>
+                              <div className="text-[10px] text-slate-500 mt-0.5">
+                                {doc.document_type.replace("_", " ").toUpperCase()} • {format(doc.created_at, true)}
+                              </div>
+                            </div>
+                            {doc.file_url && (
+                              <a
+                                href={doc.file_url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-emerald-50 text-[11px] font-bold text-[#087fb9] shrink-0"
+                              >
+                                Open <ExternalLink className="size-3" />
+                              </a>
+                            )}
+                          </div>
+                          {doc.doctor_remark && (
+                            <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-2.5 text-xs text-emerald-900">
+                              <div className="text-[10px] font-extrabold text-emerald-700 mb-0.5">
+                                Remark by {doc.reviewed_by || "Doctor"}
+                                {doc.reviewed_at ? ` • ${format(doc.reviewed_at, true)}` : ""}
+                              </div>
+                              <p>{doc.doctor_remark}</p>
+                            </div>
+                          )}
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* TAB 3: WHATSAPP-STYLED URGENT CARE CHAT INTERFACE */}
               {activeTab === "chat" && (
                 <div className="flex flex-col h-full min-h-[500px]">
                   {/* WhatsApp-Style Emerald Top Banner */}
@@ -1297,7 +1620,7 @@ export function PatientPortal({ token }: { token: string }) {
               <button
                 type="button"
                 onClick={() => setActiveTab("vault")}
-                className={`flex flex-col items-center gap-1 transition ${
+                className={`flex flex-col items-center gap-1 transition cursor-pointer ${
                   activeTab === "vault" ? "text-emerald-700 font-bold" : "text-slate-400 hover:text-slate-700"
                 }`}
               >
@@ -1309,8 +1632,24 @@ export function PatientPortal({ token }: { token: string }) {
 
               <button
                 type="button"
+                onClick={() => setActiveTab("reports")}
+                className={`flex flex-col items-center gap-1 transition relative cursor-pointer ${
+                  activeTab === "reports" ? "text-emerald-700 font-bold" : "text-slate-400 hover:text-slate-700"
+                }`}
+              >
+                <div className={`p-1 rounded-xl ${activeTab === "reports" ? "bg-emerald-50" : ""}`}>
+                  <UploadCloud className="size-5" />
+                </div>
+                {(data.doctor_messages?.length ?? 0) > 0 && (
+                  <span className="absolute top-0 right-0 size-2 rounded-full bg-rose-500" />
+                )}
+                <span className="text-[10px]">Reports</span>
+              </button>
+
+              <button
+                type="button"
                 onClick={() => setActiveTab("chat")}
-                className={`flex flex-col items-center gap-1 transition relative ${
+                className={`flex flex-col items-center gap-1 transition relative cursor-pointer ${
                   activeTab === "chat" ? "text-emerald-700 font-bold" : "text-slate-400 hover:text-slate-700"
                 }`}
               >
