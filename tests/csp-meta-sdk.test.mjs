@@ -79,6 +79,13 @@ test("middleware defines a strict Content Security Policy allowing Meta SDK and 
 
   // 4. Validate core baseline security controls are intact
   assert.deepEqual(directives["default-src"], ["'self'"]);
+  assert.ok(directives["media-src"], "media-src directive must exist for Myna voice playback");
+  assert.ok(
+    directives["media-src"].includes("'self'") &&
+      directives["media-src"].includes("data:") &&
+      directives["media-src"].includes("blob:"),
+    "media-src must allow 'self', data:, and blob: for Sarvam/Myna voice audio"
+  );
   assert.deepEqual(directives["object-src"], ["'none'"]);
   assert.deepEqual(directives["base-uri"], ["'self'"]);
   assert.deepEqual(directives["form-action"], ["'self'"]);

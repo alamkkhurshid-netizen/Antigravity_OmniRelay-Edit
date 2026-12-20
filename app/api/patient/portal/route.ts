@@ -17,8 +17,159 @@ function cookieValue(request: Request) {
   return value ? decodeURIComponent(value.slice(cookieName.length + 1)) : "";
 }
 
+function buildDemoPortalPayload() {
+  const now = Date.now();
+  const upcomingStart = new Date(now + 42 * 3600 * 1000).toISOString();
+  const upcomingEnd = new Date(now + 42.5 * 3600 * 1000).toISOString();
+  const pastStart = new Date(now - 9 * 24 * 3600 * 1000).toISOString();
+  const pastEnd = new Date(now - 9 * 24 * 3600 * 1000 + 1800 * 1000).toISOString();
+  const followUp = new Date(now + 7 * 24 * 3600 * 1000).toISOString();
+
+  return {
+    scope: "all",
+    is_demo: true,
+    expires_at: new Date(now + 24 * 3600 * 1000).toISOString(),
+    business: "Aurelia Medicity · Kolkata",
+    primary_doctor: "Aarav Sengupta (MD)",
+    patient: {
+      full_name: "Aarav Sharma (Preview Patient)",
+      age: 34,
+      locality: "Salt Lake Sector V",
+      pincode: "700091",
+      phone: "+91 98300 00000",
+    },
+    appointments: [
+      {
+        id: "demo-apt-upcoming",
+        starts_at: upcomingStart,
+        ends_at: upcomingEnd,
+        status: "confirmed",
+        payment_status: "paid",
+        payment: { mode: "full_online", amount_paise: 80000, currency: "INR", status: "paid", paid_at: pastStart },
+        service_id: "demo-svc-1",
+        location_id: "demo-loc-1",
+        resource_id: "demo-doc-1",
+        service: "Follow-Up Consultation & Report Review",
+        location: "Main Chamber · Desk 4, Salt Lake",
+        provider: "Dr. Aarav Sengupta (MD)",
+        slug: "aurelia-medicity",
+      },
+      {
+        id: "demo-apt-past",
+        starts_at: pastStart,
+        ends_at: pastEnd,
+        status: "completed",
+        payment_status: "paid",
+        payment: null,
+        service_id: "demo-svc-1",
+        location_id: "demo-loc-1",
+        resource_id: "demo-doc-1",
+        service: "First OPD Consultation",
+        location: "Main Chamber · Desk 4, Salt Lake",
+        provider: "Dr. Aarav Sengupta (MD)",
+        slug: "aurelia-medicity",
+      },
+    ],
+    visits: [
+      {
+        id: "demo-visit-1",
+        occurred_at: pastStart,
+        encounter_type: "OPD Consultation",
+        follow_up_at: followUp,
+        follow_up_status: "scheduled",
+      },
+    ],
+    prescriptions: [
+      {
+        id: "demo-rx-1",
+        prescription_number: "SYN-RX-2026-014",
+        issued_at: pastStart,
+        diagnosis: "Acid Peptic Discomfort · Glycemic Monitoring",
+        advice: "Have dinner 2 hours before sleep, walk 20 mins daily, upload fasting sugar report before review.",
+        tests_requested: "FBS, PPBS, HbA1c, LFT",
+        follow_up_at: followUp,
+        items: [
+          {
+            medicine_name: "Tab. Pan-D (Pantoprazole 40mg + Domperidone)",
+            dosage: "1 Tab",
+            frequency: "1-0-0",
+            duration: "14 Days",
+            instructions: "Before breakfast with lukewarm water",
+          },
+          {
+            medicine_name: "Cap. Enterogermina Probiotic",
+            dosage: "1 Cap",
+            frequency: "1-0-1",
+            duration: "5 Days",
+            instructions: "After lunch and dinner",
+          },
+          {
+            medicine_name: "Tab. Metformin XR 500mg",
+            dosage: "1 Tab",
+            frequency: "0-0-1",
+            duration: "30 Days",
+            instructions: "After dinner",
+          },
+        ],
+      },
+    ],
+    care_plans: [
+      {
+        id: "demo-plan-1",
+        title: "7-Day Fasting Blood Sugar & Gut Recovery Protocol",
+        plan_type: "chronic_care",
+        status: "active",
+        starts_on: pastStart,
+        target_date: followUp,
+        next_review_at: upcomingStart,
+        reminder_status: "scheduled",
+        reminder_scheduled_for: upcomingStart,
+      },
+    ],
+    documents: [
+      {
+        id: "demo-doc-1",
+        title: "Digital Prescription #SYN-RX-2026-014.pdf",
+        document_type: "prescription",
+        storage_path: "",
+        file_url: null,
+        mime_type: "application/pdf",
+        file_size_bytes: 184320,
+        uploaded_by_patient: false,
+        doctor_remark: "Reviewed by Dr. Sengupta — continue morning dose and repeat HbA1c in 7 days.",
+        created_at: pastStart,
+      },
+      {
+        id: "demo-doc-2",
+        title: "Fasting Lipid & HbA1c Report.pdf",
+        document_type: "lab_report",
+        storage_path: "",
+        file_url: null,
+        mime_type: "application/pdf",
+        file_size_bytes: 412000,
+        uploaded_by_patient: true,
+        doctor_remark: "Received on Care Vault. Will discuss values at Friday review.",
+        created_at: pastStart,
+      },
+    ],
+    doctor_messages: [
+      {
+        id: "demo-msg-1",
+        doctor_name: "Dr. Aarav Sengupta (MD)",
+        message: "Please upload your fasting blood report before Friday 11:00 AM so I can finalize your next 30-day dose.",
+        is_read: false,
+        created_at: pastStart,
+      },
+    ],
+    data_requests: [],
+  };
+}
+
 export async function GET(request: Request) {
   const linkToken = new URL(request.url).searchParams.get("token") ?? "";
+  if (linkToken === "demo-portal") {
+    return NextResponse.json(buildDemoPortalPayload(), { headers });
+  }
   let sessionToken = cookieValue(request);
   if (!sessionToken && !/^[a-f0-9]{64}$/.test(linkToken)) return NextResponse.json({ error: "This secure link is invalid or has expired." }, { status: 400, headers });
   const admin = adminClient();

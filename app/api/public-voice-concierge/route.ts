@@ -8,6 +8,11 @@ import {
   retrievePublicRagContext,
 } from "@/lib/ai/synthycon-public-rag";
 import { DEMO_LANGUAGES, type DemoLanguageId } from "@/lib/sandbox/cached-workflows";
+import {
+  cleanEnvValue,
+  fetchWithGeminiFallback,
+  fetchWithGroqFallback,
+} from "@/lib/ai/model-resolver";
 
 export const dynamic = "force-dynamic";
 
@@ -59,7 +64,7 @@ function normalizeQuestionKey(text: string): string {
 }
 
 async function transcribeWithGroqWhisper(audioFile: Blob): Promise<string | null> {
-  const groqKey = process.env.GROQ_API_KEY;
+  const groqKey = cleanEnvValue(process.env.GROQ_API_KEY, "GROQ_API_KEY");
   if (!groqKey) return null;
   try {
     const fd = new FormData();
@@ -101,7 +106,7 @@ async function generateRagReply({
     contextText,
   ].join("\n");
 
-  const groqKey = process.env.GROQ_API_KEY;
+  const groqKey = cleanEnvValue(process.env.GROQ_API_KEY, "GROQ_API_KEY");
   if (groqKey) {
     try {
       const messages = [
@@ -115,35 +120,32 @@ async function generateRagReply({
           .filter((m) => m.content),
         { role: "user", content: question },
       ];
-      const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${groqKey}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          model: process.env.GROQ_RAG_MODEL || "llama-3.1-8b-instant",
+      const { response: res, model, lastStatus } = await fetchWithGroqFallback({
+        apiKey: groqKey,
+        preferredModel: process.env.GROQ_RAG_MODEL || "qwen/qwen3.8-27b",
+        bodyWithoutModel: {
           messages,
           temperature: 0.25,
           max_tokens: 180,
-        }),
+        },
       });
-      if (res.ok) {
+      if (res?.ok) {
         const json = (await res.json()) as {
           choices?: Array<{ message?: { content?: string } }>;
         };
         const out = json.choices?.[0]?.message?.content;
         if (out?.trim()) return { text: sanitizeSpokenText(out), source: "groq" };
+      } else {
+        console.warn("[concierge] groq fallback status", lastStatus, "model", model);
       }
-    } catch {
-      // Fall through to Gemini fallback
+    } catch (err) {
+      console.warn("[concierge] groq error", err instanceof Error ? err.message : "unknown");
     }
   }
 
-  const geminiKey = process.env.GEMINI_API_KEY;
+  const geminiKey = cleanEnvValue(process.env.GEMINI_API_KEY, "GEMINI_API_KEY");
   if (geminiKey) {
     try {
-      const model = process.env.GEMINI_MODEL || "gemini-2.5-flash-lite";
       const contents = [
         ...history
           .slice(-6)
@@ -154,30 +156,28 @@ async function generateRagReply({
           .filter((m) => m.parts[0].text),
         { role: "user", parts: [{ text: question }] },
       ];
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "x-goog-api-key": geminiKey,
-          },
-          body: JSON.stringify({
-            systemInstruction: { parts: [{ text: systemPrompt }] },
-            contents,
-            generationConfig: { temperature: 0.25, maxOutputTokens: 180 },
-          }),
-        }
-      );
-      if (res.ok) {
+      const { response: res, model, lastStatus } = await fetchWithGeminiFallback({
+        apiKey: geminiKey,
+        preferredModel: "gemini-flash-lite-latest",
+        buildUrl: (m) =>
+          `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`,
+        body: {
+          systemInstruction: { parts: [{ text: systemPrompt }] },
+          contents,
+          generationConfig: { temperature: 0.25, maxOutputTokens: 180 },
+        },
+      });
+      if (res?.ok) {
         const json = (await res.json()) as {
           candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
         };
         const text = json.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("") || "";
         if (text.trim()) return { text: sanitizeSpokenText(text), source: "gemini" };
+      } else {
+        console.warn("[concierge] gemini fallback status", lastStatus, "model", model);
       }
-    } catch {
-      // Fall through to non-repetitive RAG composer
+    } catch (err) {
+      console.warn("[concierge] gemini error", err instanceof Error ? err.message : "unknown");
     }
   }
 
@@ -210,7 +210,7 @@ async function synthesizeMynaAudio({
     return { audioDataUrl: null, ttsCached: false };
   }
 
-  const sarvamKey = process.env.SARVAM_API_KEY;
+  const sarvamKey = cleanEnvValue(process.env.SARVAM_API_KEY, "SARVAM_API_KEY");
   if (!sarvamKey) {
     return { audioDataUrl: null, ttsCached: false };
   }

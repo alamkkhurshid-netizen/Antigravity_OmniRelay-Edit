@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { supabaseUrl } from "@/lib/supabase/config";
+import { fetchWithGeminiFallback } from "@/lib/ai/model-resolver";
 
 const COOKIE_NAME = "omnirelay_patient_session";
 const HEADERS = { "Cache-Control": "no-store, max-age=0", "Referrer-Policy": "no-referrer" };
@@ -125,26 +126,25 @@ export async function POST(request: Request) {
 
   let extracted: ExtractedMedicine[] = [];
   try {
-    const resp = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${geminiKey}`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          contents: [
-            {
-              parts: [
-                { text: prompt },
-                { inlineData: { mimeType, data: rawBase64 } },
-              ],
-            },
-          ],
-          generationConfig: { responseMimeType: "application/json" },
-        }),
-      }
-    );
+    const { response: resp } = await fetchWithGeminiFallback({
+      apiKey: geminiKey,
+      preferredModel: "gemini-flash-latest",
+      buildUrl: (m) =>
+        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`,
+      body: {
+        contents: [
+          {
+            parts: [
+              { text: prompt },
+              { inlineData: { mimeType, data: rawBase64 } },
+            ],
+          },
+        ],
+        generationConfig: { responseMimeType: "application/json" },
+      },
+    });
 
-    if (resp.ok) {
+    if (resp?.ok) {
       const json = (await resp.json()) as {
         candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
       };

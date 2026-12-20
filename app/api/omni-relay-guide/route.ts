@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getWorkspace } from "@/lib/workspace";
 import { guideContextForConversation, guideSystemPrompt } from "@/lib/omni-relay-guide";
+import { fetchWithGeminiFallback } from "@/lib/ai/model-resolver";
 
 type ChatTurn = { role?: string; text?: string };
 const encoder = new TextEncoder();
@@ -20,8 +21,17 @@ export async function POST(request: Request) {
   const history = Array.isArray(payload.history) ? payload.history.slice(-6).map(cleanTurn).filter(Boolean) : [];
   const guide = guideContextForConversation(String(payload.pathname ?? ""), question, Array.isArray(payload.history) ? payload.history.slice(-6) : []);
   const contents = [...history, { role: "user", parts: [{ text: question }] }];
-  const model = process.env.GEMINI_MODEL ?? "gemini-2.5-flash";
-  const upstream = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`, { method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey }, body: JSON.stringify({ systemInstruction: { parts: [{ text: guideSystemPrompt(guide.primary, guide.related) }] }, contents, generationConfig: { temperature: 0.1, maxOutputTokens: 420 } }) }).catch(() => null);
+  const { response: upstream } = await fetchWithGeminiFallback({
+    apiKey,
+    preferredModel: "gemini-flash-latest",
+    buildUrl: (m) =>
+      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:streamGenerateContent?alt=sse`,
+    body: {
+      systemInstruction: { parts: [{ text: guideSystemPrompt(guide.primary, guide.related) }] },
+      contents,
+      generationConfig: { temperature: 0.1, maxOutputTokens: 420 },
+    },
+  });
   if (!upstream?.ok || !upstream.body) return NextResponse.json({ error: "Synthycon Guide is temporarily unavailable. Please try again." }, { status: 503 });
   const reader = upstream.body.getReader(); const decoder = new TextDecoder(); let buffer = "";
   const emitEvents = (controller: ReadableStreamDefaultController<Uint8Array>, final = false) => { const events = buffer.split(/\r?\n\r?\n/); buffer = final ? "" : (events.pop() ?? ""); for (const event of final ? events.filter(Boolean) : events) for (const rawLine of event.split(/\r?\n/)) { const line = rawLine.trim(); if (!line.startsWith("data:")) continue; try { const text = textFromGeminiEvent(JSON.parse(line.slice(5).trim())); if (text) controller.enqueue(encoder.encode(text)); } catch { /* Ignore a malformed upstream event. */ } } };

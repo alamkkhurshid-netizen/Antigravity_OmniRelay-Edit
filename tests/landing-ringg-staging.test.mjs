@@ -265,8 +265,10 @@ test("Ringg-style Synthycon staging homepage renders all sections using Synthyco
   assert.match(engagementMod, /verifySignedEngagement/);
   assert.match(ragMod, /findCachedPublicFaq/);
   assert.match(ragMod, /retrievePublicRagContext/);
-  assert.match(conciergeApi, /llama-3\.1-8b-instant/);
-  assert.match(conciergeApi, /gemini-2\.5-flash-lite/);
+  assert.match(conciergeApi, /fetchWithGroqFallback/);
+  assert.match(conciergeApi, /fetchWithGeminiFallback/);
+  assert.match(conciergeApi, /qwen\/qwen3\.8-27b/);
+  assert.match(conciergeApi, /gemini-flash-lite-latest/);
   assert.match(conciergeApi, /bulbul:v3/);
   assert.match(conciergeApi, /shruti/);
   assert.match(conciergeApi, /concierge_question_logs/);
@@ -275,8 +277,15 @@ test("Ringg-style Synthycon staging homepage renders all sections using Synthyco
   assert.match(voiceWidget, /Synthycon.*Own Language Model/);
   assert.match(voiceWidget, /voiceSessionActiveRef/);
   assert.match(voiceWidget, /rec\.continuous = true/);
+  assert.match(voiceWidget, /dataUrlToBlobUrl/);
   assert.doesNotMatch(voiceWidget, /speechSynthesis/);
   assert.match(chrome, /<SynthyconVoiceWidget/);
   assert.match(sandbox, /Powered by Myna/);
   assert.match(sandbox, /getCachedDemoAudioUrl/);
+
+  // Verify full Patient Portal preview mode and CSP audio playback support
+  const patientPage = read("app/patient/page.tsx");
+  const patientApi = read("app/api/patient/portal/route.ts");
+  assert.match(patientPage, /demo === "portal"/);
+  assert.match(patientApi, /buildDemoPortalPayload/);
 });

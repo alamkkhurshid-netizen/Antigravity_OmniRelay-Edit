@@ -252,12 +252,20 @@ export function DemoCarePassView({
             )}
           </div>
 
-          <Link
-            href="/pricing#simulator"
-            className="w-full inline-flex items-center justify-center gap-2 h-11 rounded-xl bg-[#F97316] hover:bg-[#EA580C] text-white text-xs font-extrabold shadow-md transition"
-          >
-            Calculate Monthly Plan for {clinicName} →
-          </Link>
+          <div className="space-y-2">
+            <Link
+              href="/patient?demo=portal"
+              className="w-full inline-flex items-center justify-center gap-2 h-11 rounded-xl bg-[#071426] hover:bg-[#0B1F3A] text-white text-xs font-extrabold shadow-md transition"
+            >
+              Open Full 3-Tab Patient Portal (Rx, Chat &amp; Vault) →
+            </Link>
+            <Link
+              href="/pricing#simulator"
+              className="w-full inline-flex items-center justify-center gap-2 h-11 rounded-xl bg-[#F97316] hover:bg-[#EA580C] text-white text-xs font-extrabold shadow-md transition"
+            >
+              Calculate Monthly Plan for {clinicName} →
+            </Link>
+          </div>
         </div>
       </div>
     </main>

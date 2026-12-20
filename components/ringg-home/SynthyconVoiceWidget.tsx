@@ -22,6 +22,8 @@ type ConciergeMessage = {
   text: string;
   cachedLabel?: string;
   actionCard?: { label: string; href: string };
+  audioUrl?: string | null;
+  audioDataUrl?: string | null;
 };
 
 type SpeechRecognitionInstance = {
@@ -65,6 +67,31 @@ function bumpGlobalEngagement() {
   }
 }
 
+const SILENT_WAV_DATA_URI =
+  "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA";
+
+function dataUrlToBlobUrl(src: string): { url: string; revoke: boolean } {
+  if (!src.startsWith("data:") || typeof window === "undefined") {
+    return { url: src, revoke: false };
+  }
+  try {
+    const commaIdx = src.indexOf(",");
+    if (commaIdx === -1) return { url: src, revoke: false };
+    const header = src.slice(5, commaIdx);
+    const base64 = src.slice(commaIdx + 1);
+    const mime = header.split(";")[0] || "audio/mpeg";
+    const binary = window.atob(base64);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i += 1) {
+      bytes[i] = binary.charCodeAt(i);
+    }
+    const blob = new Blob([bytes], { type: mime });
+    return { url: URL.createObjectURL(blob), revoke: true };
+  } catch {
+    return { url: src, revoke: false };
+  }
+}
+
 export function SynthyconVoiceWidget() {
   const [open, setOpen] = useState(false);
   const [language, setLanguage] = useState<DemoLanguageId>("en-IN");
@@ -85,6 +112,8 @@ export function SynthyconVoiceWidget() {
   ]);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const audioObjectUrlRef = useRef<string | null>(null);
+  const audioUnlockedRef = useRef(false);
   const recognitionRef = useRef<SpeechRecognitionInstance | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const scrollEndRef = useRef<HTMLDivElement | null>(null);
@@ -152,12 +181,41 @@ export function SynthyconVoiceWidget() {
     }
   }, [messages, interimText, open]);
 
+  const revokeCurrentObjectUrl = useCallback(() => {
+    if (audioObjectUrlRef.current) {
+      URL.revokeObjectURL(audioObjectUrlRef.current);
+      audioObjectUrlRef.current = null;
+    }
+  }, []);
+
   const stopPlayback = useCallback(() => {
     if (audioRef.current) {
       audioRef.current.pause();
       audioRef.current = null;
     }
+    revokeCurrentObjectUrl();
     setSpeaking(false);
+  }, [revokeCurrentObjectUrl]);
+
+  const unlockAudioElement = useCallback(() => {
+    if (typeof window === "undefined") return;
+    if (!audioUnlockedRef.current && soundOnRef.current) {
+      try {
+        const el = new Audio(SILENT_WAV_DATA_URI);
+        el.volume = 0.01;
+        void el
+          .play()
+          .then(() => {
+            el.pause();
+            audioUnlockedRef.current = true;
+          })
+          .catch(() => {
+            // Browser will still allow explicit Play voice clicks
+          });
+      } catch {
+        // Ignore unlock restrictions
+      }
+    }
   }, []);
 
   const stopRecognitionHardware = useCallback(() => {
@@ -208,8 +266,8 @@ export function SynthyconVoiceWidget() {
 
   const playWarmAudio = useCallback(
     (audioUrl?: string | null, audioDataUrl?: string | null) => {
-      const src = audioDataUrl || audioUrl;
-      if (!soundOnRef.current || !src) {
+      const rawSrc = audioDataUrl || audioUrl;
+      if (!soundOnRef.current || !rawSrc) {
         resumeListeningIfActive();
         return;
       }
@@ -218,22 +276,32 @@ export function SynthyconVoiceWidget() {
       botBusyRef.current = true;
       setSpeaking(true);
 
-      const audio = new Audio(src);
+      const { url, revoke } = dataUrlToBlobUrl(rawSrc);
+      if (revoke) {
+        audioObjectUrlRef.current = url;
+      }
+
+      const audio = new Audio(url);
       audioRef.current = audio;
       audio.onended = () => {
         audioRef.current = null;
+        revokeCurrentObjectUrl();
         resumeListeningIfActive();
       };
       audio.onerror = () => {
         audioRef.current = null;
+        revokeCurrentObjectUrl();
+        setMicHint("Audio blocked or unavailable — tap 'Play voice' below to listen.");
         resumeListeningIfActive();
       };
       void audio.play().catch(() => {
         audioRef.current = null;
+        revokeCurrentObjectUrl();
+        setMicHint("Tap 'Play voice' on the reply below to hear Myna speak.");
         resumeListeningIfActive();
       });
     },
-    [resumeListeningIfActive, stopPlayback]
+    [resumeListeningIfActive, revokeCurrentObjectUrl, stopPlayback]
   );
 
   const submitQuestion = useCallback(
@@ -245,6 +313,7 @@ export function SynthyconVoiceWidget() {
       }
 
       stopPlayback();
+      unlockAudioElement();
       stopRecognitionHardware();
       botBusyRef.current = true;
       bumpGlobalEngagement();
@@ -333,6 +402,8 @@ export function SynthyconVoiceWidget() {
             text: json.answer || "",
             cachedLabel: badge,
             actionCard: json.actionCard,
+            audioUrl: json.audioUrl,
+            audioDataUrl: json.audioDataUrl,
           },
         ]);
 
@@ -351,7 +422,7 @@ export function SynthyconVoiceWidget() {
         setThinking(false);
       }
     },
-    [playWarmAudio, resumeListeningIfActive, stopPlayback, stopRecognitionHardware]
+    [playWarmAudio, resumeListeningIfActive, stopPlayback, stopRecognitionHardware, unlockAudioElement]
   );
 
   const startSpeechCycle = useCallback(() => {
@@ -499,6 +570,7 @@ export function SynthyconVoiceWidget() {
     }
 
     stopPlayback();
+    unlockAudioElement();
     setMicHint(null);
     voiceSessionActiveRef.current = true;
     botBusyRef.current = false;
@@ -511,7 +583,10 @@ export function SynthyconVoiceWidget() {
       {!open ? (
         <button
           type="button"
-          onClick={() => setOpen(true)}
+          onClick={() => {
+            unlockAudioElement();
+            setOpen(true);
+          }}
           aria-label="Open Synthycon AI Support powered by Myna"
           className="group inline-flex items-center gap-2.5 rounded-full bg-[#071426] hover:bg-slate-900 border border-white/15 px-4 py-2.5 text-xs sm:text-sm font-semibold text-white shadow-2xl shadow-slate-950/35 transition-all cursor-pointer"
         >
@@ -613,11 +688,27 @@ export function SynthyconVoiceWidget() {
                     </Link>
                   )}
                 </div>
-                {m.cachedLabel && (
-                  <span className="mt-1 text-[10px] font-medium text-gray-400 px-1">
-                    {m.cachedLabel}
-                  </span>
-                )}
+                <div className="mt-1 flex items-center gap-2 px-1">
+                  {m.cachedLabel && (
+                    <span className="text-[10px] font-medium text-gray-400">
+                      {m.cachedLabel}
+                    </span>
+                  )}
+                  {m.role === "assistant" && (m.audioDataUrl || m.audioUrl) && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        unlockAudioElement();
+                        setMicHint(null);
+                        playWarmAudio(m.audioUrl, m.audioDataUrl);
+                      }}
+                      className="inline-flex items-center gap-1 rounded-full bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 px-2 py-0.5 text-[10px] font-semibold text-[#4F46E5] cursor-pointer"
+                    >
+                      <Volume2 className="w-2.5 h-2.5" />
+                      Play voice
+                    </button>
+                  )}
+                </div>
               </div>
             ))}
 

@@ -1,6 +1,7 @@
 import crypto from "crypto";
 import { createAdminClient } from "../supabase/admin.ts";
 import { sanitizeAuditPatch, type ValidVoicePatch } from "./audit-schema.ts";
+import { cleanEnvValue, resolveGeminiModelName } from "../ai/model-resolver.ts";
 
 export interface ScreenedClinicMetrics {
   totalCalls: number;
@@ -303,9 +304,11 @@ async function enrichAuditWithGemini(
   if (!apiKey || screened.flaggedLogs.length === 0) return baseEval;
 
   try {
+    const cleanKey = cleanEnvValue(apiKey, "GEMINI_API_KEY");
+    const modelName = await resolveGeminiModelName(cleanKey, "gemini-flash-lite-latest");
     const { GoogleGenerativeAI } = await import("@google/generative-ai");
-    const genAI = new GoogleGenerativeAI(apiKey);
-    const model = genAI.getGenerativeModel({ model: "gemini-2.0-flash" });
+    const genAI = new GoogleGenerativeAI(cleanKey);
+    const model = genAI.getGenerativeModel({ model: modelName });
 
     const snippets = screened.flaggedLogs.slice(0, 15).map((l) => ({
       outcome: l.outcome,

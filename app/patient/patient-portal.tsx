@@ -161,6 +161,7 @@ function dateKey(value: Date) {
 }
 
 export function PatientPortal({ token }: { token: string }) {
+  const isDemoPortal = token === "demo-portal";
   const [data, setData] = useState<Portal | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(true);
@@ -235,7 +236,9 @@ export function PatientPortal({ token }: { token: string }) {
       } else {
         setData(body);
         setError("");
-        window.history.replaceState({}, "", "/patient");
+        if (!isDemoPortal) {
+          window.history.replaceState({}, "", "/patient");
+        }
       }
     } catch {
       setError("Network error connecting to your Health Vault.");
@@ -254,7 +257,7 @@ export function PatientPortal({ token }: { token: string }) {
       setBusy(false);
     }, 0);
     return () => window.clearTimeout(timer);
-  }, [load, token]);
+  }, [isDemoPortal, load, token]);
 
   // 2. PWA Detection & Installation Event Listener
   useEffect(() => {
@@ -288,6 +291,39 @@ export function PatientPortal({ token }: { token: string }) {
 
   // 3. Clinical Chat Messages Fetch
   const loadChat = useCallback(async (silent = false) => {
+    if (isDemoPortal) {
+      setChatMessages((prev) =>
+        prev.length > 0
+          ? prev
+          : [
+              {
+                id: "demo-c1",
+                direction: "outgoing",
+                senderLabel: "Dr. Aarav Sengupta (MD)",
+                text: "Hello Aarav — your Care Vault & free 48-hour post-visit chat window is active. Share your fasting lab report or symptoms here anytime.",
+                timestamp: new Date(Date.now() - 3 * 3600 * 1000).toISOString(),
+                status: "read",
+              },
+              {
+                id: "demo-c2",
+                direction: "incoming",
+                senderLabel: "You",
+                text: "Thank you doctor! Acidity is much better after taking Pan-D before breakfast.",
+                timestamp: new Date(Date.now() - 2 * 3600 * 1000).toISOString(),
+                status: "read",
+              },
+            ]
+      );
+      setChatContext({
+        doctor_name: "Dr. Aarav Sengupta (MD)",
+        doctor_code: "DOC-KOL-014",
+        is_within_free_window: true,
+        free_window_expires_at: new Date(Date.now() + 36 * 3600 * 1000).toISOString(),
+        emergency_remaining: 2,
+      });
+      setChatLoading(false);
+      return;
+    }
     if (!silent) setChatLoading(true);
     try {
       const scopeParam = chatScope === "clinic_desk" ? "clinic_desk" : "doctor";
@@ -318,16 +354,24 @@ export function PatientPortal({ token }: { token: string }) {
     } finally {
       if (!silent) setChatLoading(false);
     }
-  }, [chatScope, selectedChatOrgId]);
+  }, [chatScope, isDemoPortal, selectedChatOrgId]);
 
   useEffect(() => {
     if (activeTab !== "chat" || !data) return;
-    void loadChat(false);
+    const initTimer = window.setTimeout(() => {
+      void loadChat(false);
+    }, 0);
+    if (isDemoPortal) {
+      return () => window.clearTimeout(initTimer);
+    }
     const timer = window.setInterval(() => {
       void loadChat(true);
     }, 3000);
-    return () => window.clearInterval(timer);
-  }, [activeTab, data, loadChat]);
+    return () => {
+      window.clearTimeout(initTimer);
+      window.clearInterval(timer);
+    };
+  }, [activeTab, data, isDemoPortal, loadChat]);
 
   useEffect(() => {
     if (activeTab === "chat") {
@@ -350,9 +394,27 @@ export function PatientPortal({ token }: { token: string }) {
       direction: "incoming",
       text,
       timestamp: new Date().toISOString(),
-      status: "sending",
+      status: isDemoPortal ? "delivered" : "sending",
     };
     setChatMessages((prev) => [...prev, tempMsg]);
+
+    if (isDemoPortal) {
+      setTimeout(() => {
+        setChatMessages((prev) => [
+          ...prev,
+          {
+            id: `demo_reply_${Date.now()}`,
+            direction: "outgoing",
+            senderLabel: "Synthycon Clinic Concierge (Preview)",
+            text: "Preview message received. In live clinics, this delivers directly to the attending doctor's CRM inbox & WhatsApp care thread.",
+            timestamp: new Date().toISOString(),
+            status: "read",
+          },
+        ]);
+        setChatSending(false);
+      }, 350);
+      return;
+    }
 
     try {
       const res = await fetch("/api/patient/portal/chat", {
@@ -382,6 +444,14 @@ export function PatientPortal({ token }: { token: string }) {
 
     setUploading(true);
     setUploadSuccess("");
+
+    if (isDemoPortal) {
+      setUploadSuccess("Preview mode: lab upload UI validated! Live patient sessions save encrypted files to DPDP Health Vault.");
+      setSelectedFile(null);
+      setUploadTitle("");
+      setUploading(false);
+      return;
+    }
 
     const formData = new FormData();
     formData.append("file", selectedFile);
@@ -438,6 +508,11 @@ export function PatientPortal({ token }: { token: string }) {
   }, [moving, date]);
 
   async function act(action: "cancel" | "reschedule", appointment: Appointment, startsAt?: string) {
+    if (isDemoPortal) {
+      setError("Interactive Preview Mode: rescheduling & cancellation write to Supabase in live patient links.");
+      setMoving(null);
+      return;
+    }
     setBusy(true);
     setError("");
     const response = await fetch("/api/patient/portal", {
@@ -534,6 +609,19 @@ export function PatientPortal({ token }: { token: string }) {
           </div>
         )}
 
+        {/* Top Preview Banner when testing via ?demo=portal */}
+        {isDemoPortal && data && (
+          <div className="bg-teal-50 border-b border-teal-200 px-3.5 py-2 flex items-center justify-between gap-2 text-[11px] text-teal-900">
+            <span className="font-semibold">Interactive Preview Mode · Sample Health Vault</span>
+            <a
+              href="/login?next=/app/contacts"
+              className="font-bold text-teal-700 underline shrink-0"
+            >
+              CRM Login
+            </a>
+          </div>
+        )}
+
         {/* Loading / Error State Screens */}
         {busy && !data ? (
           <div className="flex-1 grid place-items-center p-8 text-center">
@@ -545,13 +633,37 @@ export function PatientPortal({ token }: { token: string }) {
           </div>
         ) : error && !data ? (
           <div className="flex-1 grid place-items-center p-8 text-center">
-            <div className="space-y-3 max-w-xs">
-              <div className="size-12 rounded-full bg-rose-100 text-rose-600 grid place-items-center mx-auto text-xl">
-                ⚠️
+            <div className="space-y-4 max-w-xs">
+              <div className="size-12 rounded-full bg-teal-50 border border-teal-200 text-teal-700 grid place-items-center mx-auto text-xl">
+                🏥
               </div>
-              <h2 className="text-sm font-bold text-slate-800">Secure link expired</h2>
-              <p className="text-xs text-slate-500">{error}</p>
-              <p className="text-[11px] text-slate-400">Return to WhatsApp and send any message to get an instant fresh login link.</p>
+              <div className="space-y-1.5">
+                <h2 className="text-sm font-bold text-slate-900">
+                  {token ? "Secure link expired" : "Synthycon Patient Care Portal"}
+                </h2>
+                <p className="text-xs text-slate-500">
+                  {token
+                    ? error
+                    : "For DPDP patient privacy, live health vaults open via a clinic-issued WhatsApp link (?token=...)."}
+                </p>
+              </div>
+              <div className="space-y-2 pt-1">
+                <a
+                  href="/patient?demo=portal"
+                  className="w-full inline-flex items-center justify-center gap-2 h-10 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition"
+                >
+                  Open Interactive Patient Portal Preview →
+                </a>
+                <a
+                  href="/patient?demo=1"
+                  className="w-full inline-flex items-center justify-center gap-2 h-9 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition"
+                >
+                  Quick Care Pass Summary Card
+                </a>
+              </div>
+              <p className="text-[11px] text-slate-400">
+                Registered patients: send any message on your clinic’s WhatsApp to receive a fresh 1-tap vault link.
+              </p>
             </div>
           </div>
         ) : data && (

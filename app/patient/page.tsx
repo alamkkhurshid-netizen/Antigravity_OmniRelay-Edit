@@ -32,6 +32,10 @@ export default async function PatientPage({
     goal = "",
   } = await searchParams;
 
+  if (demo === "portal" || token === "demo-portal") {
+    return <PatientPortal token="demo-portal" />;
+  }
+
   if (demo === "1" || token === "demo") {
     return (
       <DemoCarePassView

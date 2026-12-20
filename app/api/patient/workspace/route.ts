@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { supabaseUrl } from "@/lib/supabase/config";
+import { fetchWithGeminiFallback } from "@/lib/ai/model-resolver";
 
 const COOKIE_NAME = "omnirelay_patient_session";
 const HEADERS = { "Cache-Control": "no-store, max-age=0", "Referrer-Policy": "no-referrer" };
@@ -425,15 +426,14 @@ export async function POST(request: Request) {
     if (geminiKey) {
       try {
         const prompt = `You are MedGemma Health Guide inside a patient companion app (India, PIN code: ${pinCode || "India"}). Give a concise, 3-sentence educational answer for: "${query}". Never diagnose or prescribe medicines. End by suggesting booking a doctor consultation if symptoms persist.`;
-        const resp = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${geminiKey}`,
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] }),
-          }
-        );
-        if (resp.ok) {
+        const { response: resp } = await fetchWithGeminiFallback({
+          apiKey: geminiKey,
+          preferredModel: "gemini-flash-lite-latest",
+          buildUrl: (m) =>
+            `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`,
+          body: { contents: [{ parts: [{ text: prompt }] }] },
+        });
+        if (resp?.ok) {
           const json = (await resp.json()) as {
             candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
           };

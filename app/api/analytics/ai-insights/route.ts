@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getWorkspace } from "@/lib/workspace";
 import { generateStructuredAiInsights } from "@/lib/analytics/ai-insights";
+import { fetchWithGeminiFallback } from "@/lib/ai/model-resolver";
 
 
 export async function POST(request: Request) {
@@ -123,34 +124,29 @@ Follow these strict guidelines:
   "laborHoursSavedSummary": "Sentence explaining hours saved through automated messaging."
 }`;
 
-    const model = process.env.GEMINI_MODEL ?? "gemini-2.5-flash";
     const userPrompt = `Here are the verified, pre-aggregated clinic operational metrics for ${organization.name}:
 ${JSON.stringify(metrics, null, 2)}
 
 Produce the operational analysis JSON now.`;
 
-    const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-goog-api-key": apiKey,
+    const { response, lastStatus } = await fetchWithGeminiFallback({
+      apiKey,
+      preferredModel: "gemini-flash-latest",
+      buildUrl: (m) =>
+        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`,
+      body: {
+        contents: [{ parts: [{ text: userPrompt }] }],
+        systemInstruction: { parts: [{ text: systemPrompt }] },
+        generationConfig: {
+          temperature: 0.2,
+          maxOutputTokens: 600,
+          responseMimeType: "application/json",
         },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: userPrompt }] }],
-          systemInstruction: { parts: [{ text: systemPrompt }] },
-          generationConfig: {
-            temperature: 0.2,
-            maxOutputTokens: 600,
-            responseMimeType: "application/json",
-          },
-        }),
-      }
-    );
+      },
+    });
 
-    if (!response.ok) {
-      throw new Error(`Gemini API error: ${response.status}`);
+    if (!response || !response.ok) {
+      throw new Error(`Gemini API error: ${lastStatus}`);
     }
 
     const data = await response.json();
