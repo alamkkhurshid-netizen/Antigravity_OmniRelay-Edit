@@ -269,8 +269,9 @@ test("Ringg-style Synthycon staging homepage renders all sections using Synthyco
   assert.match(conciergeApi, /fetchWithGeminiFallback/);
   assert.match(conciergeApi, /qwen\/qwen3\.8-27b/);
   assert.match(conciergeApi, /gemini-flash-lite-latest/);
+  assert.match(conciergeApi, /sonic-3/);
   assert.match(conciergeApi, /bulbul:v3/);
-  assert.match(conciergeApi, /shruti/);
+  assert.match(conciergeApi, /priya/);
   assert.match(conciergeApi, /concierge_question_logs/);
   assert.match(ragMod, /composeNonRepetitiveRagReply/);
   assert.match(ragMod, /\/audio\/faq\/faq_greeting\.mp3/);

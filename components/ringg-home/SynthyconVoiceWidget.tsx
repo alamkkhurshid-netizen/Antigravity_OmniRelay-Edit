@@ -558,6 +558,35 @@ export function SynthyconVoiceWidget() {
     startSpeechCycleRef.current = startSpeechCycle;
   }, [startSpeechCycle]);
 
+  function handleLanguageChange(nextLang: DemoLanguageId) {
+    setLanguage(nextLang);
+    languageRef.current = nextLang;
+    setInterimText("");
+    stopPlayback();
+
+    const found = DEMO_LANGUAGES.find((l) => l.id === nextLang);
+    if (found) {
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: nextMsgId("lang"),
+          role: "assistant",
+          text: `Language switched to ${found.label} (${found.nativeLabel}). Ask your next question by voice or text.`,
+          cachedLabel: found.shortLabel,
+        },
+      ]);
+    }
+
+    if (voiceSessionActiveRef.current && !botBusyRef.current) {
+      stopRecognitionHardware();
+      window.setTimeout(() => {
+        if (voiceSessionActiveRef.current && !botBusyRef.current) {
+          startSpeechCycleRef.current();
+        }
+      }, 150);
+    }
+  }
+
   function toggleVoiceSession() {
     if (voiceActive) {
       // In MediaRecorder fallback, tapping while recording sends the buffered voice clip immediately
@@ -626,7 +655,7 @@ export function SynthyconVoiceWidget() {
               <select
                 aria-label="Myna response language"
                 value={language}
-                onChange={(e) => setLanguage(e.target.value as DemoLanguageId)}
+                onChange={(e) => handleLanguageChange(e.target.value as DemoLanguageId)}
                 className="rounded-lg bg-white/10 border border-white/15 px-1.5 py-1 text-[10.5px] font-semibold text-white outline-none cursor-pointer"
               >
                 {DEMO_LANGUAGES.map((l) => (

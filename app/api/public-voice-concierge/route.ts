@@ -29,9 +29,28 @@ const CONCIERGE_DAILY_TTS_LIMIT = Math.max(
 );
 const CONCIERGE_IP_DAILY_LIMIT = 40;
 
+const DEFAULT_CARTESIA_VOICE_ID = "47f3bbb1-2085-4f86-9955-261529f51946";
+
+const CARTESIA_LANG_MAP: Record<DemoLanguageId, string> = {
+  "en-IN": "en",
+  "hi-IN": "hi",
+  hinglish: "hi",
+  "bn-IN": "bn",
+  "ta-IN": "ta",
+  "te-IN": "te",
+  "kn-IN": "kn",
+  "ml-IN": "ml",
+  "mr-IN": "mr",
+  "gu-IN": "gu",
+};
+
 function getSarvamLangCode(langId: DemoLanguageId): string {
   const found = DEMO_LANGUAGES.find((l) => l.id === langId);
   return found ? found.sarvamCode : "en-IN";
+}
+
+function getCartesiaLangCode(langId: DemoLanguageId): string {
+  return CARTESIA_LANG_MAP[langId] || "en";
 }
 
 function getLanguageName(langId: DemoLanguageId): string {
@@ -99,7 +118,8 @@ async function generateRagReply({
     "You are Myna, Synthycon's own language model and live AI concierge.",
     "Answer ONLY using the verified Synthycon RAG context below. Never invent prices, routes, or unverified features.",
     "Never repeat the exact same opening sentence used in earlier assistant turns; answer the user's newest question directly.",
-    `Respond naturally in ${languageLabel} in a calm, warm clinic-ready conversational tone under 3 short sentences (max 70 words, plain text, no bullet symbols).`,
+    `CRITICAL LANGUAGE RULE: Respond ENTIRELY in ${languageLabel} (even if the visitor's question was written in English or another language). Never echo English sentences back verbatim when another language is selected.`,
+    `Keep your tone crisp, articulate, confident, executive, and warmly consultative under 3 short sentences (max 65 words, plain text, no bullet symbols).`,
     "If asked something outside verified Synthycon details, politely invite them to schedule a 15-minute Zoom call via Cal.com or WhatsApp +91 93304 83304.",
     "",
     "VERIFIED SYNTHYCON RAG CONTEXT:",
@@ -191,10 +211,11 @@ async function synthesizeMynaAudio({
   text: string;
   langId: DemoLanguageId;
 }): Promise<{ audioDataUrl: string | null; ttsCached: boolean }> {
+  const cartesiaLang = getCartesiaLangCode(langId);
   const sarvamLang = getSarvamLangCode(langId);
   const hashKey = crypto
     .createHash("sha256")
-    .update(`${sarvamLang}:shruti:${text}`)
+    .update(`sonic3:${cartesiaLang}:${sarvamLang}:${text}`)
     .digest("hex");
 
   const existing = ttsAudioCache.get(hashKey);
@@ -210,6 +231,53 @@ async function synthesizeMynaAudio({
     return { audioDataUrl: null, ttsCached: false };
   }
 
+  const cleanText = text.slice(0, 420);
+
+  // 1. Primary: Cartesia Sonic-3 (crisp executive 44.1kHz neural voice)
+  const cartesiaKey = cleanEnvValue(process.env.CARTESIA_API_KEY, "CARTESIA_API_KEY");
+  const voiceId =
+    cleanEnvValue(process.env.CARTESIA_VOICE_ID, "CARTESIA_VOICE_ID") ||
+    DEFAULT_CARTESIA_VOICE_ID;
+
+  if (cartesiaKey) {
+    try {
+      const cRes = await fetch("https://api.cartesia.ai/tts/bytes", {
+        method: "POST",
+        headers: {
+          "X-API-Key": cartesiaKey,
+          "Cartesia-Version": "2025-04-16",
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          model_id: "sonic-3",
+          transcript: cleanText,
+          voice: { mode: "id", id: voiceId },
+          output_format: { container: "mp3", bit_rate: 128000, sample_rate: 44100 },
+          language: cartesiaLang,
+          generation_config: { speed: 1.04 },
+        }),
+      });
+      if (cRes.ok) {
+        const buf = Buffer.from(await cRes.arrayBuffer());
+        if (buf.byteLength > 256) {
+          globalDailyTtsState.count += 1;
+          const dataUrl = `data:audio/mp3;base64,${buf.toString("base64")}`;
+          if (ttsAudioCache.size >= MAX_CACHE_CLIPS) {
+            const oldestKey = ttsAudioCache.keys().next().value;
+            if (oldestKey) ttsAudioCache.delete(oldestKey);
+          }
+          ttsAudioCache.set(hashKey, dataUrl);
+          return { audioDataUrl: dataUrl, ttsCached: false };
+        }
+      } else {
+        console.warn("[concierge] cartesia status", cRes.status);
+      }
+    } catch (err) {
+      console.warn("[concierge] cartesia error", err instanceof Error ? err.message : "unknown");
+    }
+  }
+
+  // 2. Fallback: Sarvam bulbul:v3 (crisp priya voice at energetic 1.07 pace)
   const sarvamKey = cleanEnvValue(process.env.SARVAM_API_KEY, "SARVAM_API_KEY");
   if (!sarvamKey) {
     return { audioDataUrl: null, ttsCached: false };
@@ -223,11 +291,11 @@ async function synthesizeMynaAudio({
         "api-subscription-key": sarvamKey,
       },
       body: JSON.stringify({
-        text: text.slice(0, 420),
+        text: cleanText,
         target_language_code: sarvamLang,
-        speaker: "shruti",
+        speaker: "priya",
         model: "bulbul:v3",
-        pace: 0.89,
+        pace: 1.07,
         temperature: 0.45,
         speech_sample_rate: 24000,
         output_audio_codec: "mp3",

@@ -168,6 +168,10 @@ function buildDemoPortalPayload() {
 export async function GET(request: Request) {
   const linkToken = new URL(request.url).searchParams.get("token") ?? "";
   if (linkToken === "demo-portal") {
+    const accept = (request.headers.get("accept") ?? "").toLowerCase();
+    if (accept.includes("text/html")) {
+      return NextResponse.redirect(new URL("/patient?demo=portal", request.url), 307);
+    }
     return NextResponse.json(buildDemoPortalPayload(), { headers });
   }
   let sessionToken = cookieValue(request);
