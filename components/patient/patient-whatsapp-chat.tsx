@@ -99,12 +99,12 @@ function formatDayLabel(iso: string) {
 
 function MedicsDoubleTick({ status, light = false }: { status?: string; light?: boolean }) {
   if (status === "sending") {
-    return <Clock className={`size-3 inline-block shrink-0 ${light ? "text-white/80" : "text-[#ADADAD]"}`} />;
+    return <Clock className={`size-3 inline-block shrink-0 ${light ? "text-white/80" : "text-[#5A6270]"}`} />;
   }
   if (status === "failed") {
     return <AlertTriangle className="size-3 text-rose-300 inline-block shrink-0" />;
   }
-  const color = light ? "#FFFFFF" : status === "delivered" || status === "read" ? "#199A8E" : "#ADADAD";
+  const color = light ? "#FFFFFF" : status === "delivered" || status === "read" ? "#199A8E" : "#5A6270";
   return (
     <svg
       width="15"
@@ -288,7 +288,7 @@ export function PatientWhatsappChat({
         <div className="flex items-center justify-between gap-2 mb-4">
           <div>
             <h2 className="text-[24px] leading-tight font-semibold text-[#101623]">Message</h2>
-            <p className="text-xs text-[#717784] mt-0.5">
+            <p className="text-xs text-[#5A6270] mt-0.5">
               {patientName.split(" ")[0]}&apos;s Care Inbox · {businessName}
             </p>
           </div>
@@ -321,19 +321,19 @@ export function PatientWhatsappChat({
         {/* Expandable Medics Search Pill */}
         {searchOpen && (
           <div className="mb-3 flex items-center gap-2 rounded-[24px] bg-[#FBFBFB] border border-[#E8F3F1] px-3.5 h-10">
-            <Search className="size-4 text-[#ADADAD] shrink-0" />
+            <Search className="size-4 text-[#5A6270] shrink-0" />
             <input
               type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search doctors, clinic desk or topics..."
-              className="w-full bg-transparent text-xs text-[#101623] placeholder:text-[#ADADAD] focus:outline-none"
+              className="w-full bg-transparent text-xs text-[#101623] placeholder:text-[#5A6270] focus:outline-none"
             />
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => setSearchQuery("")}
-                className="text-[#ADADAD] hover:text-[#101623]"
+                className="text-[#5A6270] hover:text-[#101623]"
               >
                 <X className="size-3.5" />
               </button>
@@ -370,7 +370,7 @@ export function PatientWhatsappChat({
         {/* Message List Rows (matching Figma 1:951) */}
         <div className="flex-1 space-y-4">
           {channels.length === 0 ? (
-            <div className="py-12 text-center text-xs text-[#ADADAD]">
+            <div className="py-12 text-center text-xs text-[#5A6270]">
               No clinical messages match your filter.
             </div>
           ) : (
@@ -403,7 +403,7 @@ export function PatientWhatsappChat({
                   </div>
 
                   <div className="flex items-center justify-between gap-2 mt-1">
-                    <p className="text-[12.5px] text-[#ADADAD] truncate">
+                    <p className="text-[12.5px] text-[#5A6270] truncate">
                       {ch.preview}
                     </p>
                     <div className="shrink-0">
@@ -424,7 +424,7 @@ export function PatientWhatsappChat({
 
         {/* Bottom DPDP Privacy Bar + Medics Floating Teal Chat FAB */}
         <div className="pt-6 flex items-center justify-between gap-3">
-          <span className="text-[11px] text-[#ADADAD] flex items-center gap-1">
+          <span className="text-[11px] text-[#5A6270] flex items-center gap-1">
             <ShieldCheck className="size-3.5 text-[#199A8E]" />
             <span>DPDP encrypted clinical messaging</span>
           </span>
@@ -469,7 +469,7 @@ export function PatientWhatsappChat({
               </span>
               <ShieldCheck className="size-4 text-[#199A8E] shrink-0" />
             </div>
-            <p className="text-[11px] text-[#717784] truncate">{activeThreadSubtitle}</p>
+            <p className="text-[11px] text-[#5A6270] truncate">{activeThreadSubtitle}</p>
           </button>
         </div>
 
@@ -507,18 +507,18 @@ export function PatientWhatsappChat({
             <button
               type="button"
               onClick={() => setContactInfoOpen(false)}
-              className="p-1 text-[#717784] hover:text-[#101623] cursor-pointer"
+              className="p-1 text-[#5A6270] hover:text-[#101623] cursor-pointer"
             >
               <X className="size-4" />
             </button>
           </div>
           <div className="grid grid-cols-2 gap-2 text-[11px]">
             <div className="rounded-xl bg-white p-2.5 border border-[#E8F3F1]">
-              <div className="text-[10px] uppercase tracking-wider text-[#ADADAD]">Clinic</div>
+              <div className="text-[10px] uppercase tracking-wider text-[#5A6270]">Clinic</div>
               <div className="font-semibold text-[#101623] truncate mt-0.5">{businessName}</div>
             </div>
             <div className="rounded-xl bg-white p-2.5 border border-[#E8F3F1]">
-              <div className="text-[10px] uppercase tracking-wider text-[#ADADAD]">24h Window</div>
+              <div className="text-[10px] uppercase tracking-wider text-[#5A6270]">24h Window</div>
               <div className="font-semibold text-[#199A8E] mt-0.5">
                 {freeWindowActive ? "Active · Free" : "Window Ended"}
               </div>
@@ -548,7 +548,7 @@ export function PatientWhatsappChat({
                 ? "Priority Clinical Escalation"
                 : "Consultation Start"}
           </div>
-          <p className="text-[12px] text-[#ADADAD] mt-0.5">
+          <p className="text-[12px] text-[#5A6270] mt-0.5">
             Messages sync directly with {businessName} care team.
           </p>
         </div>
@@ -556,7 +556,7 @@ export function PatientWhatsappChat({
         {chatLoading && messages.length === 0 ? (
           <div className="text-center py-10 space-y-2">
             <Loader2 className="size-5 animate-spin text-[#199A8E] mx-auto" />
-            <p className="text-xs text-[#ADADAD]">Loading conversation history…</p>
+            <p className="text-xs text-[#5A6270]">Loading conversation history…</p>
           </div>
         ) : (
           groupedMessages.map((group) => (
@@ -629,7 +629,7 @@ export function PatientWhatsappChat({
                         <div className="text-[13.5px] font-semibold text-[#101623] leading-tight">
                           {msg.senderLabel || `Dr. ${resolvedDoctorName}`}
                         </div>
-                        <div className="text-[10.5px] text-[#ADADAD] tabular-nums">
+                        <div className="text-[10.5px] text-[#5A6270] tabular-nums">
                           {formatMsgTime(msg.timestamp)}
                         </div>
                       </div>
@@ -738,7 +738,7 @@ export function PatientWhatsappChat({
                 key={prompt}
                 type="button"
                 onClick={() => onQuickSendText(prompt)}
-                className="px-2.5 py-1 rounded-full bg-[#FBFBFB] hover:bg-[#E8F3F1] border border-[#E8F3F1] text-[11px] text-[#717784] hover:text-[#199A8E] whitespace-nowrap transition cursor-pointer"
+                className="px-2.5 py-1 rounded-full bg-[#FBFBFB] hover:bg-[#E8F3F1] border border-[#E8F3F1] text-[11px] text-[#5A6270] hover:text-[#199A8E] whitespace-nowrap transition cursor-pointer"
               >
                 + {prompt}
               </button>
@@ -763,12 +763,12 @@ export function PatientWhatsappChat({
                 ? "Switch to Reception to reply…"
                 : "Type message ..."
             }
-            className="w-full bg-transparent text-[13.5px] text-[#101623] placeholder:text-[#ADADAD] focus:outline-none disabled:opacity-50"
+            className="w-full bg-transparent text-[13.5px] text-[#101623] placeholder:text-[#5A6270] focus:outline-none disabled:opacity-50"
           />
           <button
             type="button"
             onClick={onOpenUploadModal}
-            className="text-[#ADADAD] hover:text-[#199A8E] transition shrink-0 cursor-pointer"
+            className="text-[#5A6270] hover:text-[#199A8E] transition shrink-0 cursor-pointer"
             title="Attach lab report or scan"
           >
             <Paperclip className="size-4" />

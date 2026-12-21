@@ -446,7 +446,7 @@ function LiveBookingComposer({
           {mode === "doctor" ? "3." : "2."} Select Service
         </div>
         {availableServices.length === 0 ? (
-          <p className="text-xs text-[#717784] bg-[#FBFBFB] p-3 rounded-xl border border-[#E8F3F1]">
+          <p className="text-xs text-[#5A6270] bg-[#FBFBFB] p-3 rounded-xl border border-[#E8F3F1]">
             General consultation booking available at this chamber.
           </p>
         ) : (
@@ -464,7 +464,7 @@ function LiveBookingComposer({
                 >
                   <div className="min-w-0">
                     <div className="text-xs font-semibold text-[#101623] truncate">{svc.name}</div>
-                    <div className="text-[11px] text-[#717784]">{svc.duration_minutes} min</div>
+                    <div className="text-[11px] text-[#5A6270]">{svc.duration_minutes} min</div>
                   </div>
                   {svc.price_paise != null && (
                     <span className="text-xs font-semibold text-[#199A8E] shrink-0">
@@ -496,7 +496,7 @@ function LiveBookingComposer({
                 >
                   <div>
                     <div className="text-xs font-semibold text-[#101623]">{prov.name}</div>
-                    {prov.specialization && <div className="text-[11px] text-[#717784]">{prov.specialization}</div>}
+                    {prov.specialization && <div className="text-[11px] text-[#5A6270]">{prov.specialization}</div>}
                   </div>
                   {active && <CheckCircle2 className="size-4 text-[#199A8E] shrink-0" />}
                 </button>
@@ -536,11 +536,11 @@ function LiveBookingComposer({
         </div>
 
         {loadingSlots ? (
-          <div className="text-xs text-[#717784] py-3 flex items-center gap-2">
+          <div className="text-xs text-[#5A6270] py-3 flex items-center gap-2">
             <Loader2 className="size-3.5 animate-spin text-[#199A8E]" /> Checking live slots...
           </div>
         ) : slots.length === 0 ? (
-          <p className="text-xs text-[#717784] bg-[#FBFBFB] p-2.5 rounded-xl border border-[#E8F3F1]">
+          <p className="text-xs text-[#5A6270] bg-[#FBFBFB] p-2.5 rounded-xl border border-[#E8F3F1]">
             No slots free on this date. Pick another day.
           </p>
         ) : (
@@ -635,7 +635,7 @@ export function ClinicBookingSheet({
           <button
             type="button"
             onClick={onClose}
-            className="size-9 rounded-full hover:bg-[#E8F3F1] grid place-items-center text-[#717784] cursor-pointer"
+            className="size-9 rounded-full hover:bg-[#E8F3F1] grid place-items-center text-[#5A6270] cursor-pointer"
             aria-label="Close"
           >
             <X className="size-4" />
@@ -709,7 +709,7 @@ export function ClinicBookingSheet({
               Your Booked Appointments Here ({upcomingAtClinic.length})
             </h4>
             {upcomingAtClinic.length === 0 ? (
-              <p className="text-xs text-[#717784] bg-[#FBFBFB] p-3 rounded-xl border border-[#E8F3F1]">
+              <p className="text-xs text-[#5A6270] bg-[#FBFBFB] p-3 rounded-xl border border-[#E8F3F1]">
                 No active upcoming bookings at {activeClinic.name}. Book below!
               </p>
             ) : (
@@ -725,7 +725,7 @@ export function ClinicBookingSheet({
                         {a.provider} →
                       </button>
                       <div className="text-xs font-medium text-[#101623]">{a.service}</div>
-                      <div className="text-[11px] text-[#717784]">{formatDateTime(a.starts_at)}</div>
+                      <div className="text-[11px] text-[#5A6270]">{formatDateTime(a.starts_at)}</div>
                     </div>
                     <span className="px-2 py-0.5 rounded-full bg-[#E8F3F1] text-[#199A8E] text-[10px] font-semibold capitalize">
                       {a.status}
@@ -756,7 +756,7 @@ export function ClinicBookingSheet({
           <div className="rounded-2xl border border-[#E8F3F1] bg-white p-4 space-y-3">
             <div className="border-b border-[#E8F3F1] pb-2">
               <h4 className="text-sm font-semibold text-[#101623]">Book a Clinic Service</h4>
-              <p className="text-[11px] text-[#717784]">Select a service for yourself or a family member</p>
+              <p className="text-[11px] text-[#5A6270]">Select a service for yourself or a family member</p>
             </div>
             <LiveBookingComposer
               mode="clinic"
@@ -842,7 +842,7 @@ export function Doctor360Sheet({
           <button
             type="button"
             onClick={onClose}
-            className="size-9 rounded-full hover:bg-[#E8F3F1] grid place-items-center text-[#717784] cursor-pointer"
+            className="size-9 rounded-full hover:bg-[#E8F3F1] grid place-items-center text-[#5A6270] cursor-pointer"
             aria-label="Close"
           >
             <X className="size-4" />
@@ -891,7 +891,7 @@ export function Doctor360Sheet({
                 >
                   <div className="min-w-0">
                     <div className="text-xs font-semibold text-[#101623] truncate">{ch.clinic_name}</div>
-                    <div className="text-[11px] text-[#717784] truncate">
+                    <div className="text-[11px] text-[#5A6270] truncate">
                       {ch.chamber_name} · {ch.locality || ch.pincode}
                     </div>
                   </div>
@@ -912,7 +912,7 @@ export function Doctor360Sheet({
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <div className="text-xs font-semibold text-[#101623]">{a.service}</div>
-                      <div className="text-[11px] text-[#717784]">
+                      <div className="text-[11px] text-[#5A6270]">
                         {a.location} · {formatDateTime(a.starts_at)}
                       </div>
                     </div>
@@ -968,7 +968,7 @@ export function Doctor360Sheet({
             <div className="rounded-2xl border border-[#E8F3F1] bg-white p-4 space-y-3">
               <div className="border-b border-[#E8F3F1] pb-2">
                 <h4 className="text-sm font-semibold text-[#101623]">Book New Appointment</h4>
-                <p className="text-[11px] text-[#717784]">Choose patient, chamber, service &amp; live slot</p>
+                <p className="text-[11px] text-[#5A6270]">Choose patient, chamber, service &amp; live slot</p>
               </div>
               <LiveBookingComposer
                 mode="doctor"
@@ -984,7 +984,7 @@ export function Doctor360Sheet({
           {subTab === "visits" && (
             <div className="space-y-2.5">
               {[...drUpcoming, ...drPast].length === 0 ? (
-                <p className="text-xs text-[#717784] bg-[#FBFBFB] p-4 rounded-xl border border-[#E8F3F1] text-center">
+                <p className="text-xs text-[#5A6270] bg-[#FBFBFB] p-4 rounded-xl border border-[#E8F3F1] text-center">
                   No consultation history recorded with {doctor.full_name} yet.
                 </p>
               ) : (
@@ -992,7 +992,7 @@ export function Doctor360Sheet({
                   <div key={a.id} className="rounded-xl border border-[#E8F3F1] bg-white p-3.5 flex items-center justify-between gap-2">
                     <div>
                       <div className="text-xs font-semibold text-[#101623]">{a.service}</div>
-                      <div className="text-[11px] text-[#717784]">
+                      <div className="text-[11px] text-[#5A6270]">
                         {a.location} · {formatDateTime(a.starts_at)}
                       </div>
                     </div>
@@ -1008,7 +1008,7 @@ export function Doctor360Sheet({
           {subTab === "rx" && (
             <div className="space-y-3">
               {allPrescriptions.length === 0 ? (
-                <p className="text-xs text-[#717784] bg-[#FBFBFB] p-4 rounded-xl border border-[#E8F3F1] text-center">
+                <p className="text-xs text-[#5A6270] bg-[#FBFBFB] p-4 rounded-xl border border-[#E8F3F1] text-center">
                   No prescriptions recorded yet.
                 </p>
               ) : (
@@ -1018,7 +1018,7 @@ export function Doctor360Sheet({
                       <span className="text-[11px] font-mono font-semibold text-[#199A8E] bg-[#E8F3F1] px-2 py-0.5 rounded-full">
                         Rx #{rx.prescription_number}
                       </span>
-                      <span className="text-[11px] text-[#717784]">{formatDateTime(rx.issued_at, false)}</span>
+                      <span className="text-[11px] text-[#5A6270]">{formatDateTime(rx.issued_at, false)}</span>
                     </div>
                     {rx.diagnosis && <div className="text-xs font-semibold text-[#101623]">{rx.diagnosis}</div>}
                     <div className="space-y-1">
@@ -1047,7 +1047,7 @@ export function Doctor360Sheet({
                 <UploadCloud className="size-4" /> Upload Lab Report for {doctor.full_name}
               </button>
               {drDocs.length === 0 ? (
-                <p className="text-xs text-[#717784] bg-[#FBFBFB] p-4 rounded-xl border border-[#E8F3F1] text-center">
+                <p className="text-xs text-[#5A6270] bg-[#FBFBFB] p-4 rounded-xl border border-[#E8F3F1] text-center">
                   No lab reports uploaded for {doctor.full_name} yet.
                 </p>
               ) : (
@@ -1056,7 +1056,7 @@ export function Doctor360Sheet({
                     <div className="flex items-start justify-between gap-2">
                       <div>
                         <div className="text-xs font-semibold text-[#101623]">{doc.title}</div>
-                        <div className="text-[11px] text-[#717784]">
+                        <div className="text-[11px] text-[#5A6270]">
                           {doc.clinic_name || "Clinic"} · {formatDateTime(doc.created_at, false)}
                         </div>
                       </div>
@@ -1120,12 +1120,12 @@ export function DoctorsDirectoryModal({
           </button>
           <div className="text-center flex-1">
             <h2 className="text-sm font-semibold text-[#101623]">Your Doctors &amp; Chambers</h2>
-            <p className="text-[11px] text-[#717784]">Tap any doctor for visits, Rx, labs &amp; booking</p>
+            <p className="text-[11px] text-[#5A6270]">Tap any doctor for visits, Rx, labs &amp; booking</p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="size-9 rounded-full hover:bg-[#E8F3F1] grid place-items-center text-[#717784] cursor-pointer"
+            className="size-9 rounded-full hover:bg-[#E8F3F1] grid place-items-center text-[#5A6270] cursor-pointer"
           >
             <X className="size-4" />
           </button>
@@ -1133,7 +1133,7 @@ export function DoctorsDirectoryModal({
 
         <div className="p-4 border-b border-[#F2F4F7]">
           <div className="flex items-center gap-2 h-10 rounded-[24px] bg-[#FBFBFB] border border-[#E8F3F1] px-4">
-            <Search className="size-4 text-[#717784]" />
+            <Search className="size-4 text-[#5A6270]" />
             <input
               type="search"
               value={q}
@@ -1162,13 +1162,13 @@ export function DoctorsDirectoryModal({
                   </div>
                   <div className="min-w-0">
                     <div className="text-sm font-semibold text-[#101623] truncate">{doc.full_name}</div>
-                    <div className="text-xs text-[#717784] truncate">{doc.specialty}</div>
+                    <div className="text-xs text-[#5A6270] truncate">{doc.specialty}</div>
                     <div className="text-[11px] text-[#199A8E] font-medium mt-0.5 truncate">
                       {doc.chambers.length} {doc.chambers.length === 1 ? "chamber" : "chambers"} · {visitCount} visits
                     </div>
                   </div>
                 </div>
-                <ChevronRight className="size-4 text-[#717784] shrink-0" />
+                <ChevronRight className="size-4 text-[#5A6270] shrink-0" />
               </button>
             );
           })}
@@ -1224,7 +1224,7 @@ export function ReportsHubSheet({
           </button>
           <div className="text-center flex-1">
             <h2 className="text-sm font-semibold text-[#101623]">Reports &amp; Doctor Remarks</h2>
-            <p className="text-[11px] text-[#717784]">Organized by Doctor &amp; Clinic</p>
+            <p className="text-[11px] text-[#5A6270]">Organized by Doctor &amp; Clinic</p>
           </div>
           <button
             type="button"
@@ -1242,7 +1242,7 @@ export function ReportsHubSheet({
               Doctor Remarks &amp; Lab Notes ({doctorMessages.length})
             </h3>
             {doctorMessages.length === 0 ? (
-              <p className="text-xs text-[#717784] bg-[#FBFBFB] p-3.5 rounded-xl border border-[#E8F3F1]">
+              <p className="text-xs text-[#5A6270] bg-[#FBFBFB] p-3.5 rounded-xl border border-[#E8F3F1]">
                 Doctor review remarks on your lab scans will appear here with ordering doctor details.
               </p>
             ) : (
@@ -1256,7 +1256,7 @@ export function ReportsHubSheet({
                     >
                       {msg.doctor_name}
                     </button>
-                    <span className="text-[10px] text-[#717784]">{formatDateTime(msg.created_at, false)}</span>
+                    <span className="text-[10px] text-[#5A6270]">{formatDateTime(msg.created_at, false)}</span>
                   </div>
                   <div className="text-[11px] font-medium text-[#555555]">
                     {msg.clinic_name || defaultClinicName}
@@ -1280,7 +1280,7 @@ export function ReportsHubSheet({
               <div className="rounded-2xl p-6 border border-dashed border-[#199A8E]/30 bg-[#FBFBFB] text-center space-y-2">
                 <FileText className="size-8 text-[#199A8E] mx-auto" />
                 <p className="text-xs font-semibold text-[#101623]">No reports uploaded yet</p>
-                <p className="text-[11px] text-[#717784]">
+                <p className="text-[11px] text-[#5A6270]">
                   Select the doctor who ordered your blood test or scan so it syncs cleanly to their CRM &amp; clinic desk.
                 </p>
               </div>
@@ -1300,7 +1300,7 @@ export function ReportsHubSheet({
                         <Stethoscope className="size-3.5 text-[#199A8E] shrink-0" />
                         <span>{group.doctorName}</span>
                       </div>
-                      <div className="text-[11px] text-[#717784] truncate">{group.clinicName}</div>
+                      <div className="text-[11px] text-[#5A6270] truncate">{group.clinicName}</div>
                     </button>
                     <button
                       type="button"
@@ -1328,7 +1328,7 @@ export function ReportsHubSheet({
                                 {doc.doctor_remark ? `Reviewed by ${group.doctorName}` : "Pending Review"}
                               </span>
                             </div>
-                            <div className="text-[10px] text-[#717784] mt-0.5">
+                            <div className="text-[10px] text-[#5A6270] mt-0.5">
                               {doc.document_type.replace("_", " ").toUpperCase()} · {formatDateTime(doc.created_at, false)}
                             </div>
                           </div>

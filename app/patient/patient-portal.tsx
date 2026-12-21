@@ -970,7 +970,7 @@ export function PatientPortal({ token }: { token: string }) {
                     type="button"
                     onClick={() => setPortfolioOpen(false)}
                     aria-label="Close sidebar"
-                    className="p-1.5 rounded-full hover:bg-[#E8F3F1] text-[#717784] hover:text-[#101623] cursor-pointer"
+                    className="p-1.5 rounded-full hover:bg-[#E8F3F1] text-[#5A6270] hover:text-[#101623] cursor-pointer"
                   >
                     <X className="size-4" />
                   </button>
@@ -1138,7 +1138,7 @@ export function PatientPortal({ token }: { token: string }) {
               Tap Share <span className="font-bold">⎋</span> and select{" "}
               <span className="font-bold text-[#199A8E]">&quot;Add to Home Screen&quot;</span>
             </span>
-            <button onClick={() => setShowIosPrompt(false)} className="text-[#717784] hover:text-[#101623] ml-2">
+            <button onClick={() => setShowIosPrompt(false)} className="text-[#5A6270] hover:text-[#101623] ml-2">
               ✕
             </button>
           </div>
@@ -1151,7 +1151,7 @@ export function PatientPortal({ token }: { token: string }) {
             <button
               type="button"
               onClick={() => setBookingBanner("")}
-              className="text-[#717784] hover:text-[#101623] px-1 cursor-pointer"
+              className="text-[#5A6270] hover:text-[#101623] px-1 cursor-pointer"
             >
               ✕
             </button>
@@ -1197,15 +1197,15 @@ export function PatientPortal({ token }: { token: string }) {
                   Quick Care Pass Summary Card
                 </a>
               </div>
-              <p className="text-[11px] text-[#717784]">
+              <p className="text-[11px] text-[#5A6270]">
                 Registered patients: send any message on your clinic’s WhatsApp to receive a fresh 1-tap vault link.
               </p>
             </div>
           </div>
         ) : data && (
           <>
-            {/* Scrollable Content Body */}
-            <div className="flex-1 overflow-y-auto pb-24 bg-white">
+            {/* Scrollable Content Body (#F6F9F8 quiet canvas so white cards lift cleanly) */}
+            <div className="flex-1 overflow-y-auto pb-24 bg-[#F6F9F8]">
 
               {/* TAB 1: CALM CLINICAL "HOME" (5 Focused Blocks, Zero Store Clutter) */}
               {activeTab === "home" && (
@@ -1232,7 +1232,7 @@ export function PatientPortal({ token }: { token: string }) {
                         >
                           <Users className="size-3.5 text-[#199A8E]" />
                           <span>For: {activePatientFirst}</span>
-                          <ChevronDown className="size-3 text-[#717784]" />
+                          <ChevronDown className="size-3 text-[#5A6270]" />
                         </button>
 
                         {familyMenuOpen && (
@@ -1299,7 +1299,7 @@ export function PatientPortal({ token }: { token: string }) {
                     <h1 className="text-[22px] leading-[28px] font-semibold text-[#101623] tracking-tight">
                       Hello, {activePatientFirst}
                     </h1>
-                    <p className="text-xs text-[#717784] mt-0.5">
+                    <p className="text-xs text-[#5A6270] mt-0.5">
                       {upcoming.length > 0
                         ? `Next visit ${format(upcoming[0].starts_at, false)}`
                         : "No pending visits"}
@@ -1310,13 +1310,13 @@ export function PatientPortal({ token }: { token: string }) {
 
                   {/* Unified Clinical Search Bar */}
                   <div className="flex items-center gap-2.5 h-10 rounded-[24px] bg-[#FBFBFB] border border-[#E8F3F1] px-4">
-                    <Search className="size-4 text-[#717784] shrink-0" />
+                    <Search className="size-4 text-[#5A6270] shrink-0" />
                     <input
                       type="search"
                       value={homeSearch}
                       onChange={(e) => setHomeSearch(e.target.value)}
                       placeholder="Search clinic, doctor, medicines, lab reports..."
-                      className="w-full bg-transparent text-xs text-[#101623] placeholder:text-[#717784] focus:outline-none"
+                      className="w-full bg-transparent text-xs text-[#101623] placeholder:text-[#5A6270] focus:outline-none"
                     />
                   </div>
 
@@ -1368,7 +1368,7 @@ export function PatientPortal({ token }: { token: string }) {
                             setScheduleSubTab("upcoming");
                             setActiveTab("schedule");
                           }}
-                          className="text-xs font-medium text-[#717784] hover:text-[#101623] cursor-pointer"
+                          className="text-xs font-medium text-[#5A6270] hover:text-[#101623] cursor-pointer"
                         >
                           See all
                         </button>
@@ -1448,7 +1448,7 @@ export function PatientPortal({ token }: { token: string }) {
                                 </button>
                                 <p
                                   className={`text-xs mt-0.5 truncate ${
-                                    isPrimary ? "text-white/85" : "text-[#717784]"
+                                    isPrimary ? "text-white/85" : "text-[#5A6270]"
                                   }`}
                                 >
                                   {a.service}
@@ -1511,14 +1511,14 @@ export function PatientPortal({ token }: { token: string }) {
                     </div>
                   </div>
 
-                  {/* Block 2: Doctor's Note / Action Requested (High Relief) */}
+                  {/* Block 2: Doctor's Note / Action Requested (Warm Sand Highlight) */}
                   {data.doctor_messages && data.doctor_messages[0] && (
-                    <div className="rounded-[16px] bg-[#E8F3F1] border border-[#199A8E]/20 p-3.5 space-y-2">
+                    <div className="rounded-[16px] bg-[#FFFBEB] border border-[#FDE68A] p-3.5 space-y-2">
                       <div className="flex items-center justify-between gap-2 text-xs">
                         <button
                           type="button"
                           onClick={() => openDoctorByName(data.doctor_messages![0].doctor_name)}
-                          className="font-semibold text-[#199A8E] hover:underline truncate text-left cursor-pointer"
+                          className="font-semibold text-[#B45309] hover:underline truncate text-left cursor-pointer"
                         >
                           Doctor&apos;s Note · {data.doctor_messages[0].doctor_name}
                         </button>
@@ -1530,7 +1530,7 @@ export function PatientPortal({ token }: { token: string }) {
                               data.organization?.id
                             )
                           }
-                          className="font-semibold text-[#199A8E] shrink-0 underline cursor-pointer"
+                          className="font-semibold text-[#92400E] bg-[#FEF3C7] hover:bg-[#FDE68A] px-2.5 py-0.5 rounded-full shrink-0 cursor-pointer transition"
                         >
                           Upload Report →
                         </button>
@@ -1567,25 +1567,25 @@ export function PatientPortal({ token }: { token: string }) {
                             onClick={() => void toggleHomeDose(dose.id, dose.name)}
                             className={`w-full text-left flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl border transition cursor-pointer ${
                               dose.taken
-                                ? "bg-[#E8F3F1]/60 border-[#199A8E]/25"
-                                : "bg-[#FBFBFB] border-[#E8F3F1] hover:border-[#199A8E]"
+                                ? "bg-[#E8F3F1]/55 border-[#199A8E]/25"
+                                : "bg-white border-[#FDE68A] hover:border-[#D97706]"
                             }`}
                           >
                             <div className="min-w-0">
                               <div
                                 className={`text-xs font-semibold truncate ${
-                                  dose.taken ? "line-through text-[#717784]" : "text-[#101623]"
+                                  dose.taken ? "line-through text-[#5A6270]" : "text-[#101623]"
                                 }`}
                               >
                                 {dose.name}
                               </div>
-                              <div className="text-[11px] text-[#717784] truncate">{dose.timing}</div>
+                              <div className="text-[11px] text-[#5A6270] truncate">{dose.timing}</div>
                             </div>
                             <span
                               className={`px-2.5 py-1 rounded-full text-[11px] font-semibold shrink-0 ${
                                 dose.taken
                                   ? "bg-[#199A8E] text-white"
-                                  : "bg-white border border-[#199A8E] text-[#199A8E]"
+                                  : "bg-[#FFFBEB] border border-[#D97706] text-[#B45309]"
                               }`}
                             >
                               {dose.taken ? "Taken ✓" : "Mark Done"}
@@ -1603,10 +1603,10 @@ export function PatientPortal({ token }: { token: string }) {
                       onClick={() => setDoctorsDirectoryOpen(true)}
                       className="flex flex-col items-center gap-1.5 group cursor-pointer"
                     >
-                      <div className="w-full h-14 rounded-[16px] bg-white border border-[#F2F4F7] shadow-[0_12px_32px_-8px_rgba(0,0,0,0.08)] group-hover:border-[#199A8E]/40 grid place-items-center text-[#199A8E] transition">
+                      <div className="w-full h-14 rounded-[16px] bg-white border border-[#E8F3F1] shadow-[0_10px_28px_-8px_rgba(0,0,0,0.06)] group-hover:border-[#199A8E]/40 grid place-items-center text-[#199A8E] transition">
                         <Stethoscope className="size-6" />
                       </div>
-                      <span className="text-xs text-[#717784] font-medium">Doctors</span>
+                      <span className="text-xs text-[#5A6270] font-medium">Doctors</span>
                     </button>
 
                     <button
@@ -1614,10 +1614,10 @@ export function PatientPortal({ token }: { token: string }) {
                       onClick={() => setReportsHubOpen(true)}
                       className="flex flex-col items-center gap-1.5 group cursor-pointer"
                     >
-                      <div className="w-full h-14 rounded-[16px] bg-white border border-[#F2F4F7] shadow-[0_12px_32px_-8px_rgba(0,0,0,0.08)] group-hover:border-[#199A8E]/40 grid place-items-center text-[#199A8E] transition">
+                      <div className="w-full h-14 rounded-[16px] bg-white border border-[#E8F3F1] shadow-[0_10px_28px_-8px_rgba(0,0,0,0.06)] group-hover:border-[#199A8E]/40 grid place-items-center text-[#199A8E] transition">
                         <FileText className="size-6" />
                       </div>
-                      <span className="text-xs text-[#717784] font-medium">Reports</span>
+                      <span className="text-xs text-[#5A6270] font-medium">Reports</span>
                     </button>
 
                     <button
@@ -1625,10 +1625,10 @@ export function PatientPortal({ token }: { token: string }) {
                       onClick={() => setQuickVitalsOpen(true)}
                       className="flex flex-col items-center gap-1.5 group cursor-pointer"
                     >
-                      <div className="w-full h-14 rounded-[16px] bg-white border border-[#F2F4F7] shadow-[0_12px_32px_-8px_rgba(0,0,0,0.08)] group-hover:border-[#199A8E]/40 grid place-items-center text-[#199A8E] transition">
+                      <div className="w-full h-14 rounded-[16px] bg-white border border-[#E8F3F1] shadow-[0_10px_28px_-8px_rgba(0,0,0,0.06)] group-hover:border-[#199A8E]/40 grid place-items-center text-[#199A8E] transition">
                         <Activity className="size-6" />
                       </div>
-                      <span className="text-xs text-[#717784] font-medium">Log Vitals</span>
+                      <span className="text-xs text-[#5A6270] font-medium">Log Vitals</span>
                     </button>
 
                     <button
@@ -1636,10 +1636,10 @@ export function PatientPortal({ token }: { token: string }) {
                       onClick={() => setActiveTab("chat")}
                       className="flex flex-col items-center gap-1.5 group cursor-pointer"
                     >
-                      <div className="w-full h-14 rounded-[16px] bg-white border border-[#F2F4F7] shadow-[0_12px_32px_-8px_rgba(0,0,0,0.08)] group-hover:border-rose-300 grid place-items-center text-[#199A8E] transition">
+                      <div className="w-full h-14 rounded-[16px] bg-[#FFF1F2] border border-[#FECDD3] shadow-[0_10px_28px_-8px_rgba(225,29,72,0.12)] group-hover:border-[#E11D48] grid place-items-center text-[#E11D48] transition">
                         <AlertCircle className="size-6" />
                       </div>
-                      <span className="text-xs text-[#717784] font-medium">Urgent</span>
+                      <span className="text-xs text-[#E11D48] font-semibold">Urgent</span>
                     </button>
                   </div>
 
@@ -1697,7 +1697,7 @@ export function PatientPortal({ token }: { token: string }) {
                             <div className="text-xs font-semibold text-[#101623] truncate">
                               {doc.full_name}
                             </div>
-                            <div className="text-[11px] text-[#717784] truncate">
+                            <div className="text-[11px] text-[#5A6270] truncate">
                               {doc.specialty}
                             </div>
                           </div>
@@ -1713,7 +1713,7 @@ export function PatientPortal({ token }: { token: string }) {
                   </div>
 
                   {/* Quiet Vitals Snapshot + 1-Tap Care Hub Strip */}
-                  <div className="rounded-[16px] border border-[#E8F3F1] bg-[#FBFBFB] p-3.5 space-y-2.5">
+                  <div className="rounded-[16px] border border-[#E8F3F1] bg-white p-3.5 space-y-2.5">
                     <div className="flex items-center justify-between gap-2">
                       <div className="text-xs font-semibold text-[#101623]">
                         Latest Vitals · BP {latestVital.bp} · Sugar {latestVital.sugar} mg/dL
@@ -1761,7 +1761,7 @@ export function PatientPortal({ token }: { token: string }) {
                       <h1 className="text-[22px] leading-[28px] font-semibold text-[#101623] tracking-tight">
                         Care Hub
                       </h1>
-                      <p className="text-xs text-[#717784] mt-0.5">
+                      <p className="text-xs text-[#5A6270] mt-0.5">
                         Daily vitals, family check-ins, alarms, habits &amp; clinical AI for {activePatientFirst}
                       </p>
                     </div>
@@ -1877,7 +1877,7 @@ export function PatientPortal({ token }: { token: string }) {
                         <div className="rounded-[12px] border border-[#E8F3F1] bg-white p-6 text-center space-y-2">
                           <Calendar className="size-7 text-[#199A8E] mx-auto" />
                           <p className="text-xs font-semibold text-[#101623]">No upcoming consultations</p>
-                          <p className="text-[11px] text-[#717784]">Your booked clinic visits will appear here.</p>
+                          <p className="text-[11px] text-[#5A6270]">Your booked clinic visits will appear here.</p>
                         </div>
                       ) : (
                         upcoming.map((a) => (
@@ -1894,7 +1894,7 @@ export function PatientPortal({ token }: { token: string }) {
                                 <button
                                   type="button"
                                   onClick={() => openClinicBySlugOrName(a.slug || a.location)}
-                                  className="text-xs text-[#717784] hover:text-[#199A8E] truncate text-left block cursor-pointer"
+                                  className="text-xs text-[#5A6270] hover:text-[#199A8E] truncate text-left block cursor-pointer"
                                 >
                                   {a.service} · {a.location}
                                 </button>
@@ -1951,7 +1951,7 @@ export function PatientPortal({ token }: { token: string }) {
                         <div className="bg-white p-4 rounded-[12px] border-2 border-[#199A8E] shadow-md space-y-3">
                           <div className="flex items-center justify-between border-b border-[#E8F3F1] pb-2">
                             <h4 className="text-xs font-semibold text-[#101623]">Select New Time · {moving.service}</h4>
-                            <button onClick={() => setMoving(null)} className="text-[#717784] hover:text-[#101623] font-bold">✕</button>
+                            <button onClick={() => setMoving(null)} className="text-[#5A6270] hover:text-[#101623] font-bold">✕</button>
                           </div>
                           <div className="flex gap-1.5 overflow-x-auto pb-1">
                             {dates.map((d) => {
@@ -2004,7 +2004,7 @@ export function PatientPortal({ token }: { token: string }) {
                   {scheduleSubTab === "completed" && (
                     <div className="space-y-3">
                       {past.length === 0 ? (
-                        <div className="rounded-[12px] border border-[#E8F3F1] bg-white p-6 text-center text-xs text-[#717784]">
+                        <div className="rounded-[12px] border border-[#E8F3F1] bg-white p-6 text-center text-xs text-[#5A6270]">
                           No completed or canceled consultations yet.
                         </div>
                       ) : (
@@ -2022,7 +2022,7 @@ export function PatientPortal({ token }: { token: string }) {
                                 <button
                                   type="button"
                                   onClick={() => openClinicBySlugOrName(a.slug || a.location)}
-                                  className="text-xs text-[#717784] hover:text-[#199A8E] truncate text-left block cursor-pointer"
+                                  className="text-xs text-[#5A6270] hover:text-[#199A8E] truncate text-left block cursor-pointer"
                                 >
                                   {a.service} · {a.location}
                                 </button>
@@ -2059,7 +2059,7 @@ export function PatientPortal({ token }: { token: string }) {
                                   {msg.doctor_name}
                                   {msg.clinic_name ? ` · ${msg.clinic_name}` : ""}
                                 </button>
-                                <span className="text-[#717784] shrink-0">{format(msg.created_at, true)}</span>
+                                <span className="text-[#5A6270] shrink-0">{format(msg.created_at, true)}</span>
                               </div>
                               {msg.document_title && (
                                 <div className="text-[11px] font-semibold text-[#101623]">
@@ -2090,7 +2090,7 @@ export function PatientPortal({ token }: { token: string }) {
                           <div className="rounded-[12px] p-5 border border-dashed border-[#199A8E]/30 bg-[#FBFBFB] text-center space-y-1.5">
                             <FileText className="size-7 text-[#199A8E] mx-auto" />
                             <p className="text-xs font-semibold text-[#101623]">No reports uploaded yet</p>
-                            <p className="text-[11px] text-[#717784]">
+                            <p className="text-[11px] text-[#5A6270]">
                               Upload blood tests or imaging scans under a doctor so both doctor &amp; clinic CRM desk can review.
                             </p>
                           </div>
@@ -2117,7 +2117,7 @@ export function PatientPortal({ token }: { token: string }) {
                                     <div className="text-xs font-semibold text-[#101623] hover:text-[#199A8E] truncate">
                                       {grp.dr}
                                     </div>
-                                    <div className="text-[11px] text-[#717784] truncate">{grp.cln}</div>
+                                    <div className="text-[11px] text-[#5A6270] truncate">{grp.cln}</div>
                                   </button>
                                   <button
                                     type="button"
@@ -2144,7 +2144,7 @@ export function PatientPortal({ token }: { token: string }) {
                                             {doc.doctor_remark ? "Doctor Reviewed" : "Sent to Doctor & Desk"}
                                           </span>
                                         </div>
-                                        <div className="text-[10px] text-[#717784] mt-0.5">
+                                        <div className="text-[10px] text-[#5A6270] mt-0.5">
                                           {doc.document_type.replace("_", " ").toUpperCase()} · {format(doc.created_at, true)}
                                         </div>
                                       </div>
@@ -2192,7 +2192,7 @@ export function PatientPortal({ token }: { token: string }) {
                           )}
                         </div>
                         {data.prescriptions.length === 0 ? (
-                          <p className="text-xs text-[#717784] bg-[#FBFBFB] p-3 rounded-xl border border-[#E8F3F1]">
+                          <p className="text-xs text-[#5A6270] bg-[#FBFBFB] p-3 rounded-xl border border-[#E8F3F1]">
                             No digital prescriptions issued yet.
                           </p>
                         ) : (
@@ -2209,14 +2209,14 @@ export function PatientPortal({ token }: { token: string }) {
                                     </span>
                                     <p className="text-xs font-semibold text-[#101623] mt-1">{format(rx.issued_at, false)}</p>
                                   </div>
-                                  <span className="text-[10px] text-[#717784]">Signed by {rxSigner}</span>
+                                  <span className="text-[10px] text-[#5A6270]">Signed by {rxSigner}</span>
                                 </div>
 
                                 {(cleanDiag || clinicalTag) && (
                                   <div className="text-xs space-y-1">
                                     {cleanDiag && (
                                       <div>
-                                        <span className="text-[10px] uppercase font-semibold text-[#717784] block">Diagnosis</span>
+                                        <span className="text-[10px] uppercase font-semibold text-[#5A6270] block">Diagnosis</span>
                                         <p className="font-semibold text-[#101623]">{cleanDiag}</p>
                                       </div>
                                     )}
@@ -2242,19 +2242,19 @@ export function PatientPortal({ token }: { token: string }) {
                                         </div>
                                         {slots.dailyCount > 0 && (
                                           <div className="grid grid-cols-4 gap-1 text-center text-[10px]">
-                                            <div className={`rounded px-1 py-1 border ${slots.morning ? "bg-[#E8F3F1] border-[#199A8E]/30 text-[#199A8E] font-semibold" : "bg-white border-[#F2F4F7] text-[#717784]"}`}>
+                                            <div className={`rounded px-1 py-1 border ${slots.morning ? "bg-[#E8F3F1] border-[#199A8E]/30 text-[#199A8E] font-semibold" : "bg-white border-[#F2F4F7] text-[#5A6270]"}`}>
                                               <span className="block text-[9px] uppercase">Morning</span>
                                               {slots.morning || "—"}
                                             </div>
-                                            <div className={`rounded px-1 py-1 border ${slots.noon ? "bg-[#E8F3F1] border-[#199A8E]/30 text-[#199A8E] font-semibold" : "bg-white border-[#F2F4F7] text-[#717784]"}`}>
+                                            <div className={`rounded px-1 py-1 border ${slots.noon ? "bg-[#E8F3F1] border-[#199A8E]/30 text-[#199A8E] font-semibold" : "bg-white border-[#F2F4F7] text-[#5A6270]"}`}>
                                               <span className="block text-[9px] uppercase">Noon</span>
                                               {slots.noon || "—"}
                                             </div>
-                                            <div className={`rounded px-1 py-1 border ${slots.evening ? "bg-[#E8F3F1] border-[#199A8E]/30 text-[#199A8E] font-semibold" : "bg-white border-[#F2F4F7] text-[#717784]"}`}>
+                                            <div className={`rounded px-1 py-1 border ${slots.evening ? "bg-[#E8F3F1] border-[#199A8E]/30 text-[#199A8E] font-semibold" : "bg-white border-[#F2F4F7] text-[#5A6270]"}`}>
                                               <span className="block text-[9px] uppercase">Evening</span>
                                               {slots.evening || "—"}
                                             </div>
-                                            <div className={`rounded px-1 py-1 border ${slots.bedtime ? "bg-[#E8F3F1] border-[#199A8E]/30 text-[#199A8E] font-semibold" : "bg-white border-[#F2F4F7] text-[#717784]"}`}>
+                                            <div className={`rounded px-1 py-1 border ${slots.bedtime ? "bg-[#E8F3F1] border-[#199A8E]/30 text-[#199A8E] font-semibold" : "bg-white border-[#F2F4F7] text-[#5A6270]"}`}>
                                               <span className="block text-[9px] uppercase">Bedtime</span>
                                               {slots.bedtime || "—"}
                                             </div>
@@ -2293,7 +2293,7 @@ export function PatientPortal({ token }: { token: string }) {
                                   {plan.status}
                                 </span>
                               </div>
-                              <p className="text-[11px] text-[#717784] mt-1">
+                              <p className="text-[11px] text-[#5A6270] mt-1">
                                 Next Clinical Review: <b>{plan.next_review_at ? format(plan.next_review_at) : "Pending"}</b>
                               </p>
                             </div>
@@ -2381,7 +2381,7 @@ export function PatientPortal({ token }: { token: string }) {
                           </span>
                           <span className="text-[15px] font-semibold text-[#101623]">Care Hub (Vitals, Family &amp; AI)</span>
                         </span>
-                        <ChevronRight className="size-4 text-[#717784]" />
+                        <ChevronRight className="size-4 text-[#5A6270]" />
                       </button>
 
                       <button
@@ -2398,7 +2398,7 @@ export function PatientPortal({ token }: { token: string }) {
                           </span>
                           <span className="text-[15px] font-semibold text-[#101623]">Appointments</span>
                         </span>
-                        <ChevronRight className="size-4 text-[#717784]" />
+                        <ChevronRight className="size-4 text-[#5A6270]" />
                       </button>
 
                       <button
@@ -2412,7 +2412,7 @@ export function PatientPortal({ token }: { token: string }) {
                           </span>
                           <span className="text-[15px] font-semibold text-[#101623]">Lab Reports &amp; Digital Rx</span>
                         </span>
-                        <ChevronRight className="size-4 text-[#717784]" />
+                        <ChevronRight className="size-4 text-[#5A6270]" />
                       </button>
 
                       <button
@@ -2426,7 +2426,7 @@ export function PatientPortal({ token }: { token: string }) {
                           </span>
                           <span className="text-[15px] font-semibold text-[#101623]">Doctor &amp; Clinic Chat</span>
                         </span>
-                        <ChevronRight className="size-4 text-[#717784]" />
+                        <ChevronRight className="size-4 text-[#5A6270]" />
                       </button>
 
                       <button
@@ -2440,7 +2440,7 @@ export function PatientPortal({ token }: { token: string }) {
                           </span>
                           <span className="text-[15px] font-semibold text-rose-500">Logout</span>
                         </span>
-                        <ChevronRight className="size-4 text-[#717784]" />
+                        <ChevronRight className="size-4 text-[#5A6270]" />
                       </button>
                     </div>
 
@@ -2477,7 +2477,7 @@ export function PatientPortal({ token }: { token: string }) {
                     <h3 className="text-[18px] font-bold text-[#101623]">
                       Are you sure to log out of your Care Pass?
                     </h3>
-                    <p className="text-xs text-[#717784]">
+                    <p className="text-xs text-[#5A6270]">
                       Your DPDP vault remains saved cleanly for your next clinic visit.
                     </p>
                   </div>
@@ -2513,7 +2513,7 @@ export function PatientPortal({ token }: { token: string }) {
                       <UploadCloud className="size-4 text-[#199A8E]" />
                       <span>Upload Report to Doctor &amp; Clinic</span>
                     </h3>
-                    <button onClick={() => setUploadModalOpen(false)} className="text-[#717784] hover:text-[#101623] font-semibold cursor-pointer">✕</button>
+                    <button onClick={() => setUploadModalOpen(false)} className="text-[#5A6270] hover:text-[#101623] font-semibold cursor-pointer">✕</button>
                   </div>
 
                   <form onSubmit={handleDocumentUpload} className="space-y-3">
@@ -2588,7 +2588,7 @@ export function PatientPortal({ token }: { token: string }) {
                         onChange={(e) => setSelectedFile(e.target.files?.[0] || null)}
                         className="w-full text-xs p-2 rounded-xl border border-dashed border-[#199A8E]/40 bg-[#E8F3F1]/40 file:mr-2 file:py-1 file:px-3 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-[#199A8E] file:text-white"
                       />
-                      <p className="text-[10px] text-[#717784] mt-1">Supports PDF, JPG, PNG up to 15MB.</p>
+                      <p className="text-[10px] text-[#5A6270] mt-1">Supports PDF, JPG, PNG up to 15MB.</p>
                     </div>
 
                     {uploadSuccess && (
@@ -2634,7 +2634,7 @@ export function PatientPortal({ token }: { token: string }) {
                     <button
                       type="button"
                       onClick={() => setQuickVitalsOpen(false)}
-                      className="text-[#717784] hover:text-[#101623] font-semibold cursor-pointer"
+                      className="text-[#5A6270] hover:text-[#101623] font-semibold cursor-pointer"
                     >
                       ✕
                     </button>
@@ -2672,7 +2672,7 @@ export function PatientPortal({ token }: { token: string }) {
                     </div>
                   </div>
                   <div className="flex items-center justify-between text-[11px]">
-                    <span className="text-[#717784]">Latest: BP {latestVital.bp} · Sugar {latestVital.sugar}</span>
+                    <span className="text-[#5A6270]">Latest: BP {latestVital.bp} · Sugar {latestVital.sugar}</span>
                     <button
                       type="button"
                       onClick={() => {
@@ -2702,7 +2702,7 @@ export function PatientPortal({ token }: { token: string }) {
                 onClick={() => setActiveTab("home")}
                 aria-label="Home"
                 className={`flex flex-col items-center gap-1 transition cursor-pointer ${
-                  activeTab === "home" ? "text-[#199A8E] font-semibold" : "text-[#717784] hover:text-[#101623]"
+                  activeTab === "home" ? "text-[#199A8E] font-semibold" : "text-[#5A6270] hover:text-[#101623]"
                 }`}
               >
                 <Home className={`size-5 ${activeTab === "home" ? "fill-[#199A8E]/15" : ""}`} />
@@ -2714,7 +2714,7 @@ export function PatientPortal({ token }: { token: string }) {
                 onClick={() => openCareHubTab("all")}
                 aria-label="Care Hub"
                 className={`flex flex-col items-center gap-1 transition cursor-pointer ${
-                  activeTab === "care_hub" ? "text-[#199A8E] font-semibold" : "text-[#717784] hover:text-[#101623]"
+                  activeTab === "care_hub" ? "text-[#199A8E] font-semibold" : "text-[#5A6270] hover:text-[#101623]"
                 }`}
               >
                 <LayoutGrid className={`size-5 ${activeTab === "care_hub" ? "fill-[#199A8E]/15" : ""}`} />
@@ -2726,7 +2726,7 @@ export function PatientPortal({ token }: { token: string }) {
                 onClick={() => setActiveTab("chat")}
                 aria-label="Message"
                 className={`flex flex-col items-center gap-1 transition relative cursor-pointer ${
-                  activeTab === "chat" ? "text-[#199A8E] font-semibold" : "text-[#717784] hover:text-[#101623]"
+                  activeTab === "chat" ? "text-[#199A8E] font-semibold" : "text-[#5A6270] hover:text-[#101623]"
                 }`}
               >
                 <Mail className={`size-5 ${activeTab === "chat" ? "fill-[#199A8E]/15" : ""}`} />
@@ -2738,7 +2738,7 @@ export function PatientPortal({ token }: { token: string }) {
                 onClick={() => setActiveTab("schedule")}
                 aria-label="Schedule"
                 className={`flex flex-col items-center gap-1 transition relative cursor-pointer ${
-                  activeTab === "schedule" ? "text-[#199A8E] font-semibold" : "text-[#717784] hover:text-[#101623]"
+                  activeTab === "schedule" ? "text-[#199A8E] font-semibold" : "text-[#5A6270] hover:text-[#101623]"
                 }`}
               >
                 <Calendar className={`size-5 ${activeTab === "schedule" ? "fill-[#199A8E]/15" : ""}`} />
@@ -2753,7 +2753,7 @@ export function PatientPortal({ token }: { token: string }) {
                 onClick={() => setActiveTab("profile")}
                 aria-label="Profile"
                 className={`flex flex-col items-center gap-1 transition cursor-pointer ${
-                  activeTab === "profile" ? "text-[#199A8E] font-semibold" : "text-[#717784] hover:text-[#101623]"
+                  activeTab === "profile" ? "text-[#199A8E] font-semibold" : "text-[#5A6270] hover:text-[#101623]"
                 }`}
               >
                 <User className={`size-5 ${activeTab === "profile" ? "fill-[#199A8E]/15" : ""}`} />
