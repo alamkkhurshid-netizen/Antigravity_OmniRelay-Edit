@@ -20,18 +20,30 @@ export async function GET() {
   if (!organization) return NextResponse.json({ error: "Workspace not found." }, { status: 409 });
 
   const db = adminClient() ?? supabase;
-  const [docsRes, patientsRes, msgsRes] = await Promise.all([
-    db
+  let docsQuery = await db
+    .from("patient_documents")
+    .select(
+      "id, patient_id, document_type, title, file_url, storage_bucket, storage_path, mime_type, file_size_bytes, uploaded_by_patient, doctor_name, doctor_remark, reviewed_by, reviewed_at, created_at"
+    )
+    .eq("organization_id", organization.id)
+    .order("created_at", { ascending: false })
+    .limit(50);
+
+  if (docsQuery.error && /column|schema cache/i.test(docsQuery.error.message || "")) {
+    docsQuery = await db
       .from("patient_documents")
       .select(
-        "id, patient_id, document_type, title, file_url, storage_path, mime_type, file_size_bytes, uploaded_by_patient, doctor_remark, reviewed_by, reviewed_at, created_at"
+        "id, patient_id, document_type, title, file_url, storage_bucket, storage_path, mime_type, file_size_bytes, uploaded_by_patient, doctor_remark, reviewed_by, reviewed_at, created_at"
       )
       .eq("organization_id", organization.id)
       .order("created_at", { ascending: false })
-      .limit(50),
+      .limit(50) as typeof docsQuery;
+  }
+
+  const [patientsRes, msgsRes] = await Promise.all([
     db
       .from("patient_profiles")
-      .select("id, full_name, phone_e164")
+      .select("id, full_name, phone")
       .eq("organization_id", organization.id)
       .limit(200),
     db
@@ -42,22 +54,31 @@ export async function GET() {
       .limit(50),
   ]);
 
-  const patientMap: Record<string, { full_name: string; phone_e164: string }> = {};
+  const patientMap: Record<string, { full_name: string; phone: string }> = {};
   for (const p of patientsRes.data ?? []) {
     patientMap[String(p.id)] = {
       full_name: String(p.full_name ?? "Patient"),
-      phone_e164: String(p.phone_e164 ?? ""),
+      phone: String(p.phone ?? ""),
     };
   }
 
-  const reports = (docsRes.data ?? []).map((doc) => {
-    const p = patientMap[String(doc.patient_id)] ?? { full_name: "Patient", phone_e164: "" };
-    return {
-      ...doc,
-      patient_name: p.full_name,
-      patient_phone: p.phone_e164,
-    };
-  });
+  const reports = await Promise.all(
+    (docsQuery.data ?? []).map(async (doc: any) => {
+      const p = patientMap[String(doc.patient_id)] ?? { full_name: "Patient", phone: "" };
+      let signedUrl = doc.file_url || null;
+      if (doc.storage_path) {
+        const bucket = doc.storage_bucket || "clinical-documents";
+        const { data: signed } = await db.storage.from(bucket).createSignedUrl(String(doc.storage_path), 3600);
+        if (signed?.signedUrl) signedUrl = signed.signedUrl;
+      }
+      return {
+        ...doc,
+        file_url: signedUrl,
+        patient_name: p.full_name,
+        patient_phone: p.phone,
+      };
+    })
+  );
 
   const messages = (msgsRes.data ?? []).map((m) => {
     const p = patientMap[String(m.patient_id)] ?? { full_name: "Patient", phone_e164: "" };

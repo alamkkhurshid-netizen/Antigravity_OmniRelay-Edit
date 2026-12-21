@@ -98,7 +98,33 @@ export type PatientDocument = {
   title: string;
   mime_type: string;
   file_size_bytes: number;
+  doctor_name?: string | null;
+  doctor_remark?: string | null;
+  reviewed_by?: string | null;
+  reviewed_at?: string | null;
+  uploaded_by_patient?: boolean | null;
   created_at: string;
+};
+
+export type PatientCarePassSummary = {
+  patient_id: string;
+  pat_code?: string | null;
+  latest_bp?: string | null;
+  latest_sugar?: number | null;
+  latest_weight?: number | null;
+  vitals_recorded_at?: string | null;
+  recent_vitals?: Array<{
+    bp_systolic: number | null;
+    bp_diastolic: number | null;
+    blood_sugar_mg_dl: number | null;
+    weight_kg: number | null;
+    recorded_at: string;
+  }>;
+  habit_score?: number | null;
+  streak_count?: number | null;
+  water_glasses?: number | null;
+  active_medicines?: Array<{ medicine_name: string; dosage: string; schedule_times: string[] }>;
+  care_coins_balance?: number | null;
 };
 
 export type PatientConsentEvent = {

@@ -13,6 +13,7 @@ type UploadedReport = {
   file_url: string | null;
   mime_type: string;
   file_size_bytes: number;
+  doctor_name?: string | null;
   doctor_remark: string | null;
   reviewed_by: string | null;
   reviewed_at: string | null;
@@ -22,7 +23,8 @@ type UploadedReport = {
 type PatientOption = {
   id: string;
   full_name: string;
-  phone_e164: string;
+  phone?: string | null;
+  phone_e164?: string | null;
 };
 
 export function FollowUpReportsPanel() {
@@ -159,11 +161,14 @@ export function FollowUpReportsPanel() {
             onChange={(e) => setMsgPatientId(e.target.value)}
             className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
           >
-            {patients.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.full_name} {p.phone_e164 ? `(${p.phone_e164})` : ""}
-              </option>
-            ))}
+            {patients.map((p) => {
+              const displayPhone = p.phone || p.phone_e164;
+              return (
+                <option key={p.id} value={p.id}>
+                  {p.full_name} {displayPhone ? `(${displayPhone})` : ""}
+                </option>
+              );
+            })}
           </select>
           <input
             value={msgText}
@@ -201,6 +206,11 @@ export function FollowUpReportsPanel() {
                     <span className="px-1.5 py-0.5 rounded bg-slate-200 text-slate-700 text-[10px] font-bold uppercase">
                       {rep.document_type.replace("_", " ")}
                     </span>
+                    {rep.doctor_name && (
+                      <span className="px-1.5 py-0.5 rounded bg-sky-100 text-[#087fb9] text-[10px] font-bold">
+                        For {rep.doctor_name}
+                      </span>
+                    )}
                   </div>
                   <div className="text-[11px] text-slate-600 mt-0.5">
                     Patient: <strong>{rep.patient_name}</strong> {rep.patient_phone ? `· ${rep.patient_phone}` : ""}

@@ -1,0 +1,155 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { CheckCircle2, ExternalLink, FileText, HeartPulse, Loader2 } from "lucide-react";
+
+type DoctorChamberReport = {
+  id: string;
+  clinic_name: string;
+  patient_name: string;
+  patient_phone: string;
+  title: string;
+  document_type: string;
+  file_url: string | null;
+  doctor_remark: string | null;
+  reviewed_by: string | null;
+  reviewed_at: string | null;
+  latest_vitals?: { bp?: string; sugar?: number | null; weight?: number | null } | null;
+  created_at: string;
+};
+
+export function DoctorChambersReports() {
+  const [reports, setReports] = useState<DoctorChamberReport[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [savingId, setSavingId] = useState<string | null>(null);
+  const [banner, setBanner] = useState("");
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await fetch("/api/network/doctor-reports", { cache: "no-store" });
+      if (res.ok) {
+        const json = await res.json();
+        setReports(Array.isArray(json.reports) ? json.reports : []);
+      }
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      void load();
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [load]);
+
+  async function saveRemark(id: string) {
+    const remark = (drafts[id] ?? "").trim();
+    if (!remark) return;
+    setSavingId(id);
+    setBanner("");
+    const res = await fetch("/api/network/doctor-reports", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ document_id: id, doctor_remark: remark }),
+    });
+    setSavingId(null);
+    if (res.ok) {
+      setBanner("Remark saved & pushed to patient's Care Pass.");
+      await load();
+    }
+  }
+
+  return (
+    <section className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 shadow-sm space-y-3">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
+          <FileText className="size-4 text-[#087fb9]" /> Patient Reports &amp; Care Pass Vitals Across Chambers
+        </h2>
+        <span className="text-xs font-semibold text-slate-500">{reports.length} reports</span>
+      </div>
+
+      {banner && (
+        <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2 text-xs font-semibold text-emerald-800">
+          ✓ {banner}
+        </div>
+      )}
+
+      {loading ? (
+        <div className="flex items-center gap-2 text-xs text-slate-500 py-4">
+          <Loader2 className="size-4 animate-spin" /> Loading assigned patient reports...
+        </div>
+      ) : reports.length === 0 ? (
+        <p className="text-xs text-slate-500 py-4 text-center">
+          Patient lab reports attributed to you across linked clinics will appear here automatically.
+        </p>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          {reports.map((rep) => (
+            <div key={rep.id} className="rounded-xl border border-slate-200 bg-slate-50/60 p-3.5 space-y-2">
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="text-xs font-bold text-slate-900 truncate">{rep.title}</span>
+                    <span className="px-1.5 py-0.5 rounded bg-sky-100 text-[#087fb9] text-[10px] font-bold">
+                      {rep.clinic_name}
+                    </span>
+                  </div>
+                  <div className="text-[11px] text-slate-600 mt-0.5">
+                    {rep.patient_name} {rep.patient_phone ? `· ${rep.patient_phone}` : ""}
+                  </div>
+                  {rep.latest_vitals && (
+                    <div className="mt-1 inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-teal-50 border border-teal-200 text-[10px] font-semibold text-teal-800">
+                      <HeartPulse className="size-3" />
+                      {rep.latest_vitals.bp ? `BP ${rep.latest_vitals.bp}` : ""}
+                      {rep.latest_vitals.sugar != null ? ` · Sugar ${rep.latest_vitals.sugar}` : ""}
+                      {rep.latest_vitals.weight != null ? ` · ${rep.latest_vitals.weight}kg` : ""}
+                    </div>
+                  )}
+                </div>
+                {rep.file_url && (
+                  <a
+                    href={rep.file_url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-bold text-[#087fb9] shrink-0"
+                  >
+                    Open <ExternalLink className="size-3" />
+                  </a>
+                )}
+              </div>
+
+              {rep.doctor_remark && (
+                <div className="rounded-lg bg-emerald-50 border border-emerald-200 p-2 text-[11px] text-emerald-900">
+                  <span className="font-bold inline-flex items-center gap-1 text-emerald-700">
+                    <CheckCircle2 className="size-3" /> Reviewed:
+                  </span>{" "}
+                  {rep.doctor_remark}
+                </div>
+              )}
+
+              <div className="flex gap-2">
+                <input
+                  value={drafts[rep.id] ?? rep.doctor_remark ?? ""}
+                  onChange={(e) => setDrafts((prev) => ({ ...prev, [rep.id]: e.target.value }))}
+                  placeholder="Write doctor remark for patient..."
+                  className="flex-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
+                />
+                <button
+                  type="button"
+                  disabled={savingId === rep.id || !(drafts[rep.id] ?? "").trim()}
+                  onClick={() => void saveRemark(rep.id)}
+                  className="px-3 py-1.5 rounded-lg bg-[#071426] text-white text-xs font-bold disabled:opacity-50 cursor-pointer shrink-0"
+                >
+                  {savingId === rep.id ? "Saving..." : "Post & Push"}
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}

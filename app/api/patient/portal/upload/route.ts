@@ -49,7 +49,7 @@ export async function POST(request: Request) {
         // Resolve patient & organization from portal RPC
         const { data: patientProf } = await admin
           .from("patient_profiles")
-          .select("id, organization_id")
+          .select("id, organization_id, full_name, phone, email")
           .eq("id", portalData.patient.id)
           .maybeSingle();
         if (patientProf) {
@@ -68,6 +68,12 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Your secure session has expired. Please request a fresh link from WhatsApp." }, { status: 403 });
     }
 
+    const { data: sessionPatient } = await admin
+      .from("patient_profiles")
+      .select("id, full_name, phone, email")
+      .eq("id", activeSession.patient_id)
+      .maybeSingle();
+
     const formData = await request.formData();
     const file = formData.get("file") as File | null;
     const documentType = (formData.get("documentType") as string) || "lab_report";
@@ -83,17 +89,67 @@ export async function POST(request: Request) {
     const networkDoctorId = uuidRegex.test(networkDoctorIdRaw) ? networkDoctorIdRaw : null;
     const appointmentId = uuidRegex.test(appointmentIdRaw) ? appointmentIdRaw : null;
     let targetOrganizationId = activeSession.organization_id;
+    let targetPatientId = activeSession.patient_id;
 
-    // Allow patient to route upload to another linked clinic where the ordering doctor sits
+    // Resolve target clinic & clinic-specific patient_id securely using patient's phone
     if (uuidRegex.test(targetOrgIdRaw) && targetOrgIdRaw !== activeSession.organization_id) {
-      const { data: linkMatch } = await admin
-        .from("appointments")
-        .select("id")
-        .eq("organization_id", targetOrgIdRaw)
-        .limit(1)
-        .maybeSingle();
-      if (linkMatch) {
+      const digits = String(sessionPatient?.phone ?? "").replace(/\D/g, "");
+      const last10 = digits.length >= 10 ? digits.slice(-10) : digits;
+
+      const { data: linkedTargetProfile } = last10
+        ? await admin
+            .from("patient_profiles")
+            .select("id")
+            .eq("organization_id", targetOrgIdRaw)
+            .ilike("phone", `%${last10}`)
+            .limit(1)
+            .maybeSingle()
+        : { data: null };
+
+      if (linkedTargetProfile?.id) {
         targetOrganizationId = targetOrgIdRaw;
+        targetPatientId = linkedTargetProfile.id;
+      } else {
+        const [{ data: apptMatch }, { data: docLinkMatch }] = await Promise.all([
+          last10
+            ? admin
+                .from("appointments")
+                .select("id")
+                .eq("organization_id", targetOrgIdRaw)
+                .ilike("customer_phone", `%${last10}`)
+                .limit(1)
+                .maybeSingle()
+            : Promise.resolve({ data: null }),
+          networkDoctorId
+            ? admin
+                .from("doctor_clinic_links")
+                .select("id")
+                .eq("doctor_id", networkDoctorId)
+                .eq("organization_id", targetOrgIdRaw)
+                .eq("status", "active")
+                .maybeSingle()
+            : Promise.resolve({ data: null }),
+        ]);
+
+        if (apptMatch || docLinkMatch) {
+          targetOrganizationId = targetOrgIdRaw;
+          if (sessionPatient?.phone || sessionPatient?.email) {
+            const { data: createdTargetProfile } = await admin
+              .from("patient_profiles")
+              .insert({
+                organization_id: targetOrgIdRaw,
+                full_name: sessionPatient.full_name || "Patient",
+                phone: sessionPatient.phone,
+                email: sessionPatient.email,
+                source: "patient_portal_upload",
+              })
+              .select("id")
+              .maybeSingle();
+            if (createdTargetProfile?.id) {
+              targetPatientId = createdTargetProfile.id;
+            }
+          }
+        }
       }
     }
 
@@ -101,10 +157,10 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "No file was provided." }, { status: 400 });
     }
 
-    // Max 15MB file size limit
-    const MAX_SIZE = 15 * 1024 * 1024;
+    // Match public.patient_documents CHECK (file_size_bytes <= 10485760)
+    const MAX_SIZE = 10 * 1024 * 1024;
     if (file.size > MAX_SIZE) {
-      return NextResponse.json({ error: "File size exceeds 15MB limit." }, { status: 400 });
+      return NextResponse.json({ error: "File size exceeds 10MB limit." }, { status: 400 });
     }
 
     const allowedMimes = new Set([
@@ -123,7 +179,7 @@ export async function POST(request: Request) {
     const fileExt = file.name.split(".").pop() || "pdf";
     const docId = crypto.randomUUID();
     const cleanFileName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
-    const storagePath = `${activeSession.organization_id}/${activeSession.patient_id}/${docId}_${cleanFileName}`;
+    const storagePath = `${targetOrganizationId}/${targetPatientId}/${docId}_${cleanFileName}`;
 
     // Target bucket: clinical-documents or creative-assets fallback
     let targetBucket = "clinical-documents";
@@ -146,8 +202,15 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Could not upload file to clinical vault." }, { status: 500 });
     }
 
-    const { data: publicUrlData } = admin.storage.from(targetBucket).getPublicUrl(storagePath);
-    const fileUrl = publicUrlData?.publicUrl || "";
+    let fileUrl = "";
+    if (targetBucket === "clinical-documents") {
+      const { data: signed } = await admin.storage.from(targetBucket).createSignedUrl(storagePath, 3600);
+      fileUrl = signed?.signedUrl || "";
+    }
+    if (!fileUrl) {
+      const { data: publicUrlData } = admin.storage.from(targetBucket).getPublicUrl(storagePath);
+      fileUrl = publicUrlData?.publicUrl || "";
+    }
 
     const title = customTitle.trim() || file.name.replace(/\.[^/.]+$/, "");
 
@@ -155,7 +218,7 @@ export async function POST(request: Request) {
     const baseDocPayload = {
       id: docId,
       organization_id: targetOrganizationId,
-      patient_id: activeSession.patient_id,
+      patient_id: targetPatientId,
       document_type: ["prescription", "lab_report", "imaging", "referral", "consent", "other"].includes(documentType) ? documentType : "lab_report",
       title,
       storage_bucket: targetBucket,

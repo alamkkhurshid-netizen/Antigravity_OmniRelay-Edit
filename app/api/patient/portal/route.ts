@@ -228,20 +228,34 @@ export async function GET(request: Request) {
   if (error || !data) return NextResponse.json({ error: "This secure link is invalid or has expired." }, { status: 403, headers });
   const { data: dataRequests } = await admin.rpc("get_patient_data_requests_from_portal", { p_token: sessionToken });
   const patientId = String((data as Record<string, any>)?.patient?.id ?? "");
+  const patientPhoneRaw = String((data as Record<string, any>)?.patient?.phone ?? "");
+  const patientLast10 = patientPhoneRaw.replace(/\D/g, "").slice(-10);
   let enrichedDocs = (data as Record<string, any>)?.documents ?? [];
   let doctorMessages: Array<Record<string, unknown>> = [];
   if (patientId) {
+    let allPatientIds = [patientId];
+    if (patientLast10.length >= 10) {
+      const { data: siblingProfiles } = await admin
+        .from("patient_profiles")
+        .select("id")
+        .ilike("phone", `%${patientLast10}`)
+        .limit(20);
+      if (Array.isArray(siblingProfiles) && siblingProfiles.length > 0) {
+        allPatientIds = Array.from(new Set([patientId, ...siblingProfiles.map((p: any) => String(p.id))]));
+      }
+    }
+
     const [docsRes, msgsRes] = await Promise.all([
       admin
         .from("patient_documents")
         .select("*")
-        .eq("patient_id", patientId)
+        .in("patient_id", allPatientIds)
         .order("created_at", { ascending: false })
         .limit(50),
       admin
         .from("patient_doctor_messages")
         .select("id, document_id, doctor_name, message, is_read, created_at")
-        .eq("patient_id", patientId)
+        .in("patient_id", allPatientIds)
         .order("created_at", { ascending: false })
         .limit(30),
     ]);
@@ -256,11 +270,22 @@ export async function GET(request: Request) {
         : "Attending Doctor";
       const fallbackClinicName = String((data as Record<string, any>)?.business ?? "Clinic");
 
-      enrichedDocs = docsRes.data.map((d: any) => ({
-        ...d,
-        doctor_name: d.doctor_name || d.reviewed_by || fallbackDocName,
-        clinic_name: orgNameMap.get(String(d.organization_id)) || fallbackClinicName,
-      }));
+      enrichedDocs = await Promise.all(
+        docsRes.data.map(async (d: any) => {
+          let signedFileUrl = d.file_url || null;
+          if (d.storage_path) {
+            const bucket = d.storage_bucket || "clinical-documents";
+            const { data: signed } = await admin.storage.from(bucket).createSignedUrl(String(d.storage_path), 3600);
+            if (signed?.signedUrl) signedFileUrl = signed.signedUrl;
+          }
+          return {
+            ...d,
+            file_url: signedFileUrl,
+            doctor_name: d.doctor_name || d.reviewed_by || fallbackDocName,
+            clinic_name: orgNameMap.get(String(d.organization_id)) || fallbackClinicName,
+          };
+        })
+      );
     }
     const docTitleMap = new Map<string, string>(
       (enrichedDocs ?? []).map((d: any) => [String(d.id), String(d.title)])

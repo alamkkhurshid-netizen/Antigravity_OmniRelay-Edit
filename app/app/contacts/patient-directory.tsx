@@ -58,6 +58,7 @@ export type {
   PatientConsentEvent,
   PatientCareTask,
   PatientCarePlan,
+  PatientCarePassSummary,
   CarePlanReminder,
   ClinicStaff,
   MedicineDraft,
@@ -73,6 +74,7 @@ import {
   type PatientConsentEvent,
   type PatientCareTask,
   type PatientCarePlan,
+  type PatientCarePassSummary,
   type CarePlanReminder,
   type ClinicStaff,
   type MedicineDraft,
@@ -94,7 +96,10 @@ type VoiceFollowUp = {
   status: string;
 };
 
-export function PatientDirectory({patients,appointments,encounters,prescriptions,documents,consentEvents,tasks,carePlans,carePlanReminders,staff,guardianLinks,doctors=[],canManageFamily,nowIso}:{patients:Patient[];appointments:PatientAppointment[];encounters:PatientEncounter[];prescriptions:Prescription[];documents:PatientDocument[];consentEvents:PatientConsentEvent[];tasks:PatientCareTask[];carePlans:PatientCarePlan[];carePlanReminders:CarePlanReminder[];staff:ClinicStaff[];guardianLinks:PatientGuardianLink[];doctors?:{id:string;name:string;specialization?:string|null}[];canManageFamily:boolean;nowIso:string}) {
+export function PatientDirectory({patients,appointments,encounters,prescriptions,documents,consentEvents,tasks,carePlans,carePlanReminders,staff,guardianLinks,doctors=[],carePassSummaries=[],canManageFamily,nowIso}:{patients:Patient[];appointments:PatientAppointment[];encounters:PatientEncounter[];prescriptions:Prescription[];documents:PatientDocument[];consentEvents:PatientConsentEvent[];tasks:PatientCareTask[];carePlans:PatientCarePlan[];carePlanReminders:CarePlanReminder[];staff:ClinicStaff[];guardianLinks:PatientGuardianLink[];doctors?:{id:string;name:string;specialization?:string|null}[];carePassSummaries?:PatientCarePassSummary[];canManageFamily:boolean;nowIso:string}) {
+  const [docRemarkDrafts,setDocRemarkDrafts]=useState<Record<string,string>>({});
+  const [savingRemarkId,setSavingRemarkId]=useState<string|null>(null);
+  const carePassByPatient=useMemo(()=>new Map(carePassSummaries.map((c)=>[c.patient_id,c])),[carePassSummaries]);
   const [patientRows,setPatientRows]=useState(patients);
   const [encounterRows,setEncounterRows]=useState(encounters);
   const [prescriptionRows,setPrescriptionRows]=useState(prescriptions);
@@ -1556,6 +1561,46 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
                 </div>
               </div>
 
+              {/* Care Pass Live Vitals, Medicine Reminders & Habit Brief */}
+              {(()=>{
+                const cp=carePassByPatient.get(active.id);
+                if(!cp)return null;
+                return (
+                  <div className="rounded-2xl border border-teal-200 bg-teal-50/40 p-4 space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <span className="text-[10px] font-bold uppercase tracking-widest text-[#199A8E]">CARE PASS HEALTH BRIEF</span>
+                        <h4 className="text-sm font-bold text-slate-900">Patient-Logged Vitals &amp; Habits</h4>
+                      </div>
+                      {cp.pat_code&&<span className="font-mono text-[11px] font-bold px-2 py-0.5 rounded bg-white border border-teal-200 text-[#199A8E]">{cp.pat_code}</span>}
+                    </div>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                      <div className="rounded-xl bg-white border border-teal-100 p-2.5"><span className="text-[10px] text-slate-500 block">Latest BP</span><b className="text-slate-900">{cp.latest_bp||"—"} mmHg</b></div>
+                      <div className="rounded-xl bg-white border border-teal-100 p-2.5"><span className="text-[10px] text-slate-500 block">Blood Sugar</span><b className="text-slate-900">{cp.latest_sugar!=null?`${cp.latest_sugar} mg/dL`:"—"}</b></div>
+                      <div className="rounded-xl bg-white border border-teal-100 p-2.5"><span className="text-[10px] text-slate-500 block">Weight</span><b className="text-slate-900">{cp.latest_weight!=null?`${cp.latest_weight} kg`:"—"}</b></div>
+                      <div className="rounded-xl bg-white border border-teal-100 p-2.5"><span className="text-[10px] text-slate-500 block">Habit Score</span><b className="text-slate-900">{cp.habit_score!=null?`${cp.habit_score}% (${cp.streak_count??0}d)`:"—"}</b></div>
+                    </div>
+                    {cp.active_medicines&&cp.active_medicines.length>0&&(
+                      <div className="text-[11px] text-slate-700 bg-white rounded-xl border border-teal-100 p-2.5">
+                        <span className="font-semibold text-slate-900">Active Medicine Reminders: </span>
+                        {cp.active_medicines.map((m)=>`${m.medicine_name}${m.dosage?` (${m.dosage})`:""}`).join(", ")}
+                      </div>
+                    )}
+                    {cp.recent_vitals&&cp.recent_vitals.length>1&&(
+                      <div className="space-y-1">
+                        <span className="text-[10px] font-semibold text-slate-500">Recent Readings Log</span>
+                        {cp.recent_vitals.slice(0,3).map((rv,i)=>(
+                          <div key={i} className="flex items-center justify-between text-[11px] bg-white/80 rounded-lg px-2.5 py-1 border border-teal-100">
+                            <span>{rv.bp_systolic?`BP ${rv.bp_systolic}/${rv.bp_diastolic??80}`:""}{rv.blood_sugar_mg_dl!=null?` · Sugar ${rv.blood_sugar_mg_dl}`:""}{rv.weight_kg!=null?` · ${rv.weight_kg}kg`:""}</span>
+                            <span className="text-slate-400">{dateLabel(rv.recorded_at)}</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
+
               {/* Household */}
               <div className="rounded-2xl border border-slate-200 bg-white p-4 space-y-3">
                 <div className="flex items-center justify-between">
@@ -1619,9 +1664,51 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
                   <button type="button" onClick={()=>openMode("upload")} className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-200 px-2.5 text-xs font-bold text-slate-700 cursor-pointer"><Upload className="size-3.5"/> Upload</button>
                 </div>
                 {activeDocuments.length===0?<p className="text-xs text-slate-500">No report or scan uploaded yet.</p>:activeDocuments.map((item)=>(
-                  <div key={item.id} className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50/70 p-3 text-xs">
-                    <div><b className="text-slate-900">{item.title}</b><span className="block text-slate-500">{dateLabel(item.created_at)} · {item.document_type.replaceAll("_"," ")} · {(item.file_size_bytes/1024/1024).toFixed(1)} MB</span></div>
-                    <a href={`/api/patients/documents/${item.id}`} target="_blank" rel="noreferrer" className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-bold text-slate-800">Open</a>
+                  <div key={item.id} className="rounded-xl border border-slate-100 bg-slate-50/70 p-3 text-xs space-y-2">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <b className="text-slate-900">{item.title}</b>
+                          {item.uploaded_by_patient&&<span className="rounded bg-amber-100 text-amber-800 px-1.5 py-0.5 text-[10px] font-bold">Patient Upload</span>}
+                          {item.doctor_name&&<span className="rounded bg-sky-100 text-[#087fb9] px-1.5 py-0.5 text-[10px] font-bold">For {item.doctor_name}</span>}
+                        </div>
+                        <span className="block text-slate-500 mt-0.5">{dateLabel(item.created_at)} · {item.document_type.replaceAll("_"," ")} · {(item.file_size_bytes/1024/1024).toFixed(1)} MB</span>
+                      </div>
+                      <a href={`/api/patients/documents/${item.id}`} target="_blank" rel="noreferrer" className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-bold text-slate-800 shrink-0">Open</a>
+                    </div>
+                    {item.doctor_remark&&(
+                      <div className="rounded-lg bg-emerald-50 border border-emerald-200 p-2 text-[11px] text-emerald-900">
+                        <span className="font-bold text-emerald-700">{item.reviewed_by||"Doctor"} Remark: </span>
+                        {item.doctor_remark}
+                      </div>
+                    )}
+                    <div className="flex gap-2">
+                      <input
+                        value={docRemarkDrafts[item.id]??item.doctor_remark??""}
+                        onChange={(e)=>setDocRemarkDrafts((prev)=>({...prev,[item.id]:e.target.value}))}
+                        placeholder="Post remark & push to Patient Care Pass..."
+                        className="flex-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px]"
+                      />
+                      <button
+                        type="button"
+                        disabled={savingRemarkId===item.id||!(docRemarkDrafts[item.id]??"").trim()}
+                        onClick={async()=>{
+                          const remark=(docRemarkDrafts[item.id]??"").trim();
+                          if(!remark)return;
+                          setSavingRemarkId(item.id);
+                          const res=await fetch("/api/clinic-operations/patient-reports",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"review_report",document_id:item.id,doctor_remark:remark,doctor_name:item.doctor_name||undefined,push_message:true})});
+                          setSavingRemarkId(null);
+                          if(res.ok){
+                            const json=await res.json().catch(()=>({}));
+                            setDocumentRows((curr)=>curr.map((d)=>d.id===item.id?{...d,doctor_remark:remark,reviewed_by:json.report?.reviewed_by||d.doctor_name||"Doctor",reviewed_at:new Date().toISOString()}:d));
+                            setNotice("Doctor remark saved and pushed to Patient Care Pass.");
+                          }
+                        }}
+                        className="rounded-lg bg-[#087fb9] px-2.5 py-1 text-[11px] font-bold text-white disabled:opacity-50 cursor-pointer shrink-0"
+                      >
+                        {savingRemarkId===item.id?"Saving…":"Post & Push"}
+                      </button>
+                    </div>
                   </div>
                 ))}
               </div>

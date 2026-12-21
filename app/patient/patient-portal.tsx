@@ -251,11 +251,9 @@ export function PatientPortal({ token }: { token: string }) {
   const [familyMembers, setFamilyMembers] = useState<Array<{ id: string; full_name: string; relation: string }>>([]);
   const [activeFamilyId, setActiveFamilyId] = useState<string>("self");
   const [familyMenuOpen, setFamilyMenuOpen] = useState(false);
-  const [todayDoses, setTodayDoses] = useState<Array<{ id: string; name: string; timing: string; taken: boolean }>>([]);
-  const [latestVital, setLatestVital] = useState<{ bp: string; sugar: string; weight: string }>({
-    bp: "120/78",
-    sugar: "98",
-    weight: "71.0",
+  const [doseListsByMember, setDoseListsByMember] = useState<Record<string, Array<{ id: string; name: string; timing: string; taken: boolean }>>>({});
+  const [vitalByMember, setVitalByMember] = useState<Record<string, { bp: string; sugar: string; weight: string }>>({
+    self: { bp: "120/78", sugar: "98", weight: "71.0" },
   });
   const [quickVitalsOpen, setQuickVitalsOpen] = useState(false);
   const [qvBp, setQvBp] = useState("");
@@ -348,20 +346,31 @@ export function PatientPortal({ token }: { token: string }) {
         setData(body);
         setError("");
         const rxItems = Array.isArray(body?.prescriptions?.[0]?.items) ? body.prescriptions[0].items : [];
-        setTodayDoses((prev) =>
-          prev.length > 0
-            ? prev
-            : rxItems.slice(0, 4).map((item: PrescriptionItem, i: number) => ({
-                id: `rx-dose-${i}`,
-                name: `${item.medicine_name}${item.dosage ? ` · ${item.dosage}` : ""}`,
-                timing: `${expandIndianDose(item.frequency)}${item.instructions ? ` · ${item.instructions}` : ""}`,
-                taken: i === 0,
-              }))
-        );
+        const selfRxDoses = rxItems.slice(0, 4).map((item: PrescriptionItem, i: number) => ({
+          id: `rx-dose-${i}`,
+          name: `${item.medicine_name}${item.dosage ? ` · ${item.dosage}` : ""}`,
+          timing: `${expandIndianDose(item.frequency)}${item.instructions ? ` · ${item.instructions}` : ""}`,
+          taken: i === 0,
+        }));
         if (isDemoPortal) {
           setFamilyMembers([{ id: "demo-mom", full_name: "Kamala Devi", relation: "Mother" }]);
-        }
-        if (!isDemoPortal) {
+          setDoseListsByMember((prev) =>
+            Object.keys(prev).length > 0
+              ? prev
+              : {
+                  self: selfRxDoses,
+                  "demo-mom": [
+                    { id: "mom-d1", name: "Tab. Amlodipine · 5mg", timing: "Morning · After breakfast", taken: true },
+                    { id: "mom-d2", name: "Tab. Atorvastatin · 10mg", timing: "Bedtime · 10:30 PM", taken: false },
+                  ],
+                }
+          );
+          setVitalByMember((prev) => ({
+            "demo-mom": prev["demo-mom"] || { bp: "134/84", sugar: "118", weight: "62.5" },
+            ...prev,
+          }));
+        } else {
+          setDoseListsByMember((prev) => (prev.self?.length ? prev : { ...prev, self: selfRxDoses }));
           window.history.replaceState({}, "", "/patient");
         }
       }
@@ -376,22 +385,44 @@ export function PatientPortal({ token }: { token: string }) {
           setFamilyMembers(wsJson.family_members);
         }
         if (Array.isArray(wsJson.medicine_reminders) && wsJson.medicine_reminders.length > 0) {
-          setTodayDoses(
-            wsJson.medicine_reminders.slice(0, 5).map((r: { id: string; medicine_name: string; dosage: string; schedule_times?: string[] }) => ({
+          const grouped: Record<string, Array<{ id: string; name: string; timing: string; taken: boolean }>> = {};
+          for (const r of wsJson.medicine_reminders as Array<{
+            id: string;
+            family_member_id?: string | null;
+            medicine_name: string;
+            dosage: string;
+            schedule_times?: string[];
+          }>) {
+            const key = r.family_member_id || "self";
+            grouped[key] = grouped[key] || [];
+            grouped[key].push({
               id: r.id,
               name: `${r.medicine_name}${r.dosage ? ` · ${r.dosage}` : ""}`,
               timing: Array.isArray(r.schedule_times) && r.schedule_times.length > 0 ? r.schedule_times.join(" · ") : "Daily scheduled",
               taken: false,
-            }))
-          );
+            });
+          }
+          setDoseListsByMember((prev) => ({ ...prev, ...grouped }));
         }
-        if (Array.isArray(wsJson.vitals_logs) && wsJson.vitals_logs[0]) {
-          const v0 = wsJson.vitals_logs[0];
-          setLatestVital({
-            bp: v0.bp_systolic ? `${v0.bp_systolic}/${v0.bp_diastolic ?? 80}` : "—",
-            sugar: v0.blood_sugar_mg_dl != null ? String(v0.blood_sugar_mg_dl) : "—",
-            weight: v0.weight_kg != null ? String(v0.weight_kg) : "—",
-          });
+        if (Array.isArray(wsJson.vitals_logs) && wsJson.vitals_logs.length > 0) {
+          const nextVitals: Record<string, { bp: string; sugar: string; weight: string }> = {};
+          for (const v of wsJson.vitals_logs as Array<{
+            family_member_id?: string | null;
+            bp_systolic?: number | null;
+            bp_diastolic?: number | null;
+            blood_sugar_mg_dl?: number | null;
+            weight_kg?: number | null;
+          }>) {
+            const key = v.family_member_id || "self";
+            if (!nextVitals[key]) {
+              nextVitals[key] = {
+                bp: v.bp_systolic ? `${v.bp_systolic}/${v.bp_diastolic ?? 80}` : "—",
+                sugar: v.blood_sugar_mg_dl != null ? String(v.blood_sugar_mg_dl) : "—",
+                weight: v.weight_kg != null ? String(v.weight_kg) : "—",
+              };
+            }
+          }
+          setVitalByMember((prev) => ({ ...prev, ...nextVitals }));
         }
       }
     } catch {
@@ -864,19 +895,23 @@ export function PatientPortal({ token }: { token: string }) {
   }
 
   async function toggleHomeDose(doseId: string, doseName: string) {
-    setTodayDoses((prev) =>
-      prev.map((d) => (d.id === doseId ? { ...d, taken: !d.taken } : d))
-    );
-    if (!isDemoPortal) {
+    const memberKey = activeFamilyId || "self";
+    const wasTaken = Boolean((doseListsByMember[memberKey] ?? []).find((d) => d.id === doseId)?.taken);
+    setDoseListsByMember((prev) => ({
+      ...prev,
+      [memberKey]: (prev[memberKey] ?? []).map((d) => (d.id === doseId ? { ...d, taken: !d.taken } : d)),
+    }));
+    if (!isDemoPortal && !wasTaken) {
       try {
         await fetch("/api/patient/workspace", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           credentials: "include",
           body: JSON.stringify({
-            action: "mark_medicine_taken",
+            action: "mark_med_taken",
             medicine_id: doseId,
-            medicine_name: doseName,
+            family_member_id: activeFamilyId !== "self" ? activeFamilyId : null,
+            label: doseName,
           }),
         });
       } catch {
@@ -897,24 +932,37 @@ export function PatientPortal({ token }: { token: string }) {
     setQvSaving(true);
     try {
       if (!isDemoPortal) {
-        await fetch("/api/patient/workspace", {
+        const res = await fetch("/api/patient/workspace", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           credentials: "include",
           body: JSON.stringify({
             action: "add_vitals_log",
+            family_member_id: activeFamilyId !== "self" ? activeFamilyId : null,
             bp_systolic,
             bp_diastolic,
             blood_sugar_mg_dl,
             weight_kg,
           }),
         });
+        if (!res.ok) {
+          const errJson = await res.json().catch(() => ({}));
+          setBookingBanner(String(errJson.error || "Unable to save vitals."));
+          return;
+        }
       }
-      setLatestVital((prev) => ({
-        bp: bp_systolic ? `${bp_systolic}/${bp_diastolic ?? 80}` : prev.bp,
-        sugar: blood_sugar_mg_dl != null ? String(blood_sugar_mg_dl) : prev.sugar,
-        weight: weight_kg != null ? String(weight_kg) : prev.weight,
-      }));
+      const memberKey = activeFamilyId || "self";
+      setVitalByMember((prev) => {
+        const cur = prev[memberKey] || { bp: "—", sugar: "—", weight: "—" };
+        return {
+          ...prev,
+          [memberKey]: {
+            bp: bp_systolic ? `${bp_systolic}/${bp_diastolic ?? 80}` : cur.bp,
+            sugar: blood_sugar_mg_dl != null ? String(blood_sugar_mg_dl) : cur.sugar,
+            weight: weight_kg != null ? String(weight_kg) : cur.weight,
+          },
+        };
+      });
       setQvBp("");
       setQvSugar("");
       setQvWeight("");
@@ -939,6 +987,8 @@ export function PatientPortal({ token }: { token: string }) {
   const selfDisplayName = (data?.patient?.full_name || "Patient").split(" (")[0];
   const selectedFamilyMember = familyMembers.find((f) => f.id === activeFamilyId);
   const activePatientFirst = (selectedFamilyMember?.full_name || selfDisplayName).split(" ")[0];
+  const todayDoses = doseListsByMember[activeFamilyId] ?? doseListsByMember.self ?? [];
+  const latestVital = vitalByMember[activeFamilyId] ?? vitalByMember.self ?? { bp: "—", sugar: "—", weight: "—" };
   const pendingDosesCount = todayDoses.filter((d) => !d.taken).length;
 
   return (
@@ -2588,7 +2638,7 @@ export function PatientPortal({ token }: { token: string }) {
                         onChange={(e) => setSelectedFile(e.target.files?.[0] || null)}
                         className="w-full text-xs p-2 rounded-xl border border-dashed border-[#199A8E]/40 bg-[#E8F3F1]/40 file:mr-2 file:py-1 file:px-3 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-[#199A8E] file:text-white"
                       />
-                      <p className="text-[10px] text-[#5A6270] mt-1">Supports PDF, JPG, PNG up to 15MB.</p>
+                      <p className="text-[10px] text-[#5A6270] mt-1">Supports PDF, JPG, PNG up to 10MB.</p>
                     </div>
 
                     {uploadSuccess && (
