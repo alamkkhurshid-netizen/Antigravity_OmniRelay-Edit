@@ -3,7 +3,8 @@ import { getWorkspace } from "@/lib/workspace";
 import { ConversationWorkspace } from "./conversation-workspace";
 
 export default async function ConversationsPage() {
-  const { supabase, organization } = await getWorkspace();
+  const { supabase, organization, isVisitingDoctorOnly } = await getWorkspace();
+  if (isVisitingDoctorOnly) redirect("/app/my-chambers");
   if (!organization) redirect("/onboarding");
 
   const [

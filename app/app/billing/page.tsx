@@ -6,7 +6,8 @@ import { BillingControls } from "./billing-controls";
 import { ActiveWallet } from "./active-wallet";
 
 export default async function BillingPage() {
-  const { supabase, organization } = await getWorkspace();
+  const { supabase, organization, isVisitingDoctorOnly } = await getWorkspace();
+  if (isVisitingDoctorOnly) redirect("/app/my-chambers");
   if (!organization) redirect("/onboarding");
   const [
     { data: entitlement }, 

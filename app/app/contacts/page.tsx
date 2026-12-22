@@ -5,7 +5,8 @@ import { PatientDirectory } from "./patient-directory";
 import type { PatientCarePassSummary } from "./patient-types";
 
 export default async function ContactsPage() {
-  const {supabase,organization}=await getWorkspace();
+  const {supabase,organization,isVisitingDoctorOnly}=await getWorkspace();
+  if(isVisitingDoctorOnly)redirect("/app/my-chambers");
   if(!organization)redirect("/onboarding");
   const {data:{user}}=await supabase.auth.getUser();
   const [{data:patients},{data:appointments},{data:encounters},{data:prescriptions},docsQuery,{data:consentEvents},{data:tasks},{data:carePlans},{data:carePlanReminders},{data:staff},{data:guardianLinks},{data:doctors},{data:actor}]=await Promise.all([

@@ -17,6 +17,7 @@ import {
   UsersRound,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
+import { getWorkspace } from "@/lib/workspace";
 import { WorkspaceHero } from "@/components/workspace-hero";
 import { RoiHeroBanner, RoiMetrics } from "@/components/dashboard/roi-hero-banner";
 import {
@@ -25,6 +26,8 @@ import {
 } from "@/components/dashboard/executive-dashboard-switcher";
 
 export default async function DashboardPage() {
+  const { isVisitingDoctorOnly } = await getWorkspace();
+  if (isVisitingDoctorOnly) redirect("/app/my-chambers");
   const supabase = await createClient();
   const { data: organizations } = await supabase
     .from("organizations")

@@ -183,6 +183,219 @@ async function resolveTenant(
   return null;
 }
 
+async function resolveWhatsAppAccessToken(
+  client: SupabaseClient,
+  organizationId: string,
+  phoneNumberId: string,
+): Promise<string | null> {
+  try {
+    const { data: vaultToken } = await client.rpc("get_whatsapp_access_token", {
+      p_organization_id: organizationId,
+      p_phone_number_id: phoneNumberId,
+    });
+    if (typeof vaultToken === "string" && vaultToken.trim()) return vaultToken.trim();
+  } catch {
+    // fallback below
+  }
+  return Deno.env.get("META_SYSTEM_USER_ACCESS_TOKEN") || Deno.env.get("WHATSAPP_SYSTEM_TOKEN") || null;
+}
+
+async function sendRelayText(
+  accessToken: string,
+  phoneNumberId: string,
+  toDigits: string,
+  body: string,
+): Promise<boolean> {
+  try {
+    const graphVersion = Deno.env.get("WHATSAPP_CLOUD_API_VERSION") || "v24.0";
+    const res = await fetch(`https://graph.facebook.com/${graphVersion}/${phoneNumberId}/messages`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${accessToken}`,
+      },
+      body: JSON.stringify({
+        messaging_product: "whatsapp",
+        recipient_type: "individual",
+        to: toDigits,
+        type: "text",
+        text: { preview_url: false, body },
+      }),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Checks if an inbound WhatsApp message came from an active consultant doctor
+ * replying to a Care App patient alert. If matched (by WhatsApp context.id OR
+ * active 6h relay thread), inserts as an outgoing doctor reply into that patient's
+ * Care App conversation so the doctor's personal phone remains private.
+ */
+async function tryRouteDoctorWhatsAppReply(params: {
+  client: SupabaseClient;
+  organizationId: string;
+  phoneNumberId: string;
+  providerMessageId: string;
+  fromAddress: string;
+  msg: Record<string, unknown>;
+  parsedContent: { type: string; kind: string; text?: string; data?: unknown; file?: unknown };
+  timestampIso: string;
+}): Promise<boolean> {
+  const {
+    client,
+    organizationId,
+    phoneNumberId,
+    providerMessageId,
+    fromAddress,
+    msg,
+    parsedContent,
+    timestampIso,
+  } = params;
+
+  const digits = fromAddress.replace(/\D/g, "");
+  const last10 = digits.length >= 10 ? digits.slice(-10) : digits;
+  if (last10.length < 10) return false;
+
+  // Deduplicate Meta webhook retries
+  const { data: dupMsg } = await client
+    .from("messages")
+    .select("id")
+    .eq("external_id", providerMessageId)
+    .limit(1)
+    .maybeSingle();
+  if (dupMsg) return true;
+
+  // Check if sender belongs to a doctor actively linked to this organization
+  const { data: docLinks } = await client
+    .from("doctor_clinic_links")
+    .select("doctor_id, doctor:network_doctors(id, full_name, phone_e164)")
+    .eq("organization_id", organizationId)
+    .eq("status", "active");
+
+  const matchedLink = (docLinks ?? []).find((row: Record<string, unknown>) => {
+    const docObj = Array.isArray(row.doctor) ? row.doctor[0] : row.doctor;
+    const docDigits = String((docObj as { phone_e164?: string } | null)?.phone_e164 ?? "").replace(/\D/g, "");
+    return docDigits.length >= 10 && docDigits.slice(-10) === last10;
+  });
+
+  if (!matchedLink) return false;
+
+  const docObj = Array.isArray(matchedLink.doctor) ? matchedLink.doctor[0] : matchedLink.doctor;
+  const doctorId = String((docObj as { id?: string } | null)?.id ?? matchedLink.doctor_id ?? "");
+  const rawDocName = String((docObj as { full_name?: string } | null)?.full_name ?? "Doctor");
+  const doctorLabel = rawDocName.startsWith("Dr.") ? rawDocName : `Dr. ${rawDocName}`;
+
+  const replyToWamid = String((msg.context as { id?: string } | undefined)?.id ?? "").trim();
+
+  let relayTarget: { patient_conversation_id: string; patient_name?: string | null } | null = null;
+  if (replyToWamid) {
+    const { data: byWamid } = await client
+      .from("doctor_whatsapp_relay_map")
+      .select("patient_conversation_id, patient_name")
+      .eq("organization_id", organizationId)
+      .eq("outbound_wamid", replyToWamid)
+      .limit(1)
+      .maybeSingle();
+    relayTarget = byWamid ?? null;
+  }
+
+  if (!relayTarget) {
+    const sixHoursAgo = new Date(Date.now() - 6 * 3600 * 1000).toISOString();
+    const { data: recentRelay } = await client
+      .from("doctor_whatsapp_relay_map")
+      .select("patient_conversation_id, patient_name")
+      .eq("organization_id", organizationId)
+      .eq("doctor_id", doctorId)
+      .gte("created_at", sixHoursAgo)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    relayTarget = recentRelay ?? null;
+  }
+
+  if (!relayTarget?.patient_conversation_id) return false;
+
+  const replyText = parsedContent.text?.trim() || "";
+  if (!replyText && parsedContent.type === "text") return false;
+
+  const { data: patientConv } = await client
+    .from("conversations")
+    .select("id, contact_address")
+    .eq("id", relayTarget.patient_conversation_id)
+    .eq("organization_id", organizationId)
+    .maybeSingle();
+
+  if (!patientConv) return false;
+
+  const { error: insErr } = await client.from("messages").insert({
+    organization_id: organizationId,
+    conversation_id: patientConv.id,
+    direction: "outgoing",
+    type: parsedContent.type === "file" ? "file" : "text",
+    external_id: providerMessageId,
+    content: {
+      version: "1",
+      ...parsedContent,
+      body: replyText || "Attachment from doctor",
+      sender_role: "doctor",
+      sender_label: doctorLabel,
+    },
+    status: { sent: timestampIso },
+    timestamp: timestampIso,
+  });
+
+  if (insErr) {
+    log.error("Failed persisting doctor WhatsApp relay reply", { error: insErr.message });
+    return false;
+  }
+
+  await client
+    .from("conversations")
+    .update({
+      last_message_at: timestampIso,
+      updated_at: timestampIso,
+      ai_paused: true,
+    })
+    .eq("id", patientConv.id);
+
+  // Best-effort: forward to patient's WhatsApp if within 24h session & acknowledge doctor
+  const accessToken = await resolveWhatsAppAccessToken(client, organizationId, phoneNumberId);
+  if (accessToken) {
+    const patientDigits = String(patientConv.contact_address ?? "").replace(/\D/g, "");
+    if (patientDigits.length >= 10 && replyText) {
+      const { data: latestPatientIn } = await client
+        .from("messages")
+        .select("timestamp")
+        .eq("conversation_id", patientConv.id)
+        .eq("direction", "incoming")
+        .order("timestamp", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      const inMs = latestPatientIn?.timestamp ? new Date(latestPatientIn.timestamp).getTime() : NaN;
+      if (Number.isFinite(inMs) && Date.now() - inMs < 24 * 3600 * 1000) {
+        await sendRelayText(accessToken, phoneNumberId, patientDigits, `${doctorLabel}: ${replyText}`);
+      }
+    }
+    const targetName = relayTarget.patient_name || "patient";
+    await sendRelayText(
+      accessToken,
+      phoneNumberId,
+      digits,
+      `✓ Sent to ${targetName}'s Synthycon Care App.`,
+    );
+  }
+
+  log.info("Routed doctor WhatsApp reply directly to patient Care App thread", {
+    organizationId,
+    doctorId,
+    conversationId: patientConv.id,
+  });
+  return true;
+}
+
 /**
  * Formats incoming WhatsApp webhook message to canonical content structure.
  * Note: Never log raw message content or customer identifiers.
@@ -627,6 +840,21 @@ Deno.serve(async (request: Request) => {
         const timestampIso = new Date(
           isNaN(msgTimestamp) ? Date.now() : msgTimestamp,
         ).toISOString();
+
+        // Check if sender is an active consultant doctor replying via WhatsApp relay
+        const routedDoctorReply = await tryRouteDoctorWhatsAppReply({
+          client,
+          organizationId: tenant.organization_id,
+          phoneNumberId,
+          providerMessageId: messageId,
+          fromAddress,
+          msg,
+          parsedContent,
+          timestampIso,
+        });
+        if (routedDoctorReply) {
+          continue;
+        }
 
         // Atomic ingestion via service-role PostgreSQL RPC
         const { data: ingestResult, error: ingestError } = await client.rpc(

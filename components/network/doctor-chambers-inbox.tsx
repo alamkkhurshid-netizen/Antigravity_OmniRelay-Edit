@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { AlertTriangle, MessageSquare, Send } from "lucide-react";
+import { AlertTriangle, HeartPulse, MessageSquare, Send } from "lucide-react";
+import { DoctorCareSummaryModal } from "./doctor-care-summary-modal";
 
 type DoctorThread = {
   conversation_id: string;
@@ -19,6 +20,7 @@ export function DoctorChambersInbox() {
   const [threads, setThreads] = useState<DoctorThread[]>([]);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [sendingId, setSendingId] = useState<string | null>(null);
+  const [summaryTarget, setSummaryTarget] = useState<{ phone: string; name: string } | null>(null);
 
   const loadThreads = useCallback(async () => {
     try {
@@ -32,11 +34,16 @@ export function DoctorChambersInbox() {
   }, []);
 
   useEffect(() => {
-    void loadThreads();
+    const initTimer = window.setTimeout(() => {
+      void loadThreads();
+    }, 0);
     const timer = window.setInterval(() => {
       void loadThreads();
     }, 3000);
-    return () => window.clearInterval(timer);
+    return () => {
+      window.clearTimeout(initTimer);
+      window.clearInterval(timer);
+    };
   }, [loadThreads]);
 
   async function sendReply(conversationId: string) {
@@ -83,15 +90,26 @@ export function DoctorChambersInbox() {
                     {t.clinic_name} {t.cln_code ? `(${t.cln_code})` : ""}
                   </span>
                 </div>
-                {t.chat_scope === "emergency" ? (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 text-[10px] font-bold">
-                    <AlertTriangle className="size-3" /> EMERGENCY
-                  </span>
-                ) : (
-                  <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">
-                    24h Follow-Up
-                  </span>
-                )}
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {t.patient_phone && (
+                    <button
+                      type="button"
+                      onClick={() => setSummaryTarget({ phone: t.patient_phone, name: t.patient_name })}
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-teal-50 border border-teal-200 text-[#199A8E] text-[10px] font-bold hover:bg-teal-100 cursor-pointer"
+                    >
+                      <HeartPulse className="size-3" /> Care Summary
+                    </button>
+                  )}
+                  {t.chat_scope === "emergency" ? (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 text-[10px] font-bold">
+                      <AlertTriangle className="size-3" /> EMERGENCY
+                    </span>
+                  ) : (
+                    <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">
+                      24h Follow-Up
+                    </span>
+                  )}
+                </div>
               </div>
 
               <div className="max-h-40 overflow-y-auto space-y-1.5 rounded-lg bg-white border border-slate-200 p-2.5">
@@ -154,6 +172,11 @@ export function DoctorChambersInbox() {
           ))}
         </div>
       )}
+      <DoctorCareSummaryModal
+        patientPhone={summaryTarget?.phone ?? null}
+        patientName={summaryTarget?.name}
+        onClose={() => setSummaryTarget(null)}
+      />
     </section>
   );
 }

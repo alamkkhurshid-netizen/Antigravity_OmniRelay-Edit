@@ -3,7 +3,12 @@ import { canSendMessage, recordAndDeduct } from "@/lib/billing/deduction-engine"
 
 export type DoctorWhatsAppEvent = "doctor_doc_id_welcome" | "doctor_daily_roster_summary" | "doctor_queue";
 
-export async function dispatchMetaWhatsApp({
+export type DoctorWhatsAppDispatchResult = {
+  ok: boolean;
+  wamid: string | null;
+};
+
+export async function dispatchMetaWhatsAppWithId({
   admin,
   organizationId,
   phoneId,
@@ -21,7 +26,7 @@ export async function dispatchMetaWhatsApp({
   languageCode?: string | null;
   bodyParams?: string[];
   fallbackText: string;
-}): Promise<boolean> {
+}): Promise<DoctorWhatsAppDispatchResult> {
   let accessToken: string | null = null;
   try {
     const { data: vaultToken } = await admin.rpc("get_whatsapp_access_token", {
@@ -37,7 +42,7 @@ export async function dispatchMetaWhatsApp({
   if (!accessToken) {
     accessToken = process.env.META_SYSTEM_USER_ACCESS_TOKEN || process.env.WHATSAPP_SYSTEM_TOKEN || null;
   }
-  if (!accessToken) return false;
+  if (!accessToken) return { ok: false, wamid: null };
 
   const graphVersion = process.env.WHATSAPP_CLOUD_API_VERSION || "v24.0";
   const payload = templateName
@@ -71,7 +76,7 @@ export async function dispatchMetaWhatsApp({
       const check = await canSendMessage(organizationId, category, "whatsapp", "IN");
       if (check && check.allowed === false) {
         console.warn(`[WhatsAppMeter] Blocked ${category} send for org=${organizationId}: ${check.reason}`);
-        return false;
+        return { ok: false, wamid: null };
       }
     } catch {
       // Fail open on missing wallet RPC in legacy test workspaces
@@ -85,16 +90,26 @@ export async function dispatchMetaWhatsApp({
       },
       body: JSON.stringify(payload),
     });
-    if (res.ok) {
-      const eventId = `wa_${organizationId.slice(0, 8)}_${toDigits}_${Date.now()}`;
-      void recordAndDeduct(organizationId, eventId, category, "whatsapp", "IN", 1).catch((err) => {
-        console.warn("[WhatsAppMeter] Non-blocking deduction skipped:", err);
-      });
-    }
-    return res.ok;
+    if (!res.ok) return { ok: false, wamid: null };
+
+    const json = (await res.json().catch(() => null)) as { messages?: Array<{ id?: string }> } | null;
+    const wamid = json?.messages?.[0]?.id ?? null;
+
+    const eventId = `wa_${organizationId.slice(0, 8)}_${toDigits}_${Date.now()}`;
+    void recordAndDeduct(organizationId, eventId, category, "whatsapp", "IN", 1).catch((err) => {
+      console.warn("[WhatsAppMeter] Non-blocking deduction skipped:", err);
+    });
+    return { ok: true, wamid };
   } catch {
-    return false;
+    return { ok: false, wamid: null };
   }
+}
+
+export async function dispatchMetaWhatsApp(
+  params: Parameters<typeof dispatchMetaWhatsAppWithId>[0]
+): Promise<boolean> {
+  const res = await dispatchMetaWhatsAppWithId(params);
+  return res.ok;
 }
 
 export async function queueDoctorWhatsAppMessage({

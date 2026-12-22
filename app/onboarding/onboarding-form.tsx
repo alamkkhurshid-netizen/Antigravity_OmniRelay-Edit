@@ -378,11 +378,11 @@ export function OnboardingForm({ initialDocCode = "" }: { initialDocCode?: strin
                   <button
                     type="button"
                     onClick={() => {
-                      window.location.href = "/app";
+                      window.location.href = "/app/my-chambers";
                     }}
                     className="px-4 py-2.5 rounded-xl bg-[#071426] text-white text-xs font-bold"
                   >
-                    Enter Doctor Dashboard
+                    Enter My Chambers
                   </button>
                 )}
                 <button

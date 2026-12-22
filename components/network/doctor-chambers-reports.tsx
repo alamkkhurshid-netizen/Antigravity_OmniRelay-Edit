@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { CheckCircle2, ExternalLink, FileText, HeartPulse, Loader2 } from "lucide-react";
+import { DoctorCareSummaryModal } from "./doctor-care-summary-modal";
 
 type DoctorChamberReport = {
   id: string;
@@ -24,6 +25,7 @@ export function DoctorChambersReports() {
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [savingId, setSavingId] = useState<string | null>(null);
   const [banner, setBanner] = useState("");
+  const [summaryTarget, setSummaryTarget] = useState<{ phone: string; name: string } | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -100,14 +102,25 @@ export function DoctorChambersReports() {
                   <div className="text-[11px] text-slate-600 mt-0.5">
                     {rep.patient_name} {rep.patient_phone ? `· ${rep.patient_phone}` : ""}
                   </div>
-                  {rep.latest_vitals && (
-                    <div className="mt-1 inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-teal-50 border border-teal-200 text-[10px] font-semibold text-teal-800">
-                      <HeartPulse className="size-3" />
-                      {rep.latest_vitals.bp ? `BP ${rep.latest_vitals.bp}` : ""}
-                      {rep.latest_vitals.sugar != null ? ` · Sugar ${rep.latest_vitals.sugar}` : ""}
-                      {rep.latest_vitals.weight != null ? ` · ${rep.latest_vitals.weight}kg` : ""}
-                    </div>
-                  )}
+                  <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                    {rep.latest_vitals && (
+                      <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-teal-50 border border-teal-200 text-[10px] font-semibold text-teal-800">
+                        <HeartPulse className="size-3" />
+                        {rep.latest_vitals.bp ? `BP ${rep.latest_vitals.bp}` : ""}
+                        {rep.latest_vitals.sugar != null ? ` · Sugar ${rep.latest_vitals.sugar}` : ""}
+                        {rep.latest_vitals.weight != null ? ` · ${rep.latest_vitals.weight}kg` : ""}
+                      </div>
+                    )}
+                    {rep.patient_phone && (
+                      <button
+                        type="button"
+                        onClick={() => setSummaryTarget({ phone: rep.patient_phone, name: rep.patient_name })}
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 hover:bg-teal-50 border border-slate-200 text-[10px] font-bold text-[#087fb9] cursor-pointer"
+                      >
+                        Full Care Summary →
+                      </button>
+                    )}
+                  </div>
                 </div>
                 {rep.file_url && (
                   <a
@@ -150,6 +163,11 @@ export function DoctorChambersReports() {
           ))}
         </div>
       )}
+      <DoctorCareSummaryModal
+        patientPhone={summaryTarget?.phone ?? null}
+        patientName={summaryTarget?.name}
+        onClose={() => setSummaryTarget(null)}
+      />
     </section>
   );
 }

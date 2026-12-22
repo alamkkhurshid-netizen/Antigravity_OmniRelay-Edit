@@ -7,7 +7,8 @@ import { CheckCircle2, Clock3, FileCheck2, PlugZap } from "lucide-react";
 import { STANDARD_TEMPLATES } from "@/app/api/integrations/templates/route";
 
 export default async function IntegrationsPage() {
-  const {supabase,organization}=await getWorkspace();
+  const {supabase,organization,isVisitingDoctorOnly}=await getWorkspace();
+  if(isVisitingDoctorOnly)redirect("/app/my-chambers");
   if(!organization)redirect("/onboarding");
   const [{data:connection},{data:templates},{data:reminders},{data:doctorDispatches},{count:queued},{count:sent},{count:failed},{data:bookingSettings}]=await Promise.all([
     supabase.from("channel_connections").select("status,provider,display_name,display_address,external_account_id,external_phone_number_id,capabilities,last_verified_at,last_error").eq("organization_id",organization.id).eq("channel","whatsapp").eq("provider","meta_cloud").maybeSingle(),

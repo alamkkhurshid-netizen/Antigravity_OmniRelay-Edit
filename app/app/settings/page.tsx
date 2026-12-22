@@ -6,7 +6,8 @@ import { ConnectedNetworkCard } from "@/components/settings/connected-network-ca
 import { parseServiceControls } from "@/lib/service-controls";
 
 export default async function BusinessSetupPage() {
-  const { supabase, organization } = await getWorkspace();
+  const { supabase, organization, isVisitingDoctorOnly } = await getWorkspace();
+  if (isVisitingDoctorOnly) redirect("/app/my-chambers");
   if (!organization) redirect("/onboarding");
 
   const [{ data: profile }, { data: locations }, { data: services }, { data: resources }, { data: providerProfiles }, { data: assignments }, { data: assignmentServices }, { data: chamberRules }, { data: paymentGateway }, {data:departments}, {data:providerDepartments}, {data:calendarConnections}] = await Promise.all([

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { supabaseUrl } from "@/lib/supabase/config";
+import { dispatchMetaWhatsAppWithId } from "@/lib/network/doctor-whatsapp";
 import crypto from "crypto";
 
 export const dynamic = "force-dynamic";
@@ -141,6 +142,7 @@ async function resolveVisitChatContext(admin: any, organizationId: string, rawPh
   let networkDoctorId: string | null = latestAppt?.network_doctor_id ?? null;
   let doctorUserId: string | null = null;
   let doctorCode: string | null = null;
+  let doctorPhone: string | null = null;
   const resObj = Array.isArray(latestAppt?.resource) ? latestAppt.resource[0] : latestAppt?.resource;
   let doctorName = String(resObj?.name ?? fallbackDoctorName ?? "Doctor");
 
@@ -159,12 +161,13 @@ async function resolveVisitChatContext(admin: any, organizationId: string, rawPh
   if (networkDoctorId) {
     const { data: netDoc } = await admin
       .from("network_doctors")
-      .select("user_id, doc_code, full_name")
+      .select("user_id, doc_code, full_name, phone_e164")
       .eq("id", networkDoctorId)
       .maybeSingle();
     if (netDoc) {
       doctorUserId = netDoc.user_id ?? null;
       doctorCode = netDoc.doc_code ?? null;
+      doctorPhone = netDoc.phone_e164 ?? null;
       if (netDoc.full_name) doctorName = String(netDoc.full_name);
     }
   }
@@ -180,6 +183,7 @@ async function resolveVisitChatContext(admin: any, organizationId: string, rawPh
     networkDoctorId,
     doctorUserId,
     doctorCode,
+    doctorPhone,
     doctorName,
     freeWindowExpiresAt,
     isWithinFreeWindow,
@@ -519,6 +523,71 @@ export async function POST(request: Request) {
         due_at: new Date(Date.now() + 30 * 60 * 1000).toISOString(), // 30 mins SLA
         details: `Patient submitted ${requestedScope.replace("_", " ")} message: "${text}". Please review and reply via Clinical Chat.`,
       });
+
+      // 4. WhatsApp Relay -> Doctor's Personal WhatsApp (privacy-preserving via Hospital WABA)
+      if (requestedScope !== "clinic_desk" && visitCtx.networkDoctorId && visitCtx.doctorPhone) {
+        const { canonical: doctorDigits } = normalizePhoneVariants(visitCtx.doctorPhone);
+        if (doctorDigits.length >= 10) {
+          const [{ data: waConn }, { data: docAlertTpl }] = await Promise.all([
+            admin
+              .from("channel_connections")
+              .select("external_phone_number_id")
+              .eq("organization_id", activeOrgId)
+              .eq("channel", "whatsapp")
+              .in("status", ["live", "connected", "active"])
+              .limit(1)
+              .maybeSingle(),
+            admin
+              .from("channel_message_templates")
+              .select("provider_template_name, language_code")
+              .eq("organization_id", activeOrgId)
+              .eq("channel", "whatsapp")
+              .eq("event_type", "doctor_patient_message_alert")
+              .eq("status", "approved")
+              .limit(1)
+              .maybeSingle(),
+          ]);
+
+          const phoneId = String(waConn?.external_phone_number_id ?? "").trim();
+          if (phoneId) {
+            const scopeTag = requestedScope === "emergency" ? "EMERGENCY CARE" : "24h Follow-Up";
+            const msgBody = text || "Shared a clinical file in Care Pass";
+            const relayText =
+              `💬 ${activeOrg.businessName} · ${scopeTag}\n` +
+              `Patient: ${session.patient.full_name}\n` +
+              `"${msgBody}"\n\n` +
+              `↩️ Swipe-Reply to this message to answer directly into their Synthycon Care App (your personal number remains private).`;
+
+            const dispatch = await dispatchMetaWhatsAppWithId({
+              admin,
+              organizationId: activeOrgId,
+              phoneId,
+              toDigits: doctorDigits,
+              templateName: docAlertTpl?.provider_template_name ?? null,
+              languageCode: docAlertTpl?.language_code ?? "en",
+              bodyParams: docAlertTpl?.provider_template_name
+                ? [session.patient.full_name, activeOrg.businessName, msgBody.slice(0, 240)]
+                : undefined,
+              fallbackText: relayText,
+            });
+
+            if (dispatch.ok) {
+              try {
+                await admin.from("doctor_whatsapp_relay_map").insert({
+                  organization_id: activeOrgId,
+                  doctor_id: visitCtx.networkDoctorId,
+                  doctor_phone: doctorDigits,
+                  patient_conversation_id: conversation.id,
+                  patient_name: session.patient.full_name,
+                  outbound_wamid: dispatch.wamid,
+                });
+              } catch {
+                // Non-blocking if relay table migration not yet applied
+              }
+            }
+          }
+        }
+      }
     } catch (notifErr) {
       console.warn("[PATIENT_CHAT_POST] Non-blocking notification error:", notifErr);
     }

@@ -5,7 +5,8 @@ import { ReceptionBoard } from "./reception-board";
 import { FollowUpReportsPanel } from "@/components/clinic-operations/follow-up-reports-panel";
 
 export default async function AppointmentsPage() {
-  const { supabase, organization } = await getWorkspace();
+  const { supabase, organization, isVisitingDoctorOnly } = await getWorkspace();
+  if (isVisitingDoctorOnly) redirect("/app/my-chambers");
   if (!organization) redirect("/onboarding");
   const businessCategory = (organization.extra as Record<string, unknown>)?.business_category;
   if (businessCategory === "Retail & e-commerce") {

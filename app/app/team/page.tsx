@@ -3,7 +3,8 @@ import { getWorkspace } from "@/lib/workspace";
 import { TeamOperations } from "./team-operations";
 
 export default async function TeamPage() {
-  const { supabase, organization } = await getWorkspace();
+  const { supabase, organization, isVisitingDoctorOnly } = await getWorkspace();
+  if (isVisitingDoctorOnly) redirect("/app/my-chambers");
   if (!organization) redirect("/onboarding");
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/login");

@@ -31,6 +31,7 @@ import {
   ShieldCheck,
   ShoppingBag,
   Sparkles,
+  Stethoscope,
   Store,
   Target,
   TrendingUp,
@@ -94,6 +95,15 @@ const navGroups: ReadonlyArray<{ label: string; items: readonly NavItem[] }> = [
   },
 ];
 
+const doctorNavGroups: ReadonlyArray<{ label: string; items: readonly NavItem[] }> = [
+  {
+    label: "Doctor Chambers",
+    items: [
+      ["My Chambers", "/app/my-chambers", Stethoscope],
+    ],
+  },
+];
+
 const retailNavGroups: ReadonlyArray<{ label: string; items: readonly NavItem[] }> = [
   {
     label: "Store Operations",
@@ -148,6 +158,7 @@ const titles: Record<string, string> = {
   "/app/care-plans": "Care plans",
   "/app/team": "Team operations",
   "/app/appointments": "Appointments",
+  "/app/my-chambers": "My Chambers",
   "/app/clinic-operations": "Clinic operations",
   "/app/booking-concierge": "WhatsApp booking concierge",
   "/app/agents": "AI agents",
@@ -211,6 +222,9 @@ export function AppShell({
   children,
   email,
   isOperator,
+  isVisitingDoctorOnly = false,
+  doctorLabel,
+  doctorCode,
   businessCategory,
   workspaceName = "Synthycon Workspace",
   workspaceLogoUrl = null,
@@ -223,6 +237,9 @@ export function AppShell({
   children: React.ReactNode;
   email: string;
   isOperator: boolean;
+  isVisitingDoctorOnly?: boolean;
+  doctorLabel?: string;
+  doctorCode?: string;
   businessCategory?: string;
   workspaceName?: string;
   workspaceLogoUrl?: string | null;
@@ -375,8 +392,8 @@ export function AppShell({
     window.location.replace("/login");
   }
 
-  const isRetail = businessCategory === "Retail & e-commerce" || pathname.startsWith("/app/retail");
-  const activeNav = isRetail ? retailNavGroups : navGroups;
+  const isRetail = !isVisitingDoctorOnly && (businessCategory === "Retail & e-commerce" || pathname.startsWith("/app/retail"));
+  const activeNav = isVisitingDoctorOnly ? doctorNavGroups : isRetail ? retailNavGroups : navGroups;
 
   return (
     <div className="flex min-h-screen bg-[radial-gradient(circle_at_75%_-10%,#e4f8ff_0,transparent_27%),#f5f7fb] text-[#173047]">
@@ -433,24 +450,24 @@ export function AppShell({
           </div>
         </div>
         <Link
-          href="/app/settings"
-          title="Customize company logo & workspace profile"
+          href={isVisitingDoctorOnly ? "/app/my-chambers" : "/app/settings"}
+          title={isVisitingDoctorOnly ? "My Chambers Doctor Workspace" : "Customize company logo & workspace profile"}
           className="flex items-center justify-center rounded-2xl border border-[#deddd6] bg-white/80 p-2.5 shadow-[0_7px_18px_rgba(35,46,52,.05)] transition hover:border-[#18bfc5]/50 group-hover:justify-start group-focus-within:justify-start max-lg:justify-start"
         >
-          {workspaceLogoUrl ? (
+          {workspaceLogoUrl && !isVisitingDoctorOnly ? (
             <span className="grid size-8 shrink-0 place-items-center overflow-hidden rounded-xl border border-slate-200 bg-white">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img className="size-full object-contain p-0.5" src={workspaceLogoUrl} alt={workspaceName} />
             </span>
           ) : (
             <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-[#087fb9] to-[#18bfc5] text-xs font-bold text-white shadow-sm">
-              {(workspaceName || "S").trim().charAt(0).toUpperCase()}
+              {((isVisitingDoctorOnly ? doctorLabel : workspaceName) || "S").trim().charAt(0).toUpperCase()}
             </span>
           )}
           <b className="hidden min-w-0 flex-1 flex-col pl-2.5 text-sm text-[#213548] group-hover:flex group-focus-within:flex max-lg:flex">
-            <span className="truncate">{workspaceName}</span>
+            <span className="truncate">{isVisitingDoctorOnly ? (doctorLabel || "Visiting Doctor") : workspaceName}</span>
             <small className="mt-0.5 truncate text-xs font-medium text-[#77848b]">
-              {isRetail ? `Retail · ${workspacePlanLabel}` : workspacePlanLabel}
+              {isVisitingDoctorOnly ? (doctorCode || "Linked Chambers") : isRetail ? `Retail · ${workspacePlanLabel}` : workspacePlanLabel}
             </small>
           </b>
           <ChevronDown className="hidden size-4 shrink-0 text-[#77848b] group-hover:block group-focus-within:block max-lg:block" aria-hidden="true" />
@@ -519,6 +536,7 @@ export function AppShell({
             );
           })}
         </nav>
+        {!isVisitingDoctorOnly && (
         <div className="mt-auto hidden flex-col rounded-2xl border border-[#dfded6] bg-white/65 p-4 shadow-[0_7px_16px_rgba(35,46,52,.04)] group-hover:flex group-focus-within:flex max-lg:flex">
           <b className="text-sm text-[#177b73]">7 days to explore</b>
           <span className="my-2 text-sm leading-5 text-[#707d83]">Connect a channel and launch your first workflow.</span>
@@ -526,6 +544,7 @@ export function AppShell({
             View plans →
           </Link>
         </div>
+        )}
         {isOperator && (
           <Link className="mt-3 hidden px-2 text-sm font-black text-[#177b73] group-hover:block group-focus-within:block max-lg:block" href="/oem">
             OEM operator panel
@@ -567,7 +586,8 @@ export function AppShell({
                 Alerts off
               </span>
             )}
-            <WhatsAppCostCalculator rates={whatsappRates} variant="header" />
+            {!isVisitingDoctorOnly && <WhatsAppCostCalculator rates={whatsappRates} variant="header" />}
+            {!isVisitingDoctorOnly && (
             <button
               className="hidden min-h-11 items-center gap-2 rounded-xl border border-slate-200/60 bg-white/60 px-4 py-2 text-sm font-bold text-slate-700 shadow-sm backdrop-blur-md transition-all hover:bg-white hover:shadow-md hover:ring-1 hover:ring-slate-200 sm:flex cursor-pointer"
               type="button"
@@ -576,9 +596,12 @@ export function AppShell({
               <Sparkles className="size-4 text-indigo-500" />
               Take a tour
             </button>
+            )}
+            {!isVisitingDoctorOnly && (
             <Link className="grid size-11 place-items-center rounded-xl border border-[#d7e3ec] bg-white text-[#30516b] shadow-[0_8px_20px_#0d4d7d0d]" aria-label="Search contacts" href="/app/contacts">
               <Search className="size-[1.1rem]" />
             </Link>
+            )}
             <div className="relative">
               <button
                 type="button"

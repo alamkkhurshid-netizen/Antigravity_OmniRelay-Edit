@@ -5,7 +5,8 @@ import { CampaignWorkspace } from "./campaign-workspace";
 import { STANDARD_TEMPLATES } from "@/app/api/integrations/templates/route";
 
 export default async function CampaignsPage() {
-  const { supabase, organization } = await getWorkspace();
+  const { supabase, organization, isVisitingDoctorOnly } = await getWorkspace();
+  if (isVisitingDoctorOnly) redirect("/app/my-chambers");
   if (!organization) redirect("/onboarding");
   const [{data:patients},{data:campaigns},{data:templates},{data:locations},{data:resources},{data:appointments},{data:optOuts}]=await Promise.all([
     supabase.from("patient_profiles").select("id,full_name,phone,health_concern,care_communications_consent,marketing_consent,last_seen_at").eq("organization_id",organization.id).order("full_name"),

@@ -19,7 +19,8 @@ export const metadata = {
 };
 
 export default async function AnalyticsPage() {
-  const { supabase, organization } = await getWorkspace();
+  const { supabase, organization, isVisitingDoctorOnly } = await getWorkspace();
+  if (isVisitingDoctorOnly) redirect("/app/my-chambers");
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -31,7 +32,7 @@ export default async function AnalyticsPage() {
   // Fetch initial 7d dataset for current organization
   const today = new Date();
   today.setHours(0, 0, 0, 0);
-  const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
+  const thirtyDaysAgo = new Date(today.getTime() - 30 * 24 * 60 * 60 * 1000).toISOString();
 
   const [
     { data: appointments },
