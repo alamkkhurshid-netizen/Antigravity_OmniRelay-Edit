@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   MedicineLookup,
   type MedicineCatalogueSelection,
@@ -12,11 +12,16 @@ import {
   CheckCircle2,
   ClipboardCheck,
   ClockAlert,
+  Copy,
+  Droplets,
   ExternalLink,
   FileText,
   HeartPulse,
+  MessageSquare,
   Phone,
+  Pill,
   Plus,
+  RefreshCw,
   Send,
   ShieldCheck,
   Stethoscope,
@@ -140,7 +145,17 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
   const [rxAutoSendWhatsapp,setRxAutoSendWhatsapp]=useState(true);
   const [lastRxDoctorName,setLastRxDoctorName]=useState("your doctor");
   const [lastRxWhatsappSent,setLastRxWhatsappSent]=useState(false);
-  const [drawerTab,setDrawerTab]=useState<"overview"|"history"|"care">("overview");
+  const [drawerTab,setDrawerTab]=useState<"overview"|"summary"|"chat"|"history"|"care">("overview");
+  const [summaryLinkCopied,setSummaryLinkCopied]=useState(false);
+  const [crmChatMessages,setCrmChatMessages]=useState<Array<{id:string;chatScope?:string;direction:string;text:string;senderLabel?:string|null;attachmentUrl?:string|null;attachmentType?:string|null;timestamp:string}>>([]);
+  const [crmChatLoading,setCrmChatLoading]=useState(false);
+  const [crmChatDraft,setCrmChatDraft]=useState("");
+  const [crmChatScope,setCrmChatScope]=useState<"doctor_direct"|"clinic_desk">("doctor_direct");
+  const [crmChatSending,setCrmChatSending]=useState(false);
+  const [crmChatFeedback,setCrmChatFeedback]=useState("");
+  const [crmPostVisitOpen,setCrmPostVisitOpen]=useState(false);
+  const [crmWhatsappOpen,setCrmWhatsappOpen]=useState(false);
+  const crmChatEndRef=useRef<HTMLDivElement>(null);
   const [rxAdvice,setRxAdvice]=useState("");
   const [error,setError]=useState("");
   const [notice,setNotice]=useState("");
@@ -350,7 +365,7 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
     const encounterId=String(data.get("encounterId")||"");
     const linkedEncounter=clinicalTimeline.find((item)=>item.id===encounterId);
     const followUpAtRaw=(rxFollowUpAt||String(data.get("followUpAt")||"")).trim();
-    if(followUpAtRaw&&new Date(followUpAtRaw).getTime()<=Date.now()){
+    if(followUpAtRaw&&new Date(followUpAtRaw).getTime()<=now){
       setError("Follow-up date and time must be in the future.");
       setSaving(false);
       return;
@@ -535,13 +550,13 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
     setSaving(false);
   }
 
-  function selectPatient(id:string) {
-    openMode("none","overview");
+  function selectPatient(id:string, initialTab:"overview"|"summary"|"chat"|"history"|"care"="summary") {
+    openMode("none",initialTab);
     setActiveId(id);
   }
 
-  function openMode(mode:"record"|"edit"|"prescribe"|"upload"|"task"|"care_plan"|"family"|"voice_followup"|"none", tab?:"overview"|"history"|"care") {
-    setRecording(mode==="record");setEditing(mode==="edit");setPrescribing(mode==="prescribe");if(mode==="prescribe"){setRxDiagnosis((clinicalTimeline[0]?.diagnosis??active?.health_concern??"").replace(/\s*\[(?:Clinical|RxBy):[^\]]+\]/g,"").trim());setRxAllergiesVitals("");setRxTestsRequested("");setRxFollowUpAt("");setRxFollowUpHint("");setSelectedCondition(null);setConditionSearch("");setConditionDropdownOpen(false);setSearchAllSpecialties(false);setRxDoctorName(timeline[0]?.resource?.name||doctors[0]?.name||"");setRxAutoSendWhatsapp(Boolean(active?.phone&&active?.care_communications_consent));setRxAdvice("");loadSpecialtyConditionsCatalog().then((res)=>{if(res.conditions.length>0)setAllCatalogConditions(res.conditions);});}setUploading(mode==="upload");setCreatingTask(mode==="task");setCreatingCarePlan(mode==="care_plan");if(mode==="care_plan")setCarePlanTemplate("custom");setManagingFamily(mode==="family");setSchedulingVoiceFollowup(mode==="voice_followup");if(tab)setDrawerTab(tab);setError("");setNotice("");setIssuedPrescriptionId(null);setLastRxWhatsappSent(false);
+  function openMode(mode:"record"|"edit"|"prescribe"|"upload"|"task"|"care_plan"|"family"|"voice_followup"|"none", tab?:"overview"|"summary"|"chat"|"history"|"care") {
+    setRecording(mode==="record");setEditing(mode==="edit");setPrescribing(mode==="prescribe");if(mode==="prescribe"){setRxDiagnosis((clinicalTimeline[0]?.diagnosis??active?.health_concern??"").replace(/\s*\[(?:Clinical|RxBy):[^\]]+\]/g,"").trim());setRxAllergiesVitals("");setRxTestsRequested("");setRxFollowUpAt("");setRxFollowUpHint("");setSelectedCondition(null);setConditionSearch("");setConditionDropdownOpen(false);setSearchAllSpecialties(false);setRxDoctorName(timeline[0]?.resource?.name||doctors[0]?.name||"");setRxAutoSendWhatsapp(Boolean(active?.phone&&active?.care_communications_consent));setRxAdvice("");loadSpecialtyConditionsCatalog().then((res)=>{if(res.conditions.length>0)setAllCatalogConditions(res.conditions);});}setUploading(mode==="upload");setCreatingTask(mode==="task");setCreatingCarePlan(mode==="care_plan");if(mode==="care_plan")setCarePlanTemplate("custom");setManagingFamily(mode==="family");setSchedulingVoiceFollowup(mode==="voice_followup");if(tab)setDrawerTab(tab);setError("");setNotice("");setIssuedPrescriptionId(null);setLastRxWhatsappSent(false);setSummaryLinkCopied(false);setCrmChatFeedback("");
   }
   const activeRxDoctor=doctors.find((d)=>d.name===rxDoctorName)??null;
   const activeSpecialtyCode=mapSpecializationToCode(activeRxDoctor?.specialization);
@@ -592,14 +607,125 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
   const labelCls="block text-[11px] font-bold uppercase tracking-wider text-slate-500";
   const anySubForm=recording||editing||prescribing||uploading||creatingTask||creatingCarePlan||managingFamily||schedulingVoiceFollowup;
 
+  const activePhone=active?.phone??"";
+
+  const loadCrmChat=async(silent:boolean)=>{
+    if(!activePhone){setCrmChatMessages([]);return;}
+    if(!silent)setCrmChatLoading(true);
+    try{
+      const q=new URLSearchParams({phone:activePhone,scope:"all"});
+      const res=await fetch(`/api/patient/doctor-chat?${q.toString()}`,{cache:"no-store"});
+      if(res.ok){
+        const d=await res.json();
+        setCrmChatMessages(Array.isArray(d.messages)?d.messages:[]);
+        setCrmPostVisitOpen(Boolean(d.postVisitWindowOpen));
+        setCrmWhatsappOpen(Boolean(d.whatsappWindowOpen));
+      }
+    }catch{
+      // non-blocking
+    }finally{
+      if(!silent)setCrmChatLoading(false);
+    }
+  };
+
   useEffect(()=>{
-    if(!activeId){setVoiceFollowups([]);return;}
+    if(typeof window==="undefined")return;
+    const params=new URLSearchParams(window.location.search);
+    const pid=params.get("patient");
+    const t=params.get("tab");
+    if(!pid||!patients.some((p)=>p.id===pid))return;
+    const validTab=t==="overview"||t==="summary"||t==="chat"||t==="history"||t==="care"?t:"summary";
+    const initTimer=window.setTimeout(()=>{
+      setActiveId(pid);
+      setDrawerTab(validTab);
+    },0);
+    return ()=>window.clearTimeout(initTimer);
+  },[patients]);
+
+  useEffect(()=>{
     let cancelled=false;
+    if(!activeId){
+      const clearTimer=window.setTimeout(()=>{if(!cancelled)setVoiceFollowups([]);},0);
+      return ()=>{cancelled=true;window.clearTimeout(clearTimer);};
+    }
     fetch(`/api/followups?patientId=${encodeURIComponent(activeId)}`).then(r=>r.json()).then(d=>{
       if(!cancelled&&Array.isArray(d.followups))setVoiceFollowups(d.followups);
     }).catch(()=>{});
     return ()=>{cancelled=true;};
   },[activeId]);
+
+  useEffect(()=>{
+    if(!activeId||drawerTab!=="chat"||!activePhone)return;
+    let cancelled=false;
+    const fetchThread=async(silent:boolean)=>{
+      if(!silent&&!cancelled)setCrmChatLoading(true);
+      try{
+        const q=new URLSearchParams({phone:activePhone,scope:"all"});
+        const res=await fetch(`/api/patient/doctor-chat?${q.toString()}`,{cache:"no-store"});
+        if(res.ok&&!cancelled){
+          const d=await res.json();
+          setCrmChatMessages(Array.isArray(d.messages)?d.messages:[]);
+          setCrmPostVisitOpen(Boolean(d.postVisitWindowOpen));
+          setCrmWhatsappOpen(Boolean(d.whatsappWindowOpen));
+        }
+      }catch{
+        // non-blocking
+      }finally{
+        if(!silent&&!cancelled)setCrmChatLoading(false);
+      }
+    };
+    const initTimer=window.setTimeout(()=>{void fetchThread(false);},0);
+    const timer=window.setInterval(()=>{void fetchThread(true);},3000);
+    return ()=>{cancelled=true;window.clearTimeout(initTimer);window.clearInterval(timer);};
+  },[activeId,drawerTab,activePhone]);
+
+  useEffect(()=>{
+    if(drawerTab==="chat")crmChatEndRef.current?.scrollIntoView({behavior:"smooth"});
+  },[crmChatMessages,drawerTab]);
+
+  async function sendCrmChat(e?:React.FormEvent) {
+    if(e)e.preventDefault();
+    const text=crmChatDraft.trim();
+    if(!text||!active?.phone||crmChatSending)return;
+    setCrmChatSending(true);
+    setCrmChatFeedback("");
+    try{
+      const res=await fetch("/api/patient/doctor-chat",{
+        method:"POST",
+        headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({
+          phone:active.phone,
+          text,
+          patientName:active.full_name,
+          chatScope:crmChatScope,
+          doctorName:timeline[0]?.resource?.name||doctors[0]?.name||undefined,
+        }),
+      });
+      const d=await res.json().catch(()=>({}));
+      if(!res.ok){
+        setCrmChatFeedback(d.error||"Failed to send reply.");
+      }else{
+        setCrmChatDraft("");
+        if(d.message)setCrmChatMessages((prev)=>[...prev,d.message]);
+        else await loadCrmChat(true);
+        if(!d.whatsappWindowOpen){
+          setCrmChatFeedback("Sent live to patient's Care App inbox (Meta WhatsApp 24h window closed).");
+        }
+      }
+    }finally{
+      setCrmChatSending(false);
+    }
+  }
+
+  function copyPatientSummaryLink() {
+    if(!active||typeof window==="undefined")return;
+    const url=new URL(window.location.href);
+    url.searchParams.set("patient",active.id);
+    url.searchParams.set("tab","summary");
+    navigator.clipboard?.writeText(url.toString());
+    setSummaryLinkCopied(true);
+    setTimeout(()=>setSummaryLinkCopied(false),2500);
+  }
 
   function chooseVoiceFollowupDays(days:number){
     const d=new Date();
@@ -781,14 +907,15 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
         </div>
       :
       <div className="overflow-x-auto">
-        <div className="grid min-w-[850px] grid-cols-[1.5fr_1fr_1.2fr_70px_130px] items-center gap-4 bg-slate-50/50 px-5 py-3 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-          <span>Patient</span><span>Contact</span><span>Latest concern</span><span>Visits</span><span>Journey status</span>
+        <div className="grid min-w-[920px] grid-cols-[1.5fr_1fr_1.1fr_70px_140px_130px] items-center gap-4 bg-slate-50/50 px-5 py-3 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+          <span>Patient</span><span>Contact</span><span>Latest concern</span><span>Visits</span><span>Journey status</span><span>Care App View</span>
         </div>
         <div className="flex flex-col divide-y divide-slate-100">
           {rows.map((patient)=>{
             const visits=patientAppointments.get(patient.id)??[];
             const journey=patientJourneys.get(patient.id)!;
-            return <button onClick={()=>selectPatient(patient.id)} key={patient.id} className="grid min-w-[850px] grid-cols-[1.5fr_1fr_1.2fr_70px_130px] items-center gap-4 px-5 py-3 text-left transition-colors duration-200 hover:bg-slate-50/80 cursor-pointer">
+            const cpRow=carePassByPatient.get(patient.id);
+            return <button onClick={()=>selectPatient(patient.id,"summary")} key={patient.id} className="grid min-w-[920px] grid-cols-[1.5fr_1fr_1.1fr_70px_140px_130px] items-center gap-4 px-5 py-3 text-left transition-colors duration-200 hover:bg-slate-50/80 cursor-pointer">
               <span className="flex items-center gap-3">
                 <i className="flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-gradient-to-br from-[#0bc4e5] to-[#514eff] font-bold text-white shadow-sm overflow-hidden">
                   {patient.avatar_url?<img src={patient.avatar_url} alt="" className="size-full object-cover"/>:patient.full_name.slice(0,1).toUpperCase()}
@@ -803,6 +930,11 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
                   {journey.ready?"✓ ":""}{journey.nextAction}
                 </b>
                 <small className="text-[11px] font-medium text-slate-500">{journey.completed}/{journey.total} complete</small>
+              </span>
+              <span className="flex items-center gap-1.5">
+                <span className="inline-flex items-center gap-1 rounded-lg border border-teal-200 bg-teal-50 px-2.5 py-1 text-[11px] font-bold text-[#199A8E]">
+                  <HeartPulse className="size-3"/> {cpRow?"Summary →":"Open →"}
+                </span>
               </span>
             </button>;
           })}
@@ -881,9 +1013,23 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
           </div>
         </header>
 
-        {/* Sleek Navigation Tab Bar */}
-        <div className="shrink-0 border-b border-slate-200 bg-white px-5 py-2">
+        {/* Sleek Navigation Tab Bar + At-a-Glance Care App Bar */}
+        <div className="shrink-0 border-b border-slate-200 bg-white px-5 py-2 space-y-2">
           <div className="flex items-center gap-1.5 overflow-x-auto">
+            <button
+              type="button"
+              onClick={()=>openMode("none","summary")}
+              className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-3 text-xs font-bold transition cursor-pointer ${!anySubForm&&drawerTab==="summary"?"bg-[#199A8E] text-white shadow-2xs":"bg-teal-50 text-[#199A8E] hover:bg-teal-100"}`}
+            >
+              <HeartPulse className="size-3.5"/> Care App Summary
+            </button>
+            <button
+              type="button"
+              onClick={()=>openMode("none","chat")}
+              className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-3 text-xs font-bold transition cursor-pointer ${!anySubForm&&drawerTab==="chat"?"bg-[#075E54] text-white shadow-2xs":"text-emerald-700 bg-emerald-50 hover:bg-emerald-100"}`}
+            >
+              <MessageSquare className="size-3.5"/> Patient Chat
+            </button>
             <button
               type="button"
               onClick={()=>openMode("none","overview")}
@@ -896,7 +1042,7 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
               onClick={()=>openMode("prescribe")}
               className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-3 text-xs font-bold transition cursor-pointer ${prescribing?"bg-[#087fb9] text-white shadow-2xs":"text-[#087fb9] bg-sky-50 hover:bg-sky-100"}`}
             >
-              <Plus className="size-3.5"/> Issue Prescription
+              <Plus className="size-3.5"/> Issue Rx
             </button>
             <button
               type="button"
@@ -910,9 +1056,33 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
               onClick={()=>openMode("none","care")}
               className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-3 text-xs font-bold transition cursor-pointer ${!anySubForm&&drawerTab==="care"?"bg-slate-900 text-white shadow-2xs":"text-slate-600 hover:bg-slate-100"}`}
             >
-              Follow-Ups &amp; Plans ({activeFollowUps.length+activeCarePlans.length+voiceFollowups.length})
+              Plans ({activeFollowUps.length+activeCarePlans.length+voiceFollowups.length})
             </button>
           </div>
+          {(()=>{
+            const cp=carePassByPatient.get(active.id);
+            const patientUploadCount=activeDocuments.filter((d)=>d.uploaded_by_patient).length;
+            return (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-50 border border-slate-200/80 px-3 py-1.5 text-[11px]">
+                <div className="flex flex-wrap items-center gap-2 text-slate-700">
+                  {cp?.pat_code&&<span className="font-mono font-bold text-[#199A8E]">{cp.pat_code}</span>}
+                  <span>BP <b>{cp?.latest_bp||"—"}</b></span>
+                  <span>· Sugar <b>{cp?.latest_sugar!=null?`${cp.latest_sugar}`:"—"}</b></span>
+                  <span>· Wt <b>{cp?.latest_weight!=null?`${cp.latest_weight}kg`:"—"}</b></span>
+                  <span>· Uploads <b>{patientUploadCount}</b></span>
+                  {cp?.active_medicines&&cp.active_medicines.length>0&&<span>· Meds <b>{cp.active_medicines.length}</b></span>}
+                </div>
+                <button
+                  type="button"
+                  onClick={copyPatientSummaryLink}
+                  className="inline-flex items-center gap-1 font-bold text-[#087fb9] hover:underline cursor-pointer shrink-0"
+                  title="Copy direct link to this patient's Care App Summary"
+                >
+                  <Copy className="size-3"/> {summaryLinkCopied?"Copied Link ✓":"Copy Summary Link"}
+                </button>
+              </div>
+            );
+          })()}
         </div>
 
         {/* Scrollable Drawer Body */}
@@ -1347,7 +1517,7 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
                 <div>
                   <label className={labelCls}>
                     Follow-up Date (Future Only)
-                    <input name="followUpAt" type="datetime-local" value={rxFollowUpAt} onChange={(e)=>{setRxFollowUpAt(e.target.value);setRxFollowUpHint("");}} min={new Date(Date.now()-new Date().getTimezoneOffset()*60_000).toISOString().slice(0,16)} className={inputCls}/>
+                    <input name="followUpAt" type="datetime-local" value={rxFollowUpAt} onChange={(e)=>{setRxFollowUpAt(e.target.value);setRxFollowUpHint("");}} min={new Date(now-new Date(nowIso).getTimezoneOffset()*60_000).toISOString().slice(0,16)} className={inputCls}/>
                   </label>
                   {rxFollowUpHint&&<p className="mt-1 text-[11px] font-medium text-[#087fb9]">{rxFollowUpHint}</p>}
                 </div>
@@ -1478,6 +1648,303 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
               {error&&<p className="rounded-xl bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700">{error}</p>}
               <div className="flex justify-end gap-2"><button type="button" onClick={()=>setUploading(false)} className="h-10 rounded-xl border border-slate-200 px-4 text-xs font-bold text-slate-700 cursor-pointer">Cancel</button><button disabled={saving} className="h-10 rounded-xl bg-slate-900 px-5 text-xs font-bold text-white cursor-pointer">{saving?"Uploading…":"Upload securely"}</button></div>
             </form>
+          )}
+
+          {/* TAB 0: CARE APP ZERO-SCROLL SUMMARY */}
+          {!anySubForm&&drawerTab==="summary"&&(()=>{
+            const cp=carePassByPatient.get(active.id);
+            const patientUploads=activeDocuments.filter((d)=>d.uploaded_by_patient);
+            const latestVisit=clinicalTimeline[0];
+            return (
+              <div className="space-y-3">
+                {/* 1-Glance KPI Strip */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  <div className="rounded-xl border border-teal-200 bg-teal-50/60 p-2.5">
+                    <span className="text-[10px] font-bold uppercase text-[#199A8E] block">BP &amp; Vitals</span>
+                    <b className="text-sm text-slate-900">{cp?.latest_bp?`${cp.latest_bp} mmHg`:"Not logged"}</b>
+                    <small className="block text-[10px] text-slate-500 mt-0.5">
+                      {cp?.vitals_recorded_at?dateLabel(cp.vitals_recorded_at):"No reading yet"}
+                    </small>
+                  </div>
+                  <div className="rounded-xl border border-slate-200 bg-white p-2.5">
+                    <span className="text-[10px] font-bold uppercase text-slate-400 block">Blood Sugar · Wt</span>
+                    <b className="text-sm text-slate-900">
+                      {cp?.latest_sugar!=null?`${cp.latest_sugar} mg/dL`:"—"} · {cp?.latest_weight!=null?`${cp.latest_weight} kg`:"—"}
+                    </b>
+                    <small className="block text-[10px] text-slate-500 mt-0.5">From Care App log</small>
+                  </div>
+                  <div className="rounded-xl border border-slate-200 bg-white p-2.5">
+                    <span className="text-[10px] font-bold uppercase text-slate-400 block">Habits · Water</span>
+                    <b className="text-sm text-slate-900 inline-flex items-center gap-1">
+                      <Droplets className="size-3.5 text-[#087fb9]"/>
+                      {cp?.habit_score!=null?`${cp.habit_score}%`:"—"} · {cp?.water_glasses!=null?`${cp.water_glasses} gl`:"—"}
+                    </b>
+                    <small className="block text-[10px] text-slate-500 mt-0.5">
+                      {cp?.streak_count?`${cp.streak_count}d streak`:""}{cp?.alarm_time?` · Alarm ${cp.alarm_time}`:"No log yet"}
+                    </small>
+                  </div>
+                  <div className="rounded-xl border border-slate-200 bg-white p-2.5">
+                    <span className="text-[10px] font-bold uppercase text-slate-400 block">App Profile</span>
+                    <b className="text-xs text-slate-900 truncate block">
+                      {cp?.profile?.gender||"—"} · {cp?.profile?.age??active.age??"—"} yrs
+                    </b>
+                    <small className="block text-[10px] text-slate-500 mt-0.5 truncate">
+                      {cp?.pat_code||"Care App linked"} {cp?.profile?.pin_code?`· PIN ${cp.profile.pin_code}`:""}
+                    </small>
+                  </div>
+                </div>
+
+                {/* Compact 2-Column Clinical & Care App Inputs */}
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+                  {/* Left: Patient Inputs (Concern, Medicines, Vitals History, Outside Visits, Family) */}
+                  <div className="space-y-3">
+                    <div className="rounded-xl border border-slate-200 bg-white p-3 space-y-1.5">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Primary Concern &amp; Last Clinical Note</span>
+                        <button type="button" onClick={()=>openMode("prescribe")} className="text-[11px] font-bold text-[#087fb9] hover:underline cursor-pointer">+ Issue Rx</button>
+                      </div>
+                      <p className="text-xs font-bold text-slate-900">{active.health_concern||latestVisit?.diagnosis||"Not specified"}</p>
+                      {(active.patient_summary||latestVisit?.clinical_note)&&(
+                        <p className="text-[11px] text-slate-600 line-clamp-2">{active.patient_summary||latestVisit?.clinical_note}</p>
+                      )}
+                    </div>
+
+                    <div className="rounded-xl border border-slate-200 bg-white p-3 space-y-2">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-[#199A8E] flex items-center gap-1">
+                        <Pill className="size-3"/> Care App Active Medicines ({cp?.active_medicines?.length??0})
+                      </span>
+                      {!cp?.active_medicines||cp.active_medicines.length===0?(
+                        <p className="text-[11px] text-slate-500">No medicine reminders added by patient yet.</p>
+                      ):(
+                        <div className="space-y-1">
+                          {cp.active_medicines.slice(0,5).map((m,idx)=>(
+                            <div key={idx} className="flex items-center justify-between text-[11px] rounded-lg bg-slate-50 px-2.5 py-1.5">
+                              <span className="font-semibold text-slate-800 truncate">{m.medicine_name}{m.dosage?` · ${m.dosage}`:""}</span>
+                              <span className="text-slate-500 font-mono shrink-0 ml-2">{m.schedule_times.join(", ")||"Daily"}</span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    {cp?.recent_vitals&&cp.recent_vitals.length>0&&(
+                      <div className="rounded-xl border border-slate-200 bg-white p-3 space-y-1.5">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Recent Self-Logged Vitals</span>
+                        <div className="space-y-1">
+                          {cp.recent_vitals.slice(0,4).map((rv,i)=>(
+                            <div key={i} className="flex items-center justify-between text-[11px] bg-slate-50 rounded-lg px-2.5 py-1">
+                              <span className="text-slate-800 font-medium">
+                                {rv.bp_systolic?`BP ${rv.bp_systolic}/${rv.bp_diastolic??80}`:""}
+                                {rv.blood_sugar_mg_dl!=null?` · Sugar ${rv.blood_sugar_mg_dl}`:""}
+                                {rv.weight_kg!=null?` · ${rv.weight_kg}kg`:""}
+                              </span>
+                              <span className="text-slate-400">{dateLabel(rv.recorded_at)}</span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {((cp?.manual_visits&&cp.manual_visits.length>0)||(cp?.family_members&&cp.family_members.length>0))&&(
+                      <div className="rounded-xl border border-slate-200 bg-white p-3 space-y-2 text-[11px]">
+                        {cp.manual_visits&&cp.manual_visits.length>0&&(
+                          <div>
+                            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1">Outside Clinic Visits Logged</span>
+                            {cp.manual_visits.slice(0,3).map((mv)=>(
+                              <div key={mv.id} className="text-slate-700 py-0.5 truncate">
+                                <b>{mv.doctor_name}</b> · {mv.clinic_name} ({dateLabel(mv.starts_at)})
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                        {cp.family_members&&cp.family_members.length>0&&(
+                          <div>
+                            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1">Care App Family Profiles</span>
+                            <div className="flex flex-wrap gap-1.5">
+                              {cp.family_members.map((fm)=>(
+                                <span key={fm.id} className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-700">
+                                  {fm.full_name} ({fm.relation})
+                                </span>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Right: Patient-Uploaded Lab Reports + Direct Quick Remark & Latest Rx */}
+                  <div className="space-y-3">
+                    <div className="rounded-xl border border-slate-200 bg-white p-3 space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-amber-700">
+                          Patient-Uploaded Reports ({patientUploads.length})
+                        </span>
+                        <button type="button" onClick={()=>openMode("none","history")} className="text-[11px] font-bold text-[#087fb9] hover:underline cursor-pointer">
+                          All Files ({activeDocuments.length}) →
+                        </button>
+                      </div>
+                      {activeDocuments.length===0?(
+                        <p className="text-[11px] text-slate-500">No lab report or scan uploaded yet.</p>
+                      ):(
+                        <div className="space-y-2">
+                          {activeDocuments.slice(0,4).map((item)=>(
+                            <div key={item.id} className="rounded-lg border border-slate-100 bg-slate-50 p-2 text-[11px] space-y-1.5">
+                              <div className="flex items-start justify-between gap-2">
+                                <div className="min-w-0">
+                                  <b className="text-slate-900 block truncate">{item.title}</b>
+                                  <span className="text-[10px] text-slate-500">
+                                    {dateLabel(item.created_at)}{item.doctor_name?` · For ${item.doctor_name}`:""}
+                                  </span>
+                                </div>
+                                <a href={`/api/patients/documents/${item.id}`} target="_blank" rel="noreferrer" className="rounded border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-bold text-[#087fb9] shrink-0">
+                                  Open
+                                </a>
+                              </div>
+                              <div className="flex gap-1.5">
+                                <input
+                                  value={docRemarkDrafts[item.id]??item.doctor_remark??""}
+                                  onChange={(e)=>setDocRemarkDrafts((prev)=>({...prev,[item.id]:e.target.value}))}
+                                  placeholder="Doctor remark → Care Pass..."
+                                  className="flex-1 min-w-0 rounded border border-slate-200 bg-white px-2 py-1 text-[11px]"
+                                />
+                                <button
+                                  type="button"
+                                  disabled={savingRemarkId===item.id||!(docRemarkDrafts[item.id]??"").trim()}
+                                  onClick={async()=>{
+                                    const remark=(docRemarkDrafts[item.id]??"").trim();
+                                    if(!remark)return;
+                                    setSavingRemarkId(item.id);
+                                    const res=await fetch("/api/clinic-operations/patient-reports",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"review_report",document_id:item.id,doctor_remark:remark,doctor_name:item.doctor_name||undefined,push_message:true})});
+                                    setSavingRemarkId(null);
+                                    if(res.ok){
+                                      const json=await res.json().catch(()=>({}));
+                                      setDocumentRows((curr)=>curr.map((d)=>d.id===item.id?{...d,doctor_remark:remark,reviewed_by:json.report?.reviewed_by||d.doctor_name||"Doctor",reviewed_at:new Date().toISOString()}:d));
+                                      setNotice("Doctor remark saved and pushed to Patient Care Pass.");
+                                    }
+                                  }}
+                                  className="rounded bg-[#087fb9] px-2 py-1 text-[10px] font-bold text-white disabled:opacity-50 cursor-pointer shrink-0"
+                                >
+                                  {savingRemarkId===item.id?"…":"Push"}
+                                </button>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="rounded-xl border border-slate-200 bg-white p-3 space-y-1.5">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Latest Prescription ({activePrescriptions.length})</span>
+                        <button type="button" onClick={()=>openMode("none","chat")} className="text-[11px] font-bold text-emerald-700 hover:underline cursor-pointer">
+                          Message Patient →
+                        </button>
+                      </div>
+                      {activePrescriptions[0]?(
+                        <div className="flex items-center justify-between rounded-lg bg-slate-50 px-2.5 py-2 text-[11px]">
+                          <div className="min-w-0">
+                            <b className="font-mono text-[#087fb9]">{activePrescriptions[0].prescription_number}</b>
+                            <span className="text-slate-600 ml-1.5">· {activePrescriptions[0].items.length} med(s) · {dateLabel(activePrescriptions[0].issued_at)}</span>
+                          </div>
+                          <a href={`/app/prescriptions/${activePrescriptions[0].id}`} target="_blank" rel="noreferrer" className="font-bold text-slate-800 hover:underline shrink-0 ml-2">PDF ↗</a>
+                        </div>
+                      ):(
+                        <p className="text-[11px] text-slate-500">No digital prescription issued yet.</p>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
+
+          {/* TAB 0.5: TWO-WAY PATIENT CHAT (24H WINDOW + CARE APP + WHATSAPP) */}
+          {!anySubForm&&drawerTab==="chat"&&(
+            <div className="flex flex-col h-[520px] rounded-2xl overflow-hidden border border-[#075E54]/25 bg-white shadow-xs">
+              <div className="bg-[#075E54] px-4 py-2.5 text-white flex flex-wrap items-center justify-between gap-2 shrink-0">
+                <div>
+                  <h4 className="text-xs font-bold">{active.full_name} · Direct Clinical Chat</h4>
+                  <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[10px]">
+                    <span className={`px-1.5 py-0.5 rounded font-semibold ${crmPostVisitOpen?"bg-emerald-400/20 text-emerald-100":"bg-amber-400/20 text-amber-100"}`}>
+                      {crmPostVisitOpen?"Post-Visit 24h Open":"Post-Visit 24h Ended"}
+                    </span>
+                    <span className={`px-1.5 py-0.5 rounded font-semibold ${crmWhatsappOpen?"bg-sky-400/20 text-sky-100":"bg-white/15 text-white/80"}`}>
+                      {crmWhatsappOpen?"Meta WA 24h Open":"Care App Live (WA Closed)"}
+                    </span>
+                  </div>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={()=>setCrmChatScope((p)=>p==="doctor_direct"?"clinic_desk":"doctor_direct")}
+                    className="rounded-lg bg-white/15 hover:bg-white/25 px-2.5 py-1 text-[11px] font-bold cursor-pointer"
+                  >
+                    {crmChatScope==="doctor_direct"?"Reply as Doctor":"Reply as Reception"}
+                  </button>
+                  <button type="button" onClick={()=>void loadCrmChat(false)} className="p-1.5 rounded-lg hover:bg-white/10 cursor-pointer" title="Refresh chat">
+                    <RefreshCw className={`size-3.5 ${crmChatLoading?"animate-spin":""}`}/>
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex-1 overflow-y-auto bg-[#EFEAE2] p-3 space-y-2">
+                {!active.phone?(
+                  <p className="text-xs text-slate-600 text-center py-10">Add a patient mobile number to enable Care App &amp; WhatsApp chat.</p>
+                ):crmChatLoading?(
+                  <p className="text-xs text-slate-600 text-center py-10">Loading conversation…</p>
+                ):crmChatMessages.length===0?(
+                  <p className="text-xs text-slate-600 text-center py-10">No messages yet. Send a message below — it appears live inside the patient&apos;s Care App.</p>
+                ):(
+                  crmChatMessages.map((m)=>{
+                    const isOutgoing=m.direction==="outgoing";
+                    return (
+                      <div key={m.id} className={`flex ${isOutgoing?"justify-end":"justify-start"}`}>
+                        <div className={`max-w-[82%] rounded-2xl px-3 py-2 text-xs shadow-2xs ${isOutgoing?"bg-[#D9FDD3] text-slate-900 rounded-tr-none":"bg-white text-slate-900 rounded-tl-none"}`}>
+                          {(m.chatScope||m.senderLabel)&&(
+                            <div className="text-[9px] font-bold uppercase tracking-wide mb-0.5 text-[#087fb9]">
+                              {m.senderLabel||(m.chatScope==="emergency"?"🚨 Emergency":m.chatScope==="doctor_direct"?"Doctor Direct":"Clinic Reception")}
+                            </div>
+                          )}
+                          <p className="whitespace-pre-wrap leading-relaxed">{m.text}</p>
+                          {m.attachmentUrl&&(
+                            <a href={m.attachmentUrl} target="_blank" rel="noreferrer" className="mt-1 inline-block text-[11px] font-bold text-emerald-800 underline">
+                              View Attachment
+                            </a>
+                          )}
+                          <div className="mt-1 text-right text-[9px] text-slate-500">
+                            {new Date(m.timestamp).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+                <div ref={crmChatEndRef}/>
+              </div>
+
+              {crmChatFeedback&&(
+                <div className="bg-amber-50 border-t border-amber-200 px-3 py-1.5 text-[11px] font-medium text-amber-900">{crmChatFeedback}</div>
+              )}
+
+              <form onSubmit={sendCrmChat} className="bg-[#F0F2F5] border-t border-slate-200 p-2.5 flex items-center gap-2 shrink-0">
+                <input
+                  type="text"
+                  value={crmChatDraft}
+                  onChange={(e)=>setCrmChatDraft(e.target.value)}
+                  disabled={!active.phone}
+                  placeholder={`Reply via ${crmChatScope==="doctor_direct"?"Doctor Direct":"Clinic Reception"}…`}
+                  className="flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs focus:outline-none focus:ring-1 focus:ring-emerald-600"
+                />
+                <button
+                  type="submit"
+                  disabled={!active.phone||crmChatSending||!crmChatDraft.trim()}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#199A8E] px-3.5 text-xs font-bold text-white disabled:opacity-50 cursor-pointer shrink-0"
+                >
+                  <Send className="size-3.5"/> Send
+                </button>
+              </form>
+            </div>
           )}
 
           {/* TAB 1: OVERVIEW */}

@@ -69,8 +69,10 @@ interface VaultDocument {
 
 interface ChatMessage {
   id: string;
+  chatScope?: string;
   direction: "incoming" | "outgoing";
   text: string;
+  senderLabel?: string | null;
   attachmentUrl?: string | null;
   attachmentType?: string | null;
   timestamp: string;
@@ -117,6 +119,9 @@ export function AppointmentDrawer({
   // Doctor WhatsApp Clinical Chat state
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
   const [loadingChat, setLoadingChat] = useState(false);
+  const [replyScope, setReplyScope] = useState<"doctor_direct" | "clinic_desk">("doctor_direct");
+  const [postVisitWindowOpen, setPostVisitWindowOpen] = useState(true);
+  const [whatsappWindowOpen, setWhatsappWindowOpen] = useState(false);
   const [doctorReplyText, setDoctorReplyText] = useState("");
   const [sendingDoctorReply, setSendingDoctorReply] = useState(false);
   const [doctorChatFeedback, setDoctorChatFeedback] = useState<string | null>(null);
@@ -147,16 +152,18 @@ export function AppointmentDrawer({
     }
   };
 
-  // Load Clinical WhatsApp Messages
+  // Load Clinical WhatsApp & Care Pass Messages (all scopes: doctor_direct, emergency, clinic_desk)
   const loadMessages = async (silent: boolean) => {
     if (!activeAppointment.customer_phone) return;
     if (!silent) setLoadingChat(true);
     try {
-      const q = new URLSearchParams({ phone: activeAppointment.customer_phone });
+      const q = new URLSearchParams({ phone: activeAppointment.customer_phone, scope: "all" });
       const res = await fetch(`/api/patient/doctor-chat?${q.toString()}`, { cache: "no-store" });
       if (res.ok) {
         const data = await res.json();
         setChatMessages(data.messages || []);
+        setPostVisitWindowOpen(Boolean(data.postVisitWindowOpen));
+        setWhatsappWindowOpen(Boolean(data.whatsappWindowOpen));
       }
     } catch (e) {
       console.warn("Failed to load doctor clinical chat:", e);
@@ -168,13 +175,21 @@ export function AppointmentDrawer({
 
   useEffect(() => {
     if (activeTab === "vault") {
-      fetchDocuments();
+      const initTimer = window.setTimeout(() => {
+        void fetchDocuments();
+      }, 0);
+      return () => window.clearTimeout(initTimer);
     } else if (activeTab === "whatsapp") {
-      void loadMessages(false);
+      const initTimer = window.setTimeout(() => {
+        void loadMessages(false);
+      }, 0);
       const timer = window.setInterval(() => {
         void loadMessages(true);
       }, 3000);
-      return () => window.clearInterval(timer);
+      return () => {
+        window.clearTimeout(initTimer);
+        window.clearInterval(timer);
+      };
     }
   }, [activeTab, activeAppointment.id]);
 
@@ -270,6 +285,8 @@ export function AppointmentDrawer({
           phone: activeAppointment.customer_phone,
           text: content,
           patientName: activeAppointment.customer_name,
+          chatScope: replyScope,
+          doctorName: activeAppointment.resource?.name || undefined,
         }),
       });
       const data = await res.json();
@@ -277,6 +294,9 @@ export function AppointmentDrawer({
         setDoctorChatFeedback(data.error || "Failed to send message.");
       } else {
         if (!textToSend) setDoctorReplyText("");
+        if (!data.whatsappWindowOpen) {
+          setDoctorChatFeedback("Delivered live to Patient Care App (WhatsApp 24h session closed; patient gets it in Care Pass).");
+        }
         if (data.message) {
           setChatMessages((prev) => [...prev, data.message]);
         } else {
@@ -868,24 +888,28 @@ export function AppointmentDrawer({
         {activeTab === "whatsapp" && (
           <div className="flex-1 flex flex-col min-h-[480px] rounded-2xl overflow-hidden border border-[#075E54]/30 shadow-sm">
             {/* WhatsApp Top Green Bar */}
-            <div className="bg-[#075E54] px-4 py-2.5 text-white flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <div className="size-8 rounded-full bg-emerald-700 text-white font-bold text-xs flex items-center justify-center border border-white/20">
+            <div className="bg-[#075E54] px-4 py-2.5 text-white flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="size-8 rounded-full bg-emerald-700 text-white font-bold text-xs flex items-center justify-center border border-white/20 shrink-0">
                   {activeAppointment.customer_name.charAt(0).toUpperCase()}
                 </div>
-                <div>
-                  <h4 className="text-xs font-bold leading-tight">{activeAppointment.customer_name}</h4>
-                  <span className="text-[10px] text-emerald-200 flex items-center gap-1">
-                    <span className="size-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                    <span>Urgent Care Channel (Official WABA)</span>
-                  </span>
+                <div className="min-w-0">
+                  <h4 className="text-xs font-bold leading-tight truncate">{activeAppointment.customer_name}</h4>
+                  <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[10px]">
+                    <span className={`px-1.5 py-0.5 rounded font-semibold ${postVisitWindowOpen ? "bg-emerald-400/20 text-emerald-100" : "bg-amber-400/20 text-amber-100"}`}>
+                      {postVisitWindowOpen ? "Post-Visit 24h Open" : "Post-Visit 24h Ended"}
+                    </span>
+                    <span className={`px-1.5 py-0.5 rounded font-semibold ${whatsappWindowOpen ? "bg-sky-400/20 text-sky-100" : "bg-white/10 text-white/80"}`}>
+                      {whatsappWindowOpen ? "WA 24h Open" : "Care App Only"}
+                    </span>
+                  </div>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={fetchMessages}
                 disabled={loadingChat}
-                className="p-1 rounded-lg hover:bg-white/10 text-white/90 transition-colors"
+                className="p-1 rounded-lg hover:bg-white/10 text-white/90 transition-colors shrink-0"
                 title="Refresh chat"
               >
                 <RefreshCw className={`size-3.5 ${loadingChat ? "animate-spin" : ""}`} />
@@ -927,6 +951,13 @@ export function AppointmentDrawer({
                             : "bg-white text-slate-900 rounded-tl-none border border-slate-200/50"
                         }`}
                       >
+                        {(msg.chatScope || msg.senderLabel) && (
+                          <div className="mb-1 flex items-center gap-1 text-[9px] font-bold uppercase tracking-wide">
+                            <span className={msg.chatScope === "emergency" ? "text-rose-700" : msg.chatScope === "doctor_direct" ? "text-[#087fb9]" : "text-slate-500"}>
+                              {msg.senderLabel || (msg.chatScope === "emergency" ? "🚨 Emergency" : msg.chatScope === "doctor_direct" ? "Doctor Direct" : "Clinic Desk")}
+                            </span>
+                          </div>
+                        )}
                         <p className="whitespace-pre-wrap leading-relaxed">{msg.text}</p>
 
                         {msg.attachmentUrl && (
@@ -956,8 +987,20 @@ export function AppointmentDrawer({
               )}
             </div>
 
-            {/* Quick Clinical Presets */}
+            {/* Quick Clinical Presets + Scope Toggle */}
             <div className="px-3 py-1.5 bg-[#F0F2F5] border-t border-slate-200/80 flex items-center gap-1.5 overflow-x-auto text-[11px]">
+              <button
+                type="button"
+                onClick={() => setReplyScope((prev) => (prev === "doctor_direct" ? "clinic_desk" : "doctor_direct"))}
+                className={`px-2 py-0.5 rounded-full font-bold whitespace-nowrap cursor-pointer border text-[10px] shrink-0 ${
+                  replyScope === "doctor_direct"
+                    ? "bg-[#087fb9] text-white border-[#087fb9]"
+                    : "bg-white text-slate-700 border-slate-300"
+                }`}
+                title="Switch which channel receives your reply"
+              >
+                {replyScope === "doctor_direct" ? "Sending as: Doctor Direct" : "Sending as: Clinic Reception"}
+              </button>
               <span className="text-[10px] font-bold text-slate-500 shrink-0 uppercase tracking-wider">Presets:</span>
               <button
                 type="button"

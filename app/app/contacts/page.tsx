@@ -36,32 +36,37 @@ export default async function ContactsPage() {
     if(phoneDigitsList.length>0&&process.env.SUPABASE_SECRET_KEY){
       const admin=createAdminClient();
       const orFilter=phoneDigitsList.slice(0,80).map((d)=>`phone_e164.ilike.%${d}`).join(",");
-      const {data:accounts}=await admin.from("patient_accounts").select("id,pat_code,phone_e164").or(orFilter);
+      const {data:accounts}=await admin.from("patient_accounts").select("id,pat_code,phone_e164,age,gender,pin_code,email").or(orFilter);
       const accountIds=(accounts??[]).map((a:any)=>String(a.id));
       if(accountIds.length>0){
-        const [{data:vitals},{data:habits},{data:meds},{data:coins}]=await Promise.all([
+        const [{data:vitals},{data:habits},{data:meds},{data:coins},{data:manualVisits},{data:familyMembers}]=await Promise.all([
           admin.from("patient_vitals_logs").select("account_id,bp_systolic,bp_diastolic,blood_sugar_mg_dl,weight_kg,recorded_at").in("account_id",accountIds).order("recorded_at",{ascending:false}).limit(250),
-          admin.from("patient_habit_logs").select("account_id,habit_score,streak_count,water_glasses,log_date").in("account_id",accountIds).order("log_date",{ascending:false}).limit(100),
+          admin.from("patient_habit_logs").select("account_id,habit_score,streak_count,water_glasses,alarm_time,alarm_enabled,completed_habits,log_date").in("account_id",accountIds).order("log_date",{ascending:false}).limit(100),
           admin.from("medicine_reminders").select("account_id,medicine_name,dosage,schedule_times,active").in("account_id",accountIds).eq("active",true).limit(200),
           admin.from("patient_care_coins").select("account_id,balance").in("account_id",accountIds),
+          admin.from("patient_manual_appointments").select("id,account_id,clinic_name,doctor_name,department,starts_at,notes").in("account_id",accountIds).order("starts_at",{ascending:false}).limit(100),
+          admin.from("patient_family_members").select("id,account_id,full_name,relation,age,gender").in("account_id",accountIds).order("created_at",{ascending:true}).limit(100),
         ]);
-        const acctByLast10=new Map<string,{id:string;pat_code?:string|null}>();
+        const acctByLast10=new Map<string,{id:string;pat_code?:string|null;age?:number|null;gender?:string|null;pin_code?:string|null;email?:string|null}>();
         for(const a of (accounts??[]) as any[]){
           const d=String(a.phone_e164??"").replace(/\D/g,"").slice(-10);
-          if(d)acctByLast10.set(d,{id:String(a.id),pat_code:a.pat_code??null});
+          if(d)acctByLast10.set(d,{id:String(a.id),pat_code:a.pat_code??null,age:a.age??null,gender:a.gender??null,pin_code:a.pin_code??null,email:a.email??null});
         }
         for(const p of patients??[]){
           const p10=String(p.phone??"").replace(/\D/g,"").slice(-10);
           const acct=p10?acctByLast10.get(p10):undefined;
           if(!acct)continue;
-          const pv=(vitals??[]).filter((v:any)=>String(v.account_id)===acct.id).slice(0,5);
+          const pv=(vitals??[]).filter((v:any)=>String(v.account_id)===acct.id).slice(0,10);
           const ph=(habits??[]).find((h:any)=>String(h.account_id)===acct.id);
-          const pm=(meds??[]).filter((m:any)=>String(m.account_id)===acct.id).slice(0,6);
+          const pm=(meds??[]).filter((m:any)=>String(m.account_id)===acct.id).slice(0,8);
           const pc=(coins??[]).find((c:any)=>String(c.account_id)===acct.id);
+          const pmv=(manualVisits??[]).filter((mv:any)=>String(mv.account_id)===acct.id).slice(0,6);
+          const pfm=(familyMembers??[]).filter((fm:any)=>String(fm.account_id)===acct.id).slice(0,8);
           const v0=pv[0] as any;
           carePassSummaries.push({
             patient_id:p.id,
             pat_code:acct.pat_code??null,
+            profile:{gender:acct.gender??null,age:acct.age??null,pin_code:acct.pin_code??null,email:acct.email??null},
             latest_bp:v0?.bp_systolic?`${v0.bp_systolic}/${v0.bp_diastolic??80}`:null,
             latest_sugar:v0?.blood_sugar_mg_dl??null,
             latest_weight:v0?.weight_kg!=null?Number(v0.weight_kg):null,
@@ -70,7 +75,13 @@ export default async function ContactsPage() {
             habit_score:ph?.habit_score??null,
             streak_count:ph?.streak_count??null,
             water_glasses:ph?.water_glasses??null,
+            alarm_time:ph?.alarm_time??null,
+            alarm_enabled:ph?.alarm_enabled??null,
+            completed_habits:Array.isArray(ph?.completed_habits)?ph.completed_habits.map(String):[],
+            habit_date:ph?.log_date??null,
             active_medicines:pm.map((m:any)=>({medicine_name:String(m.medicine_name),dosage:String(m.dosage??""),schedule_times:Array.isArray(m.schedule_times)?m.schedule_times:[]})),
+            manual_visits:pmv.map((mv:any)=>({id:String(mv.id),clinic_name:String(mv.clinic_name??""),doctor_name:String(mv.doctor_name??""),department:mv.department??null,starts_at:String(mv.starts_at),notes:mv.notes??null})),
+            family_members:pfm.map((fm:any)=>({id:String(fm.id),full_name:String(fm.full_name??""),relation:String(fm.relation??"family"),age:fm.age??null,gender:fm.gender??null})),
             care_coins_balance:pc?.balance??null,
           });
         }

@@ -109,6 +109,12 @@ export type PatientDocument = {
 export type PatientCarePassSummary = {
   patient_id: string;
   pat_code?: string | null;
+  profile?: {
+    gender?: string | null;
+    age?: number | null;
+    pin_code?: string | null;
+    email?: string | null;
+  } | null;
   latest_bp?: string | null;
   latest_sugar?: number | null;
   latest_weight?: number | null;
@@ -123,7 +129,26 @@ export type PatientCarePassSummary = {
   habit_score?: number | null;
   streak_count?: number | null;
   water_glasses?: number | null;
+  alarm_time?: string | null;
+  alarm_enabled?: boolean | null;
+  completed_habits?: string[];
+  habit_date?: string | null;
   active_medicines?: Array<{ medicine_name: string; dosage: string; schedule_times: string[] }>;
+  manual_visits?: Array<{
+    id: string;
+    clinic_name: string;
+    doctor_name: string;
+    department?: string | null;
+    starts_at: string;
+    notes?: string | null;
+  }>;
+  family_members?: Array<{
+    id: string;
+    full_name: string;
+    relation: string;
+    age?: number | null;
+    gender?: string | null;
+  }>;
   care_coins_balance?: number | null;
 };
 

@@ -429,6 +429,7 @@ export async function POST(request: Request) {
               ? postWindowEmergencyCount + 1
               : postWindowEmergencyCount,
           last_message_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
         })
         .eq("id", conversation.id);
     }
@@ -507,15 +508,16 @@ export async function POST(request: Request) {
         );
       }
 
-      // Create urgent patient care task
+      // Create urgent patient care task matching DB check constraints (status='open', task_type='follow_up')
       await admin.from("patient_care_tasks").insert({
-        organization_id: session.organizationId,
-        title: `Urgent Clinical Reply: ${session.patient.full_name}`,
-        task_type: "chat",
-        priority: "high",
-        status: "pending",
+        organization_id: activeOrgId,
+        patient_id: session.patient.id,
+        title: `Urgent Clinical Reply: ${session.patient.full_name}`.slice(0, 160),
+        task_type: "follow_up",
+        priority: requestedScope === "emergency" ? "urgent" : "high",
+        status: "open",
         due_at: new Date(Date.now() + 30 * 60 * 1000).toISOString(), // 30 mins SLA
-        notes: `Patient submitted urgent post-consultation query: "${text}". Please review and reply via WhatsApp Clinical Chat.`,
+        details: `Patient submitted ${requestedScope.replace("_", " ")} message: "${text}". Please review and reply via Clinical Chat.`,
       });
     } catch (notifErr) {
       console.warn("[PATIENT_CHAT_POST] Non-blocking notification error:", notifErr);
