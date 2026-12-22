@@ -118,6 +118,19 @@
   }
 }
 .patient-form-notice{display:flex;align-items:center;justify-content:space-between;gap:12px}.patient-form-notice a{color:#087ab7;text-decoration:none;white-space:nowrap}
+
+/* Care Pass mobile stability: prevent iOS Dark Mode auto-inversion & <16px input zoom */
+.care-pass-root {
+  color-scheme: light only;
+  overflow-x: clip;
+}
+@media (max-width: 640px) {
+  .care-pass-root input,
+  .care-pass-root select,
+  .care-pass-root textarea {
+    font-size: 16px !important;
+  }
+}
 /* Clinic staff action queue */
 .patient-care-actions{grid-template-columns:repeat(3,1fr)}.patient-task-form{margin-top:16px;border-color:#c7dfe9;background:linear-gradient(145deg,#fff,#f5fbfe)}.patient-task-board{margin-top:10px;padding:17px;border:1px solid #d6e4eb;border-radius:15px;background:#fff}.patient-task-board>header{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:11px}.patient-task-board h4{margin:5px 0 0;font-size:17px}.patient-task-board>header>strong{display:grid;place-items:center;min-width:30px;height:30px;border-radius:10px;background:#e7f8fc;color:#087fb9;font-size:13px}.patient-task-board>p{margin:8px 0 0;color:#778797;font-size:13px}.patient-task-board article{display:grid;grid-template-columns:1fr auto;gap:13px;align-items:center;padding:12px 0 12px 12px;border-top:1px solid #e3eaee;border-left:3px solid #85a4b4}.patient-task-board article.priority-high{border-left-color:#ed9a35}.patient-task-board article.priority-urgent,.patient-task-board article.overdue{border-left-color:#c94855}.patient-task-board article>div{display:flex;flex-direction:column;gap:4px}.patient-task-board article span{color:#65798b;font-size:12px;font-weight:900;text-transform:uppercase}.patient-task-board article b{font-size:13px}.patient-task-board article small{color:#738294;font-size:13px;line-height:1.5}.patient-task-board article time{color:#697b8d;font-size:12px}.patient-task-board article.overdue time{color:#b23b47;font-weight:900}.patient-task-board aside{display:flex;gap:6px}.patient-task-board button{border:1px solid #c7dbe4;border-radius:8px;padding:7px 9px;background:#fff;color:#087fb9;font-size:13px;font-weight:900;cursor:pointer}.patient-task-board button:last-child{color:#9a3d48}@media(max-width:700px){.patient-care-actions{grid-template-columns:1fr}.patient-task-board article{grid-template-columns:1fr}.patient-task-board aside{flex-wrap:wrap}}
 .medicine-lookup{position:relative;min-width:250px}.medicine-lookup>input{width:100%}.medicine-manual-state{display:block;margin:.35rem .2rem 0;color:#63758d;font-size:12px}.medicine-selection{display:flex;gap:.45rem;align-items:center;margin-top:.4rem;color:#52657d;font-size:12px}.medicine-selection>span,.medicine-type{border-radius:999px;padding:.18rem .46rem;text-transform:uppercase;font-weight:800;letter-spacing:.06em;background:#eaf6ff;color:#087cb8}.medicine-selection>button{border:0;background:transparent;color:#087cb8;font-weight:750;cursor:pointer}.medicine-results{position:absolute;z-index:30;top:calc(100% + .4rem);left:0;right:0;max-height:300px;overflow:auto;border:1px solid #d7e3ee;border-radius:16px;background:#fff;box-shadow:0 18px 46px rgba(4,23,45,.16);padding:.35rem}.medicine-results>button{width:100%;display:grid;grid-template-columns:auto 1fr;gap:.18rem .5rem;text-align:left;border:0;border-radius:12px;background:#fff;padding:.7rem;cursor:pointer}.medicine-results>button:hover{background:#f2f9fd}.medicine-results>button b{font-size:13px}.medicine-results>button small{grid-column:2;color:#65768b;font-size:12px}.medicine-results>p{margin:.4rem;padding:.65rem;color:#65768b;font-size:13px}.medicine-type.generic{background:#eff1ff;color:#5544d8}

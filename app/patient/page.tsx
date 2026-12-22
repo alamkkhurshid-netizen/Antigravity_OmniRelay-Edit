@@ -1,10 +1,27 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { PatientPortal } from "./patient-portal";
 import { DemoCarePassView } from "@/components/patient/demo-care-pass";
+
+export const viewport: Viewport = {
+  themeColor: "#199A8E",
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  interactiveWidget: "resizes-content",
+};
 
 export const metadata: Metadata = {
   title: "Synthycon Care Pass",
   manifest: "/patient-manifest.webmanifest",
+  appleWebApp: {
+    capable: true,
+    title: "Care Pass",
+    statusBarStyle: "default",
+  },
+  icons: {
+    apple: "/pwa-assets/apple-icon-180.png",
+    icon: "/pwa-assets/manifest-icon-192.maskable.png",
+  },
   robots: { index: false, follow: false },
   referrer: "no-referrer",
 };

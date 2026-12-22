@@ -265,6 +265,10 @@ export function PatientPortal({ token }: { token: string }) {
   const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
   const [isStandalone, setIsStandalone] = useState(false);
   const [showIosPrompt, setShowIosPrompt] = useState(false);
+  const [iosGuideOpen, setIosGuideOpen] = useState(false);
+  const [isIosInAppWebview, setIsIosInAppWebview] = useState(false);
+  const [iosLinkCopied, setIosLinkCopied] = useState(false);
+  const [chatViewMode, setChatViewMode] = useState<"list" | "thread">("list");
 
   // Reschedule modal states
   const [moving, setMoving] = useState<Appointment | null>(null);
@@ -452,8 +456,10 @@ export function PatientPortal({ token }: { token: string }) {
         setIsStandalone(Boolean(isRunningStandalone));
 
         const isIos = /iPad|iPhone|iPod/.test(navigator.userAgent) && !(window as any).MSStream;
+        const inAppWebview = /WhatsApp|FBAN|FBAV|Instagram|Line|MicroMessenger/i.test(navigator.userAgent);
         if (isIos && !isRunningStandalone) {
           setShowIosPrompt(true);
+          setIsIosInAppWebview(inAppWebview);
         }
       }, 0);
 
@@ -889,9 +895,22 @@ export function PatientPortal({ token }: { token: string }) {
     }
   }
 
+  function switchTab(nextTab: "home" | "care_hub" | "chat" | "schedule" | "profile") {
+    if (typeof document !== "undefined") {
+      (document.activeElement as HTMLElement | null)?.blur?.();
+    }
+    if (nextTab !== "chat") {
+      setChatViewMode("list");
+    }
+    setActiveTab(nextTab);
+    if (typeof window !== "undefined") {
+      window.scrollTo({ top: 0 });
+    }
+  }
+
   function openCareHubTab(subTab: "all" | "vitals" | "meds_habits" | "ai_clinic" = "all") {
     setCareHubInitialTab(subTab);
-    setActiveTab("care_hub");
+    switchTab("care_hub");
   }
 
   async function toggleHomeDose(doseId: string, doseName: string) {
@@ -991,10 +1010,19 @@ export function PatientPortal({ token }: { token: string }) {
   const latestVital = vitalByMember[activeFamilyId] ?? vitalByMember.self ?? { bp: "—", sugar: "—", weight: "—" };
   const pendingDosesCount = todayDoses.filter((d) => !d.taken).length;
 
+  const isImmersiveChatThread = activeTab === "chat" && chatViewMode === "thread";
+
   return (
-    <div className="min-h-screen bg-[#F2F6F5] flex justify-center selection:bg-[#199A8E] selection:text-white">
+    <div
+      style={{ colorScheme: "light" }}
+      className="care-pass-root min-h-[100dvh] bg-[#F2F6F5] flex justify-center selection:bg-[#199A8E] selection:text-white"
+    >
       {/* Mobile-First Application Container Frame */}
-      <main className="w-full max-w-md min-h-screen bg-white flex flex-col shadow-xl relative border-x border-[#E8F3F1]">
+      <main
+        className={`w-full max-w-md bg-white flex flex-col shadow-xl relative border-x border-[#E8F3F1] overflow-x-hidden ${
+          isImmersiveChatThread ? "h-[100dvh] overflow-hidden" : "min-h-[100dvh]"
+        }`}
+      >
         {/* Left-Hand Quick Care Drawer (accessible from Profile menu) */}
         {portfolioOpen && (
           <div className="fixed inset-0 z-50 flex">
@@ -1181,14 +1209,33 @@ export function PatientPortal({ token }: { token: string }) {
           </div>
         )}
 
-        {/* iOS Add to Home Screen Hint */}
-        {showIosPrompt && (
-          <div className="bg-[#E8F3F1] text-[#101623] px-4 py-2 text-[11px] flex items-center justify-between border-b border-[#199A8E]/15">
-            <span>
-              Tap Share <span className="font-bold">⎋</span> and select{" "}
-              <span className="font-bold text-[#199A8E]">&quot;Add to Home Screen&quot;</span>
-            </span>
-            <button onClick={() => setShowIosPrompt(false)} className="text-[#5A6270] hover:text-[#101623] ml-2">
+        {/* iOS Add to Home Screen Interactive Banner */}
+        {showIosPrompt && !isImmersiveChatThread && (
+          <div className="bg-[#E8F3F1] text-[#101623] px-4 py-2 text-xs flex items-center justify-between gap-2 border-b border-[#199A8E]/15">
+            <button
+              type="button"
+              onClick={() => setIosGuideOpen(true)}
+              className="flex-1 text-left flex items-center gap-2 cursor-pointer"
+            >
+              <Smartphone className="size-4 text-[#199A8E] shrink-0" />
+              <span className="truncate">
+                <span className="font-semibold text-[#199A8E]">Save Care Pass on iPhone</span>
+                <span className="text-[#5A6270]"> · Tap for steps</span>
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setIosGuideOpen(true)}
+              className="px-2.5 py-1 rounded-full bg-[#199A8E] text-white text-[11px] font-semibold shrink-0 cursor-pointer"
+            >
+              Install
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowIosPrompt(false)}
+              aria-label="Dismiss iPhone install hint"
+              className="text-[#5A6270] hover:text-[#101623] px-1 cursor-pointer"
+            >
               ✕
             </button>
           </div>
@@ -1255,7 +1302,13 @@ export function PatientPortal({ token }: { token: string }) {
         ) : data && (
           <>
             {/* Scrollable Content Body (#F6F9F8 quiet canvas so white cards lift cleanly) */}
-            <div className="flex-1 overflow-y-auto pb-24 bg-[#F6F9F8]">
+            <div
+              className={
+                isImmersiveChatThread
+                  ? "flex-1 flex flex-col overflow-hidden bg-white"
+                  : "flex-1 overflow-y-auto pb-24 bg-[#F6F9F8]"
+              }
+            >
 
               {/* TAB 1: CALM CLINICAL "HOME" (5 Focused Blocks, Zero Store Clutter) */}
               {activeTab === "home" && (
@@ -1875,8 +1928,9 @@ export function PatientPortal({ token }: { token: string }) {
                   onOpenUploadModal={() => setUploadModalOpen(true)}
                   onOpenBookingsTab={() => {
                     setScheduleSubTab("upcoming");
-                    setActiveTab("schedule");
+                    switchTab("schedule");
                   }}
+                  onViewModeChange={(mode) => setChatViewMode(mode)}
                   chatEndRef={chatEndRef}
                 />
               )}
@@ -2745,11 +2799,95 @@ export function PatientPortal({ token }: { token: string }) {
               </div>
             )}
 
-            {/* Medics 5-Tab Bottom Navigation Bar */}
-            <nav className="fixed bottom-0 w-full max-w-md bg-white border-t border-[#F2F4F7] px-2 py-2.5 grid grid-cols-5 z-40">
+            {/* Apple iPhone Add to Home Screen Step-by-Step Guide Sheet */}
+            {iosGuideOpen && (
+              <div className="fixed inset-0 bg-[#101623]/55 z-[60] flex items-end sm:items-center justify-center p-3">
+                <div className="bg-white w-full max-w-sm rounded-3xl p-5 space-y-4 shadow-2xl text-[#101623]">
+                  <div className="flex items-center justify-between border-b border-[#E8F3F1] pb-2.5">
+                    <h3 className="text-sm font-semibold flex items-center gap-2">
+                      <Smartphone className="size-4 text-[#199A8E]" />
+                      <span>Save Care Pass on iPhone</span>
+                    </h3>
+                    <button
+                      type="button"
+                      onClick={() => setIosGuideOpen(false)}
+                      className="text-[#5A6270] hover:text-[#101623] font-semibold px-1 cursor-pointer"
+                    >
+                      ✕
+                    </button>
+                  </div>
+
+                  <div className="space-y-2.5 text-xs">
+                    {isIosInAppWebview && (
+                      <div className="rounded-xl bg-[#FFFBEB] border border-[#FDE68A] p-3 text-[#92400E] leading-relaxed">
+                        <strong>Opened inside WhatsApp?</strong> Apple iPhone hides &ldquo;Add to Home Screen&rdquo; inside WhatsApp&apos;s preview. First tap the <strong>Safari compass / ⋯ menu</strong> at the bottom and pick <strong>&ldquo;Open in Safari&rdquo;</strong>.
+                      </div>
+                    )}
+
+                    <div className="rounded-xl bg-[#FBFBFB] border border-[#E8F3F1] p-3 space-y-1.5">
+                      <div className="font-semibold text-[#101623]">1. Tap the Share / Menu icon in Safari</div>
+                      <p className="text-[#5A6270]">Look at Safari&apos;s bottom bar for the square with an up-arrow (□↑) or <strong>≡ / ⋯</strong> button.</p>
+                    </div>
+
+                    <div className="rounded-xl bg-[#FBFBFB] border border-[#E8F3F1] p-3 space-y-1.5">
+                      <div className="font-semibold text-[#101623]">2. Tap &ldquo;Add to Home Screen&rdquo;</div>
+                      <p className="text-[#5A6270]">Scroll down the menu, tap <strong>Add to Home Screen</strong>, then tap <strong>Add</strong> at the top-right.</p>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        try {
+                          if (navigator.share) {
+                            await navigator.share({
+                              title: "Synthycon Care Pass",
+                              url: window.location.href,
+                            });
+                            return;
+                          }
+                        } catch {
+                          // User cancelled or share unsupported
+                        }
+                        try {
+                          await navigator.clipboard.writeText(window.location.href);
+                          setIosLinkCopied(true);
+                          setTimeout(() => setIosLinkCopied(false), 2000);
+                        } catch {
+                          // ignore
+                        }
+                      }}
+                      className="h-10 rounded-full bg-[#199A8E] text-white text-xs font-semibold cursor-pointer"
+                    >
+                      Open iOS Share / Copy
+                    </button>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        try {
+                          await navigator.clipboard.writeText(window.location.href);
+                          setIosLinkCopied(true);
+                          setTimeout(() => setIosLinkCopied(false), 2000);
+                        } catch {
+                          // ignore
+                        }
+                      }}
+                      className="h-10 rounded-full border border-[#E8F3F1] bg-[#FBFBFB] text-[#101623] text-xs font-semibold cursor-pointer"
+                    >
+                      {iosLinkCopied ? "Copied ✓" : "Copy Link"}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Medics 5-Tab Bottom Navigation Bar (Auto-hides inside active Messenger thread) */}
+            {!isImmersiveChatThread && (
+            <nav className="fixed bottom-0 w-full max-w-md bg-white border-t border-[#F2F4F7] px-2 pt-2.5 pb-[max(10px,env(safe-area-inset-bottom))] grid grid-cols-5 z-40">
               <button
                 type="button"
-                onClick={() => setActiveTab("home")}
+                onClick={() => switchTab("home")}
                 aria-label="Home"
                 className={`flex flex-col items-center gap-1 transition cursor-pointer ${
                   activeTab === "home" ? "text-[#199A8E] font-semibold" : "text-[#5A6270] hover:text-[#101623]"
@@ -2773,7 +2911,7 @@ export function PatientPortal({ token }: { token: string }) {
 
               <button
                 type="button"
-                onClick={() => setActiveTab("chat")}
+                onClick={() => switchTab("chat")}
                 aria-label="Message"
                 className={`flex flex-col items-center gap-1 transition relative cursor-pointer ${
                   activeTab === "chat" ? "text-[#199A8E] font-semibold" : "text-[#5A6270] hover:text-[#101623]"
@@ -2785,7 +2923,7 @@ export function PatientPortal({ token }: { token: string }) {
 
               <button
                 type="button"
-                onClick={() => setActiveTab("schedule")}
+                onClick={() => switchTab("schedule")}
                 aria-label="Schedule"
                 className={`flex flex-col items-center gap-1 transition relative cursor-pointer ${
                   activeTab === "schedule" ? "text-[#199A8E] font-semibold" : "text-[#5A6270] hover:text-[#101623]"
@@ -2800,7 +2938,7 @@ export function PatientPortal({ token }: { token: string }) {
 
               <button
                 type="button"
-                onClick={() => setActiveTab("profile")}
+                onClick={() => switchTab("profile")}
                 aria-label="Profile"
                 className={`flex flex-col items-center gap-1 transition cursor-pointer ${
                   activeTab === "profile" ? "text-[#199A8E] font-semibold" : "text-[#5A6270] hover:text-[#101623]"
@@ -2810,6 +2948,7 @@ export function PatientPortal({ token }: { token: string }) {
                 <span className="text-[11px]">Profile</span>
               </button>
             </nav>
+            )}
 
             {/* Interactive Sheets & Directories */}
             {activeClinicSheet && (

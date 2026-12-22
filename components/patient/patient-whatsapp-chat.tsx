@@ -61,6 +61,7 @@ type Props = {
   chatContext: PatientChatContext | null;
   onOpenUploadModal: () => void;
   onOpenBookingsTab?: () => void;
+  onViewModeChange?: (mode: "list" | "thread") => void;
   chatEndRef: React.RefObject<HTMLDivElement | null>;
 };
 
@@ -148,6 +149,7 @@ export function PatientWhatsappChat({
   chatContext,
   onOpenUploadModal,
   onOpenBookingsTab,
+  onViewModeChange,
   chatEndRef,
 }: Props) {
   // Unified Medics Figma Message History (1:951) <-> Chat with Doctor (1:1060)
@@ -257,6 +259,7 @@ export function PatientWhatsappChat({
   function openChannel(scope: PatientChatScope) {
     onChangeScope(scope);
     setViewMode("thread");
+    onViewModeChange?.("thread");
     setContactInfoOpen(false);
   }
 
@@ -327,7 +330,7 @@ export function PatientWhatsappChat({
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search doctors, clinic desk or topics..."
-              className="w-full bg-transparent text-xs text-[#101623] placeholder:text-[#5A6270] focus:outline-none"
+              className="w-full min-w-0 bg-transparent text-[16px] sm:text-xs text-[#101623] placeholder:text-[#5A6270] focus:outline-none"
             />
             {searchQuery && (
               <button
@@ -442,18 +445,22 @@ export function PatientWhatsappChat({
   }
 
   // --------------------------------------------------------------------------
-  // VIEW 2: MEDICS "CHAT WITH DOCTOR" THREAD (Figma 1:1060)
+  // VIEW 2: MEDICS "CHAT WITH DOCTOR" THREAD (Full-Screen 100dvh Messenger)
   // --------------------------------------------------------------------------
   return (
-    <div className="flex flex-col h-full min-h-[560px] bg-white text-[#101623]">
+    <div className="flex flex-col h-[100dvh] w-full max-w-full overflow-hidden bg-white text-[#101623]">
       {/* Clean White Medics Thread Header */}
-      <div className="px-4 py-3 border-b border-[#F2F4F7] flex items-center justify-between gap-2 bg-white sticky top-0 z-20">
+      <div className="px-3 py-3 border-b border-[#F2F4F7] flex items-center justify-between gap-2 bg-white shrink-0 z-20">
         <div className="flex items-center gap-2 min-w-0 flex-1">
           <button
             type="button"
-            onClick={() => setViewMode("list")}
+            onClick={() => {
+              (document.activeElement as HTMLElement | null)?.blur?.();
+              setViewMode("list");
+              onViewModeChange?.("list");
+            }}
             aria-label="Back to Message list"
-            className="size-8 rounded-full hover:bg-[#E8F3F1] grid place-items-center text-[#101623] shrink-0 cursor-pointer"
+            className="size-9 rounded-full hover:bg-[#E8F3F1] grid place-items-center text-[#101623] shrink-0 cursor-pointer"
           >
             <ChevronLeft className="size-5" />
           </button>
@@ -668,8 +675,8 @@ export function PatientWhatsappChat({
       </div>
 
       {/* Scope Bar + Quick Prompts */}
-      <div className="bg-white border-t border-[#F2F4F7] px-4 py-2 space-y-1.5">
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+      <div className="bg-white border-t border-[#F2F4F7] px-3 py-2 space-y-1.5 shrink-0 w-full overflow-hidden">
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 max-w-full">
           <button
             type="button"
             disabled={chatContext?.is_within_free_window === false}
@@ -747,12 +754,12 @@ export function PatientWhatsappChat({
         )}
       </div>
 
-      {/* Medics Bottom Input Bar: Rounded Pill Input + Attachment Icon + Teal Send Pill */}
+      {/* Medics Bottom Input Bar: Rounded Pill Input (16px prevents iOS Safari zoom) + Safe Bottom Padding */}
       <form
         onSubmit={onSendMessage}
-        className="bg-white px-4 py-3 flex items-center gap-2.5 border-t border-[#F2F4F7]"
+        className="bg-white px-3 pt-2.5 pb-[max(12px,env(safe-area-inset-bottom))] flex items-center gap-2 border-t border-[#F2F4F7] shrink-0 w-full"
       >
-        <div className="flex-1 flex items-center gap-2 h-[46px] rounded-[30px] bg-[#FBFBFB] border border-[#E8F3F1] px-4">
+        <div className="flex-1 min-w-0 flex items-center gap-2 h-[46px] rounded-[30px] bg-[#FBFBFB] border border-[#E8F3F1] px-3.5">
           <input
             type="text"
             value={chatDraft}
@@ -763,12 +770,12 @@ export function PatientWhatsappChat({
                 ? "Switch to Reception to reply…"
                 : "Type message ..."
             }
-            className="w-full bg-transparent text-[13.5px] text-[#101623] placeholder:text-[#5A6270] focus:outline-none disabled:opacity-50"
+            className="w-full min-w-0 bg-transparent text-[16px] sm:text-[14px] text-[#101623] placeholder:text-[#5A6270] focus:outline-none disabled:opacity-50"
           />
           <button
             type="button"
             onClick={onOpenUploadModal}
-            className="text-[#5A6270] hover:text-[#199A8E] transition shrink-0 cursor-pointer"
+            className="text-[#5A6270] hover:text-[#199A8E] transition shrink-0 cursor-pointer p-1"
             title="Attach lab report or scan"
           >
             <Paperclip className="size-4" />
@@ -778,7 +785,7 @@ export function PatientWhatsappChat({
         <button
           type="submit"
           disabled={chatSending || isDoctorWindowLocked || !chatDraft.trim()}
-          className="h-[46px] px-5 rounded-[30px] bg-[#199A8E] hover:bg-[#148278] text-white text-[13.5px] font-semibold flex items-center justify-center gap-1.5 transition shadow-xs disabled:opacity-45 shrink-0 cursor-pointer"
+          className="h-[46px] px-4 rounded-[30px] bg-[#199A8E] hover:bg-[#148278] text-white text-[14px] font-semibold flex items-center justify-center gap-1.5 transition shadow-xs disabled:opacity-45 shrink-0 cursor-pointer"
         >
           {chatSending ? <Loader2 className="size-4 animate-spin" /> : "Send"}
         </button>
