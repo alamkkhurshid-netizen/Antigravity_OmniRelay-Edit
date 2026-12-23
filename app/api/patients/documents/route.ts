@@ -1,11 +1,14 @@
 import { NextResponse } from "next/server";
-import { getWorkspace } from "@/lib/workspace";
+import { requireClinicMember } from "@/lib/workspace";
+import { sniffMedicalFile, UUID_RE } from "@/lib/patient/security";
 
 const allowedTypes = new Set([
   "application/pdf",
   "image/jpeg",
   "image/png",
   "image/webp",
+  "image/heic",
+  "image/heif",
 ]);
 const allowedDocumentTypes = new Set([
   "prescription",
@@ -17,34 +20,44 @@ const allowedDocumentTypes = new Set([
 ]);
 
 export async function POST(request: Request) {
-  const { supabase, organization } = await getWorkspace();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
-  if (!organization) {
-    return NextResponse.json({ error: "Workspace not found." }, { status: 409 });
-  }
+  const gate = await requireClinicMember("member");
+  if (!gate.ok) return NextResponse.json({ error: gate.error }, { status: gate.status });
+  const { supabase, organization, user } = gate;
 
   const form = await request.formData();
   const file = form.get("file");
   const patientId = String(form.get("patientId") ?? "").trim();
-  const title = String(form.get("title") ?? "").trim();
+  const title = String(form.get("title") ?? "").trim().slice(0, 160);
   const documentType = String(form.get("documentType") ?? "other").trim();
   const encounterId = String(form.get("encounterId") ?? "").trim() || null;
   const appointmentId = String(form.get("appointmentId") ?? "").trim() || null;
 
-  if (!(file instanceof File) || !patientId || !title) {
-    return NextResponse.json({ error: "Patient, title and file are required." }, { status: 400 });
+  if (!(file instanceof File) || !UUID_RE.test(patientId) || !title) {
+    return NextResponse.json({ error: "Valid patient, title and file are required." }, { status: 400 });
   }
   if (!allowedTypes.has(file.type) || file.size <= 0 || file.size > 10 * 1024 * 1024) {
     return NextResponse.json(
-      { error: "Upload a PDF, JPEG, PNG or WebP file up to 10 MB." },
+      { error: "Upload a PDF, JPEG, PNG, WebP or HEIC file up to 10 MB." },
       { status: 400 },
     );
   }
   if (!allowedDocumentTypes.has(documentType)) {
     return NextResponse.json({ error: "Invalid document type." }, { status: 400 });
+  }
+  if (encounterId && !UUID_RE.test(encounterId)) {
+    return NextResponse.json({ error: "Invalid encounterId." }, { status: 400 });
+  }
+  if (appointmentId && !UUID_RE.test(appointmentId)) {
+    return NextResponse.json({ error: "Invalid appointmentId." }, { status: 400 });
+  }
+
+  const buffer = Buffer.from(await file.arrayBuffer());
+  const sniffed = sniffMedicalFile(buffer, file.type);
+  if (!sniffed.valid) {
+    return NextResponse.json(
+      { error: "File content does not match a valid PDF, JPEG, PNG, WebP or HEIC document." },
+      { status: 400 },
+    );
   }
 
   const { data: patient } = await supabase
@@ -55,11 +68,35 @@ export async function POST(request: Request) {
     .maybeSingle();
   if (!patient) return NextResponse.json({ error: "Patient not found." }, { status: 404 });
 
+  if (encounterId) {
+    const { data: enc } = await supabase
+      .from("patient_encounters")
+      .select("id, patient_id")
+      .eq("id", encounterId)
+      .eq("organization_id", organization.id)
+      .maybeSingle();
+    if (!enc || String(enc.patient_id) !== patientId) {
+      return NextResponse.json({ error: "Encounter does not belong to this patient/clinic." }, { status: 403 });
+    }
+  }
+
+  if (appointmentId) {
+    const { data: appt } = await supabase
+      .from("appointments")
+      .select("id")
+      .eq("id", appointmentId)
+      .eq("organization_id", organization.id)
+      .maybeSingle();
+    if (!appt) {
+      return NextResponse.json({ error: "Appointment does not belong to this clinic." }, { status: 403 });
+    }
+  }
+
   const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "-").slice(-100);
   const path = `${organization.id}/${patientId}/${crypto.randomUUID()}-${safeName}`;
   const { error: uploadError } = await supabase.storage
     .from("clinical-documents")
-    .upload(path, file, { contentType: file.type, upsert: false });
+    .upload(path, buffer, { contentType: sniffed.mime, upsert: false });
   if (uploadError) {
     return NextResponse.json({ error: uploadError.message }, { status: 400 });
   }
@@ -75,7 +112,7 @@ export async function POST(request: Request) {
       title,
       storage_bucket: "clinical-documents",
       storage_path: path,
-      mime_type: file.type,
+      mime_type: sniffed.mime,
       file_size_bytes: file.size,
       uploaded_by: user.id,
     })

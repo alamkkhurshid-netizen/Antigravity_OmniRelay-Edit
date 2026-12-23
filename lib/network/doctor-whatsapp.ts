@@ -141,7 +141,7 @@ export async function queueDoctorWhatsAppMessage({
       .select("external_phone_number_id")
       .eq("organization_id", organizationId)
       .eq("channel", "whatsapp")
-      .eq("status", "active")
+      .in("status", ["live", "connected", "active"])
       .limit(1)
       .maybeSingle(),
     admin
@@ -158,6 +158,7 @@ export async function queueDoctorWhatsAppMessage({
   if (!waConn?.external_phone_number_id) return false;
 
   const phoneId = waConn.external_phone_number_id;
+  const cleanDocName = doctorName.replace(/^Dr\.\s*/i, "").trim();
   const { data: conv } = await admin
     .from("conversations")
     .select("id")
@@ -176,7 +177,7 @@ export async function queueDoctorWhatsAppMessage({
         service: "whatsapp",
         organization_address: phoneId,
         contact_address: waDigits,
-        name: `Dr. ${doctorName}`,
+        name: `Dr. ${cleanDocName}`,
         status: "active",
         ai_paused: true,
         extra: { source },
@@ -220,6 +221,7 @@ export async function queueDoctorWhatsAppMessage({
     : {
         version: "1",
         type: "text",
+        kind: "text",
         text: fallbackText,
       };
 
@@ -230,10 +232,9 @@ export async function queueDoctorWhatsAppMessage({
     organization_address: phoneId,
     contact_address: waDigits,
     direction: "outgoing",
-    type: tpl?.provider_template_name ? "template" : "text",
     content,
     timestamp: nowIso,
-    status: delivered ? "sent" : "failed",
+    status: delivered ? { sent: nowIso } : { failed: nowIso },
   });
 
   return delivered;

@@ -1,14 +1,13 @@
 import { NextResponse } from "next/server";
-import { getWorkspace } from "@/lib/workspace";
+import { normalizeSafePhoneVariants, requireClinicMember } from "@/lib/workspace";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { parseServiceControls } from "@/lib/service-controls";
 
 export async function POST(request: Request) {
   try {
-    const { supabase, organization } = await getWorkspace();
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
-    if (!organization) return NextResponse.json({ error: "Workspace not found." }, { status: 409 });
+    const gate = await requireClinicMember("member");
+    if (!gate.ok) return NextResponse.json({ error: gate.error }, { status: gate.status });
+    const { organization } = gate;
 
     const controls = parseServiceControls(organization.extra);
     if (!controls.whatsapp_enabled) {
@@ -36,9 +35,10 @@ export async function POST(request: Request) {
     }
 
     // Normalize phone number to E.164 without leading plus
-    let cleanPhone = rawPhone.replace(/\D/g, "");
-    if (cleanPhone.length === 10) cleanPhone = `91${cleanPhone}`;
-    if (cleanPhone.length === 11 && cleanPhone.startsWith("0")) cleanPhone = `91${cleanPhone.slice(1)}`;
+    const { canonical: cleanPhone, last10, variants } = normalizeSafePhoneVariants(rawPhone);
+    if (!last10 || variants.length === 0) {
+      return NextResponse.json({ error: "Valid patient phone number is required." }, { status: 400 });
+    }
 
     const admin = createAdminClient();
 
@@ -91,7 +91,7 @@ export async function POST(request: Request) {
       .select("id,organization_id,service,organization_address,contact_address,status")
       .eq("organization_id", organization.id)
       .eq("service", "whatsapp")
-      .or(`contact_address.eq.${cleanPhone},contact_address.eq.${rawPhone}`)
+      .in("contact_address", variants)
       .order("created_at", { ascending: false })
       .limit(1)
       .maybeSingle();

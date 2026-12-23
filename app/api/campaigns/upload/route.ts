@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getWorkspace } from "@/lib/workspace";
+import { requireClinicMember } from "@/lib/workspace";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 const allowedMimes = new Set([
@@ -11,10 +11,11 @@ const allowedMimes = new Set([
 
 export async function POST(request: Request) {
   try {
-    const { organization } = await getWorkspace();
-    if (!organization) {
-      return NextResponse.json({ error: "Organization required." }, { status: 401 });
+    const gate = await requireClinicMember("member");
+    if (!gate.ok) {
+      return NextResponse.json({ error: gate.error }, { status: gate.status });
     }
+    const { organization } = gate;
 
     const formData = await request.formData();
     const file = formData.get("file");
@@ -64,23 +65,16 @@ export async function POST(request: Request) {
         upsert: true,
       });
 
-    // Resilient fallback: if creative-assets still has legacy restriction, store in clinic-brochures or clinical-documents
+    // Resilient fallback: store only in non-PHI campaign/brochure buckets (never clinical-documents)
     if (uploadError && uploadError.message?.toLowerCase().includes("mime type")) {
-      const fallbackBuckets = file.type === "application/pdf"
-        ? ["clinic-brochures", "clinical-documents"]
-        : ["clinical-documents", "clinic-brochures"];
-
-      for (const fb of fallbackBuckets) {
-        bucket = fb;
-        const fallbackUpload = await admin.storage
-          .from(bucket)
-          .upload(storagePath, buffer, {
-            contentType: file.type,
-            upsert: true,
-          });
-        uploadError = fallbackUpload.error;
-        if (!uploadError) break;
-      }
+      bucket = "clinic-brochures";
+      const fallbackUpload = await admin.storage
+        .from(bucket)
+        .upload(storagePath, buffer, {
+          contentType: file.type,
+          upsert: true,
+        });
+      uploadError = fallbackUpload.error;
     }
 
     if (uploadError) {

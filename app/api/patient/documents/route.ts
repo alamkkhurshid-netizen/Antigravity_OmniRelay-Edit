@@ -1,26 +1,40 @@
 import { NextResponse } from "next/server";
-import { getWorkspace } from "@/lib/workspace";
-import { createAdminClient } from "@/lib/supabase/admin";
 import crypto from "crypto";
+import { normalizeSafePhoneVariants, requireClinicMember } from "@/lib/workspace";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { NO_STORE_HEADERS, UUID_RE, sniffMedicalFile } from "@/lib/patient/security";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
   try {
-    const { supabase, organization } = await getWorkspace();
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user || !organization) {
-      return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
+    const auth = await requireClinicMember("member");
+    if (!auth.ok) {
+      return NextResponse.json({ error: auth.error }, { status: auth.status, headers: NO_STORE_HEADERS });
     }
+    const { organization } = auth;
 
     const { searchParams } = new URL(request.url);
-    const phone = searchParams.get("phone")?.replace(/\D/g, "") || "";
+    const rawPhone = searchParams.get("phone") || "";
     const appointmentId = searchParams.get("appointmentId");
     const admin = createAdminClient();
 
     let patientId = searchParams.get("patientId");
+    if (patientId && !UUID_RE.test(patientId)) {
+      return NextResponse.json({ documents: [] }, { headers: NO_STORE_HEADERS });
+    }
 
-    if (!patientId && appointmentId) {
+    if (patientId) {
+      const { data: verifiedPatient } = await admin
+        .from("patient_profiles")
+        .select("id")
+        .eq("id", patientId)
+        .eq("organization_id", organization.id)
+        .maybeSingle();
+      if (!verifiedPatient) patientId = null;
+    }
+
+    if (!patientId && appointmentId && UUID_RE.test(appointmentId)) {
       const { data: appt } = await admin
         .from("appointments")
         .select("patient_id, customer_phone")
@@ -29,78 +43,125 @@ export async function GET(request: Request) {
         .maybeSingle();
       if (appt?.patient_id) {
         patientId = appt.patient_id;
+      } else if (appt?.customer_phone) {
+        const { last10 } = normalizeSafePhoneVariants(appt.customer_phone);
+        if (last10.length === 10) {
+          const { data: matchedProf } = await admin
+            .from("patient_profiles")
+            .select("id")
+            .eq("organization_id", organization.id)
+            .ilike("phone", `%${last10}`)
+            .limit(1)
+            .maybeSingle();
+          if (matchedProf?.id) patientId = matchedProf.id;
+        }
       }
     }
 
-    if (!patientId && phone) {
-      const { data: patient } = await admin
-        .from("patient_profiles")
-        .select("id")
-        .eq("organization_id", organization.id)
-        .or(`phone.eq.${phone},phone.eq.+${phone},phone.eq.0${phone}`)
-        .limit(1)
-        .maybeSingle();
-      if (patient?.id) {
-        patientId = patient.id;
+    if (!patientId && rawPhone) {
+      const { last10 } = normalizeSafePhoneVariants(rawPhone);
+      if (last10.length === 10) {
+        const { data: patient } = await admin
+          .from("patient_profiles")
+          .select("id")
+          .eq("organization_id", organization.id)
+          .ilike("phone", `%${last10}`)
+          .limit(1)
+          .maybeSingle();
+        if (patient?.id) {
+          patientId = patient.id;
+        }
       }
     }
 
     if (!patientId) {
-      return NextResponse.json({ documents: [] });
+      return NextResponse.json({ documents: [] }, { headers: NO_STORE_HEADERS });
     }
 
     const { data: documents, error } = await admin
       .from("patient_documents")
-      .select("id, title, document_type, storage_path, file_url, mime_type, file_size_bytes, uploaded_by_patient, created_at")
+      .select("id, title, document_type, storage_bucket, storage_path, mime_type, file_size_bytes, uploaded_by_patient, created_at")
       .eq("organization_id", organization.id)
       .eq("patient_id", patientId)
       .order("created_at", { ascending: false });
 
     if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 });
+      return NextResponse.json({ error: "Could not load clinical documents." }, { status: 500, headers: NO_STORE_HEADERS });
     }
 
-    return NextResponse.json({ documents: documents || [] });
-  } catch (err: any) {
-    return NextResponse.json({ error: err?.message || "Failed to fetch patient documents" }, { status: 500 });
+    const enriched = await Promise.all(
+      (documents || []).map(async (d: any) => {
+        let signedUrl: string | null = null;
+        if (d.storage_path) {
+          const safeBucket = d.storage_bucket === "clinical-documents" || !d.storage_bucket ? "clinical-documents" : "clinical-documents";
+          const { data: signed } = await admin.storage.from(safeBucket).createSignedUrl(String(d.storage_path), 900);
+          signedUrl = signed?.signedUrl ?? `/api/patients/documents/${d.id}`;
+        }
+        return {
+          id: d.id,
+          title: d.title,
+          document_type: d.document_type,
+          storage_path: d.storage_path,
+          file_url: signedUrl,
+          mime_type: d.mime_type,
+          file_size_bytes: d.file_size_bytes,
+          uploaded_by_patient: d.uploaded_by_patient,
+          created_at: d.created_at,
+        };
+      })
+    );
+
+    return NextResponse.json({ documents: enriched }, { headers: NO_STORE_HEADERS });
+  } catch {
+    return NextResponse.json({ error: "Failed to fetch patient documents" }, { status: 500, headers: NO_STORE_HEADERS });
   }
 }
 
 export async function POST(request: Request) {
   try {
-    const { supabase, organization } = await getWorkspace();
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user || !organization) {
-      return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
+    const auth = await requireClinicMember("member");
+    if (!auth.ok) {
+      return NextResponse.json({ error: auth.error }, { status: auth.status, headers: NO_STORE_HEADERS });
     }
+    const { user, organization } = auth;
 
     const formData = await request.formData();
     const file = formData.get("file") as File | null;
-    const documentType = (formData.get("documentType") as string) || "prescription";
+    const rawDocType = (formData.get("documentType") as string) || "prescription";
+    const documentType = ["prescription", "lab_report", "imaging", "referral", "consent", "other"].includes(rawDocType)
+      ? rawDocType
+      : "other";
     const customTitle = (formData.get("title") as string) || "";
     const rawPhone = (formData.get("phone") as string) || "";
-    const appointmentId = (formData.get("appointmentId") as string) || "";
+    const appointmentIdRaw = (formData.get("appointmentId") as string) || "";
+    const appointmentId = UUID_RE.test(appointmentIdRaw) ? appointmentIdRaw : null;
     let patientId = (formData.get("patientId") as string) || "";
 
     if (!file) {
-      return NextResponse.json({ error: "No file was provided." }, { status: 400 });
+      return NextResponse.json({ error: "No file was provided." }, { status: 400, headers: NO_STORE_HEADERS });
     }
-
-    const allowedMimes = new Set([
-      "application/pdf",
-      "image/jpeg",
-      "image/png",
-      "image/webp",
-      "image/heic",
-    ]);
-
-    if (!allowedMimes.has(file.type)) {
-      return NextResponse.json({ error: "Only PDF documents and medical images (JPG, PNG, WebP) are supported." }, { status: 400 });
+    const MAX_SIZE = 10 * 1024 * 1024;
+    if (file.size <= 0 || file.size > MAX_SIZE) {
+      return NextResponse.json({ error: "File must be non-empty and under 10 MB." }, { status: 400, headers: NO_STORE_HEADERS });
     }
 
     const admin = createAdminClient();
 
-    // Resolve patient if not explicitly supplied
+    if (patientId) {
+      if (!UUID_RE.test(patientId)) {
+        return NextResponse.json({ error: "Invalid patient identifier." }, { status: 400, headers: NO_STORE_HEADERS });
+      }
+      const { data: verifiedPatient } = await admin
+        .from("patient_profiles")
+        .select("id")
+        .eq("id", patientId)
+        .eq("organization_id", organization.id)
+        .maybeSingle();
+      if (!verifiedPatient) {
+        return NextResponse.json({ error: "Patient not found in your clinic." }, { status: 404, headers: NO_STORE_HEADERS });
+      }
+    }
+
     if (!patientId && appointmentId) {
       const { data: appt } = await admin
         .from("appointments")
@@ -112,52 +173,46 @@ export async function POST(request: Request) {
     }
 
     if (!patientId && rawPhone) {
-      const cleanPhone = rawPhone.replace(/\D/g, "");
-      const { data: patient } = await admin
-        .from("patient_profiles")
-        .select("id")
-        .eq("organization_id", organization.id)
-        .or(`phone.eq.${cleanPhone},phone.eq.+${cleanPhone}`)
-        .limit(1)
-        .maybeSingle();
-      if (patient?.id) patientId = patient.id;
+      const { last10 } = normalizeSafePhoneVariants(rawPhone);
+      if (last10.length === 10) {
+        const { data: patient } = await admin
+          .from("patient_profiles")
+          .select("id")
+          .eq("organization_id", organization.id)
+          .ilike("phone", `%${last10}`)
+          .limit(1)
+          .maybeSingle();
+        if (patient?.id) patientId = patient.id;
+      }
     }
 
     if (!patientId) {
-      return NextResponse.json({ error: "Could not associate document with a patient profile." }, { status: 400 });
+      return NextResponse.json({ error: "Could not associate document with a patient profile." }, { status: 400, headers: NO_STORE_HEADERS });
     }
 
     const buffer = Buffer.from(await file.arrayBuffer());
-    const fileExt = file.name.split(".").pop() || "pdf";
-    const docId = crypto.randomUUID();
-    const storagePath = `${organization.id}/${patientId}/${docId}.${fileExt}`;
+    const sniffed = sniffMedicalFile(buffer, file.type);
+    if (!sniffed.valid) {
+      return NextResponse.json({ error: "Only valid PDF documents and medical images (JPG, PNG, WebP, HEIC) are supported." }, { status: 400, headers: NO_STORE_HEADERS });
+    }
 
-    let bucketName = "clinical-documents";
-    let uploadResult = await admin.storage
-      .from(bucketName)
+    const docId = crypto.randomUUID();
+    const storagePath = `${organization.id}/${patientId}/${docId}.${sniffed.ext}`;
+
+    const uploadResult = await admin.storage
+      .from("clinical-documents")
       .upload(storagePath, buffer, {
-        contentType: file.type,
+        contentType: sniffed.mime,
         upsert: false,
       });
 
     if (uploadResult.error) {
-      // Fallback bucket
-      bucketName = "creative-assets";
-      uploadResult = await admin.storage
-        .from(bucketName)
-        .upload(storagePath, buffer, {
-          contentType: file.type,
-          upsert: true,
-        });
-      if (uploadResult.error) {
-        return NextResponse.json({ error: `Upload failed: ${uploadResult.error.message}` }, { status: 500 });
-      }
+      return NextResponse.json({ error: "Could not store clinical document securely." }, { status: 500, headers: NO_STORE_HEADERS });
     }
 
-    const { data: publicUrlData } = admin.storage.from(bucketName).getPublicUrl(storagePath);
-    const fileUrl = publicUrlData?.publicUrl || "";
-
-    const title = customTitle.trim() || file.name.replace(/\.[^/.]+$/, "");
+    const { data: signed } = await admin.storage.from("clinical-documents").createSignedUrl(storagePath, 900);
+    const signedUrl = signed?.signedUrl ?? `/api/patients/documents/${docId}`;
+    const title = customTitle.trim().slice(0, 140) || file.name.replace(/\.[^/.]+$/, "").slice(0, 140) || "Clinical Document";
 
     const { data: insertedDoc, error: insertError } = await admin
       .from("patient_documents")
@@ -168,24 +223,29 @@ export async function POST(request: Request) {
         uploaded_by: user.id,
         uploaded_by_patient: false,
         document_type: documentType,
-        title: title,
+        title,
+        storage_bucket: "clinical-documents",
         storage_path: storagePath,
-        file_url: fileUrl,
-        mime_type: file.type,
+        file_url: null,
+        mime_type: sniffed.mime,
         file_size_bytes: file.size,
       })
-      .select()
+      .select("id, title, document_type, storage_path, mime_type, file_size_bytes, uploaded_by_patient, created_at")
       .single();
 
     if (insertError) {
-      return NextResponse.json({ error: insertError.message }, { status: 500 });
+      await admin.storage.from("clinical-documents").remove([storagePath]).catch(() => null);
+      return NextResponse.json({ error: "Could not save document record." }, { status: 500, headers: NO_STORE_HEADERS });
     }
 
-    return NextResponse.json({
-      ok: true,
-      document: insertedDoc,
-    });
-  } catch (err: any) {
-    return NextResponse.json({ error: err?.message || "Failed to upload document" }, { status: 500 });
+    return NextResponse.json(
+      {
+        ok: true,
+        document: { ...insertedDoc, file_url: signedUrl },
+      },
+      { headers: NO_STORE_HEADERS }
+    );
+  } catch {
+    return NextResponse.json({ error: "Failed to upload document" }, { status: 500, headers: NO_STORE_HEADERS });
   }
 }

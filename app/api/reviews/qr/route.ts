@@ -1,17 +1,15 @@
 import { NextResponse } from "next/server";
-import { getWorkspace } from "@/lib/workspace";
+import { requireClinicMember } from "@/lib/workspace";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { checkFeatureEntitlement } from "@/lib/billing/subscription";
 import { buildLocationQrLandingUrl, generateQrDataUrl, generateQrSvg, resolveGoogleReviewUrl } from "@/lib/reviews/links";
 
 export async function GET(request: Request) {
-  const { supabase, organization } = await getWorkspace();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user || !organization) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const gate = await requireClinicMember("member");
+  if (!gate.ok) {
+    return NextResponse.json({ error: gate.error }, { status: gate.status });
   }
+  const { organization } = gate;
 
   const ent = await checkFeatureEntitlement(organization.id, "google_reviews_enabled");
   if (!ent.allowed) {

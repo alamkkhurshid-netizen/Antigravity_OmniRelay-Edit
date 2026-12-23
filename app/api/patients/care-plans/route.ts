@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getWorkspace } from "@/lib/workspace";
+import { requireClinicMember } from "@/lib/workspace";
 
 type Payload = {
   id?: string; patientId?: string; encounterId?: string | null; planType?: string;
@@ -15,17 +15,18 @@ const planSelect = "id,patient_id,encounter_id,plan_type,title,goal,instructions
 const taskSelect = "id,patient_id,encounter_id,appointment_id,care_plan_id,task_type,title,details,due_at,priority,status,assigned_to,created_by,completed_by,completed_at,created_at,updated_at";
 
 async function context() {
-  const workspace = await getWorkspace();
-  const { data: { user } } = await workspace.supabase.auth.getUser();
-  let role = "member";
-  if (user && workspace.organization) {
-    const { data } = await workspace.supabase.from("agents").select("extra").eq("organization_id", workspace.organization.id).eq("user_id", user.id).eq("ai", false).maybeSingle();
-    role = String(data?.extra?.role ?? "member");
-  }
-  return { ...workspace, user, canManage: role === "owner" || role === "admin" };
+  const gate = await requireClinicMember("admin");
+  if (!gate.ok) return { ...gate, canManage: false as const };
+  return { ...gate, canManage: true as const };
 }
 
-async function validateLinks(supabase: Awaited<ReturnType<typeof context>>["supabase"], organizationId: string, patientId: string, encounterId: string | null, assignedTo: string | null) {
+async function validateLinks(
+  supabase: NonNullable<Awaited<ReturnType<typeof context>>["supabase"]>,
+  organizationId: string,
+  patientId: string,
+  encounterId: string | null,
+  assignedTo: string | null
+) {
   const { data: patient } = await supabase.from("patient_profiles").select("id,phone,care_communications_consent").eq("id", patientId).eq("organization_id", organizationId).maybeSingle();
   if (!patient) return "Patient not found.";
   if (encounterId) {
@@ -40,10 +41,9 @@ async function validateLinks(supabase: Awaited<ReturnType<typeof context>>["supa
 }
 
 export async function POST(request: Request) {
-  const { supabase, organization, user, canManage } = await context();
-  if (!user) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
-  if (!organization) return NextResponse.json({ error: "Workspace not found." }, { status: 409 });
-  if (!canManage) return NextResponse.json({ error: "Only a workspace owner or administrator can create a care plan." }, { status: 403 });
+  const ctx = await context();
+  if (!ctx.ok) return NextResponse.json({ error: ctx.error }, { status: ctx.status });
+  const { supabase, organization, user } = ctx;
 
   const payload = (await request.json().catch(() => ({}))) as Payload;
   const patientId = clean(payload.patientId); const encounterId = clean(payload.encounterId);
@@ -91,10 +91,9 @@ export async function POST(request: Request) {
 }
 
 export async function PATCH(request: Request) {
-  const { supabase, organization, user, canManage } = await context();
-  if (!user) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
-  if (!organization) return NextResponse.json({ error: "Workspace not found." }, { status: 409 });
-  if (!canManage) return NextResponse.json({ error: "Only a workspace owner or administrator can update a care plan." }, { status: 403 });
+  const ctx = await context();
+  if (!ctx.ok) return NextResponse.json({ error: ctx.error }, { status: ctx.status });
+  const { supabase, organization } = ctx;
   const payload = (await request.json().catch(() => ({}))) as Payload;
   const id = clean(payload.id); const status = clean(payload.status);
   if (!id || !status || !statuses.has(status)) return NextResponse.json({ error: "Choose a valid care-plan action." }, { status: 400 });

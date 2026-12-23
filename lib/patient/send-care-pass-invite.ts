@@ -7,6 +7,7 @@ export async function sendCarePassInvite({
   patientName = "there",
   phone,
   siteUrl,
+  existingPortalToken,
 }: {
   admin: SupabaseClient;
   organizationId: string;
@@ -14,6 +15,7 @@ export async function sendCarePassInvite({
   patientName?: string;
   phone: string;
   siteUrl: string;
+  existingPortalToken?: string | null;
 }): Promise<boolean> {
   const phoneId = process.env.WHATSAPP_PHONE_ID;
   const waToken = process.env.WHATSAPP_SYSTEM_TOKEN;
@@ -25,13 +27,16 @@ export async function sendCarePassInvite({
   if (cleanPhone.length < 11) return false;
 
   try {
-    const { data: access, error } = await admin.rpc("create_patient_portal_session", {
-      p_organization_id: organizationId,
-      p_phone: cleanPhone,
-      p_scope: "all",
-    });
-    const portalToken = String((access as Record<string, unknown> | null)?.token ?? "");
-    if (error || !portalToken) return false;
+    let portalToken = String(existingPortalToken ?? "").trim();
+    if (!/^[a-f0-9]{64}$/.test(portalToken)) {
+      const { data: access, error } = await admin.rpc("create_patient_portal_session", {
+        p_organization_id: organizationId,
+        p_phone: cleanPhone,
+        p_scope: "all",
+      });
+      portalToken = String((access as Record<string, unknown> | null)?.token ?? "");
+      if (error || !portalToken) return false;
+    }
 
     const cleanName = patientName.trim() || "there";
     const endpoint = `https://graph.facebook.com/v21.0/${phoneId}/messages`;

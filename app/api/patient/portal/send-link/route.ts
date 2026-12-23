@@ -1,19 +1,18 @@
 import { NextResponse } from "next/server";
-import { getWorkspace } from "@/lib/workspace";
+import { requireClinicMember } from "@/lib/workspace";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { dispatchPatientVaultWhatsapp } from "@/lib/patient/send-rx-whatsapp";
+import { NO_STORE_HEADERS, UUID_RE } from "@/lib/patient/security";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
   try {
-    const { supabase, organization } = await getWorkspace();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    if (!user || !organization) {
-      return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
+    const auth = await requireClinicMember("member");
+    if (!auth.ok) {
+      return NextResponse.json({ error: auth.error }, { status: auth.status, headers: NO_STORE_HEADERS });
     }
+    const { organization } = auth;
 
     const payload = (await request.json().catch(() => ({}))) as {
       patientId?: string;
@@ -29,25 +28,26 @@ export async function POST(request: Request) {
     let rawPhone = payload.phone?.trim() || "";
     const appointmentId = payload.appointmentId?.trim() || "";
     const patientId = payload.patientId?.trim() || "";
-    let patientName = payload.patientName?.trim() || "";
-    let doctorName = payload.doctorName?.trim() || "";
+    let patientName = payload.patientName?.trim().slice(0, 120) || "";
+    let doctorName = payload.doctorName?.trim().slice(0, 120) || "";
 
     const admin = createAdminClient();
 
-    if (patientId && (!rawPhone || !patientName)) {
+    if (patientId && UUID_RE.test(patientId)) {
       const { data: patient } = await admin
         .from("patient_profiles")
         .select("full_name, phone, primary_contact_phone")
         .eq("id", patientId)
         .eq("organization_id", organization.id)
         .maybeSingle();
-      if (patient) {
-        if (!rawPhone) rawPhone = patient.phone || patient.primary_contact_phone || "";
-        if (!patientName && patient.full_name) patientName = patient.full_name;
+      if (!patient) {
+        return NextResponse.json({ error: "Patient profile not found in your clinic." }, { status: 404, headers: NO_STORE_HEADERS });
       }
+      if (!rawPhone) rawPhone = patient.phone || patient.primary_contact_phone || "";
+      if (!patientName && patient.full_name) patientName = patient.full_name;
     }
 
-    if (appointmentId && (!rawPhone || !doctorName || !patientName)) {
+    if (appointmentId && UUID_RE.test(appointmentId)) {
       const { data: appt } = await admin
         .from("appointments")
         .select("customer_name, customer_phone, resource:booking_resources(name)")
@@ -55,17 +55,20 @@ export async function POST(request: Request) {
         .eq("organization_id", organization.id)
         .maybeSingle();
 
-      if (appt) {
-        if (!rawPhone && appt.customer_phone) rawPhone = appt.customer_phone;
-        if (!patientName && appt.customer_name) patientName = appt.customer_name;
-        if (!doctorName && (appt.resource as any)?.name) doctorName = (appt.resource as any).name;
+      if (!appt) {
+        return NextResponse.json({ error: "Appointment not found in your clinic." }, { status: 404, headers: NO_STORE_HEADERS });
       }
+      if (!rawPhone && appt.customer_phone) rawPhone = appt.customer_phone;
+      if (!patientName && appt.customer_name) patientName = appt.customer_name;
+      const resObj = Array.isArray((appt as any).resource) ? (appt as any).resource[0] : (appt as any).resource;
+      if (!doctorName && resObj?.name) doctorName = String(resObj.name);
     }
 
     if (!rawPhone) {
-      return NextResponse.json({ error: "Patient phone number is required." }, { status: 400 });
+      return NextResponse.json({ error: "Patient phone number is required." }, { status: 400, headers: NO_STORE_HEADERS });
     }
 
+    const trustedSiteUrl = process.env.NEXT_PUBLIC_APP_URL || "https://synthycon.com";
     const result = await dispatchPatientVaultWhatsapp({
       admin,
       organizationId: organization.id,
@@ -73,18 +76,29 @@ export async function POST(request: Request) {
       patientName,
       rawPhone,
       doctorName,
-      siteUrlFallback: new URL(request.url).origin,
-      rxNumber: payload.rxNumber,
-      medicinesSummary: payload.medicinesSummary,
-      customMessage: payload.customMessage,
+      siteUrlFallback: trustedSiteUrl,
+      rxNumber: payload.rxNumber?.slice(0, 40),
+      medicinesSummary: payload.medicinesSummary?.slice(0, 600),
+      customMessage: payload.customMessage?.slice(0, 400),
     });
 
     if (!result.ok) {
-      return NextResponse.json({ error: result.errorDetail || "Failed to send portal link." }, { status: 500 });
+      return NextResponse.json(
+        { error: result.errorDetail || "Failed to send portal link." },
+        { status: 500, headers: NO_STORE_HEADERS }
+      );
     }
 
-    return NextResponse.json(result);
-  } catch (err: any) {
-    return NextResponse.json({ error: err?.message || "Failed to dispatch portal link" }, { status: 500 });
+    return NextResponse.json(
+      {
+        ok: true,
+        deliveryStatus: result.deliveryStatus,
+        deliveryMode: result.deliveryMode,
+        errorDetail: result.errorDetail ?? null,
+      },
+      { headers: NO_STORE_HEADERS }
+    );
+  } catch {
+    return NextResponse.json({ error: "Failed to dispatch portal link" }, { status: 500, headers: NO_STORE_HEADERS });
   }
 }

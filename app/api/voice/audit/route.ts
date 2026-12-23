@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getWorkspace } from "@/lib/workspace";
+import { requireClinicMember } from "@/lib/workspace";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getActorVoiceRole } from "@/lib/voice/security";
 import { runVoiceAuditPipeline } from "@/lib/voice/audit-engine";
@@ -9,11 +9,11 @@ export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
-    const { supabase, organization } = await getWorkspace();
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user || !organization) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const gate = await requireClinicMember("member");
+    if (!gate.ok) {
+      return NextResponse.json({ error: gate.error }, { status: gate.status });
     }
+    const { supabase, organization, user } = gate;
 
     const admin = createAdminClient();
     const [{ data: audits, error: auditErr }, { data: suggestions }] = await Promise.all([
@@ -53,11 +53,11 @@ export async function GET() {
 
 export async function POST(req: NextRequest) {
   try {
-    const { supabase, organization } = await getWorkspace();
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user || !organization) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const gate = await requireClinicMember("member");
+    if (!gate.ok) {
+      return NextResponse.json({ error: gate.error }, { status: gate.status });
     }
+    const { supabase, organization, user } = gate;
 
     const { role, clinicRole } = await getActorVoiceRole(supabase, organization.id, user.id);
     if (role !== "owner" && role !== "admin" && clinicRole !== "doctor") {

@@ -3,6 +3,22 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
+
+function nextDemoId(prefix: string): string {
+  return `${prefix}-${Date.now()}`;
+}
+
+function nowIso(): string {
+  return new Date().toISOString();
+}
+
+function demoVoucherCode(): string {
+  return `CARE-${Math.random().toString(36).slice(2, 7).toUpperCase()}`;
+}
+
+function computeDailyTipIndex(length: number): number {
+  return Math.floor(Date.now() / 86400000) % length;
+}
 import {
   AlarmClock,
   Ambulance,
@@ -278,8 +294,11 @@ export function PatientWorkspaceEnhanced({
   const [medName, setMedName] = useState("");
   const [medDosage, setMedDosage] = useState("1 tab · Morning & Night");
 
+  const [dailyTipIdx] = useState(() => computeDailyTipIndex(DAILY_DOCTOR_TIPS.length));
+
   // Handwritten Rx Scanner state
   const [scanningRx, setScanningRx] = useState(false);
+  const [activatedRxIndices, setActivatedRxIndices] = useState<number[]>([]);
   const [scannedRxItems, setScannedRxItems] = useState<ScannedRxItem[]>([]);
   const [rxScanError, setRxScanError] = useState("");
 
@@ -614,7 +633,10 @@ export function PatientWorkspaceEnhanced({
   }, [defaultEmail, defaultName]);
 
   useEffect(() => {
-    void loadWorkspace();
+    const timer = window.setTimeout(() => {
+      void loadWorkspace();
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [loadWorkspace]);
 
   async function postAction(payload: Record<string, unknown>) {
@@ -651,7 +673,7 @@ export function PatientWorkspaceEnhanced({
           ok: true,
           data: {
             member: {
-              id: `fam-${Date.now()}`,
+              id: nextDemoId("fam"),
               full_name: String(payload.full_name || "Family"),
               relation: String(payload.relation || "family"),
               age: payload.age != null ? Number(payload.age) : null,
@@ -665,7 +687,7 @@ export function PatientWorkspaceEnhanced({
           ok: true,
           data: {
             reminder: {
-              id: `rem-${Date.now()}`,
+              id: nextDemoId("rem"),
               medicine_name: String(payload.medicine_name || ""),
               dosage: String(payload.dosage || ""),
               schedule_times: Array.isArray(payload.schedule_times) ? payload.schedule_times : ["08:00", "20:00"],
@@ -679,12 +701,12 @@ export function PatientWorkspaceEnhanced({
           ok: true,
           data: {
             vital: {
-              id: `v-${Date.now()}`,
+              id: nextDemoId("v"),
               bp_systolic: payload.bp_systolic ?? null,
               bp_diastolic: payload.bp_diastolic ?? null,
               blood_sugar_mg_dl: payload.blood_sugar_mg_dl ?? null,
               weight_kg: payload.weight_kg ?? null,
-              recorded_at: new Date().toISOString(),
+              recorded_at: nowIso(),
             },
           },
         };
@@ -745,7 +767,7 @@ export function PatientWorkspaceEnhanced({
           ok: true,
           data: {
             balance: careCoins.balance - cost,
-            voucher_code: `CARE-${Math.random().toString(36).slice(2, 7).toUpperCase()}`,
+            voucher_code: demoVoucherCode(),
           },
         };
       }
@@ -864,13 +886,20 @@ export function PatientWorkspaceEnhanced({
   async function handleMarkMedTaken(medId: string, medLabel: string) {
     if (medsTakenToday.includes(medId)) return;
     setMedsTakenToday((prev) => [...prev, medId]);
-    const { ok, data } = await postAction({ action: "mark_med_taken", label: `Dose taken: ${medLabel}` });
+    const { ok, data } = await postAction({
+      action: "mark_med_taken",
+      reminder_id: medId,
+      label: `Dose taken: ${medLabel}`,
+    });
     if (ok) {
       setCareCoins((prev) => ({
         ...prev,
         balance: Number(data.balance ?? prev.balance + 10),
-        lifetime_earned: prev.lifetime_earned + 10,
+        lifetime_earned: prev.lifetime_earned + Number(data.coins_awarded ?? 10),
       }));
+    } else {
+      setMedsTakenToday((prev) => prev.filter((id) => id !== medId));
+      setStatusMsg(String(data?.error || "Could not record medicine check-in."));
     }
   }
 
@@ -879,14 +908,18 @@ export function PatientWorkspaceEnhanced({
     setFamilyCheckedToday((prev) => [...prev, memberId]);
     const { ok, data } = await postAction({
       action: "family_care_checkin",
+      family_member_id: memberId,
       label: `Family check-in: ${memberName}`,
     });
     if (ok) {
       setCareCoins((prev) => ({
         ...prev,
         balance: Number(data.balance ?? prev.balance + 5),
-        lifetime_earned: prev.lifetime_earned + 5,
+        lifetime_earned: prev.lifetime_earned + Number(data.coins_awarded ?? 5),
       }));
+    } else {
+      setFamilyCheckedToday((prev) => prev.filter((id) => id !== memberId));
+      setStatusMsg(String(data?.error || "Could not record family check-in."));
     }
   }
 
@@ -928,6 +961,7 @@ export function PatientWorkspaceEnhanced({
 
   async function handleAddFamily(e: React.FormEvent) {
     e.preventDefault();
+    setStatusMsg(null);
     const { ok, data } = await postAction({
       action: "add_family_member",
       full_name: famName,
@@ -939,6 +973,8 @@ export function PatientWorkspaceEnhanced({
       setFamName("");
       setFamAge("");
       setShowFamilyForm(false);
+    } else {
+      setStatusMsg(String(data?.error || "Could not add family member."));
     }
   }
 
@@ -946,7 +982,8 @@ export function PatientWorkspaceEnhanced({
     name: string,
     dosage: string,
     scheduleTimes: string[] = ["08:00", "20:00"]
-  ) {
+  ): Promise<boolean> {
+    setStatusMsg(null);
     const { ok, data } = await postAction({
       action: "add_medicine_reminder",
       medicine_name: name,
@@ -958,6 +995,10 @@ export function PatientWorkspaceEnhanced({
       setReminders((prev) => [data.reminder, ...prev]);
       setMedName("");
       setShowMedForm(false);
+      return true;
+    } else {
+      setStatusMsg(String(data?.error || "Could not add medicine reminder."));
+      return false;
     }
   }
 
@@ -990,6 +1031,7 @@ export function PatientWorkspaceEnhanced({
         setRxScanError(json.error || "Unable to read prescription.");
       } else {
         setScannedRxItems(Array.isArray(json.items) ? json.items : []);
+        setActivatedRxIndices([]);
       }
     } catch {
       setRxScanError("Failed to scan prescription image.");
@@ -1111,16 +1153,18 @@ export function PatientWorkspaceEnhanced({
   useEffect(() => {
     if (!rescheduleAppt) return;
     if (demoMode) {
-      setRescheduleSlots([
-        { starts_at: new Date(`${rescheduleDate}T10:00:00+05:30`).toISOString(), label: "10:00 AM" },
-        { starts_at: new Date(`${rescheduleDate}T11:30:00+05:30`).toISOString(), label: "11:30 AM" },
-        { starts_at: new Date(`${rescheduleDate}T16:30:00+05:30`).toISOString(), label: "04:30 PM" },
-      ]);
-      return;
+      const demoTimer = window.setTimeout(() => {
+        setRescheduleSlots([
+          { starts_at: new Date(`${rescheduleDate}T10:00:00+05:30`).toISOString(), label: "10:00 AM" },
+          { starts_at: new Date(`${rescheduleDate}T11:30:00+05:30`).toISOString(), label: "11:30 AM" },
+          { starts_at: new Date(`${rescheduleDate}T16:30:00+05:30`).toISOString(), label: "04:30 PM" },
+        ]);
+      }, 0);
+      return () => window.clearTimeout(demoTimer);
     }
     if (!rescheduleAppt.clinic_slug || !rescheduleAppt.service_id || !rescheduleAppt.location_id || !rescheduleAppt.resource_id) {
-      setRescheduleSlots([]);
-      return;
+      const clearTimer = window.setTimeout(() => setRescheduleSlots([]), 0);
+      return () => window.clearTimeout(clearTimer);
     }
     createClient()
       .rpc("get_public_booking_slots", {
@@ -1163,35 +1207,44 @@ export function PatientWorkspaceEnhanced({
   }
 
   useEffect(() => {
-    try {
-      const saved = JSON.parse(window.localStorage.getItem("synthycon_dismissed_broadcasts") || "[]");
-      if (Array.isArray(saved)) setDismissedBroadcastIds(saved);
-    } catch {
-      // ignore
-    }
+    const t = window.setTimeout(() => {
+      try {
+        const saved = JSON.parse(window.localStorage.getItem("synthycon_dismissed_broadcasts") || "[]");
+        if (Array.isArray(saved)) setDismissedBroadcastIds(saved);
+      } catch {
+        // ignore
+      }
+    }, 0);
+    return () => window.clearTimeout(t);
   }, []);
 
   useEffect(() => {
-    const candidate = resources.find(
-      (r) =>
-        (!activeOrgId || !r.organization_id || r.organization_id === activeOrgId) &&
-        (r.is_highlighted || r.category === "camp" || r.category === "package" || r.category === "new_doctor") &&
-        !dismissedBroadcastIds.includes(r.id)
-    );
-    setPopupBroadcast(candidate ?? null);
+    const t = window.setTimeout(() => {
+      const candidate = resources.find(
+        (r) =>
+          (!activeOrgId || !r.organization_id || r.organization_id === activeOrgId) &&
+          (r.is_highlighted || r.category === "camp" || r.category === "package" || r.category === "new_doctor") &&
+          !dismissedBroadcastIds.includes(r.id)
+      );
+      setPopupBroadcast(candidate ?? null);
+    }, 0);
+    return () => window.clearTimeout(t);
   }, [resources, activeOrgId, dismissedBroadcastIds]);
 
   useEffect(() => {
     if (loading) return;
-    try {
-      const seenKey = "synthycon_welcome_unlocked_v1";
-      const alreadySeen = window.localStorage.getItem(seenKey);
-      if (!alreadySeen) {
-        setShowWelcomeUnlock(true);
+    const t = window.setTimeout(() => {
+      try {
+        const seenKey = "synthycon_welcome_unlocked_v1";
+        const alreadySeen = window.localStorage.getItem(seenKey);
+        if (!alreadySeen) {
+          setShowWelcomeUnlock(true);
+        }
+      } catch {
+        // ignore
       }
-    } catch {
-      // ignore
-    }
+    }, 0);
+    return () => window.clearTimeout(t);
   }, [loading]);
 
   function dismissWelcomeUnlock() {
@@ -1219,7 +1272,7 @@ export function PatientWorkspaceEnhanced({
     if (!manualClinic.trim() || !manualDoctor.trim() || !manualDateTime) return;
     if (demoMode) {
       const newLocal: CrossClinicAppt = {
-        id: `manual-${Date.now()}`,
+        id: nextDemoId("manual"),
         organization_id: "manual",
         clinic_name: manualClinic.trim(),
         clinic_slug: "",
@@ -1308,7 +1361,7 @@ export function PatientWorkspaceEnhanced({
         return (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-sm p-4">
             <div className="w-full max-w-sm rounded-3xl bg-gradient-to-br from-[#199A8E] via-[#178E83] to-[#137A70] text-white p-6 shadow-2xl border border-white/30 space-y-4 text-center">
-              <div className="mx-auto w-14 h-14 rounded-2xl bg-[#E8F3F1]0/20 border border-emerald-400/40 flex items-center justify-center">
+              <div className="mx-auto w-14 h-14 rounded-2xl bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center">
                 <Unlock className="w-7 h-7 text-[#A7F3D0] animate-pulse" />
               </div>
               <div className="space-y-1">
@@ -1443,6 +1496,9 @@ export function PatientWorkspaceEnhanced({
             <UserPlus className="w-3 h-3" /> Family
           </button>
         </div>
+        {!editingProfile && statusMsg && (
+          <p className="text-[11px] text-[#199A8E] font-medium bg-[#E8F3F1]/60 px-2.5 py-1 rounded-lg">{statusMsg}</p>
+        )}
 
         {account && !demoMode && (
           <div className="flex flex-wrap items-center gap-2 text-[10px]">
@@ -1668,7 +1724,7 @@ export function PatientWorkspaceEnhanced({
                 onClick={() => void handleDailyCheckin()}
                 className={`shrink-0 px-3 py-2 rounded-xl text-[11px] font-semibold transition ${
                   careCoins.checked_in_today
-                    ? "bg-[#E8F3F1]0/20 text-emerald-300 border border-emerald-400/30"
+                    ? "bg-emerald-500/20 text-emerald-300 border border-emerald-400/30"
                     : "bg-[#199A8E] hover:bg-[#148278] text-white shadow-sm"
                 }`}
               >
@@ -1693,7 +1749,7 @@ export function PatientWorkspaceEnhanced({
                         onClick={() => void handleMarkMedTaken(rem.id, rem.medicine_name)}
                         className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-bold border transition ${
                           taken
-                            ? "bg-[#E8F3F1]0/20 border-emerald-400/40 text-emerald-200"
+                            ? "bg-emerald-500/20 border-emerald-400/40 text-emerald-200"
                             : "bg-white/10 border-white/15 text-white hover:bg-white/15"
                         }`}
                       >
@@ -1711,8 +1767,7 @@ export function PatientWorkspaceEnhanced({
 
       {/* 1c. Daily 60-Second Doctor Tip + Myth-Buster */}
       {(() => {
-        const dayIdx = Math.floor(Date.now() / 86400000) % DAILY_DOCTOR_TIPS.length;
-        const tip = DAILY_DOCTOR_TIPS[dayIdx];
+        const tip = DAILY_DOCTOR_TIPS[dailyTipIdx];
         return (
           <div className="bg-amber-50/70 rounded-2xl border border-amber-200 p-3.5 space-y-2">
             <div className="flex items-center justify-between gap-2">
@@ -2327,21 +2382,28 @@ export function PatientWorkspaceEnhanced({
                   <span className="px-2 py-0.5 rounded bg-amber-200 text-amber-900 text-[9px] font-semibold shrink-0">
                     Unclear · Verify with Clinic
                   </span>
+                ) : activatedRxIndices.includes(idx) ? (
+                  <span className="px-2 py-1 rounded bg-[#E8F3F1] text-[#199A8E] text-[10px] font-bold shrink-0">
+                    ✓ Added
+                  </span>
                 ) : (
                   <button
                     type="button"
-                    onClick={() => {
+                    onClick={async () => {
                       const mealLabel =
                         item.meal_timing === "before_meal"
                           ? "Before Meal"
                           : item.meal_timing === "after_meal"
                             ? "After Meal"
                             : "";
-                      void handleAddReminder(
+                      const okAdded = await handleAddReminder(
                         item.catalog_match || item.medicine_name,
                         `${item.dosage}${mealLabel ? ` · ${mealLabel}` : ""}`,
                         item.schedule_times
                       );
+                      if (okAdded) {
+                        setActivatedRxIndices((prev) => (prev.includes(idx) ? prev : [...prev, idx]));
+                      }
                     }}
                     className="px-2 py-1 rounded bg-[#199A8E] text-white text-[10px] font-bold shrink-0"
                   >
@@ -2685,7 +2747,7 @@ export function PatientWorkspaceEnhanced({
                 <div key={`m-${h.id}`} className="flex items-center justify-between text-[10px]">
                   <span className="text-slate-600 font-medium w-28 truncate">{h.label}</span>
                   <div className="flex items-center gap-1.5">
-                    {habitHistory7d.slice(0, 7).map((day) => {
+                    {habitHistory7d.slice(0, 7).reverse().map((day) => {
                       const done = day.completed_habits.includes(h.id);
                       return (
                         <span
@@ -2695,7 +2757,7 @@ export function PatientWorkspaceEnhanced({
                             day.is_rest_day
                               ? "bg-amber-300"
                               : done
-                                ? "bg-[#E8F3F1]0"
+                                ? "bg-[#199A8E]"
                                 : "bg-slate-200"
                           }`}
                         />
@@ -2935,20 +2997,74 @@ export function PatientWorkspaceEnhanced({
         )}
       </div>
 
-      {/* 7. Cross-Clinic Synthycon Doctor Discovery */}
+      {/* 7. Cross-Clinic Synthycon Doctor Discovery & Offline Visits */}
       <div className="bg-white rounded-2xl p-4 border border-[#E8F3F1] shadow-sm space-y-3">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-2">
           <h3 className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
             <MapPin className="w-4 h-4 text-[#199A8E]" /> Find Synthycon Doctors
           </h3>
-          <button
-            type="button"
-            onClick={() => void handleDiscoverClinics()}
-            className="text-[11px] font-bold text-[#199A8E] hover:underline"
-          >
-            {searchingClinics ? "Loading..." : "Show All"}
-          </button>
+          <div className="flex items-center gap-2.5">
+            {hideBookingsCarousel && (
+              <button
+                type="button"
+                onClick={() => setShowManualForm((v) => !v)}
+                className="text-[11px] font-bold text-[#D97706] hover:underline"
+              >
+                + Log Local Visit
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => void handleDiscoverClinics()}
+              className="text-[11px] font-bold text-[#199A8E] hover:underline"
+            >
+              {searchingClinics ? "Loading..." : "Show All"}
+            </button>
+          </div>
         </div>
+        {hideBookingsCarousel && showManualForm && (
+          <form
+            onSubmit={handleAddManualAppointment}
+            className="rounded-xl bg-[#FBFBFB] border border-[#D97706]/30 p-3 space-y-2"
+          >
+            <div className="text-xs font-bold text-[#101623]">Add Local / Offline Appointment</div>
+            <div className="grid grid-cols-2 gap-2">
+              <input
+                value={manualClinic}
+                onChange={(e) => setManualClinic(e.target.value)}
+                placeholder="Clinic / Hospital Name *"
+                required
+                className="col-span-2 rounded-lg border border-[#E8F3F1] bg-white px-2.5 py-1.5 text-xs"
+              />
+              <input
+                value={manualDoctor}
+                onChange={(e) => setManualDoctor(e.target.value)}
+                placeholder="Doctor Name *"
+                required
+                className="rounded-lg border border-[#E8F3F1] bg-white px-2.5 py-1.5 text-xs"
+              />
+              <input
+                type="datetime-local"
+                value={manualDateTime}
+                onChange={(e) => setManualDateTime(e.target.value)}
+                required
+                className="rounded-lg border border-[#E8F3F1] bg-white px-2.5 py-1.5 text-xs"
+              />
+            </div>
+            <div className="flex gap-2">
+              <button type="submit" className="px-3 py-1.5 rounded-lg bg-[#199A8E] text-white text-xs font-bold">
+                Save Visit
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowManualForm(false)}
+                className="px-3 py-1.5 rounded-lg bg-slate-100 text-slate-600 text-xs font-semibold"
+              >
+                Cancel
+              </button>
+            </div>
+          </form>
+        )}
 
         <form onSubmit={handleDiscoverClinics} className="flex gap-2">
           <input
@@ -3229,7 +3345,7 @@ export function PatientWorkspaceEnhanced({
             </div>
             <div className="h-1.5 rounded-full bg-slate-200 overflow-hidden">
               <div
-                className="h-full bg-[#E8F3F1]0 rounded-full transition-all"
+                className="h-full bg-[#199A8E] rounded-full transition-all"
                 style={{ width: `${Math.min(100, shareWallet?.habit_score ?? habitScore)}%` }}
               />
             </div>

@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
-import { getWorkspace } from "@/lib/workspace";
+import { requireClinicMember } from "@/lib/workspace";
 import { supabaseUrl } from "@/lib/supabase/config";
+import { UUID_RE } from "@/lib/patient/security";
 
 export const dynamic = "force-dynamic";
 
@@ -12,12 +13,9 @@ function adminClient() {
 }
 
 export async function GET() {
-  const { supabase, organization } = await getWorkspace();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
-  if (!organization) return NextResponse.json({ error: "Workspace not found." }, { status: 409 });
+  const gate = await requireClinicMember("member");
+  if (!gate.ok) return NextResponse.json({ error: gate.error }, { status: gate.status });
+  const { supabase, organization } = gate;
 
   const db = adminClient() ?? supabase;
   let docsQuery = await db
@@ -65,10 +63,11 @@ export async function GET() {
   const reports = await Promise.all(
     (docsQuery.data ?? []).map(async (doc: any) => {
       const p = patientMap[String(doc.patient_id)] ?? { full_name: "Patient", phone: "" };
-      let signedUrl = doc.file_url || null;
+      let signedUrl: string | null = null;
       if (doc.storage_path) {
-        const bucket = doc.storage_bucket || "clinical-documents";
-        const { data: signed } = await db.storage.from(bucket).createSignedUrl(String(doc.storage_path), 3600);
+        const { data: signed } = await db.storage
+          .from("clinical-documents")
+          .createSignedUrl(String(doc.storage_path), 900);
         if (signed?.signedUrl) signedUrl = signed.signedUrl;
       }
       return {
@@ -81,7 +80,7 @@ export async function GET() {
   );
 
   const messages = (msgsRes.data ?? []).map((m) => {
-    const p = patientMap[String(m.patient_id)] ?? { full_name: "Patient", phone_e164: "" };
+    const p = patientMap[String(m.patient_id)] ?? { full_name: "Patient", phone: "" };
     return {
       ...m,
       patient_name: p.full_name,
@@ -96,24 +95,23 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  const { supabase, organization } = await getWorkspace();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
-  if (!organization) return NextResponse.json({ error: "Workspace not found." }, { status: 409 });
+  const gate = await requireClinicMember("member");
+  if (!gate.ok) return NextResponse.json({ error: gate.error }, { status: gate.status });
+  const { supabase, organization, user } = gate;
 
   const db = adminClient() ?? supabase;
   const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
   const action = String(body.action ?? "");
-  const doctorName = String(body.doctor_name ?? user.email?.split("@")[0] ?? "Attending Doctor").trim();
+  const cleanUserLabel = user.email?.split("@")[0] ?? "Attending Doctor";
+  const requestedDoc = String(body.doctor_name ?? "").trim().replace(/^Dr\.\s*/i, "");
+  const doctorName = requestedDoc ? `Dr. ${requestedDoc}` : cleanUserLabel;
 
   if (action === "review_report") {
     const documentId = String(body.document_id ?? "").trim();
-    const remark = String(body.doctor_remark ?? "").trim();
+    const remark = String(body.doctor_remark ?? "").trim().slice(0, 1500);
     const pushMessage = Boolean(body.push_message ?? true);
-    if (!documentId || !remark) {
-      return NextResponse.json({ error: "Document ID and doctor remark are required." }, { status: 400 });
+    if (!UUID_RE.test(documentId) || !remark) {
+      return NextResponse.json({ error: "Valid Document ID and doctor remark are required." }, { status: 400 });
     }
 
     const { data: updated, error } = await db
@@ -147,10 +145,36 @@ export async function POST(request: Request) {
 
   if (action === "push_message") {
     const patientId = String(body.patient_id ?? "").trim();
-    const message = String(body.message ?? "").trim();
+    const message = String(body.message ?? "").trim().slice(0, 1500);
     const documentId = body.document_id ? String(body.document_id).trim() : null;
-    if (!patientId || !message) {
-      return NextResponse.json({ error: "Patient and message are required." }, { status: 400 });
+    if (!UUID_RE.test(patientId) || !message) {
+      return NextResponse.json({ error: "Valid patient and message are required." }, { status: 400 });
+    }
+
+    const { data: ownedPatient } = await db
+      .from("patient_profiles")
+      .select("id")
+      .eq("id", patientId)
+      .eq("organization_id", organization.id)
+      .maybeSingle();
+
+    if (!ownedPatient) {
+      return NextResponse.json({ error: "Patient does not belong to this clinic." }, { status: 404 });
+    }
+
+    if (documentId) {
+      if (!UUID_RE.test(documentId)) {
+        return NextResponse.json({ error: "Invalid document_id." }, { status: 400 });
+      }
+      const { data: ownedDoc } = await db
+        .from("patient_documents")
+        .select("id, patient_id")
+        .eq("id", documentId)
+        .eq("organization_id", organization.id)
+        .maybeSingle();
+      if (!ownedDoc || String(ownedDoc.patient_id) !== patientId) {
+        return NextResponse.json({ error: "Document does not belong to this patient/clinic." }, { status: 404 });
+      }
     }
 
     const { data: msg, error } = await db

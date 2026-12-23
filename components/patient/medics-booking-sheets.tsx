@@ -199,15 +199,32 @@ function LiveBookingComposer({
   const [guestName, setGuestName] = useState("");
   const [guestPhone, setGuestPhone] = useState("");
   const [guestRelation, setGuestRelation] = useState("Parent");
+  const [otherConsent, setOtherConsent] = useState(false);
 
-  const [serviceId, setServiceId] = useState(availableServices[0]?.id || "");
+  const [serviceId, setServiceId] = useState("");
   const [resourceId, setResourceId] = useState(availableProviders[0]?.id || "");
-  const effectiveServiceId = availableServices.some((s) => s.id === serviceId)
-    ? serviceId
-    : availableServices[0]?.id || "";
   const effectiveResourceId = availableProviders.some((p) => p.id === resourceId)
     ? resourceId
     : availableProviders[0]?.id || "";
+
+  const filteredServices = useMemo(() => {
+    if (mode !== "clinic" || !clinic?.assignments?.length || !effectiveResourceId) {
+      return availableServices;
+    }
+    const matching = clinic.assignments.filter(
+      (a) =>
+        a.resource_id === effectiveResourceId &&
+        (!activeLocationId || !a.location_id || a.location_id === activeLocationId)
+    );
+    const assignedSvcIds = new Set(matching.flatMap((m) => (m.services || []).map((s) => s.service_id)));
+    if (assignedSvcIds.size === 0) return availableServices;
+    const subset = availableServices.filter((s) => assignedSvcIds.has(s.id));
+    return subset.length > 0 ? subset : availableServices;
+  }, [mode, clinic, availableServices, effectiveResourceId, activeLocationId]);
+
+  const effectiveServiceId = filteredServices.some((s) => s.id === serviceId)
+    ? serviceId
+    : filteredServices[0]?.id || "";
 
   const dates = useMemo(
     () =>
@@ -254,15 +271,12 @@ function LiveBookingComposer({
   }, [activeSlug, effectiveServiceId, activeLocationId, effectiveResourceId, date, demoMode]);
 
   const slots = useMemo(
-    () =>
-      demoMode || !activeSlug || !effectiveServiceId || !activeLocationId || !effectiveResourceId
-        ? buildDemoSlots(date)
-        : remoteSlots,
-    [demoMode, date, remoteSlots, activeSlug, effectiveServiceId, activeLocationId, effectiveResourceId]
+    () => (demoMode ? buildDemoSlots(date) : remoteSlots),
+    [demoMode, date, remoteSlots]
   );
   const effectiveSelectedSlot = slots.some((s) => s.starts_at === selectedSlot) ? selectedSlot : "";
 
-  const pickedService = availableServices.find((s) => s.id === effectiveServiceId);
+  const pickedService = filteredServices.find((s) => s.id === effectiveServiceId);
   const pickedDoctorName =
     mode === "clinic"
       ? availableProviders.find((p) => p.id === effectiveResourceId)?.name || availableProviders[0]?.name || "Attending Doctor"
@@ -276,8 +290,12 @@ function LiveBookingComposer({
       setBookErr("Please select an available time slot.");
       return;
     }
-    if (forWhom === "other" && (!guestName.trim() || guestPhone.replace(/\D/g, "").length < 8)) {
-      setBookErr("Enter family/guest name and valid mobile number.");
+    if (forWhom === "other" && (!guestName.trim() || guestPhone.replace(/\D/g, "").length < 10)) {
+      setBookErr("Enter family/guest name and valid 10-digit mobile number.");
+      return;
+    }
+    if (forWhom === "other" && !otherConsent) {
+      setBookErr("Please confirm the patient consented to receive booking & care updates.");
       return;
     }
 
@@ -296,6 +314,7 @@ function LiveBookingComposer({
           service_id: effectiveServiceId,
           starts_at: effectiveSelectedSlot,
           for_whom: forWhom,
+          care_communications_consent: forWhom === "self" ? true : otherConsent,
           patient_name: forWhom === "self" ? selfName : guestName.trim(),
           patient_phone: forWhom === "self" ? selfPhone : guestPhone.trim(),
           relation: forWhom === "self" ? "self" : guestRelation.toLowerCase(),
@@ -335,6 +354,7 @@ function LiveBookingComposer({
       if (forWhom === "other") {
         setGuestName("");
         setGuestPhone("");
+        setOtherConsent(false);
       }
     } catch {
       setBookErr("Network error while confirming appointment.");
@@ -401,6 +421,15 @@ function LiveBookingComposer({
               <option value="Child">Child</option>
               <option value="Family / Guest">Family / Guest</option>
             </select>
+            <label className="col-span-2 flex items-start gap-2 pt-1 text-[11px] text-[#555555] cursor-pointer">
+              <input
+                type="checkbox"
+                checked={otherConsent}
+                onChange={(e) => setOtherConsent(e.target.checked)}
+                className="mt-0.5 accent-[#199A8E]"
+              />
+              <span>Patient consented to receive WhatsApp booking &amp; Care Pass updates.</span>
+            </label>
           </div>
         )}
       </div>
@@ -445,13 +474,13 @@ function LiveBookingComposer({
         <div className="text-xs font-semibold text-[#101623]">
           {mode === "doctor" ? "3." : "2."} Select Service
         </div>
-        {availableServices.length === 0 ? (
+        {filteredServices.length === 0 ? (
           <p className="text-xs text-[#5A6270] bg-[#FBFBFB] p-3 rounded-xl border border-[#E8F3F1]">
             General consultation booking available at this chamber.
           </p>
         ) : (
           <div className="space-y-1.5">
-            {availableServices.map((svc) => {
+            {filteredServices.map((svc) => {
               const active = svc.id === effectiveServiceId;
               return (
                 <button
@@ -1060,13 +1089,26 @@ export function Doctor360Sheet({
                           {doc.clinic_name || "Clinic"} · {formatDateTime(doc.created_at, false)}
                         </div>
                       </div>
-                      <span
-                        className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
-                          doc.doctor_remark ? "bg-[#E8F3F1] text-[#199A8E]" : "bg-amber-50 text-amber-800"
-                        }`}
-                      >
-                        {doc.doctor_remark ? "Reviewed" : "Pending"}
-                      </span>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {doc.file_url && (
+                          <a
+                            href={doc.file_url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-[#199A8E]/30 text-[10px] font-semibold text-[#199A8E] hover:bg-[#E8F3F1]"
+                          >
+                            <span>View</span>
+                            <ExternalLink className="size-2.5" />
+                          </a>
+                        )}
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                            doc.doctor_remark ? "bg-[#E8F3F1] text-[#199A8E]" : "bg-amber-50 text-amber-800"
+                          }`}
+                        >
+                          {doc.doctor_remark ? "Reviewed" : "Pending"}
+                        </span>
+                      </div>
                     </div>
                     {doc.doctor_remark && (
                       <p className="text-xs text-[#101623] bg-[#E8F3F1]/70 rounded-lg p-2">{doc.doctor_remark}</p>

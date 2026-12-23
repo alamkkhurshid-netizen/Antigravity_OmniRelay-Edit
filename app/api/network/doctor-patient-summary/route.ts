@@ -14,9 +14,9 @@ export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const rawPhone = searchParams.get("phone") || "";
   const digits = rawPhone.replace(/\D/g, "");
-  const last10 = digits.length >= 10 ? digits.slice(-10) : digits;
-  if (!last10 || last10.length < 10) {
-    return NextResponse.json({ error: "Valid patient phone number is required." }, { status: 400 });
+  const last10 = digits.slice(-10);
+  if (!/^\d{10}$/.test(last10)) {
+    return NextResponse.json({ error: "Valid 10-digit patient phone number is required." }, { status: 400 });
   }
 
   const admin = createAdminClient();
@@ -102,7 +102,6 @@ export async function GET(request: Request) {
   ]);
 
   const patientIds = (profiles ?? []).map((p: any) => String(p.id));
-  const cleanDocName = String(myDoc.full_name || "").replace(/^Dr\.\s*/i, "").trim();
 
   const [vitalsRes, habitsRes, medsRes, manualRes, familyRes, docsRes, rxRes] = await Promise.all([
     account?.id
@@ -149,13 +148,10 @@ export async function GET(request: Request) {
     patientIds.length > 0
       ? admin
           .from("patient_documents")
-          .select("id, title, document_type, storage_bucket, storage_path, file_url, doctor_remark, created_at")
+          .select("id, title, document_type, storage_bucket, storage_path, doctor_remark, created_at")
+          .in("organization_id", linkedOrgIds)
           .in("patient_id", patientIds)
-          .or(
-            cleanDocName
-              ? `network_doctor_id.eq.${myDoc.id},doctor_name.ilike.%${cleanDocName}%`
-              : `network_doctor_id.eq.${myDoc.id}`
-          )
+          .eq("network_doctor_id", myDoc.id)
           .order("created_at", { ascending: false })
           .limit(12)
       : Promise.resolve({ data: [] as any[] }),
@@ -163,6 +159,7 @@ export async function GET(request: Request) {
       ? admin
           .from("prescriptions")
           .select("id, prescription_number, diagnosis, issued_at, items:prescription_items(id)")
+          .in("organization_id", linkedOrgIds)
           .in("patient_id", patientIds)
           .order("issued_at", { ascending: false })
           .limit(5)
@@ -171,11 +168,11 @@ export async function GET(request: Request) {
 
   const docsWithUrls = await Promise.all(
     (docsRes.data ?? []).map(async (d: any) => {
-      let url = d.file_url || null;
+      let url: string | null = null;
       if (d.storage_path) {
         const { data: signed } = await admin.storage
-          .from(d.storage_bucket || "clinical-documents")
-          .createSignedUrl(String(d.storage_path), 3600);
+          .from("clinical-documents")
+          .createSignedUrl(String(d.storage_path), 900);
         if (signed?.signedUrl) url = signed.signedUrl;
       }
       return {

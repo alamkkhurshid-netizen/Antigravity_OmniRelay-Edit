@@ -212,32 +212,51 @@ export async function GET(request: Request) {
     return NextResponse.json(buildDemoPortalPayload(), { headers });
   }
   let sessionToken = cookieValue(request);
-  if (!sessionToken && !/^[a-f0-9]{64}$/.test(linkToken)) return NextResponse.json({ error: "This secure link is invalid or has expired." }, { status: 400, headers });
+  if (!sessionToken && !/^[a-f0-9]{64}$/.test(linkToken)) {
+    return NextResponse.json({ error: "This secure link is invalid or has expired." }, { status: 400, headers });
+  }
   const admin = adminClient();
   if (!admin) return NextResponse.json({ error: "Secure access is temporarily unavailable." }, { status: 503, headers });
   let expiresAt = "";
-  if (!sessionToken) {
+  if (/^[a-f0-9]{64}$/.test(linkToken) && linkToken !== sessionToken) {
     const { data: exchange, error: exchangeError } = await admin.rpc("exchange_patient_portal_link", { p_token: linkToken });
-    sessionToken = String(exchange?.access_token ?? "");
-    expiresAt = String(exchange?.expires_at ?? "");
-    if (exchangeError || !/^[a-f0-9]{64}$/.test(sessionToken)) {
+    const nextToken = String(exchange?.access_token ?? "");
+    const nextExp = String(exchange?.expires_at ?? "");
+    if (!exchangeError && /^[a-f0-9]{64}$/.test(nextToken)) {
+      sessionToken = nextToken;
+      expiresAt = nextExp;
+    } else if (!sessionToken) {
       return NextResponse.json({ error: "This secure link is invalid, expired, or already used." }, { status: 403, headers });
     }
   }
   const { data, error } = await admin.rpc("get_patient_portal", { p_token: sessionToken });
   if (error || !data) return NextResponse.json({ error: "This secure link is invalid or has expired." }, { status: 403, headers });
+  const portalScope = String((data as Record<string, any>)?.scope ?? "all");
   const { data: dataRequests } = await admin.rpc("get_patient_data_requests_from_portal", { p_token: sessionToken });
   const patientId = String((data as Record<string, any>)?.patient?.id ?? "");
+  const patientOrgId = String((data as Record<string, any>)?.organization?.id ?? "");
   const patientPhoneRaw = String((data as Record<string, any>)?.patient?.phone ?? "");
-  const patientLast10 = patientPhoneRaw.replace(/\D/g, "").slice(-10);
-  let enrichedDocs = (data as Record<string, any>)?.documents ?? [];
+  const phoneDigits = patientPhoneRaw.replace(/\D/g, "");
+  const patientLast10 = phoneDigits.length >= 10 ? phoneDigits.slice(-10) : "";
+  const canReadRecords = portalScope === "records" || portalScope === "all";
+  let enrichedDocs = canReadRecords ? ((data as Record<string, any>)?.documents ?? []) : [];
   let doctorMessages: Array<Record<string, unknown>> = [];
-  if (patientId) {
+  if (patientId && canReadRecords) {
     let allPatientIds = [patientId];
-    if (patientLast10.length >= 10) {
+    const { data: selfProf } = await admin
+      .from("patient_profiles")
+      .select("id, organization_id, identity_status")
+      .eq("id", patientId)
+      .maybeSingle();
+
+    const isIdentityVerified =
+      selfProf?.identity_status === "verified" || selfProf?.identity_status === "staff_verified";
+
+    if (patientLast10.length === 10 && isIdentityVerified) {
       const { data: siblingProfiles } = await admin
         .from("patient_profiles")
         .select("id")
+        .in("identity_status", ["verified", "staff_verified"])
         .ilike("phone", `%${patientLast10}`)
         .limit(20);
       if (Array.isArray(siblingProfiles) && siblingProfiles.length > 0) {
@@ -248,40 +267,58 @@ export async function GET(request: Request) {
     const [docsRes, msgsRes] = await Promise.all([
       admin
         .from("patient_documents")
-        .select("*")
+        .select("id, organization_id, patient_id, document_type, title, storage_bucket, storage_path, mime_type, file_size_bytes, doctor_name, doctor_remark, reviewed_by, reviewed_at, uploaded_by_patient, created_at")
         .in("patient_id", allPatientIds)
         .order("created_at", { ascending: false })
         .limit(50),
       admin
         .from("patient_doctor_messages")
-        .select("id, document_id, doctor_name, message, is_read, created_at")
+        .select("id, organization_id, document_id, doctor_name, message, is_read, created_at")
         .in("patient_id", allPatientIds)
         .order("created_at", { ascending: false })
         .limit(30),
     ]);
-    if (Array.isArray(docsRes.data) && docsRes.data.length > 0) {
-      const docOrgIds = Array.from(new Set(docsRes.data.map((d: any) => d.organization_id).filter(Boolean)));
-      const { data: docOrgs } = docOrgIds.length
-        ? await admin.from("organizations").select("id, name").in("id", docOrgIds)
-        : { data: [] as any[] };
-      const orgNameMap = new Map<string, string>((docOrgs ?? []).map((o: any) => [String(o.id), String(o.name)]));
-      const fallbackDocName = (data as Record<string, any>)?.primary_doctor
-        ? `Dr. ${(data as Record<string, any>).primary_doctor}`
-        : "Attending Doctor";
-      const fallbackClinicName = String((data as Record<string, any>)?.business ?? "Clinic");
+    const extraOrgIds = new Set<string>();
+    for (const d of docsRes.data ?? []) {
+      if (d.organization_id) extraOrgIds.add(String(d.organization_id));
+    }
+    for (const m of msgsRes.data ?? []) {
+      if (m.organization_id) extraOrgIds.add(String(m.organization_id));
+    }
+    if (patientOrgId) extraOrgIds.add(patientOrgId);
+    const allOrgIds = Array.from(extraOrgIds);
+    const { data: docOrgs } = allOrgIds.length
+      ? await admin.from("organizations").select("id, name").in("id", allOrgIds)
+      : { data: [] as any[] };
+    const orgNameMap = new Map<string, string>((docOrgs ?? []).map((o: any) => [String(o.id), String(o.name)]));
+    const fallbackDocName = (data as Record<string, any>)?.primary_doctor
+      ? `Dr. ${(data as Record<string, any>).primary_doctor}`
+      : "Attending Doctor";
+    const fallbackClinicName = String((data as Record<string, any>)?.business ?? "Clinic");
 
+    if (Array.isArray(docsRes.data) && docsRes.data.length > 0) {
       enrichedDocs = await Promise.all(
         docsRes.data.map(async (d: any) => {
-          let signedFileUrl = d.file_url || null;
+          let signedFileUrl: string | null = null;
           if (d.storage_path) {
-            const bucket = d.storage_bucket || "clinical-documents";
-            const { data: signed } = await admin.storage.from(bucket).createSignedUrl(String(d.storage_path), 3600);
+            const safeBucket = d.storage_bucket === "clinical-documents" || !d.storage_bucket ? "clinical-documents" : "clinical-documents";
+            const { data: signed } = await admin.storage.from(safeBucket).createSignedUrl(String(d.storage_path), 900);
             if (signed?.signedUrl) signedFileUrl = signed.signedUrl;
           }
           return {
-            ...d,
-            file_url: signedFileUrl,
+            id: d.id,
+            organization_id: d.organization_id,
+            document_type: d.document_type,
+            title: d.title,
+            mime_type: d.mime_type,
+            file_size_bytes: d.file_size_bytes,
             doctor_name: d.doctor_name || d.reviewed_by || fallbackDocName,
+            doctor_remark: d.doctor_remark ?? null,
+            reviewed_by: d.reviewed_by ?? null,
+            reviewed_at: d.reviewed_at ?? null,
+            uploaded_by_patient: Boolean(d.uploaded_by_patient),
+            created_at: d.created_at,
+            file_url: signedFileUrl,
             clinic_name: orgNameMap.get(String(d.organization_id)) || fallbackClinicName,
           };
         })
@@ -296,7 +333,10 @@ export async function GET(request: Request) {
     doctorMessages = (msgsRes.data ?? []).map((m: any) => ({
       ...m,
       document_title: m.document_id ? docTitleMap.get(String(m.document_id)) || null : null,
-      clinic_name: (m.document_id ? docClinicMap.get(String(m.document_id)) : "") || String((data as Record<string, any>)?.business ?? "Clinic"),
+      clinic_name:
+        (m.organization_id ? orgNameMap.get(String(m.organization_id)) : "") ||
+        (m.document_id ? docClinicMap.get(String(m.document_id)) : "") ||
+        fallbackClinicName,
     }));
   }
   const response = NextResponse.json(
@@ -321,12 +361,17 @@ export async function POST(request: Request) {
   if (body.action === "data_request") {
     if (!new Set(["access_export", "correction", "consent_withdrawal", "erasure"]).has(body.requestType ?? "") || typeof body.summary !== "string" || body.summary.trim().length < 5 || body.summary.trim().length > 1000) return NextResponse.json({ error: "Choose a request type and provide a short description." }, { status: 400, headers });
     const { data, error } = await admin.rpc("create_patient_data_request_from_portal", { p_token: sessionToken, p_request_type: body.requestType, p_summary: body.summary.trim() });
-    if (error) return NextResponse.json({ error: error.message }, { status: 409, headers });
+    if (error) return NextResponse.json({ error: "Could not submit privacy request." }, { status: 409, headers });
     return NextResponse.json({ ok: true, request: data }, { headers });
   }
-  if (!/^[0-9a-f-]{36}$/.test(body.appointmentId ?? "")) return NextResponse.json({ error: "Invalid secure request." }, { status: 400, headers });
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(body.appointmentId ?? "")) {
+    return NextResponse.json({ error: "Invalid appointment identifier." }, { status: 400, headers });
+  }
   const requestName = body.action === "cancel" ? "patient_portal_cancel" : body.action === "reschedule" ? "patient_portal_reschedule" : "";
   if (!requestName) return NextResponse.json({ error: "Unsupported action." }, { status: 400, headers });
+  if (requestName === "patient_portal_reschedule" && (!body.startsAt || Number.isNaN(Date.parse(body.startsAt)))) {
+    return NextResponse.json({ error: "Invalid target date/time." }, { status: 400, headers });
+  }
   const args = requestName === "patient_portal_cancel"
     ? { p_token: sessionToken, p_appointment_id: body.appointmentId }
     : { p_token: sessionToken, p_appointment_id: body.appointmentId, p_starts_at: body.startsAt };
@@ -339,11 +384,14 @@ export async function DELETE(request: Request) {
   const sessionToken = cookieValue(request);
   const admin = adminClient();
   if (admin && /^[a-f0-9]{64}$/.test(sessionToken)) {
-    await admin.rpc("revoke_patient_portal_session", { p_token: sessionToken });
+    const { error: revokeErr } = await admin.rpc("revoke_patient_portal_session", { p_token: sessionToken });
+    if (revokeErr) {
+      return NextResponse.json({ error: "Could not revoke session." }, { status: 500, headers });
+    }
   }
   const response = NextResponse.json({ ok: true }, { headers });
   response.cookies.set(cookieName, "", {
-    httpOnly: true, secure: true, sameSite: "strict", path: "/api/patient/portal", expires: new Date(0),
+    httpOnly: true, secure: true, sameSite: "strict", path: "/", expires: new Date(0),
   });
   return response;
 }

@@ -128,7 +128,10 @@ export function AppointmentDrawer({
   const chatScrollRef = useRef<HTMLDivElement>(null);
 
   const cleanPhone = (activeAppointment.customer_phone || "").replace(/\D/g, "");
-  const doctorName = activeAppointment.resource?.name ? `Dr. ${activeAppointment.resource.name}` : "our doctor";
+  const rawResourceDoc = (activeAppointment.resource?.name || "").trim();
+  const doctorName = rawResourceDoc
+    ? (rawResourceDoc.startsWith("Dr.") ? rawResourceDoc : `Dr. ${rawResourceDoc}`)
+    : "our doctor";
   const slotTime = timeLabel(new Date(activeAppointment.starts_at));
 
   // Load Vault Documents
@@ -174,6 +177,20 @@ export function AppointmentDrawer({
   const fetchMessages = () => loadMessages(false);
 
   useEffect(() => {
+    const resetTimer = window.setTimeout(() => {
+      setVaultDocs([]);
+      setChatMessages([]);
+      setChatFeedback(null);
+      setLinkFeedback(null);
+      setDoctorChatFeedback(null);
+      setVoiceCallFeedback(null);
+      setUploadFeedback(null);
+      setDoctorReplyText("");
+    }, 0);
+    return () => window.clearTimeout(resetTimer);
+  }, [activeAppointment.id]);
+
+  useEffect(() => {
     if (activeTab === "vault") {
       const initTimer = window.setTimeout(() => {
         void fetchDocuments();
@@ -195,9 +212,13 @@ export function AppointmentDrawer({
 
   useEffect(() => {
     if (activeTab === "whatsapp" && chatScrollRef.current) {
-      chatScrollRef.current.scrollTop = chatScrollRef.current.scrollHeight;
+      const el = chatScrollRef.current;
+      const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+      if (distanceFromBottom < 140 || sendingDoctorReply) {
+        el.scrollTop = el.scrollHeight;
+      }
     }
-  }, [chatMessages, activeTab]);
+  }, [chatMessages, activeTab, sendingDoctorReply]);
 
   // Handle staff/doctor document upload
   const handleDocUpload = async (e: React.FormEvent) => {
@@ -1004,7 +1025,7 @@ export function AppointmentDrawer({
               <span className="text-[10px] font-bold text-slate-500 shrink-0 uppercase tracking-wider">Presets:</span>
               <button
                 type="button"
-                onClick={() => handleSendDoctorReply(`Hello ${activeAppointment.customer_name}, Dr. ${doctorName} has issued your prescription. Please check your Digital Health Vault.`)}
+                onClick={() => handleSendDoctorReply(`Hello ${activeAppointment.customer_name}, ${doctorName} has issued your prescription. Please check your Digital Health Vault.`)}
                 className="px-2 py-0.5 rounded-full bg-white border border-slate-200 text-slate-700 hover:border-emerald-500 hover:text-emerald-700 whitespace-nowrap cursor-pointer transition text-[11px]"
               >
                 💊 Prescription Issued

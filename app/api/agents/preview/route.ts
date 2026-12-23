@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { createKnowledgeEmbedding, vectorLiteral } from "@/lib/rag-embeddings";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { getWorkspace } from "@/lib/workspace";
+import { requireClinicMember } from "@/lib/workspace";
 import { logger } from "@/lib/logger";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { aiPreviewSchema } from "@/lib/validators";
@@ -14,10 +14,9 @@ const includesPhrase = (value: string, phrases: string[]) =>
 
 export async function POST(request: Request) {
   try {
-    const { supabase, organization } = await getWorkspace();
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
-    if (!organization) return NextResponse.json({ error: "Workspace not found." }, { status: 409 });
+    const gate = await requireClinicMember("member");
+    if (!gate.ok) return NextResponse.json({ error: gate.error }, { status: gate.status });
+    const { supabase, organization, user } = gate;
 
     // AI Route Rate Limiting: 10 req / minute per user
     const rateLimit = checkRateLimit(`ai_preview_${user.id}`, 10, 60 * 1000);

@@ -2,12 +2,14 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { dispatchMetaWhatsApp } from "@/lib/network/doctor-whatsapp";
+import { UUID_RE } from "@/lib/patient/security";
 
 export const dynamic = "force-dynamic";
 
 async function pushWhatsAppCopyToPatient(
   admin: ReturnType<typeof createAdminClient>,
   organizationId: string,
+  conversationId: string,
   contactAddress: string | null | undefined,
   fallbackText: string
 ) {
@@ -15,12 +17,27 @@ async function pushWhatsAppCopyToPatient(
     const toDigits = String(contactAddress ?? "").replace(/\D/g, "");
     if (!toDigits) return false;
 
+    const { data: latestIncoming } = await admin
+      .from("messages")
+      .select("timestamp")
+      .eq("organization_id", organizationId)
+      .eq("conversation_id", conversationId)
+      .eq("direction", "incoming")
+      .order("timestamp", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    const incomingMs = latestIncoming?.timestamp ? new Date(latestIncoming.timestamp).getTime() : Number.NaN;
+    if (!Number.isFinite(incomingMs) || Date.now() - incomingMs >= 24 * 60 * 60 * 1000) {
+      return false;
+    }
+
     const { data: waConn } = await admin
       .from("channel_connections")
       .select("external_phone_number_id")
       .eq("organization_id", organizationId)
       .eq("channel", "whatsapp")
-      .eq("status", "active")
+      .in("status", ["live", "connected", "active"])
       .limit(1)
       .maybeSingle();
 
@@ -56,10 +73,20 @@ export async function GET() {
 
   if (!myDoc) return NextResponse.json({ threads: [] });
 
+  const { data: activeLinks } = await admin
+    .from("doctor_clinic_links")
+    .select("organization_id")
+    .eq("doctor_id", myDoc.id)
+    .eq("status", "active");
+
+  const linkedOrgIds = (activeLinks ?? []).map((l: any) => String(l.organization_id));
+  if (linkedOrgIds.length === 0) return NextResponse.json({ threads: [] });
+
   const { data: convs } = await admin
     .from("conversations")
     .select("id, organization_id, contact_address, name, chat_scope, free_window_expires_at, last_message_at, org:organizations(name, cln_code)")
     .eq("network_doctor_id", myDoc.id)
+    .in("organization_id", linkedOrgIds)
     .in("chat_scope", ["doctor_direct", "emergency"])
     .order("last_message_at", { ascending: false })
     .limit(25);
@@ -83,12 +110,18 @@ export async function GET() {
         patient_phone: c.contact_address,
         chat_scope: c.chat_scope,
         free_window_expires_at: c.free_window_expires_at,
-        messages: (msgs ?? []).reverse().map((m: any) => ({
-          id: m.id,
-          direction: m.direction,
-          text: typeof m.content === "string" ? m.content : m.content?.text || m.content?.body || "",
-          timestamp: m.timestamp,
-        })),
+        messages: (msgs ?? []).reverse().map((m: any) => {
+          const obj = m.content && typeof m.content === "object" ? m.content : null;
+          return {
+            id: m.id,
+            direction: m.direction,
+            text: typeof m.content === "string" ? m.content : obj?.text || obj?.caption || obj?.body || "",
+            attachmentUrl: obj?.url || obj?.file_url || null,
+            attachmentType: obj?.mime_type?.startsWith("image/") ? "image" : obj?.mime_type ? "document" : null,
+            senderLabel: typeof obj?.sender_label === "string" ? obj.sender_label : null,
+            timestamp: m.timestamp,
+          };
+        }),
       };
     })
   );
@@ -118,15 +151,15 @@ export async function POST(request: Request) {
   };
   const action = String(body.action ?? "reply");
   const conversationId = String(body.conversation_id ?? "").trim();
-  const text = String(body.text ?? "").trim();
+  const text = String(body.text ?? "").trim().slice(0, 2000);
 
-  if (!conversationId) {
-    return NextResponse.json({ error: "Conversation ID is required." }, { status: 400 });
+  if (!UUID_RE.test(conversationId)) {
+    return NextResponse.json({ error: "Valid Conversation ID is required." }, { status: 400 });
   }
 
   const { data: conv } = await admin
     .from("conversations")
-    .select("id, organization_id, network_doctor_id, contact_address, name")
+    .select("id, organization_id, organization_address, network_doctor_id, contact_address, name")
     .eq("id", conversationId)
     .maybeSingle();
 
@@ -134,32 +167,49 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Not authorized for this patient thread." }, { status: 403 });
   }
 
+  const { data: activeLink } = await admin
+    .from("doctor_clinic_links")
+    .select("id")
+    .eq("doctor_id", myDoc.id)
+    .eq("organization_id", conv.organization_id)
+    .eq("status", "active")
+    .maybeSingle();
+
+  if (!activeLink) {
+    return NextResponse.json({ error: "Your link with this clinic is no longer active." }, { status: 403 });
+  }
+
+  const cleanDocName = String(myDoc.full_name || "Doctor").replace(/^Dr\.\s*/i, "").trim();
+  const drDisplay = `Dr. ${cleanDocName}`;
   const nowIso = new Date().toISOString();
+  const orgAddress = String(conv.organization_address || "whatsapp_phone");
+  const contactAddr = String(conv.contact_address || "");
 
   if (action === "handoff_to_clinic") {
     const handoffMsg =
       text ||
-      `Dr. ${myDoc.full_name} has handed this request to Clinic Reception so our front-desk team can assist you.`;
+      `${drDisplay} has handed this request to Clinic Reception so our front-desk team can assist you.`;
 
     // Ensure a dedicated clinic_desk thread exists for this patient
     const { data: existingDesk } = await admin
       .from("conversations")
-      .select("id")
+      .select("id, organization_address")
       .eq("organization_id", conv.organization_id)
-      .eq("contact_address", conv.contact_address)
+      .eq("contact_address", contactAddr)
       .eq("chat_scope", "clinic_desk")
       .limit(1)
       .maybeSingle();
 
     let deskConvId = existingDesk?.id;
+    let deskOrgAddr = existingDesk?.organization_address || orgAddress;
     if (!deskConvId) {
       const { data: createdDesk } = await admin
         .from("conversations")
         .insert({
           organization_id: conv.organization_id,
           service: "whatsapp",
-          organization_address: "whatsapp_phone",
-          contact_address: conv.contact_address,
+          organization_address: orgAddress,
+          contact_address: contactAddr,
           name: conv.name || "Patient",
           status: "active",
           ai_paused: true,
@@ -167,43 +217,59 @@ export async function POST(request: Request) {
           network_doctor_id: null,
           last_message_at: nowIso,
         })
-        .select("id")
+        .select("id, organization_address")
         .single();
       deskConvId = createdDesk?.id;
+      deskOrgAddr = createdDesk?.organization_address || orgAddress;
     }
 
     if (deskConvId) {
       await admin.from("messages").insert({
         organization_id: conv.organization_id,
         conversation_id: deskConvId,
+        service: "whatsapp",
+        organization_address: String(deskOrgAddr),
+        contact_address: contactAddr,
         direction: "outgoing",
-        type: "text",
-        content: { text: handoffMsg, body: handoffMsg, sender_role: "clinic", sender_label: "Clinic Desk (Handoff)" },
+        content: {
+          version: "1",
+          type: "text",
+          kind: "text",
+          text: handoffMsg,
+          body: handoffMsg,
+          sender_role: "clinic",
+          sender_label: "Clinic Desk (Handoff)",
+        },
         timestamp: nowIso,
-        status: "sent",
+        status: { sent: nowIso },
       });
     }
 
-    // Notify clinic reception staff
+    // Notify clinic reception staff (active agents only)
     const { data: humanAgents } = await admin
       .from("agents")
-      .select("user_id")
+      .select("user_id, extra")
       .eq("organization_id", conv.organization_id)
       .eq("ai", false);
 
     const recipientIds = Array.from(
-      new Set((humanAgents ?? []).map((a: any) => a.user_id).filter((id: unknown): id is string => typeof id === "string" && id.length > 0))
+      new Set(
+        (humanAgents ?? [])
+          .filter((a: any) => String(a?.extra?.status ?? "active") !== "inactive")
+          .map((a: any) => a.user_id)
+          .filter((id: unknown): id is string => typeof id === "string" && id.length > 0)
+      )
     );
     if (recipientIds.length > 0) {
       await admin.from("app_notifications").insert(
         recipientIds.map((recipientUserId) => ({
           organization_id: conv.organization_id,
           recipient_user_id: recipientUserId,
-          notification_type: "urgent_clinical_chat",
+          notification_type: "serious_action",
           priority: "high",
-          title: `🏥 Handoff from Dr. ${myDoc.full_name}: ${conv.name || "Patient"}`,
+          title: `Handoff from ${drDisplay}: ${conv.name || "Patient"}`,
           body: "Doctor requested Clinic Reception assistance on this patient thread.",
-          href: `/app/conversations?phone=${conv.contact_address}`,
+          href: `/app/contacts?phone=${encodeURIComponent(contactAddr)}`,
           entity_type: "doctor_clinic_handoff",
           entity_id: conv.id,
           escalation_level: 1,
@@ -211,7 +277,7 @@ export async function POST(request: Request) {
       );
     }
 
-    await pushWhatsAppCopyToPatient(admin, conv.organization_id, conv.contact_address, handoffMsg);
+    await pushWhatsAppCopyToPatient(admin, conv.organization_id, conv.id, contactAddr, handoffMsg);
 
     return NextResponse.json({ ok: true, handed_off: true });
   }
@@ -220,17 +286,26 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Reply text is required." }, { status: 400 });
   }
 
-  const senderLabel = `Dr. ${myDoc.full_name}`;
   const { data: inserted, error } = await admin
     .from("messages")
     .insert({
       organization_id: conv.organization_id,
       conversation_id: conv.id,
+      service: "whatsapp",
+      organization_address: orgAddress,
+      contact_address: contactAddr,
       direction: "outgoing",
-      type: "text",
-      content: { text, body: text, sender_role: "doctor", sender_label: senderLabel },
+      content: {
+        version: "1",
+        type: "text",
+        kind: "text",
+        text,
+        body: text,
+        sender_role: "doctor",
+        sender_label: drDisplay,
+      },
       timestamp: nowIso,
-      status: "sent",
+      status: { sent: nowIso },
     })
     .select("id, direction, content, timestamp")
     .single();
@@ -241,8 +316,9 @@ export async function POST(request: Request) {
   const whatsappDelivered = await pushWhatsAppCopyToPatient(
     admin,
     conv.organization_id,
-    conv.contact_address,
-    `${senderLabel}: ${text}`
+    conv.id,
+    contactAddr,
+    `${drDisplay}: ${text}`
   );
 
   return NextResponse.json({

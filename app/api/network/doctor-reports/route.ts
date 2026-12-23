@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { UUID_RE } from "@/lib/patient/security";
 
 export const dynamic = "force-dynamic";
 
@@ -36,27 +37,16 @@ export async function GET() {
   }
   if (linkedOrgIds.length === 0) return NextResponse.json({ reports: [] });
 
-  const cleanDocName = String(myDoc.full_name || "").replace(/^Dr\.\s*/i, "").trim();
-
-  let docsRes = await admin
+  const docsRes = await admin
     .from("patient_documents")
-    .select("id, organization_id, patient_id, document_type, title, file_url, storage_bucket, storage_path, doctor_name, network_doctor_id, doctor_remark, reviewed_by, reviewed_at, created_at")
+    .select("id, organization_id, patient_id, document_type, title, storage_bucket, storage_path, doctor_name, network_doctor_id, doctor_remark, reviewed_by, reviewed_at, created_at")
     .in("organization_id", linkedOrgIds)
-    .or(
-      cleanDocName
-        ? `network_doctor_id.eq.${myDoc.id},doctor_name.ilike.%${cleanDocName}%`
-        : `network_doctor_id.eq.${myDoc.id}`
-    )
+    .eq("network_doctor_id", myDoc.id)
     .order("created_at", { ascending: false })
     .limit(40);
 
-  if (docsRes.error && /column|schema cache/i.test(docsRes.error.message || "")) {
-    docsRes = await admin
-      .from("patient_documents")
-      .select("id, organization_id, patient_id, document_type, title, file_url, storage_bucket, storage_path, doctor_remark, reviewed_by, reviewed_at, created_at")
-      .in("organization_id", linkedOrgIds)
-      .order("created_at", { ascending: false })
-      .limit(20) as typeof docsRes;
+  if (docsRes.error) {
+    return NextResponse.json({ error: docsRes.error.message }, { status: 500 });
   }
 
   const docs = docsRes.data ?? [];
@@ -78,7 +68,7 @@ export async function GET() {
     new Set(
       Array.from(patientMap.values())
         .map((p) => p.phone.replace(/\D/g, "").slice(-10))
-        .filter((d) => d.length >= 10)
+        .filter((d) => /^\d{10}$/.test(d))
     )
   );
   const vitalsByLast10 = new Map<string, { bp?: string; sugar?: number | null; weight?: number | null }>();
@@ -113,10 +103,11 @@ export async function GET() {
     docs.map(async (d: any) => {
       const p = patientMap.get(String(d.patient_id)) ?? { full_name: "Patient", phone: "" };
       const l10 = p.phone.replace(/\D/g, "").slice(-10);
-      let signedUrl = d.file_url || null;
+      let signedUrl: string | null = null;
       if (d.storage_path) {
-        const bucket = d.storage_bucket || "clinical-documents";
-        const { data: signed } = await admin.storage.from(bucket).createSignedUrl(String(d.storage_path), 3600);
+        const { data: signed } = await admin.storage
+          .from("clinical-documents")
+          .createSignedUrl(String(d.storage_path), 900);
         if (signed?.signedUrl) signedUrl = signed.signedUrl;
       }
       return {
@@ -157,9 +148,9 @@ export async function POST(request: Request) {
 
   const body = (await request.json().catch(() => ({}))) as { document_id?: string; doctor_remark?: string };
   const docId = String(body.document_id ?? "").trim();
-  const remark = String(body.doctor_remark ?? "").trim();
-  if (!docId || !remark) {
-    return NextResponse.json({ error: "Document ID and remark are required." }, { status: 400 });
+  const remark = String(body.doctor_remark ?? "").trim().slice(0, 1500);
+  if (!UUID_RE.test(docId) || !remark) {
+    return NextResponse.json({ error: "Valid Document ID and remark are required." }, { status: 400 });
   }
 
   const { data: links } = await admin
@@ -171,15 +162,20 @@ export async function POST(request: Request) {
 
   const { data: existingDoc } = await admin
     .from("patient_documents")
-    .select("id, organization_id, patient_id, title")
+    .select("id, organization_id, patient_id, title, network_doctor_id")
     .eq("id", docId)
     .maybeSingle();
 
-  if (!existingDoc || !allowedOrgIds.has(String(existingDoc.organization_id))) {
-    return NextResponse.json({ error: "Report not accessible in your chambers." }, { status: 403 });
+  if (
+    !existingDoc ||
+    !allowedOrgIds.has(String(existingDoc.organization_id)) ||
+    existingDoc.network_doctor_id !== myDoc.id
+  ) {
+    return NextResponse.json({ error: "Report is not attributed to you in an active chamber." }, { status: 403 });
   }
 
-  const drDisplay = myDoc.full_name.startsWith("Dr.") ? myDoc.full_name : `Dr. ${myDoc.full_name}`;
+  const cleanDocName = String(myDoc.full_name || "Doctor").replace(/^Dr\.\s*/i, "").trim();
+  const drDisplay = `Dr. ${cleanDocName}`;
   const { data: updated, error } = await admin
     .from("patient_documents")
     .update({

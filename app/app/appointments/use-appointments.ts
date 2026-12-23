@@ -138,7 +138,8 @@ export function useAppointments(
     if (status === "completed") { setDocumenting(true); return; }
     setBusy(true); setMessage("");
     const { error } = await createClient().rpc("update_appointment_status", { p_organization_id: organizationId, p_appointment_id: id, p_status: status });
-    if (error) { setMessage(error.message); setBusy(false); } else router.refresh();
+    if (error) { setMessage(error.message); setBusy(false); }
+    else { setActiveAppointment(null); setBusy(false); router.refresh(); }
   }
 
   async function completeConsultation() {
@@ -169,14 +170,20 @@ export function useAppointments(
       }
     }
     setMessage("Visit documented, appointment completed and Digital Health Vault link sent on WhatsApp.");
-    window.setTimeout(() => router.refresh(), 900);
+    window.setTimeout(() => {
+      setDocumenting(false);
+      setActiveAppointment(null);
+      setBusy(false);
+      router.refresh();
+    }, 900);
   }
 
   async function rescheduleAppointment() {
     if (!activeAppointment || !rescheduleSlot) return;
     setBusy(true); setMessage("");
     const { error } = await createClient().rpc("reschedule_appointment", { p_organization_id: organizationId, p_appointment_id: activeAppointment.id, p_starts_at: rescheduleSlot });
-    if (error) { setMessage(error.message); setBusy(false); } else router.refresh();
+    if (error) { setMessage(error.message); setBusy(false); }
+    else { setRescheduling(false); setActiveAppointment(null); setBusy(false); router.refresh(); }
   }
 
   async function assignSubstitute() {
@@ -184,6 +191,9 @@ export function useAppointments(
     setBusy(true); setMessage("");
     const { error } = await createClient().rpc("reassign_appointment_provider", { p_organization_id: organizationId, p_appointment_id: activeAppointment.id, p_resource_id: substituteResourceId, p_starts_at: substituteSlot });
     if (error) { setMessage(error.message); setBusy(false); return; }
+    setSubstituteOpen(false);
+    setActiveAppointment(null);
+    setBusy(false);
     router.refresh();
   }
 
@@ -203,6 +213,8 @@ export function useAppointments(
         : await supabase.from("availability_rules").insert({ ...payload, organization_id: organizationId, resource_id: availabilityResource, location_id: null, weekday: item.weekday });
       if (result.error) { setMessage(result.error.message); setBusy(false); return; }
     }
+    setBusy(false);
+    setAvailabilityOpen(false);
     router.refresh();
   }
 

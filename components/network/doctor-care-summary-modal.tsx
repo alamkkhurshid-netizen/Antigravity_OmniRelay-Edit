@@ -51,6 +51,7 @@ export function DoctorCareSummaryModal({
     let cancelled = false;
     const t = window.setTimeout(() => {
       if (!cancelled) {
+        setSummary(null);
         setLoading(true);
         setError("");
       }

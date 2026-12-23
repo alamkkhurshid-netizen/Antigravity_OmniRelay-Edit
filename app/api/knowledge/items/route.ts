@@ -1,4 +1,4 @@
-import { getWorkspace } from "@/lib/workspace";
+import { requireClinicMember } from "@/lib/workspace";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { apiSuccess, apiError } from "@/lib/api-response";
 
@@ -6,10 +6,9 @@ const validSources = new Set(["faq", "policy", "service", "business_info"]);
 
 export async function GET() {
   try {
-    const { supabase, organization } = await getWorkspace();
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return apiError("Sign in required", 401);
-    if (!organization) return apiError("Workspace not found", 409);
+    const gate = await requireClinicMember("member");
+    if (!gate.ok) return apiError(gate.error, gate.status);
+    const { supabase, organization } = gate;
 
     const { data: items, error } = await supabase
       .from("rag_knowledge_items")
@@ -28,10 +27,9 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
-    const { supabase, organization } = await getWorkspace();
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return apiError("Sign in required", 401);
-    if (!organization) return apiError("Workspace not found", 409);
+    const gate = await requireClinicMember("member");
+    if (!gate.ok) return apiError(gate.error, gate.status);
+    const { organization, user } = gate;
 
     const body = await request.json().catch(() => ({}));
     const { title, content, source_type } = body;
@@ -73,10 +71,9 @@ export async function POST(request: Request) {
 
 export async function DELETE(request: Request) {
   try {
-    const { supabase, organization } = await getWorkspace();
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return apiError("Sign in required", 401);
-    if (!organization) return apiError("Workspace not found", 409);
+    const gate = await requireClinicMember("member");
+    if (!gate.ok) return apiError(gate.error, gate.status);
+    const { organization } = gate;
 
     const { searchParams } = new URL(request.url);
     const id = searchParams.get("id");

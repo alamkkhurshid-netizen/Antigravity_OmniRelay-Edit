@@ -55,12 +55,16 @@ export function FollowUpReportsPanel() {
   }, [msgPatientId]);
 
   useEffect(() => {
-    void loadReports();
+    const t = window.setTimeout(() => {
+      void loadReports();
+    }, 0);
+    return () => window.clearTimeout(t);
   }, [loadReports]);
 
   async function handleSaveRemark(reportId: string) {
     const remark = (remarkDrafts[reportId] ?? "").trim();
     if (!remark) return;
+    const targetReport = reports.find((r) => r.id === reportId);
     setSavingId(reportId);
     setStatusBanner("");
     const res = await fetch("/api/clinic-operations/patient-reports", {
@@ -70,6 +74,7 @@ export function FollowUpReportsPanel() {
         action: "review_report",
         document_id: reportId,
         doctor_remark: remark,
+        doctor_name: targetReport?.doctor_name || undefined,
         push_message: true,
       }),
     });
@@ -77,6 +82,9 @@ export function FollowUpReportsPanel() {
     if (res.ok) {
       setStatusBanner("Doctor remark saved and pushed to patient portal.");
       await loadReports();
+    } else {
+      const err = await res.json().catch(() => ({}));
+      setStatusBanner(`Error: ${String(err.error || "Unable to save remark.")}`);
     }
   }
 
@@ -98,6 +106,10 @@ export function FollowUpReportsPanel() {
     if (res.ok) {
       setMsgText("");
       setStatusBanner("Message pushed directly to patient Care Pass.");
+      await loadReports();
+    } else {
+      const err = await res.json().catch(() => ({}));
+      setStatusBanner(`Error: ${String(err.error || "Unable to push message.")}`);
     }
   }
 

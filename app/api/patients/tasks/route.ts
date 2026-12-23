@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getWorkspace } from "@/lib/workspace";
+import { requireClinicMember } from "@/lib/workspace";
 
 type Payload = {
   id?: string;
@@ -21,16 +21,10 @@ const statuses = new Set(["open", "in_progress", "completed", "cancelled"]);
 const clean = (value: unknown) => typeof value === "string" ? value.trim() || null : null;
 const taskSelect = "id,patient_id,encounter_id,appointment_id,care_plan_id,task_type,title,details,due_at,priority,status,assigned_to,created_by,completed_by,completed_at,created_at,updated_at";
 
-async function context() {
-  const workspace = await getWorkspace();
-  const { data: { user } } = await workspace.supabase.auth.getUser();
-  return { ...workspace, user };
-}
-
 export async function POST(request: Request) {
-  const { supabase, organization, user } = await context();
-  if (!user) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
-  if (!organization) return NextResponse.json({ error: "Workspace not found." }, { status: 409 });
+  const gate = await requireClinicMember("member");
+  if (!gate.ok) return NextResponse.json({ error: gate.error }, { status: gate.status });
+  const { supabase, organization, user } = gate;
 
   const payload = (await request.json().catch(() => ({}))) as Payload;
   const patientId = clean(payload.patientId);
@@ -84,9 +78,9 @@ export async function POST(request: Request) {
 }
 
 export async function PATCH(request: Request) {
-  const { supabase, organization, user } = await context();
-  if (!user) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
-  if (!organization) return NextResponse.json({ error: "Workspace not found." }, { status: 409 });
+  const gate = await requireClinicMember("member");
+  if (!gate.ok) return NextResponse.json({ error: gate.error }, { status: gate.status });
+  const { supabase, organization } = gate;
 
   const payload = (await request.json().catch(() => ({}))) as Payload;
   const id = clean(payload.id);

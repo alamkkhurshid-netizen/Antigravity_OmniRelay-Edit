@@ -1,230 +1,175 @@
 import { NextResponse } from "next/server";
-import { createClient } from "@supabase/supabase-js";
-import { supabaseUrl } from "@/lib/supabase/config";
 import crypto from "crypto";
+import {
+  NO_STORE_HEADERS,
+  UUID_RE,
+  createServiceAdminClient,
+  normalizeCanonicalPhone,
+  sniffMedicalFile,
+  verifyPatientPortalSession,
+} from "@/lib/patient/security";
 
 export const dynamic = "force-dynamic";
 
-function adminClient() {
-  const secret = process.env.SUPABASE_SECRET_KEY;
-  if (!secret) return null;
-  return createClient(supabaseUrl, secret, { auth: { persistSession: false, autoRefreshToken: false } });
-}
-
-const cookieName = "omnirelay_patient_session";
-
-function cookieValue(request: Request) {
-  const cookie = request.headers.get("cookie") ?? "";
-  const value = cookie.split(";").map((part) => part.trim()).find((part) => part.startsWith(`${cookieName}=`));
-  return value ? decodeURIComponent(value.slice(cookieName.length + 1)) : "";
-}
-
 export async function POST(request: Request) {
   try {
-    const sessionToken = cookieValue(request) || request.headers.get("x-patient-session-token") || "";
-    if (!/^[a-f0-9]{64}$/.test(sessionToken)) {
-      return NextResponse.json({ error: "Unauthorized session. Please use a verified WhatsApp portal link." }, { status: 401 });
-    }
-
-    const admin = adminClient();
+    const admin = createServiceAdminClient();
     if (!admin) {
-      return NextResponse.json({ error: "Storage service is temporarily unavailable." }, { status: 503 });
+      return NextResponse.json({ error: "Storage service is temporarily unavailable." }, { status: 503, headers: NO_STORE_HEADERS });
     }
 
-    // Verify session
-    const tokenHash = crypto.createHash("sha256").update(sessionToken, "utf8").digest();
-    const { data: session, error: sessErr } = await admin
-      .from("patient_portal_sessions")
-      .select("id, organization_id, patient_id, expires_at, revoked_at")
-      .eq("token_hash", tokenHash)
-      .is("revoked_at", null)
-      .gt("expires_at", new Date().toISOString())
-      .maybeSingle();
-
-    // Fallback lookup using access_token_hash if private schema is partitioned
-    let activeSession = session;
-    if (!activeSession) {
-      const { data: portalData } = await admin.rpc("get_patient_portal", { p_token: sessionToken });
-      if (portalData?.patient?.id) {
-        // Resolve patient & organization from portal RPC
-        const { data: patientProf } = await admin
-          .from("patient_profiles")
-          .select("id, organization_id, full_name, phone, email")
-          .eq("id", portalData.patient.id)
-          .maybeSingle();
-        if (patientProf) {
-          activeSession = {
-            id: "verified_session",
-            organization_id: patientProf.organization_id,
-            patient_id: patientProf.id,
-            expires_at: portalData.expires_at,
-            revoked_at: null,
-          };
-        }
-      }
+    const session = await verifyPatientPortalSession(request, admin, new Set(["records", "all"]));
+    if (!session) {
+      return NextResponse.json({ error: "Your secure session has expired. Please request a fresh link from WhatsApp." }, { status: 401, headers: NO_STORE_HEADERS });
+    }
+    if (session.forbiddenScope) {
+      return NextResponse.json({ error: "Your portal link does not permit record uploads." }, { status: 403, headers: NO_STORE_HEADERS });
     }
 
-    if (!activeSession) {
-      return NextResponse.json({ error: "Your secure session has expired. Please request a fresh link from WhatsApp." }, { status: 403 });
-    }
-
-    const { data: sessionPatient } = await admin
-      .from("patient_profiles")
-      .select("id, full_name, phone, email")
-      .eq("id", activeSession.patient_id)
-      .maybeSingle();
-
+    const sessionPatient = session.patient;
     const formData = await request.formData();
     const file = formData.get("file") as File | null;
     const documentType = (formData.get("documentType") as string) || "lab_report";
     const customTitle = (formData.get("title") as string) || "";
-    const doctorName = String(formData.get("doctorName") ?? "").trim() || null;
+    const doctorName = String(formData.get("doctorName") ?? "").trim().slice(0, 120) || null;
     const resourceIdRaw = String(formData.get("resourceId") ?? "").trim();
     const networkDoctorIdRaw = String(formData.get("networkDoctorId") ?? "").trim();
     const appointmentIdRaw = String(formData.get("appointmentId") ?? "").trim();
     const targetOrgIdRaw = String(formData.get("organizationId") ?? "").trim();
 
-    const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-    const resourceId = uuidRegex.test(resourceIdRaw) ? resourceIdRaw : null;
-    const networkDoctorId = uuidRegex.test(networkDoctorIdRaw) ? networkDoctorIdRaw : null;
-    const appointmentId = uuidRegex.test(appointmentIdRaw) ? appointmentIdRaw : null;
-    let targetOrganizationId = activeSession.organization_id;
-    let targetPatientId = activeSession.patient_id;
+    let resourceId = UUID_RE.test(resourceIdRaw) ? resourceIdRaw : null;
+    let networkDoctorId = UUID_RE.test(networkDoctorIdRaw) ? networkDoctorIdRaw : null;
+    let appointmentId = UUID_RE.test(appointmentIdRaw) ? appointmentIdRaw : null;
+    let targetOrganizationId = session.organizationId;
+    let targetPatientId = session.patient.id;
 
-    // Resolve target clinic & clinic-specific patient_id securely using patient's phone
-    if (uuidRegex.test(targetOrgIdRaw) && targetOrgIdRaw !== activeSession.organization_id) {
-      const digits = String(sessionPatient?.phone ?? "").replace(/\D/g, "");
-      const last10 = digits.length >= 10 ? digits.slice(-10) : digits;
+    // Cross-clinic target must be strictly verified via patient's canonical 10-digit phone or verified profile
+    if (UUID_RE.test(targetOrgIdRaw) && targetOrgIdRaw !== session.organizationId) {
+      const { last10 } = normalizeCanonicalPhone(sessionPatient.phone);
+      if (last10.length !== 10) {
+        return NextResponse.json({ error: "Clinic switch requires a verified patient phone." }, { status: 403, headers: NO_STORE_HEADERS });
+      }
 
-      const { data: linkedTargetProfile } = last10
-        ? await admin
-            .from("patient_profiles")
-            .select("id")
-            .eq("organization_id", targetOrgIdRaw)
-            .ilike("phone", `%${last10}`)
-            .limit(1)
-            .maybeSingle()
-        : { data: null };
+      const [{ data: linkedTargetProfile }, { data: apptMatch }] = await Promise.all([
+        admin
+          .from("patient_profiles")
+          .select("id, identity_status")
+          .eq("organization_id", targetOrgIdRaw)
+          .in("identity_status", ["verified", "staff_verified"])
+          .ilike("phone", `%${last10}`)
+          .limit(1)
+          .maybeSingle(),
+        admin
+          .from("appointments")
+          .select("id, patient_id")
+          .eq("organization_id", targetOrgIdRaw)
+          .neq("status", "cancelled")
+          .ilike("customer_phone", `%${last10}`)
+          .limit(1)
+          .maybeSingle(),
+      ]);
 
+      if (!linkedTargetProfile && !apptMatch) {
+        return NextResponse.json({ error: "Selected clinic is not linked to your Care Pass." }, { status: 403, headers: NO_STORE_HEADERS });
+      }
+
+      targetOrganizationId = targetOrgIdRaw;
       if (linkedTargetProfile?.id) {
-        targetOrganizationId = targetOrgIdRaw;
         targetPatientId = linkedTargetProfile.id;
+      } else if (apptMatch?.patient_id) {
+        targetPatientId = String(apptMatch.patient_id);
       } else {
-        const [{ data: apptMatch }, { data: docLinkMatch }] = await Promise.all([
-          last10
-            ? admin
-                .from("appointments")
-                .select("id")
-                .eq("organization_id", targetOrgIdRaw)
-                .ilike("customer_phone", `%${last10}`)
-                .limit(1)
-                .maybeSingle()
-            : Promise.resolve({ data: null }),
-          networkDoctorId
-            ? admin
-                .from("doctor_clinic_links")
-                .select("id")
-                .eq("doctor_id", networkDoctorId)
-                .eq("organization_id", targetOrgIdRaw)
-                .eq("status", "active")
-                .maybeSingle()
-            : Promise.resolve({ data: null }),
-        ]);
-
-        if (apptMatch || docLinkMatch) {
-          targetOrganizationId = targetOrgIdRaw;
-          if (sessionPatient?.phone || sessionPatient?.email) {
-            const { data: createdTargetProfile } = await admin
-              .from("patient_profiles")
-              .insert({
-                organization_id: targetOrgIdRaw,
-                full_name: sessionPatient.full_name || "Patient",
-                phone: sessionPatient.phone,
-                email: sessionPatient.email,
-                source: "patient_portal_upload",
-              })
-              .select("id")
-              .maybeSingle();
-            if (createdTargetProfile?.id) {
-              targetPatientId = createdTargetProfile.id;
-            }
-          }
+        const { data: createdTargetProfile } = await admin
+          .from("patient_profiles")
+          .insert({
+            organization_id: targetOrgIdRaw,
+            full_name: sessionPatient.full_name || "Patient",
+            phone: sessionPatient.phone,
+            email: sessionPatient.email,
+            source: "patient_portal_upload",
+          })
+          .select("id")
+          .maybeSingle();
+        if (createdTargetProfile?.id) {
+          targetPatientId = createdTargetProfile.id;
         }
       }
     }
 
+    // Validate optional attribution IDs belong to targetOrganizationId
+    if (appointmentId) {
+      const { data: validAppt } = await admin
+        .from("appointments")
+        .select("id")
+        .eq("id", appointmentId)
+        .eq("organization_id", targetOrganizationId)
+        .maybeSingle();
+      if (!validAppt) appointmentId = null;
+    }
+    if (resourceId) {
+      const { data: validRes } = await admin
+        .from("booking_resources")
+        .select("id")
+        .eq("id", resourceId)
+        .eq("organization_id", targetOrganizationId)
+        .maybeSingle();
+      if (!validRes) resourceId = null;
+    }
+    if (networkDoctorId) {
+      const { data: validDoc } = await admin
+        .from("doctor_clinic_links")
+        .select("doctor_id")
+        .eq("doctor_id", networkDoctorId)
+        .eq("organization_id", targetOrganizationId)
+        .eq("status", "active")
+        .maybeSingle();
+      if (!validDoc) networkDoctorId = null;
+    }
+
     if (!file) {
-      return NextResponse.json({ error: "No file was provided." }, { status: 400 });
+      return NextResponse.json({ error: "No file was provided." }, { status: 400, headers: NO_STORE_HEADERS });
     }
 
-    // Match public.patient_documents CHECK (file_size_bytes <= 10485760)
     const MAX_SIZE = 10 * 1024 * 1024;
-    if (file.size > MAX_SIZE) {
-      return NextResponse.json({ error: "File size exceeds 10MB limit." }, { status: 400 });
-    }
-
-    const allowedMimes = new Set([
-      "application/pdf",
-      "image/jpeg",
-      "image/png",
-      "image/webp",
-      "image/heic",
-    ]);
-
-    if (!allowedMimes.has(file.type)) {
-      return NextResponse.json({ error: "Only PDF documents and medical images (JPG, PNG, WebP) are supported." }, { status: 400 });
+    if (file.size <= 0 || file.size > MAX_SIZE) {
+      return NextResponse.json({ error: "File must be non-empty and under 10 MB." }, { status: 400, headers: NO_STORE_HEADERS });
     }
 
     const buffer = Buffer.from(await file.arrayBuffer());
-    const fileExt = file.name.split(".").pop() || "pdf";
-    const docId = crypto.randomUUID();
-    const cleanFileName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
-    const storagePath = `${targetOrganizationId}/${targetPatientId}/${docId}_${cleanFileName}`;
+    const sniffed = sniffMedicalFile(buffer, file.type);
+    if (!sniffed.valid) {
+      return NextResponse.json({ error: "Only valid PDF documents and medical images (JPG, PNG, WebP, HEIC) are supported." }, { status: 400, headers: NO_STORE_HEADERS });
+    }
 
-    // Target bucket: clinical-documents or creative-assets fallback
-    let targetBucket = "clinical-documents";
-    let uploadRes = await admin.storage.from(targetBucket).upload(storagePath, buffer, {
-      contentType: file.type,
-      upsert: true,
+    const docId = crypto.randomUUID();
+    const storagePath = `${targetOrganizationId}/${targetPatientId}/${docId}.${sniffed.ext}`;
+
+    // Strictly private clinical-documents bucket ONLY (never fall back to public buckets)
+    const uploadRes = await admin.storage.from("clinical-documents").upload(storagePath, buffer, {
+      contentType: sniffed.mime,
+      upsert: false,
     });
 
     if (uploadRes.error) {
-      // Fallback to creative-assets
-      targetBucket = "creative-assets";
-      uploadRes = await admin.storage.from(targetBucket).upload(storagePath, buffer, {
-        contentType: file.type,
-        upsert: true,
-      });
+      console.error("[PATIENT_VAULT_UPLOAD] Storage upload error:", uploadRes.error.message);
+      return NextResponse.json({ error: "Could not securely store medical document." }, { status: 500, headers: NO_STORE_HEADERS });
     }
 
-    if (uploadRes.error) {
-      console.error("[PATIENT_VAULT_UPLOAD] Storage upload error:", uploadRes.error);
-      return NextResponse.json({ error: "Could not upload file to clinical vault." }, { status: 500 });
-    }
+    const { data: signed } = await admin.storage.from("clinical-documents").createSignedUrl(storagePath, 900);
+    const signedUrl = signed?.signedUrl || "";
 
-    let fileUrl = "";
-    if (targetBucket === "clinical-documents") {
-      const { data: signed } = await admin.storage.from(targetBucket).createSignedUrl(storagePath, 3600);
-      fileUrl = signed?.signedUrl || "";
-    }
-    if (!fileUrl) {
-      const { data: publicUrlData } = admin.storage.from(targetBucket).getPublicUrl(storagePath);
-      fileUrl = publicUrlData?.publicUrl || "";
-    }
+    const title = customTitle.trim().slice(0, 140) || file.name.replace(/\.[^/.]+$/, "").slice(0, 140) || "Medical Report";
 
-    const title = customTitle.trim() || file.name.replace(/\.[^/.]+$/, "");
-
-    // Insert into patient_documents (routes to BOTH clinic CRM organization_id AND ordering doctor)
     const baseDocPayload = {
       id: docId,
       organization_id: targetOrganizationId,
       patient_id: targetPatientId,
       document_type: ["prescription", "lab_report", "imaging", "referral", "consent", "other"].includes(documentType) ? documentType : "lab_report",
       title,
-      storage_bucket: targetBucket,
+      storage_bucket: "clinical-documents",
       storage_path: storagePath,
-      file_url: fileUrl,
-      mime_type: file.type,
+      file_url: null,
+      mime_type: sniffed.mime,
       file_size_bytes: file.size,
       uploaded_by_patient: true,
     };
@@ -238,49 +183,83 @@ export async function POST(request: Request) {
         network_doctor_id: networkDoctorId,
         appointment_id: appointmentId,
       })
-      .select("id, title, document_type, file_url, storage_path, mime_type, file_size_bytes, created_at")
+      .select("id, title, document_type, storage_path, mime_type, file_size_bytes, created_at")
       .single();
 
-    // Backward-compatible fallback if doctor attribution migration hasn't been pushed yet
     if (docInsert.error && /column|schema cache/i.test(docInsert.error.message || "")) {
       docInsert = await admin
         .from("patient_documents")
         .insert(baseDocPayload)
-        .select("id, title, document_type, file_url, storage_path, mime_type, file_size_bytes, created_at")
+        .select("id, title, document_type, storage_path, mime_type, file_size_bytes, created_at")
         .single();
     }
 
     const { data: docRecord, error: insertErr } = docInsert;
 
     if (insertErr) {
-      console.error("[PATIENT_VAULT_UPLOAD] Record insertion error:", insertErr);
-      return NextResponse.json({ error: "File uploaded, but could not link to patient vault." }, { status: 500 });
+      await admin.storage.from("clinical-documents").remove([storagePath]).catch(() => null);
+      console.error("[PATIENT_VAULT_UPLOAD] Record insertion error:", insertErr.message);
+      return NextResponse.json({ error: "Could not link uploaded file to patient vault." }, { status: 500, headers: NO_STORE_HEADERS });
     }
 
-    // Notify Clinic CRM Desk & Ordering Doctor in CRM (/app/contacts)
+    // Notify Clinic CRM Desk & Ordering Doctor with valid recipient_user_id and notification_type
     try {
-      await admin.from("app_notifications").insert({
-        organization_id: targetOrganizationId,
-        notification_type: "record_uploaded",
-        priority: "normal",
-        title: doctorName ? `Lab/Scan for ${doctorName}: ${title}` : `Medical Record Uploaded: ${title}`,
-        body: `Patient uploaded a ${documentType.replace("_", " ")} (${(file.size / 1024).toFixed(0)} KB)${doctorName ? ` assigned to ${doctorName}` : ""}.`,
-        href: "/app/contacts",
-        entity_type: "patient_document",
-        entity_id: docId,
-        escalation_level: 0,
-      });
+      const recipientSet = new Set<string>();
+      const targetHref = `/app/contacts?patient=${targetPatientId}&tab=summary`;
+
+      if (networkDoctorId) {
+        const { data: netDoc } = await admin
+          .from("network_doctors")
+          .select("user_id")
+          .eq("id", networkDoctorId)
+          .maybeSingle();
+        if (netDoc?.user_id) {
+          recipientSet.add(String(netDoc.user_id));
+        }
+      }
+
+      const { data: clinicAgents } = await admin
+        .from("agents")
+        .select("user_id")
+        .eq("organization_id", targetOrganizationId)
+        .eq("ai", false)
+        .not("user_id", "is", null);
+
+      for (const ag of clinicAgents ?? []) {
+        if (ag.user_id) recipientSet.add(String(ag.user_id));
+      }
+
+      const recipients = Array.from(recipientSet);
+      if (recipients.length > 0) {
+        await admin.from("app_notifications").insert(
+          recipients.map((uid) => ({
+            organization_id: targetOrganizationId,
+            recipient_user_id: uid,
+            notification_type: "system",
+            priority: "normal",
+            title: (doctorName ? `Lab/Scan for ${doctorName}: ${title}` : `Medical Record Uploaded: ${title}`).slice(0, 160),
+            body: `Patient uploaded ${documentType.replace("_", " ")} (${Math.max(1, Math.round(file.size / 1024))} KB)${doctorName ? ` assigned to ${doctorName}` : ""}.`,
+            href: targetHref,
+            entity_type: "patient_document",
+            entity_id: docId,
+            escalation_level: 0,
+          }))
+        );
+      }
     } catch (notifErr) {
       console.warn("[PATIENT_VAULT_UPLOAD] Non-blocking notification error:", notifErr);
     }
 
-    return NextResponse.json({
-      ok: true,
-      document: docRecord,
-      message: "Medical record uploaded securely to your Health Vault.",
-    });
-  } catch (err: any) {
+    return NextResponse.json(
+      {
+        ok: true,
+        document: { ...docRecord, file_url: signedUrl || null },
+        message: "Medical record uploaded securely to your Health Vault.",
+      },
+      { headers: NO_STORE_HEADERS }
+    );
+  } catch (err) {
     console.error("[PATIENT_VAULT_UPLOAD] Unexpected error:", err);
-    return NextResponse.json({ error: err.message || "Failed to upload document." }, { status: 500 });
+    return NextResponse.json({ error: "Failed to upload document." }, { status: 500, headers: NO_STORE_HEADERS });
   }
 }

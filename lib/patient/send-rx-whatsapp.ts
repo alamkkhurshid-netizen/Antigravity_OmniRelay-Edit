@@ -154,6 +154,7 @@ export async function dispatchPatientVaultWhatsapp({
             patientName: cleanPatient,
             phone: cleanPhone,
             siteUrl: baseUrl,
+            existingPortalToken: String(access.token),
           });
           if (templateSent) {
             deliveryStatus = "sent";

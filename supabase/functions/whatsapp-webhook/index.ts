@@ -38,7 +38,7 @@ function handleGetVerification(request: Request): Response {
   const token = url.searchParams.get("hub.verify_token");
   const challenge = url.searchParams.get("hub.challenge");
 
-  if (mode === "subscribe" && token === VERIFY_TOKEN) {
+  if (mode === "subscribe" && token && constantTimeEqual(token, VERIFY_TOKEN)) {
     log.info("Meta webhook GET verification challenge succeeded");
     return new Response(challenge || "", {
       status: 200,
@@ -259,10 +259,11 @@ async function tryRouteDoctorWhatsAppReply(params: {
   const last10 = digits.length >= 10 ? digits.slice(-10) : digits;
   if (last10.length < 10) return false;
 
-  // Deduplicate Meta webhook retries
+  // Deduplicate Meta webhook retries within this tenant
   const { data: dupMsg } = await client
     .from("messages")
     .select("id")
+    .eq("organization_id", organizationId)
     .eq("external_id", providerMessageId)
     .limit(1)
     .maybeSingle();
@@ -285,8 +286,8 @@ async function tryRouteDoctorWhatsAppReply(params: {
 
   const docObj = Array.isArray(matchedLink.doctor) ? matchedLink.doctor[0] : matchedLink.doctor;
   const doctorId = String((docObj as { id?: string } | null)?.id ?? matchedLink.doctor_id ?? "");
-  const rawDocName = String((docObj as { full_name?: string } | null)?.full_name ?? "Doctor");
-  const doctorLabel = rawDocName.startsWith("Dr.") ? rawDocName : `Dr. ${rawDocName}`;
+  const cleanDocName = String((docObj as { full_name?: string } | null)?.full_name ?? "Doctor").replace(/^Dr\.\s*/i, "").trim();
+  const doctorLabel = `Dr. ${cleanDocName}`;
 
   const replyToWamid = String((msg.context as { id?: string } | undefined)?.id ?? "").trim();
 
@@ -296,6 +297,7 @@ async function tryRouteDoctorWhatsAppReply(params: {
       .from("doctor_whatsapp_relay_map")
       .select("patient_conversation_id, patient_name")
       .eq("organization_id", organizationId)
+      .eq("doctor_id", doctorId)
       .eq("outbound_wamid", replyToWamid)
       .limit(1)
       .maybeSingle();
@@ -306,14 +308,25 @@ async function tryRouteDoctorWhatsAppReply(params: {
     const sixHoursAgo = new Date(Date.now() - 6 * 3600 * 1000).toISOString();
     const { data: recentRelay } = await client
       .from("doctor_whatsapp_relay_map")
-      .select("patient_conversation_id, patient_name")
+      .select("id")
       .eq("organization_id", organizationId)
       .eq("doctor_id", doctorId)
       .gte("created_at", sixHoursAgo)
-      .order("created_at", { ascending: false })
       .limit(1)
       .maybeSingle();
-    relayTarget = recentRelay ?? null;
+    if (recentRelay) {
+      const accessToken = await resolveWhatsAppAccessToken(client, organizationId, phoneNumberId);
+      if (accessToken) {
+        await sendRelayText(
+          accessToken,
+          phoneNumberId,
+          digits,
+          "Please use WhatsApp Swipe-Reply on the specific patient message alert so your reply reaches the exact patient thread.",
+        );
+      }
+      return true;
+    }
+    return false;
   }
 
   if (!relayTarget?.patient_conversation_id) return false;
@@ -323,26 +336,50 @@ async function tryRouteDoctorWhatsAppReply(params: {
 
   const { data: patientConv } = await client
     .from("conversations")
-    .select("id, contact_address")
+    .select("id, contact_address, network_doctor_id, chat_scope")
     .eq("id", relayTarget.patient_conversation_id)
     .eq("organization_id", organizationId)
     .maybeSingle();
 
-  if (!patientConv) return false;
+  if (
+    !patientConv ||
+    patientConv.network_doctor_id !== doctorId ||
+    !["doctor_direct", "emergency"].includes(String(patientConv.chat_scope || ""))
+  ) {
+    return false;
+  }
+
+  const canonicalContent =
+    parsedContent.type === "file"
+      ? {
+          version: "1",
+          type: "file",
+          kind: parsedContent.kind || "document",
+          text: replyText || "Attachment from doctor",
+          body: replyText || "Attachment from doctor",
+          file: parsedContent.file,
+          sender_role: "doctor",
+          sender_label: doctorLabel,
+        }
+      : {
+          version: "1",
+          type: "text",
+          kind: "text",
+          text: replyText || "Message from doctor",
+          body: replyText || "Message from doctor",
+          sender_role: "doctor",
+          sender_label: doctorLabel,
+        };
 
   const { error: insErr } = await client.from("messages").insert({
     organization_id: organizationId,
     conversation_id: patientConv.id,
+    service: "whatsapp",
+    organization_address: phoneNumberId,
+    contact_address: String(patientConv.contact_address || ""),
     direction: "outgoing",
-    type: parsedContent.type === "file" ? "file" : "text",
     external_id: providerMessageId,
-    content: {
-      version: "1",
-      ...parsedContent,
-      body: replyText || "Attachment from doctor",
-      sender_role: "doctor",
-      sender_label: doctorLabel,
-    },
+    content: canonicalContent,
     status: { sent: timestampIso },
     timestamp: timestampIso,
   });
@@ -365,10 +402,12 @@ async function tryRouteDoctorWhatsAppReply(params: {
   const accessToken = await resolveWhatsAppAccessToken(client, organizationId, phoneNumberId);
   if (accessToken) {
     const patientDigits = String(patientConv.contact_address ?? "").replace(/\D/g, "");
-    if (patientDigits.length >= 10 && replyText) {
+    const outboundBody = replyText || "Doctor shared a clinical attachment on Synthycon Care App.";
+    if (patientDigits.length >= 10) {
       const { data: latestPatientIn } = await client
         .from("messages")
         .select("timestamp")
+        .eq("organization_id", organizationId)
         .eq("conversation_id", patientConv.id)
         .eq("direction", "incoming")
         .order("timestamp", { ascending: false })
@@ -376,7 +415,7 @@ async function tryRouteDoctorWhatsAppReply(params: {
         .maybeSingle();
       const inMs = latestPatientIn?.timestamp ? new Date(latestPatientIn.timestamp).getTime() : NaN;
       if (Number.isFinite(inMs) && Date.now() - inMs < 24 * 3600 * 1000) {
-        await sendRelayText(accessToken, phoneNumberId, patientDigits, `${doctorLabel}: ${replyText}`);
+        await sendRelayText(accessToken, phoneNumberId, patientDigits, `${doctorLabel}: ${outboundBody}`);
       }
     }
     const targetName = relayTarget.patient_name || "patient";
@@ -580,7 +619,7 @@ async function processStatusReconciliation(
       status: providerStatus,
     });
 
-    // 1. Reconcile on messages table
+    // 1. Reconcile on messages table by merging status timestamps
     const statusPatch: Record<string, unknown> = {
       [providerStatus]: statusTimestamp,
     };
@@ -588,10 +627,23 @@ async function processStatusReconciliation(
       statusPatch.errors = st.errors;
     }
 
-    await client
+    const { data: existingMsg } = await client
       .from("messages")
-      .update({ status: statusPatch })
-      .eq("external_id", providerMessageId);
+      .select("id, status")
+      .eq("external_id", providerMessageId)
+      .limit(1)
+      .maybeSingle();
+
+    if (existingMsg) {
+      const existingStatus =
+        existingMsg.status && typeof existingMsg.status === "object" && !Array.isArray(existingMsg.status)
+          ? (existingMsg.status as Record<string, unknown>)
+          : {};
+      await client
+        .from("messages")
+        .update({ status: { ...existingStatus, ...statusPatch } })
+        .eq("id", existingMsg.id);
+    }
 
     // 2. Reconcile on reminder_events
     const isFailure = providerStatus === "failed";

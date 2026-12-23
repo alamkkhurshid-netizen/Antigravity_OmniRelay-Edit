@@ -260,6 +260,8 @@ export function PatientPortal({ token }: { token: string }) {
   const [qvSugar, setQvSugar] = useState("");
   const [qvWeight, setQvWeight] = useState("");
   const [qvSaving, setQvSaving] = useState(false);
+  const [qvError, setQvError] = useState("");
+  const [uploadError, setUploadError] = useState("");
 
   // PWA Install Prompt State
   const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
@@ -354,7 +356,7 @@ export function PatientPortal({ token }: { token: string }) {
           id: `rx-dose-${i}`,
           name: `${item.medicine_name}${item.dosage ? ` · ${item.dosage}` : ""}`,
           timing: `${expandIndianDose(item.frequency)}${item.instructions ? ` · ${item.instructions}` : ""}`,
-          taken: i === 0,
+          taken: false,
         }));
         if (isDemoPortal) {
           setFamilyMembers([{ id: "demo-mom", full_name: "Kamala Devi", relation: "Mother" }]);
@@ -364,7 +366,7 @@ export function PatientPortal({ token }: { token: string }) {
               : {
                   self: selfRxDoses,
                   "demo-mom": [
-                    { id: "mom-d1", name: "Tab. Amlodipine · 5mg", timing: "Morning · After breakfast", taken: true },
+                    { id: "mom-d1", name: "Tab. Amlodipine · 5mg", timing: "Morning · After breakfast", taken: false },
                     { id: "mom-d2", name: "Tab. Atorvastatin · 10mg", timing: "Bedtime · 10:30 PM", taken: false },
                   ],
                 }
@@ -388,6 +390,9 @@ export function PatientPortal({ token }: { token: string }) {
         if (Array.isArray(wsJson.family_members)) {
           setFamilyMembers(wsJson.family_members);
         }
+        const takenSet = new Set<string>(
+          Array.isArray(wsJson.meds_taken_today) ? wsJson.meds_taken_today.map(String) : []
+        );
         if (Array.isArray(wsJson.medicine_reminders) && wsJson.medicine_reminders.length > 0) {
           const grouped: Record<string, Array<{ id: string; name: string; timing: string; taken: boolean }>> = {};
           for (const r of wsJson.medicine_reminders as Array<{
@@ -403,7 +408,7 @@ export function PatientPortal({ token }: { token: string }) {
               id: r.id,
               name: `${r.medicine_name}${r.dosage ? ` · ${r.dosage}` : ""}`,
               timing: Array.isArray(r.schedule_times) && r.schedule_times.length > 0 ? r.schedule_times.join(" · ") : "Daily scheduled",
-              taken: false,
+              taken: takenSet.has(r.id),
             });
           }
           setDoseListsByMember((prev) => ({ ...prev, ...grouped }));
@@ -418,13 +423,17 @@ export function PatientPortal({ token }: { token: string }) {
             weight_kg?: number | null;
           }>) {
             const key = v.family_member_id || "self";
-            if (!nextVitals[key]) {
-              nextVitals[key] = {
-                bp: v.bp_systolic ? `${v.bp_systolic}/${v.bp_diastolic ?? 80}` : "—",
-                sugar: v.blood_sugar_mg_dl != null ? String(v.blood_sugar_mg_dl) : "—",
-                weight: v.weight_kg != null ? String(v.weight_kg) : "—",
-              };
+            const cur = nextVitals[key] || { bp: "—", sugar: "—", weight: "—" };
+            if (cur.bp === "—" && v.bp_systolic) {
+              cur.bp = `${v.bp_systolic}/${v.bp_diastolic ?? 80}`;
             }
+            if (cur.sugar === "—" && v.blood_sugar_mg_dl != null) {
+              cur.sugar = String(v.blood_sugar_mg_dl);
+            }
+            if (cur.weight === "—" && v.weight_kg != null) {
+              cur.weight = String(v.weight_kg);
+            }
+            nextVitals[key] = cur;
           }
           setVitalByMember((prev) => ({ ...prev, ...nextVitals }));
         }
@@ -540,7 +549,7 @@ export function PatientPortal({ token }: { token: string }) {
         }
         if (body.chatContext) {
           setChatContext(body.chatContext);
-          if (body.chatContext.is_within_free_window === false) {
+          if (!silent && body.chatContext.is_within_free_window === false) {
             setChatScope((prev) => (prev === "doctor_direct" ? "clinic_desk" : prev));
           }
         }
@@ -570,10 +579,18 @@ export function PatientPortal({ token }: { token: string }) {
   }, [activeTab, data, isDemoPortal, loadChat]);
 
   useEffect(() => {
-    if (activeTab === "chat") {
-      chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    if (activeTab !== "chat") return;
+    const endEl = chatEndRef.current;
+    const container = endEl?.parentElement;
+    if (!container || chatSending) {
+      endEl?.scrollIntoView({ behavior: "smooth" });
+      return;
     }
-  }, [chatMessages, activeTab]);
+    const distanceFromBottom = container.scrollHeight - container.scrollTop - container.clientHeight;
+    if (distanceFromBottom < 140) {
+      endEl?.scrollIntoView({ behavior: "smooth" });
+    }
+  }, [chatMessages, activeTab, chatSending]);
 
   // 4. Handle Chat Message Submission (Patient to Doctor)
   async function submitChatText(rawText: string) {
@@ -621,6 +638,9 @@ export function PatientPortal({ token }: { token: string }) {
       const body = await res.json();
       if (res.ok && body.message) {
         setChatMessages((prev) => prev.map((m) => (m.id === tempMsg.id ? body.message : m)));
+        if (typeof body.emergency_remaining === "number") {
+          setChatContext((prev) => ({ ...(prev ?? {}), emergency_remaining: body.emergency_remaining }));
+        }
       } else {
         setChatMessages((prev) => prev.filter((m) => m.id !== tempMsg.id));
         setChatError(body.error || "Unable to send message.");
@@ -644,6 +664,7 @@ export function PatientPortal({ token }: { token: string }) {
 
     setUploading(true);
     setUploadSuccess("");
+    setUploadError("");
 
     const chosenDoctorName = uploadDoctorName || doctorName;
     const matchedDoc = directoryDoctors.find(
@@ -705,7 +726,7 @@ export function PatientPortal({ token }: { token: string }) {
       const body = await res.json();
 
       if (!res.ok) {
-        alert(body.error || "Upload failed.");
+        setUploadError(body.error || "Upload failed.");
       } else {
         setUploadSuccess(`Uploaded & shared with ${chosenDoctorName} and clinic desk!`);
         setSelectedFile(null);
@@ -713,11 +734,12 @@ export function PatientPortal({ token }: { token: string }) {
         setTimeout(() => {
           setUploadModalOpen(false);
           setUploadSuccess("");
+          setUploadError("");
           void load();
         }, 1200);
       }
     } catch {
-      alert("Network error uploading file.");
+      setUploadError("Network error uploading file.");
     } finally {
       setUploading(false);
     }
@@ -730,6 +752,24 @@ export function PatientPortal({ token }: { token: string }) {
       setSlots([]);
       setSelected("");
     }, 0);
+    if (isDemoPortal) {
+      const demoTimer = window.setTimeout(() => {
+        setSlots(
+          ["10:30 AM", "11:15 AM", "12:00 PM", "04:30 PM", "05:15 PM", "06:00 PM"].map((label, idx) => {
+            const [hm, mer] = label.split(" ");
+            const [hhStr, mmStr] = hm.split(":");
+            let hh = Number(hhStr);
+            if (mer === "PM" && hh < 12) hh += 12;
+            const iso = new Date(`${date}T${String(hh).padStart(2, "0")}:${mmStr}:00+05:30`).toISOString();
+            return { slot_id: `demo-resched-${idx}`, starts_at: iso, label };
+          })
+        );
+      }, 60);
+      return () => {
+        window.clearTimeout(timer);
+        window.clearTimeout(demoTimer);
+      };
+    }
     createClient()
       .rpc("get_public_booking_slots", {
         p_slug: moving.slug,
@@ -743,7 +783,7 @@ export function PatientPortal({ token }: { token: string }) {
         else setSlots((data as Slot[]) ?? []);
       });
     return () => window.clearTimeout(timer);
-  }, [moving, date]);
+  }, [moving, date, isDemoPortal]);
 
   async function act(action: "cancel" | "reschedule", appointment: Appointment, startsAt?: string) {
     if (isDemoPortal) {
@@ -757,6 +797,9 @@ export function PatientPortal({ token }: { token: string }) {
                   ...a,
                   status: action === "cancel" ? "cancelled" : "confirmed",
                   starts_at: startsAt || a.starts_at,
+                  ends_at: startsAt
+                    ? new Date(Date.parse(startsAt) + 30 * 60000).toISOString()
+                    : a.ends_at,
                 }
               : a
           ),
@@ -810,7 +853,7 @@ export function PatientPortal({ token }: { token: string }) {
         phone: "+91 93304 83304",
         locations: [{ id: "loc-1", name: "Main Chamber" }],
         services: [{ id: "svc-1", name: "OPD Consultation", duration_minutes: 20, price_paise: 80000 }],
-        resources: [{ id: "doc-1", name: data?.primary_doctor ? `Dr. ${data.primary_doctor}` : "Dr. Aarav Sengupta (MD)" }],
+        resources: [{ id: "doc-1", name: data?.primary_doctor ? (data.primary_doctor.trim().startsWith("Dr.") ? data.primary_doctor.trim() : `Dr. ${data.primary_doctor.trim()}`) : "Dr. Aarav Sengupta (MD)" }],
         assignments: [],
       };
     setActiveDoctorSheet(null);
@@ -928,7 +971,7 @@ export function PatientPortal({ token }: { token: string }) {
           credentials: "include",
           body: JSON.stringify({
             action: "mark_med_taken",
-            medicine_id: doseId,
+            reminder_id: doseId,
             family_member_id: activeFamilyId !== "self" ? activeFamilyId : null,
             label: doseName,
           }),
@@ -941,12 +984,36 @@ export function PatientPortal({ token }: { token: string }) {
 
   async function saveQuickHomeVital(e: React.FormEvent) {
     e.preventDefault();
+    setQvError("");
     const bpMatch = qvBp.trim().match(/^(\d{2,3})\s*\/\s*(\d{2,3})$/);
+    if (qvBp.trim() && !bpMatch) {
+      setQvError("Enter BP as systolic/diastolic (e.g. 120/80).");
+      return;
+    }
     const bp_systolic = bpMatch ? Number(bpMatch[1]) : null;
     const bp_diastolic = bpMatch ? Number(bpMatch[2]) : null;
     const blood_sugar_mg_dl = qvSugar.trim() ? Number(qvSugar) : null;
     const weight_kg = qvWeight.trim() ? Number(qvWeight) : null;
-    if (!bp_systolic && !blood_sugar_mg_dl && !weight_kg) return;
+    if (!bp_systolic && !blood_sugar_mg_dl && !weight_kg) {
+      setQvError("Enter at least one reading.");
+      return;
+    }
+    if (bp_systolic !== null && (bp_systolic < 50 || bp_systolic > 260)) {
+      setQvError("Systolic BP must be between 50 and 260.");
+      return;
+    }
+    if (bp_diastolic !== null && (bp_diastolic < 30 || bp_diastolic > 160)) {
+      setQvError("Diastolic BP must be between 30 and 160.");
+      return;
+    }
+    if (blood_sugar_mg_dl !== null && (blood_sugar_mg_dl < 20 || blood_sugar_mg_dl > 800)) {
+      setQvError("Sugar must be between 20 and 800 mg/dL.");
+      return;
+    }
+    if (weight_kg !== null && (weight_kg < 2 || weight_kg > 350)) {
+      setQvError("Weight must be between 2 and 350 kg.");
+      return;
+    }
 
     setQvSaving(true);
     try {
@@ -966,7 +1033,7 @@ export function PatientPortal({ token }: { token: string }) {
         });
         if (!res.ok) {
           const errJson = await res.json().catch(() => ({}));
-          setBookingBanner(String(errJson.error || "Unable to save vitals."));
+          setQvError(String(errJson.error || "Unable to save vitals."));
           return;
         }
       }
@@ -1000,8 +1067,11 @@ export function PatientPortal({ token }: { token: string }) {
     .filter((a) => new Date(a.starts_at) <= new Date() || ["cancelled", "completed", "no_show"].includes(a.status))
     .slice(0, 12);
 
-  const doctorName = data?.primary_doctor ? `Dr. ${data.primary_doctor}` : "Attending Doctor";
-  const resolvedPrimaryDoctor = (data?.primary_doctor || "Aarav Sengupta (MD)").replace(/^Dr\.\s*/i, "");
+  const rawPrimaryDoc = (data?.primary_doctor || "").trim();
+  const doctorName = rawPrimaryDoc
+    ? (rawPrimaryDoc.startsWith("Dr.") ? rawPrimaryDoc : `Dr. ${rawPrimaryDoc}`)
+    : "Attending Doctor";
+  const resolvedPrimaryDoctor = (rawPrimaryDoc || "Aarav Sengupta (MD)").replace(/^Dr\.\s*/i, "");
   const unreadReportsCount = data?.doctor_messages?.length ?? 0;
   const selfDisplayName = (data?.patient?.full_name || "Patient").split(" (")[0];
   const selectedFamilyMember = familyMembers.find((f) => f.id === activeFamilyId);
@@ -1309,6 +1379,12 @@ export function PatientPortal({ token }: { token: string }) {
                   : "flex-1 overflow-y-auto pb-24 bg-[#F6F9F8]"
               }
             >
+              {error && data && (
+                <div className="mx-5 mt-3 rounded-xl bg-rose-50 border border-rose-200 px-3 py-2 text-xs text-rose-700 flex items-center justify-between gap-2">
+                  <span>{error}</span>
+                  <button type="button" onClick={() => setError("")} className="font-bold cursor-pointer">✕</button>
+                </div>
+              )}
 
               {/* TAB 1: CALM CLINICAL "HOME" (5 Focused Blocks, Zero Store Clutter) */}
               {activeTab === "home" && (
@@ -1630,7 +1706,8 @@ export function PatientPortal({ token }: { token: string }) {
                           onClick={() =>
                             openUploadForDoctor(
                               data.doctor_messages![0].doctor_name,
-                              data.organization?.id
+                              (data.doctor_messages![0] as { organization_id?: string | null }).organization_id ??
+                                data.organization?.id
                             )
                           }
                           className="font-semibold text-[#92400E] bg-[#FEF3C7] hover:bg-[#FDE68A] px-2.5 py-0.5 rounded-full shrink-0 cursor-pointer transition"
@@ -2695,6 +2772,12 @@ export function PatientPortal({ token }: { token: string }) {
                       <p className="text-[10px] text-[#5A6270] mt-1">Supports PDF, JPG, PNG up to 10MB.</p>
                     </div>
 
+                    {uploadError && (
+                      <p className="text-xs text-rose-600 font-semibold bg-rose-50 border border-rose-200 p-2 rounded-xl text-center">
+                        {uploadError}
+                      </p>
+                    )}
+
                     {uploadSuccess && (
                       <p className="text-xs text-[#199A8E] font-semibold bg-[#E8F3F1] p-2 rounded-xl text-center">
                         ✓ {uploadSuccess}
@@ -2775,6 +2858,11 @@ export function PatientPortal({ token }: { token: string }) {
                       />
                     </div>
                   </div>
+                  {qvError && (
+                    <p className="text-xs text-rose-600 font-semibold bg-rose-50 border border-rose-200 p-2 rounded-xl">
+                      {qvError}
+                    </p>
+                  )}
                   <div className="flex items-center justify-between text-[11px]">
                     <span className="text-[#5A6270]">Latest: BP {latestVital.bp} · Sugar {latestVital.sugar}</span>
                     <button

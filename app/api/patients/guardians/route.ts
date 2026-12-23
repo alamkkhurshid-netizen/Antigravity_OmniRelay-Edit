@@ -1,24 +1,20 @@
 import { NextResponse } from "next/server";
-import { getWorkspace } from "@/lib/workspace";
+import { requireClinicMember } from "@/lib/workspace";
 
 const relationships = new Set(["child", "parent", "spouse", "relative", "other"]);
 const guardianSelect = "id,patient_id,guardian_name,guardian_phone,relationship,verification_status,verified_at,created_at,updated_at";
 const clean = (value: unknown) => typeof value === "string" ? value.trim() : "";
 
 async function context() {
-  const { supabase, organization } = await getWorkspace();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user || !organization) return { supabase, organization, user, canManage: false };
-  const { data: actor } = await supabase.from("agents").select("extra").eq("organization_id", organization.id).eq("user_id", user.id).eq("ai", false).maybeSingle();
-  const role = String(actor?.extra?.role ?? "member");
-  return { supabase, organization, user, canManage: role === "owner" || role === "admin" };
+  const gate = await requireClinicMember("admin");
+  if (!gate.ok) return { ...gate, canManage: false as const };
+  return { ...gate, canManage: true as const };
 }
 
 export async function POST(request: Request) {
-  const { supabase, organization, user, canManage } = await context();
-  if (!user) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
-  if (!organization) return NextResponse.json({ error: "Workspace not found." }, { status: 409 });
-  if (!canManage) return NextResponse.json({ error: "Only workspace administrators can manage household contacts." }, { status: 403 });
+  const ctx = await context();
+  if (!ctx.ok) return NextResponse.json({ error: ctx.error }, { status: ctx.status });
+  const { supabase, organization } = ctx;
 
   const payload = await request.json().catch(() => ({})) as { patientId?: string; guardianName?: string; guardianPhone?: string; relationship?: string; staffVerified?: boolean };
   const patientId = clean(payload.patientId);
@@ -59,10 +55,9 @@ export async function POST(request: Request) {
 }
 
 export async function DELETE(request: Request) {
-  const { supabase, organization, user, canManage } = await context();
-  if (!user) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
-  if (!organization) return NextResponse.json({ error: "Workspace not found." }, { status: 409 });
-  if (!canManage) return NextResponse.json({ error: "Only workspace administrators can manage household contacts." }, { status: 403 });
+  const ctx = await context();
+  if (!ctx.ok) return NextResponse.json({ error: ctx.error }, { status: ctx.status });
+  const { supabase, organization } = ctx;
   const id = new URL(request.url).searchParams.get("id");
   if (!id) return NextResponse.json({ error: "Booking contact is required." }, { status: 400 });
   const { error } = await supabase.from("patient_guardian_links").delete().eq("id", id).eq("organization_id", organization.id);

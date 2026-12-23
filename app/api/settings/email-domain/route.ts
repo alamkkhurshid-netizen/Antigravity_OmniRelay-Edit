@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getWorkspace } from "@/lib/workspace";
+import { requireClinicMember } from "@/lib/workspace";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
   extractEmailAddress,
@@ -14,17 +14,11 @@ const RESEND_DOMAINS_URL = "https://api.resend.com/domains";
 
 export async function POST(request: Request) {
   try {
-    const { supabase, organization } = await getWorkspace();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-
-    if (!user) {
-      return NextResponse.json({ error: "Sign in required." }, { status: 401 });
+    const gate = await requireClinicMember("admin");
+    if (!gate.ok) {
+      return NextResponse.json({ error: gate.error }, { status: gate.status });
     }
-    if (!organization) {
-      return NextResponse.json({ error: "Workspace not found." }, { status: 409 });
-    }
+    const { organization, user } = gate;
 
     const body = (await request.json().catch(() => ({}))) as {
       action?: "verify_domain" | "test_send";

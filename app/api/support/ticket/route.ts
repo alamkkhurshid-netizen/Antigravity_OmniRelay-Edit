@@ -7,6 +7,9 @@ export async function POST(request: Request) {
   try {
     const { supabase, organization } = await getWorkspace();
     const { data: { user } } = await supabase.auth.getUser();
+    if (!user) {
+      return NextResponse.json({ error: "Sign in required to submit a support ticket." }, { status: 401 });
+    }
 
     const body = await request.json().catch(() => ({}));
     const message = String(body.message ?? "").trim();
@@ -54,13 +57,17 @@ export async function POST(request: Request) {
 
     // Optional: Log an operational event for auditing
     if (organization?.id) {
-      await admin.from("operational_events").insert({
-        organization_id: organization.id,
-        event_type: "support_ticket_created",
-        severity: priority === "urgent" ? "warning" : "info",
-        description: `Support ticket ${ticketNumber} raised: ${subject}`,
-        metadata: { ticket_id: ticket.id, ticket_number: ticketNumber, user_email: email, pathname },
-      }).catch(() => null);
+      try {
+        await admin.from("operational_events").insert({
+          organization_id: organization.id,
+          event_type: "support_ticket_created",
+          severity: priority === "urgent" ? "warning" : "info",
+          description: `Support ticket ${ticketNumber} raised: ${subject}`,
+          metadata: { ticket_id: ticket.id, ticket_number: ticketNumber, user_email: email, pathname },
+        });
+      } catch {
+        // non-blocking
+      }
     }
 
     // Dispatch email notification to founder / support inbox if Resend is configured

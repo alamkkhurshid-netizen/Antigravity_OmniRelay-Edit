@@ -13,13 +13,21 @@ type DoctorThread = {
   patient_phone: string;
   chat_scope: "doctor_direct" | "emergency";
   free_window_expires_at?: string | null;
-  messages: Array<{ id: string; direction: string; text: string; timestamp: string }>;
+  messages: Array<{
+    id: string;
+    direction: string;
+    text: string;
+    attachmentUrl?: string | null;
+    attachmentType?: string | null;
+    timestamp: string;
+  }>;
 };
 
 export function DoctorChambersInbox() {
   const [threads, setThreads] = useState<DoctorThread[]>([]);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [sendingId, setSendingId] = useState<string | null>(null);
+  const [actionError, setActionError] = useState("");
   const [summaryTarget, setSummaryTarget] = useState<{ phone: string; name: string } | null>(null);
 
   const loadThreads = useCallback(async () => {
@@ -50,6 +58,7 @@ export function DoctorChambersInbox() {
     const text = (drafts[conversationId] ?? "").trim();
     if (!text || sendingId) return;
     setSendingId(conversationId);
+    setActionError("");
     try {
       const res = await fetch("/api/network/doctor-inbox", {
         method: "POST",
@@ -59,6 +68,9 @@ export function DoctorChambersInbox() {
       if (res.ok) {
         setDrafts((prev) => ({ ...prev, [conversationId]: "" }));
         await loadThreads();
+      } else {
+        const err = await res.json().catch(() => ({}));
+        setActionError(String(err.error || "Unable to send reply."));
       }
     } finally {
       setSendingId(null);
@@ -73,6 +85,13 @@ export function DoctorChambersInbox() {
         </h2>
         <span className="text-[11px] font-semibold text-slate-500">{threads.length} active thread(s)</span>
       </div>
+
+      {actionError && (
+        <div className="rounded-xl bg-rose-50 border border-rose-200 px-3 py-2 text-xs font-semibold text-rose-700 flex items-center justify-between">
+          <span>{actionError}</span>
+          <button type="button" onClick={() => setActionError("")} className="font-bold cursor-pointer">✕</button>
+        </div>
+      )}
 
       {threads.length === 0 ? (
         <p className="text-xs text-slate-500 py-4 text-center">
@@ -116,13 +135,23 @@ export function DoctorChambersInbox() {
                 {t.messages.map((m) => (
                   <div
                     key={m.id}
-                    className={`text-[11px] px-2.5 py-1.5 rounded-lg max-w-[85%] ${
+                    className={`text-[11px] px-2.5 py-1.5 rounded-lg max-w-[85%] space-y-1 ${
                       m.direction === "outgoing"
                         ? "ml-auto bg-[#071426] text-white"
                         : "bg-slate-100 text-slate-800"
                     }`}
                   >
-                    {m.text}
+                    {m.text && <div>{m.text}</div>}
+                    {m.attachmentUrl && (
+                      <a
+                        href={m.attachmentUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-block underline font-semibold text-[10px]"
+                      >
+                        View {m.attachmentType || "attachment"} ↗
+                      </a>
+                    )}
                   </div>
                 ))}
               </div>
@@ -147,8 +176,9 @@ export function DoctorChambersInbox() {
                   disabled={sendingId === t.conversation_id}
                   onClick={async () => {
                     setSendingId(t.conversation_id);
+                    setActionError("");
                     try {
-                      await fetch("/api/network/doctor-inbox", {
+                      const res = await fetch("/api/network/doctor-inbox", {
                         method: "POST",
                         headers: { "Content-Type": "application/json" },
                         body: JSON.stringify({
@@ -157,7 +187,12 @@ export function DoctorChambersInbox() {
                           text: (drafts[t.conversation_id] ?? "").trim() || undefined,
                         }),
                       });
-                      await loadThreads();
+                      if (res.ok) {
+                        await loadThreads();
+                      } else {
+                        const err = await res.json().catch(() => ({}));
+                        setActionError(String(err.error || "Unable to hand off thread to clinic desk."));
+                      }
                     } finally {
                       setSendingId(null);
                     }

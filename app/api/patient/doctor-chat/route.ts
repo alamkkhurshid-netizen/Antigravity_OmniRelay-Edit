@@ -1,42 +1,26 @@
 import { NextResponse } from "next/server";
-import { getWorkspace } from "@/lib/workspace";
+import { normalizeSafePhoneVariants, requireClinicMember } from "@/lib/workspace";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { UUID_RE } from "@/lib/patient/security";
 
 export const dynamic = "force-dynamic";
 
-function buildPhoneFilter(rawPhone: string) {
-  const digits = rawPhone.replace(/\D/g, "");
-  const last10 = digits.length >= 10 ? digits.slice(-10) : digits;
-  const canonical =
-    digits.length === 10
-      ? `91${digits}`
-      : digits.length === 11 && digits.startsWith("0")
-        ? `91${digits.slice(1)}`
-        : digits;
-  const variants = Array.from(new Set([canonical, `+${canonical}`, last10, `+91${last10}`, `0${last10}`, rawPhone.trim()].filter(Boolean)));
-  return {
-    canonical,
-    last10,
-    filter: variants.map((v) => `contact_address.eq.${v}`).join(","),
-  };
-}
-
 export async function GET(request: Request) {
   try {
-    const { supabase, organization } = await getWorkspace();
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user || !organization) {
-      return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
+    const gate = await requireClinicMember("member");
+    if (!gate.ok) {
+      return NextResponse.json({ error: gate.error }, { status: gate.status });
     }
+    const { organization } = gate;
 
     const { searchParams } = new URL(request.url);
     const rawPhone = searchParams.get("phone") || "";
     const requestedScope = searchParams.get("scope") || "all";
-    if (!rawPhone) {
-      return NextResponse.json({ error: "Phone number is required." }, { status: 400 });
+    const { last10, variants } = normalizeSafePhoneVariants(rawPhone);
+    if (!last10 || variants.length === 0) {
+      return NextResponse.json({ error: "Valid patient phone number is required." }, { status: 400 });
     }
 
-    const { last10, filter } = buildPhoneFilter(rawPhone);
     const admin = createAdminClient();
 
     let convQuery = admin
@@ -44,7 +28,7 @@ export async function GET(request: Request) {
       .select("id, status, ai_paused, chat_scope, free_window_expires_at, last_message_at")
       .eq("organization_id", organization.id)
       .eq("service", "whatsapp")
-      .or(filter);
+      .in("contact_address", variants);
 
     if (requestedScope === "clinic_desk") {
       convQuery = convQuery.eq("chat_scope", "clinic_desk");
@@ -97,7 +81,7 @@ export async function GET(request: Request) {
 
     const { data: rawMessages } = await admin
       .from("messages")
-      .select("id, conversation_id, direction, type, content, timestamp, status")
+      .select("id, conversation_id, direction, content, timestamp, status")
       .eq("organization_id", organization.id)
       .in("conversation_id", convIds)
       .order("timestamp", { ascending: true })
@@ -156,39 +140,40 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const { supabase, organization } = await getWorkspace();
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user || !organization) {
-      return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
+    const gate = await requireClinicMember("member");
+    if (!gate.ok) {
+      return NextResponse.json({ error: gate.error }, { status: gate.status });
     }
+    const { organization } = gate;
 
-    const payload = await request.json().catch(() => ({})) as {
+    const payload = (await request.json().catch(() => ({}))) as {
       phone?: string;
       text?: string;
       patientName?: string;
       chatScope?: "clinic_desk" | "doctor_direct";
       doctorName?: string;
+      doctorId?: string;
     };
 
     const rawPhone = payload.phone?.trim() || "";
-    const text = payload.text?.trim() || "";
-    const patientName = payload.patientName?.trim() || "Patient";
+    const text = payload.text?.trim().slice(0, 2000) || "";
+    const patientName = payload.patientName?.trim().slice(0, 120) || "Patient";
     const targetScope = payload.chatScope === "doctor_direct" ? "doctor_direct" : "clinic_desk";
 
-    if (!rawPhone || !text) {
-      return NextResponse.json({ error: "Phone and message text are required." }, { status: 400 });
+    const { canonical: cleanPhone, last10, variants } = normalizeSafePhoneVariants(rawPhone);
+    if (!last10 || !text || variants.length === 0) {
+      return NextResponse.json({ error: "Valid phone and message text are required." }, { status: 400 });
     }
 
-    const { canonical: cleanPhone, filter } = buildPhoneFilter(rawPhone);
     const admin = createAdminClient();
 
     // 1. Find or create scoped conversation
     let convQuery = admin
       .from("conversations")
-      .select("id, organization_id, service, organization_address, contact_address, status, chat_scope")
+      .select("id, organization_id, service, organization_address, contact_address, status, chat_scope, network_doctor_id")
       .eq("organization_id", organization.id)
       .eq("service", "whatsapp")
-      .or(filter);
+      .in("contact_address", variants);
 
     convQuery =
       targetScope === "doctor_direct"
@@ -202,16 +187,53 @@ export async function POST(request: Request) {
 
     const nowIso = new Date().toISOString();
 
+    const { data: connection } = await admin
+      .from("channel_connections")
+      .select("external_phone_number_id")
+      .eq("organization_id", organization.id)
+      .eq("channel", "whatsapp")
+      .in("status", ["live", "connected", "active"])
+      .limit(1)
+      .maybeSingle();
+
+    const phoneId = String(connection?.external_phone_number_id || "whatsapp_phone");
+
+    // Resolve network_doctor_id when creating/updating doctor_direct thread
+    let resolvedNetworkDoctorId: string | null = conversation?.network_doctor_id ?? null;
+    if (targetScope === "doctor_direct" && !resolvedNetworkDoctorId) {
+      if (payload.doctorId && UUID_RE.test(payload.doctorId)) {
+        const { data: linkedDoc } = await admin
+          .from("doctor_clinic_links")
+          .select("doctor_id")
+          .eq("organization_id", organization.id)
+          .eq("doctor_id", payload.doctorId)
+          .eq("status", "active")
+          .maybeSingle();
+        resolvedNetworkDoctorId = linkedDoc?.doctor_id ?? null;
+      } else if (last10.length === 10) {
+        const { data: latestAppt } = await admin
+          .from("appointments")
+          .select("resource_id")
+          .eq("organization_id", organization.id)
+          .ilike("customer_phone", `%${last10}`)
+          .order("starts_at", { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        if (latestAppt?.resource_id) {
+          const { data: docLink } = await admin
+            .from("doctor_clinic_links")
+            .select("doctor_id")
+            .eq("organization_id", organization.id)
+            .eq("booking_resource_id", latestAppt.resource_id)
+            .eq("status", "active")
+            .limit(1)
+            .maybeSingle();
+          resolvedNetworkDoctorId = docLink?.doctor_id ?? null;
+        }
+      }
+    }
+
     if (!conversation) {
-      const { data: connection } = await admin
-        .from("channel_connections")
-        .select("external_phone_number_id")
-        .eq("organization_id", organization.id)
-        .eq("channel", "whatsapp")
-        .maybeSingle();
-
-      const phoneId = connection?.external_phone_number_id || "whatsapp_phone";
-
       const { data: newConv } = await admin
         .from("conversations")
         .insert({
@@ -223,7 +245,7 @@ export async function POST(request: Request) {
           status: "active",
           ai_paused: true,
           chat_scope: targetScope,
-          network_doctor_id: null,
+          network_doctor_id: targetScope === "doctor_direct" ? resolvedNetworkDoctorId : null,
           last_message_at: nowIso,
           updated_at: nowIso,
         })
@@ -234,7 +256,14 @@ export async function POST(request: Request) {
     } else {
       await admin
         .from("conversations")
-        .update({ ai_paused: true, last_message_at: nowIso, updated_at: nowIso })
+        .update({
+          ai_paused: true,
+          last_message_at: nowIso,
+          updated_at: nowIso,
+          ...(targetScope === "doctor_direct" && !conversation.network_doctor_id && resolvedNetworkDoctorId
+            ? { network_doctor_id: resolvedNetworkDoctorId }
+            : {}),
+        })
         .eq("id", conversation.id);
     }
 
@@ -242,10 +271,11 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Could not initialize conversation." }, { status: 500 });
     }
 
+    const cleanDoctorName = payload.doctorName?.trim().replace(/^Dr\.\s*/i, "");
     const senderLabel =
       targetScope === "doctor_direct"
-        ? payload.doctorName?.trim()
-          ? (payload.doctorName.trim().startsWith("Dr.") ? payload.doctorName.trim() : `Dr. ${payload.doctorName.trim()}`)
+        ? cleanDoctorName
+          ? `Dr. ${cleanDoctorName}`
           : "Doctor"
         : `${organization.name || "Clinic"} Desk`;
 
@@ -269,18 +299,23 @@ export async function POST(request: Request) {
       .insert({
         organization_id: organization.id,
         conversation_id: conversation.id,
+        service: "whatsapp",
+        organization_address: String(conversation.organization_address || phoneId),
+        contact_address: String(conversation.contact_address || cleanPhone),
         direction: "outgoing",
-        type: "text",
         content: {
+          version: "1",
+          type: "text",
+          kind: "text",
           text,
           body: text,
           sender_role: targetScope === "doctor_direct" ? "doctor" : "clinic",
           sender_label: senderLabel,
         },
         timestamp: nowIso,
-        status: "sent",
+        status: { sent: nowIso },
       })
-      .select()
+      .select("id, direction, content, timestamp, status")
       .single();
 
     if (msgError) {

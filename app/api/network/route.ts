@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
-import { ACTIVE_ORG_COOKIE, getWorkspace } from "@/lib/workspace";
+import { ACTIVE_ORG_COOKIE, getWorkspace, requireClinicMember } from "@/lib/workspace";
 import { queueDoctorWhatsAppMessage } from "@/lib/network/doctor-whatsapp";
 import { supabaseUrl } from "@/lib/supabase/config";
+import { UUID_RE } from "@/lib/patient/security";
 
 export const dynamic = "force-dynamic";
 
@@ -12,30 +13,44 @@ function adminClient() {
   return createClient(supabaseUrl, secret, { auth: { persistSession: false, autoRefreshToken: false } });
 }
 
+function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
 export async function GET() {
   const { supabase, organization } = await getWorkspace();
   const {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
-  if (!organization) return NextResponse.json({ error: "Workspace not found." }, { status: 409 });
 
   const db = adminClient() ?? supabase;
+  const clinicGate = await requireClinicMember("member");
+  const clinicOrg = clinicGate.ok ? clinicGate.organization : null;
 
   const [orgRes, myDocRes, clinicLinksRes, resourcesRes] = await Promise.all([
-    db.from("organizations").select("id, name, cln_code").eq("id", organization.id).maybeSingle(),
+    clinicOrg ? db.from("organizations").select("id, name, cln_code").eq("id", clinicOrg.id).maybeSingle() : Promise.resolve({ data: null }),
     db.from("network_doctors").select("*").eq("user_id", user.id).maybeSingle(),
-    db
-      .from("doctor_clinic_links")
-      .select("id, doctor_id, organization_id, resource_id, role, status, payment_mode, travel_buffer_mins, schedule_json, created_at, doctor:network_doctors(id, doc_code, full_name, specialty, personal_bot_active)")
-      .eq("organization_id", organization.id)
-      .order("created_at", { ascending: false }),
-    db
-      .from("booking_resources")
-      .select("id, name, resource_type")
-      .eq("organization_id", organization.id)
-      .eq("active", true)
-      .order("name", { ascending: true }),
+    clinicOrg
+      ? db
+          .from("doctor_clinic_links")
+          .select("id, doctor_id, organization_id, resource_id, role, status, payment_mode, travel_buffer_mins, schedule_json, created_at, doctor:network_doctors(id, doc_code, full_name, specialty, personal_bot_active)")
+          .eq("organization_id", clinicOrg.id)
+          .order("created_at", { ascending: false })
+      : Promise.resolve({ data: [] as any[] }),
+    clinicOrg
+      ? db
+          .from("booking_resources")
+          .select("id, name, resource_type")
+          .eq("organization_id", clinicOrg.id)
+          .eq("active", true)
+          .order("name", { ascending: true })
+      : Promise.resolve({ data: [] as any[] }),
   ]);
 
   let myDoctorLinks: Array<Record<string, unknown>> = [];
@@ -55,7 +70,7 @@ export async function GET() {
   }
 
   return NextResponse.json({
-    organization: orgRes.data ?? { id: organization.id, name: organization.name, cln_code: null },
+    organization: orgRes.data ?? (clinicOrg ? { id: clinicOrg.id, name: clinicOrg.name, cln_code: null } : organization ? { id: organization.id, name: organization.name, cln_code: null } : null),
     my_doctor: myDocRes.data ?? null,
     clinic_links: clinicLinksRes.data ?? [],
     my_doctor_links: myDoctorLinks,
@@ -64,12 +79,11 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  const { supabase, organization } = await getWorkspace();
+  const { supabase } = await getWorkspace();
   const {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
-  if (!organization) return NextResponse.json({ error: "Workspace not found." }, { status: 409 });
 
   const db = adminClient() ?? supabase;
   const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
@@ -139,6 +153,9 @@ export async function POST(request: Request) {
   }
 
   if (action === "bulk_provision_doctors") {
+    const clinicGate = await requireClinicMember("admin");
+    if (!clinicGate.ok) return NextResponse.json({ error: clinicGate.error }, { status: clinicGate.status });
+    const organization = clinicGate.organization;
     const items = Array.isArray(body.doctors) ? (body.doctors as Array<Record<string, unknown>>) : [];
     if (items.length === 0) {
       return NextResponse.json({ error: "At least one doctor entry is required." }, { status: 400 });
@@ -312,6 +329,9 @@ export async function POST(request: Request) {
 
       if (apiKey && (rawEmail || docRow.email)) {
         const recipient = rawEmail || String(docRow.email);
+        const safeDocName = escapeHtml(doctorNameWithoutPrefix);
+        const safeOrgName = escapeHtml(organization.name || "Synthycon Clinic");
+        const safeDocCode = escapeHtml(docRow.doc_code);
         await fetch("https://api.resend.com/emails", {
           method: "POST",
           headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
@@ -319,7 +339,7 @@ export async function POST(request: Request) {
             from: fromEmail,
             to: [recipient],
             subject: `Your Synthycon Doctor ID: ${docRow.doc_code} (${organization.name})`,
-            html: `<p>Hello Dr. ${doctorNameWithoutPrefix},</p><p><strong>${organization.name}</strong> has added your OPD schedule on Synthycon.</p><p><strong>Your Portable Doctor ID:</strong> <code>${docRow.doc_code}</code></p><p><a href="${claimUrl}">Click here to open Synthycon &amp; claim your Doctor ID</a> (you can also install the app from the browser menu).</p>`,
+            html: `<p>Hello Dr. ${safeDocName},</p><p><strong>${safeOrgName}</strong> has added your OPD schedule on Synthycon.</p><p><strong>Your Portable Doctor ID:</strong> <code>${safeDocCode}</code></p><p><a href="${claimUrl}">Click here to open Synthycon &amp; claim your Doctor ID</a> (you can also install the app from the browser menu).</p>`,
           }),
         }).catch(() => null);
       }
@@ -336,12 +356,28 @@ export async function POST(request: Request) {
   }
 
   if (action === "invite_doc_by_code") {
+    const clinicGate = await requireClinicMember("admin");
+    if (!clinicGate.ok) return NextResponse.json({ error: clinicGate.error }, { status: clinicGate.status });
+    const organization = clinicGate.organization;
+
     const docCode = String(body.doc_code ?? "").trim().toUpperCase();
     const role = body.role === "owner" ? "owner" : "visiting";
     const paymentMode = role === "owner" ? "online_and_offline" : "pay_at_clinic";
     const travelBuffer = Math.max(0, Math.min(180, Number(body.travel_buffer_mins ?? 30)));
-    const resourceId = typeof body.resource_id === "string" && body.resource_id.trim() ? body.resource_id.trim() : null;
+    const resourceId = typeof body.resource_id === "string" && UUID_RE.test(body.resource_id.trim()) ? body.resource_id.trim() : null;
     if (!docCode) return NextResponse.json({ error: "DOC-ID is required." }, { status: 400 });
+
+    if (resourceId) {
+      const { data: resOwned } = await db
+        .from("booking_resources")
+        .select("id")
+        .eq("id", resourceId)
+        .eq("organization_id", organization.id)
+        .maybeSingle();
+      if (!resOwned) {
+        return NextResponse.json({ error: "Booking resource does not belong to this clinic." }, { status: 403 });
+      }
+    }
 
     const { data: doc } = await db
       .from("network_doctors")
@@ -376,9 +412,29 @@ export async function POST(request: Request) {
   }
 
   if (action === "map_resource") {
+    const clinicGate = await requireClinicMember("admin");
+    if (!clinicGate.ok) return NextResponse.json({ error: clinicGate.error }, { status: clinicGate.status });
+    const organization = clinicGate.organization;
+
     const linkId = String(body.link_id ?? "").trim();
-    const resourceId = typeof body.resource_id === "string" && body.resource_id.trim() ? body.resource_id.trim() : null;
-    if (!linkId) return NextResponse.json({ error: "Link ID is required." }, { status: 400 });
+    const rawResId = typeof body.resource_id === "string" ? body.resource_id.trim() : "";
+    const resourceId = rawResId ? rawResId : null;
+    if (!UUID_RE.test(linkId)) return NextResponse.json({ error: "Valid Link ID is required." }, { status: 400 });
+
+    if (resourceId) {
+      if (!UUID_RE.test(resourceId)) {
+        return NextResponse.json({ error: "Valid Resource ID is required." }, { status: 400 });
+      }
+      const { data: resOwned } = await db
+        .from("booking_resources")
+        .select("id")
+        .eq("id", resourceId)
+        .eq("organization_id", organization.id)
+        .maybeSingle();
+      if (!resOwned) {
+        return NextResponse.json({ error: "Booking resource does not belong to this clinic." }, { status: 403 });
+      }
+    }
 
     const { data: link, error } = await db
       .from("doctor_clinic_links")
@@ -395,7 +451,7 @@ export async function POST(request: Request) {
       await db
         .from("appointments")
         .update({ network_doctor_id: link.doctor_id })
-        .eq("organization_id", organization.id)
+        .eq("organization_id", clinicGate.organization.id)
         .eq("resource_id", resourceId)
         .is("network_doctor_id", null)
         .in("status", ["pending", "confirmed"]);
@@ -419,6 +475,20 @@ export async function POST(request: Request) {
 
     if (!targetOrg) {
       return NextResponse.json({ error: `Clinic ID ${clnCode} not found on Synthycon Network.` }, { status: 404 });
+    }
+
+    const { data: existingLink } = await db
+      .from("doctor_clinic_links")
+      .select("id, status")
+      .eq("doctor_id", myDoc.id)
+      .eq("organization_id", targetOrg.id)
+      .maybeSingle();
+
+    if (existingLink?.status === "revoked") {
+      return NextResponse.json({ error: "Your link to this clinic was revoked by the clinic admin." }, { status: 403 });
+    }
+    if (existingLink?.status === "active") {
+      return NextResponse.json({ ok: true, link: existingLink });
     }
 
     const { data: link, error } = await db
@@ -445,18 +515,22 @@ export async function POST(request: Request) {
   if (action === "respond_link") {
     const linkId = String(body.link_id ?? "").trim();
     const status = body.status === "active" ? "active" : "revoked";
-    if (!linkId) return NextResponse.json({ error: "Link ID is required." }, { status: 400 });
+    if (!UUID_RE.test(linkId)) return NextResponse.json({ error: "Valid Link ID is required." }, { status: 400 });
 
+    const clinicGate = await requireClinicMember("admin");
     const [{ data: linkRow }, { data: myDoc }] = await Promise.all([
-      db.from("doctor_clinic_links").select("id, doctor_id, organization_id, resource_id").eq("id", linkId).maybeSingle(),
+      db.from("doctor_clinic_links").select("id, doctor_id, organization_id, resource_id, status").eq("id", linkId).maybeSingle(),
       db.from("network_doctors").select("id").eq("user_id", user.id).maybeSingle(),
     ]);
     if (!linkRow) return NextResponse.json({ error: "Link not found." }, { status: 404 });
 
-    const isClinicOwner = linkRow.organization_id === organization.id;
+    const isClinicAdmin = clinicGate.ok && linkRow.organization_id === clinicGate.organization.id;
     const isTargetDoctor = Boolean(myDoc?.id && linkRow.doctor_id === myDoc.id);
-    if (!isClinicOwner && !isTargetDoctor) {
+    if (!isClinicAdmin && !isTargetDoctor) {
       return NextResponse.json({ error: "Not authorized to update this network link." }, { status: 403 });
+    }
+    if (status === "active" && linkRow.status === "revoked" && !isClinicAdmin) {
+      return NextResponse.json({ error: "A revoked clinic link can only be reinstated by the clinic admin." }, { status: 403 });
     }
 
     const { data: updated, error } = await db
@@ -473,11 +547,13 @@ export async function POST(request: Request) {
   if (action === "preview_holiday_impact" || action === "apply_holiday_cascade") {
     const startIso = String(body.start_iso ?? "").trim();
     const endIso = String(body.end_iso ?? "").trim();
-    const orgIds = Array.isArray(body.organization_ids) ? body.organization_ids.map(String) : [];
+    const startMs = Date.parse(startIso);
+    const endMs = Date.parse(endIso);
+    const orgIds = Array.isArray(body.organization_ids) ? body.organization_ids.map(String).filter((id) => UUID_RE.test(id)) : [];
 
     const { data: myDoc } = await db.from("network_doctors").select("id").eq("user_id", user.id).maybeSingle();
-    if (!myDoc || !startIso || !endIso) {
-      return NextResponse.json({ error: "Doctor profile and holiday range are required." }, { status: 400 });
+    if (!myDoc || Number.isNaN(startMs) || Number.isNaN(endMs) || endMs <= startMs) {
+      return NextResponse.json({ error: "Doctor profile and valid holiday range (end after start) are required." }, { status: 400 });
     }
 
     let query = db
@@ -485,8 +561,8 @@ export async function POST(request: Request) {
       .select("id, organization_id, starts_at, org:organizations(name)")
       .eq("network_doctor_id", myDoc.id)
       .in("status", ["pending", "confirmed"])
-      .gte("starts_at", startIso)
-      .lte("starts_at", endIso);
+      .gte("starts_at", new Date(startMs).toISOString())
+      .lte("starts_at", new Date(endMs).toISOString());
 
     if (orgIds.length > 0) {
       query = query.in("organization_id", orgIds);
@@ -563,19 +639,18 @@ export async function POST(request: Request) {
     const targetOrgId = String(body.organization_id ?? "").trim();
     if (!targetOrgId) return NextResponse.json({ error: "Organization ID is required." }, { status: 400 });
 
-    const [{ data: agentMatch }, { data: myDoc }] = await Promise.all([
-      db
+      const { data: agentMatch } = await db
         .from("agents")
-        .select("organization_id")
+        .select("organization_id, extra")
         .eq("user_id", user.id)
         .eq("organization_id", targetOrgId)
         .eq("ai", false)
         .limit(1)
-        .maybeSingle(),
-      db.from("network_doctors").select("id").eq("user_id", user.id).maybeSingle(),
-    ]);
+        .maybeSingle();
+      const { data: myDoc } = await db.from("network_doctors").select("id").eq("user_id", user.id).maybeSingle();
 
-    let authorized = Boolean(agentMatch?.organization_id);
+    const agentExtra = (agentMatch?.extra as Record<string, unknown> | null) ?? null;
+    let authorized = Boolean(agentMatch?.organization_id) && String(agentExtra?.status ?? "active") !== "inactive";
     if (!authorized && myDoc?.id) {
       const { data: linkMatch } = await db
         .from("doctor_clinic_links")
@@ -597,6 +672,7 @@ export async function POST(request: Request) {
       path: "/",
       httpOnly: true,
       sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
       maxAge: 60 * 60 * 24 * 30,
     });
     return res;

@@ -1,26 +1,15 @@
 import { NextResponse } from "next/server";
-import { createClient } from "@supabase/supabase-js";
-import { supabaseUrl } from "@/lib/supabase/config";
+import {
+  NO_STORE_HEADERS,
+  UUID_RE,
+  createServiceAdminClient,
+  normalizeCanonicalPhone,
+  verifyPatientPortalSession,
+} from "@/lib/patient/security";
 
 export const dynamic = "force-dynamic";
 
-const cookieName = "omnirelay_patient_session";
-const headers = { "Cache-Control": "no-store, max-age=0", "Referrer-Policy": "no-referrer" };
-
-function adminClient() {
-  const secret = process.env.SUPABASE_SECRET_KEY;
-  if (!secret) return null;
-  return createClient(supabaseUrl, secret, { auth: { persistSession: false, autoRefreshToken: false } });
-}
-
-function cookieValue(request: Request) {
-  const cookie = request.headers.get("cookie") ?? "";
-  const value = cookie
-    .split(";")
-    .map((part) => part.trim())
-    .find((part) => part.startsWith(`${cookieName}=`));
-  return value ? decodeURIComponent(value.slice(cookieName.length + 1)) : "";
-}
+const headers = NO_STORE_HEADERS;
 
 function buildDemoDirectory() {
   const now = new Date();
@@ -208,39 +197,30 @@ export async function GET(request: Request) {
   }
 
   try {
-    const admin = adminClient();
+    const admin = createServiceAdminClient();
     if (!admin) return NextResponse.json({ error: "Service unavailable." }, { status: 503, headers });
 
-    const sessionToken = cookieValue(request) || request.headers.get("x-patient-session-token") || "";
-    if (!/^[a-f0-9]{64}$/.test(sessionToken)) {
+    const session = await verifyPatientPortalSession(request, admin, new Set(["bookings", "all"]));
+    if (!session) {
       return NextResponse.json({ error: "Unauthorized session." }, { status: 401, headers });
     }
-
-    const { data: portalData } = await admin.rpc("get_patient_portal", { p_token: sessionToken });
-    if (!portalData?.patient?.id) {
-      return NextResponse.json({ error: "Invalid session." }, { status: 401, headers });
+    if (session.forbiddenScope) {
+      return NextResponse.json({ error: "Session scope does not allow booking access." }, { status: 403, headers });
     }
 
-    const { data: patientProf } = await admin
-      .from("patient_profiles")
-      .select("id, organization_id, full_name, phone")
-      .eq("id", portalData.patient.id)
-      .maybeSingle();
+    const patientProf = session.patient;
+    const portalData = session.portalData;
 
-    if (!patientProf) {
-      return NextResponse.json({ error: "Patient profile not found." }, { status: 404, headers });
-    }
-
-    // Collect all linked organization IDs from profile + cross-clinic appointments
-    const orgIdSet = new Set<string>([patientProf.organization_id]);
+    // Collect all linked organization IDs from profile + verified cross-clinic appointments
+    const orgIdSet = new Set<string>([session.organizationId]);
     const visitedDoctorsByRes = new Map<string, { name: string; orgId: string }>();
 
-    const digits = String(patientProf.phone ?? "").replace(/\D/g, "");
-    const last10 = digits.length >= 10 ? digits.slice(-10) : digits;
-    if (last10) {
+    const { last10 } = normalizeCanonicalPhone(patientProf.phone);
+    if (last10.length === 10) {
       const { data: appts } = await admin
         .from("appointments")
         .select("organization_id, resource_id, network_doctor_id, resource:booking_resources(id, name)")
+        .neq("status", "cancelled")
         .ilike("customer_phone", `%${last10}`)
         .limit(40);
       for (const a of appts ?? []) {
@@ -256,12 +236,11 @@ export async function GET(request: Request) {
     }
 
     const orgIds = Array.from(orgIdSet);
-    const [{ data: orgRows }, { data: bpRows }, { data: linkRows }] = await Promise.all([
-      admin.from("organizations").select("id, name, cln_code, category, phone").in("id", orgIds),
+    const [{ data: bpRows }, { data: linkRows }] = await Promise.all([
       admin.from("booking_pages").select("organization_id, slug, active").in("organization_id", orgIds).eq("active", true),
       admin
         .from("doctor_clinic_links")
-        .select("doctor_id, organization_id, resource_id, role, status, payment_mode, doctor:network_doctors(id, doc_code, full_name, specialty, phone_e164), org:organizations(id, name, cln_code, phone)")
+        .select("doctor_id, organization_id, resource_id, role, status, payment_mode, doctor:network_doctors(id, doc_code, full_name, specialty), org:organizations(id, name, cln_code)")
         .in("organization_id", orgIds)
         .eq("status", "active"),
     ]);
@@ -271,20 +250,15 @@ export async function GET(request: Request) {
       if (!slugByOrg.has(bp.organization_id)) slugByOrg.set(bp.organization_id, bp.slug);
     }
 
-    // Also inspect doctor_ids we matched so we pull ALL their mapped chambers across ANY clinic
     const matchedDoctorIds = Array.from(
-      new Set(
-        (linkRows ?? [])
-          .map((l: any) => l.doctor_id)
-          .filter(Boolean)
-      )
+      new Set((linkRows ?? []).map((l: any) => l.doctor_id).filter(Boolean))
     );
 
     const allDocChambersRes =
       matchedDoctorIds.length > 0
         ? await admin
             .from("doctor_clinic_links")
-            .select("doctor_id, organization_id, resource_id, role, status, payment_mode, doctor:network_doctors(id, doc_code, full_name, specialty, phone_e164), org:organizations(id, name, cln_code, phone)")
+            .select("doctor_id, organization_id, resource_id, role, status, payment_mode, doctor:network_doctors(id, doc_code, full_name, specialty), org:organizations(id, name, cln_code)")
             .in("doctor_id", matchedDoctorIds)
             .eq("status", "active")
         : { data: [] as any[] };
@@ -295,9 +269,12 @@ export async function GET(request: Request) {
     }
 
     const fullOrgIds = Array.from(orgIdSet);
-    const { data: extraBpRows } = fullOrgIds.length
-      ? await admin.from("booking_pages").select("organization_id, slug, active").in("organization_id", fullOrgIds).eq("active", true)
-      : { data: [] as any[] };
+    const [{ data: orgRows }, { data: extraBpRows }] = fullOrgIds.length
+      ? await Promise.all([
+          admin.from("organizations").select("id, name, cln_code").in("id", fullOrgIds),
+          admin.from("booking_pages").select("organization_id, slug, active").in("organization_id", fullOrgIds).eq("active", true),
+        ])
+      : [{ data: [] as any[] }, { data: [] as any[] }];
 
     for (const bp of extraBpRows ?? []) {
       if (!slugByOrg.has(bp.organization_id)) slugByOrg.set(bp.organization_id, bp.slug);
@@ -328,7 +305,7 @@ export async function GET(request: Request) {
         slug: slugByOrg.get(oid) || pubPage?.slug || "",
         locality,
         pincode: addrObj.postal_code || portalData?.organization?.pincode || "",
-        phone: firstLoc?.phone || orgRow?.phone || "",
+        phone: firstLoc?.phone || "",
         locations: pubPage?.locations ?? [],
         services: pubPage?.services ?? [],
         resources: pubPage?.resources ?? [],
@@ -336,7 +313,7 @@ export async function GET(request: Request) {
       };
     });
 
-    // Build Doctor 360 directory with all mapped chambers
+    // Build Doctor 360 directory with all mapped chambers (never exposing personal phone_e164)
     const doctorMap = new Map<string, any>();
     for (const l of allLinks as any[]) {
       const docObj = Array.isArray(l.doctor) ? l.doctor[0] : l.doctor;
@@ -357,7 +334,6 @@ export async function GET(request: Request) {
           doc_code: docObj.doc_code || null,
           full_name: docObj.full_name,
           specialty: docObj.specialty || "General Practice",
-          phone_e164: docObj.phone_e164 || "",
           chambers: [],
         });
       }
@@ -378,14 +354,13 @@ export async function GET(request: Request) {
           chamber_name: clinicInfo?.locations?.[0]?.name || orgObj?.name || "Main Chamber",
           locality: clinicInfo?.locality || "",
           pincode: clinicInfo?.pincode || "",
-          phone: clinicInfo?.phone || orgObj?.phone || "",
+          phone: clinicInfo?.phone || "",
           resource_id: l.resource_id,
           services: clinicServices,
         });
       }
     }
 
-    // Fallback: include primary_doctor / visited resources if not yet in network_doctors
     if (doctorMap.size === 0 && clinics.length > 0) {
       const c0 = clinics[0];
       const res0 = c0.resources?.[0];
@@ -394,7 +369,6 @@ export async function GET(request: Request) {
         doc_code: null,
         full_name: res0?.name || portalData.primary_doctor || "Attending Doctor",
         specialty: res0?.specialization || "Specialist Care",
-        phone_e164: c0.phone || "",
         chambers: [
           {
             organization_id: c0.organization_id,
@@ -422,9 +396,9 @@ export async function GET(request: Request) {
       },
       { headers }
     );
-  } catch (err: any) {
+  } catch (err) {
     console.error("[PATIENT_BOOKING_DIR_GET]", err);
-    return NextResponse.json({ error: err?.message || "Failed to load directory." }, { status: 500, headers });
+    return NextResponse.json({ error: "Failed to load directory." }, { status: 500, headers });
   }
 }
 
@@ -444,6 +418,7 @@ export async function POST(request: Request) {
       relation?: string;
       contact_name?: string;
       contact_phone?: string;
+      care_consent?: boolean;
       notes?: string;
       service_name?: string;
       clinic_name?: string;
@@ -451,11 +426,12 @@ export async function POST(request: Request) {
       location_name?: string;
     };
 
-    if (!body.starts_at || Number.isNaN(Date.parse(body.starts_at))) {
+    const parsedStartsAt = body.starts_at ? Date.parse(body.starts_at) : Number.NaN;
+    if (!body.starts_at || Number.isNaN(parsedStartsAt)) {
       return NextResponse.json({ error: "Please choose a valid appointment date & time." }, { status: 400, headers });
     }
 
-    if (body.demo) {
+    if (body.demo === true) {
       return NextResponse.json(
         {
           ok: true,
@@ -464,7 +440,7 @@ export async function POST(request: Request) {
           appointment: {
             id: `demo-apt-${Date.now()}`,
             starts_at: body.starts_at,
-            ends_at: new Date(Date.parse(body.starts_at) + 30 * 60000).toISOString(),
+            ends_at: new Date(parsedStartsAt + 30 * 60000).toISOString(),
             status: "confirmed",
             payment_status: "pay_at_clinic",
             payment: null,
@@ -482,41 +458,43 @@ export async function POST(request: Request) {
       );
     }
 
-    const admin = adminClient();
+    if (parsedStartsAt <= Date.now()) {
+      return NextResponse.json({ error: "Appointment time must be in the future." }, { status: 400, headers });
+    }
+
+    const admin = createServiceAdminClient();
     if (!admin) return NextResponse.json({ error: "Service unavailable." }, { status: 503, headers });
 
-    const sessionToken = cookieValue(request) || request.headers.get("x-patient-session-token") || "";
-    if (!/^[a-f0-9]{64}$/.test(sessionToken)) {
+    const session = await verifyPatientPortalSession(request, admin, new Set(["bookings", "all"]));
+    if (!session) {
       return NextResponse.json({ error: "Unauthorized session." }, { status: 401, headers });
     }
-
-    const { data: portalData } = await admin.rpc("get_patient_portal", { p_token: sessionToken });
-    if (!portalData?.patient?.id) {
-      return NextResponse.json({ error: "Invalid portal session." }, { status: 401, headers });
+    if (session.forbiddenScope) {
+      return NextResponse.json({ error: "Session scope does not allow booking." }, { status: 403, headers });
     }
 
-    const { data: patientProf } = await admin
-      .from("patient_profiles")
-      .select("id, full_name, phone, email")
-      .eq("id", portalData.patient.id)
-      .maybeSingle();
-
+    const patientProf = session.patient;
     const pSlug = String(body.slug ?? "").trim();
     const pResource = String(body.resource_id ?? "").trim();
     const pLocation = String(body.location_id ?? "").trim();
     const pService = String(body.service_id ?? "").trim();
-    if (!pSlug || !pResource || !pLocation || !pService) {
-      return NextResponse.json({ error: "Incomplete clinic, doctor, or service selection." }, { status: 400, headers });
+    if (!pSlug || !UUID_RE.test(pResource) || !UUID_RE.test(pLocation) || !UUID_RE.test(pService)) {
+      return NextResponse.json({ error: "Incomplete or invalid clinic, doctor, or service selection." }, { status: 400, headers });
     }
 
     const isOther = body.for_whom === "other";
-    const customerName = (isOther ? body.patient_name : patientProf?.full_name || body.patient_name || "").trim();
-    const customerPhone = (isOther ? body.patient_phone : patientProf?.phone || body.patient_phone || "").trim();
-    const contactName = (body.contact_name || patientProf?.full_name || customerName).trim();
-    const contactPhone = (body.contact_phone || patientProf?.phone || customerPhone).trim();
+    const allowedRelations = new Set(["self", "child", "parent", "spouse", "relative", "other"]);
+    const normalizedRelation = isOther
+      ? (allowedRelations.has(String(body.relation ?? "")) ? String(body.relation) : "other")
+      : "self";
 
-    if (!customerName || !customerPhone) {
-      return NextResponse.json({ error: "Patient name and phone number are required." }, { status: 400, headers });
+    const customerName = (isOther ? body.patient_name : patientProf.full_name || body.patient_name || "").trim().slice(0, 120);
+    const customerPhone = (isOther ? body.patient_phone : patientProf.phone || body.patient_phone || "").trim().slice(0, 30);
+    const contactName = (body.contact_name || patientProf.full_name || customerName).trim().slice(0, 120);
+    const contactPhone = (body.contact_phone || patientProf.phone || customerPhone).trim().slice(0, 30);
+
+    if (!customerName || customerPhone.replace(/\D/g, "").length < 10) {
+      return NextResponse.json({ error: "Patient name and a valid 10-digit phone number are required." }, { status: 400, headers });
     }
 
     const { data: created, error: createErr } = await admin.rpc("create_public_appointment_v2", {
@@ -527,10 +505,10 @@ export async function POST(request: Request) {
       p_starts_at: body.starts_at,
       p_customer_name: customerName,
       p_customer_phone: customerPhone,
-      p_customer_email: patientProf?.email || "",
-      p_notes: body.notes || (isOther ? `Booked via Care Pass for ${body.relation || "family"}` : "Booked via Care Pass"),
+      p_customer_email: patientProf.email || "",
+      p_notes: String(body.notes ?? "").trim().slice(0, 300) || (isOther ? `Booked via Care Pass for ${normalizedRelation}` : "Booked via Care Pass"),
       p_intake: {
-        care_communications_consent: true,
+        care_communications_consent: isOther ? body.care_consent === true : body.care_consent !== false,
         marketing_consent: false,
       },
     });
@@ -539,25 +517,45 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: createErr?.message || "Could not reserve slot." }, { status: 409, headers });
     }
 
-    await admin.rpc("attach_public_booking_identity", {
+    const { error: identErr } = await admin.rpc("attach_public_booking_identity", {
       p_booking_reference: created.booking_reference,
       p_manage_token: created.manage_token,
       p_booking_contact_name: contactName,
       p_booking_contact_phone: contactPhone,
-      p_patient_relationship: isOther ? body.relation || "child" : "self",
+      p_patient_relationship: normalizedRelation,
       p_patient_date_of_birth: null,
     });
+    if (identErr) {
+      console.warn("[PATIENT_BOOKING_DIR_POST] Identity attach warning:", identErr.message);
+    }
 
     return NextResponse.json(
       {
         ok: true,
         booking_reference: created.booking_reference,
         starts_at: created.starts_at,
+        appointment: created.appointment_id
+          ? {
+              id: created.appointment_id,
+              starts_at: created.starts_at || body.starts_at,
+              ends_at: created.ends_at || new Date(parsedStartsAt + 30 * 60000).toISOString(),
+              status: "confirmed",
+              payment_status: "pay_at_clinic",
+              payment: null,
+              service_id: pService,
+              location_id: pLocation,
+              resource_id: pResource,
+              service: body.service_name || "Consultation",
+              location: body.location_name || body.clinic_name || "Main Chamber",
+              provider: body.doctor_name || "Attending Doctor",
+              slug: pSlug,
+            }
+          : undefined,
       },
       { headers }
     );
-  } catch (err: any) {
+  } catch (err) {
     console.error("[PATIENT_BOOKING_DIR_POST]", err);
-    return NextResponse.json({ error: err?.message || "Failed to book appointment." }, { status: 500, headers });
+    return NextResponse.json({ error: "Failed to book appointment." }, { status: 500, headers });
   }
 }

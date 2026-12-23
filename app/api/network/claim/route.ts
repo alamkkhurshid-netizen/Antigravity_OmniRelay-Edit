@@ -53,13 +53,10 @@ export async function POST(request: Request) {
   const linkedClinics = (links ?? []).map((l: any) => {
     const org = Array.isArray(l.org) ? l.org[0] : l.org;
     return {
-      link_id: l.id,
-      organization_id: l.organization_id,
       clinic_name: org?.name ?? "Clinic",
       cln_code: org?.cln_code ?? null,
       role: l.role,
       status: l.status,
-      payment_mode: l.payment_mode,
     };
   });
 
@@ -70,7 +67,7 @@ export async function POST(request: Request) {
 
   const directIdentityMatch =
     (Boolean(docEmail) && userEmail === docEmail) ||
-    (Boolean(docPhoneDigits) && userPhoneDigits === docPhoneDigits) ||
+    (Boolean(docPhoneDigits) && userPhoneDigits.length === 10 && userPhoneDigits === docPhoneDigits) ||
     doc.user_id === user.id;
 
   if (action === "lookup") {
@@ -86,9 +83,10 @@ export async function POST(request: Request) {
         masked_email: maskEmail(doc.email),
         already_yours: doc.user_id === user.id,
         direct_match: directIdentityMatch,
-        requires_phone_confirm: Boolean(docPhoneDigits) && !directIdentityMatch,
+        requires_otp: !directIdentityMatch && Boolean(docEmail),
+        has_contact_for_claim: Boolean(docEmail) || Boolean(docPhoneDigits && userPhoneDigits === docPhoneDigits),
       },
-      linked_clinics: linkedClinics,
+      linked_clinics: directIdentityMatch ? linkedClinics : [],
     });
   }
 
@@ -130,14 +128,10 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "This Doctor ID is already claimed by another account." }, { status: 409 });
     }
 
-    const inputPhoneDigits = String(body.confirm_phone ?? "").replace(/\D/g, "").slice(-10);
     const otpCode = String(body.otp_code ?? "").trim();
 
     let verified = directIdentityMatch;
-    if (!verified && docPhoneDigits && inputPhoneDigits && inputPhoneDigits === docPhoneDigits) {
-      verified = true;
-    }
-    if (!verified && otpCode) {
+    if (!verified && otpCode && /^\d{6}$/.test(otpCode)) {
       const { data: challenge } = await admin
         .from("doctor_claim_challenges")
         .select("id")
@@ -158,19 +152,15 @@ export async function POST(request: Request) {
           .eq("id", challenge.id);
       }
     }
-    if (!verified && !docPhoneDigits && !docEmail) {
-      // Doctor was pre-issued by name only without contact metadata
-      verified = true;
-    }
 
     if (!verified) {
       return NextResponse.json(
-        { error: "Please confirm the phone number registered on this Doctor ID or enter the verification code." },
+        { error: "Sign in with the email/phone registered on this Doctor ID, or enter the 6-digit email OTP." },
         { status: 403 }
       );
     }
 
-    const { error: updateErr } = await admin
+    let claimQuery = admin
       .from("network_doctors")
       .update({
         user_id: user.id,
@@ -180,8 +170,15 @@ export async function POST(request: Request) {
       })
       .eq("id", doc.id);
 
-    if (updateErr) {
-      return NextResponse.json({ error: updateErr.message }, { status: 409 });
+    claimQuery = doc.user_id ? claimQuery.eq("user_id", user.id) : claimQuery.is("user_id", null);
+
+    const { data: claimedRow, error: updateErr } = await claimQuery.select("id").maybeSingle();
+
+    if (updateErr || !claimedRow) {
+      return NextResponse.json(
+        { error: updateErr?.message || "This Doctor ID was already claimed by another user." },
+        { status: 409 }
+      );
     }
 
     return NextResponse.json({

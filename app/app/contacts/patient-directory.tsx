@@ -259,7 +259,7 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
     })});
     const result=await response.json().catch(()=>({})) as {patient?:Patient;error?:string};
     if(!response.ok||!result.patient)setError(result.error??"Profile could not be saved.");
-    else{setPatientRows((current)=>current.map((item)=>item.id===result.patient!.id?{...result.patient!,avatar_url:item.avatar_url}:item));setEditing(false)}
+    else{setPatientRows((current)=>current.map((item)=>item.id===result.patient!.id?{...result.patient!,avatar_url:item.avatar_url}:item));setEditing(false);setNotice("Patient profile saved.");}
     setSaving(false);
   }
 
@@ -1821,6 +1821,9 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
                                       const json=await res.json().catch(()=>({}));
                                       setDocumentRows((curr)=>curr.map((d)=>d.id===item.id?{...d,doctor_remark:remark,reviewed_by:json.report?.reviewed_by||d.doctor_name||"Doctor",reviewed_at:new Date().toISOString()}:d));
                                       setNotice("Doctor remark saved and pushed to Patient Care Pass.");
+                                    } else {
+                                      const err=await res.json().catch(()=>({}));
+                                      setError(String(err.error||"Unable to save doctor remark."));
                                     }
                                   }}
                                   className="rounded bg-[#087fb9] px-2 py-1 text-[10px] font-bold text-white disabled:opacity-50 cursor-pointer shrink-0"
@@ -2169,6 +2172,9 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
                             const json=await res.json().catch(()=>({}));
                             setDocumentRows((curr)=>curr.map((d)=>d.id===item.id?{...d,doctor_remark:remark,reviewed_by:json.report?.reviewed_by||d.doctor_name||"Doctor",reviewed_at:new Date().toISOString()}:d));
                             setNotice("Doctor remark saved and pushed to Patient Care Pass.");
+                          } else {
+                            const err=await res.json().catch(()=>({}));
+                            setError(String(err.error||"Unable to save doctor remark."));
                           }
                         }}
                         className="rounded-lg bg-[#087fb9] px-2.5 py-1 text-[11px] font-bold text-white disabled:opacity-50 cursor-pointer shrink-0"

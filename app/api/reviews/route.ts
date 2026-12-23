@@ -1,18 +1,15 @@
 import { NextResponse } from "next/server";
-import { getWorkspace } from "@/lib/workspace";
+import { requireClinicMember } from "@/lib/workspace";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { generateReviewShortCode, resolveGoogleReviewUrl } from "@/lib/reviews/links";
 import { dispatchDueReviewRequests, type ReviewDispatchSummary } from "@/lib/reviews/dispatcher";
 
 export async function GET() {
-  const { supabase, organization } = await getWorkspace();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user || !organization) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const gate = await requireClinicMember("member");
+  if (!gate.ok) {
+    return NextResponse.json({ error: gate.error }, { status: gate.status });
   }
+  const { organization } = gate;
 
   const admin = createAdminClient();
   const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
@@ -74,14 +71,11 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  const { supabase, organization } = await getWorkspace();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user || !organization) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const gate = await requireClinicMember("member");
+  if (!gate.ok) {
+    return NextResponse.json({ error: gate.error }, { status: gate.status });
   }
+  const { organization } = gate;
 
   try {
     const body = (await request.json()) as {
@@ -146,14 +140,11 @@ export async function POST(request: Request) {
 }
 
 export async function PATCH(request: Request) {
-  const { supabase, organization } = await getWorkspace();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user || !organization) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const gate = await requireClinicMember("member");
+  if (!gate.ok) {
+    return NextResponse.json({ error: gate.error }, { status: gate.status });
   }
+  const { organization } = gate;
 
   try {
     const body = (await request.json()) as { feedbackId?: string; resolved?: boolean };

@@ -25,6 +25,7 @@ export function DoctorChambersReports() {
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [savingId, setSavingId] = useState<string | null>(null);
   const [banner, setBanner] = useState("");
+  const [errorBanner, setErrorBanner] = useState("");
   const [summaryTarget, setSummaryTarget] = useState<{ phone: string; name: string } | null>(null);
 
   const load = useCallback(async () => {
@@ -52,15 +53,22 @@ export function DoctorChambersReports() {
     if (!remark) return;
     setSavingId(id);
     setBanner("");
-    const res = await fetch("/api/network/doctor-reports", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ document_id: id, doctor_remark: remark }),
-    });
-    setSavingId(null);
-    if (res.ok) {
-      setBanner("Remark saved & pushed to patient's Care Pass.");
-      await load();
+    setErrorBanner("");
+    try {
+      const res = await fetch("/api/network/doctor-reports", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ document_id: id, doctor_remark: remark }),
+      });
+      if (res.ok) {
+        setBanner("Remark saved & pushed to patient's Care Pass.");
+        await load();
+      } else {
+        const err = await res.json().catch(() => ({}));
+        setErrorBanner(String(err.error || "Unable to save remark."));
+      }
+    } finally {
+      setSavingId(null);
     }
   }
 
@@ -76,6 +84,12 @@ export function DoctorChambersReports() {
       {banner && (
         <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2 text-xs font-semibold text-emerald-800">
           ✓ {banner}
+        </div>
+      )}
+      {errorBanner && (
+        <div className="rounded-xl bg-rose-50 border border-rose-200 px-3 py-2 text-xs font-semibold text-rose-700 flex items-center justify-between">
+          <span>{errorBanner}</span>
+          <button type="button" onClick={() => setErrorBanner("")} className="font-bold cursor-pointer">✕</button>
         </div>
       )}
 
