@@ -59,6 +59,10 @@ export async function POST(request: Request) {
 
       orderId = String(orderData.order_id || "");
       paymentId = String(paymentData.cf_payment_id || orderData.cf_order_id || orderId);
+      const cfCurrency = String(orderData.order_currency || paymentData.payment_currency || "INR").toUpperCase();
+      if (cfCurrency !== "INR") {
+        return NextResponse.json({ error: "Unsupported currency" }, { status: 400 });
+      }
       const amountInr = Number(orderData.order_amount ?? paymentData.payment_amount ?? 0);
       totalPaise = Math.round(amountInr * 100);
       notesOrgId = orderData.order_tags?.organization_id;
@@ -84,8 +88,8 @@ export async function POST(request: Request) {
       }
     }
 
-    if (!paymentId) {
-      return NextResponse.json({ error: "Missing payment identifier" }, { status: 400 });
+    if (!paymentId || !orderId) {
+      return NextResponse.json({ error: "Missing payment or order identifier" }, { status: 400 });
     }
 
     // Check if this payment is for a SaaS Subscription (saas_billing_orders)
@@ -96,8 +100,8 @@ export async function POST(request: Request) {
       .maybeSingle();
 
     if (saasOrder) {
-      // Amount verification guard (F-15 remediation)
-      if (totalPaise > 0 && Math.abs(saasOrder.amount_paise - totalPaise) > 100) {
+      // Exact paise equality verification (prevents <= 0 bypass or tolerance tampering)
+      if (!Number.isFinite(totalPaise) || totalPaise <= 0 || totalPaise !== saasOrder.amount_paise) {
         console.error(`[Billing Webhook] SaaS Amount mismatch: Expected ${saasOrder.amount_paise}, received ${totalPaise}`);
         return NextResponse.json({ error: "PAYMENT_AMOUNT_MISMATCH" }, { status: 400 });
       }

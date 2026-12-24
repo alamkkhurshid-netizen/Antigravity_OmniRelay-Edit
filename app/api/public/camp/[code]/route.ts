@@ -157,8 +157,7 @@ export async function POST(
       {
         ok: true,
         already_registered: true,
-        status: dupRec.status,
-        certificate_code: dupRec.certificate_code,
+        message: "Phone number is already registered for this vaccination camp.",
       },
       { headers: NO_STORE_HEADERS }
     );

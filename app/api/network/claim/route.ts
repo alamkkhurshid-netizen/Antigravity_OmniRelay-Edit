@@ -94,7 +94,21 @@ export async function POST(request: Request) {
     if (doc.user_id && doc.user_id !== user.id) {
       return NextResponse.json({ error: "This Doctor ID is already claimed by another account." }, { status: 409 });
     }
-    const otpCode = String(crypto.randomInt(100000, 999999));
+    if (!docEmail) {
+      return NextResponse.json({ error: "No verified email is registered on this Doctor ID." }, { status: 400 });
+    }
+    const recentCutoff = new Date(Date.now() - 15 * 60 * 1000).toISOString();
+    const { count: recentCount } = await admin
+      .from("doctor_claim_challenges")
+      .select("id", { count: "exact", head: true })
+      .eq("doctor_id", doc.id)
+      .eq("user_id", user.id)
+      .gte("created_at", recentCutoff);
+    if ((recentCount ?? 0) >= 3) {
+      return NextResponse.json({ error: "Too many verification codes requested. Wait 15 minutes." }, { status: 429 });
+    }
+
+    const otpCode = String(crypto.randomInt(100000, 1000000));
     await admin.from("doctor_claim_challenges").insert({
       doctor_id: doc.id,
       user_id: user.id,
@@ -134,10 +148,9 @@ export async function POST(request: Request) {
     if (!verified && otpCode && /^\d{6}$/.test(otpCode)) {
       const { data: challenge } = await admin
         .from("doctor_claim_challenges")
-        .select("id")
+        .select("id, otp_code, attempts")
         .eq("doctor_id", doc.id)
         .eq("user_id", user.id)
-        .eq("otp_code", otpCode)
         .is("verified_at", null)
         .gt("expires_at", new Date().toISOString())
         .order("created_at", { ascending: false })
@@ -145,11 +158,28 @@ export async function POST(request: Request) {
         .maybeSingle();
 
       if (challenge) {
-        verified = true;
-        await admin
-          .from("doctor_claim_challenges")
-          .update({ verified_at: new Date().toISOString() })
-          .eq("id", challenge.id);
+        const attempts = Number((challenge as { attempts?: number }).attempts ?? 0);
+        if (attempts >= 5) {
+          return NextResponse.json(
+            { error: "Maximum OTP verification attempts exceeded. Request a new code." },
+            { status: 429 }
+          );
+        }
+        const storedBuf = Buffer.from(String(challenge.otp_code || ""), "utf8");
+        const suppliedBuf = Buffer.from(otpCode, "utf8");
+        const otpMatch = storedBuf.length === suppliedBuf.length && crypto.timingSafeEqual(storedBuf, suppliedBuf);
+        if (otpMatch) {
+          verified = true;
+          await admin
+            .from("doctor_claim_challenges")
+            .update({ verified_at: new Date().toISOString() })
+            .eq("id", challenge.id);
+        } else {
+          await admin
+            .from("doctor_claim_challenges")
+            .update({ attempts: attempts + 1 })
+            .eq("id", challenge.id);
+        }
       }
     }
 

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isWorkerPaused, recordWorkerPauseAudit } from "@/lib/runtime-controls";
+import { timingSafeTokenEqual } from "@/lib/voice/security";
 import {
   buildDailyRosterData,
   generateDailyRosterCsv,
@@ -45,6 +46,12 @@ function getLocalClock(now: Date, timeZone: string) {
 }
 
 export async function GET(request: Request) {
+  const cronSecret = process.env.CRON_SECRET;
+  const authToken = (request.headers.get("authorization") || "").replace(/^Bearer\s+/i, "").trim();
+  if (!cronSecret || !timingSafeTokenEqual(authToken, cronSecret)) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
   const pauseCheck = await isWorkerPaused("roster_dispatch");
   if (pauseCheck.paused) {
     await recordWorkerPauseAudit("roster_dispatch", {
@@ -52,12 +59,6 @@ export async function GET(request: Request) {
       message: pauseCheck.reason ?? "doctor-shift-alerts-cron",
     });
     return NextResponse.json({ skipped: true, reason: pauseCheck.reason });
-  }
-
-  const cronSecret = process.env.CRON_SECRET;
-  const authHeader = request.headers.get("authorization");
-  if (cronSecret && authHeader !== `Bearer ${cronSecret}`) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
   const url = new URL(request.url);

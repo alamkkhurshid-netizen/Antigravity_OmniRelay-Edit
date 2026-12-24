@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getWorkspace } from "@/lib/workspace";
+import { requireClinicMember } from "@/lib/workspace";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { dispatchPatientVaultWhatsapp } from "@/lib/patient/send-rx-whatsapp";
 
@@ -40,14 +40,11 @@ const clean = (value: unknown) =>
   typeof value === "string" ? value.trim() || null : null;
 
 export async function POST(request: Request) {
-  const { supabase, organization } = await getWorkspace();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
-  if (!organization) {
-    return NextResponse.json({ error: "Workspace not found." }, { status: 409 });
+  const gate = await requireClinicMember("admin");
+  if (!gate.ok) {
+    return NextResponse.json({ error: gate.error }, { status: gate.status });
   }
+  const { supabase, organization, user } = gate;
 
   const payload = (await request.json().catch(() => ({}))) as Payload;
   const patientId = clean(payload.patientId);
@@ -189,7 +186,7 @@ export async function POST(request: Request) {
           patientName: patient.full_name,
           rawPhone: targetPhone,
           doctorName: clean(payload.doctorName),
-          siteUrlFallback: new URL(request.url).origin,
+          siteUrlFallback: process.env.NEXT_PUBLIC_APP_URL || "https://synthycon.com",
           rxNumber: data.prescription.prescription_number,
           medicinesSummary: medsSummary,
         });

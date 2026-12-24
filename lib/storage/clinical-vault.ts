@@ -105,6 +105,9 @@ export function createR2PresignedGetUrl(params: {
   const cleanBucket = params.storageBucket.startsWith("r2:")
     ? params.storageBucket.slice(3).trim() || cfg.bucket
     : cfg.bucket;
+  if (cleanBucket !== cfg.bucket) {
+    return null;
+  }
 
   const expiresIn = Math.max(60, Math.min(3600, Math.round(params.expiresInSeconds ?? 900)));
   const host = `${cfg.accountId}.r2.cloudflarestorage.com`;
@@ -118,6 +121,7 @@ export function createR2PresignedGetUrl(params: {
     ["X-Amz-Date", amzDate],
     ["X-Amz-Expires", String(expiresIn)],
     ["X-Amz-SignedHeaders", "host"],
+    ["response-content-disposition", "attachment"],
   ];
   queryParams.sort((a, b) => a[0].localeCompare(b[0]));
 
@@ -223,6 +227,7 @@ export async function deleteClinicalObject(params: {
     const r2 = readR2Config();
     if (!r2) return;
     const cleanBucket = bucket.slice(3).trim() || r2.bucket;
+    if (cleanBucket !== r2.bucket) return;
     const signed = signR2Request({
       cfg: r2,
       method: "DELETE",

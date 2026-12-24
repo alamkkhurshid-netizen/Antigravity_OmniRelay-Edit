@@ -67,7 +67,7 @@ export async function GET(request: Request) {
     if (!admin) {
       return NextResponse.json({ error: "Service unavailable." }, { status: 503, headers: NO_STORE_HEADERS });
     }
-    const session = await verifyPatientPortalSession(request, admin, new Set(["records", "bookings", "all"]));
+    const session = await verifyPatientPortalSession(request, admin, new Set(["records", "all"]));
     if (!session) {
       return NextResponse.json({ error: "Unauthorized session." }, { status: 401, headers: NO_STORE_HEADERS });
     }

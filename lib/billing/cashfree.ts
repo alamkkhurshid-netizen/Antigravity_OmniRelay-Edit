@@ -168,6 +168,13 @@ export function verifyCashfreeWebhookSignature(
   const secret = process.env.CASHFREE_SECRET_KEY;
   if (!secret || !signature || !timestamp) return false;
 
+  const tsNum = Number(timestamp);
+  if (!Number.isFinite(tsNum) || tsNum <= 0) return false;
+  const tsMs = tsNum > 1e12 ? tsNum : tsNum * 1000;
+  if (Math.abs(Date.now() - tsMs) > 300_000) {
+    return false;
+  }
+
   try {
     const signedPayload = `${timestamp}${rawBody}`;
     const expectedSignature = crypto

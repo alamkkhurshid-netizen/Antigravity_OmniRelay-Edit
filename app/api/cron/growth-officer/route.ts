@@ -2,12 +2,13 @@ import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { GoogleGenerativeAI } from "@google/generative-ai";
 import { isWorkerPaused, recordWorkerPauseAudit } from "@/lib/runtime-controls";
+import { timingSafeTokenEqual } from "@/lib/voice/security";
 
 export async function GET(req: Request) {
   try {
-    // 1. Verify Vercel Cron Security Header
-    const authHeader = req.headers.get("authorization");
-    if (!process.env.CRON_SECRET || authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
+    const cronSecret = process.env.CRON_SECRET;
+    const token = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "").trim();
+    if (!cronSecret || !timingSafeTokenEqual(token, cronSecret)) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 

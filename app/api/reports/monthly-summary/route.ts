@@ -129,10 +129,13 @@ export async function GET(request: Request) {
 
   if (format === "html") {
     const html = generateMonthlyReportHtml(metrics);
+    const safeSlug = month.toLowerCase().replace(/[^a-z0-9_-]+/g, "-").slice(0, 32) || "report";
     return new Response(html, {
       headers: {
         "Content-Type": "text/html; charset=utf-8",
-        "Content-Disposition": `inline; filename="synthycon-report-${month.toLowerCase().replace(/\s+/g, "-")}.html"`,
+        "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'",
+        "X-Content-Type-Options": "nosniff",
+        "Content-Disposition": `inline; filename="synthycon-report-${safeSlug}.html"`,
       },
     });
   }

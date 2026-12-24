@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { queueDoctorWhatsAppMessage } from "@/lib/network/doctor-whatsapp";
 import { isWorkerPaused, recordWorkerPauseAudit } from "@/lib/runtime-controls";
+import { timingSafeTokenEqual } from "@/lib/voice/security";
 import {
   buildDailyRosterData,
   buildDoctorWhatsAppRosterText,
@@ -12,6 +13,12 @@ import {
 } from "@/lib/daily-roster";
 
 export async function GET(request: Request) {
+  const token = (request.headers.get("authorization") || "").replace(/^Bearer\s+/i, "").trim();
+  const cronSecret = process.env.CRON_SECRET;
+  if (!cronSecret || !timingSafeTokenEqual(token, cronSecret)) {
+    return NextResponse.json({ error: "Unauthorized cron invocation." }, { status: 401 });
+  }
+
   // Worker Guard: Check if roster dispatch worker is paused
   const pauseCheck = await isWorkerPaused("roster_dispatch");
   if (pauseCheck.paused) {
@@ -21,16 +28,6 @@ export async function GET(request: Request) {
       message: `Daily roster dispatch skipped: ${pauseCheck.reason}`
     });
     return NextResponse.json({ status: "paused", message: pauseCheck.reason });
-  }
-
-  const authHeader = request.headers.get("authorization");
-  const cronSecret = process.env.CRON_SECRET;
-
-  if (cronSecret && authHeader !== `Bearer ${cronSecret}`) {
-    const url = new URL(request.url);
-    if (url.searchParams.get("secret") !== cronSecret) {
-      return NextResponse.json({ error: "Unauthorized cron invocation." }, { status: 401 });
-    }
   }
 
   let admin;

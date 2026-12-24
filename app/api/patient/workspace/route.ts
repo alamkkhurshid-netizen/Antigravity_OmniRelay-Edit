@@ -440,7 +440,7 @@ export async function POST(request: Request) {
   if ("error" in ctx) {
     return NextResponse.json({ error: ctx.error }, { status: ctx.status, headers: HEADERS });
   }
-  const { admin, account, scope } = ctx;
+  const { admin, account, scope, organizationId, isVerifiedIdentity } = ctx;
   const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
   const action = String(body.action ?? "");
 
@@ -562,15 +562,16 @@ export async function POST(request: Request) {
     if (!UUID_RE.test(appointmentId)) {
       return NextResponse.json({ error: "Valid Appointment ID is required." }, { status: 400, headers: HEADERS });
     }
-    const last10 = normalizeCanonicalPhone(String(account.phone_e164 ?? "")).last10;
+    const acctPhone = normalizeCanonicalPhone(String(account.phone_e164 ?? ""));
     const { data: appt } = await admin
       .from("appointments")
       .select("id, organization_id, customer_phone, status, reschedule_status")
       .eq("id", appointmentId)
       .maybeSingle();
 
-    const apptDigits = String(appt?.customer_phone ?? "").replace(/\D/g, "");
-    if (!appt || last10.length !== 10 || !apptDigits.endsWith(last10)) {
+    const apptPhone = normalizeCanonicalPhone(String(appt?.customer_phone ?? ""));
+    const crossOrgBlocked = appt && appt.organization_id !== organizationId && !isVerifiedIdentity;
+    if (!appt || crossOrgBlocked || acctPhone.e164.length < 10 || apptPhone.e164 !== acctPhone.e164) {
       return NextResponse.json({ error: "Appointment not found for this Care Pass." }, { status: 404, headers: HEADERS });
     }
     if (!["holiday_affected", "awaiting_patient_choice"].includes(String(appt.reschedule_status ?? ""))) {
@@ -817,7 +818,7 @@ export async function POST(request: Request) {
     }
     const { data: targetAppt } = await admin
       .from("appointments")
-      .select("id, organization_id, customer_phone, starts_at, ends_at, status")
+      .select("id, organization_id, resource_id, customer_phone, starts_at, ends_at, status")
       .eq("id", apptId)
       .maybeSingle();
 
@@ -825,9 +826,13 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Appointment not found." }, { status: 404, headers: HEADERS });
     }
 
-    const acctLast10 = normalizeCanonicalPhone(String(account.phone_e164 || "")).last10;
-    const apptLast10 = normalizeCanonicalPhone(String(targetAppt.customer_phone || "")).last10;
-    if (acctLast10.length !== 10 || acctLast10 !== apptLast10) {
+    if (targetAppt.organization_id !== organizationId && !isVerifiedIdentity) {
+      return NextResponse.json({ error: "Verified Care Pass identity required for other clinics." }, { status: 403, headers: HEADERS });
+    }
+
+    const acctPhone = normalizeCanonicalPhone(String(account.phone_e164 || ""));
+    const apptPhone = normalizeCanonicalPhone(String(targetAppt.customer_phone || ""));
+    if (acctPhone.e164.length < 10 || acctPhone.e164 !== apptPhone.e164) {
       return NextResponse.json({ error: "Unauthorized for this appointment." }, { status: 403, headers: HEADERS });
     }
 
@@ -835,15 +840,22 @@ export async function POST(request: Request) {
       if (targetAppt.status === "cancelled") {
         return NextResponse.json({ ok: true, status: "cancelled", organization_id: targetAppt.organization_id }, { headers: HEADERS });
       }
+      if (!["pending", "payment_pending", "confirmed", "rescheduling_required"].includes(String(targetAppt.status))) {
+        return NextResponse.json({ error: "Only active upcoming appointments can be cancelled." }, { status: 409, headers: HEADERS });
+      }
       const { error } = await admin
         .from("appointments")
         .update({ status: "cancelled", updated_at: new Date().toISOString() })
         .eq("id", apptId)
-        .eq("organization_id", targetAppt.organization_id);
+        .eq("organization_id", targetAppt.organization_id)
+        .in("status", ["pending", "payment_pending", "confirmed", "rescheduling_required"]);
       if (error) return NextResponse.json({ error: error.message }, { status: 409, headers: HEADERS });
       return NextResponse.json({ ok: true, status: "cancelled", organization_id: targetAppt.organization_id }, { headers: HEADERS });
     }
 
+    if (!["pending", "confirmed", "rescheduling_required"].includes(String(targetAppt.status))) {
+      return NextResponse.json({ error: "This appointment cannot be rescheduled." }, { status: 409, headers: HEADERS });
+    }
     const newStartsAt = String(body.starts_at ?? "").trim();
     const parsedStart = new Date(newStartsAt);
     if (!newStartsAt || Number.isNaN(parsedStart.getTime()) || parsedStart.getTime() < Date.now() - 5 * 60 * 1000) {
@@ -853,6 +865,22 @@ export async function POST(request: Request) {
     const oldEnd = new Date(String(targetAppt.ends_at || targetAppt.starts_at)).getTime();
     const durationMs = Number.isFinite(oldEnd - oldStart) && oldEnd > oldStart ? oldEnd - oldStart : 30 * 60 * 1000;
     const newEndsAt = new Date(parsedStart.getTime() + durationMs).toISOString();
+
+    if (targetAppt.resource_id) {
+      const { data: conflicts } = await admin
+        .from("appointments")
+        .select("id")
+        .eq("organization_id", targetAppt.organization_id)
+        .eq("resource_id", targetAppt.resource_id)
+        .neq("id", apptId)
+        .not("status", "in", '("cancelled","no_show")')
+        .lt("starts_at", newEndsAt)
+        .gt("ends_at", parsedStart.toISOString())
+        .limit(1);
+      if (conflicts && conflicts.length > 0) {
+        return NextResponse.json({ error: "Selected time slot is no longer available." }, { status: 409, headers: HEADERS });
+      }
+    }
 
     const { error } = await admin
       .from("appointments")
@@ -1156,13 +1184,37 @@ export async function POST(request: Request) {
 
   if (action === "mark_med_taken" || action === "family_care_checkin") {
     const todayDate = getIstDateKey();
-    const targetId = String(
-      action === "mark_med_taken"
-        ? body.reminder_id || body.target_id || body.label || "dose"
-        : body.family_member_id || body.target_id || "family"
-    )
-      .trim()
-      .slice(0, 80);
+    let targetId = "";
+    if (action === "mark_med_taken") {
+      const reminderId = String(body.reminder_id ?? "").trim();
+      if (UUID_RE.test(reminderId)) {
+        const { data: ownedRem } = await admin
+          .from("medicine_reminders")
+          .select("id")
+          .eq("id", reminderId)
+          .eq("account_id", account.id)
+          .maybeSingle();
+        if (!ownedRem) {
+          return NextResponse.json({ error: "Medicine reminder not found for this account." }, { status: 403, headers: HEADERS });
+        }
+        targetId = reminderId;
+      } else {
+        // Daily fallback cap on unlinked custom check-ins to prevent coin farming
+        const { count: medClaimsToday } = await admin
+          .from("patient_daily_actions")
+          .select("id", { count: "exact", head: true })
+          .eq("account_id", account.id)
+          .eq("action_date", todayDate)
+          .eq("action_type", "med_taken");
+        if ((medClaimsToday ?? 0) >= 5) {
+          const { data: coinRow } = await admin.from("patient_care_coins").select("balance").eq("account_id", account.id).maybeSingle();
+          return NextResponse.json({ ok: true, already_logged_today: true, coins_awarded: 0, balance: Number(coinRow?.balance ?? 0) }, { headers: HEADERS });
+        }
+        targetId = String(body.target_id || body.label || "dose").trim().slice(0, 80);
+      }
+    } else {
+      targetId = String(body.family_member_id || body.target_id || "family").trim().slice(0, 80);
+    }
 
     if (action === "family_care_checkin" && body.family_member_id) {
       const famId = String(body.family_member_id).trim();
@@ -1195,6 +1247,14 @@ export async function POST(request: Request) {
 
     const reward = action === "mark_med_taken" ? 10 : 5;
     const label = String(body.label ?? (action === "mark_med_taken" ? "Medicine dose taken" : "Family care check-in")).slice(0, 80);
+    const { data: rpcBal, error: rpcAwardErr } = await admin.rpc("award_patient_care_coins", {
+      p_account_id: account.id,
+      p_reward: reward,
+      p_reason: label,
+    });
+    if (!rpcAwardErr && typeof rpcBal === "number") {
+      return NextResponse.json({ ok: true, coins_awarded: reward, balance: rpcBal }, { headers: HEADERS });
+    }
     const nextBal = Number(coinRow?.balance ?? 0) + reward;
     await admin.from("patient_care_coins").upsert(
       {
@@ -1219,6 +1279,20 @@ export async function POST(request: Request) {
     if (!matched) {
       return NextResponse.json({ error: "Select a valid Care Coins reward from the catalog." }, { status: 400, headers: HEADERS });
     }
+    const { data: rpcRedeem, error: rpcRedeemErr } = await admin.rpc("redeem_patient_care_coins", {
+      p_account_id: account.id,
+      p_cost: matched.cost,
+      p_reason: `Redeemed: ${matched.title}`,
+    });
+    if (!rpcRedeemErr && rpcRedeem) {
+      const r = rpcRedeem as { ok?: boolean; balance?: number; error?: string };
+      if (!r.ok) {
+        return NextResponse.json({ error: r.error || `Need ${matched.cost} Health Coins.` }, { status: 400, headers: HEADERS });
+      }
+      const voucherCode = `CARE-${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
+      return NextResponse.json({ ok: true, balance: Number(r.balance ?? 0), voucher_code: voucherCode }, { headers: HEADERS });
+    }
+
     const { data: coinRow } = await admin.from("patient_care_coins").select("*").eq("account_id", account.id).maybeSingle();
     const curBal = Number(coinRow?.balance ?? 0);
     if (curBal < matched.cost) {
@@ -1229,6 +1303,7 @@ export async function POST(request: Request) {
       .from("patient_care_coins")
       .update({ balance: nextBal, updated_at: new Date().toISOString() })
       .eq("account_id", account.id)
+      .eq("balance", curBal)
       .gte("balance", matched.cost)
       .select("balance")
       .maybeSingle();

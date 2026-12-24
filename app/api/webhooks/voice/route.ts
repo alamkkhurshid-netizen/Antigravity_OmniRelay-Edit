@@ -29,7 +29,6 @@ function verifySignature(rawBody: string, signature: string | null, timestampStr
     console.warn("[Voice Webhook] Replay attack detected for key:", dedupKey);
     return false;
   }
-  voiceWebhookReplayCache.set(dedupKey, now);
 
   const toSign = `${timestamp}.${rawBody}`;
   const expectedSig = "v1=" + crypto.createHmac("sha256", secret).update(toSign).digest("hex");
@@ -41,6 +40,8 @@ function verifySignature(rawBody: string, signature: string | null, timestampStr
     return false;
   }
 
+  // Only record replay key AFTER HMAC succeeds (prevents unauthenticated pre-auth cache poisoning)
+  voiceWebhookReplayCache.set(dedupKey, now);
   return true;
 }
 
@@ -149,7 +150,7 @@ export async function POST(req: NextRequest) {
 
       case "outbound.reminder_confirmed": {
         const apptId = data?.appointment_id;
-        if (apptId && apptId !== "app_default") {
+        if (apptId && apptId !== "app_default" && orgId) {
           await supabaseAdmin
             .from("appointments")
             .update({
@@ -157,7 +158,8 @@ export async function POST(req: NextRequest) {
               notes: `[Voice AI Outbound] Confirmed by patient with Maya AI (${new Date().toLocaleTimeString()}).`,
               updated_at: new Date().toISOString(),
             })
-            .eq("id", apptId);
+            .eq("id", apptId)
+            .eq("organization_id", orgId);
         }
         if (orgId) {
           await supabaseAdmin.from("app_notifications").insert({
@@ -177,7 +179,7 @@ export async function POST(req: NextRequest) {
 
       case "outbound.reminder_rescheduled": {
         const apptId = data?.appointment_id;
-        if (apptId && apptId !== "app_default") {
+        if (apptId && apptId !== "app_default" && orgId) {
           await supabaseAdmin
             .from("appointments")
             .update({
@@ -185,7 +187,8 @@ export async function POST(req: NextRequest) {
               notes: `[Voice AI Outbound] Patient requested rescheduling during reminder call.`,
               updated_at: new Date().toISOString(),
             })
-            .eq("id", apptId);
+            .eq("id", apptId)
+            .eq("organization_id", orgId);
         }
         if (orgId) {
           await supabaseAdmin.from("app_notifications").insert({
@@ -205,7 +208,7 @@ export async function POST(req: NextRequest) {
 
       case "outbound.reminder_cancelled": {
         const apptId = data?.appointment_id;
-        if (apptId && apptId !== "app_default") {
+        if (apptId && apptId !== "app_default" && orgId) {
           await supabaseAdmin
             .from("appointments")
             .update({
@@ -213,7 +216,8 @@ export async function POST(req: NextRequest) {
               notes: `[Voice AI Outbound] Patient cancelled slot during reminder call.`,
               updated_at: new Date().toISOString(),
             })
-            .eq("id", apptId);
+            .eq("id", apptId)
+            .eq("organization_id", orgId);
         }
         if (orgId) {
           await supabaseAdmin.from("app_notifications").insert({
@@ -271,7 +275,8 @@ export async function POST(req: NextRequest) {
             await supabaseAdmin
               .from("voice_call_logs")
               .update({ billing_deducted: true, updated_at: new Date().toISOString() })
-              .eq("id", callLogId);
+              .eq("id", callLogId)
+              .eq("org_id", orgId);
           } catch (billingErr) {
             console.error("[Voice Webhook] Automatic post-call metering failed:", billingErr);
           }

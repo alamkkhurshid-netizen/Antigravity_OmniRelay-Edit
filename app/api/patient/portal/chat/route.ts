@@ -28,7 +28,7 @@ function cleanDoctorDisplay(name: string): string {
 
 async function resolveActiveOrgContext(
   admin: any,
-  session: { organizationId: string; businessName: string; patient: { phone?: string | null } },
+  session: { organizationId: string; businessName: string; patient: { phone?: string | null; identity_status?: string | null } },
   requestedOrgId?: string | null
 ) {
   const cleanRequested = String(requestedOrgId ?? "").trim();
@@ -37,8 +37,11 @@ async function resolveActiveOrgContext(
   }
   if (!UUID_RE.test(cleanRequested)) return null;
 
+  const isVerified =
+    session.patient.identity_status === "verified" ||
+    session.patient.identity_status === "staff_verified";
   const { last10 } = normalizeCanonicalPhone(session.patient.phone);
-  if (last10.length !== 10) return null;
+  if (!isVerified || last10.length !== 10) return null;
 
   const { data: appt } = await admin
     .from("appointments")
@@ -320,6 +323,9 @@ export async function POST(request: Request) {
     const attachmentUrl = sanitizeExternalHttpsUrl(body.attachmentUrl);
     const attachmentType = body.attachmentType === "image" ? "image" : body.attachmentType === "document" ? "document" : null;
     const requestedScope = body.chatScope === "emergency" ? "emergency" : body.chatScope === "clinic_desk" ? "clinic_desk" : "doctor_direct";
+    if ((requestedScope === "doctor_direct" || requestedScope === "emergency") && session.scope === "bookings") {
+      return NextResponse.json({ error: "Medical chat requires records-level portal access." }, { status: 403, headers: NO_STORE_HEADERS });
+    }
 
     const activeOrg = await resolveActiveOrgContext(admin, session, body.org_id);
     if (!activeOrg) {

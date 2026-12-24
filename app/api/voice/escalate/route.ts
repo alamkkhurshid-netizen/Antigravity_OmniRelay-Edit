@@ -73,7 +73,7 @@ export async function POST(req: NextRequest) {
           updated_at: new Date().toISOString(),
         })
         .eq("exotel_call_sid", call_sid)
-        .eq("organization_id", org_id);
+        .eq("org_id", org_id);
     }
 
     // 4. Create internal notification for front desk

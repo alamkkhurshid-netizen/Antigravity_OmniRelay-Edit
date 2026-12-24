@@ -18,7 +18,7 @@ export async function GET(request: Request) {
   const session = await verifyPatientPortalSession(
     request,
     admin,
-    new Set(["records", "all", "bookings"])
+    new Set(["records", "all"])
   );
   if (!session) {
     return NextResponse.json({ error: "Session expired." }, { status: 401, headers: NO_STORE_HEADERS });
@@ -31,15 +31,16 @@ export async function GET(request: Request) {
   }
 
   const patientIds = new Set<string>([String(session.patient.id)]);
-  const { last10 } = normalizeCanonicalPhone(session.patient.phone);
+  const { e164, last10 } = normalizeCanonicalPhone(session.patient.phone);
   const isVerified =
     session.patient.identity_status === "verified" ||
     session.patient.identity_status === "staff_verified";
 
-  if (isVerified && last10.length === 10) {
+  if (isVerified && last10.length === 10 && e164.length >= 10) {
     const { data: linked } = await admin
       .from("patient_profiles")
-      .select("id")
+      .select("id, identity_status")
+      .in("identity_status", ["verified", "staff_verified"])
       .ilike("phone", `%${last10}`)
       .limit(20);
     for (const p of linked ?? []) {

@@ -1,6 +1,19 @@
 import { NextResponse } from "next/server";
+import { createClient } from "@/lib/supabase/server";
+
+export const dynamic = "force-dynamic";
 
 export async function GET() {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) {
+    return NextResponse.json({ error: "Authentication required." }, { status: 401 });
+  }
+  const { data: isOperator } = await supabase.rpc("is_oem_operator");
+  if (!isOperator) {
+    return NextResponse.json({ error: "Platform operator access required." }, { status: 403 });
+  }
+
   const env = process.env;
   
   const results = {

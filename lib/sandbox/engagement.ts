@@ -11,13 +11,21 @@ export const SANDBOX_EARLY_DWELL_SECONDS = Math.max(
 export const SANDBOX_EARLY_MIN_INTERACTIONS = 2;
 
 function engagementSecret(): string {
-  return (
+  const raw =
+    process.env.SANDBOX_SIGNING_SECRET ||
     process.env.VOICE_PHONE_PSEUDONYM_SALT ||
     process.env.SUPABASE_SECRET_KEY ||
     process.env.SUPABASE_SERVICE_ROLE_KEY ||
-    process.env.INTERNAL_SERVICE_KEY ||
-    "synthycon-sandbox-fallback-key"
-  );
+    process.env.INTERNAL_SERVICE_KEY;
+  if (raw) return raw;
+  const isDeployedRuntime =
+    process.env.NODE_ENV === "production" ||
+    process.env.VERCEL_ENV === "production" ||
+    process.env.VERCEL_ENV === "preview";
+  if (!isDeployedRuntime) {
+    return crypto.createHash("sha256").update(`dev-engage:${process.cwd()}`).digest("hex");
+  }
+  throw new Error("Sandbox engagement signing secret is not configured.");
 }
 
 export function issueSignedEngagementToken(ipHash: string): {

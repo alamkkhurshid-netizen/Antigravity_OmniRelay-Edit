@@ -48,11 +48,19 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const gate = await requireClinicMember("member");
+  const gate = await requireClinicMember("admin");
   if (!gate.ok) {
     return NextResponse.json({ error: gate.error }, { status: gate.status });
   }
   const { organization } = gate;
+
+  const ent = await checkFeatureEntitlement(organization.id, "google_reviews_enabled");
+  if (!ent.allowed) {
+    return NextResponse.json(
+      { error: ent.reason || "Local Geo-Grid SEO requires Pro Growth Suite or higher.", code: "UPGRADE_REQUIRED", required_plan: "pro_growth" },
+      { status: 402 }
+    );
+  }
 
   try {
     const body = (await request.json()) as {
@@ -63,6 +71,12 @@ export async function POST(request: Request) {
       centerLat?: number;
       centerLng?: number;
     };
+    if (body.centerLat !== undefined && (!Number.isFinite(Number(body.centerLat)) || Number(body.centerLat) < -90 || Number(body.centerLat) > 90)) {
+      return NextResponse.json({ error: "Invalid centerLat coordinate." }, { status: 400 });
+    }
+    if (body.centerLng !== undefined && (!Number.isFinite(Number(body.centerLng)) || Number(body.centerLng) < -180 || Number(body.centerLng) > 180)) {
+      return NextResponse.json({ error: "Invalid centerLng coordinate." }, { status: 400 });
+    }
 
     const keyword = body.keyword?.trim();
     if (!body.locationId || !keyword) {

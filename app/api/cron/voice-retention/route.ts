@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { timingSafeTokenEqual } from "@/lib/voice/security";
 
 export const dynamic = "force-dynamic";
 
@@ -9,16 +10,16 @@ export const dynamic = "force-dynamic";
  */
 export async function GET(req: Request) {
   try {
-    // 1. Mandatory Vercel Cron Security Secret Verification
-    if (!process.env.CRON_SECRET) {
+    const cronSecret = process.env.CRON_SECRET;
+    if (!cronSecret) {
       return NextResponse.json(
         { error: "Server configuration error: CRON_SECRET is required to execute retention purge." },
         { status: 500 }
       );
     }
 
-    const authHeader = req.headers.get("authorization");
-    if (authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
+    const token = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "").trim();
+    if (!timingSafeTokenEqual(token, cronSecret)) {
       return NextResponse.json({ error: "Unauthorized: Invalid CRON_SECRET authorization." }, { status: 401 });
     }
 

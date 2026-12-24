@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
-import { getWorkspace } from "@/lib/workspace";
+import { requireClinicMember } from "@/lib/workspace";
 import { resolveAuthorizedCallerId } from "@/lib/voice/security";
+import { checkFeatureEntitlement } from "@/lib/billing/subscription";
+import { parseServiceControls } from "@/lib/service-controls";
+import { getVoiceQuotaStatus } from "@/lib/billing/voice-quota";
+import { UUID_RE } from "@/lib/patient/security";
 
 export const dynamic = "force-dynamic";
 
@@ -22,17 +26,31 @@ export async function POST(request: Request) {
       );
     }
 
-    const { supabase, organization } = await getWorkspace();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
+    const gate = await requireClinicMember("member");
+    if (!gate.ok) {
+      return NextResponse.json({ error: gate.error }, { status: gate.status });
+    }
+    const { supabase, organization, user } = gate;
 
-    if (!user) {
-      return NextResponse.json({ error: "Authentication required." }, { status: 401 });
+    const controls = parseServiceControls(organization.extra);
+    if (!controls.outbound_voice_enabled) {
+      return NextResponse.json({ error: "Outbound Voice AI is disabled in clinic controls." }, { status: 403 });
     }
 
-    if (!organization) {
-      return NextResponse.json({ error: "Workspace organization not found." }, { status: 404 });
+    const ent = await checkFeatureEntitlement(organization.id, "voice_ai_agent");
+    if (!ent.allowed) {
+      return NextResponse.json(
+        { error: ent.reason || "Voice AI requires Voice Starter or higher.", code: "UPGRADE_REQUIRED" },
+        { status: 402 }
+      );
+    }
+
+    const quota = await getVoiceQuotaStatus(organization.id);
+    if (!quota.allowed) {
+      return NextResponse.json(
+        { error: "Voice AI minutes quota and wallet buffer are exhausted." },
+        { status: 402 }
+      );
     }
 
     const body = await request.json();
@@ -100,7 +118,7 @@ export async function POST(request: Request) {
       }
 
       // If tied to an appointment, append audit note
-      if (appointmentId) {
+      if (appointmentId && UUID_RE.test(appointmentId)) {
         try {
           await supabase
             .from("appointments")
@@ -108,7 +126,8 @@ export async function POST(request: Request) {
               notes: `[Voice AI Outbound Initiated] Call dispatched via Maya AI (CallSid: ${data.call_sid || "pending"}).`,
               updated_at: new Date().toISOString(),
             })
-            .eq("id", appointmentId);
+            .eq("id", appointmentId)
+            .eq("organization_id", organization.id);
         } catch (dbErr) {
           console.warn("[VOICE_DIAL] Non-blocking: Could not update appointment notes:", dbErr);
         }

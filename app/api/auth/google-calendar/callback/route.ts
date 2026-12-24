@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import crypto from "crypto";
+import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 
@@ -56,6 +57,14 @@ export async function GET(request: Request) {
   if (!state.exp || now > state.exp) {
     console.error("[Google Calendar OAuth] State token expired.");
     return NextResponse.redirect(`${baseUrl}/app/settings?error=state_expired`);
+  }
+
+  // Bind OAuth callback to the authenticated user who started the flow (RFC 9700 CSRF defense)
+  const sessionSupabase = await createClient();
+  const { data: { user: activeUser } } = await sessionSupabase.auth.getUser();
+  if (!activeUser || activeUser.id !== state.userId) {
+    console.error("[Google Calendar OAuth] Session user mismatch in OAuth callback.");
+    return NextResponse.redirect(`${baseUrl}/app/settings?error=session_mismatch`);
   }
 
   // 2. Atomic database nonce consumption (strictly fail-closed via RPC)

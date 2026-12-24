@@ -174,16 +174,26 @@ export function buildGstInvoiceData(params: {
   };
 }
 
+function escapeHtml(raw: unknown): string {
+  return String(raw ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
 /**
  * Renders an accessible, print-optimized HTML Tax Invoice.
  */
 export function renderInvoiceHtml(inv: InvoiceData): string {
+  const esc = escapeHtml;
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Tax Invoice — ${inv.invoiceNumber}</title>
+  <title>Tax Invoice — ${esc(inv.invoiceNumber)}</title>
   <style>
     @media print {
       body { margin: 0; padding: 15mm; background: #fff; }
@@ -227,30 +237,30 @@ export function renderInvoiceHtml(inv: InvoiceData): string {
     <div class="header-row">
       <div>
         <div class="brand">Omni<span>Relay</span></div>
-        <p style="margin: 4px 0 0; font-size: 12px; color: #64748b;">${inv.supplier.legalName}</p>
+        <p style="margin: 4px 0 0; font-size: 12px; color: #64748b;">${esc(inv.supplier.legalName)}</p>
       </div>
       <div class="invoice-badge">
         <h1>GST Tax Invoice</h1>
-        <p><b>#${inv.invoiceNumber}</b></p>
-        <p>Date: ${inv.invoiceDate}</p>
+        <p><b>#${esc(inv.invoiceNumber)}</b></p>
+        <p>Date: ${esc(inv.invoiceDate)}</p>
       </div>
     </div>
 
     <div class="meta-grid">
       <div class="meta-col">
         <h3>Supplier (Billed From)</h3>
-        <p><b>${inv.supplier.tradeName}</b> (${inv.supplier.legalName})</p>
-        <p>${inv.supplier.address}, ${inv.supplier.city}, ${inv.supplier.state} - ${inv.supplier.pincode}</p>
-        <p>GSTIN: <b>${inv.supplier.gstin}</b> | PAN: ${inv.supplier.pan}</p>
-        <p>State Code: <b>${inv.supplier.stateCode}</b> (${inv.supplier.state})</p>
+        <p><b>${esc(inv.supplier.tradeName)}</b> (${esc(inv.supplier.legalName)})</p>
+        <p>${esc(inv.supplier.address)}, ${esc(inv.supplier.city)}, ${esc(inv.supplier.state)} - ${esc(inv.supplier.pincode)}</p>
+        <p>GSTIN: <b>${esc(inv.supplier.gstin)}</b> | PAN: ${esc(inv.supplier.pan)}</p>
+        <p>State Code: <b>${esc(inv.supplier.stateCode)}</b> (${esc(inv.supplier.state)})</p>
       </div>
 
       <div class="meta-col">
         <h3>Recipient (Billed To)</h3>
-        <p><b>${inv.customer.organizationName}</b></p>
-        <p>${inv.customer.billingAddress || "Clinic Facility"}</p>
-        <p>GSTIN: <b>${inv.customer.gstin || "Unregistered / B2C"}</b></p>
-        <p>Payment Ref: <code style="font-size: 11px;">${inv.paymentReference}</code></p>
+        <p><b>${esc(inv.customer.organizationName)}</b></p>
+        <p>${esc(inv.customer.billingAddress || "Clinic Facility")}</p>
+        <p>GSTIN: <b>${esc(inv.customer.gstin || "Unregistered / B2C")}</b></p>
+        <p>Payment Ref: <code style="font-size: 11px;">${esc(inv.paymentReference)}</code></p>
       </div>
     </div>
 
@@ -270,8 +280,8 @@ export function renderInvoiceHtml(inv: InvoiceData): string {
           .map(
             (item) => `<tr>
           <td class="text-center">${item.slNo}</td>
-          <td><b>${item.description}</b></td>
-          <td class="text-center"><code>${item.sacCode}</code></td>
+          <td><b>${esc(item.description)}</b></td>
+          <td class="text-center"><code>${esc(item.sacCode)}</code></td>
           <td class="text-right">₹${item.taxableValueInr.toFixed(2)}</td>
           <td class="text-right">₹${(item.cgstAmountInr + item.sgstAmountInr + item.igstAmountInr).toFixed(2)}</td>
           <td class="text-right"><b>₹${item.totalInr.toFixed(2)}</b></td>
@@ -308,7 +318,7 @@ export function renderInvoiceHtml(inv: InvoiceData): string {
     </div>
 
     <div class="words-box">
-      <b>Amount in Words:</b> ${inv.totalInWords}
+      <b>Amount in Words:</b> ${esc(inv.totalInWords)}
     </div>
 
     <div class="footer">
@@ -317,7 +327,7 @@ export function renderInvoiceHtml(inv: InvoiceData): string {
         <p style="margin: 0;">This is a computer-generated tax invoice. No physical signature is required.</p>
       </div>
       <div style="text-align: right;">
-        <p style="margin: 0 0 4px;">For <b>${inv.supplier.legalName}</b></p>
+        <p style="margin: 0 0 4px;">For <b>${esc(inv.supplier.legalName)}</b></p>
         <p style="margin: 20px 0 0; font-weight: bold; color: #0f172a;">Authorized Signatory</p>
       </div>
     </div>

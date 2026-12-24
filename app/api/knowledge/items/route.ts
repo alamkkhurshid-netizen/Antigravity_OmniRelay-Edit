@@ -27,7 +27,7 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
-    const gate = await requireClinicMember("member");
+    const gate = await requireClinicMember("admin");
     if (!gate.ok) return apiError(gate.error, gate.status);
     const { organization, user } = gate;
 
@@ -71,13 +71,15 @@ export async function POST(request: Request) {
 
 export async function DELETE(request: Request) {
   try {
-    const gate = await requireClinicMember("member");
+    const gate = await requireClinicMember("owner");
     if (!gate.ok) return apiError(gate.error, gate.status);
     const { organization } = gate;
 
     const { searchParams } = new URL(request.url);
-    const id = searchParams.get("id");
-    if (!id) return apiError("Item id required", 400);
+    const id = String(searchParams.get("id") ?? "").trim();
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {
+      return apiError("Valid item id required", 400);
+    }
 
     const admin = createAdminClient();
     // Delete associated vector chunks first

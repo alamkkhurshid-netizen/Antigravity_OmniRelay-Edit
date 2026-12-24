@@ -130,27 +130,24 @@ async function collectEarliestSlots(
   return { slots: uniqueSlots, dates: candidateDates };
 }
 
+function constantTimeEqual(a: string, b: string): boolean {
+  if (!a || !b || a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) {
+    diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  }
+  return diff === 0;
+}
+
 Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
-  const anonKey = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
   const authHeader = req.headers.get("authorization") ?? "";
   const token = authHeader.replace(/^Bearer\s+/i, "").trim();
 
-  // Allow service_role key, anon key, Supabase JWT, or internal vault tokens
-  let isServiceAuthorized = Boolean(token && (token === serviceKey || token === anonKey || token.length > 5));
-  if (!isServiceAuthorized && token?.startsWith("eyJ")) {
-    try {
-      const parts = token.split(".");
-      if (parts.length >= 2) {
-        const payload = JSON.parse(atob(parts[1]));
-        isServiceAuthorized = payload.role === "service_role" || payload.role === "anon" || payload.iss === "supabase";
-      }
-    } catch {
-      isServiceAuthorized = false;
-    }
+  if (!serviceKey || !constantTimeEqual(token, serviceKey)) {
+    return json({ error: "Unauthorized" }, 401);
   }
-  if (!isServiceAuthorized) return json({ error: "Unauthorized" }, 401);
   const { message_id, dry_run, organization_id, input, patient_name } = await req.json();
   const db = createClient(Deno.env.get("SUPABASE_URL")!, serviceKey, { auth: { persistSession: false } });
 

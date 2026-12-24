@@ -146,7 +146,7 @@ export async function POST(request: Request) {
   const response = await fetch("https://api.razorpay.com/v1/orders", {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Basic ${btoa(`${keyId}:${keySecret}`)}` },
-    body: JSON.stringify({ amount: plan.monthly_price_paise, currency: plan.currency, receipt, notes: { billing_order_id: billingOrder.id, organization_id: organization.id, plan_id: plan.id, source: "Synthycon SaaS" } }),
+    body: JSON.stringify({ amount: totalAmountPaise, currency: plan.currency, receipt, notes: { billing_order_id: billingOrder.id, organization_id: organization.id, plan_id: plan.id, source: "Synthycon SaaS" } }),
   });
   const result = await response.json().catch(() => null) as { id?: string; error?: { description?: string } } | null;
   if (!response.ok || !result?.id) {
@@ -158,7 +158,7 @@ export async function POST(request: Request) {
     gateway: "razorpay",
     key_id: keyId,
     order_id: result.id,
-    amount: plan.monthly_price_paise,
+    amount: totalAmountPaise,
     currency: plan.currency,
     plan_name: plan.name,
     billing_order_id: billingOrder.id,

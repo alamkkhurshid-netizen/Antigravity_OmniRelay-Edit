@@ -1,5 +1,4 @@
 import { NextResponse } from "next/server";
-import { supabasePublishableKey, supabaseUrl } from "@/lib/supabase/config";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 type PaymentIntent = {
@@ -9,14 +8,8 @@ type PaymentIntent = {
 type RazorpayOrder = { id:string;amount:number;currency:string;status:string };
 
 async function rpc<T>(name:string,body:Record<string,unknown>):Promise<T> {
-  const response=await fetch(`${supabaseUrl}/rest/v1/rpc/${name}`,{
-    method:"POST",
-    headers:{"Content-Type":"application/json",apikey:supabasePublishableKey,Authorization:`Bearer ${supabasePublishableKey}`},
-    body:JSON.stringify(body),
-    cache:"no-store",
-  });
-  const data=await response.json().catch(()=>null);
-  if(!response.ok)throw new Error(data?.message||"Unable to reserve this appointment");
+  const { data, error } = await createAdminClient().rpc(name, body);
+  if (error) throw new Error(error.message || "Unable to reserve this appointment");
   return data as T;
 }
 

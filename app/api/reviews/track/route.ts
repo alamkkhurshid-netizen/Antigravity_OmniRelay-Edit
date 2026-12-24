@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { UUID_RE } from "@/lib/patient/security";
 
 export async function POST(request: Request) {
   try {
@@ -8,15 +9,19 @@ export async function POST(request: Request) {
       event?: string;
     };
 
-    if (!body.reviewRequestId) {
+    const reqId = typeof body.reviewRequestId === "string" ? body.reviewRequestId.trim() : "";
+    if (!reqId) {
       return NextResponse.json({ ok: true, skipped: true });
+    }
+    if (!UUID_RE.test(reqId)) {
+      return NextResponse.json({ error: "Invalid review request id" }, { status: 400 });
     }
 
     const admin = createAdminClient();
     const { data: row } = await admin
       .from("review_requests")
       .select("id, metadata, clicked_at, status")
-      .eq("id", body.reviewRequestId)
+      .eq("id", reqId)
       .maybeSingle();
 
     if (!row) {

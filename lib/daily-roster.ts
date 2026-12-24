@@ -122,7 +122,10 @@ export const formatKolkataDate = (dateOrIso: Date | string): string => {
 
 const escapeCsvField = (value: unknown): string => {
   if (value === null || value === undefined) return '""';
-  const str = String(value);
+  let str = String(value);
+  if (/^[=+\-@\t\r]/.test(str)) {
+    str = `'${str}`;
+  }
   if (/[",\n\r]/.test(str)) {
     return `"${str.replace(/"/g, '""')}"`;
   }
@@ -387,11 +390,21 @@ export function shouldSendDoctorOnboardingNudge(claimStatus?: string | null, las
   return Date.now() - lastMs > 15 * 24 * 60 * 60 * 1000;
 }
 
+function escapeRosterHtml(raw: unknown): string {
+  return String(raw ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
 export function generateRosterEmailHtml(
   roster: DailyRosterData,
   doctorResourceId?: string,
   networkDoc?: { docCode: string; claimStatus?: string; lastActiveAt?: string | null; appUrl?: string }
 ): { subject: string; html: string; recipientDoctorName?: string } {
+  const esc = escapeRosterHtml;
   const isDoctorEmail = Boolean(doctorResourceId);
   const targetDoctor = isDoctorEmail
     ? roster.doctorSummaries.find((d) => d.resourceId === doctorResourceId)
@@ -406,26 +419,26 @@ export function generateRosterEmailHtml(
     : `[Synthycon] Daily Patient Roster & Summary for ${roster.organizationName} — ${roster.date}`;
 
   const greeting = isDoctorEmail
-    ? `Dear Dr. ${targetDoctor?.doctorName || "Doctor"},`
+    ? `Dear Dr. ${esc(targetDoctor?.doctorName || "Doctor")},`
     : `Dear Clinic Operations Team,`;
 
   const summaryIntro = isDoctorEmail
-    ? `Here is your scheduled patient roster for <strong>${roster.date}</strong> at ${targetDoctor?.chamberName || "your consultation chamber"}. You have <strong>${targetAppointments.length} appointment(s)</strong> scheduled.`
-    : `Here is the daily patient booking summary and end-of-day roster for <strong>${roster.organizationName}</strong> on <strong>${roster.date}</strong>. A full spreadsheet is also attached for your records.`;
+    ? `Here is your scheduled patient roster for <strong>${esc(roster.date)}</strong> at ${esc(targetDoctor?.chamberName || "your consultation chamber")}. You have <strong>${targetAppointments.length} appointment(s)</strong> scheduled.`
+    : `Here is the daily patient booking summary and end-of-day roster for <strong>${esc(roster.organizationName)}</strong> on <strong>${esc(roster.date)}</strong>. A full spreadsheet is also attached for your records.`;
 
   const baseAppUrl = (networkDoc?.appUrl || "https://care.synthycon.com").replace(/\/+$/, "");
   const showOnboardingNudge = shouldSendDoctorOnboardingNudge(networkDoc?.claimStatus, networkDoc?.lastActiveAt);
   const docIdBanner =
     isDoctorEmail && networkDoc?.docCode
       ? `<div style="margin: 16px 0; padding: 12px 14px; border-radius: 10px; background: #ecfeff; border: 1px solid #a5f3fc; color: #0f172a; font-size: 13px;">
-          <div><strong>Your Synthycon Doctor ID:</strong> <code style="background:#071426;color:#18bfc5;padding:2px 8px;border-radius:6px;font-weight:700;">${networkDoc.docCode}</code></div>
+          <div><strong>Your Synthycon Doctor ID:</strong> <code style="background:#071426;color:#18bfc5;padding:2px 8px;border-radius:6px;font-weight:700;">${esc(networkDoc.docCode)}</code></div>
           ${
             showOnboardingNudge
               ? `<div style="margin-top:6px;font-size:12px;color:#334155;">${
                   networkDoc.claimStatus === "unclaimed"
                     ? `Onboard once to view all your clinics &amp; manage leave in one app:`
                     : `We noticed you haven't checked your Synthycon workspace recently — reopen anytime:`
-                } <a href="${baseAppUrl}/onboarding?doc=${encodeURIComponent(networkDoc.docCode)}" style="color:#087fb9;font-weight:700;">Open Synthycon (${networkDoc.docCode})</a></div>`
+                } <a href="${baseAppUrl}/onboarding?doc=${encodeURIComponent(networkDoc.docCode)}" style="color:#087fb9;font-weight:700;">Open Synthycon (${esc(networkDoc.docCode)})</a></div>`
               : ""
           }
         </div>`
@@ -434,8 +447,8 @@ export function generateRosterEmailHtml(
   // HTML Table Rows for Doctor Summary (only on Clinic Master Email)
   const doctorSummaryRows = roster.doctorSummaries.map((doc) => `
     <tr style="border-bottom: 1px solid #e2e8f0;">
-      <td style="padding: 10px 12px; font-weight: 600; color: #1e293b;">${doc.doctorName}</td>
-      <td style="padding: 10px 12px; color: #64748b;">${doc.chamberName}</td>
+      <td style="padding: 10px 12px; font-weight: 600; color: #1e293b;">${esc(doc.doctorName)}</td>
+      <td style="padding: 10px 12px; color: #64748b;">${esc(doc.chamberName)}</td>
       <td style="padding: 10px 12px; text-align: center; font-weight: 700; color: #0f172a;">${doc.totalBookings}</td>
       <td style="padding: 10px 12px; text-align: center; color: #16a34a;">${doc.confirmedCount}</td>
       <td style="padding: 10px 12px; text-align: center; color: #2563eb;">${doc.arrivedCount + doc.completedCount}</td>
@@ -449,11 +462,11 @@ export function generateRosterEmailHtml(
     <tr style="border-bottom: 1px solid #f1f5f9; font-size: 13px;">
       <td style="padding: 8px 10px; font-weight: 600; color: #0f172a;">${formatKolkataTime(app.starts_at)}</td>
       <td style="padding: 8px 10px; color: #475569;">${app.token_number ? `#${app.token_number}` : "—"}</td>
-      ${!isDoctorEmail ? `<td style="padding: 8px 10px; color: #1e293b;">${app.resource_name}</td>` : ""}
-      <td style="padding: 8px 10px; font-weight: 600; color: #1e293b;">${app.customer_name}</td>
-      <td style="padding: 8px 10px; color: #475569;">${app.customer_phone || "—"}</td>
-      <td style="padding: 8px 10px; color: #64748b;">${app.service_name || "Consultation"}</td>
-      <td style="padding: 8px 10px; text-transform: capitalize; color: ${app.status === "confirmed" ? "#16a34a" : "#475569"};">${app.status.replace(/_/g, " ")}</td>
+      ${!isDoctorEmail ? `<td style="padding: 8px 10px; color: #1e293b;">${esc(app.resource_name)}</td>` : ""}
+      <td style="padding: 8px 10px; font-weight: 600; color: #1e293b;">${esc(app.customer_name)}</td>
+      <td style="padding: 8px 10px; color: #475569;">${esc(app.customer_phone || "—")}</td>
+      <td style="padding: 8px 10px; color: #64748b;">${esc(app.service_name || "Consultation")}</td>
+      <td style="padding: 8px 10px; text-transform: capitalize; color: ${app.status === "confirmed" ? "#16a34a" : "#475569"};">${esc(app.status.replace(/_/g, " "))}</td>
     </tr>
   `).join("");
 
@@ -462,14 +475,14 @@ export function generateRosterEmailHtml(
 <html>
 <head>
   <meta charset="utf-8">
-  <title>${subject}</title>
+  <title>${esc(subject)}</title>
 </head>
 <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #f8fafc; margin: 0; padding: 24px; color: #1e293b;">
   <div style="max-width: 680px; margin: 0 auto; background: #ffffff; border-radius: 12px; border: 1px solid #e2e8f0; overflow: hidden; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05);">
     <div style="background: #0f172a; padding: 24px; color: #ffffff;">
       <span style="font-size: 11px; letter-spacing: 1px; text-transform: uppercase; color: #94a3b8; font-weight: 700;">Synthycon Clinical Operations</span>
-      <h2 style="margin: 6px 0 0 0; font-size: 20px; font-weight: 700;">${roster.organizationName}</h2>
-      <p style="margin: 4px 0 0 0; font-size: 14px; color: #cbd5e1;">Daily Patient Booking Story · ${roster.date}</p>
+      <h2 style="margin: 6px 0 0 0; font-size: 20px; font-weight: 700;">${esc(roster.organizationName)}</h2>
+      <p style="margin: 4px 0 0 0; font-size: 14px; color: #cbd5e1;">Daily Patient Booking Story · ${esc(roster.date)}</p>
     </div>
 
     <div style="padding: 24px;">

@@ -38,11 +38,13 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Document not found." }, { status: 404, headers: NO_STORE_HEADERS });
   }
 
-  // Authorize either Patient Portal session or Clinic Member belonging to the document's clinic
+  // Authorize either Clinic Member (same org) or verified Patient Portal owner (same profile or verified canonical phone)
   let authorized = false;
+  let isClinicStaff = false;
   const clinicGate = await requireClinicMember("member").catch(() => null);
   if (clinicGate && clinicGate.ok && clinicGate.organization.id === doc.organization_id) {
     authorized = true;
+    isClinicStaff = true;
   }
 
   if (!authorized) {
@@ -55,15 +57,23 @@ export async function POST(request: Request) {
       if (String(doc.patient_id) === String(patientSession.patient.id)) {
         authorized = true;
       } else {
-        const { last10 } = normalizeCanonicalPhone(patientSession.patient.phone);
-        if (last10.length === 10) {
+        const callerVerified =
+          patientSession.patient.identity_status === "verified" ||
+          patientSession.patient.identity_status === "staff_verified";
+        const callerPhone = normalizeCanonicalPhone(patientSession.patient.phone);
+        if (callerVerified && callerPhone.e164.length >= 10) {
           const { data: docPatient } = await admin
             .from("patient_profiles")
-            .select("phone")
+            .select("phone, identity_status")
             .eq("id", doc.patient_id)
             .maybeSingle();
-          const docLast10 = normalizeCanonicalPhone(docPatient?.phone).last10;
-          if (docLast10 === last10) authorized = true;
+          const targetVerified =
+            docPatient?.identity_status === "verified" ||
+            docPatient?.identity_status === "staff_verified";
+          const docPhone = normalizeCanonicalPhone(docPatient?.phone);
+          if (targetVerified && docPhone.e164 === callerPhone.e164) {
+            authorized = true;
+          }
         }
       }
     }
@@ -73,8 +83,10 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Authentication required." }, { status: 401, headers: NO_STORE_HEADERS });
   }
 
+  // Only permit inlineBase64 overrides from authenticated clinic staff on unstored documents
+  const allowInline = isClinicStaff;
   const inlineBase64 =
-    typeof body.inlineBase64 === "string" && body.inlineBase64.length <= 7 * 1024 * 1024
+    allowInline && typeof body.inlineBase64 === "string" && body.inlineBase64.length <= 7 * 1024 * 1024
       ? body.inlineBase64
       : undefined;
 
@@ -83,7 +95,7 @@ export async function POST(request: Request) {
     documentId,
     force: Boolean(body.force),
     inlineBase64,
-    inlineMimeType: typeof body.inlineMimeType === "string" ? body.inlineMimeType : undefined,
+    inlineMimeType: allowInline && typeof body.inlineMimeType === "string" ? body.inlineMimeType : undefined,
   });
 
   if (!result.ok) {

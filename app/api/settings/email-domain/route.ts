@@ -102,6 +102,32 @@ export async function POST(request: Request) {
     }
 
     const domainName = extractEmailDomain(customEmail);
+    const reservedDomains = ["omnirelay.in", "synthycon.com", "resend.dev", "resend.com"];
+    if (!domainName || reservedDomains.some((d) => domainName === d || domainName.endsWith(`.${d}`))) {
+      return NextResponse.json(
+        { error: "Platform and shared system domains cannot be claimed as a custom clinic domain." },
+        { status: 403 }
+      );
+    }
+
+    const admin = createAdminClient();
+    const { data: conflictOrgs } = await admin
+      .from("organizations")
+      .select("id, extra")
+      .neq("id", organization.id)
+      .limit(500);
+    const claimedByAnother = (conflictOrgs ?? []).some((row) => {
+      const es = ((row.extra as Record<string, unknown> | null)?.email_sender ?? {}) as Record<string, unknown>;
+      const otherEmail = extractEmailAddress(typeof es.customFromEmail === "string" ? es.customFromEmail : "");
+      return otherEmail.includes("@") && extractEmailDomain(otherEmail) === domainName && Boolean(es.customDomainVerified);
+    });
+    if (claimedByAnother) {
+      return NextResponse.json(
+        { error: "This email domain is already verified and claimed by another organization." },
+        { status: 409 }
+      );
+    }
+
     if (!apiKey) {
       return NextResponse.json({
         ok: true,
@@ -163,7 +189,6 @@ export async function POST(request: Request) {
     };
 
     const verified = detail.status === "verified";
-    const admin = createAdminClient();
     const currentSender = (extra.email_sender as Record<string, unknown>) || {};
     await admin
       .from("organizations")

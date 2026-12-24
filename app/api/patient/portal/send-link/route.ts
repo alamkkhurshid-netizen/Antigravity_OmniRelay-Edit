@@ -43,8 +43,9 @@ export async function POST(request: Request) {
       if (!patient) {
         return NextResponse.json({ error: "Patient profile not found in your clinic." }, { status: 404, headers: NO_STORE_HEADERS });
       }
-      if (!rawPhone) rawPhone = patient.phone || patient.primary_contact_phone || "";
-      if (!patientName && patient.full_name) patientName = patient.full_name;
+      const dbPhone = patient.phone || patient.primary_contact_phone || "";
+      if (dbPhone) rawPhone = dbPhone;
+      if (patient.full_name) patientName = patient.full_name;
     }
 
     if (appointmentId && UUID_RE.test(appointmentId)) {
@@ -58,8 +59,8 @@ export async function POST(request: Request) {
       if (!appt) {
         return NextResponse.json({ error: "Appointment not found in your clinic." }, { status: 404, headers: NO_STORE_HEADERS });
       }
-      if (!rawPhone && appt.customer_phone) rawPhone = appt.customer_phone;
-      if (!patientName && appt.customer_name) patientName = appt.customer_name;
+      if (appt.customer_phone) rawPhone = appt.customer_phone;
+      if (appt.customer_name) patientName = appt.customer_name;
       const resObj = Array.isArray((appt as any).resource) ? (appt as any).resource[0] : (appt as any).resource;
       if (!doctorName && resObj?.name) doctorName = String(resObj.name);
     }

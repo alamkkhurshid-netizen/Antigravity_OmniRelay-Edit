@@ -13,7 +13,7 @@ const ROLE_ORDER: Record<"member" | "admin" | "owner", number> = {
 function isActiveAgentRow(row: { extra?: unknown } | null | undefined): boolean {
   if (!row) return false;
   const extra = row.extra as { status?: unknown } | null | undefined;
-  return String(extra?.status ?? "active") !== "inactive";
+  return String(extra?.status ?? "active") === "active";
 }
 
 function roleRank(row: { extra?: unknown } | null | undefined): number {

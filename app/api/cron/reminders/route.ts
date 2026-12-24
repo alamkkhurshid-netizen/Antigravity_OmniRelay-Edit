@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { timingSafeTokenEqual } from "@/lib/voice/security";
 import { GET as runDoctorShiftAlerts } from "../doctor-shift-alerts/route";
 
-const WHATSAPP_PHONE_ID = process.env.WHATSAPP_PHONE_ID || "1486286344562658";
-const WHATSAPP_SYSTEM_TOKEN = process.env.WHATSAPP_SYSTEM_TOKEN || "EAAN1nz22BFsBS4rWRx6Xv0xR39ken2D5zZC1IaJWvZAVsE9WcwSuLnwk0pLMbznJBeW5gPZCm5IWEidL2PaRZCZAYSL9y5ZBkimsjtHQcuhqPVs1CuLV0fqRoWp8SVE7sIr4OpFoagVQYuANDZBcf5MpZCFA0SfEtB1fcMco8ZBRjyaZBAgqqVHZBw1T44oskUvwKrtB9auW5frEkpl2ZCXQ59ntXVR3uu2qLE631FbiJO0MtLOfisa0O9aFtHZBTuZBRT5Do4PCA7tF3YdNGcF47VHmrnzIZAkN3BK4YmhUZCggxvNT7uhUhuKLLV6ojwzhMzoaP3MIg7uT8YX2XmIZD";
+const WHATSAPP_PHONE_ID = process.env.WHATSAPP_PHONE_ID || "";
+const WHATSAPP_SYSTEM_TOKEN = process.env.WHATSAPP_SYSTEM_TOKEN || "";
 
 interface AppointmentRow {
   id: string;
@@ -82,14 +83,13 @@ export async function POST(request: Request) {
 }
 
 async function handleReminderDispatch(request: Request) {
-  // Authorization check (optional CRON_SECRET)
   const cronSecret = process.env.CRON_SECRET;
-  const authHeader = request.headers.get("authorization");
-  if (cronSecret && authHeader !== `Bearer ${cronSecret}`) {
-    const url = new URL(request.url);
-    if (url.searchParams.get("secret") !== cronSecret && request.headers.get("x-vercel-cron") !== "1") {
-      return NextResponse.json({ error: "Unauthorized cron invocation" }, { status: 401 });
-    }
+  const token = (request.headers.get("authorization") || "").replace(/^Bearer\s+/i, "").trim();
+  if (!cronSecret || !timingSafeTokenEqual(token, cronSecret)) {
+    return NextResponse.json({ error: "Unauthorized cron invocation" }, { status: 401 });
+  }
+  if (!WHATSAPP_PHONE_ID || !WHATSAPP_SYSTEM_TOKEN) {
+    return NextResponse.json({ error: "WhatsApp cron credentials are not configured." }, { status: 500 });
   }
 
   let admin;

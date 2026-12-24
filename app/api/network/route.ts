@@ -297,6 +297,7 @@ export async function POST(request: Request) {
           resource_id: resourceId,
           role,
           status: linkStatus,
+          initiated_by: "clinic",
           payment_mode: paymentMode,
           travel_buffer_mins: travelBuffer,
           updated_at: new Date().toISOString(),
@@ -398,6 +399,7 @@ export async function POST(request: Request) {
           resource_id: resourceId,
           role,
           status: "pending",
+          initiated_by: "clinic",
           payment_mode: paymentMode,
           travel_buffer_mins: travelBuffer,
           updated_at: new Date().toISOString(),
@@ -499,6 +501,7 @@ export async function POST(request: Request) {
           organization_id: targetOrg.id,
           role: "visiting",
           status: "pending",
+          initiated_by: "doctor",
           payment_mode: "pay_at_clinic",
           travel_buffer_mins: 30,
           updated_at: new Date().toISOString(),
@@ -519,7 +522,7 @@ export async function POST(request: Request) {
 
     const clinicGate = await requireClinicMember("admin");
     const [{ data: linkRow }, { data: myDoc }] = await Promise.all([
-      db.from("doctor_clinic_links").select("id, doctor_id, organization_id, resource_id, status").eq("id", linkId).maybeSingle(),
+      db.from("doctor_clinic_links").select("id, doctor_id, organization_id, resource_id, status, initiated_by").eq("id", linkId).maybeSingle(),
       db.from("network_doctors").select("id").eq("user_id", user.id).maybeSingle(),
     ]);
     if (!linkRow) return NextResponse.json({ error: "Link not found." }, { status: 404 });
@@ -531,6 +534,9 @@ export async function POST(request: Request) {
     }
     if (status === "active" && linkRow.status === "revoked" && !isClinicAdmin) {
       return NextResponse.json({ error: "A revoked clinic link can only be reinstated by the clinic admin." }, { status: 403 });
+    }
+    if (status === "active" && linkRow.initiated_by === "doctor" && !isClinicAdmin) {
+      return NextResponse.json({ error: "Clinic administrator approval is required for doctor join requests." }, { status: 403 });
     }
 
     const { data: updated, error } = await db
@@ -650,7 +656,7 @@ export async function POST(request: Request) {
       const { data: myDoc } = await db.from("network_doctors").select("id").eq("user_id", user.id).maybeSingle();
 
     const agentExtra = (agentMatch?.extra as Record<string, unknown> | null) ?? null;
-    let authorized = Boolean(agentMatch?.organization_id) && String(agentExtra?.status ?? "active") !== "inactive";
+    let authorized = Boolean(agentMatch?.organization_id) && String(agentExtra?.status ?? "active") === "active";
     if (!authorized && myDoc?.id) {
       const { data: linkMatch } = await db
         .from("doctor_clinic_links")

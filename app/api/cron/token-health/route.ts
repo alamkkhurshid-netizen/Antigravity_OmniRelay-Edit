@@ -1,8 +1,15 @@
 import { NextResponse } from "next/server";
 import { isWorkerPaused, recordWorkerPauseAudit } from "@/lib/runtime-controls";
+import { timingSafeTokenEqual } from "@/lib/voice/security";
 
 export async function GET(req: Request) {
   try {
+    const cronSecret = process.env.CRON_SECRET;
+    const token = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "").trim();
+    if (!cronSecret || !timingSafeTokenEqual(token, cronSecret)) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
     // Worker Guard: Check if token health worker is paused
     const pauseCheck = await isWorkerPaused("token_health");
     if (pauseCheck.paused) {
@@ -12,13 +19,6 @@ export async function GET(req: Request) {
         message: `Token health check skipped: ${pauseCheck.reason}`
       });
       return NextResponse.json({ status: "paused", message: pauseCheck.reason });
-    }
-
-    // 1. Verify Vercel Cron Security Header
-    // Vercel automatically passes this header for cron requests to prevent unauthorized triggers.
-    const authHeader = req.headers.get("authorization");
-    if (process.env.CRON_SECRET && authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
     const systemToken = process.env.WHATSAPP_SYSTEM_TOKEN;

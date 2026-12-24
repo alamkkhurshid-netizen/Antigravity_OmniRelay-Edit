@@ -93,8 +93,11 @@ export async function POST(request: Request) {
     }
   }
 
-  const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "-").slice(-100);
-  const path = `${organization.id}/${patientId}/${crypto.randomUUID()}-${safeName}`;
+  const safeBase = file.name
+    .replace(/\.[^.]+$/, "")
+    .replace(/[^a-zA-Z0-9._-]/g, "-")
+    .slice(-80) || "document";
+  const path = `${organization.id}/${patientId}/${crypto.randomUUID()}-${safeBase}.${sniffed.ext}`;
   const uploadRes = await uploadClinicalObject({
     supabaseOrAdmin: supabase,
     path,

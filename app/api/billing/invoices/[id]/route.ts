@@ -39,6 +39,9 @@ export async function GET(
         tx = latestTx;
       }
     } else {
+      if (!/^[a-zA-Z0-9_-]{4,80}$/.test(id)) {
+        return NextResponse.json({ error: "Invalid invoice identifier format." }, { status: 400 });
+      }
       const { data: foundTx } = await admin
         .schema("billing")
         .from("wallet_transactions")
@@ -129,6 +132,8 @@ export async function GET(
       status: 200,
       headers: {
         "Content-Type": "text/html; charset=utf-8",
+        "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'",
+        "X-Content-Type-Options": "nosniff",
         "Cache-Control": "private, no-cache, no-store, must-revalidate",
       },
     });

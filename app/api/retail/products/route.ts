@@ -1,13 +1,18 @@
 import { NextResponse } from "next/server";
-import { getWorkspace } from "@/lib/workspace";
+import { requireClinicMember } from "@/lib/workspace";
 import { evaluateProductStock } from "@/lib/retail/catalog";
+
+function safeFilterTerm(raw: string): string {
+  return raw.replace(/[,()%_\\]/g, " ").trim().slice(0, 80);
+}
 
 export async function GET(request: Request) {
   try {
-    const { supabase, organization } = await getWorkspace();
-    if (!organization) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const gate = await requireClinicMember("member");
+    if (!gate.ok) {
+      return NextResponse.json({ error: gate.error }, { status: gate.status });
     }
+    const { supabase, organization } = gate;
 
     const { searchParams } = new URL(request.url);
     const categoryId = searchParams.get("category_id");
@@ -25,7 +30,10 @@ export async function GET(request: Request) {
     }
 
     if (search) {
-      query = query.or(`title.ilike.%${search}%,sku.ilike.%${search}%,description.ilike.%${search}%`);
+      const term = safeFilterTerm(search);
+      if (term) {
+        query = query.or(`title.ilike.%${term}%,sku.ilike.%${term}%,description.ilike.%${term}%`);
+      }
     }
 
     const { data: products, error } = await query;
@@ -51,10 +59,11 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const { supabase, organization } = await getWorkspace();
-    if (!organization) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const gate = await requireClinicMember("admin");
+    if (!gate.ok) {
+      return NextResponse.json({ error: gate.error }, { status: gate.status });
     }
+    const { supabase, organization } = gate;
 
     const body = await request.json();
     const {
@@ -77,6 +86,12 @@ export async function POST(request: Request) {
 
     if (!sku || !title || price === undefined) {
       return NextResponse.json({ error: "Missing required fields: sku, title, price" }, { status: 400 });
+    }
+    const numPrice = Number(price);
+    const numInventory = Number(inventory_count);
+    const numLowStock = Number(low_stock_threshold);
+    if (!Number.isFinite(numPrice) || numPrice < 0 || !Number.isFinite(numInventory) || numInventory < 0 || !Number.isFinite(numLowStock) || numLowStock < 0) {
+      return NextResponse.json({ error: "Price and inventory values must be non-negative numbers." }, { status: 400 });
     }
 
     const link = body.link || `/${organization.id}/store?sku=${encodeURIComponent(sku)}`;
@@ -118,21 +133,57 @@ export async function POST(request: Request) {
 
 export async function PATCH(request: Request) {
   try {
-    const { supabase, organization } = await getWorkspace();
-    if (!organization) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const gate = await requireClinicMember("admin");
+    if (!gate.ok) {
+      return NextResponse.json({ error: gate.error }, { status: gate.status });
     }
+    const { supabase, organization } = gate;
 
-    const body = await request.json();
-    const { id, ...updates } = body;
+    const body = (await request.json()) as Record<string, unknown>;
+    const id = typeof body.id === "string" ? body.id.trim() : "";
 
     if (!id) {
       return NextResponse.json({ error: "Product id is required" }, { status: 400 });
     }
 
-    if (updates.price !== undefined) updates.price = Number(updates.price);
-    if (updates.inventory_count !== undefined) updates.inventory_count = Number(updates.inventory_count);
-    if (updates.low_stock_threshold !== undefined) updates.low_stock_threshold = Number(updates.low_stock_threshold);
+    const allowedKeys = [
+      "sku",
+      "title",
+      "description",
+      "price",
+      "currency",
+      "category_id",
+      "link",
+      "image_link",
+      "images",
+      "brand",
+      "inventory_count",
+      "variants",
+      "low_stock_threshold",
+      "availability",
+      "condition",
+      "tags",
+    ] as const;
+    const updates: Record<string, unknown> = {};
+    for (const key of allowedKeys) {
+      if (body[key] !== undefined) updates[key] = body[key];
+    }
+
+    if (updates.price !== undefined) {
+      const n = Number(updates.price);
+      if (!Number.isFinite(n) || n < 0) return NextResponse.json({ error: "Invalid price." }, { status: 400 });
+      updates.price = n;
+    }
+    if (updates.inventory_count !== undefined) {
+      const n = Number(updates.inventory_count);
+      if (!Number.isFinite(n) || n < 0) return NextResponse.json({ error: "Invalid inventory count." }, { status: 400 });
+      updates.inventory_count = n;
+    }
+    if (updates.low_stock_threshold !== undefined) {
+      const n = Number(updates.low_stock_threshold);
+      if (!Number.isFinite(n) || n < 0) return NextResponse.json({ error: "Invalid low stock threshold." }, { status: 400 });
+      updates.low_stock_threshold = n;
+    }
 
     const { data: updated, error } = await supabase
       .from("retail_products")
@@ -155,10 +206,11 @@ export async function PATCH(request: Request) {
 
 export async function DELETE(request: Request) {
   try {
-    const { supabase, organization } = await getWorkspace();
-    if (!organization) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const gate = await requireClinicMember("admin");
+    if (!gate.ok) {
+      return NextResponse.json({ error: gate.error }, { status: gate.status });
     }
+    const { supabase, organization } = gate;
 
     const { searchParams } = new URL(request.url);
     const id = searchParams.get("id");

@@ -4,11 +4,27 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 const GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token";
 const GOOGLE_CALENDAR_URL = "https://www.googleapis.com/calendar/v3/calendars/primary/events";
 
+function constantTimeEqual(a: string, b: string): boolean {
+  if (!a || !b || a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) {
+    diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  }
+  return diff === 0;
+}
+
 serve(async (req) => {
   if (req.method !== "POST") return new Response("Method not allowed", { status: 405 });
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL") || "";
   const supabaseKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
+  const authToken = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "").trim();
+  if (!supabaseKey || !constantTimeEqual(authToken, supabaseKey)) {
+    return new Response(JSON.stringify({ error: "Unauthorized" }), {
+      status: 401,
+      headers: { "Content-Type": "application/json" },
+    });
+  }
   const supabase = createClient(supabaseUrl, supabaseKey);
 
   const clientId = Deno.env.get("GOOGLE_CLIENT_ID") || "";

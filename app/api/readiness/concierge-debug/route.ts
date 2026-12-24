@@ -1,11 +1,23 @@
 import { NextResponse } from "next/server";
+import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
 
 const TARGET_ORG = "24559e31-d664-4387-bc2d-998d8889c2d4";
 
-export async function GET(request: Request) {
+async function requireOemOperator() {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
+  const { data: isOp } = await supabase.rpc("is_oem_operator");
+  if (!isOp) return NextResponse.json({ error: "Platform operator access required." }, { status: 403 });
+  return null;
+}
+
+export async function GET() {
+  const denied = await requireOemOperator();
+  if (denied) return denied;
   try {
     const admin = createAdminClient();
 
@@ -88,7 +100,6 @@ export async function GET(request: Request) {
       sessionsError: sessErr?.message ?? null,
       messages: recentMessages ?? [],
       messagesError: msgErr?.message ?? null,
-      vaultSecrets,
     });
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : "Internal error";
@@ -98,6 +109,8 @@ export async function GET(request: Request) {
 
 // POST endpoint to manually trigger concierge processing on the latest incoming message
 export async function POST(request: Request) {
+  const denied = await requireOemOperator();
+  if (denied) return denied;
   try {
     const admin = createAdminClient();
     const body = await request.json().catch(() => ({}));

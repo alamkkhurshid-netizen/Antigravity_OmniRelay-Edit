@@ -48,11 +48,14 @@ export async function POST(request: Request) {
     let targetOrganizationId = session.organizationId;
     let targetPatientId = session.patient.id;
 
-    // Cross-clinic target must be strictly verified via patient's canonical 10-digit phone or verified profile
+    // Cross-clinic target requires verified caller identity and a verified/active target link
     if (UUID_RE.test(targetOrgIdRaw) && targetOrgIdRaw !== session.organizationId) {
+      const callerVerified =
+        sessionPatient.identity_status === "verified" ||
+        sessionPatient.identity_status === "staff_verified";
       const { last10 } = normalizeCanonicalPhone(sessionPatient.phone);
-      if (last10.length !== 10) {
-        return NextResponse.json({ error: "Clinic switch requires a verified patient phone." }, { status: 403, headers: NO_STORE_HEADERS });
+      if (!callerVerified || last10.length !== 10) {
+        return NextResponse.json({ error: "Cross-clinic upload requires a verified Care Pass identity." }, { status: 403, headers: NO_STORE_HEADERS });
       }
 
       const [{ data: linkedTargetProfile }, { data: apptMatch }] = await Promise.all([

@@ -242,3 +242,18 @@ As Synthycon progresses through Phase 2–4 upgrades, every paid and free vertic
   3. **Seamless Ecosystem Sync:**
      - **CRM & Visiting Doctor Next-Visit Recall:** Surfaces *"Last Visit Consultation MOM"* at the top of the patient summary modal & encounter drawer before the follow-up starts.
      - **Consented Patient Portal Summary:** Optionally shares the plain-English *"What Doctor Advised During Your Visit"* card directly inside the patient's Visits/Reports timeline so patients retain verbal care instructions after leaving the clinic.
+
+
+---
+
+## 10. OCR & Document Intelligence Fair-Use Capping & Pricing Binding (Future Commercial Policy)
+
+> Recorded (`2026-12-24`) so every clinic tier and Patient `Plus` subscription binds AI Vision & R2 costs safely before high-volume scaling.
+
+- **Verified COGS Baseline (as of Dec 2026):**
+  - Pass 1 (`Flash-Lite` / `Flash`): ~₹0.03 – ₹0.25 per scan; selective `Pro` messy cursive fallback: ~₹1.25 per scan (~₹0.28 blended Rx COGS). Repeat document views = **₹0.00** (cached `parsed_summary`).
+- **Recommended Binding & Caps (To Enforce via Quota Guard Before Billing Rollout):**
+  1. **Clinic Starter / Free Patient Care Pass:** Fair-use monthly cap (e.g., **30 Rx/Lab scans per clinic/month** or **5–8 scans/patient/month**) with Flash Pass 1 only or capped Pro escalations, then soft nudge to upgrade or attach raw photo to Clinic Desk.
+  2. **Pro Healthcare Clinic Plan:** Bundled pool (e.g., **500 scans/month** included, automatic `Flash -> Pro` cursive escalation, Priority Critical Lab Digest).
+  3. **Hospital / Enterprise Chain Plan:** Pooled high-volume allowance (**2,500+ scans/month** or custom overage rate ~₹1.50–₹2.00/scan for ~75%+ gross margin), with optional toggle to route `OCR_PROVIDER_MODE=external_vlm` once monthly scans exceed ~15,000–25,000/month.
+  4. **Hard Technical Safeguards:** Rate-limit per `patient_id` / `organization_id` (`ocr_usage_events` counter), deduplicate identical file hashes (`"Parse Once, Cache Forever"`), and block unverified loops from re-calling `force: true` repeatedly.

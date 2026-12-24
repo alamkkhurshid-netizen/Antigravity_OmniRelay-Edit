@@ -61,10 +61,10 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: "Search query or order_id is required" }, { status: 400 });
     }
 
-    const orderIdMatch = extractOrderLookupQuery(query) || query.trim();
-    if (orderIdMatch.length < 6) {
+    const orderIdMatch = (extractOrderLookupQuery(query) || query.trim()).replace(/^#/, "");
+    if (!/^[a-zA-Z0-9-]{6,36}$/.test(orderIdMatch)) {
       return NextResponse.json(
-        { error: "Order query must contain at least 6 characters to prevent enumeration" },
+        { error: "Order query must contain 6-36 alphanumeric characters or hyphens to prevent enumeration" },
         { status: 400 }
       );
     }
@@ -97,7 +97,7 @@ export async function GET(request: Request) {
       .eq("organization_id", organizationId)
       .order("created_at", { ascending: false });
 
-    if (orderIdMatch.length === 36) {
+    if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(orderIdMatch)) {
       dbQuery = dbQuery.eq("id", orderIdMatch);
     } else {
       dbQuery = dbQuery.or(`id.ilike.${orderIdMatch}%,tracking_number.eq.${orderIdMatch}`);

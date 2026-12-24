@@ -1,17 +1,18 @@
 import { NextResponse } from "next/server";
-import { getWorkspace } from "@/lib/workspace";
+import { requireClinicMember } from "@/lib/workspace";
 import { buildMetaCatalogBatchPayload, RetailProduct } from "@/lib/retail/catalog";
 
 export async function POST(request: Request) {
   try {
-    const { supabase, organization } = await getWorkspace();
-    if (!organization) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const gate = await requireClinicMember("admin");
+    if (!gate.ok) {
+      return NextResponse.json({ error: gate.error }, { status: gate.status });
     }
+    const { supabase, organization } = gate;
 
     const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
     const orgExtra = (organization.extra || {}) as Record<string, unknown>;
-    const catalogId = (body.catalog_id as string) || (orgExtra.meta_catalog_id as string | undefined);
+    const rawCatalogId = String((body.catalog_id as string) || (orgExtra.meta_catalog_id as string) || "").trim();
     const accessToken = (body.access_token as string) || process.env.META_ACCESS_TOKEN;
 
     // Fetch all active products
@@ -28,11 +29,17 @@ export async function POST(request: Request) {
     const batchPayload = buildMetaCatalogBatchPayload(productList);
 
     // If Meta Catalog ID and Access Token are available, sync directly via Meta Graph API v21.0
-    if (catalogId && accessToken) {
-      const metaUrl = `https://graph.facebook.com/v21.0/${catalogId}/batch?access_token=${accessToken}`;
+    if (rawCatalogId && accessToken) {
+      if (!/^\d{5,30}$/.test(rawCatalogId)) {
+        return NextResponse.json({ error: "Invalid numeric Meta catalog_id." }, { status: 400 });
+      }
+      const metaUrl = `https://graph.facebook.com/v21.0/${rawCatalogId}/batch`;
       const res = await fetch(metaUrl, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${accessToken}`,
+        },
         body: JSON.stringify(batchPayload),
       });
 

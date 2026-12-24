@@ -1,39 +1,56 @@
 import { NextResponse } from "next/server";
+import crypto from "crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { UUID_RE } from "@/lib/patient/security";
 import { google } from "googleapis";
 import ical from "ical-generator";
 import { renderBookingConfirmationEmail, resolveEmailSender, sendEmail } from "@/lib/email";
 
 export async function POST(request: Request) {
   try {
-    const payload = await request.json();
-    const record = payload.record;
-    
-    // Only process if status is confirmed and we have starts_at
-    if (!record || record.status !== "confirmed" || !record.starts_at) {
-      return NextResponse.json({ ok: true, message: "Ignored: not confirmed or no start time" });
+    const configuredSecret = process.env.SUPABASE_WEBHOOK_SECRET;
+    if (!configuredSecret || configuredSecret === "123456" || configuredSecret.length < 16) {
+      return NextResponse.json({ error: "Server webhook secret not configured" }, { status: 500 });
+    }
+    const incomingSecret = request.headers.get("x-webhook-secret") || "";
+    const inBuf = Buffer.from(incomingSecret);
+    const expBuf = Buffer.from(configuredSecret);
+    if (!incomingSecret || inBuf.length !== expBuf.length || !crypto.timingSafeEqual(inBuf, expBuf)) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    // We only want to run this if it's newly confirmed. If it was already confirmed, maybe it's rescheduled?
-    if (payload.type === "UPDATE" && payload.old_record && payload.old_record.status === "confirmed" && payload.old_record.starts_at === record.starts_at) {
-      return NextResponse.json({ ok: true, message: "Ignored: no change to schedule" });
+    const payload = await request.json();
+    const rawRecord = payload.record;
+    if (!rawRecord || typeof rawRecord.id !== "string" || !UUID_RE.test(rawRecord.id)) {
+      return NextResponse.json({ ok: true, message: "Ignored: missing valid appointment id" });
     }
 
     const admin = createAdminClient();
 
-    // Fetch related names (doctor, service, clinic) for the description
+    // Always read authoritative appointment state directly from DB
     const { data: appointmentDetails } = await admin
       .from("appointments")
       .select(`
+        id, organization_id, resource_id, status, starts_at, ends_at,
+        customer_name, customer_phone, customer_email, notes, booking_reference,
         resource:booking_resources(name),
         service:organization_services(name),
         location:business_locations(name),
         organization:organizations(name, extra)
       `)
-      .eq("id", record.id)
-      .single();
+      .eq("id", rawRecord.id)
+      .maybeSingle();
 
-    const details = appointmentDetails as any;
+    const record = appointmentDetails as any;
+    if (!record || record.status !== "confirmed" || !record.starts_at) {
+      return NextResponse.json({ ok: true, message: "Ignored: not confirmed or no start time" });
+    }
+
+    if (payload.type === "UPDATE" && payload.old_record && payload.old_record.status === "confirmed" && payload.old_record.starts_at === record.starts_at) {
+      return NextResponse.json({ ok: true, message: "Ignored: no change to schedule" });
+    }
+
+    const details = record;
     const doctorName = details?.resource?.name || "Doctor";
     const serviceName = details?.service?.name || "Consultation";
     const clinicName = details?.location?.name || details?.organization?.name || "Synthycon Clinic";
