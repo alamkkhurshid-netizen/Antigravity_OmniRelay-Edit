@@ -1,5 +1,6 @@
 -- Closed-Loop Vaccination & Immunization Flow (Additive, Zero-Breakage Migration)
 -- Connects Family Members <-> Immunization Records <-> Appointments <-> Automated Reminders
+-- Parent-first lock order prevents FK lock-upgrade deadlocks against live traffic.
 
 -- 1. Family member DOB & lightweight Maternal OB-GYN tracking
 alter table public.patient_family_members
@@ -7,7 +8,18 @@ alter table public.patient_family_members
   add column if not exists is_pregnant boolean not null default false,
   add column if not exists pregnancy_lmp date;
 
--- 2. Immunization record doctor attribution, booked appointment link, pre-screen answers, & maternal schedule source
+-- 2. Appointment link to due vaccine milestones & family member (altered before immunization_records FK)
+alter table public.appointments
+  add column if not exists family_member_id uuid references public.patient_family_members(id) on delete set null,
+  add column if not exists immunization_record_ids uuid[],
+  add column if not exists visit_category text not null default 'consultation';
+
+-- 3. Follow-up reminder tracking for automated vaccination WhatsApp cadence
+alter table public.patient_followups
+  add column if not exists family_member_id uuid references public.patient_family_members(id) on delete set null,
+  add column if not exists last_notified_at timestamptz;
+
+-- 4. Immunization record doctor attribution, booked appointment link, pre-screen answers, & maternal schedule source
 alter table public.immunization_records
   add column if not exists recommended_by_doctor_id uuid,
   add column if not exists recommended_by_doctor_name text,
@@ -28,17 +40,6 @@ create index if not exists idx_immunization_records_family_member
 create index if not exists idx_immunization_records_booking_appt
   on public.immunization_records (booking_appointment_id)
   where booking_appointment_id is not null;
-
--- 3. Appointment link to due vaccine milestones & family member
-alter table public.appointments
-  add column if not exists family_member_id uuid references public.patient_family_members(id) on delete set null,
-  add column if not exists immunization_record_ids uuid[],
-  add column if not exists visit_category text not null default 'consultation';
-
--- 4. Follow-up reminder tracking for automated vaccination WhatsApp cadence
-alter table public.patient_followups
-  add column if not exists family_member_id uuid references public.patient_family_members(id) on delete set null,
-  add column if not exists last_notified_at timestamptz;
 
 -- 5. Atomic cold-chain batch lot dose deduction RPC (eliminates race conditions + checks expiry)
 create or replace function public.consume_vaccine_lot_dose(

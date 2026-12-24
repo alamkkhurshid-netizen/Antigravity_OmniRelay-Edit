@@ -51,7 +51,7 @@ create policy "ai_visibility_audits_tenant_read"
   for select to authenticated
   using (
     (organization_id is not null and private.is_organization_member(organization_id, 'member'))
-    or private.is_oem_operator()
+    or public.is_oem_operator()
   );
 
 drop policy if exists "ai_visibility_audits_admin_write" on public.ai_visibility_audits;
@@ -60,11 +60,11 @@ create policy "ai_visibility_audits_admin_write"
   for all to authenticated
   using (
     (organization_id is not null and private.is_organization_member(organization_id, 'admin'))
-    or private.is_oem_operator()
+    or public.is_oem_operator()
   )
   with check (
     (organization_id is not null and private.is_organization_member(organization_id, 'admin'))
-    or private.is_oem_operator()
+    or public.is_oem_operator()
   );
 
 -- 3. Google Business Profile (GBP) OAuth Connections, Reviews, & Local Posts
