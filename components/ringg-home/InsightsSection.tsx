@@ -104,7 +104,7 @@ export function InsightsSection() {
                       className="w-full rounded-t-md bg-gray-900/85 transition-all"
                       style={{ height: `${Math.max(20, val)}%` }}
                     />
-                    <span className="text-[10px] font-medium text-gray-400">{DAYS[i]}</span>
+                    <span className="text-xs font-medium text-gray-400">{DAYS[i]}</span>
                   </div>
                 ))}
               </div>
@@ -113,7 +113,7 @@ export function InsightsSection() {
             <div className="border-t border-gray-100 pt-5 space-y-2.5">
               <div className="flex items-center justify-between text-xs font-medium text-gray-500">
                 <span>Recent sample calls</span>
-                <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[11px]">3</span>
+                <span className="rounded-full bg-gray-100 px-2 py-0.5 text-xs">3</span>
               </div>
 
               <div className="space-y-2">
@@ -132,9 +132,9 @@ export function InsightsSection() {
                         <div className="text-xs font-semibold text-gray-950 truncate">
                           {call.vertical} · <span className="text-gray-500 font-normal">{call.caller}</span>
                         </div>
-                        <div className="text-[11px] text-gray-500 truncate mt-0.5">{call.summary}</div>
+                        <div className="text-xs text-gray-500 truncate mt-0.5">{call.summary}</div>
                       </div>
-                      <span className="text-[11px] font-mono text-gray-500 shrink-0">{call.duration}</span>
+                      <span className="text-xs font-mono text-gray-500 shrink-0">{call.duration}</span>
                     </button>
                   );
                 })}
@@ -164,7 +164,7 @@ export function InsightsSection() {
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div className="rounded-xl bg-gray-50 border border-gray-100 p-3.5">
-                  <div className="flex items-center gap-1.5 text-[11px] text-gray-500">
+                  <div className="flex items-center gap-1.5 text-xs text-gray-500">
                     <Globe2 className="w-3.5 h-3.5" />
                     Channel &amp; Language
                   </div>
@@ -172,7 +172,7 @@ export function InsightsSection() {
                 </div>
 
                 <div className="rounded-xl bg-gray-50 border border-gray-100 p-3.5">
-                  <div className="flex items-center gap-1.5 text-[11px] text-gray-500">
+                  <div className="flex items-center gap-1.5 text-xs text-gray-500">
                     <Clock className="w-3.5 h-3.5" />
                     Call Duration
                   </div>
@@ -180,7 +180,7 @@ export function InsightsSection() {
                 </div>
 
                 <div className="rounded-xl bg-gray-50 border border-gray-100 p-3.5">
-                  <div className="flex items-center gap-1.5 text-[11px] text-gray-500">
+                  <div className="flex items-center gap-1.5 text-xs text-gray-500">
                     <PhoneCall className="w-3.5 h-3.5" />
                     Trace ID
                   </div>
@@ -201,7 +201,7 @@ export function InsightsSection() {
                 {selectedCall.tags.map((tag) => (
                   <span
                     key={tag}
-                    className="rounded-full border border-gray-200 bg-white px-2.5 py-1 text-[11px] font-medium text-gray-700"
+                    className="rounded-full border border-gray-200 bg-white px-2.5 py-1 text-xs font-medium text-gray-700"
                   >
                     {tag}
                   </span>

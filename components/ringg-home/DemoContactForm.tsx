@@ -219,7 +219,7 @@ export function DemoContactForm({
               <span className="font-medium underline-offset-4 group-hover:underline">
                 +91 93304 83304
               </span>
-              <span className="rounded-full bg-emerald-400/20 px-2 py-0.5 text-[10px] font-semibold text-emerald-200">
+              <span className="rounded-full bg-emerald-400/20 px-2 py-0.5 text-xs font-semibold text-emerald-200">
                 WhatsApp
               </span>
             </a>
@@ -241,7 +241,7 @@ export function DemoContactForm({
           </div>
         </div>
 
-        <div className="relative z-10 pt-8 flex flex-wrap items-center gap-2.5 text-[11px] font-medium text-indigo-100">
+        <div className="relative z-10 pt-8 flex flex-wrap items-center gap-2.5 text-xs font-medium text-indigo-100">
           <span className="rounded-full bg-white/15 px-3 py-1 backdrop-blur-xs">
             Zoom &amp; Google Meet via Cal.com
           </span>
@@ -317,7 +317,7 @@ export function DemoContactForm({
                   }`}
                 />
 
-                <div className="flex flex-wrap items-center justify-between gap-2 text-[11.5px] text-gray-500">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-gray-500">
                   <span>Instant Zoom link &amp; calendar invite sent upon booking.</span>
                   <a
                     href={buildWhatsAppUrl()}
@@ -491,7 +491,7 @@ export function DemoContactForm({
             <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 flex items-start gap-3">
               <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
               <div className="space-y-1">
-                <div className="font-mono text-[11px] font-semibold text-emerald-800">
+                <div className="font-mono text-xs font-semibold text-emerald-800">
                   MAILED &amp; LOGGED · {submitted.requestCode}
                 </div>
                 <h3 className="text-base font-semibold text-gray-950">

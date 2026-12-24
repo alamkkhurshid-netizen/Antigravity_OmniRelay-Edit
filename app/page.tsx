@@ -27,17 +27,17 @@ import {
 
 export const metadata: Metadata = {
   title: {
-    absolute: "Synthycon — AI Voice & WhatsApp Revenue Engine",
+    absolute: "Synthycon — AI Voice Agent & WhatsApp Automation",
   },
   description:
-    "Recover missed calls and empty slots with 24/7 AI voice reception, 0% markup WhatsApp journeys, and Care Pass for clinics and service teams.",
+    "24/7 AI voice agent & 0% markup WhatsApp automation for missed-call recovery, appointment booking, and follow-ups across clinics and service teams.",
   alternates: {
     canonical: "/",
   },
   openGraph: {
-    title: "Synthycon — AI Voice & WhatsApp Revenue Engine",
+    title: "Synthycon — AI Voice Agent & WhatsApp Automation",
     description:
-      "Recover missed calls and empty slots with 24/7 AI voice reception, 0% markup WhatsApp journeys, and Care Pass.",
+      "24/7 AI voice agent & 0% markup WhatsApp automation for missed-call recovery, bookings, and Care Pass.",
     url: "/",
     type: "website",
     images: [
@@ -45,7 +45,7 @@ export const metadata: Metadata = {
         url: "/og-synthycon-home.png",
         width: 1200,
         height: 630,
-        alt: "Synthycon — AI Voice & WhatsApp Revenue Growth Engine",
+        alt: "Synthycon — Outcome-Led Revenue Growth Engine with AI Voice Agents & WhatsApp",
       },
     ],
   },
@@ -72,7 +72,7 @@ const homeGraph = graph([
     },
     image: ref(`${SITE}/#logo`),
     description:
-      "Synthycon builds multilingual AI voice agents, WhatsApp automation, live calendar booking, and clinic operations software.",
+      "Synthycon builds multilingual AI voice agents, 0% markup WhatsApp automation, live calendar booking, Care Pass, and GEO AI visibility systems for healthcare centres (IVF, dental, diagnostics, hospitals) and service businesses.",
     foundingDate: "2026",
     founder: ref(FOUNDER_ID),
     address: {
@@ -81,9 +81,27 @@ const homeGraph = graph([
       addressRegion: "West Bengal",
       addressCountry: "IN",
     },
-    areaServed: [{ "@type": "Country", name: "India" }],
-    knowsLanguage: ["en-IN", "hi-IN", "bn-IN"],
-    sameAs: [SITE, "https://care.synthycon.com"],
+    areaServed: [
+      { "@type": "Country", name: "India" },
+      { "@type": "Country", name: "United Arab Emirates" },
+      { "@type": "Country", name: "United Kingdom" },
+      { "@type": "Country", name: "United States" },
+      { "@type": "Country", name: "Singapore" },
+      { "@type": "Country", name: "Bangladesh" },
+    ],
+    knowsLanguage: ["en-IN", "hi-IN", "bn-IN", "ta-IN", "te-IN", "mr-IN", "kn-IN", "gu-IN", "ar"],
+    knowsAbout: [
+      "AI Voice Agent",
+      "Voice & WhatsApp Business Automation",
+      "Healthcare Automation",
+      "IVF & Fertility Patient Communication",
+      "Dental Implant Clinic Booking Automation",
+      "Diagnostic & MRI Centre Scheduling",
+      "0% Markup Meta WhatsApp Cloud API",
+      "Generative Engine Optimization (GEO)",
+      "DPDP Act 2023 Healthcare Data Compliance",
+    ],
+    sameAs: [SITE, "https://care.synthycon.com", "https://omnirelay.app"],
   },
   {
     "@type": "Person",
@@ -98,7 +116,7 @@ const homeGraph = graph([
     "@id": SITE_ID,
     url: SITE,
     name: "Synthycon",
-    description: "AI voice & WhatsApp agents for clinics and service teams.",
+    description: "AI voice agent & 0% markup WhatsApp automation for clinics and service teams.",
     publisher: ref(ORG_ID),
     inLanguage: "en-IN",
   },
@@ -106,7 +124,7 @@ const homeGraph = graph([
     "@type": "WebPage",
     "@id": `${SITE}/#webpage`,
     url: SITE,
-    name: "Synthycon — AI Voice & WhatsApp Agents That Deliver Outcomes",
+    name: "Synthycon — AI Voice Agent & WhatsApp Automation",
     isPartOf: ref(SITE_ID),
     about: ref(ORG_ID),
     primaryImageOfPage: ref(`${SITE}/#logo`),
@@ -121,8 +139,75 @@ const homeGraph = graph([
     url: SITE,
     publisher: ref(ORG_ID),
     description:
-      "Multilingual AI Voice Agents, Zero-Markup WhatsApp Automation, Connected Calendar Booking, and Patient Care Pass.",
-    offers: inrOffer("399", "Clinic CRM Starter"),
+      "Multilingual AI Voice Agents, Zero-Markup WhatsApp Automation, Connected Calendar Booking, Patient Care Pass, and GEO AI Visibility Radar.",
+    offers: inrOffer("399", "Starter Automation Plan"),
+    hasOfferCatalog: {
+      "@type": "OfferCatalog",
+      name: "Synthycon Automation Solutions",
+      itemListElement: [
+        { "@type": "Offer", itemOffered: { "@type": "Service", name: "AI Voice Agent", url: `${SITE}/solutions/ai-voice-agent` } },
+        { "@type": "Offer", itemOffered: { "@type": "Service", name: "0% Markup WhatsApp Business Automation", url: `${SITE}/solutions/whatsapp-business-automation` } },
+        { "@type": "Offer", itemOffered: { "@type": "Service", name: "Healthcare & Clinic Automation", url: `${SITE}/solutions/healthcare-automation` } },
+        { "@type": "Offer", itemOffered: { "@type": "Service", name: "IVF & Fertility Clinic Automation", url: `${SITE}/solutions/ivf-fertility-automation` } },
+        { "@type": "Offer", itemOffered: { "@type": "Service", name: "Dental & Implant Clinic Automation", url: `${SITE}/solutions/dental-clinic-automation` } },
+        { "@type": "Offer", itemOffered: { "@type": "Service", name: "Diagnostic & MRI Centre Automation", url: `${SITE}/solutions/diagnostic-lab-automation` } },
+        { "@type": "Offer", itemOffered: { "@type": "Service", name: "GEO & AI Search Visibility Engine", url: `${SITE}/solutions/geo-ai-visibility` } },
+      ],
+    },
+  },
+  {
+    "@type": "FAQPage",
+    "@id": `${SITE}/#faq`,
+    mainEntity: [
+      {
+        "@type": "Question",
+        name: "What is Synthycon?",
+        acceptedAnswer: {
+          "@type": "Answer",
+          text: "Synthycon is a unified AI voice agent, 0% markup WhatsApp automation, and workflow operating system (Synthycon Voice, Synthycon Flow, and Care Pass) built for IVF centres, dental chains, diagnostic labs, hospitals, and multi-location service businesses.",
+        },
+      },
+      {
+        "@type": "Question",
+        name: "Which languages does Synthycon's AI Voice Agent support?",
+        acceptedAnswer: {
+          "@type": "Answer",
+          text: "Maya speaks natural Indian English, Hindi, and Bengali out of the box—and supports Tamil, Telugu, Marathi, Kannada, Arabic, and 25+ configurable regional and global language packs mid-call.",
+        },
+      },
+      {
+        "@type": "Question",
+        name: "Do you charge any markup on WhatsApp Business API messages?",
+        acceptedAnswer: {
+          "@type": "Answer",
+          text: "No. Synthycon charges 0% WhatsApp API markup — you connect your official Meta WhatsApp Business Account directly and pay Meta's standard rates with zero platform surcharge.",
+        },
+      },
+      {
+        "@type": "Question",
+        name: "Does Synthycon work for IVF clinics, dental chains, and non-medical businesses?",
+        acceptedAnswer: {
+          "@type": "Answer",
+          text: "Yes. Synthycon offers specialized workflows for IVF & fertility clinics, dental implant centres, diagnostic imaging chains, and pediatric vaccination clinics alongside horizontal AI voice agent and WhatsApp automation for hospitality, retail, and service teams.",
+        },
+      },
+      {
+        "@type": "Question",
+        name: "How does Synthycon improve Google Maps and AI search visibility (GEO)?",
+        acceptedAnswer: {
+          "@type": "Answer",
+          text: "Synthycon syncs live specialist schedules and prep guides into SSR Schema.org entity pages, tracks clinic citations across ChatGPT Search, Google Gemini, and Perplexity, and prompts verified post-visit Google reviews with zero-PHI reply guardrails.",
+        },
+      },
+      {
+        "@type": "Question",
+        name: "Can I test a real voice and WhatsApp workflow before going live?",
+        acceptedAnswer: {
+          "@type": "Answer",
+          text: "Yes. Enter your mobile number on the Synthycon homepage to run the protected live voice and WhatsApp demo flow in seconds, or launch a workspace directly from Login.",
+        },
+      },
+    ],
   },
 ]);
 

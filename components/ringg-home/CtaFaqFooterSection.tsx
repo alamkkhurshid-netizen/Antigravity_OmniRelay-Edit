@@ -8,23 +8,23 @@ import { ArrowRight, Plus, Minus, ChevronDown } from "lucide-react";
 const FAQS = [
   {
     q: "What is Synthycon?",
-    a: "Synthycon is a unified voice, WhatsApp, and workflow automation operating system (Synthycon Voice, Synthycon Flow, and Care Pass) built for clinics, diagnostic chains, specialty hospitals, and multi-location service businesses.",
+    a: "Synthycon is a unified AI voice agent, 0% markup WhatsApp automation, and workflow operating system (Synthycon Voice, Synthycon Flow, and Care Pass) built for IVF centres, dental chains, diagnostic labs, hospitals, and multi-location service businesses.",
   },
   {
-    q: "Which languages does Maya support?",
-    a: "Maya speaks natural Indian English, Hindi, and Bengali out of the box—and supports Tamil, Telugu, Marathi, Arabic, and 25+ configurable regional and global language packs mid-call.",
+    q: "Which languages does Synthycon's AI Voice Agent support?",
+    a: "Maya speaks natural Indian English, Hindi, and Bengali out of the box—and supports Tamil, Telugu, Marathi, Kannada, Arabic, and 25+ configurable regional and global language packs mid-call.",
   },
   {
     q: "Do you charge any markup on WhatsApp Business API messages?",
     a: "No. Synthycon charges 0% WhatsApp API markup — you connect your official Meta WhatsApp Business Account directly and pay Meta's standard rates with zero platform surcharge.",
   },
   {
-    q: "Do my doctors or existing HMS software need to change?",
-    a: "No. Synthycon sits in front of your existing phone line, WhatsApp number, and clinic calendar, syncing bookings and follow-ups without disrupting doctor workflows.",
+    q: "Does Synthycon work for IVF clinics, dental chains, and non-medical businesses?",
+    a: "Yes. Synthycon offers specialized workflows for IVF & fertility clinics, dental implant centres, diagnostic imaging chains, and pediatric vaccination clinics alongside horizontal AI voice agent and WhatsApp automation for hospitality, retail, and service teams.",
   },
   {
-    q: "How do emergency or urgent clinical queries work?",
-    a: "Synthycon never diagnoses or prescribes autonomously. Complex clinical questions are escalated to your human desk, and urgent emergency keywords immediately provide 108 emergency guidance and alert reception.",
+    q: "How does Synthycon improve Google Maps and AI search visibility (GEO)?",
+    a: "Synthycon syncs live specialist schedules and prep guides into SSR Schema.org entity pages, tracks clinic citations across ChatGPT Search, Google Gemini, and Perplexity, and prompts verified post-visit Google reviews with zero-PHI reply guardrails.",
   },
   {
     q: "Can I test a real voice and WhatsApp workflow before going live?",
@@ -72,7 +72,7 @@ export function SiteFooter() {
       {/* Pre-Footer Subtle Infrastructure & AI Stack Strip */}
       <section className="border-t border-gray-200/80 bg-white py-7 px-4 sm:px-6 lg:px-8">
         <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
-          <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-gray-600 shrink-0">
+          <span className="text-xs font-semibold uppercase tracking-[0.14em] text-gray-600 shrink-0">
             Powered by Proven Stack &amp; Speech Engines
           </span>
           <div className="flex flex-wrap items-center justify-center gap-x-7 gap-y-3">
@@ -122,7 +122,7 @@ export function SiteFooter() {
                 height={28}
                 className="h-7 w-auto"
               />
-              <div className="inline-flex items-center rounded-full border border-white/15 bg-white/5 px-2.5 py-0.5 text-[10.5px] font-medium text-slate-300">
+              <div className="inline-flex items-center rounded-full border border-white/15 bg-white/5 px-2.5 py-0.5 text-xs font-medium text-slate-300">
                 A <strong className="text-white font-semibold ml-1">Therasynergy Biomedex</strong>&nbsp;Company
               </div>
             </div>
@@ -140,12 +140,17 @@ export function SiteFooter() {
           </div>
 
           <div className="space-y-3">
-            <div className="text-xs font-semibold text-white uppercase tracking-wider">Platform</div>
+            <div className="text-xs font-semibold text-white uppercase tracking-wider">Platform &amp; Solutions</div>
             <ul className="space-y-2 text-xs text-gray-400">
+              <li><Link href="/solutions/ai-voice-agent" className="hover:text-white transition-colors">AI Voice Agent (Horizontal)</Link></li>
+              <li><Link href="/solutions/whatsapp-business-automation" className="hover:text-white transition-colors">0% Markup WhatsApp Automation</Link></li>
               <li><Link href="/clinics" className="hover:text-white transition-colors">For Clinics &amp; Hospitals</Link></li>
-              <li><Link href="/solutions/ai-voice-receptionist" className="hover:text-white transition-colors">Revenue Recovery Voice</Link></li>
-              <li><Link href="/solutions/whatsapp-clinic-booking" className="hover:text-white transition-colors">0% Markup WhatsApp Flow</Link></li>
+              <li><Link href="/solutions/healthcare-automation" className="hover:text-white transition-colors">Healthcare Automation OS</Link></li>
+              <li><Link href="/solutions/ivf-fertility-automation" className="hover:text-white transition-colors">IVF &amp; Fertility Automation</Link></li>
+              <li><Link href="/solutions/dental-clinic-automation" className="hover:text-white transition-colors">Dental &amp; Implant Automation</Link></li>
+              <li><Link href="/solutions/diagnostic-lab-automation" className="hover:text-white transition-colors">Diagnostic &amp; MRI Automation</Link></li>
               <li><Link href="/solutions/vaccination-followup-automation" className="hover:text-white transition-colors">Vaccination Follow-Up Automation</Link></li>
+              <li><Link href="/solutions/geo-ai-visibility" className="hover:text-white transition-colors">GEO &amp; AI Visibility Radar</Link></li>
               <li><Link href="/pricing" className="hover:text-white transition-colors">Pricing &amp; Calculator</Link></li>
             </ul>
           </div>

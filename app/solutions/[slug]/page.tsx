@@ -56,7 +56,16 @@ export default async function SolutionDetailPage({
   const page = SEO_SOLUTIONS[slug];
   if (!page) notFound();
 
+  const audience = page.audience ?? ["Clinics", "Polyclinics", "Hospitals"];
+  const primaryHref = page.primaryCtaHref ?? "/clinics";
+  const primaryLabel = page.primaryCtaLabel ?? "Explore Clinic Platform";
+  const isHealthcareAudience = audience.some((a) =>
+    /clinic|hospital|ivf|dental|diagnostic|lab|polyclinic/i.test(a)
+  );
   const path = `/solutions/${page.slug}`;
+  const relatedSolutions = Object.values(SEO_SOLUTIONS)
+    .filter((item) => item.slug !== page.slug)
+    .slice(0, 6);
   const solutionGraph = graph([
     orgStub(),
     webPage({
@@ -64,18 +73,27 @@ export default async function SolutionDetailPage({
       name: page.metaTitle,
       description: page.metaDescription,
     }),
-    breadcrumb(path, [
-      { name: "Home", path: "" },
-      { name: "Clinics", path: "/clinics" },
-      { name: page.title },
-    ]),
+    breadcrumb(
+      path,
+      isHealthcareAudience
+        ? [
+            { name: "Home", path: "" },
+            { name: "Clinics", path: "/clinics" },
+            { name: page.title },
+          ]
+        : [
+            { name: "Home", path: "" },
+            { name: "Pricing", path: "/pricing" },
+            { name: page.title },
+          ]
+    ),
     clinicService({
       path,
       name: page.title,
       description: page.metaDescription,
       serviceType: page.eyebrow,
       price: "399",
-      audience: ["Clinics", "Polyclinics", "Hospitals"],
+      audience,
     }),
     {
       "@type": "SoftwareApplication",
@@ -86,7 +104,19 @@ export default async function SolutionDetailPage({
       url: `${SITE}${path}`,
       publisher: orgRef(),
       description: page.metaDescription,
-      offers: inrOffer("399", "Clinic CRM"),
+      offers: inrOffer("399", "Synthycon Starter"),
+    },
+    {
+      "@type": "FAQPage",
+      "@id": `${SITE}${path}#faq`,
+      mainEntity: page.faqs.map((faq) => ({
+        "@type": "Question",
+        name: faq.question,
+        acceptedAnswer: {
+          "@type": "Answer",
+          text: faq.answer,
+        },
+      })),
     },
   ]);
 
@@ -108,13 +138,13 @@ export default async function SolutionDetailPage({
 
         <div className="mt-8 flex flex-wrap gap-3">
           <Link
-            href="/clinics"
+            href={primaryHref}
             className="inline-flex items-center gap-2 rounded-xl bg-[#071426] px-5 py-3 text-sm font-semibold text-white transition hover:bg-slate-800"
           >
-            Explore Clinic Platform <ArrowRight className="h-4 w-4" />
+            {primaryLabel} <ArrowRight className="h-4 w-4" />
           </Link>
           <Link
-            href="/login"
+            href="/book-a-demo"
             className="inline-flex items-center rounded-xl border border-slate-300 bg-white px-5 py-3 text-sm font-semibold text-slate-800 transition hover:bg-slate-50"
           >
             Book a Live Demo
@@ -144,6 +174,21 @@ export default async function SolutionDetailPage({
                 <h3 className="text-sm font-bold text-slate-900">{faq.question}</h3>
                 <p className="mt-1.5 text-sm text-slate-600">{faq.answer}</p>
               </div>
+            ))}
+          </div>
+        </section>
+
+        <section className="mt-12">
+          <h2 className="text-lg font-bold text-slate-900">Explore More Synthycon Automation Solutions</h2>
+          <div className="mt-4 grid gap-3 sm:grid-cols-2 md:grid-cols-3">
+            {relatedSolutions.map((item) => (
+              <Link
+                key={item.slug}
+                href={`/solutions/${item.slug}`}
+                className="rounded-xl border border-slate-200 bg-white p-4 text-sm font-semibold text-slate-800 transition hover:border-slate-300 hover:bg-slate-50"
+              >
+                {item.title}
+              </Link>
             ))}
           </div>
         </section>

@@ -145,7 +145,7 @@ export function IntegrationsGridSection() {
         <div className="rounded-3xl border border-gray-200/90 bg-[#F8FAFC] p-5 sm:p-7">
           <div className="grid grid-cols-1 md:grid-cols-[1fr_auto_1fr] items-center gap-5">
             <div className="space-y-2.5">
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-gray-600 px-1">
+              <div className="text-xs font-semibold uppercase tracking-wider text-gray-600 px-1">
                 01 · Patient Entry Channels
               </div>
               {INBOUND_TRIGGERS.map((item) => (
@@ -177,18 +177,18 @@ export function IntegrationsGridSection() {
                   height={28}
                   className="w-7 h-7"
                 />
-                <span className="mt-1.5 text-[10px] font-semibold tracking-wider uppercase text-teal-300">
+                <span className="mt-1.5 text-xs font-semibold tracking-wider uppercase text-teal-300">
                   Synthycon Bus
                 </span>
               </div>
-              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-teal-700">
+              <span className="inline-flex items-center gap-1 text-xs font-medium text-teal-700">
                 <CheckCircle2 className="w-3.5 h-3.5" />
                 Live Two-Way Sync
               </span>
             </div>
 
             <div className="space-y-2.5">
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-gray-600 px-1 md:text-right">
+              <div className="text-xs font-semibold uppercase tracking-wider text-gray-600 px-1 md:text-right">
                 02 · Your Existing Clinic Tools
               </div>
               {SYNC_TARGETS.map((item) => (
@@ -261,7 +261,7 @@ export function IntegrationsGridSection() {
                     <div className="text-[13px] font-semibold text-gray-950 truncate">
                       {app.name}
                     </div>
-                    <div className="text-[11.5px] text-gray-600 truncate">{app.desc}</div>
+                    <div className="text-xs text-gray-600 truncate">{app.desc}</div>
                   </div>
                 </button>
               );

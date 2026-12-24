@@ -64,7 +64,7 @@ export function SecuritySection() {
         {/* Full-Bleed Dark Obsidian Trust Vault with High-Contrast Compliance Seals */}
         <div className="rounded-3xl border border-white/15 bg-slate-950/60 p-7 sm:p-11 flex flex-col md:flex-row md:items-center justify-between gap-10 shadow-2xl">
           <div className="space-y-5 max-w-xl">
-            <div className="inline-flex items-center gap-2 rounded-full border border-teal-400/30 bg-teal-500/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-teal-200">
+            <div className="inline-flex items-center gap-2 rounded-full border border-teal-400/30 bg-teal-500/10 px-3 py-1 text-xs font-semibold uppercase tracking-[0.14em] text-teal-200">
               <ShieldCheck className="w-3.5 h-3.5 text-teal-300" />
               Clinical Privacy &amp; Governance
             </div>
@@ -126,7 +126,7 @@ export function SecuritySection() {
                 </div>
               ))}
             </div>
-            <p className="text-[10.5px] text-slate-400 text-center">
+            <p className="text-xs text-slate-400 text-center">
               Privacy controls &amp; infrastructure security alignment
             </p>
           </div>

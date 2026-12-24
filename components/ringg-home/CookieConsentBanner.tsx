@@ -38,7 +38,7 @@ export function CookieConsentBanner() {
       } catch {
         setVisible(false);
       }
-    }, 500);
+    }, 2400);
     return () => window.clearTimeout(checkTimer);
   }, []);
 

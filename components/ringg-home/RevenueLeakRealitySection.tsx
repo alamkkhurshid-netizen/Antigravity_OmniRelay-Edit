@@ -274,7 +274,7 @@ export function RevenueLeakRealitySection() {
         {/* Top Row: Eyebrow + Region Switcher */}
         <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
           <div className="max-w-3xl">
-            <div className="inline-flex items-center gap-2 rounded-full border border-rose-200 bg-rose-50 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-rose-700">
+            <div className="inline-flex items-center gap-2 rounded-full border border-rose-200 bg-rose-50 px-3 py-1 text-xs font-semibold uppercase tracking-[0.12em] text-rose-700">
               <AlertTriangle className="h-3.5 w-3.5 text-rose-400" />
               Practice Reality · Unanswered Revenue Audit
             </div>
@@ -323,7 +323,7 @@ export function RevenueLeakRealitySection() {
 
         {/* 1-Click Practice Presets */}
         <div className="mt-8 flex flex-wrap items-center gap-2">
-          <span className="mr-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-gray-500">
+          <span className="mr-1 text-xs font-semibold uppercase tracking-[0.12em] text-gray-500">
             1-Click Preset:
           </span>
           {PRACTICE_PRESETS.map((preset) => {
@@ -340,7 +340,7 @@ export function RevenueLeakRealitySection() {
                 }`}
               >
                 <span>{preset.label}</span>
-                <span className="ml-1.5 hidden text-[10px] text-gray-500 sm:inline">
+                <span className="ml-1.5 hidden text-xs text-gray-500 sm:inline">
                   · {preset.tag}
                 </span>
               </button>
@@ -361,7 +361,7 @@ export function RevenueLeakRealitySection() {
                   Preset: <span className="font-semibold text-gray-900">{activePreset.label}</span> ({activePreset.tag})
                 </p>
               </div>
-              <span className="rounded-full border border-gray-200 bg-gray-50 px-2.5 py-1 text-[11px] font-medium text-gray-600">
+              <span className="rounded-full border border-gray-200 bg-gray-50 px-2.5 py-1 text-xs font-medium text-gray-600">
                 26 working days/mo
               </span>
             </div>
@@ -385,7 +385,7 @@ export function RevenueLeakRealitySection() {
                 onChange={(e) => setMissedCalls(Number(e.target.value))}
                 className="mt-2 h-2 w-full cursor-pointer appearance-none rounded-lg bg-gray-200 accent-rose-400"
               />
-              <div className="mt-1 flex justify-between text-[11px] text-gray-500">
+              <div className="mt-1 flex justify-between text-xs text-gray-500">
                 <span>1 call</span>
                 <span>
                   {region === "india"
@@ -420,7 +420,7 @@ export function RevenueLeakRealitySection() {
                 }
                 className="mt-2 h-2 w-full cursor-pointer appearance-none rounded-lg bg-gray-200 accent-[#0F766E]"
               />
-              <div className="mt-1 flex justify-between text-[11px] text-gray-500">
+              <div className="mt-1 flex justify-between text-xs text-gray-500">
                 <span>{region === "india" ? "₹500" : "$80"}</span>
                 <span>{region === "india" ? "Consult / scan / dental" : "Visit / case production"}</span>
                 <span>{region === "india" ? "₹6,000" : "$800"}</span>
@@ -446,7 +446,7 @@ export function RevenueLeakRealitySection() {
                 onChange={(e) => setNoShowRate(Number(e.target.value))}
                 className="mt-2 h-2 w-full cursor-pointer appearance-none rounded-lg bg-gray-200 accent-rose-400"
               />
-              <div className="mt-1 flex justify-between text-[11px] text-gray-500">
+              <div className="mt-1 flex justify-between text-xs text-gray-500">
                 <span>5%</span>
                 <span>
                   {region === "india"
@@ -477,7 +477,7 @@ export function RevenueLeakRealitySection() {
                 onChange={(e) => setProfileViews(Number(e.target.value))}
                 className="mt-2 h-2 w-full cursor-pointer appearance-none rounded-lg bg-gray-200 accent-[#0F766E]"
               />
-              <div className="mt-1 flex justify-between text-[11px] text-gray-500">
+              <div className="mt-1 flex justify-between text-xs text-gray-500">
                 <span>500 views</span>
                 <span>
                   {region === "india"
@@ -494,27 +494,27 @@ export function RevenueLeakRealitySection() {
             {/* Hero Metrics: Coral/Rose Daily Bleed & Teal Recoverable Upside */}
             <div className="grid gap-3.5 sm:grid-cols-2">
               <div className="rounded-xl border border-rose-400/40 bg-rose-400/10 p-4">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-rose-300">
+                <p className="text-xs font-semibold uppercase tracking-[0.12em] text-rose-300">
                   Daily Bleed Right Now
                 </p>
                 <p className="mt-1.5 text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
                   {formatMoney(metrics.dailyBleed, region)}
                   <span className="text-xs font-medium text-rose-400"> / day</span>
                 </p>
-                <p className="mt-1 text-[11px] text-rose-100/80">
+                <p className="mt-1 text-xs text-rose-100/80">
                   {formatMoney(metrics.monthlyBleed, region)} slipping out every month
                 </p>
               </div>
 
               <div className="rounded-xl border border-teal-400/35 bg-teal-500/10 p-4">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-teal-300">
+                <p className="text-xs font-semibold uppercase tracking-[0.12em] text-teal-300">
                   Estimated Recoverable Leakage
                 </p>
                 <p className="mt-1.5 text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
                   {formatMoney(metrics.annualRecoverableLeakage, region)}
                   <span className="text-xs font-medium text-teal-300"> / yr</span>
                 </p>
-                <p className="mt-1 text-[11px] text-teal-100/80">
+                <p className="mt-1 text-xs text-teal-100/80">
                   {region === "india"
                     ? `${formatLakhsTag(metrics.annualRecoverableLeakage)} annual upside across ${activePreset.label}`
                     : `Annual upside across ${activePreset.label}`}
@@ -536,7 +536,7 @@ export function RevenueLeakRealitySection() {
 
               <div className="mt-3 space-y-2.5">
                 <div>
-                  <div className="mb-1 flex justify-between text-[11px] text-slate-400">
+                  <div className="mb-1 flex justify-between text-xs text-slate-400">
                     <span>Without automation (“We’ll call them back”)</span>
                     <span className="font-mono font-semibold text-rose-400">
                       -{formatMoney(metrics.dailyBleed, region)}/day
@@ -551,7 +551,7 @@ export function RevenueLeakRealitySection() {
                 </div>
 
                 <div>
-                  <div className="mb-1 flex justify-between text-[11px] text-slate-400">
+                  <div className="mb-1 flex justify-between text-xs text-slate-400">
                     <span>With Synthycon Attended → Satisfied → Review Loop</span>
                     <span className="font-mono font-semibold text-teal-300">
                       +{formatMoney(metrics.protectedDaily, region)}/day saved
@@ -574,14 +574,14 @@ export function RevenueLeakRealitySection() {
                   <Star className="h-3.5 w-3.5 fill-rose-400 text-rose-400" />
                   Google Maps Rating Reality ({profileViews.toLocaleString("en-US")} views/mo)
                 </span>
-                <span className="rounded-full bg-teal-400/15 px-2.5 py-0.5 text-[11px] font-bold text-teal-200">
+                <span className="rounded-full bg-teal-400/15 px-2.5 py-0.5 text-xs font-bold text-teal-200">
                   +{metrics.extraRatingCallsMo} extra patient calls/mo
                 </span>
               </div>
 
               <div className="mt-3 grid gap-2.5 sm:grid-cols-2">
                 <div className="rounded-lg border border-white/10 bg-slate-950/60 px-3 py-2">
-                  <div className="flex items-center justify-between text-[11px]">
+                  <div className="flex items-center justify-between text-xs">
                     <span className="text-slate-400">Below 3.5★ (2.8% conv.)</span>
                     <span className="font-mono font-semibold text-rose-400">
                       {metrics.lowRatingCallsMo} calls/mo
@@ -593,7 +593,7 @@ export function RevenueLeakRealitySection() {
                 </div>
 
                 <div className="rounded-lg border border-teal-400/25 bg-teal-500/10 px-3 py-2">
-                  <div className="flex items-center justify-between text-[11px]">
+                  <div className="flex items-center justify-between text-xs">
                     <span className="text-teal-200">Above 4.5★ (5.9% conv.)</span>
                     <span className="font-mono font-bold text-teal-300">
                       {metrics.highRatingCallsMo} calls/mo
@@ -652,7 +652,7 @@ export function RevenueLeakRealitySection() {
                 >
                   {stat.label}
                 </p>
-                <p className="mt-1 text-[11px] leading-relaxed text-gray-600">{stat.detail}</p>
+                <p className="mt-1 text-xs leading-relaxed text-gray-600">{stat.detail}</p>
               </div>
             );
           })}
@@ -692,7 +692,7 @@ export function RevenueLeakRealitySection() {
                       <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#0F766E]" />
                       <span>{item.title}</span>
                     </p>
-                    <p className="mt-1.5 text-[11px] leading-relaxed text-gray-600">
+                    <p className="mt-1.5 text-xs leading-relaxed text-gray-600">
                       {item.summary}
                     </p>
                   </div>

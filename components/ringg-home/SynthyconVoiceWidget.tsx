@@ -645,7 +645,7 @@ export function SynthyconVoiceWidget() {
                   <span>Synthycon AI Support</span>
                   <span className="h-2 w-2 rounded-full bg-emerald-400 shrink-0" />
                 </div>
-                <div className="text-[10.5px] text-teal-300 font-medium truncate">
+                <div className="text-xs text-teal-300 font-medium truncate">
                   Myna · Synthycon’s Own Language Model
                 </div>
               </div>
@@ -656,7 +656,7 @@ export function SynthyconVoiceWidget() {
                 aria-label="Myna response language"
                 value={language}
                 onChange={(e) => handleLanguageChange(e.target.value as DemoLanguageId)}
-                className="rounded-lg bg-white/10 border border-white/15 px-1.5 py-1 text-[10.5px] font-semibold text-white outline-none cursor-pointer"
+                className="rounded-lg bg-white/10 border border-white/15 px-1.5 py-1 text-xs font-semibold text-white outline-none cursor-pointer"
               >
                 {DEMO_LANGUAGES.map((l) => (
                   <option key={l.id} value={l.id} className="text-gray-900">
@@ -710,7 +710,7 @@ export function SynthyconVoiceWidget() {
                     <Link
                       href={m.actionCard.href}
                       onClick={() => setOpen(false)}
-                      className="mt-2 inline-flex items-center gap-1 rounded-full bg-indigo-50 border border-indigo-200 px-2.5 py-1 text-[10.5px] font-semibold text-[#4F46E5] hover:bg-indigo-100 transition-colors"
+                      className="mt-2 inline-flex items-center gap-1 rounded-full bg-indigo-50 border border-indigo-200 px-2.5 py-1 text-xs font-semibold text-[#4F46E5] hover:bg-indigo-100 transition-colors"
                     >
                       {m.actionCard.label}
                       <ArrowRight className="w-3 h-3" />
@@ -719,7 +719,7 @@ export function SynthyconVoiceWidget() {
                 </div>
                 <div className="mt-1 flex items-center gap-2 px-1">
                   {m.cachedLabel && (
-                    <span className="text-[10px] font-medium text-gray-400">
+                    <span className="text-xs font-medium text-gray-400">
                       {m.cachedLabel}
                     </span>
                   )}
@@ -731,7 +731,7 @@ export function SynthyconVoiceWidget() {
                         setMicHint(null);
                         playWarmAudio(m.audioUrl, m.audioDataUrl);
                       }}
-                      className="inline-flex items-center gap-1 rounded-full bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 px-2 py-0.5 text-[10px] font-semibold text-[#4F46E5] cursor-pointer"
+                      className="inline-flex items-center gap-1 rounded-full bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 px-2 py-0.5 text-xs font-semibold text-[#4F46E5] cursor-pointer"
                     >
                       <Volume2 className="w-2.5 h-2.5" />
                       Play voice
@@ -769,7 +769,7 @@ export function SynthyconVoiceWidget() {
                   key={q}
                   type="button"
                   onClick={() => void submitQuestion(q)}
-                  className="rounded-full border border-gray-200 bg-gray-50 hover:bg-indigo-50 hover:border-indigo-200 px-2.5 py-1 text-[10.5px] font-medium text-gray-700 transition-colors cursor-pointer"
+                  className="rounded-full border border-gray-200 bg-gray-50 hover:bg-indigo-50 hover:border-indigo-200 px-2.5 py-1 text-xs font-medium text-gray-700 transition-colors cursor-pointer"
                 >
                   {q}
                 </button>
@@ -786,7 +786,7 @@ export function SynthyconVoiceWidget() {
             className="p-3 bg-white border-t border-gray-200 space-y-2.5"
           >
             {micHint && (
-              <div className="rounded-lg bg-amber-50 border border-amber-200 px-2.5 py-1.5 text-[10.5px] font-medium text-amber-900 text-left">
+              <div className="rounded-lg bg-amber-50 border border-amber-200 px-2.5 py-1.5 text-xs font-medium text-amber-900 text-left">
                 {micHint}
               </div>
             )}

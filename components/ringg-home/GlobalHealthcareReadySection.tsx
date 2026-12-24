@@ -115,7 +115,7 @@ export function GlobalHealthcareReadySection() {
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-6 mb-12">
           <div className="max-w-2xl">
-            <div className="inline-flex items-center gap-2 rounded-full border border-teal-200 bg-teal-50/70 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-teal-800 mb-4">
+            <div className="inline-flex items-center gap-2 rounded-full border border-teal-200 bg-teal-50/70 px-3 py-1 text-xs font-semibold uppercase tracking-[0.14em] text-teal-800 mb-4">
               <span className="h-1.5 w-1.5 rounded-full bg-teal-600 animate-pulse" />
               Live Today · Global Healthcare Stack
             </div>
@@ -159,7 +159,7 @@ export function GlobalHealthcareReadySection() {
                     >
                       <Icon className="w-5 h-5" />
                     </div>
-                    <span className="text-[11px] font-medium text-gray-500 bg-gray-50 border border-gray-200/70 rounded-full px-2.5 py-0.5">
+                    <span className="text-xs font-medium text-gray-500 bg-gray-50 border border-gray-200/70 rounded-full px-2.5 py-0.5">
                       {item.tag}
                     </span>
                   </div>

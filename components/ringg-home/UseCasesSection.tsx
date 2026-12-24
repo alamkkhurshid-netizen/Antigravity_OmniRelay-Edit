@@ -447,7 +447,7 @@ export function UseCasesSection() {
                   </button>
                 </div>
 
-                <span className="text-[11px] font-mono text-gray-600">
+                <span className="text-xs font-mono text-gray-600">
                   {stageMode === "preview" ? selectedItem.previewLang : "Tailored Setup"}
                 </span>
               </div>
@@ -469,7 +469,7 @@ export function UseCasesSection() {
                         </div>
                         <div>
                           <div className="text-xs font-semibold text-gray-950">{selectedItem.previewHeader}</div>
-                          <div className="inline-flex items-center gap-1 text-[10px] text-emerald-600 font-medium">
+                          <div className="inline-flex items-center gap-1 text-xs text-emerald-600 font-medium">
                             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                             Synthycon Voice · Live Flow
                           </div>
@@ -504,7 +504,7 @@ export function UseCasesSection() {
                       <div className="text-xs font-semibold text-gray-950">
                         Need a custom Synthycon Voice flow for your business?
                       </div>
-                      <div className="text-[11px] text-gray-500">
+                      <div className="text-xs text-gray-500">
                         Share your routing rules, languages &amp; CRM — we build it for you.
                       </div>
                     </div>
@@ -523,7 +523,7 @@ export function UseCasesSection() {
                   {!formSuccess ? (
                     <div className="space-y-5">
                       <div className="space-y-1.5">
-                        <div className="inline-flex items-center gap-1.5 rounded-full bg-teal-50 border border-teal-200 px-2.5 py-0.5 text-[11px] font-semibold text-teal-800">
+                        <div className="inline-flex items-center gap-1.5 rounded-full bg-teal-50 border border-teal-200 px-2.5 py-0.5 text-xs font-semibold text-teal-800">
                           <Sparkles className="w-3 h-3" />
                           Custom Workflow Architecture
                         </div>

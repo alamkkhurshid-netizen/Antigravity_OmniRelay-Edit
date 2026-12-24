@@ -53,22 +53,40 @@ const WORDMARK_LETTERS = [
   },
 ];
 
-// Snappy 1.8s preset (scale = 0.72)
-const SNAPPY_SCALE = 0.72;
-const EXIT_START_MS = 1480;
-const DONE_MS = 1950;
+// Snappy 0.9s preset for first visit; instant skip for crawlers & repeat page loads
+const SNAPPY_SCALE = 0.42;
+const EXIT_START_MS = 520;
+const DONE_MS = 920;
+const SPLASH_SEEN_KEY = "syn_splash_seen_v1";
 
 export function SynthyconSplash() {
   const [phase, setPhase] = useState<"playing" | "exiting" | "done">("playing");
 
-  const dismiss = useCallback(() => {
-    setPhase((prev) => (prev === "playing" ? "exiting" : prev));
+  const markSeen = useCallback(() => {
+    try {
+      window.sessionStorage.setItem(SPLASH_SEEN_KEY, "1");
+    } catch {
+      // Ignore storage restrictions
+    }
   }, []);
+
+  const dismiss = useCallback(() => {
+    markSeen();
+    setPhase((prev) => (prev === "playing" ? "exiting" : prev));
+  }, [markSeen]);
 
   useEffect(() => {
     const reduced =
       typeof window !== "undefined" &&
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      (window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
+        Boolean(window.navigator?.webdriver) ||
+        (() => {
+          try {
+            return window.sessionStorage.getItem(SPLASH_SEEN_KEY) === "1";
+          } catch {
+            return false;
+          }
+        })());
 
     if (reduced) {
       const immediateTimer = window.setTimeout(() => setPhase("done"), 0);
@@ -76,7 +94,10 @@ export function SynthyconSplash() {
     }
 
     const exitTimer = window.setTimeout(dismiss, EXIT_START_MS);
-    const doneTimer = window.setTimeout(() => setPhase("done"), DONE_MS);
+    const doneTimer = window.setTimeout(() => {
+      markSeen();
+      setPhase("done");
+    }, DONE_MS);
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
@@ -233,7 +254,7 @@ export function SynthyconSplash() {
       {/* STAGE 3: Subtitle & Minimal 180px Hairline Sweep */}
       <div className="mt-5 flex flex-col items-center">
         <p
-          className="text-[10.5px] sm:text-[11.5px] font-semibold uppercase text-slate-600"
+          className="text-xs sm:text-xs font-semibold uppercase text-slate-600"
           style={{
             animation: `synSubtitleFade ${(0.5 * SNAPPY_SCALE).toFixed(2)}s cubic-bezier(0.16, 1, 0.3, 1) ${(1.46 * SNAPPY_SCALE).toFixed(2)}s both`,
           }}

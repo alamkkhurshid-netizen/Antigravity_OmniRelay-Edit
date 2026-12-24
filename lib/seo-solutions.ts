@@ -7,6 +7,9 @@ export type SolutionPageData = {
   eyebrow: string;
   heroHeading: string;
   heroSubheading: string;
+  audience?: string[];
+  primaryCtaHref?: string;
+  primaryCtaLabel?: string;
   highlights: Array<{ title: string; description: string }>;
   faqs: Array<{ question: string; answer: string }>;
 };
@@ -152,6 +155,351 @@ export const SEO_SOLUTIONS: Record<string, SolutionPageData> = {
         question: "Can pediatric clinics track specific vaccine names and dose numbers?",
         answer:
           "Yes. Staff can record the exact vaccine name (e.g., DTP Booster) and dose number, which Maya references on outbound reminder calls.",
+      },
+    ],
+  },
+  "ai-voice-agent": {
+    slug: "ai-voice-agent",
+    title: "AI Voice Agent for Inbound & Outbound Business Automation",
+    metaTitle: "AI Voice Agent — 24/7 Multilingual Phone Automation",
+    metaDescription:
+      "Deploy a 24/7 multilingual AI voice agent that answers calls in under 1 second, books calendar slots, qualifies ad leads, and triggers 0% markup WhatsApp follow-ups.",
+    keywords: [
+      "AI voice agent",
+      "AI voice agent India",
+      "multilingual AI calling agent",
+      "missed call recovery AI voice",
+      "Synthycon Voice",
+    ],
+    eyebrow: "HORIZONTAL AI VOICE AGENT",
+    heroHeading: "24/7 Multilingual AI Voice Agent for Every Inbound & Outbound Call",
+    heroSubheading:
+      "Stop losing high-intent callers to busy lines or voicemail. Synthycon's AI Voice Agent answers in under 1 second across English, Hindi, Bengali, and 25+ global/Indian languages, books real-time appointments, and automates WhatsApp follow-ups.",
+    audience: [
+      "Healthcare Clinics & Hospitals",
+      "Real Estate & Hospitality Teams",
+      "Financial & Service Businesses",
+      "D2C & E-Commerce Brands",
+    ],
+    primaryCtaHref: "/book-a-demo",
+    primaryCtaLabel: "Book Live Voice Demo",
+    highlights: [
+      {
+        title: "Sub-Second Pickup & Multilingual Switching",
+        description:
+          "Handles Hinglish, Banglish, Indian English, and regional languages mid-call with natural low-latency speech synthesis.",
+      },
+      {
+        title: "Live Calendar & Webhook Execution",
+        description:
+          "Checks real team/doctor schedules, books slots cleanly, logs CRM leads, and bridges complex queries to humans immediately.",
+      },
+      {
+        title: "Unified Voice + 0% Markup WhatsApp",
+        description:
+          "Every call automatically hands off to official Meta WhatsApp messages—confirmations, brochures, prep guides, or payment links—with zero markup.",
+      },
+    ],
+    faqs: [
+      {
+        question: "What makes Synthycon different from standalone AI voice APIs like Bolna or Vapi?",
+        answer:
+          "Unlike raw developer APIs that only place a phone call, Synthycon connects the AI voice agent directly to live slot calendars, 0% markup WhatsApp Business journeys, CRM lead attribution, and Google review automation out of the box.",
+      },
+      {
+        question: "Can businesses outside healthcare use Synthycon's AI Voice Agent?",
+        answer:
+          "Yes. While Synthycon powers multi-specialty clinics, IVF centres, dental chains, and diagnostic labs, the exact same engine serves hospitality, real estate, service businesses, and D2C brands.",
+      },
+    ],
+  },
+  "whatsapp-business-automation": {
+    slug: "whatsapp-business-automation",
+    title: "0% Markup WhatsApp AI & Workflow Automation",
+    metaTitle: "0% Markup WhatsApp Automation & Voice Handoff Platform",
+    metaDescription:
+      "Automate bookings, broadcasts, lead follow-ups, and AI voice recovery on your official Meta WhatsApp Business API with 0% message markup.",
+    keywords: [
+      "WhatsApp automation platform",
+      "0% markup WhatsApp Business API",
+      "AI WhatsApp booking automation",
+      "WhatsApp voice workflow automation",
+      "Synthycon Flow",
+    ],
+    eyebrow: "0% MARKUP WHATSAPP AUTOMATION",
+    heroHeading: "Unified AI Voice & 0% Markup WhatsApp Automation",
+    heroSubheading:
+      "Stop paying 15%–25% markup per WhatsApp message on legacy BSPs. Connect your official Meta WhatsApp Cloud API once and automate confirmations, missed-call callbacks, broadcasts, and post-visit feedback.",
+    audience: [
+      "Service & Consulting Businesses",
+      "Healthcare Clinics & Diagnostic Chains",
+      "Hospitality & Travel Teams",
+      "D2C & Retail Brands",
+    ],
+    primaryCtaHref: "/pricing",
+    primaryCtaLabel: "Calculate 0% Markup Savings",
+    highlights: [
+      {
+        title: "Zero Platform Markup on Meta Rates",
+        description:
+          "Pay Meta's direct conversation fee with 0% Synthycon surcharge—saving thousands per month as outreach scales.",
+      },
+      {
+        title: "Closed-Loop Voice + WhatsApp Triggers",
+        description:
+          "Trigger an AI voice follow-up call automatically when an unconfirmed lead ignores a WhatsApp reminder or abandons booking.",
+      },
+      {
+        title: "Consent-Safe Campaigns & Attribution",
+        description:
+          "Track every WhatsApp click, Meta CAPI conversion, booked slot, and walk-in revenue from one dashboard.",
+      },
+    ],
+    faqs: [
+      {
+        question: "Does Synthycon add any fee per WhatsApp conversation?",
+        answer:
+          "No. You pay 0% platform markup on top of official Meta WhatsApp Cloud API conversation charges.",
+      },
+      {
+        question: "Can WhatsApp flows combine with automated outbound calls?",
+        answer:
+          "Yes. Synthycon pairs WhatsApp reminders with AI voice confirmation calls for critical high-ticket bookings and follow-ups.",
+      },
+    ],
+  },
+  "healthcare-automation": {
+    slug: "healthcare-automation",
+    title: "AI Healthcare Automation for Clinics & Hospitals",
+    metaTitle: "Healthcare Automation — AI Voice, WhatsApp & Patient Care OS",
+    metaDescription:
+      "Complete healthcare automation for Indian clinics, polyclinics, and hospitals. Automate OPD phone reception, WhatsApp scheduling, Care Pass, Digital Rx, and Google reviews.",
+    keywords: [
+      "healthcare automation",
+      "AI automation in healthcare",
+      "clinic automation software India",
+      "hospital patient communication automation",
+    ],
+    eyebrow: "HEALTHCARE AUTOMATION OS",
+    heroHeading: "End-to-End Healthcare Automation from First Call to Repeat Visit",
+    heroSubheading:
+      "Connect your clinic phone lines, official WhatsApp number, doctor calendars, Digital Rx, vaccination reminders, and Google Business Profile into one DPDP-ready healthcare automation stack.",
+    audience: ["Multi-Specialty Clinics", "30–500 Bed Hospitals", "Diagnostic Chains", "Polyclinics"],
+    highlights: [
+      {
+        title: "Zero-Wait Patient Front Desk",
+        description:
+          "Answers simultaneous patient enquiries in regional languages and books doctor slots without adding receptionist headcount.",
+      },
+      {
+        title: "Zero-Login SynthyCare Pass",
+        description:
+          "Patients access QR arrival tokens, 2-page Digital Rx PDFs, pill alarms, and clinic maps right on mobile.",
+      },
+      {
+        title: "Built for DPDP Act 2023 & Clinical Guardrails",
+        description:
+          "Enforces tenant isolation, zero-PHI public review responses, and instant emergency escalation to your reception desk.",
+      },
+    ],
+    faqs: [
+      {
+        question: "Do we need to replace our existing Hospital Management System (HMS)?",
+        answer:
+          "No. Synthycon works alongside your current phone lines, WhatsApp number, and clinic calendars to automate patient capture and retention cleanly.",
+      },
+      {
+        question: "Does it support multi-doctor and multi-branch rosters?",
+        answer:
+          "Yes. Visiting doctors and multi-branch chambers map cleanly to real sitting hours, leave overrides, and consultation fees.",
+      },
+    ],
+  },
+  "ivf-fertility-automation": {
+    slug: "ivf-fertility-automation",
+    title: "IVF & Fertility Clinic AI Voice & WhatsApp Automation",
+    metaTitle: "IVF Clinic Automation — Discreet AI Voice & Patient Follow-Up",
+    metaDescription:
+      "Capture every high-ticket IVF & fertility enquiry 24/7 with discreet multilingual AI voice agents, Dhaka & outstation WhatsApp checklists, and zero-PHI Google review growth.",
+    keywords: [
+      "IVF clinic automation",
+      "fertility clinic CRM and WhatsApp automation",
+      "AI voice agent for IVF centres",
+      "cross-border IVF patient coordinator",
+    ],
+    eyebrow: "IVF & FERTILITY CENTRES",
+    heroHeading: "Discreet 24/7 Lead Capture & Cycle Continuity for IVF & Fertility Clinics",
+    heroSubheading:
+      "Every missed call or slow WhatsApp reply costs an IVF centre high-value consultations. Synthycon responds in seconds in Bengali, Hindi, or English, coordinates outstation/international check-ins, and keeps follow-up cycles on track.",
+    audience: ["IVF & Fertility Centres", "Reproductive Medicine Hospitals", "Obstetrics Clinics"],
+    highlights: [
+      {
+        title: "Instant High-Intent Enquiry Qualification",
+        description:
+          "Never lose evening or weekend fertility enquiries from Meta/Google ads—book specialist consultations directly into doctor slots.",
+      },
+      {
+        title: "Cross-Border & Outstation Care Guides",
+        description:
+          "Deliver clean first-visit preparation checklists, document lists, and chamber maps automatically on WhatsApp.",
+      },
+      {
+        title: "Zero-PHI Public Review Guardrails",
+        description:
+          "Protect patient privacy completely: automated review replies never repeat diagnoses, fertility treatments, or sensitive medical terms.",
+      },
+    ],
+    faqs: [
+      {
+        question: "Can Maya speak Bengali and Hindi fluently for Eastern India and Bangladesh fertility patients?",
+        answer:
+          "Yes. Natural Bengali/Banglish, Hindi/Hinglish, and English voice + WhatsApp templates are supported natively for multi-city and cross-border clinics.",
+      },
+      {
+        question: "How does Synthycon protect IVF patient privacy on Google reviews?",
+        answer:
+          "Our Zero-PHI reply engine enforces strict deterministic and LLM guardrails so public responses remain appreciative without ever mentioning procedures or conditions.",
+      },
+    ],
+  },
+  "dental-clinic-automation": {
+    slug: "dental-clinic-automation",
+    title: "Dental Clinic & Implant Chain AI Voice & Recall Automation",
+    metaTitle: "Dental Clinic Automation — AI Booking, Recalls & 5★ Reviews",
+    metaDescription:
+      "Turn dental implant calls into booked chair slots, automate 6-month hygiene & aligner recalls on WhatsApp, and grow local Google Maps rankings for multi-chair practices.",
+    keywords: [
+      "dental clinic automation software",
+      "dental WhatsApp appointment booking",
+      "dental clinic AI receptionist",
+      "dental patient recall automation",
+    ],
+    eyebrow: "DENTAL & IMPLANT CLINICS",
+    heroHeading: "Fill Every Dental Chair with 24/7 AI Call Pickup & 6-Month Recalls",
+    heroSubheading:
+      "Dentists and front-desk staff stay chairside while Synthycon answers implant, ortho, and emergency toothache calls, books multi-chair slots, automates 6-month checkup recalls, and drives verified Google reviews.",
+    audience: ["Dental Implant Centres", "Orthodontic Chains", "Multi-Chair Dental Clinics"],
+    highlights: [
+      {
+        title: "Chairside Call Overflow Protection",
+        description:
+          "Answers calls while your front desk handles walk-in billing or patients—booking implant and root-canal consults automatically.",
+      },
+      {
+        title: "Automated 6-Month Hygiene & Aligner Recalls",
+        description:
+          "Schedule periodic checkups and scaling reminders once; Synthycon verifies open chair hours and follows up by WhatsApp and voice.",
+      },
+      {
+        title: "Local Maps & Review Velocity",
+        description:
+          "Post-visit Care Pass nudges encourage genuine patients to share visit feedback, boosting Google Maps discovery for 'dentist near me' searches.",
+      },
+    ],
+    faqs: [
+      {
+        question: "Can Synthycon manage schedules across multiple dentists and branches?",
+        answer:
+          "Yes. Visiting specialists (endodontists, implantologists, orthodontists) get their own branch-wise schedules and fee rules.",
+      },
+      {
+        question: "Does it help dental practices rank higher on Google Maps?",
+        answer:
+          "Yes. Consistent post-visit Google review nudges, accurate opening-hour Schema markup, and local review response tracking strengthen Google Maps signals.",
+      },
+    ],
+  },
+  "diagnostic-lab-automation": {
+    slug: "diagnostic-lab-automation",
+    title: "Diagnostic Lab, MRI & CT Scan Automation Software",
+    metaTitle: "Diagnostic Centre Automation — MRI Slot Booking & Fasting Prep",
+    metaDescription:
+      "Eliminate morning phone queues at diagnostic & imaging centres. Automate MRI/CT slot booking, WhatsApp fasting checklists, home sample pickups, and report alerts.",
+    keywords: [
+      "diagnostic centre automation",
+      "MRI CT booking software WhatsApp",
+      "pathology lab patient communication AI",
+      "home collection booking automation",
+    ],
+    eyebrow: "DIAGNOSTIC & IMAGING CHAINS",
+    heroHeading: "Automate Scan Slots, Fasting Prep Guides & Report Delivery",
+    heroSubheading:
+      "Morning call spikes flood diagnostic reception desks with repeat pricing, fasting, and report status calls. Synthycon answers unlimited parallel callers, shares exact prep rules on WhatsApp, and fills MRI/CT slots cleanly.",
+    audience: ["MRI & CT Imaging Centres", "Pathology Lab Chains", "Radiology & Wellness Centres"],
+    highlights: [
+      {
+        title: "Zero Morning Peak Hold Queues",
+        description:
+          "Handle dozens of simultaneous 7 AM–11 AM fasting, price, and home-collection calls without dropping enquiries.",
+      },
+      {
+        title: "Machine-Readable Scan & Prep Guides",
+        description:
+          "Auto-publish accurate scan timings and fasting protocols for Google and AI search engines while sending evening reminders to patients.",
+      },
+      {
+        title: "Branch-Wise Package Routing",
+        description:
+          "Route callers to the nearest lab branch with live slot availability, home sample pickup windows, and WhatsApp directions.",
+      },
+    ],
+    faqs: [
+      {
+        question: "Can patients receive fasting or contrast MRI instructions before their scan?",
+        answer:
+          "Yes. Immediately after booking, WhatsApp delivers branch-specific preparation checklists and timed evening reminders.",
+      },
+      {
+        question: "Does this support multi-branch diagnostic chains?",
+        answer:
+          "Yes. Each branch maintains separate machines/doctors, hours, prep protocols, and SSR local landing pages.",
+      },
+    ],
+  },
+  "geo-ai-visibility": {
+    slug: "geo-ai-visibility",
+    title: "Healthcare GEO & AI Search Visibility Radar",
+    metaTitle: "Healthcare GEO & AI Visibility Radar (ChatGPT, Gemini, Maps)",
+    metaDescription:
+      "Track and grow how ChatGPT, Google Gemini, AI Overviews, and Google Maps recommend your clinic vs local competitors—with Schema.org entity pages and zero-PHI GBP automation.",
+    keywords: [
+      "healthcare GEO optimization",
+      "AI visibility radar clinics",
+      "clinic Google Business Profile automation",
+      "ChatGPT Google Gemini ranking for hospitals",
+    ],
+    eyebrow: "SYNTHYCON GEO & AI RADAR",
+    heroHeading: "Win Google Maps & AI Answer Engines (ChatGPT, Gemini & Perplexity)",
+    heroSubheading:
+      "Stop paying SEO agencies for vanity impressions. Synthycon turns your live doctor rosters, prep guides, and verified Google reviews into structured Schema.org entity pages and weekly AI visibility benchmarks against top local competitors.",
+    audience: ["Specialty Hospitals", "IVF & Fertility Chains", "Dental & Diagnostic Networks"],
+    highlights: [
+      {
+        title: "Auto-Generated AI-Readable Entity Pages",
+        description:
+          "Publishes SSR Schema.org JSON-LD, doctor rosters, and /llms.txt endpoints synced directly from your live clinic calendar.",
+      },
+      {
+        title: "Weekly Multi-Engine Visibility Radar",
+        description:
+          "Monitors share of AI answers, competitor citations, and clinical fact drift across Google Search/Maps grounding, OpenAI Web Search, and Perplexity.",
+      },
+      {
+        title: "Policy-Safe GBP Review & Zero-PHI Replies",
+        description:
+          "Boosts genuine post-visit Google review velocity via WhatsApp Care Pass and drafts multilingual replies with strict medical-privacy guardrails.",
+      },
+    ],
+    faqs: [
+      {
+        question: "What is GEO for healthcare clinics and hospitals?",
+        answer:
+          "Generative Engine Optimization (GEO) ensures AI answer engines like ChatGPT, Google Gemini, and Perplexity cite accurate doctor rosters, timings, and verified patient sentiment when locals search for care nearby.",
+      },
+      {
+        question: "Do you gate unhappy reviews or post fake AI reviews?",
+        answer:
+          "Never. Synthycon strictly follows Google Business Profile policies—inviting genuine reviews from verified visits with topic prompts and zero review gating.",
       },
     ],
   },

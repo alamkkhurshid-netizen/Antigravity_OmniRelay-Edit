@@ -35,16 +35,18 @@ const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://synthycon.com").re
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: {
-    default: "Synthycon — AI Voice & WhatsApp Revenue Engine",
+    default: "Synthycon — AI Voice Agent & WhatsApp Automation",
     template: "%s | Synthycon",
   },
   description:
-    "Recover missed calls and empty slots with 24/7 AI voice reception, 0% markup WhatsApp journeys, and Care Pass for clinics and service teams.",
+    "24/7 AI voice agent & 0% markup WhatsApp automation for missed-call recovery, appointment booking, and follow-ups across clinics and service teams.",
   keywords: [
+    "AI voice agent",
     "AI voice receptionist India",
+    "healthcare automation",
     "WhatsApp appointment booking software",
     "0% markup WhatsApp Business API",
-    "missed call recovery software",
+    "IVF dental clinic automation",
     "Synthycon",
   ],
   applicationName: "Synthycon",
@@ -56,23 +58,23 @@ export const metadata: Metadata = {
     locale: "en_IN",
     url: "/",
     siteName: "Synthycon",
-    title: "Synthycon — AI Voice & WhatsApp Revenue Engine",
+    title: "Synthycon — AI Voice Agent & WhatsApp Automation",
     description:
-      "Recover missed calls and empty slots with 24/7 AI voice reception, 0% markup WhatsApp journeys, and Care Pass.",
+      "24/7 AI voice agent & 0% markup WhatsApp automation for missed-call recovery, bookings, and Care Pass.",
     images: [
       {
         url: "/og-synthycon-home.png",
         width: 1200,
         height: 630,
-        alt: "Synthycon — AI Voice & WhatsApp Revenue Growth Engine",
+        alt: "Synthycon — Outcome-Led Revenue Growth Engine with AI Voice Agents & WhatsApp",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "Synthycon — AI Voice & WhatsApp Revenue Engine",
+    title: "Synthycon — AI Voice Agent & WhatsApp Automation",
     description:
-      "Turn missed calls and empty slots into bookings, WhatsApp journeys, and 5★ reviews.",
+      "Turn missed calls and empty slots into bookings, 0% markup WhatsApp journeys, and 5★ reviews.",
     images: ["/og-synthycon-home.png"],
   },
   robots: {

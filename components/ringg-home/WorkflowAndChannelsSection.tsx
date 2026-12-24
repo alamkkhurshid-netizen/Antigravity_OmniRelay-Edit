@@ -184,12 +184,12 @@ export function WorkflowAndChannelsSection() {
             {current.nodes.map((node, idx) => (
               <div key={node.step}>
                 <div className="rounded-xl border border-gray-200/90 bg-white px-4 py-3 shadow-2xs flex items-start gap-3">
-                  <span className="shrink-0 rounded-md bg-[#071426] text-white px-2 py-0.5 text-[10px] font-mono font-semibold mt-0.5">
+                  <span className="shrink-0 rounded-md bg-[#071426] text-white px-2 py-0.5 text-xs font-mono font-semibold mt-0.5">
                     0{idx + 1} · {node.step}
                   </span>
                   <div className="min-w-0">
                     <div className="text-[13px] font-semibold text-gray-950">{node.title}</div>
-                    <p className="text-[11.5px] text-gray-600 mt-0.5 leading-snug">{node.detail}</p>
+                    <p className="text-xs text-gray-600 mt-0.5 leading-snug">{node.detail}</p>
                   </div>
                 </div>
                 {idx < current.nodes.length - 1 && (

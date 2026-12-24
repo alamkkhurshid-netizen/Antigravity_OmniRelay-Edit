@@ -14,7 +14,7 @@ import { CountryFlagSvg } from "./CountryFlagSvg";
 import { HeroStackLogoCluster } from "./HeroStackLogoCluster";
 
 const HERO_CYCLES = [
-  { engine: "Synthycon Voice", outcome: "Missed-Call Recovery", color: "#0F766E" },
+  { engine: "Synthycon AI Voice Agent", outcome: "Missed-Call Recovery", color: "#0F766E" },
   { engine: "Synthycon Flow", outcome: "Patient Satisfaction", color: "#059669" },
   { engine: "Synthycon WhatsApp", outcome: "Customer Satisfaction", color: "#4F46E5" },
   { engine: "Synthycon Voice", outcome: "Client Satisfaction", color: "#0284C7" },
@@ -24,7 +24,12 @@ const HERO_CYCLES = [
   { engine: "Synthycon Flow", outcome: "Hospitality Teams", color: "#BE123C" },
 ] as const;
 
-const ENGINE_LABELS = ["Synthycon Voice", "Synthycon Flow", "Synthycon WhatsApp"] as const;
+const ENGINE_LABELS = [
+  "Synthycon AI Voice Agent",
+  "Synthycon Voice",
+  "Synthycon Flow",
+  "Synthycon WhatsApp",
+] as const;
 
 const COUNTRY_OPTIONS = [
   { code: "+91", name: "India" },
@@ -212,7 +217,7 @@ export function HeroSection() {
         <h1
           onMouseEnter={() => setHoverPaused(true)}
           onMouseLeave={() => setHoverPaused(false)}
-          className="flex flex-col lg:flex-row items-center justify-center gap-x-3 gap-y-1 text-[23px] sm:text-4xl lg:text-[42px] xl:text-[48px] font-semibold tracking-[-0.03em] leading-[1.2] text-gray-950 lg:whitespace-nowrap mx-auto"
+          className="flex flex-col lg:flex-row items-center justify-center gap-x-3 gap-y-1 text-[23px] sm:text-4xl lg:text-[38px] xl:text-[44px] font-semibold tracking-[-0.03em] leading-[1.2] text-gray-950 lg:whitespace-nowrap mx-auto"
         >
           <span
             ref={slotARef}
@@ -333,10 +338,10 @@ export function HeroSection() {
 
         {/* Compact Single Trust & Outcome Hook Strip (raises phone showcase above the fold) */}
         <div className="space-y-1.5">
-          <p className="text-[11px] text-gray-600 px-2">
+          <p className="text-xs text-gray-600 px-2">
             Instant interactive preview — no sales spam, no credit card.
           </p>
-          <div className="flex flex-wrap items-center justify-center gap-2 text-[11px] px-2">
+          <div className="flex flex-wrap items-center justify-center gap-2 text-xs px-2">
             <span className="inline-flex items-center gap-1.5 rounded-full border border-teal-200 bg-teal-50/80 px-3 py-1 font-medium text-teal-900">
               <span className="h-1.5 w-1.5 rounded-full bg-teal-600 animate-pulse" />
               Global Voice &amp; WhatsApp Ready:
@@ -371,7 +376,7 @@ export function HeroSection() {
                 role="tab"
                 aria-selected={activeShot === t.id}
                 onClick={() => handleSelectShot(t.id)}
-                className={`shrink-0 rounded-full px-3 py-1 text-[11.5px] font-medium transition-colors cursor-pointer ${
+                className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium transition-colors cursor-pointer ${
                   activeShot === t.id
                     ? "bg-[#071426] text-white shadow-2xs"
                     : "bg-gray-100 text-gray-700 hover:bg-gray-200"
@@ -384,12 +389,12 @@ export function HeroSection() {
 
           {/* Floating Popover Overview Bar */}
           <div className="inline-flex flex-wrap items-center justify-center gap-2 rounded-2xl sm:rounded-full border border-slate-800 bg-[#071426] text-white px-4 py-1.5 text-xs shadow-md max-w-full">
-            <span className="inline-flex items-center gap-1 rounded-full bg-teal-500/20 text-teal-300 px-2 py-0.5 text-[10px] font-semibold">
+            <span className="inline-flex items-center gap-1 rounded-full bg-teal-500/20 text-teal-300 px-2 py-0.5 text-xs font-semibold">
               <Sparkles className="w-3 h-3" />
               {selectedPop.badge}
             </span>
             <span className="font-semibold">{selectedPop.title}:</span>
-            <span className="text-slate-300 text-[11px] sm:text-xs">{selectedPop.summary}</span>
+            <span className="text-slate-300 text-xs">{selectedPop.summary}</span>
           </div>
 
           {/* Stage: 3 Mobile Screens OR Web Browser Frame for Dashboard/Analytics */}
@@ -406,7 +411,7 @@ export function HeroSection() {
                   <button
                     type="button"
                     onClick={() => handleSelectShot("calls")}
-                    className="text-[11px] font-medium text-teal-700 hover:underline cursor-pointer"
+                    className="text-xs font-medium text-teal-700 hover:underline cursor-pointer"
                   >
                     Back to Mobile Views
                   </button>
@@ -419,25 +424,25 @@ export function HeroSection() {
                         <div className="text-sm font-semibold text-gray-950">Executive Daily Dashboard</div>
                         <div className="text-xs text-gray-600">Live multi-doctor OPD bookings &amp; counter settlement</div>
                       </div>
-                      <span className="rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">
+                      <span className="rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">
                         6 Doctors in OPD
                       </span>
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                       <div className="rounded-xl bg-[#071426] text-white p-3.5">
-                        <div className="text-[10px] text-teal-300 uppercase tracking-wider">Bookings Today</div>
+                        <div className="text-xs text-teal-300 uppercase tracking-wider">Bookings Today</div>
                         <div className="text-2xl font-bold mt-1">42</div>
-                        <div className="text-[11px] text-slate-300 mt-0.5">+18% vs yesterday</div>
+                        <div className="text-xs text-slate-300 mt-0.5">+18% vs yesterday</div>
                       </div>
                       <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-3.5">
-                        <div className="text-[10px] text-emerald-700 uppercase tracking-wider font-semibold">Revenue</div>
+                        <div className="text-xs text-emerald-700 uppercase tracking-wider font-semibold">Revenue</div>
                         <div className="text-2xl font-bold text-emerald-950 mt-1">₹84.5k</div>
-                        <div className="text-[11px] text-emerald-700 mt-0.5">UPI + Cash reconciled</div>
+                        <div className="text-xs text-emerald-700 mt-0.5">UPI + Cash reconciled</div>
                       </div>
                       <div className="rounded-xl bg-gray-50 border border-gray-200 p-3.5">
-                        <div className="text-[10px] text-gray-500 uppercase tracking-wider font-semibold">Voice Handled</div>
+                        <div className="text-xs text-gray-600 uppercase tracking-wider font-semibold">Voice Handled</div>
                         <div className="text-2xl font-bold text-gray-950 mt-1">96.4%</div>
-                        <div className="text-[11px] text-gray-600 mt-0.5">0 missed calls</div>
+                        <div className="text-xs text-gray-600 mt-0.5">0 missed calls</div>
                       </div>
                     </div>
                   </div>
@@ -462,7 +467,7 @@ export function HeroSection() {
                             className="w-full rounded-t-lg bg-indigo-500/85"
                             style={{ height: `${h}%` }}
                           />
-                          <span className="text-[10px] text-gray-400">D{i + 1}</span>
+                          <span className="text-xs text-gray-400">D{i + 1}</span>
                         </div>
                       ))}
                     </div>
@@ -556,7 +561,7 @@ export function HeroSection() {
 
         {/* Subtle compact capability strip */}
         <div className="pt-3 border-t border-gray-100">
-          <div className="flex flex-wrap items-center justify-center gap-x-5 sm:gap-x-6 gap-y-1.5 text-[10.5px] sm:text-[11px] font-medium text-gray-500">
+          <div className="flex flex-wrap items-center justify-center gap-x-5 sm:gap-x-6 gap-y-1.5 text-xs sm:text-xs font-medium text-gray-500">
             {CAPABILITY_STRIP.map((item) => (
               <span key={item} className="whitespace-nowrap">
                 {item}

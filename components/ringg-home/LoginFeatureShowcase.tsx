@@ -93,11 +93,11 @@ export function LoginFeatureShowcase() {
       {/* Active Highlighted Feature Card */}
       <div className="rounded-2xl border border-teal-400/30 bg-white/[0.06] p-5 backdrop-blur-sm shadow-lg transition-all duration-300">
         <div className="flex items-center justify-between gap-2 mb-2.5">
-          <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-teal-300">
+          <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.12em] text-teal-300">
             <ActiveIcon className="w-3.5 h-3.5" />
             {active.tag}
           </span>
-          <span className="rounded-full border border-emerald-400/30 bg-emerald-400/15 px-2.5 py-0.5 text-[10.5px] font-semibold text-emerald-300">
+          <span className="rounded-full border border-emerald-400/30 bg-emerald-400/15 px-2.5 py-0.5 text-xs font-semibold text-emerald-300">
             {active.metric}
           </span>
         </div>
@@ -127,7 +127,7 @@ export function LoginFeatureShowcase() {
                   }`}
                 />
                 <span
-                  className={`mt-1.5 block truncate text-[10px] font-medium transition-colors ${
+                  className={`mt-1.5 block truncate text-xs font-medium transition-colors ${
                     isCurrent ? "text-teal-200" : "text-slate-400 group-hover:text-slate-200"
                   }`}
                 >

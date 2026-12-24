@@ -205,7 +205,7 @@ export function TechStackSection() {
                 <h3 className="text-lg font-semibold text-gray-950">
                   Sub-Second Slot Confirmation
                 </h3>
-                <span className="rounded-full bg-teal-50 border border-teal-200 px-2.5 py-0.5 text-[10.5px] font-mono font-semibold text-teal-800 shrink-0">
+                <span className="rounded-full bg-teal-50 border border-teal-200 px-2.5 py-0.5 text-xs font-mono font-semibold text-teal-800 shrink-0">
                   &lt; 600ms Response
                 </span>
               </div>
@@ -242,7 +242,7 @@ export function TechStackSection() {
                     />
                   ))}
                 </div>
-                <span className="text-[11px] font-mono font-semibold text-gray-900 truncate">
+                <span className="text-xs font-mono font-semibold text-gray-900 truncate">
                   Latency {ORCHESTRATION_STEPS[orchStep].latency}
                 </span>
               </div>
@@ -274,7 +274,7 @@ export function TechStackSection() {
                       </span>
                       <span className="truncate">{row.label}</span>
                     </span>
-                    <span className="text-[10px] font-mono text-gray-600 shrink-0">
+                    <span className="text-xs font-mono text-gray-600 shrink-0">
                       {row.code}
                     </span>
                   </button>
@@ -287,7 +287,7 @@ export function TechStackSection() {
           <div className="md:col-span-2 rounded-2xl border border-gray-200 bg-white p-6 sm:p-8 space-y-5 shadow-2xs">
             <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
               <div className="space-y-1 max-w-xl">
-                <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#0F766E]">
+                <div className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#0F766E]">
                   <Sparkles className="w-3.5 h-3.5" />
                   Bidirectional Multilingual Memory
                 </div>
@@ -310,7 +310,7 @@ export function TechStackSection() {
                       setActiveTurnIdx(i);
                       setTurnAuto(false);
                     }}
-                    className={`rounded-full px-2.5 py-1 text-[11px] font-medium border transition-all cursor-pointer ${
+                    className={`rounded-full px-2.5 py-1 text-xs font-medium border transition-all cursor-pointer ${
                       i === activeTurnIdx
                         ? `${t.badgeClass} shadow-2xs`
                         : "bg-gray-50 text-gray-700 border-gray-200 hover:bg-gray-100"
@@ -326,18 +326,18 @@ export function TechStackSection() {
               {/* Left: Caller Input */}
               <div className="rounded-xl border border-gray-200 bg-white px-4 py-3.5 shadow-xs flex flex-col justify-between">
                 <div className="flex items-center justify-between gap-2 mb-2">
-                  <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-gray-600">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-gray-600">
                     <User className="w-3 h-3 text-gray-600" />
                     Patient Speaks / Messages
                   </span>
-                  <span className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${activeTurn.badgeClass}`}>
+                  <span className={`rounded-full border px-2 py-0.5 text-xs font-semibold ${activeTurn.badgeClass}`}>
                     {activeTurn.lang}
                   </span>
                 </div>
                 <div className="text-[14px] font-semibold text-gray-950 leading-snug">
                   {activeTurn.incoming}
                 </div>
-                <div className="text-[11px] text-gray-600 mt-1.5">
+                <div className="text-xs text-gray-600 mt-1.5">
                   {activeTurn.incomingGloss}
                 </div>
               </div>
@@ -353,7 +353,7 @@ export function TechStackSection() {
                     className="w-5 h-5"
                   />
                 </div>
-                <span className="inline-flex items-center gap-1 rounded-full bg-white border border-gray-200 px-2.5 py-0.5 text-[10px] font-medium text-gray-700 whitespace-nowrap shadow-2xs">
+                <span className="inline-flex items-center gap-1 rounded-full bg-white border border-gray-200 px-2.5 py-0.5 text-xs font-medium text-gray-700 whitespace-nowrap shadow-2xs">
                   <Mic className="w-3 h-3 text-teal-600 shrink-0" />
                   <span>{activeTurn.channel}</span>
                   <ArrowRight className="w-2.5 h-2.5 text-gray-500" />
@@ -363,18 +363,18 @@ export function TechStackSection() {
               {/* Right: Verified Output */}
               <div className="rounded-xl border border-teal-200/90 bg-white px-4 py-3.5 shadow-xs flex flex-col justify-between">
                 <div className="flex items-center justify-between gap-2 mb-2">
-                  <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-[#0F766E]">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#0F766E]">
                     <MessageSquare className="w-3 h-3 text-[#0F766E]" />
                     Same-Language Reply + Slot Synced
                   </span>
-                  <span className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${activeTurn.badgeClass}`}>
+                  <span className={`rounded-full border px-2 py-0.5 text-xs font-semibold ${activeTurn.badgeClass}`}>
                     {activeTurn.lang}
                   </span>
                 </div>
                 <div className="text-[14px] font-semibold text-gray-950 leading-snug">
                   {activeTurn.reply}
                 </div>
-                <div className="text-[11px] text-gray-600 mt-1.5">
+                <div className="text-xs text-gray-600 mt-1.5">
                   {activeTurn.replyGloss}
                 </div>
               </div>
