@@ -9,10 +9,10 @@ export default async function ContactsPage() {
   if(isVisitingDoctorOnly)redirect("/app/my-chambers");
   if(!organization)redirect("/onboarding");
   const {data:{user}}=await supabase.auth.getUser();
-  const [{data:patients},{data:appointments},{data:encounters},{data:prescriptions},docsQuery,{data:consentEvents},{data:tasks},{data:carePlans},{data:carePlanReminders},{data:staff},{data:guardianLinks},{data:doctors},{data:actor}]=await Promise.all([
+  const [{data:patients},{data:appointments},encQuery,{data:prescriptions},docsQuery,{data:consentEvents},{data:tasks},{data:carePlans},{data:carePlanReminders},{data:staff},{data:guardianLinks},{data:doctors},{data:actor}]=await Promise.all([
     supabase.from("patient_profiles").select("id,full_name,phone,email,age,date_of_birth,primary_contact_phone,identity_status,health_concern,locality,pincode,patient_summary,care_communications_consent,marketing_consent,first_seen_at,last_seen_at,avatar_storage_path,avatar_updated_at").eq("organization_id",organization.id).order("last_seen_at",{ascending:false}),
     supabase.from("appointments").select("id,patient_id,starts_at,status,source,notes,health_concern,patient_summary,location:business_locations(name),service:organization_services(name),resource:booking_resources(name)").eq("organization_id",organization.id).order("starts_at",{ascending:false}),
-    supabase.from("patient_encounters").select("id,patient_id,appointment_id,encounter_type,occurred_at,diagnosis,clinical_note,treatment_plan,follow_up_at,follow_up_status,created_at").eq("organization_id",organization.id).order("occurred_at",{ascending:false}),
+    supabase.from("patient_encounters").select("id,patient_id,appointment_id,encounter_type,occurred_at,diagnosis,clinical_note,treatment_plan,follow_up_at,follow_up_status,created_at,mom_summary,transcript_text,transcript_duration_sec,share_mom_with_patient").eq("organization_id",organization.id).order("occurred_at",{ascending:false}),
     supabase.from("prescriptions").select("id,patient_id,encounter_id,appointment_id,prescription_number,issued_at,status,diagnosis,advice,tests_requested,follow_up_at,version,items:prescription_items(id,prescription_id,medicine_name,dosage,frequency,duration,instructions,sort_order)").eq("organization_id",organization.id).order("issued_at",{ascending:false}),
     supabase.from("patient_documents").select("id,patient_id,encounter_id,appointment_id,document_type,title,mime_type,file_size_bytes,doctor_name,doctor_remark,reviewed_by,reviewed_at,uploaded_by_patient,ocr_status,parsed_summary,abnormal_count,critical_flag,created_at").eq("organization_id",organization.id).order("created_at",{ascending:false}),
     supabase.from("patient_consent_events").select("id,patient_id,consent_type,previous_status,new_status,source,captured_at,note").eq("organization_id",organization.id).order("captured_at",{ascending:false}),
@@ -24,6 +24,12 @@ export default async function ContactsPage() {
     supabase.from("booking_resources").select("id,name,provider_profiles(specialization)").eq("organization_id",organization.id).eq("active",true).order("name"),
     user?supabase.from("agents").select("extra").eq("organization_id",organization.id).eq("user_id",user.id).eq("ai",false).maybeSingle():Promise.resolve({data:null}),
   ]);
+
+  let encounters=encQuery.data;
+  if(encQuery.error&&/column|schema cache/i.test(encQuery.error.message||"")){
+    const fallbackEnc=await supabase.from("patient_encounters").select("id,patient_id,appointment_id,encounter_type,occurred_at,diagnosis,clinical_note,treatment_plan,follow_up_at,follow_up_status,created_at").eq("organization_id",organization.id).order("occurred_at",{ascending:false});
+    encounters=fallbackEnc.data as typeof encounters;
+  }
 
   let documents=docsQuery.data;
   if(docsQuery.error&&/column|schema cache/i.test(docsQuery.error.message||"")){

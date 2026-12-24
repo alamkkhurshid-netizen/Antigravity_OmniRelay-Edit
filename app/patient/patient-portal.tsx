@@ -17,7 +17,9 @@ import { expandIndianDose, parseScheduleSlots } from "@/lib/rx/indian-rx-helpers
 import { compressMedicalImageForUpload } from "@/lib/patient/compress-image";
 import { LabSummaryCard } from "@/components/ocr/lab-summary-card";
 import { PatientVaccineCard } from "@/components/immunization/patient-vaccine-card";
+import { EncounterMomCard } from "@/components/encounters/encounter-mom-card";
 import type { ParsedDocumentSummary } from "@/lib/ocr/types";
+import type { ConsultationMomSummary } from "@/lib/encounters/mom-types";
 import {
   FileText,
   UploadCloud,
@@ -168,6 +170,16 @@ type ChatMessage = {
   status?: string;
 };
 
+type ConsultationMomItem = {
+  id: string;
+  occurred_at: string;
+  encounter_type: string;
+  clinic_name?: string | null;
+  doctor_name?: string | null;
+  duration_sec?: number | null;
+  mom_summary: ConsultationMomSummary;
+};
+
 type Portal = {
   scope: "bookings" | "records" | "all";
   expires_at: string;
@@ -194,6 +206,7 @@ type Portal = {
   care_plans: CarePlan[];
   documents?: VaultDocument[];
   doctor_messages?: DoctorMessage[];
+  consultation_moms?: ConsultationMomItem[];
   data_requests: DataRequest[];
 };
 
@@ -2405,6 +2418,27 @@ export function PatientPortal({ token }: { token: string }) {
                           })()
                         )}
                       </div>
+
+                      {data.consultation_moms && data.consultation_moms.length > 0 && (
+                        <div className="space-y-2.5">
+                          <h3 className="text-xs font-semibold text-[#101623]">
+                            Consultation Notes &amp; Doctor Advice ({data.consultation_moms.length})
+                          </h3>
+                          <div className="space-y-2">
+                            {data.consultation_moms.map((item) => (
+                              <EncounterMomCard
+                                key={item.id}
+                                mom={item.mom_summary}
+                                durationSec={item.duration_sec}
+                                doctorName={item.doctor_name}
+                                clinicName={item.clinic_name}
+                                occurredAt={item.occurred_at}
+                                audience="patient"
+                              />
+                            ))}
+                          </div>
+                        </div>
+                      )}
 
                       <div className="space-y-2.5">
                         <div className="flex items-center justify-between">

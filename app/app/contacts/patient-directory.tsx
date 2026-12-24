@@ -11,6 +11,9 @@ import { ClinicalScanCropper } from "@/components/ocr/clinical-scan-cropper";
 import { RxConfirmSheet } from "@/components/ocr/rx-confirm-sheet";
 import { LabSummaryCard } from "@/components/ocr/lab-summary-card";
 import { PatientImmunizationPanel } from "@/components/immunization/patient-immunization-panel";
+import { ConsultationVoiceRecorder } from "@/components/encounters/consultation-voice-recorder";
+import { EncounterMomCard } from "@/components/encounters/encounter-mom-card";
+import { deriveFollowUpLocalInput, type ConsultationMomSummary } from "@/lib/encounters/mom-types";
 import type { ParsedMedicineItem } from "@/lib/ocr/types";
 import {
   Activity,
@@ -168,6 +171,14 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
   const [notice,setNotice]=useState("");
   const [issuedPrescriptionId,setIssuedPrescriptionId]=useState<string|null>(null);
   const [encounterFollowUpAt,setEncounterFollowUpAt]=useState("");
+  const [encounterDiagnosis,setEncounterDiagnosis]=useState("");
+  const [encounterClinicalNote,setEncounterClinicalNote]=useState("");
+  const [encounterTreatmentPlan,setEncounterTreatmentPlan]=useState("");
+  const [encounterTranscript,setEncounterTranscript]=useState("");
+  const [encounterDurationSec,setEncounterDurationSec]=useState(0);
+  const [encounterMomSummary,setEncounterMomSummary]=useState<ConsultationMomSummary|null>(null);
+  const [encounterShareMom,setEncounterShareMom]=useState(false);
+  const [togglingMomId,setTogglingMomId]=useState<string|null>(null);
   const [crmCropFile,setCrmCropFile]=useState<File|null>(null);
   const [crmScanningRx,setCrmScanningRx]=useState(false);
   const [crmRxItems,setCrmRxItems]=useState<ParsedMedicineItem[]>([]);
@@ -285,16 +296,34 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
     const data=new FormData(event.currentTarget);
     const response=await fetch("/api/patients/encounters",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
       patientId:active.id,appointmentId:data.get("appointmentId")||null,encounterType:data.get("encounterType"),
-      occurredAt:data.get("occurredAt"),diagnosis:data.get("diagnosis"),clinicalNote:data.get("clinicalNote"),
-      treatmentPlan:data.get("treatmentPlan"),followUpAt:data.get("followUpAt")||null,
+      occurredAt:data.get("occurredAt"),diagnosis:encounterDiagnosis,clinicalNote:encounterClinicalNote,
+      treatmentPlan:encounterTreatmentPlan,followUpAt:data.get("followUpAt")||null,
+      momSummary:encounterMomSummary,transcriptText:encounterTranscript||null,
+      transcriptDurationSec:encounterDurationSec||null,shareMomWithPatient:encounterShareMom,
     })});
     const result=await response.json().catch(()=>({})) as {encounter?:PatientEncounter;reminderCreated?:boolean;warning?:string|null;error?:string};
     if(!response.ok||!result.encounter)setError(result.error??"Clinical record could not be saved.");
     else{
-      setEncounterRows((current)=>[result.encounter!,...current]);setRecording(false);setEncounterFollowUpAt("");
+      setEncounterRows((current)=>[result.encounter!,...current]);
+      setRecording(false);setEncounterFollowUpAt("");
+      setEncounterDiagnosis("");setEncounterClinicalNote("");setEncounterTreatmentPlan("");
+      setEncounterTranscript("");setEncounterDurationSec(0);setEncounterMomSummary(null);setEncounterShareMom(false);
       setNotice(result.warning??(result.reminderCreated?"Visit saved and the follow-up reminder was scheduled automatically.":"Clinical visit saved."));
     }
     setSaving(false);
+  }
+
+  async function toggleEncounterMomShare(encounterId:string,nextShare:boolean) {
+    setTogglingMomId(encounterId);setError("");
+    const response=await fetch("/api/patients/encounters",{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:encounterId,shareMomWithPatient:nextShare})});
+    const result=await response.json().catch(()=>({})) as {encounter?:PatientEncounter;error?:string};
+    setTogglingMomId(null);
+    if(!response.ok||!result.encounter){
+      setError(result.error??"Could not update Care App sharing status.");
+      return;
+    }
+    setEncounterRows((current)=>current.map((item)=>item.id===encounterId?result.encounter!:item));
+    setNotice(nextShare?"Crisp advice MOM shared with Patient Care App.":"Advice MOM marked private to clinic.");
   }
 
   function chooseFollowUpDays(days:number) {
@@ -1266,10 +1295,33 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
                 <label className={labelCls}>Visit type<select name="encounterType" defaultValue="consultation" className={inputCls}><option value="consultation">Consultation</option><option value="follow_up">Follow-up</option><option value="procedure">Procedure</option><option value="vaccination">Vaccination</option><option value="other">Other</option></select></label>
                 <label className={labelCls}>Visit date<input name="occurredAt" type="datetime-local" defaultValue={new Date().toISOString().slice(0,16)} required className={inputCls}/></label>
               </div>
+              <ConsultationVoiceRecorder
+                patientName={active.full_name}
+                diagnosisHint={encounterDiagnosis}
+                transcript={encounterTranscript}
+                durationSec={encounterDurationSec}
+                momSummary={encounterMomSummary}
+                shareWithPatient={encounterShareMom}
+                onTranscriptChange={setEncounterTranscript}
+                onDurationChange={setEncounterDurationSec}
+                onShareWithPatientChange={setEncounterShareMom}
+                onMomGenerated={(mom)=>{
+                  setEncounterMomSummary(mom);
+                  if(!encounterDiagnosis.trim())setEncounterDiagnosis(mom.chief_complaint);
+                  setEncounterClinicalNote((prev)=>prev.trim()?prev:`${mom.clinical_reasoning}`);
+                  if(!encounterTreatmentPlan.trim()){
+                    const planLines=[...mom.verbal_advice_lifestyle,mom.follow_up_plan].filter(Boolean);
+                    setEncounterTreatmentPlan(planLines.join(" · "));
+                  }
+                  if(!encounterFollowUpAt&&mom.suggested_follow_up_days){
+                    setEncounterFollowUpAt(deriveFollowUpLocalInput(mom.suggested_follow_up_days));
+                  }
+                }}
+              />
               <label className={labelCls}>Linked appointment<select name="appointmentId" defaultValue="" className={inputCls}><option value="">No linked appointment</option>{timeline.map((item)=><option key={item.id} value={item.id}>{dateLabel(item.starts_at)} · {item.service?.name||"Appointment"}</option>)}</select></label>
-              <label className={labelCls}>Diagnosis / assessment<input name="diagnosis" placeholder="e.g. Type 2 diabetes review" className={inputCls}/></label>
-              <label className={labelCls}>Clinical note<textarea name="clinicalNote" rows={3} placeholder="Symptoms, observations and outcome" required className={textareaCls}/></label>
-              <label className={labelCls}>Treatment plan<textarea name="treatmentPlan" rows={2} placeholder="Medication, tests or care instructions" className={textareaCls}/></label>
+              <label className={labelCls}>Diagnosis / assessment<input name="diagnosis" value={encounterDiagnosis} onChange={(e)=>setEncounterDiagnosis(e.target.value)} placeholder="e.g. Type 2 diabetes review" className={inputCls}/></label>
+              <label className={labelCls}>Clinical note<textarea name="clinicalNote" rows={3} value={encounterClinicalNote} onChange={(e)=>setEncounterClinicalNote(e.target.value)} placeholder="Symptoms, observations and outcome" required className={textareaCls}/></label>
+              <label className={labelCls}>Treatment plan<textarea name="treatmentPlan" rows={2} value={encounterTreatmentPlan} onChange={(e)=>setEncounterTreatmentPlan(e.target.value)} placeholder="Medication, tests or care instructions" className={textareaCls}/></label>
               <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 space-y-2">
                 <label className={labelCls}>Next follow-up<input name="followUpAt" type="datetime-local" value={encounterFollowUpAt} onChange={(event)=>setEncounterFollowUpAt(event.target.value)} className={inputCls}/></label>
                 <div className="flex flex-wrap gap-1.5">
@@ -1840,6 +1892,19 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
                       {(active.patient_summary||latestVisit?.clinical_note)&&(
                         <p className="text-[11px] text-slate-600 line-clamp-2">{active.patient_summary||latestVisit?.clinical_note}</p>
                       )}
+                      {latestVisit&&(latestVisit.mom_summary||latestVisit.transcript_text)&&(
+                        <div className="pt-2">
+                          <EncounterMomCard
+                            mom={latestVisit.mom_summary}
+                            transcriptText={latestVisit.transcript_text}
+                            durationSec={latestVisit.transcript_duration_sec}
+                            shareWithPatient={Boolean(latestVisit.share_mom_with_patient)}
+                            audience="clinician"
+                            togglingShare={togglingMomId===latestVisit.id}
+                            onToggleShare={(next)=>toggleEncounterMomShare(latestVisit.id,next)}
+                          />
+                        </div>
+                      )}
                     </div>
 
                     <div className="rounded-xl border border-slate-200 bg-white p-3 space-y-2">
@@ -2342,10 +2407,21 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
               <div className="rounded-2xl border border-slate-200 bg-white p-4 space-y-3">
                 <div><span className="text-[10px] font-bold uppercase tracking-widest text-slate-400">CLINICAL ENCOUNTERS</span><h4 className="text-sm font-bold text-slate-900">{clinicalTimeline.length} Visits</h4></div>
                 {clinicalTimeline.length===0?<p className="text-xs text-slate-500">No clinical visit recorded yet.</p>:clinicalTimeline.map((item)=>(
-                  <div key={item.id} className="rounded-xl border border-slate-100 bg-slate-50/70 p-3 text-xs space-y-1">
+                  <div key={item.id} className="rounded-xl border border-slate-100 bg-slate-50/70 p-3 text-xs space-y-2">
                     <div className="flex items-center justify-between"><b className="text-slate-900">{item.diagnosis||item.encounter_type.replaceAll("_"," ")}</b><span className="text-slate-400">{dateLabel(item.occurred_at)}</span></div>
                     <p className="text-slate-600">{item.clinical_note}</p>
                     {item.treatment_plan&&<p className="text-slate-700"><b>Plan:</b> {item.treatment_plan}</p>}
+                    {(item.mom_summary||item.transcript_text)&&(
+                      <EncounterMomCard
+                        mom={item.mom_summary}
+                        transcriptText={item.transcript_text}
+                        durationSec={item.transcript_duration_sec}
+                        shareWithPatient={Boolean(item.share_mom_with_patient)}
+                        audience="clinician"
+                        togglingShare={togglingMomId===item.id}
+                        onToggleShare={(next)=>toggleEncounterMomShare(item.id,next)}
+                      />
+                    )}
                   </div>
                 ))}
               </div>

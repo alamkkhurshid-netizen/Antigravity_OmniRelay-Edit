@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { getWorkspace } from "@/lib/workspace";
+import { requireClinicMember } from "@/lib/workspace";
+import { normalizeMomSummary } from "@/lib/encounters/mom-types";
 
 type Payload = {
   id?: string;
@@ -12,6 +13,10 @@ type Payload = {
   treatmentPlan?: string;
   followUpAt?: string | null;
   followUpStatus?: string;
+  momSummary?: unknown;
+  transcriptText?: string | null;
+  transcriptDurationSec?: number | null;
+  shareMomWithPatient?: boolean;
 };
 
 const clean = (value: unknown) =>
@@ -25,17 +30,18 @@ const allowedTypes = new Set([
   "other",
 ]);
 
+const BASE_ENCOUNTER_COLS =
+  "id,patient_id,appointment_id,encounter_type,occurred_at,diagnosis,clinical_note,treatment_plan,follow_up_at,follow_up_status,created_at";
+
+const FULL_ENCOUNTER_COLS =
+  `${BASE_ENCOUNTER_COLS},mom_summary,transcript_text,transcript_duration_sec,share_mom_with_patient`;
+
 export async function POST(request: Request) {
-  const { supabase, organization } = await getWorkspace();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) {
-    return NextResponse.json({ error: "Sign in required." }, { status: 401 });
+  const gate = await requireClinicMember("member");
+  if (!gate.ok) {
+    return NextResponse.json({ error: gate.error }, { status: gate.status });
   }
-  if (!organization) {
-    return NextResponse.json({ error: "Workspace not found." }, { status: 409 });
-  }
+  const { supabase, organization, user } = gate;
 
   const payload = (await request.json().catch(() => ({}))) as Payload;
   const patientId = clean(payload.patientId);
@@ -87,34 +93,63 @@ export async function POST(request: Request) {
     }
   }
 
-  const { data: encounter, error } = await supabase
+  const hasMomPayload = Boolean(payload.momSummary && typeof payload.momSummary === "object");
+  const normalizedMom = hasMomPayload ? normalizeMomSummary(payload.momSummary) : null;
+  const transcriptText = clean(payload.transcriptText)?.slice(0, 40_000) ?? null;
+  const durRaw = Number(payload.transcriptDurationSec);
+  const transcriptDurationSec =
+    Number.isFinite(durRaw) && durRaw >= 0 && durRaw <= 7200 ? Math.round(durRaw) : null;
+  const shareMomWithPatient = Boolean(payload.shareMomWithPatient);
+
+  const baseRow = {
+    organization_id: organization.id,
+    patient_id: patientId,
+    appointment_id: appointmentId,
+    encounter_type: encounterType,
+    occurred_at: occurredAt,
+    diagnosis: clean(payload.diagnosis),
+    clinical_note: clinicalNote,
+    treatment_plan: clean(payload.treatmentPlan),
+    follow_up_at: followUpAt,
+    follow_up_status: followUpAt ? "scheduled" : "not_required",
+    created_by: user.id,
+  };
+
+  let encounterRes = await supabase
     .from("patient_encounters")
     .insert({
-      organization_id: organization.id,
-      patient_id: patientId,
-      appointment_id: appointmentId,
-      encounter_type: encounterType,
-      occurred_at: occurredAt,
-      diagnosis: clean(payload.diagnosis),
-      clinical_note: clinicalNote,
-      treatment_plan: clean(payload.treatmentPlan),
-      follow_up_at: followUpAt,
-      follow_up_status: followUpAt ? "scheduled" : "not_required",
-      created_by: user.id,
+      ...baseRow,
+      mom_summary: normalizedMom,
+      transcript_text: transcriptText,
+      transcript_duration_sec: transcriptDurationSec,
+      share_mom_with_patient: shareMomWithPatient,
     })
-    .select(
-      "id,patient_id,appointment_id,encounter_type,occurred_at,diagnosis,clinical_note,treatment_plan,follow_up_at,follow_up_status,created_at",
-    )
+    .select(FULL_ENCOUNTER_COLS)
     .single();
 
+  let schemaFallbackUsed = false;
+  if (encounterRes.error && /column|schema cache/i.test(encounterRes.error.message || "")) {
+    schemaFallbackUsed = true;
+    encounterRes = (await supabase
+      .from("patient_encounters")
+      .insert(baseRow)
+      .select(BASE_ENCOUNTER_COLS)
+      .single()) as typeof encounterRes;
+  }
+
+  const { data: encounter, error } = encounterRes;
   if (error || !encounter) {
     return NextResponse.json(
       { error: error?.message ?? "Clinical record could not be saved." },
       { status: 400 },
     );
   }
+
   let reminderCreated = false;
-  let warning: string | null = null;
+  let warning: string | null = schemaFallbackUsed
+    ? "Encounter saved, but MOM voice columns need SQL migration 20261224160000_consultation_mom_scribe.sql in Supabase."
+    : null;
+
   if (followUpAt) {
     const followUpTime = new Date(followUpAt).getTime();
     const reminderTime = new Date(Math.max(Date.now() + 5 * 60_000, followUpTime - 24 * 60 * 60_000));
@@ -135,60 +170,100 @@ export async function POST(request: Request) {
       created_by: user.id,
     });
     reminderCreated = !reminderError;
-    if (reminderError) warning = "The visit was saved, but its follow-up reminder could not be scheduled.";
-    else if (!patient.care_communications_consent) warning = "The follow-up was scheduled, but delivery remains blocked until care consent is recorded.";
+    if (!warning) {
+      if (reminderError) warning = "The visit was saved, but its follow-up reminder could not be scheduled.";
+      else if (!patient.care_communications_consent) warning = "The follow-up was scheduled, but delivery remains blocked until care consent is recorded.";
+    }
   }
   return NextResponse.json({ encounter, reminderCreated, warning });
 }
 
 export async function PATCH(request: Request) {
-  const { supabase, organization } = await getWorkspace();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
-  if (!organization) return NextResponse.json({ error: "Workspace not found." }, { status: 409 });
+  const gate = await requireClinicMember("member");
+  if (!gate.ok) {
+    return NextResponse.json({ error: gate.error }, { status: gate.status });
+  }
+  const { supabase, organization, user } = gate;
 
   const payload = (await request.json().catch(() => ({}))) as Payload;
   const id = clean(payload.id);
   const followUpStatus = clean(payload.followUpStatus);
   const followUpAt = clean(payload.followUpAt);
-  if (!id || !followUpStatus || !["scheduled", "due", "completed", "cancelled"].includes(followUpStatus)) {
-    return NextResponse.json({ error: "A valid follow-up action is required." }, { status: 400 });
+  const hasShareToggle = typeof payload.shareMomWithPatient === "boolean";
+
+  if (!id) {
+    return NextResponse.json({ error: "Encounter ID is required." }, { status: 400 });
+  }
+
+  if (
+    !hasShareToggle &&
+    (!followUpStatus || !["scheduled", "due", "completed", "cancelled"].includes(followUpStatus))
+  ) {
+    return NextResponse.json({ error: "A valid encounter update action is required." }, { status: 400 });
   }
   if (followUpAt && Number.isNaN(Date.parse(followUpAt))) {
     return NextResponse.json({ error: "Enter a valid follow-up date." }, { status: 400 });
   }
 
-  const values: Record<string, string> = { follow_up_status: followUpStatus };
+  const values: Record<string, unknown> = {};
+  if (followUpStatus && ["scheduled", "due", "completed", "cancelled"].includes(followUpStatus)) {
+    values.follow_up_status = followUpStatus;
+  }
   if (followUpAt) values.follow_up_at = new Date(followUpAt).toISOString();
-  const { data: encounter, error } = await supabase
+  if (hasShareToggle) values.share_mom_with_patient = Boolean(payload.shareMomWithPatient);
+
+  let updateRes = await supabase
     .from("patient_encounters")
     .update(values)
     .eq("id", id)
     .eq("organization_id", organization.id)
-    .select("id,patient_id,appointment_id,encounter_type,occurred_at,diagnosis,clinical_note,treatment_plan,follow_up_at,follow_up_status,created_at")
+    .select(FULL_ENCOUNTER_COLS)
     .single();
+
+  if (updateRes.error && /column|schema cache/i.test(updateRes.error.message || "")) {
+    if (hasShareToggle && Object.keys(values).length === 1) {
+      return NextResponse.json(
+        { error: "MOM sharing requires migration 20261224160000_consultation_mom_scribe.sql in Supabase." },
+        { status: 409 },
+      );
+    }
+    delete values.share_mom_with_patient;
+    updateRes = (await supabase
+      .from("patient_encounters")
+      .update(values)
+      .eq("id", id)
+      .eq("organization_id", organization.id)
+      .select(BASE_ENCOUNTER_COLS)
+      .single()) as typeof updateRes;
+  }
+
+  const { data: encounter, error } = updateRes;
   if (error || !encounter) {
-    return NextResponse.json({ error: error?.message ?? "Follow-up could not be updated." }, { status: 400 });
+    return NextResponse.json({ error: error?.message ?? "Encounter could not be updated." }, { status: 400 });
   }
 
-  const reminderValues: Record<string, string> = {
-    status: followUpStatus === "completed" ? "completed" : followUpStatus === "cancelled" ? "cancelled" : "active",
-  };
-  if (followUpAt) {
-    const followUpTime = new Date(followUpAt).getTime();
-    const reminderTime = new Date(Math.max(Date.now() + 5 * 60_000, followUpTime - 24 * 60 * 60_000));
-    reminderValues.scheduled_for = reminderTime.toISOString();
-    reminderValues.next_run_at = reminderTime.toISOString();
-  }
-  const { error: reminderError } = await supabase
-    .from("care_reminders")
-    .update(reminderValues)
-    .eq("encounter_id", id)
-    .eq("organization_id", organization.id)
-    .eq("created_by", user.id);
+  if (followUpStatus) {
+    const reminderValues: Record<string, string> = {
+      status: followUpStatus === "completed" ? "completed" : followUpStatus === "cancelled" ? "cancelled" : "active",
+    };
+    if (followUpAt) {
+      const followUpTime = new Date(followUpAt).getTime();
+      const reminderTime = new Date(Math.max(Date.now() + 5 * 60_000, followUpTime - 24 * 60 * 60_000));
+      reminderValues.scheduled_for = reminderTime.toISOString();
+      reminderValues.next_run_at = reminderTime.toISOString();
+    }
+    const { error: reminderError } = await supabase
+      .from("care_reminders")
+      .update(reminderValues)
+      .eq("encounter_id", id)
+      .eq("organization_id", organization.id)
+      .eq("created_by", user.id);
 
-  return NextResponse.json({
-    encounter,
-    warning: reminderError ? "The follow-up was updated, but its reminder could not be synchronized." : null,
-  });
+    return NextResponse.json({
+      encounter,
+      warning: reminderError ? "The follow-up was updated, but its reminder could not be synchronized." : null,
+    });
+  }
+
+  return NextResponse.json({ encounter, warning: null });
 }

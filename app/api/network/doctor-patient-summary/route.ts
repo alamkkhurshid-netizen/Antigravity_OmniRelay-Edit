@@ -104,7 +104,7 @@ export async function GET(request: Request) {
 
   const patientIds = (profiles ?? []).map((p: any) => String(p.id));
 
-  const [vitalsRes, habitsRes, medsRes, manualRes, familyRes, docsRes, rxRes] = await Promise.all([
+  const [vitalsRes, habitsRes, medsRes, manualRes, familyRes, docsRes, rxRes, encRes] = await Promise.all([
     account?.id
       ? admin
           .from("patient_vitals_logs")
@@ -178,6 +178,21 @@ export async function GET(request: Request) {
           .order("issued_at", { ascending: false })
           .limit(5)
       : Promise.resolve({ data: [] as any[] }),
+    patientIds.length > 0
+      ? (async () => {
+          const r = await admin
+            .from("patient_encounters")
+            .select("id, occurred_at, encounter_type, diagnosis, mom_summary, transcript_text, transcript_duration_sec")
+            .in("organization_id", linkedOrgIds)
+            .in("patient_id", patientIds)
+            .order("occurred_at", { ascending: false })
+            .limit(3);
+          if (r.error && /column|schema cache/i.test(r.error.message || "")) {
+            return { data: [] as any[] };
+          }
+          return r;
+        })()
+      : Promise.resolve({ data: [] as any[] }),
   ]);
 
   const docsWithUrls = await Promise.all(
@@ -232,6 +247,7 @@ export async function GET(request: Request) {
       family_members: familyRes.data ?? [],
       documents: docsWithUrls,
       prescriptions: rxRes.data ?? [],
+      recent_encounters: (encRes.data ?? []).filter((e: any) => Boolean(e.mom_summary || e.transcript_text)),
     },
   });
 }

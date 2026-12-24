@@ -3,7 +3,9 @@
 import { useEffect, useState } from "react";
 import { Droplets, ExternalLink, HeartPulse, Loader2, Pill, X } from "lucide-react";
 import { LabSummaryCard } from "@/components/ocr/lab-summary-card";
+import { EncounterMomCard } from "@/components/encounters/encounter-mom-card";
 import type { ParsedDocumentSummary } from "@/lib/ocr/types";
+import type { ConsultationMomSummary } from "@/lib/encounters/mom-types";
 
 type DoctorCareSummary = {
   pat_code?: string | null;
@@ -33,6 +35,15 @@ type DoctorCareSummary = {
   manual_visits: Array<{ id: string; clinic_name: string; doctor_name: string; starts_at: string }>;
   family_members: Array<{ id: string; full_name: string; relation: string }>;
   documents: Array<{ id: string; title: string; file_url: string | null; doctor_remark: string | null; ocr_status?: string | null; parsed_summary?: ParsedDocumentSummary | null; created_at: string }>;
+  recent_encounters?: Array<{
+    id: string;
+    occurred_at: string;
+    encounter_type: string;
+    diagnosis: string | null;
+    mom_summary?: ConsultationMomSummary | null;
+    transcript_text?: string | null;
+    transcript_duration_sec?: number | null;
+  }>;
 };
 
 export function DoctorCareSummaryModal({
@@ -149,6 +160,22 @@ export function DoctorCareSummaryModal({
                   <span className="text-[10px] font-bold uppercase text-slate-400 block">Reported Health Concern</span>
                   {summary.health_concern && <p className="text-xs font-bold text-slate-900">{summary.health_concern}</p>}
                   {summary.patient_summary && <p className="text-xs text-slate-600">{summary.patient_summary}</p>}
+                </div>
+              )}
+
+              {summary.recent_encounters && summary.recent_encounters.length > 0 && (
+                <div className="space-y-2">
+                  <span className="text-[10px] font-bold uppercase text-[#087fb9] block">Last Visit Consultation MOM</span>
+                  {summary.recent_encounters.slice(0, 2).map((enc) => (
+                    <EncounterMomCard
+                      key={enc.id}
+                      mom={enc.mom_summary}
+                      transcriptText={enc.transcript_text}
+                      durationSec={enc.transcript_duration_sec}
+                      occurredAt={enc.occurred_at}
+                      audience="clinician"
+                    />
+                  ))}
                 </div>
               )}
 

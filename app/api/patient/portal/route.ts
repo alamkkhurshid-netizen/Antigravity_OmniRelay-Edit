@@ -199,6 +199,28 @@ function buildDemoPortalPayload() {
         created_at: pastStart,
       },
     ],
+    consultation_moms: [
+      {
+        id: "demo-mom-1",
+        occurred_at: pastStart,
+        encounter_type: "consultation",
+        clinic_name: "Aurelia Medicity · Kolkata",
+        doctor_name: "Dr. Aarav Sengupta (MD)",
+        duration_sec: 410,
+        mom_summary: {
+          chief_complaint: "Post-viral dry cough & fasting glucose review",
+          clinical_reasoning: "Airway irritation recovering steadily; repeat HbA1c requested in 7 days before adjusting Metformin.",
+          verbal_advice_lifestyle: [
+            "Take warm steam inhalation twice daily before bed",
+            "Walk 20 minutes after dinner and limit late-night sweets",
+          ],
+          warning_signs_explained: ["Return earlier if fever exceeds 101°F or breathing feels tight"],
+          follow_up_plan: "Review with repeat HbA1c & Lipid report on Friday at 11:00 AM",
+          suggested_follow_up_days: 7,
+          generated_at: pastStart,
+        },
+      },
+    ],
     data_requests: [],
   };
 }
@@ -242,6 +264,7 @@ export async function GET(request: Request) {
   const canReadRecords = portalScope === "records" || portalScope === "all";
   let enrichedDocs = canReadRecords ? ((data as Record<string, any>)?.documents ?? []) : [];
   let doctorMessages: Array<Record<string, unknown>> = [];
+  let consultationMoms: Array<Record<string, unknown>> = [];
   if (patientId && canReadRecords) {
     let allPatientIds = [patientId];
     const { data: selfProf } = await admin
@@ -281,6 +304,17 @@ export async function GET(request: Request) {
         .limit(50)) as typeof docsQuery;
     }
 
+    const encMomQuery = await admin
+      .from("patient_encounters")
+      .select("id, organization_id, occurred_at, encounter_type, diagnosis, mom_summary, transcript_duration_sec")
+      .in("patient_id", allPatientIds)
+      .eq("share_mom_with_patient", true)
+      .not("mom_summary", "is", null)
+      .order("occurred_at", { ascending: false })
+      .limit(10);
+
+    const encMomRows = encMomQuery.error ? [] : (encMomQuery.data ?? []);
+
     const [docsRes, msgsRes] = await Promise.all([
       Promise.resolve(docsQuery),
       admin
@@ -296,6 +330,9 @@ export async function GET(request: Request) {
     }
     for (const m of msgsRes.data ?? []) {
       if (m.organization_id) extraOrgIds.add(String(m.organization_id));
+    }
+    for (const em of encMomRows) {
+      if (em.organization_id) extraOrgIds.add(String(em.organization_id));
     }
     if (patientOrgId) extraOrgIds.add(patientOrgId);
     const allOrgIds = Array.from(extraOrgIds);
@@ -358,9 +395,19 @@ export async function GET(request: Request) {
         (m.document_id ? docClinicMap.get(String(m.document_id)) : "") ||
         fallbackClinicName,
     }));
+    // Never return transcript_text to patient portal — only sanitized mom_summary when shared explicitly
+    consultationMoms = encMomRows.map((e: any) => ({
+      id: e.id,
+      occurred_at: e.occurred_at,
+      encounter_type: e.encounter_type,
+      clinic_name: (e.organization_id ? orgNameMap.get(String(e.organization_id)) : "") || fallbackClinicName,
+      doctor_name: fallbackDocName,
+      duration_sec: e.transcript_duration_sec ?? null,
+      mom_summary: e.mom_summary,
+    }));
   }
   const response = NextResponse.json(
-    { ...data, documents: enrichedDocs, doctor_messages: doctorMessages, data_requests: dataRequests ?? [] },
+    { ...data, documents: enrichedDocs, doctor_messages: doctorMessages, consultation_moms: consultationMoms, data_requests: dataRequests ?? [] },
     { headers }
   );
   if (expiresAt) response.cookies.set(cookieName, sessionToken, {

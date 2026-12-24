@@ -49,6 +49,8 @@ export type PatientAppointment = {
   resource: { name: string } | null;
 };
 
+import type { ConsultationMomSummary } from "@/lib/encounters/mom-types";
+
 export type PatientEncounter = {
   id: string;
   patient_id: string;
@@ -61,6 +63,10 @@ export type PatientEncounter = {
   follow_up_at: string | null;
   follow_up_status: string;
   created_at: string;
+  mom_summary?: ConsultationMomSummary | null;
+  transcript_text?: string | null;
+  transcript_duration_sec?: number | null;
+  share_mom_with_patient?: boolean | null;
 };
 
 export type PrescriptionItem = {
