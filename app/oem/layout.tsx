@@ -61,6 +61,10 @@ export default async function OemLayout({ children }: { children: React.ReactNod
               <Activity className="size-4 text-emerald-400" />
               Voice AI Audit
             </Link>
+            <Link href="/oem/ai-audit" className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-semibold text-slate-300 hover:bg-slate-800 hover:text-white transition-colors">
+              <Activity className="size-4 text-cyan-400" />
+              AI Search Audit (GEO)
+            </Link>
             <Link href="/oem/audit" className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-semibold text-slate-300 hover:bg-slate-800 hover:text-white transition-colors">
               <Activity className="size-4 text-teal-400" />
               Audit Trail

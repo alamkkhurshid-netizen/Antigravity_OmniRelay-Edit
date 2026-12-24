@@ -3,6 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import { GoogleGenerativeAI } from "@google/generative-ai";
 import { isWorkerPaused, recordWorkerPauseAudit } from "@/lib/runtime-controls";
 import { timingSafeTokenEqual } from "@/lib/voice/security";
+import { runAiVisibilityAudit } from "@/lib/geo/audit-engine";
 
 export async function GET(req: Request) {
   try {
@@ -53,6 +54,63 @@ export async function GET(req: Request) {
       .from('ai_agent_drafts')
       .select('*', { count: 'exact', head: true });
 
+    // 2.5 Weekly AI Visibility Radar Sweep for Geo-Audit Enabled Clinics (max 5/run for COGS control)
+    let geoClinicsAudited = 0;
+    try {
+      const { data: geoOrgs } = await supabase
+        .from("organizations")
+        .select("id, name, category")
+        .eq("geo_audit_enabled", true)
+        .limit(5);
+
+      for (const gOrg of geoOrgs ?? []) {
+        const { data: loc } = await supabase
+          .from("business_locations")
+          .select("address, phone")
+          .eq("organization_id", gOrg.id)
+          .eq("active", true)
+          .limit(1)
+          .maybeSingle();
+
+        const addr = (loc?.address as Record<string, string> | null) ?? {};
+        const report = await runAiVisibilityAudit({
+          clinicName: String(gOrg.name),
+          city: addr.city || "Kolkata",
+          locality: addr.line1 || "",
+          specialty: String(gOrg.category || "Specialty Clinic"),
+          competitors: [],
+          targetPhone: loc?.phone ? String(loc.phone) : null,
+          maxPrompts: 5,
+        });
+
+        await supabase.from("ai_visibility_audits").insert({
+          share_code: report.shareCode,
+          organization_id: gOrg.id,
+          is_prospect: false,
+          clinic_name: report.clinicName,
+          city: report.city,
+          locality: report.locality,
+          specialty: report.specialty,
+          competitors: report.competitors,
+          prompts_run: report.prompts,
+          overall_mention_rate: report.overallMentionRate,
+          gemini_score: report.geminiScore,
+          openai_score: report.openaiScore,
+          perplexity_score: report.perplexityScore,
+          maps_score: report.mapsScore,
+          readiness_score: report.readinessScore,
+          technical_checks: report.technicalChecks,
+          citations: report.topCitations,
+          fact_drift_alerts: report.factDriftAlerts,
+          engine_status: report.engineStatus,
+          summary_text: report.summaryText,
+        });
+        geoClinicsAudited += 1;
+      }
+    } catch (geoErr) {
+      console.warn("[Growth Officer] Weekly GEO sweep skipped:", geoErr);
+    }
+
     // 3. Formulate the Strategy Prompt
     const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash" });
     const prompt = `
@@ -62,6 +120,7 @@ export async function GET(req: Request) {
       Weekly Metrics:
       - Super CTO Autonomous Code Fixes Approved: ${ctoFixesCount || 0}
       - Support Lead Customer Drafts Generated: ${supportDraftsCount || 0}
+      - Weekly GEO AI Visibility Audits Completed: ${geoClinicsAudited}
       
       Task:
       Write a short, professional, and encouraging WhatsApp message to the founder summarizing these metrics. 

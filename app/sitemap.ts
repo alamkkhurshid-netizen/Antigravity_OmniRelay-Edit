@@ -68,20 +68,32 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   try {
     const admin = createAdminClient();
-    const { data: orgs } = await admin
-      .from("organizations")
-      .select("slug,updated_at")
-      .not("slug", "is", null)
+    const { data: bpRows } = await admin
+      .from("booking_pages")
+      .select("slug, updated_at")
+      .eq("active", true)
       .limit(200);
 
-    const clinicRoutes: MetadataRoute.Sitemap = (orgs ?? [])
-      .filter((o) => o.slug && String(o.slug).trim().length > 0)
-      .map((o) => ({
-        url: `${siteUrl}/book/${encodeURIComponent(String(o.slug).trim())}`,
-        lastModified: o.updated_at ? new Date(o.updated_at) : now,
-        changeFrequency: "daily",
-        priority: 0.8,
-      }));
+    const clinicRoutes: MetadataRoute.Sitemap = [];
+    for (const row of bpRows ?? []) {
+      const s = row.slug ? String(row.slug).trim() : "";
+      if (!s) continue;
+      const lm = row.updated_at ? new Date(row.updated_at) : now;
+      clinicRoutes.push(
+        {
+          url: `${siteUrl}/clinics/${encodeURIComponent(s)}`,
+          lastModified: lm,
+          changeFrequency: "daily",
+          priority: 0.85,
+        },
+        {
+          url: `${siteUrl}/book/${encodeURIComponent(s)}`,
+          lastModified: lm,
+          changeFrequency: "daily",
+          priority: 0.8,
+        }
+      );
+    }
 
     return [...staticRoutes, ...clinicRoutes];
   } catch {

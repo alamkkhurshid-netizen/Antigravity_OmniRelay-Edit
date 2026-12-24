@@ -1,26 +1,43 @@
 import type { MetadataRoute } from "next";
 
+const ALLOW_PATHS = [
+  "/",
+  "/clinics",
+  "/clinics/",
+  "/pricing",
+  "/alternatives",
+  "/solutions/",
+  "/about",
+  "/book/",
+  "/llms.txt",
+  "/privacy",
+  "/terms",
+];
+
+const DISALLOW_PATHS = [
+  "/app/",
+  "/oem/",
+  "/api/",
+  "/admin/",
+  "/onboarding/",
+  "/login",
+  "/auth/",
+  "/pay/",
+  "/patient/",
+  "/booking/",
+  "/voice-audit/",
+  "/audit/",
+];
+
 export default function robots(): MetadataRoute.Robots {
   const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://synthycon.com").replace(/\/$/, "");
 
   return {
     rules: [
       {
-        userAgent: "*",
-        allow: ["/", "/clinics", "/pricing", "/alternatives", "/solutions/", "/about", "/book/", "/privacy", "/terms"],
-        disallow: [
-          "/app/",
-          "/oem/",
-          "/api/",
-          "/admin/",
-          "/onboarding/",
-          "/login",
-          "/auth/",
-          "/pay/",
-          "/patient/",
-          "/booking/",
-          "/voice-audit/",
-        ],
+        userAgent: ["*", "Googlebot", "Google-Extended", "OAI-SearchBot", "ChatGPT-User", "PerplexityBot", "bingbot"],
+        allow: ALLOW_PATHS,
+        disallow: DISALLOW_PATHS,
       },
     ],
     sitemap: `${siteUrl}/sitemap.xml`,

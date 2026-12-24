@@ -19,7 +19,7 @@ type CheckoutOrder={key_id:string;order_id:string;amount:number;currency:string;
 type RazorpayResult={razorpay_order_id:string;razorpay_payment_id:string;razorpay_signature:string};
 type PatientRelationship="self"|"child"|"parent"|"spouse"|"relative"|"other";
 type BookingDetails={name:string;phone:string;email:string;notes:string;age:string;healthConcern:string;locality:string;pincode:string;summary:string;careConsent:boolean;marketingConsent:boolean;contactName:string;contactPhone:string;relationship:PatientRelationship;dateOfBirth:string};
-type InitialSelection={serviceId:string;locationId:string;resourceId:string;date:string;slot:string;source:string;handoffToken?:string;patientName?:string;bookingContactName?:string;bookingContactPhone?:string;relationship?:PatientRelationship};
+type InitialSelection={serviceId:string;locationId:string;resourceId:string;date:string;slot:string;source:string;handoffToken?:string;utmSource?:string;utmMedium?:string;utmCampaign?:string;patientName?:string;bookingContactName?:string;bookingContactPhone?:string;relationship?:PatientRelationship};
 type OtpStatus={available:boolean};
 
 
@@ -60,6 +60,23 @@ export function BookingConcierge({ page, initialSelection }: { page: BookingPage
   const [message,setMessage]=useState("");
   const [relationship,setRelationship]=useState<PatientRelationship>(initialSelection?.relationship??"self");
   const [confirmation,setConfirmation]=useState<Confirmation|null>(null);
+
+  useEffect(() => {
+    if (!confirmation?.booking_reference || !confirmation?.manage_token) return;
+    void fetch("/api/public-booking/attribution", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        booking_reference: confirmation.booking_reference,
+        manage_token: confirmation.manage_token,
+        source: initialSelection?.source || null,
+        utm_source: initialSelection?.utmSource || null,
+        utm_medium: initialSelection?.utmMedium || null,
+        utm_campaign: initialSelection?.utmCampaign || null,
+        referrer: typeof document !== "undefined" ? document.referrer : null,
+      }),
+    }).catch(() => {});
+  }, [confirmation, initialSelection]);
   const [otpAvailable,setOtpAvailable]=useState(false);
   const [otpChallengeId,setOtpChallengeId]=useState("");
   const [otpCode,setOtpCode]=useState("");

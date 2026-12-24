@@ -45,6 +45,7 @@ export default async function PublicBookingPage({ params, searchParams }: { para
   return <BookingConcierge page={data} initialSelection={{
     serviceId:handoff?.service_id??value("service"),locationId:handoff?.location_id??value("location"),resourceId:handoff?.resource_id??value("provider"),
     date:value("date"),slot:handoff?.starts_at??value("slot"),source:value("source"),handoffToken,
+    utmSource:value("utm_source"),utmMedium:value("utm_medium"),utmCampaign:value("utm_campaign"),
     patientName:handoff?.patient_name??"",bookingContactName:handoff?.booking_contact_name??"",
     bookingContactPhone:handoff?.booking_contact_phone??"",relationship:handoff?.patient_relationship??"self",
   }} />;

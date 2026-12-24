@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { renderReviewRequestEmail, resolveEmailSender, sendEmail, type EmailVertical } from "@/lib/email";
+import { buildTopicPromptedReviewMessage } from "@/lib/geo/zero-phi-reply";
 import { buildReviewLandingUrl, generateReviewShortCode, resolveGoogleReviewUrl } from "./links";
 
 export interface ReviewDispatchSummary {
@@ -61,7 +62,11 @@ async function sendWhatsAppReviewMessage(params: {
         type: "text",
         text: {
           preview_url: true,
-          body: `Hi ${params.customerName || "there"}, thank you for visiting ${params.orgName}! Your 30-second feedback helps local patients & customers find us: ${params.landingUrl}`,
+          body: buildTopicPromptedReviewMessage({
+            customerName: params.customerName,
+            orgName: params.orgName,
+            landingUrl: params.landingUrl,
+          }),
         },
       };
 
