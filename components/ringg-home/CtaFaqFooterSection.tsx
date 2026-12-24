@@ -208,7 +208,10 @@ export function SiteFooter() {
 
         <div className="relative z-10 max-w-6xl mx-auto pt-6 flex flex-col md:flex-row items-center justify-between gap-5 text-xs text-gray-400">
           <div className="flex flex-wrap items-center justify-center md:justify-start gap-2 text-center md:text-left">
-            <span>© 2026 Synthycon · THERASYNERGY BIOMEDEX LLP (LLPIN: ACJ-4420 · Gandhi Nagar, Kolkata 700114). All rights reserved.</span>
+            <span>© 2026 Synthycon · THERASYNERGY BIOMEDEX LLP (LLPIN: ACJ-4420 · Gandhi Nagar, Kolkata 700114).</span>
+            <span>
+              Last updated: <time dateTime="2026-12-25">25 Dec 2026</time>
+            </span>
           </div>
 
           <div className="flex flex-wrap items-center justify-center gap-2.5">
@@ -240,20 +243,20 @@ export function CtaFaqFooterSection() {
 
   return (
     <>
-      {/* Falsifiable Proof Section — Day 18 Profit Audit */}
+      {/* Indian-B2B Proof Section — Day 18 Profit Audit Against Your Own Register */}
       <section className="bg-slate-950 text-white py-14 sm:py-16 px-4 sm:px-6 lg:px-8 border-t border-slate-800">
         <div className="max-w-4xl mx-auto rounded-3xl border border-white/15 bg-white/[0.04] p-7 sm:p-10 space-y-4 text-left">
           <div className="text-xs font-semibold uppercase tracking-[0.14em] text-teal-300">
-            In Writing — Zero Fake Logo Walls
+            Written Performance Guarantee · Verified Against Your Billing Register
           </div>
           <h2 className="text-2xl sm:text-3xl font-semibold tracking-tight text-white">
-            We have no public case studies yet. Here is what we put in writing instead.
+            Measured on your clinic&apos;s own register—not vanity screenshots.
           </h2>
           <p className="text-sm sm:text-base text-slate-300 leading-relaxed">
-            <strong className="text-white">Day 18: The Profit Audit.</strong> Run Synthycon for fourteen days on your clinic line. On day eighteen we sit with your own billing register—not our dashboard—and count the appointments that came from calls your desk used to miss. If that number does not cover the fee, you stop—no lock-in.
+            <strong className="text-white">Day 18: The Profit Audit.</strong> Run Synthycon&apos;s Revenue Engine on your clinic line for fourteen days. On day eighteen we sit with your own billing register—not our dashboard—and count the appointments recovered from calls your desk used to miss. If that number does not cover the fee, stop immediately—zero lock-in.
           </p>
           <p className="text-xs text-slate-400">
-            We will publish our first ten clinics&apos; verified outcomes right here—including what didn&apos;t work—once those clinics agree to be named.
+            Zero invented logo walls: verified partner outcomes and named clinic benchmarks publish strictly with written hospital consent.
           </p>
         </div>
       </section>

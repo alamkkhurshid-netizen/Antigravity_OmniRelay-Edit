@@ -35,17 +35,18 @@ const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://synthycon.com").re
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: {
-    default: "Synthycon — AI Voice Agent & WhatsApp Automation",
+    default: "Synthycon — AI Voice, WhatsApp & GEO Revenue Engine",
     template: "%s | Synthycon",
   },
   description:
-    "24/7 AI voice agent & 0% markup WhatsApp automation for missed-call recovery, appointment booking, and follow-ups across clinics and service teams.",
+    "24/7 AI voice agent, 0% markup WhatsApp, Consultation MOM, pediatric vaccines & GEO AI Search Radar—the revenue engine for clinics and service teams.",
   keywords: [
+    "revenue engine",
     "AI voice agent",
-    "AI voice receptionist India",
     "healthcare automation",
-    "WhatsApp appointment booking software",
+    "healthcare GEO AI visibility",
     "0% markup WhatsApp Business API",
+    "Consultation MOM transcript",
     "IVF dental clinic automation",
     "Synthycon",
   ],
@@ -58,23 +59,23 @@ export const metadata: Metadata = {
     locale: "en_IN",
     url: "/",
     siteName: "Synthycon",
-    title: "Synthycon — AI Voice Agent & WhatsApp Automation",
+    title: "Synthycon — AI Voice, WhatsApp & GEO Revenue Engine",
     description:
-      "24/7 AI voice agent & 0% markup WhatsApp automation for missed-call recovery, bookings, and Care Pass.",
+      "24/7 AI voice agent, 0% markup WhatsApp, Consultation MOM, pediatric vaccines & GEO AI Search Radar—the revenue engine for clinics and service teams.",
     images: [
       {
         url: "/og-synthycon-home.png",
         width: 1200,
         height: 630,
-        alt: "Synthycon — Outcome-Led Revenue Growth Engine with AI Voice Agents & WhatsApp",
+        alt: "Synthycon — Outcome-Led Revenue Growth Engine with AI Voice Agents, WhatsApp & GEO",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "Synthycon — AI Voice Agent & WhatsApp Automation",
+    title: "Synthycon — AI Voice, WhatsApp & GEO Revenue Engine",
     description:
-      "Turn missed calls and empty slots into bookings, 0% markup WhatsApp journeys, and 5★ reviews.",
+      "Outcome-led revenue engine: 24/7 AI voice, 0% markup WhatsApp, Consultation MOM, immunization & GEO AI Search Radar.",
     images: ["/og-synthycon-home.png"],
   },
   robots: {
@@ -117,7 +118,17 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className={`${geistSans.variable} ${geistMono.variable}`}>
+      <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+      </head>
       <body className="antialiased font-sans">
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[200] focus:rounded-lg focus:bg-[#071426] focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white focus:shadow-lg"
+        >
+          Skip to content
+        </a>
         {children}
         <MarketingSiteChrome />
         <PwaRegistry />

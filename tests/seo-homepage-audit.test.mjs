@@ -14,7 +14,22 @@ test("SEO & GEO foundations enforce www->apex 301 redirect, AI Voice Agent H1, F
   assert.match(pageSrc, /og-synthycon-home\.png/);
   assert.match(pageSrc, /FAQPage/);
   assert.match(pageSrc, /hasOfferCatalog/);
-  assert.match(pageSrc, /AI Voice Agent & WhatsApp Automation/);
+  assert.match(pageSrc, /Synthycon — AI Voice, WhatsApp & GEO Revenue Engine/);
+  assert.match(pageSrc, /contactPoint/);
+  assert.match(pageSrc, /potentialAction/);
+  assert.match(pageSrc, /dateModified/);
+  assert.match(pageSrc, /screenshot:/);
+
+  const layoutSrc = fs.readFileSync(path.join(ROOT, "app/layout.tsx"), "utf8");
+  assert.match(layoutSrc, /Skip to content/);
+  assert.match(layoutSrc, /fonts\.googleapis\.com/);
+
+  assert.match(mw, /Cross-Origin-Opener-Policy/);
+  assert.match(mw, /X-XSS-Protection/);
+  assert.equal(fs.existsSync(path.join(ROOT, "public/.well-known/security.txt")), true);
+
+  const sitemapSrc = fs.readFileSync(path.join(ROOT, "app/sitemap.ts"), "utf8");
+  assert.match(sitemapSrc, /\/book-a-demo/);
 
   const heroSrc = fs.readFileSync(path.join(ROOT, "components/ringg-home/HeroSection.tsx"), "utf8");
   assert.match(heroSrc, /ENGINE_LABELS\.filter/);

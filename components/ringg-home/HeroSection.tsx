@@ -291,13 +291,13 @@ export function HeroSection() {
           </span>
         </h1>
 
-        {/* Tightened plain-English subhead + 35x ratio & zero-lock-in shield */}
+        {/* Revenue-Engine positioning + zero-lock-in compliance line */}
         <div className="space-y-2 max-w-2xl mx-auto">
           <p className="text-[14px] sm:text-base text-gray-700 leading-relaxed">
-            Every inbound call answered or called back automatically in Bengali, Hindi &amp; English—slots locked live and confirmed on WhatsApp at Meta&apos;s own rate with 0% markup.
+            An AI Revenue Engine for clinics and service teams: every call answered or called back automatically in Bengali, Hindi &amp; English—slots locked live and confirmed on WhatsApp at 0% markup.
           </p>
           <p className="text-xs sm:text-sm text-gray-600">
-            Every enquiry attended, patients left satisfied, driving revisits, referrals &amp; policy-safe reviews · Fixed monthly fee, zero per-booking commission.
+            Every enquiry attended, patients left satisfied, driving revisits, referrals &amp; GEO AI search visibility · Fixed monthly fee, zero per-booking commission.
           </p>
         </div>
 

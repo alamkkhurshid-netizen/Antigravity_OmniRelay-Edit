@@ -27,17 +27,17 @@ import {
 
 export const metadata: Metadata = {
   title: {
-    absolute: "Synthycon — AI Voice Agent & WhatsApp Automation",
+    absolute: "Synthycon — AI Voice, WhatsApp & GEO Revenue Engine",
   },
   description:
-    "24/7 AI voice agent & 0% markup WhatsApp automation for missed-call recovery, appointment booking, and follow-ups across clinics and service teams.",
+    "24/7 AI voice agent, 0% markup WhatsApp, Consultation MOM, pediatric vaccines & GEO AI Search Radar—the revenue engine for clinics and service teams.",
   alternates: {
     canonical: "/",
   },
   openGraph: {
-    title: "Synthycon — AI Voice Agent & WhatsApp Automation",
+    title: "Synthycon — AI Voice, WhatsApp & GEO Revenue Engine",
     description:
-      "24/7 AI voice agent & 0% markup WhatsApp automation for missed-call recovery, bookings, and Care Pass.",
+      "24/7 AI voice agent, 0% markup WhatsApp, Consultation MOM, pediatric vaccines & GEO AI Search Radar—the revenue engine for clinics and service teams.",
     url: "/",
     type: "website",
     images: [
@@ -45,7 +45,7 @@ export const metadata: Metadata = {
         url: "/og-synthycon-home.png",
         width: 1200,
         height: 630,
-        alt: "Synthycon — Outcome-Led Revenue Growth Engine with AI Voice Agents & WhatsApp",
+        alt: "Synthycon — Outcome-Led Revenue Growth Engine with AI Voice Agents, WhatsApp & GEO",
       },
     ],
   },
@@ -104,6 +104,22 @@ const homeGraph = graph([
       "Generative Engine Optimization (GEO)",
       "DPDP Act 2023 Healthcare Data Compliance",
     ],
+    contactPoint: [
+      {
+        "@type": "ContactPoint",
+        telephone: "+91-93304-83304",
+        email: "connect@synthycon.com",
+        contactType: "sales",
+        areaServed: ["IN", "AE", "GB", "US", "SG", "BD"],
+        availableLanguage: ["English", "Hindi", "Bengali"],
+      },
+      {
+        "@type": "ContactPoint",
+        email: "support@synthycon.com",
+        contactType: "customer support",
+        availableLanguage: ["English", "Hindi", "Bengali"],
+      },
+    ],
     sameAs: [SITE, "https://care.synthycon.com", "https://omnirelay.app"],
   },
   {
@@ -113,37 +129,48 @@ const homeGraph = graph([
     jobTitle: "Founder",
     worksFor: ref(ORG_ID),
     url: `${SITE}/about`,
+    image: `${SITE}/og-synthycon-home.png`,
+    sameAs: [`${SITE}/about`, `${SITE}/contact`],
   },
   {
     "@type": "WebSite",
     "@id": SITE_ID,
     url: SITE,
     name: "Synthycon",
-    description: "AI voice agent & 0% markup WhatsApp automation for clinics and service teams.",
+    description: "Outcome-led revenue engine combining AI voice agents, 0% markup WhatsApp automation, Consultation MOM, immunization & GEO AI visibility.",
     publisher: ref(ORG_ID),
     inLanguage: "en-IN",
+    potentialAction: {
+      "@type": "SearchAction",
+      target: `${SITE}/clinics?q={search_term_string}`,
+      "query-input": "required name=search_term_string",
+    },
+    sameAs: ["https://care.synthycon.com", "https://omnirelay.app"],
   },
   {
     "@type": "WebPage",
     "@id": `${SITE}/#webpage`,
     url: SITE,
-    name: "Synthycon — AI Voice Agent & WhatsApp Automation",
+    name: "Synthycon — AI Voice, WhatsApp & GEO Revenue Engine",
     isPartOf: ref(SITE_ID),
     about: ref(ORG_ID),
     primaryImageOfPage: ref(`${SITE}/#logo`),
+    datePublished: "2026-06-01",
+    dateModified: "2026-12-25",
     inLanguage: "en-IN",
   },
   {
     "@type": "SoftwareApplication",
     "@id": SOFTWARE_ID,
-    name: "Synthycon Operating System",
+    name: "Synthycon Revenue Engine",
     applicationCategory: "BusinessApplication",
     operatingSystem: "Web, Android, iOS",
     url: SITE,
+    screenshot: `${SITE}/og-synthycon-home.png`,
     publisher: ref(ORG_ID),
     description:
-      "Multilingual AI Voice Agents, Zero-Markup WhatsApp Automation, Connected Calendar Booking, Patient Care Pass, and GEO AI Visibility Radar.",
-    offers: inrOffer("399", "Starter Automation Plan"),
+      "Outcome-led revenue engine combining multilingual AI Voice Agents, 0% Markup WhatsApp Automation, Consultation MOM, Immunization Tracking, Care Pass 3D Companion, and GEO AI Visibility Radar.",
+    offers: inrOffer("399", "Starter Revenue Engine"),
     hasOfferCatalog: {
       "@type": "OfferCatalog",
       name: "Synthycon Automation Solutions",
@@ -228,7 +255,7 @@ export default function Home() {
       <SynthyconSplash />
       <JsonLd data={homeGraph} />
       <Navbar />
-      <main className="flex-1">
+      <main id="main-content" className="flex-1">
         <HeroSection />
         <RevenueLeakRealitySection />
         <UseCasesSection />
