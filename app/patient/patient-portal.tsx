@@ -1989,6 +1989,13 @@ export function PatientPortal({ token }: { token: string }) {
                       <button
                         type="button"
                         onClick={() => openCareHubTab("meds_habits")}
+                        className="px-2.5 py-1 rounded-full bg-[#E8F3F1] border border-[#199A8E]/30 hover:border-[#199A8E] text-[11px] font-semibold text-[#199A8E] cursor-pointer"
+                      >
+                        AI 5 AM Call Coach · ₹20 Free
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => openCareHubTab("meds_habits")}
                         className="px-2.5 py-1 rounded-full bg-white border border-[#E8F3F1] hover:border-[#199A8E] text-[11px] font-medium text-[#101623] cursor-pointer"
                       >
                         Alarms &amp; Habits

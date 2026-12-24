@@ -263,10 +263,53 @@ export async function POST(req: NextRequest) {
         break;
       }
 
+      case "patient_reminder.outcome": {
+        const patientCallRunId = data?.patient_call_run_id || data?.appointment_id;
+        const durationSec = Math.max(0, Number(data?.duration_seconds ?? 0));
+        const dtmfIntent = String(data?.dtmf_or_intent || data?.intent || "");
+        const outcomeRaw = String(data?.outcome || "").toLowerCase();
+        const finalStatus =
+          dtmfIntent === "1" || outcomeRaw === "confirmed"
+            ? "confirmed"
+            : dtmfIntent === "2" || outcomeRaw === "snoozed"
+              ? "snoozed"
+              : durationSec > 0
+                ? "answered"
+                : "missed";
+
+        if (patientCallRunId && /^[0-9a-f-]{36}$/i.test(String(patientCallRunId))) {
+          await supabaseAdmin.rpc("debit_patient_voice_call_run", {
+            p_call_run_id: String(patientCallRunId),
+            p_duration_seconds: durationSec,
+            p_dtmf_or_intent: dtmfIntent || null,
+            p_final_status: finalStatus,
+          });
+        }
+        break;
+      }
+
       case "call.completed": {
-        // Metering deduction trigger
+        const patientRunId = data?.patient_call_run_id || data?.custom_context?.patient_call_run_id;
+        const durationSec = Math.max(0, Number(data?.duration_seconds ?? 0));
+        if (patientRunId && /^[0-9a-f-]{36}$/i.test(String(patientRunId))) {
+          const outcomeNorm = String(data?.outcome || "").toLowerCase();
+          const pStatus =
+            outcomeNorm === "confirmed"
+              ? "confirmed"
+              : durationSec > 0
+                ? "answered"
+                : "missed";
+          await supabaseAdmin.rpc("debit_patient_voice_call_run", {
+            p_call_run_id: String(patientRunId),
+            p_duration_seconds: durationSec,
+            p_dtmf_or_intent: String(data?.dtmf_or_intent || ""),
+            p_final_status: pStatus,
+          });
+          break;
+        }
+
+        // Metering deduction trigger (B2B clinic calls)
         const callLogId = data?.call_log_id || data?.id;
-        const durationSec = data?.duration_seconds || 0;
 
         if (orgId && callLogId && durationSec > 0) {
           const billableMinutes = Math.max(1, Math.ceil(durationSec / 60));

@@ -1,0 +1,302 @@
+import { NextResponse } from "next/server";
+import {
+  createServiceAdminClient,
+  getIstDateKey,
+  NO_STORE_HEADERS,
+  normalizeCanonicalPhone,
+  UUID_RE,
+  verifyPatientPortalSession,
+} from "@/lib/patient/security";
+import {
+  AI_VOICE_REMINDER_TEMPLATES,
+  AI_VOICE_TONE_LABELS,
+  PATIENT_VOICE_PACKS,
+  type AiReminderCategory,
+  type AiReminderTone,
+  type Call2Mode,
+} from "@/lib/patient/ai-voice-reminders";
+import {
+  dispatchPatientVoiceCallRun,
+  isLivePatientVoiceCallsEnabled,
+} from "@/lib/patient/ai-voice-dispatch";
+
+const SCOPES = new Set(["all", "records"]);
+const VALID_CATEGORIES = new Set<AiReminderCategory>(["wakeup", "workout", "medicine", "work_focus", "custom"]);
+const VALID_TONES = new Set<AiReminderTone>(["high_energy_coach", "calm_caregiver", "crisp_assistant"]);
+const VALID_MODES = new Set<Call2Mode>(["always_confirm", "retry_if_unconfirmed"]);
+
+async function resolvePatientAccount(request: Request) {
+  const admin = createServiceAdminClient();
+  if (!admin) return { error: "Service unavailable.", status: 503 as const };
+
+  const session = await verifyPatientPortalSession(request, admin, SCOPES);
+  if (!session) return { error: "Unauthorized session.", status: 401 as const };
+  if (session.forbiddenScope) return { error: "Forbidden scope.", status: 403 as const };
+
+  const phone = normalizeCanonicalPhone(session.patient.phone);
+  if (!phone.e164) return { error: "Verified mobile number required for AI voice calls.", status: 400 as const };
+
+  let { data: account } = await admin
+    .from("patient_accounts")
+    .select("id, phone_e164, full_name")
+    .eq("phone_e164", phone.e164)
+    .maybeSingle();
+
+  if (!account) {
+    const { data: created, error: createErr } = await admin
+      .from("patient_accounts")
+      .insert({
+        phone_e164: phone.e164,
+        full_name: String(session.patient.full_name || "").trim(),
+      })
+      .select("id, phone_e164, full_name")
+      .single();
+    if (createErr || !created) return { error: "Could not initialize patient account.", status: 500 as const };
+    account = created;
+  }
+
+  const isVerified =
+    session.patient.identity_status === "verified" || session.patient.identity_status === "staff_verified";
+
+  const { data: wallet } = await admin.rpc("ensure_patient_voice_wallet", {
+    p_account_id: account.id,
+    p_grant_bonus: isVerified || Boolean(account.phone_e164),
+  });
+
+  return { admin, account, wallet, session };
+}
+
+export async function GET(request: Request) {
+  const ctx = await resolvePatientAccount(request);
+  if ("error" in ctx) {
+    return NextResponse.json({ error: ctx.error }, { status: ctx.status, headers: NO_STORE_HEADERS });
+  }
+  const { admin, account, wallet } = ctx;
+
+  const [remRes, runsRes, txRes] = await Promise.all([
+    admin
+      .from("patient_ai_voice_reminders")
+      .select("*")
+      .eq("account_id", account.id)
+      .order("schedule_time", { ascending: true })
+      .limit(30),
+    admin
+      .from("patient_ai_voice_call_runs")
+      .select("id, reminder_id, run_date, call_stage, scheduled_for, status, duration_seconds, billed_pulses, billed_paise, dtmf_or_intent, created_at")
+      .eq("account_id", account.id)
+      .order("created_at", { ascending: false })
+      .limit(20),
+    admin
+      .from("patient_voice_wallet_transactions")
+      .select("id, tx_type, amount_paise, gst_amount_paise, total_paid_paise, pack_id, status, metadata, created_at")
+      .eq("account_id", account.id)
+      .order("created_at", { ascending: false })
+      .limit(15),
+  ]);
+
+  return NextResponse.json(
+    {
+      telecomMode: isLivePatientVoiceCallsEnabled() ? "live" : "sandbox",
+      wallet,
+      packs: PATIENT_VOICE_PACKS,
+      templates: AI_VOICE_REMINDER_TEMPLATES,
+      tones: AI_VOICE_TONE_LABELS,
+      reminders: remRes.data ?? [],
+      recentRuns: runsRes.data ?? [],
+      transactions: txRes.data ?? [],
+    },
+    { headers: NO_STORE_HEADERS }
+  );
+}
+
+export async function POST(request: Request) {
+  const ctx = await resolvePatientAccount(request);
+  if ("error" in ctx) {
+    return NextResponse.json({ error: ctx.error }, { status: ctx.status, headers: NO_STORE_HEADERS });
+  }
+  const { admin, account } = ctx;
+
+  const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+  const action = String(body.action ?? "create");
+
+  if (action === "test_call_now") {
+    const reminderId = String(body.reminderId ?? "").trim();
+    if (!UUID_RE.test(reminderId)) {
+      return NextResponse.json({ error: "Valid reminderId is required." }, { status: 400, headers: NO_STORE_HEADERS });
+    }
+    const { data: rem } = await admin
+      .from("patient_ai_voice_reminders")
+      .select("*")
+      .eq("id", reminderId)
+      .eq("account_id", account.id)
+      .maybeSingle();
+    if (!rem) {
+      return NextResponse.json({ error: "Reminder not found." }, { status: 404, headers: NO_STORE_HEADERS });
+    }
+
+    const istDate = getIstDateKey();
+    // Create or reuse a test call run cleanly using unique suffix if already run today
+    const { data: run, error: runErr } = await admin
+      .from("patient_ai_voice_call_runs")
+      .upsert(
+        {
+          reminder_id: rem.id,
+          account_id: account.id,
+          run_date: istDate,
+          call_stage: 1,
+          scheduled_for: new Date().toISOString(),
+          status: "scheduled",
+        },
+        { onConflict: "reminder_id,run_date,call_stage" }
+      )
+      .select("*")
+      .single();
+
+    if (runErr || !run) {
+      return NextResponse.json({ error: runErr?.message || "Could not create test call run." }, { status: 400, headers: NO_STORE_HEADERS });
+    }
+
+    const dispatch = await dispatchPatientVoiceCallRun({
+      admin,
+      callRunId: run.id,
+      accountId: account.id,
+      phoneE164: account.phone_e164,
+      reminder: rem,
+      callStage: 1,
+      simulateSandbox: Boolean(body.simulateSandbox),
+    });
+
+    return NextResponse.json({ ok: dispatch.ok, dispatch }, { status: dispatch.ok ? 200 : 402, headers: NO_STORE_HEADERS });
+  }
+
+  if (action === "confirm_today") {
+    const reminderId = String(body.reminderId ?? "").trim();
+    if (!UUID_RE.test(reminderId)) {
+      return NextResponse.json({ error: "Valid reminderId is required." }, { status: 400, headers: NO_STORE_HEADERS });
+    }
+    const istDate = getIstDateKey();
+    await admin
+      .from("patient_ai_voice_call_runs")
+      .update({ status: "skipped_confirmed", updated_at: new Date().toISOString() })
+      .eq("reminder_id", reminderId)
+      .eq("account_id", account.id)
+      .eq("run_date", istDate)
+      .eq("call_stage", 2)
+      .eq("status", "scheduled");
+
+    return NextResponse.json({ ok: true, message: "Confirmed! Call 2 skipped to save wallet balance." }, { headers: NO_STORE_HEADERS });
+  }
+
+  const callerName = String(body.callerDisplayName ?? account.full_name ?? "Champion").trim().slice(0, 60);
+  const title = String(body.title ?? "").trim().slice(0, 100);
+  const categoryRaw = String(body.category ?? "workout") as AiReminderCategory;
+  const toneRaw = String(body.toneStyle ?? "high_energy_coach") as AiReminderTone;
+  const modeRaw = String(body.call2Mode ?? "always_confirm") as Call2Mode;
+  const script = String(body.customScript ?? "").trim().slice(0, 600);
+  const scheduleTime = String(body.scheduleTime ?? "05:00").trim();
+  const call2Enabled = body.call2Enabled !== false;
+  const call2Delay = Math.max(5, Math.min(120, Number(body.call2DelayMinutes ?? 15) || 15));
+  const templateId = String(body.templateId ?? "custom").trim().slice(0, 50);
+
+  if (!title || !script) {
+    return NextResponse.json({ error: "Title and personalized script are required." }, { status: 400, headers: NO_STORE_HEADERS });
+  }
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(scheduleTime)) {
+    return NextResponse.json({ error: "Schedule time must be in HH:MM format (e.g. 05:00)." }, { status: 400, headers: NO_STORE_HEADERS });
+  }
+
+  const optInIp = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || null;
+
+  const { data: created, error } = await admin
+    .from("patient_ai_voice_reminders")
+    .insert({
+      account_id: account.id,
+      caller_display_name: callerName,
+      title,
+      category: VALID_CATEGORIES.has(categoryRaw) ? categoryRaw : "custom",
+      tone_style: VALID_TONES.has(toneRaw) ? toneRaw : "high_energy_coach",
+      template_id: templateId,
+      custom_script: script,
+      schedule_time: scheduleTime,
+      call_2_enabled: call2Enabled,
+      call_2_mode: VALID_MODES.has(modeRaw) ? modeRaw : "always_confirm",
+      call_2_delay_minutes: call2Delay,
+      opt_in_consent_at: new Date().toISOString(),
+      opt_in_ip: optInIp,
+      active: true,
+    })
+    .select("*")
+    .single();
+
+  if (error) {
+    return NextResponse.json({ error: error.message }, { status: 400, headers: NO_STORE_HEADERS });
+  }
+
+  return NextResponse.json({ ok: true, reminder: created }, { status: 201, headers: NO_STORE_HEADERS });
+}
+
+export async function PATCH(request: Request) {
+  const ctx = await resolvePatientAccount(request);
+  if ("error" in ctx) {
+    return NextResponse.json({ error: ctx.error }, { status: ctx.status, headers: NO_STORE_HEADERS });
+  }
+  const { admin, account } = ctx;
+
+  const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+  const id = String(body.id ?? "").trim();
+  if (!UUID_RE.test(id)) {
+    return NextResponse.json({ error: "Valid reminder id is required." }, { status: 400, headers: NO_STORE_HEADERS });
+  }
+
+  const updates: Record<string, unknown> = { updated_at: new Date().toISOString() };
+  if (typeof body.active === "boolean") updates.active = body.active;
+  if (typeof body.scheduleTime === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(body.scheduleTime)) {
+    updates.schedule_time = body.scheduleTime;
+  }
+  if (typeof body.call2Enabled === "boolean") updates.call_2_enabled = body.call2Enabled;
+  if (typeof body.call2Mode === "string" && VALID_MODES.has(body.call2Mode as Call2Mode)) {
+    updates.call_2_mode = body.call2Mode;
+  }
+  if (typeof body.call2DelayMinutes === "number") {
+    updates.call_2_delay_minutes = Math.max(5, Math.min(120, Math.round(body.call2DelayMinutes)));
+  }
+
+  const { data: updated, error } = await admin
+    .from("patient_ai_voice_reminders")
+    .update(updates)
+    .eq("id", id)
+    .eq("account_id", account.id)
+    .select("*")
+    .maybeSingle();
+
+  if (error || !updated) {
+    return NextResponse.json({ error: error?.message || "Reminder not found." }, { status: 400, headers: NO_STORE_HEADERS });
+  }
+
+  return NextResponse.json({ ok: true, reminder: updated }, { headers: NO_STORE_HEADERS });
+}
+
+export async function DELETE(request: Request) {
+  const ctx = await resolvePatientAccount(request);
+  if ("error" in ctx) {
+    return NextResponse.json({ error: ctx.error }, { status: ctx.status, headers: NO_STORE_HEADERS });
+  }
+  const { admin, account } = ctx;
+
+  const id = new URL(request.url).searchParams.get("id")?.trim() || "";
+  if (!UUID_RE.test(id)) {
+    return NextResponse.json({ error: "Valid reminder id is required." }, { status: 400, headers: NO_STORE_HEADERS });
+  }
+
+  const { error } = await admin
+    .from("patient_ai_voice_reminders")
+    .delete()
+    .eq("id", id)
+    .eq("account_id", account.id);
+
+  if (error) {
+    return NextResponse.json({ error: error.message }, { status: 400, headers: NO_STORE_HEADERS });
+  }
+
+  return NextResponse.json({ ok: true }, { headers: NO_STORE_HEADERS });
+}

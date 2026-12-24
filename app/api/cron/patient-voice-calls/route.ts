@@ -1,0 +1,175 @@
+import { NextResponse } from "next/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { getIstDateKey } from "@/lib/patient/security";
+import { timingSafeTokenEqual } from "@/lib/voice/security";
+import {
+  dispatchPatientVoiceCallRun,
+  isLivePatientVoiceCallsEnabled,
+} from "@/lib/patient/ai-voice-dispatch";
+
+export const dynamic = "force-dynamic";
+
+function currentIstTimeMetadata() {
+  const now = new Date();
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Kolkata",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    weekday: "short",
+    hour12: false,
+  }).formatToParts(now);
+
+  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "";
+  const weekdayMap: Record<string, number> = {
+    Mon: 1,
+    Tue: 2,
+    Wed: 3,
+    Thu: 4,
+    Fri: 5,
+    Sat: 6,
+    Sun: 7,
+  };
+  const hour = Number(get("hour"));
+  const minute = Number(get("minute"));
+  return {
+    date: `${get("year")}-${get("month")}-${get("day")}`,
+    weekdayIso: weekdayMap[get("weekday")] ?? 1,
+    totalMinutes: hour * 60 + minute,
+  };
+}
+
+function isScheduleDueNow(hhmm: string, currentTotalMins: number, windowMins = 6): boolean {
+  const [hStr, mStr] = String(hhmm || "").split(":");
+  const target = Number(hStr) * 60 + Number(mStr);
+  if (!Number.isFinite(target)) return false;
+  const diff = currentTotalMins - target;
+  return diff >= 0 && diff <= windowMins;
+}
+
+export async function GET(request: Request) {
+  const cronSecret = process.env.CRON_SECRET;
+  const auth = (request.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "").trim();
+  if (!cronSecret || !timingSafeTokenEqual(auth, cronSecret)) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const admin = createAdminClient();
+  const ist = currentIstTimeMetadata();
+  const istDate = ist.date || getIstDateKey();
+
+  // 1. Trigger due Call 1 personal reminders
+  const { data: activeReminders } = await admin
+    .from("patient_ai_voice_reminders")
+    .select("*")
+    .eq("active", true)
+    .limit(200);
+
+  let call1Dispatched = 0;
+  let call2Dispatched = 0;
+  let lowBalanceSkipped = 0;
+
+  const dueCall1 = (activeReminders ?? []).filter((r: any) => {
+    const days = Array.isArray(r.days_of_week) ? r.days_of_week : [1, 2, 3, 4, 5, 6, 7];
+    return (
+      days.includes(ist.weekdayIso) &&
+      r.last_triggered_date !== istDate &&
+      isScheduleDueNow(String(r.schedule_time), ist.totalMinutes)
+    );
+  });
+
+  if (dueCall1.length > 0) {
+    const accIds = Array.from(new Set(dueCall1.map((r: any) => String(r.account_id))));
+    const { data: accounts } = await admin
+      .from("patient_accounts")
+      .select("id, phone_e164")
+      .in("id", accIds);
+    const phoneMap = new Map((accounts ?? []).map((a: any) => [String(a.id), String(a.phone_e164)]));
+
+    for (const rem of dueCall1) {
+      const phoneE164 = phoneMap.get(String(rem.account_id));
+      if (!phoneE164) continue;
+
+      const { data: insertedRun } = await admin
+        .from("patient_ai_voice_call_runs")
+        .insert({
+          reminder_id: rem.id,
+          account_id: rem.account_id,
+          run_date: istDate,
+          call_stage: 1,
+          scheduled_for: new Date().toISOString(),
+          status: "scheduled",
+        })
+        .select("*")
+        .maybeSingle();
+
+      if (!insertedRun) continue;
+
+      await admin
+        .from("patient_ai_voice_reminders")
+        .update({ last_triggered_date: istDate, updated_at: new Date().toISOString() })
+        .eq("id", rem.id);
+
+      const res = await dispatchPatientVoiceCallRun({
+        admin,
+        callRunId: insertedRun.id,
+        accountId: rem.account_id,
+        phoneE164,
+        reminder: rem,
+        callStage: 1,
+      });
+
+      if (res.status === "skipped_low_balance") lowBalanceSkipped += 1;
+      else if (res.ok) call1Dispatched += 1;
+    }
+  }
+
+  // 2. Sweep scheduled Call 2 confirmation follow-ups
+  const { data: dueCall2 } = await admin
+    .from("patient_ai_voice_call_runs")
+    .select("*")
+    .eq("call_stage", 2)
+    .eq("status", "scheduled")
+    .lte("scheduled_for", new Date().toISOString())
+    .limit(100);
+
+  if ((dueCall2 ?? []).length > 0) {
+    const remIds = Array.from(new Set((dueCall2 ?? []).map((r: any) => String(r.reminder_id))));
+    const accIds = Array.from(new Set((dueCall2 ?? []).map((r: any) => String(r.account_id))));
+    const [{ data: rems }, { data: accs }] = await Promise.all([
+      admin.from("patient_ai_voice_reminders").select("*").in("id", remIds),
+      admin.from("patient_accounts").select("id, phone_e164").in("id", accIds),
+    ]);
+    const remMap = new Map((rems ?? []).map((r: any) => [String(r.id), r]));
+    const phoneMap = new Map((accs ?? []).map((a: any) => [String(a.id), String(a.phone_e164)]));
+
+    for (const run2 of dueCall2 ?? []) {
+      const rem = remMap.get(String(run2.reminder_id));
+      const phoneE164 = phoneMap.get(String(run2.account_id));
+      if (!rem || !rem.active || !phoneE164) continue;
+
+      const res = await dispatchPatientVoiceCallRun({
+        admin,
+        callRunId: run2.id,
+        accountId: run2.account_id,
+        phoneE164,
+        reminder: rem,
+        callStage: 2,
+      });
+
+      if (res.status === "skipped_low_balance") lowBalanceSkipped += 1;
+      else if (res.ok) call2Dispatched += 1;
+    }
+  }
+
+  return NextResponse.json({
+    ok: true,
+    mode: isLivePatientVoiceCallsEnabled() ? "live" : "sandbox",
+    ist_date: istDate,
+    call1_dispatched: call1Dispatched,
+    call2_dispatched: call2Dispatched,
+    skipped_low_balance: lowBalanceSkipped,
+  });
+}

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { ClinicalScanCropper } from "@/components/ocr/clinical-scan-cropper";
 import { RxConfirmSheet } from "@/components/ocr/rx-confirm-sheet";
+import { AiVoiceRemindersPanel } from "@/components/patient/AiVoiceRemindersPanel";
 import type { ParsedMedicineItem } from "@/lib/ocr/types";
 
 function nextDemoId(prefix: string): string {
@@ -2636,7 +2637,10 @@ export function PatientWorkspaceEnhanced({
       </div>
       )}
 
-      {/* 5. Early Wake-Up Alarm & Erly-Style Habit Tracker (Score + Hydration + 7-Day Matrix + Rest Day) */}
+      {/* 5. Personal AI Voice Call Coach + Early Wake-Up Alarm & Habit Tracker */}
+      {showCareMedsHabits && (
+        <AiVoiceRemindersPanel defaultName={defaultName} />
+      )}
       {showCareMedsHabits && (
       <div className="bg-white rounded-2xl p-4 border border-[#E8F3F1] shadow-sm space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
