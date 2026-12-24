@@ -16,6 +16,7 @@ import { createClient } from "@/lib/supabase/client";
 import { expandIndianDose, parseScheduleSlots } from "@/lib/rx/indian-rx-helpers";
 import { compressMedicalImageForUpload } from "@/lib/patient/compress-image";
 import { LabSummaryCard } from "@/components/ocr/lab-summary-card";
+import { PatientVaccineCard } from "@/components/immunization/patient-vaccine-card";
 import type { ParsedDocumentSummary } from "@/lib/ocr/types";
 import {
   FileText,
@@ -2510,6 +2511,8 @@ export function PatientPortal({ token }: { token: string }) {
                           })
                         )}
                       </div>
+
+                      <PatientVaccineCard demoMode={isDemoPortal} />
 
                       {data.care_plans.length > 0 && (
                         <div className="space-y-2">

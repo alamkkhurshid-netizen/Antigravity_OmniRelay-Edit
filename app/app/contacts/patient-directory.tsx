@@ -10,6 +10,7 @@ import { compressMedicalImageForUpload } from "@/lib/patient/compress-image";
 import { ClinicalScanCropper } from "@/components/ocr/clinical-scan-cropper";
 import { RxConfirmSheet } from "@/components/ocr/rx-confirm-sheet";
 import { LabSummaryCard } from "@/components/ocr/lab-summary-card";
+import { PatientImmunizationPanel } from "@/components/immunization/patient-immunization-panel";
 import type { ParsedMedicineItem } from "@/lib/ocr/types";
 import {
   Activity,
@@ -2364,6 +2365,7 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
           {/* TAB 3: FOLLOW-UPS, CARE PLANS & CONSENTS */}
           {!anySubForm&&drawerTab==="care"&&(
             <div className="space-y-4">
+              <PatientImmunizationPanel patientId={active.id} patientDob={active.date_of_birth}/>
               <div className="rounded-2xl border border-slate-200 bg-white p-4 space-y-3">
                 <div className="flex items-center justify-between">
                   <div><span className="text-[10px] font-bold uppercase tracking-widest text-[#087fb9]">VOICE AI FOLLOW-UPS</span><h4 className="text-sm font-bold text-slate-900">{voiceFollowups.length} Scheduled</h4></div>

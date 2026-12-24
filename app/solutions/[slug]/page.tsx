@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CheckCircle2, ArrowRight } from "lucide-react";
 import { Navigation, FooterSection } from "@/components/landing";
+import { IapVaccineCalculator } from "@/components/seo/iap-vaccine-calculator";
 import { SEO_SOLUTIONS } from "@/lib/seo-solutions";
 import {
   SITE,
@@ -132,6 +133,8 @@ export default async function SolutionDetailPage({
             </div>
           ))}
         </div>
+
+        {slug === "vaccination-followup-automation" && <IapVaccineCalculator />}
 
         <section className="mt-16 rounded-2xl border border-slate-200 bg-slate-50 p-8">
           <h2 className="text-xl font-bold text-slate-900">Frequently Asked Questions</h2>
