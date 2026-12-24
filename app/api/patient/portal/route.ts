@@ -306,7 +306,7 @@ export async function GET(request: Request) {
 
     const encMomQuery = await admin
       .from("patient_encounters")
-      .select("id, organization_id, occurred_at, encounter_type, diagnosis, mom_summary, transcript_duration_sec")
+      .select("id, organization_id, appointment_id, occurred_at, encounter_type, diagnosis, mom_summary, transcript_duration_sec")
       .in("patient_id", allPatientIds)
       .eq("share_mom_with_patient", true)
       .not("mom_summary", "is", null)
@@ -395,16 +395,35 @@ export async function GET(request: Request) {
         (m.document_id ? docClinicMap.get(String(m.document_id)) : "") ||
         fallbackClinicName,
     }));
+    const momApptIds = Array.from(
+      new Set(encMomRows.map((em: any) => em.appointment_id).filter(Boolean).map(String))
+    );
+    const { data: momAppts } = momApptIds.length
+      ? await admin
+          .from("appointments")
+          .select("id, resource:booking_resources(name)")
+          .in("id", momApptIds)
+      : { data: [] as any[] };
+    const momDoctorByAppt = new Map<string, string>();
+    for (const a of momAppts ?? []) {
+      const rName = String((a as { resource?: { name?: string } | null }).resource?.name ?? "").trim();
+      if (rName) momDoctorByAppt.set(String(a.id), rName);
+    }
+
     // Never return transcript_text to patient portal — only sanitized mom_summary when shared explicitly
-    consultationMoms = encMomRows.map((e: any) => ({
-      id: e.id,
-      occurred_at: e.occurred_at,
-      encounter_type: e.encounter_type,
-      clinic_name: (e.organization_id ? orgNameMap.get(String(e.organization_id)) : "") || fallbackClinicName,
-      doctor_name: fallbackDocName,
-      duration_sec: e.transcript_duration_sec ?? null,
-      mom_summary: e.mom_summary,
-    }));
+    consultationMoms = encMomRows.map((e: any) => {
+      const linkedApptDoc = e.appointment_id ? momDoctorByAppt.get(String(e.appointment_id)) : "";
+      const isPrimaryOrg = !e.organization_id || String(e.organization_id) === patientOrgId;
+      return {
+        id: e.id,
+        occurred_at: e.occurred_at,
+        encounter_type: e.encounter_type,
+        clinic_name: (e.organization_id ? orgNameMap.get(String(e.organization_id)) : "") || fallbackClinicName,
+        doctor_name: linkedApptDoc || (isPrimaryOrg ? fallbackDocName : "Attending Doctor"),
+        duration_sec: e.transcript_duration_sec ?? null,
+        mom_summary: e.mom_summary,
+      };
+    });
   }
   const response = NextResponse.json(
     { ...data, documents: enrichedDocs, doctor_messages: doctorMessages, consultation_moms: consultationMoms, data_requests: dataRequests ?? [] },

@@ -60,14 +60,14 @@ export function ConsultationVoiceRecorder({
 
   const streamRef = useRef<MediaStream | null>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
+  const recorderStopPromiseRef = useRef<Promise<void> | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const mimeTypeRef = useRef<string>("");
   const transcriptRef = useRef(transcript);
   const elapsedRef = useRef(durationSec);
-  const sliceStartSecRef = useRef(0);
+  const sliceActiveSecRef = useRef(0);
   const statusRef = useRef<"idle" | "recording" | "paused">("idle");
   const tickTimerRef = useRef<number | null>(null);
-  const sliceTimerRef = useRef<number | null>(null);
   const pendingUploadsRef = useRef<Set<Promise<void>>>(new Set());
 
   useEffect(() => {
@@ -82,10 +82,6 @@ export function ConsultationVoiceRecorder({
     if (tickTimerRef.current !== null) {
       window.clearInterval(tickTimerRef.current);
       tickTimerRef.current = null;
-    }
-    if (sliceTimerRef.current !== null) {
-      window.clearInterval(sliceTimerRef.current);
-      sliceTimerRef.current = null;
     }
   }, []);
 
@@ -137,7 +133,13 @@ export function ConsultationVoiceRecorder({
 
       chunksRef.current = [];
       const sliceStart = elapsedRef.current;
-      sliceStartSecRef.current = sliceStart;
+      sliceActiveSecRef.current = 0;
+
+      let resolveStop!: () => void;
+      const stopPromise = new Promise<void>((res) => {
+        resolveStop = res;
+      });
+      recorderStopPromiseRef.current = stopPromise;
 
       recorder.ondataavailable = (ev) => {
         if (ev.data && ev.data.size > 0) {
@@ -149,6 +151,7 @@ export function ConsultationVoiceRecorder({
         const blob = new Blob(chunksRef.current, { type: mime || recorder.mimeType || "audio/webm" });
         chunksRef.current = [];
         uploadAudioSlice(blob, sliceStart);
+        resolveStop();
       };
 
       recorderRef.current = recorder;
@@ -163,10 +166,18 @@ export function ConsultationVoiceRecorder({
     setStatus("idle");
 
     const rec = recorderRef.current;
+    const stopPromise = recorderStopPromiseRef.current;
     recorderRef.current = null;
     if (rec && rec.state !== "inactive") {
       try {
         rec.stop();
+        if (stopPromise) {
+          // Wait for browser's async ondataavailable -> onstop before awaiting pending uploads
+          await Promise.race([
+            stopPromise,
+            new Promise<void>((res) => window.setTimeout(res, 2500)),
+          ]);
+        }
       } catch {
         // Ignore stopped state race
       }
@@ -220,21 +231,23 @@ export function ConsultationVoiceRecorder({
         if (statusRef.current !== "recording") return;
         const next = elapsedRef.current + 1;
         elapsedRef.current = next;
+        sliceActiveSecRef.current += 1;
         onDurationChange(next);
+
         if (next >= MAX_CONSULTATION_DURATION_SEC) {
           void stopAll();
+          return;
+        }
+
+        // Rotate recorder cleanly every 90 active speech seconds so every slice has valid container headers (< 400 KB)
+        if (sliceActiveSecRef.current >= CHUNK_SLICE_SECONDS && streamRef.current) {
+          const currentRec = recorderRef.current;
+          if (currentRec && currentRec.state === "recording") {
+            currentRec.stop();
+            launchFreshRecorder(streamRef.current);
+          }
         }
       }, 1000);
-
-      // Restart recorder cleanly every 90s so every slice carries a valid audio container header (< 400 KB)
-      sliceTimerRef.current = window.setInterval(() => {
-        if (statusRef.current !== "recording" || !streamRef.current) return;
-        const currentRec = recorderRef.current;
-        if (currentRec && currentRec.state === "recording") {
-          currentRec.stop();
-          launchFreshRecorder(streamRef.current);
-        }
-      }, CHUNK_SLICE_SECONDS * 1000);
     } catch {
       setErr("Microphone permission denied or unavailable. Please allow mic access in browser settings.");
     }

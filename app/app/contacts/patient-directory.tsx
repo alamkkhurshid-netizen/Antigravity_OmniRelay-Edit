@@ -717,7 +717,19 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
     setActiveId(id);
   }
 
+  function resetEncounterDraft() {
+    setEncounterFollowUpAt("");
+    setEncounterDiagnosis("");
+    setEncounterClinicalNote("");
+    setEncounterTreatmentPlan("");
+    setEncounterTranscript("");
+    setEncounterDurationSec(0);
+    setEncounterMomSummary(null);
+    setEncounterShareMom(false);
+  }
+
   function openMode(mode:"record"|"edit"|"prescribe"|"upload"|"task"|"care_plan"|"family"|"voice_followup"|"none", tab?:"overview"|"summary"|"chat"|"history"|"care") {
+    if(mode==="none"||mode==="record")resetEncounterDraft();
     setRecording(mode==="record");setEditing(mode==="edit");setPrescribing(mode==="prescribe");if(mode==="prescribe"){setRxDiagnosis((clinicalTimeline[0]?.diagnosis??active?.health_concern??"").replace(/\s*\[(?:Clinical|RxBy):[^\]]+\]/g,"").trim());setRxAllergiesVitals("");setRxTestsRequested("");setRxFollowUpAt("");setRxFollowUpHint("");setSelectedCondition(null);setConditionSearch("");setConditionDropdownOpen(false);setSearchAllSpecialties(false);setRxDoctorName(timeline[0]?.resource?.name||doctors[0]?.name||"");setRxAutoSendWhatsapp(Boolean(active?.phone&&active?.care_communications_consent));setRxAdvice("");loadSpecialtyConditionsCatalog().then((res)=>{if(res.conditions.length>0)setAllCatalogConditions(res.conditions);});}setUploading(mode==="upload");setCreatingTask(mode==="task");setCreatingCarePlan(mode==="care_plan");if(mode==="care_plan")setCarePlanTemplate("custom");setManagingFamily(mode==="family");setSchedulingVoiceFollowup(mode==="voice_followup");if(tab)setDrawerTab(tab);setError("");setNotice("");setIssuedPrescriptionId(null);setLastRxWhatsappSent(false);setSummaryLinkCopied(false);setCrmChatFeedback("");
   }
   const activeRxDoctor=doctors.find((d)=>d.name===rxDoctorName)??null;
@@ -1289,7 +1301,7 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
                   <span className="text-[10px] font-bold uppercase tracking-widest text-[#087fb9]">CLINICAL VISIT</span>
                   <h4 className="text-base font-bold text-slate-900">Record Patient Encounter</h4>
                 </div>
-                <button type="button" onClick={()=>setRecording(false)} className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"><X className="size-4"/></button>
+                <button type="button" onClick={()=>openMode("none")} className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"><X className="size-4"/></button>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <label className={labelCls}>Visit type<select name="encounterType" defaultValue="consultation" className={inputCls}><option value="consultation">Consultation</option><option value="follow_up">Follow-up</option><option value="procedure">Procedure</option><option value="vaccination">Vaccination</option><option value="other">Other</option></select></label>
@@ -1331,7 +1343,7 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
               </div>
               {error&&<p className="rounded-xl bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700">{error}</p>}
               <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
-                <button type="button" onClick={()=>setRecording(false)} className="h-10 rounded-xl border border-slate-200 bg-white px-4 text-xs font-bold text-slate-700 hover:bg-slate-50 cursor-pointer">Cancel</button>
+                <button type="button" onClick={()=>openMode("none")} className="h-10 rounded-xl border border-slate-200 bg-white px-4 text-xs font-bold text-slate-700 hover:bg-slate-50 cursor-pointer">Cancel</button>
                 <button disabled={saving} className="h-10 rounded-xl bg-slate-900 px-5 text-xs font-bold text-white shadow-sm hover:bg-slate-800 disabled:opacity-50 cursor-pointer">{saving?"Saving…":"Save clinical record"}</button>
               </div>
             </form>
