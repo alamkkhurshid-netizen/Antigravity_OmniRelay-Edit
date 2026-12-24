@@ -1,3 +1,57 @@
+export type ConsultationLanguageOption = {
+  code: "" | "en" | "hi" | "mr" | "bn" | "ta" | "te" | "kn" | "ml" | "gu" | "pa" | "ur" | "as" | "ne";
+  label: string;
+  metroHint: string;
+  promptName: string;
+};
+
+/** Major languages spoken across India's top metro OPDs and regional hubs (ISO 639-1 supported by Whisper + Gemini). */
+export const INDIA_METRO_CONSULTATION_LANGUAGES: readonly ConsultationLanguageOption[] = [
+  { code: "", label: "Auto (EN / Hinglish)", metroHint: "Pan-India Bilingual", promptName: "English or Indian code-mixed speech" },
+  { code: "en", label: "English", metroHint: "All Metros", promptName: "English" },
+  { code: "hi", label: "Hindi (हिन्दी)", metroHint: "Delhi NCR · Lucknow · Jaipur · Indore", promptName: "Hindi and English (Hinglish)" },
+  { code: "mr", label: "Marathi (मराठी)", metroHint: "Mumbai · Pune · Nagpur", promptName: "Marathi and English" },
+  { code: "bn", label: "Bengali (বাংলা)", metroHint: "Kolkata · Howrah", promptName: "Bengali and English (Benglish)" },
+  { code: "ta", label: "Tamil (தமிழ்)", metroHint: "Chennai · Coimbatore", promptName: "Tamil and English (Tanglish)" },
+  { code: "te", label: "Telugu (తెలుగు)", metroHint: "Hyderabad · Vijayawada", promptName: "Telugu and English" },
+  { code: "kn", label: "Kannada (ಕನ್ನಡ)", metroHint: "Bengaluru · Mysuru", promptName: "Kannada and English (Kanglish)" },
+  { code: "ml", label: "Malayalam (മലയാളം)", metroHint: "Kochi · Thiruvananthapuram", promptName: "Malayalam and English (Manglish)" },
+  { code: "gu", label: "Gujarati (ગુજરાતી)", metroHint: "Ahmedabad · Surat · Vadodara", promptName: "Gujarati and English" },
+  { code: "pa", label: "Punjabi (ਪੰਜਾਬੀ)", metroHint: "Chandigarh · Ludhiana · Delhi", promptName: "Punjabi and English" },
+  { code: "ur", label: "Urdu (اردو)", metroHint: "Hyderabad · Lucknow · Old Delhi", promptName: "Urdu, Hindi and English" },
+  { code: "as", label: "Assamese (অসমীয়া)", metroHint: "Guwahati · North-East", promptName: "Assamese and English" },
+  { code: "ne", label: "Nepali (नेपाली)", metroHint: "Siliguri · Darjeeling · Sikkim", promptName: "Nepali and English" },
+] as const;
+
+const ALLOWED_LANG_CODES = new Set<string>(
+  INDIA_METRO_CONSULTATION_LANGUAGES.map((l) => l.code).filter(Boolean),
+);
+
+/** Return a validated Whisper ISO-639-1 language code if supported, else empty string (Auto). */
+export function normalizeConsultationLanguageCode(raw: string | null | undefined): string {
+  const code = String(raw ?? "").trim().toLowerCase();
+  return ALLOWED_LANG_CODES.has(code) ? code : "";
+}
+
+/** Build a clean clinical speech prompt matched to the clinic's active regional language. */
+export function buildWhisperClinicalPrompt(languageCode?: string | null): string {
+  const code = normalizeConsultationLanguageCode(languageCode);
+  const entry = INDIA_METRO_CONSULTATION_LANGUAGES.find((l) => l.code === code);
+  const spokenDesc = entry ? entry.promptName : "English or Indian code-mixed speech";
+  return `Indian outpatient clinical consultation between a doctor and patient in ${spokenDesc}. Transcribe verbatim and accurately, preserving medical symptoms, diagnostic test names, and tablet dosages.`;
+}
+
+/** Choose Groq Whisper model: turbo ($0.04/hr) for Auto/EN/HI, full large-v3 ($0.111/hr) for non-Hindi Indian regional scripts & accents. */
+export function selectWhisperModelForLanguage(
+  languageCode?: string | null,
+): "whisper-large-v3-turbo" | "whisper-large-v3" {
+  const code = normalizeConsultationLanguageCode(languageCode);
+  if (!code || code === "en" || code === "hi") {
+    return "whisper-large-v3-turbo";
+  }
+  return "whisper-large-v3";
+}
+
 export type ConsultationMomSummary = {
   chief_complaint: string;
   clinical_reasoning: string;

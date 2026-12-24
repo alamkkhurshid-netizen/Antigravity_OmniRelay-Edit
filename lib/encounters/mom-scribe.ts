@@ -51,7 +51,7 @@ export async function generateConsultationMom(params: {
   }
 
   const systemInstruction = [
-    "You are a senior clinical medical scribe summarizing an Indian outpatient consultation between a doctor and patient (which may contain English, Hindi/Hinglish, or medical terms).",
+    "You are a senior clinical medical scribe summarizing an Indian outpatient consultation between a doctor and patient (which may contain English, Hinglish, Marathi, Bengali, Tamil, Telugu, Kannada, Malayalam, Gujarati, Punjabi, Urdu, Assamese, or Nepali speech/script).",
     "Extract ONLY facts explicitly spoken or clearly discussed in the transcript. Never invent diagnoses, test values, doses, or advice not discussed.",
     "Write crisp, scannable clinical English so the doctor remembers the exact clinical reasoning on the next visit AND a patient could understand the advice clearly if shared.",
     "Return strict JSON matching this exact schema:",

@@ -6,7 +6,9 @@ import {
   appendChunkTranscript,
   CHUNK_SLICE_SECONDS,
   formatDurationLabel,
+  INDIA_METRO_CONSULTATION_LANGUAGES,
   MAX_CONSULTATION_DURATION_SEC,
+  type ConsultationLanguageOption,
   type ConsultationMomSummary,
 } from "@/lib/encounters/mom-types";
 
@@ -54,7 +56,7 @@ export function ConsultationVoiceRecorder({
   const [status, setStatus] = useState<"idle" | "recording" | "paused">("idle");
   const [transcribingCount, setTranscribingCount] = useState(0);
   const [summarizing, setSummarizing] = useState(false);
-  const [language, setLanguage] = useState<"" | "en" | "hi">("");
+  const [language, setLanguage] = useState<ConsultationLanguageOption["code"]>("");
   const [err, setErr] = useState("");
   const [sliceCount, setSliceCount] = useState(0);
 
@@ -337,13 +339,15 @@ export function ConsultationVoiceRecorder({
           <select
             value={language}
             disabled={status !== "idle"}
-            onChange={(e) => setLanguage(e.target.value as "" | "en" | "hi")}
-            className="h-8 rounded-lg border border-slate-200 bg-white px-2 text-[11px] font-semibold text-slate-700 disabled:opacity-60"
-            title="Speech recognition language hint"
+            onChange={(e) => setLanguage(e.target.value as ConsultationLanguageOption["code"])}
+            className="h-8 max-w-[190px] rounded-lg border border-slate-200 bg-white px-2 text-[11px] font-semibold text-slate-700 disabled:opacity-60"
+            title="Consultation spoken language (Indian metros & regional languages)"
           >
-            <option value="">Auto (EN / Hinglish)</option>
-            <option value="en">English</option>
-            <option value="hi">Hindi</option>
+            {INDIA_METRO_CONSULTATION_LANGUAGES.map((opt) => (
+              <option key={opt.code || "auto"} value={opt.code}>
+                {opt.label}
+              </option>
+            ))}
           </select>
 
           {status === "idle" ? (

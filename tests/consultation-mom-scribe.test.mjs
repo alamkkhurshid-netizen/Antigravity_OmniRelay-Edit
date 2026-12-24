@@ -3,9 +3,13 @@ import assert from "node:assert/strict";
 import {
   appendChunkTranscript,
   buildFallbackMomSummary,
+  buildWhisperClinicalPrompt,
   deriveFollowUpLocalInput,
   formatDurationLabel,
+  INDIA_METRO_CONSULTATION_LANGUAGES,
+  normalizeConsultationLanguageCode,
   normalizeMomSummary,
+  selectWhisperModelForLanguage,
 } from "../lib/encounters/mom-types.ts";
 
 test("formatDurationLabel formats seconds cleanly into MM:SS", () => {
@@ -69,4 +73,17 @@ test("buildFallbackMomSummary preserves diagnosis hint and strips timestamps for
   assert.equal(fb.chief_complaint, "Osteoarthritis screen");
   assert.equal(fb.clinical_reasoning, "Knee pain worse while climbing stairs.");
   assert.equal(fb.model_used, "deterministic-fallback");
+});
+
+test("INDIA_METRO_CONSULTATION_LANGUAGES covers top metro languages and routes regional codes to whisper-large-v3", () => {
+  const codes = new Set(INDIA_METRO_CONSULTATION_LANGUAGES.map((l) => l.code));
+  for (const required of ["", "en", "hi", "mr", "bn", "ta", "te", "kn", "ml", "gu", "pa", "ur"]) {
+    assert.ok(codes.has(required), `Missing metro language ${required}`);
+  }
+  assert.equal(normalizeConsultationLanguageCode("BN"), "bn");
+  assert.equal(normalizeConsultationLanguageCode("xx"), "");
+  assert.equal(selectWhisperModelForLanguage(""), "whisper-large-v3-turbo");
+  assert.equal(selectWhisperModelForLanguage("hi"), "whisper-large-v3-turbo");
+  assert.equal(selectWhisperModelForLanguage("ta"), "whisper-large-v3");
+  assert.match(buildWhisperClinicalPrompt("bn"), /Bengali/i);
 });
