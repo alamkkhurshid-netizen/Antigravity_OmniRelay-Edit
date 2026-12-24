@@ -199,24 +199,37 @@ export async function POST(request: Request) {
       }
     }
 
-    // Create 1 next upcoming follow-up reminder cleanly in patient_followups if requested
+    // Create 1 next upcoming follow-up reminder cleanly in patient_followups & link followup_id back to the milestone
     if (body.scheduleNextReminder !== false && patient.phone) {
       const todayKey = getIstDateKey();
       const nextDue = milestones.find((m) => m.due_date >= todayKey);
       if (nextDue) {
-        await supabase.from("patient_followups").insert({
-          organization_id: organization.id,
-          patient_id: patient.id,
-          patient_name: patient.full_name,
-          patient_phone: patient.phone,
-          doctor_name: body.doctorName ? String(body.doctorName).trim() : null,
-          followup_type: "vaccination",
-          vaccine_name: nextDue.vaccine_name,
-          dose_number: nextDue.dose_label,
-          due_at: new Date(`${nextDue.due_date}T10:00:00+05:30`).toISOString(),
-          priority: "high",
-          status: "pending",
-        });
+        const { data: fuRow } = await supabase
+          .from("patient_followups")
+          .insert({
+            organization_id: organization.id,
+            patient_id: patient.id,
+            patient_name: patient.full_name,
+            patient_phone: patient.phone,
+            doctor_name: body.doctorName ? String(body.doctorName).trim() : null,
+            followup_type: "vaccination",
+            vaccine_name: nextDue.vaccine_name,
+            dose_number: nextDue.dose_label,
+            due_at: new Date(`${nextDue.due_date}T10:00:00+05:30`).toISOString(),
+            priority: "high",
+            status: "pending",
+          })
+          .select("id")
+          .maybeSingle();
+
+        if (fuRow?.id) {
+          await supabase
+            .from("immunization_records")
+            .update({ followup_id: fuRow.id })
+            .eq("organization_id", organization.id)
+            .eq("patient_id", patient.id)
+            .eq("milestone_key", nextDue.milestone_key);
+        }
       }
     }
 
@@ -245,6 +258,7 @@ export async function POST(request: Request) {
     let resolvedLotId: string | null = null;
 
     if (UUID_RE.test(lotIdRaw)) {
+      const todayKey = getIstDateKey();
       const { data: lot } = await supabase
         .from("vaccine_inventory_lots")
         .select("id, brand_name, batch_lot_number, expiry_date, doses_remaining")
@@ -252,21 +266,44 @@ export async function POST(request: Request) {
         .eq("organization_id", organization.id)
         .maybeSingle();
 
-      if (lot) {
-        resolvedLotId = lot.id;
-        batchLotNumber = batchLotNumber || lot.batch_lot_number;
-        brandName = brandName || lot.brand_name;
-        expiryDate = expiryDate || lot.expiry_date;
-        if (lot.doses_remaining > 0) {
-          await supabase
-            .from("vaccine_inventory_lots")
-            .update({
-              doses_remaining: lot.doses_remaining - 1,
-              updated_at: administeredIso,
-            })
-            .eq("id", lot.id)
-            .eq("organization_id", organization.id);
-        }
+      if (!lot) {
+        return NextResponse.json({ error: "Selected vaccine batch lot not found." }, { status: 404, headers: NO_STORE_HEADERS });
+      }
+      if (lot.expiry_date && String(lot.expiry_date) < todayKey) {
+        return NextResponse.json(
+          { error: `Safety Block: Batch Lot ${lot.batch_lot_number} expired on ${lot.expiry_date}. Please select a valid non-expired batch.` },
+          { status: 400, headers: NO_STORE_HEADERS }
+        );
+      }
+      if (lot.doses_remaining <= 0) {
+        return NextResponse.json(
+          { error: `Batch Lot ${lot.batch_lot_number} has 0 remaining doses.` },
+          { status: 400, headers: NO_STORE_HEADERS }
+        );
+      }
+
+      resolvedLotId = lot.id;
+      batchLotNumber = batchLotNumber || lot.batch_lot_number;
+      brandName = brandName || lot.brand_name;
+      expiryDate = expiryDate || lot.expiry_date;
+
+      const { data: deducted } = await supabase
+        .from("vaccine_inventory_lots")
+        .update({
+          doses_remaining: lot.doses_remaining - 1,
+          updated_at: administeredIso,
+        })
+        .eq("id", lot.id)
+        .eq("organization_id", organization.id)
+        .gt("doses_remaining", 0)
+        .select("id")
+        .maybeSingle();
+
+      if (!deducted) {
+        return NextResponse.json(
+          { error: `Batch Lot ${lot.batch_lot_number} is out of stock.` },
+          { status: 409, headers: NO_STORE_HEADERS }
+        );
       }
     }
 
@@ -377,20 +414,43 @@ export async function POST(request: Request) {
     }
 
     const nextDays = Number(body.nextBoosterDays);
-    if (Number.isFinite(nextDays) && nextDays >= 7 && nextDays <= 730 && patient.phone) {
+    if (Number.isFinite(nextDays) && nextDays >= 7 && nextDays <= 730) {
       const nextDue = new Date(Date.now() + Math.round(nextDays) * 86400000);
-      await supabase.from("patient_followups").insert({
+      const nextDueIso = nextDue.toISOString().slice(0, 10);
+      let linkedFollowupId: string | null = null;
+
+      if (patient.phone) {
+        const { data: fuRow } = await supabase
+          .from("patient_followups")
+          .insert({
+            organization_id: organization.id,
+            patient_id: patient.id,
+            patient_name: patient.full_name,
+            patient_phone: patient.phone,
+            doctor_name: administeredBy,
+            followup_type: "vaccination",
+            vaccine_name: vaccineName,
+            dose_number: "Next Booster",
+            due_at: nextDue.toISOString(),
+            priority: "high",
+            status: "pending",
+          })
+          .select("id")
+          .maybeSingle();
+        if (fuRow?.id) linkedFollowupId = fuRow.id;
+      }
+
+      await supabase.from("immunization_records").insert({
         organization_id: organization.id,
         patient_id: patient.id,
-        patient_name: patient.full_name,
-        patient_phone: patient.phone,
-        doctor_name: administeredBy,
-        followup_type: "vaccination",
+        schedule_source: body.scheduleSource === "adult_travel" ? "adult_travel" : "solo_quick",
         vaccine_name: vaccineName,
-        dose_number: "Next Booster",
-        due_at: nextDue.toISOString(),
-        priority: "high",
-        status: "pending",
+        dose_label: "Next Booster Due",
+        due_date: nextDueIso,
+        status: "due",
+        route,
+        injection_site: body.injectionSite ? String(body.injectionSite).trim().slice(0, 80) : null,
+        followup_id: linkedFollowupId,
       });
     }
 

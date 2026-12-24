@@ -169,9 +169,11 @@ export function PatientImmunizationPanel({
     setError("");
     setBanner("");
     try {
+      const todayIso = new Date().toISOString().slice(0, 10);
       const matchingLot = lots.find(
         (l) =>
           l.doses_remaining > 0 &&
+          l.expiry_date >= todayIso &&
           rec.vaccine_name.toLowerCase().includes(l.vaccine_name.toLowerCase().split(" ")[0])
       );
       const res = await fetch("/api/immunization", {
@@ -378,7 +380,9 @@ export function PatientImmunizationPanel({
               className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
             >
               <option value="">Optional: Deduct Batch Lot</option>
-              {lots.map((l) => (
+              {lots
+                .filter((l) => l.doses_remaining > 0 && l.expiry_date >= new Date().toISOString().slice(0, 10))
+                .map((l) => (
                 <option key={l.id} value={l.id}>
                   {l.vaccine_name} · Lot {l.batch_lot_number} ({l.doses_remaining} left, exp {l.expiry_date})
                 </option>
