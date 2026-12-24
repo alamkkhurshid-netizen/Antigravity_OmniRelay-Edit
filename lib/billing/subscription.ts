@@ -3,7 +3,10 @@ export type SubscriptionPlanId =
   | "starter"
   | "voice_starter"
   | "pro_growth"
-  | "hospital";
+  | "geo_standalone"
+  | "hospital"
+  | "specialty_flagship"
+  | "network_chain";
 
 export interface PlanDefinition {
   id: SubscriptionPlanId;
@@ -15,6 +18,8 @@ export interface PlanDefinition {
   features: string[];
   maxProviders: number; // -1 = unlimited doctors
   maxLocations: number;
+  includedGeoBranches: number;
+  extraBranchRatePaise: number;
 }
 
 export const SAAS_PLANS: Record<SubscriptionPlanId, PlanDefinition> = {
@@ -32,6 +37,8 @@ export const SAAS_PLANS: Record<SubscriptionPlanId, PlanDefinition> = {
     ],
     maxProviders: 1,
     maxLocations: 1,
+    includedGeoBranches: 1,
+    extraBranchRatePaise: 349900,
   },
   starter: {
     id: "starter",
@@ -58,6 +65,8 @@ export const SAAS_PLANS: Record<SubscriptionPlanId, PlanDefinition> = {
     ],
     maxProviders: -1,
     maxLocations: 1,
+    includedGeoBranches: 1,
+    extraBranchRatePaise: 299900,
   },
   voice_starter: {
     id: "voice_starter",
@@ -86,6 +95,8 @@ export const SAAS_PLANS: Record<SubscriptionPlanId, PlanDefinition> = {
     ],
     maxProviders: -1,
     maxLocations: 2,
+    includedGeoBranches: 1,
+    extraBranchRatePaise: 299900,
   },
   pro_growth: {
     id: "pro_growth",
@@ -118,6 +129,25 @@ export const SAAS_PLANS: Record<SubscriptionPlanId, PlanDefinition> = {
     ],
     maxProviders: -1,
     maxLocations: 5,
+    includedGeoBranches: 1,
+    extraBranchRatePaise: 299900,
+  },
+  geo_standalone: {
+    id: "geo_standalone",
+    name: "AI Search (GEO/AEO) & Maps Standalone",
+    monthlyPriceInr: 4999,
+    monthlyPricePaise: 499900,
+    voiceMinutesQuota: 0,
+    overageRatePaise: null,
+    features: [
+      "google_reviews_enabled",
+      "geo_ai_growth",
+      "standalone_geo",
+    ],
+    maxProviders: -1,
+    maxLocations: 1,
+    includedGeoBranches: 1,
+    extraBranchRatePaise: 349900,
   },
   hospital: {
     id: "hospital",
@@ -152,11 +182,90 @@ export const SAAS_PLANS: Record<SubscriptionPlanId, PlanDefinition> = {
     ],
     maxProviders: -1,
     maxLocations: 25,
+    includedGeoBranches: 2,
+    extraBranchRatePaise: 249900,
+  },
+  specialty_flagship: {
+    id: "specialty_flagship",
+    name: "Specialty Flagship (3 Branches)",
+    monthlyPriceInr: 19999,
+    monthlyPricePaise: 1999900,
+    voiceMinutesQuota: 2000,
+    overageRatePaise: 400,
+    features: [
+      "basic_booking",
+      "network_ids",
+      "holiday_cascade",
+      "whatsapp_concierge",
+      "whatsapp_reminders",
+      "standard_templates",
+      "patient_inbox",
+      "patient_portal",
+      "care_pass",
+      "doctor_roster",
+      "reminders_24h_2h",
+      "google_calendar_sync",
+      "multi_doctor_queue",
+      "rag_knowledge",
+      "voice_ai_agent",
+      "outbound_voice_recall",
+      "google_reviews_enabled",
+      "geo_ai_growth",
+      "email_campaigns_enabled",
+      "campaigns_broadcast",
+      "custom_branding",
+      "priority_support",
+      "oem_control_plane",
+    ],
+    maxProviders: -1,
+    maxLocations: 3,
+    includedGeoBranches: 3,
+    extraBranchRatePaise: 249900,
+  },
+  network_chain: {
+    id: "network_chain",
+    name: "Diagnostic & Hospital Network",
+    monthlyPriceInr: 39999,
+    monthlyPricePaise: 3999900,
+    voiceMinutesQuota: 4000,
+    overageRatePaise: 350,
+    features: [
+      "basic_booking",
+      "network_ids",
+      "holiday_cascade",
+      "whatsapp_concierge",
+      "whatsapp_reminders",
+      "standard_templates",
+      "patient_inbox",
+      "patient_portal",
+      "care_pass",
+      "doctor_roster",
+      "reminders_24h_2h",
+      "google_calendar_sync",
+      "multi_doctor_queue",
+      "rag_knowledge",
+      "voice_ai_agent",
+      "outbound_voice_recall",
+      "google_reviews_enabled",
+      "geo_ai_growth",
+      "email_campaigns_enabled",
+      "campaigns_broadcast",
+      "custom_branding",
+      "priority_support",
+      "oem_control_plane",
+    ],
+    maxProviders: -1,
+    maxLocations: 10,
+    includedGeoBranches: 10,
+    extraBranchRatePaise: 249900,
   },
 };
 
 export function normalizePlanId(rawPlanId?: string | null): SubscriptionPlanId {
   const key = String(rawPlanId ?? "").trim().toLowerCase();
+  if (key === "network_chain") return "network_chain";
+  if (key === "specialty_flagship") return "specialty_flagship";
+  if (key === "geo_standalone") return "geo_standalone";
   if (key === "hospital" || key === "plan_pro" || key === "pro") return "hospital";
   if (key === "pro_growth" || key === "plan_growth" || key === "growth") return "pro_growth";
   if (key === "voice_starter") return "voice_starter";
@@ -164,6 +273,73 @@ export function normalizePlanId(rawPlanId?: string | null): SubscriptionPlanId {
     return "starter";
   }
   return "free";
+}
+
+export interface BillingCheckoutQuote {
+  planId: SubscriptionPlanId;
+  planBasePaise: number;
+  includeGeoAddon: boolean;
+  geoIncludedNatively: boolean;
+  geoAddonPaise: number;
+  branchCount: number;
+  includedBranches: number;
+  extraBranchCount: number;
+  extraBranchRatePaise: number;
+  extraBranchPaise: number;
+  totalBasePaise: number;
+  bundleSavingsPaise: number;
+}
+
+/**
+ * Single source of truth for bundle GEO/AEO + Extra Branch pricing calculations across UI & Checkout API.
+ */
+export function calculateGeoBundleQuote(params: {
+  planId: string;
+  planBasePaise?: number;
+  includeGeoAddon?: boolean;
+  branchCount?: number;
+}): BillingCheckoutQuote {
+  const planId = normalizePlanId(params.planId);
+  const def = SAAS_PLANS[planId];
+  const planBasePaise = typeof params.planBasePaise === "number" ? params.planBasePaise : def.monthlyPricePaise;
+  const geoIncludedNatively = def.features.includes("geo_ai_growth");
+  const includeGeoAddon = geoIncludedNatively || Boolean(params.includeGeoAddon);
+
+  let geoAddonPaise = 0;
+  let bundleSavingsPaise = 0;
+  if (!geoIncludedNatively && includeGeoAddon) {
+    if (planId === "pro_growth") {
+      geoAddonPaise = 349900; // ₹3,499/mo bundled (Save ₹1,500 vs ₹4,999 standalone)
+      bundleSavingsPaise = 150000;
+    } else if (planId === "free") {
+      geoAddonPaise = 499900; // Standalone price if paired with free hook
+      bundleSavingsPaise = 0;
+    } else {
+      geoAddonPaise = 399900; // ₹3,999/mo bundled (Save ₹1,000 vs ₹4,999 standalone)
+      bundleSavingsPaise = 100000;
+    }
+  }
+
+  const branchCount = Math.max(1, Math.min(50, Math.floor(Number(params.branchCount ?? 1))));
+  const includedBranches = def.includedGeoBranches;
+  const extraBranchCount = includeGeoAddon ? Math.max(0, branchCount - includedBranches) : 0;
+  const extraBranchPaise = extraBranchCount * def.extraBranchRatePaise;
+  const totalBasePaise = planBasePaise + geoAddonPaise + extraBranchPaise;
+
+  return {
+    planId,
+    planBasePaise,
+    includeGeoAddon,
+    geoIncludedNatively,
+    geoAddonPaise,
+    branchCount,
+    includedBranches,
+    extraBranchCount,
+    extraBranchRatePaise: def.extraBranchRatePaise,
+    extraBranchPaise,
+    totalBasePaise,
+    bundleSavingsPaise,
+  };
 }
 
 export interface EntitlementCheckResult {
@@ -186,7 +362,7 @@ export async function checkFeatureEntitlement(
 
   const { data: ent, error } = await admin
     .from("entitlements")
-    .select("plan_id, status, trial_ends_at, current_period_end")
+    .select("plan_id, status, trial_ends_at, current_period_end, features")
     .eq("organization_id", organizationId)
     .maybeSingle();
 
@@ -233,6 +409,13 @@ export async function checkFeatureEntitlement(
   const planKey = normalizePlanId(ent.plan_id);
   const planDef = SAAS_PLANS[planKey];
 
+  const entFeatures = (ent.features as Record<string, unknown> | null) || null;
+  if (entFeatures && typeof entFeatures[requiredFeature] === "boolean") {
+    if (Boolean(entFeatures[requiredFeature])) {
+      return { allowed: true, status, planId: planDef.id };
+    }
+  }
+
   let dbFeatureOverride: boolean | undefined;
   const { data: dbPlan } = await admin
     .from("saas_plans")
@@ -253,7 +436,7 @@ export async function checkFeatureEntitlement(
       allowed: false,
       status,
       planId: planDef.id,
-      reason: `Feature '${requiredFeature}' requires an upgrade from ${planDef.name}.`,
+      reason: `Feature '${requiredFeature}' requires an upgrade or GEO/AEO add-on from ${planDef.name}.`,
     };
   }
 

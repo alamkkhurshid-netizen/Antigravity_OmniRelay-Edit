@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { calculateGeoBundleQuote } from "@/lib/billing/subscription";
 
 type Plan = {
   id: string;
@@ -31,6 +32,8 @@ export function BillingWorkspace({
   const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState("");
   const [billingMode, setBillingMode] = useState<"autopay" | "monthly">("autopay");
+  const [includeGeoAddon, setIncludeGeoAddon] = useState<boolean>(false);
+  const [branchCount, setBranchCount] = useState<number>(1);
 
   async function loadRazorpay(): Promise<void> {
     if ((window as unknown as { Razorpay?: unknown }).Razorpay) return;
@@ -64,7 +67,12 @@ export function BillingWorkspace({
       const response = await fetch("/api/billing/order", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ plan_id: plan.id, billing_mode: billingMode }),
+        body: JSON.stringify({
+          plan_id: plan.id,
+          billing_mode: billingMode,
+          include_geo_addon: includeGeoAddon,
+          branch_count: branchCount,
+        }),
       });
       const order = await response.json();
       if (!response.ok) throw new Error(order.error || "Checkout could not start");
@@ -203,28 +211,84 @@ export function BillingWorkspace({
       </div>
 
       {message && <div className="billing-message" role="status">{message}</div>}
+
+      {/* Modular AI Search (GEO/AEO) Bundle Add-On Toggle & Multi-Branch Stepper */}
+      <div className="mb-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-xl border border-indigo-200/80 bg-indigo-50/40 p-4 dark:border-indigo-900/60 dark:bg-indigo-950/20">
+        <label className="flex items-start sm:items-center gap-3 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={includeGeoAddon}
+            onChange={(e) => setIncludeGeoAddon(e.target.checked)}
+            className="mt-0.5 sm:mt-0 h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+          />
+          <div>
+            <div className="flex flex-wrap items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
+              <span>Add AI Search (GEO/AEO) &amp; Google Maps Autopilot</span>
+              <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-200">
+                Save ₹1,000–₹1,500/mo vs ₹4,999 Standalone
+              </span>
+            </div>
+            <p className="text-xs text-slate-600 dark:text-slate-400">
+              Bundled at +₹3,499/mo (Pro) or +₹3,999/mo (CRM/Voice/Hospital): unlocks Weekly ChatGPT/Gemini AI Radar, Zero-PHI GBP Replies &amp; Attribution.
+            </p>
+          </div>
+        </label>
+
+        <div className="flex items-center gap-2.5 shrink-0">
+          <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">Branches:</span>
+          <select
+            aria-label="Number of clinic branches"
+            value={branchCount}
+            onChange={(e) => setBranchCount(Number(e.target.value))}
+            className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+          >
+            {[1, 2, 3, 4, 5, 8, 10, 15, 25].map((n) => (
+              <option key={n} value={n}>
+                {n} {n === 1 ? "Branch" : "Branches"}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+
       <div className="plan-grid">
-        {plans.map((plan) => (
+        {plans.map((plan) => {
+          const quote = calculateGeoBundleQuote({
+            planId: plan.id,
+            planBasePaise: plan.monthly_price_paise,
+            includeGeoAddon,
+            branchCount,
+          });
+          const hasGeoFeature = Boolean(plan.features?.geo_ai_growth) || quote.includeGeoAddon;
+          return (
           <article className={plan.id === currentPlan ? "current" : ""} key={plan.id}>
             <span>{plan.id === currentPlan ? status.toUpperCase() : "MONTHLY"}</span>
             <h3>{plan.name}</h3>
-            <b>₹{plan.monthly_price_paise / 100}<small>/month</small></b>
+            <b>₹{(quote.totalBasePaise / 100).toLocaleString("en-IN")}<small>/month</small></b>
+            {quote.geoAddonPaise > 0 && (
+              <div className="text-[11px] font-semibold text-indigo-600 dark:text-indigo-300">
+                Base ₹{(quote.planBasePaise / 100).toLocaleString("en-IN")} + GEO ₹{(quote.geoAddonPaise / 100).toLocaleString("en-IN")}
+                {quote.extraBranchPaise > 0 ? ` + ${quote.extraBranchCount} extra br` : ""}
+              </div>
+            )}
             <ul>
-              <li>{plan.max_locations} locations · Unlimited doctors</li>
+              <li>{Math.max(plan.max_locations, quote.branchCount)} locations · Unlimited doctors</li>
               <li>{plan.conversations_quota.toLocaleString("en-IN")} WhatsApp conversations</li>
               <li>
                 {(plan.voice_minutes_quota ?? 0) > 0
                   ? `${plan.voice_minutes_quota} Voice AI mins/mo${plan.overage_rate_paise ? ` (₹${(plan.overage_rate_paise / 100).toFixed(0)}/min overage)` : ""}`
                   : "Voice AI not included"}
               </li>
-              {Boolean(plan.features?.google_reviews_enabled) && <li>Google Reviews &amp; Geo-Grid SEO</li>}
+              {Boolean(plan.features?.google_reviews_enabled) && <li>Google Reviews QR &amp; Geo-Grid SEO</li>}
+              {hasGeoFeature && <li className="font-semibold text-indigo-700 dark:text-indigo-300">AI Search (GEO/AEO) + GBP Autopilot</li>}
               {Boolean(plan.features?.email_campaigns_enabled) && <li>Branded Email &amp; Roster Dispatch</li>}
             </ul>
             <button disabled={busy !== null} onClick={() => choose(plan)}>
               {busy === plan.id ? "Opening secure checkout…" : plan.id === currentPlan && status === "active" ? "Renew this plan" : `Choose ${plan.name}`}
             </button>
           </article>
-        ))}
+        );
+        })}
       </div>
       <p className="billing-footnote">
         {business} is charged for one month after verified payment.

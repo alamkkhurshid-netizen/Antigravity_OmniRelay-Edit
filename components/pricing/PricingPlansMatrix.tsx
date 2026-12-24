@@ -7,12 +7,17 @@ import {
   ArrowRight,
   Building2,
   CheckCircle2,
+  Globe2,
+  Minus,
+  Plus,
   ShieldCheck,
+  Sparkles,
   Stethoscope,
 } from "lucide-react";
 import { GlareHover, MagicCard, NumberTicker } from "@/components/ui/magic-blocks";
 
 type CurrencyCode = "INR" | "USD";
+type PricingSegment = "single" | "chain";
 
 interface CorePlanDef {
   id: string;
@@ -147,6 +152,117 @@ const CORE_PLANS: CorePlanDef[] = [
   },
 ];
 
+const CHAIN_PLANS: CorePlanDef[] = [
+  {
+    id: "hospital",
+    group: "hospital",
+    name: "Hospital & Chain Core",
+    badge: "2 Branches GEO",
+    priceInr: 11498,
+    priceUsd: 135,
+    billingNote: {
+      INR: "Includes 2 GEO branches · +₹2,499/extra branch",
+      USD: "Includes 2 GEO branches · +$29/extra branch",
+    },
+    description:
+      "Hospital OS (₹7,499) + 2-Branch AI Search & Maps Autopilot (₹3,999 bundle) for multi-doctor clinics.",
+    includedLead: "Includes Core OS + 2 Branches GEO:",
+    highlights: [
+      "1,500 Voice AI mins/mo + 50+ doctor rosters synced",
+      "Full Schema.org JSON-LD, /llms.txt & Bing IndexNow",
+      "Zero-PHI Google Review Inbox & Weekly AI Radar",
+      "Add extra branches anytime at +₹2,499/br",
+    ],
+    ctaLabel: "Launch Chain Core",
+    ctaHref: "/login?mode=signup&plan=hospital&geo=1&branches=2",
+    featured: false,
+    headerTint: "bg-sky-50/70",
+    badgeClass: "bg-white text-sky-900 border border-sky-200",
+    leadPillClass: "bg-sky-50 text-sky-900 border border-sky-200/80",
+  },
+  {
+    id: "specialty_flagship",
+    group: "hospital",
+    name: "Specialty Flagship",
+    badge: "Flagship · 3 Br",
+    priceInr: 19999,
+    priceUsd: 239,
+    billingNote: {
+      INR: "Includes 3 GEO branches · +₹2,499/extra branch",
+      USD: "Includes 3 GEO branches · +$29/extra branch",
+    },
+    description:
+      "For IVF centres, dental implant clinics, eye & ortho hospitals competing across metros & cross-border corridors.",
+    includedLead: "Everything in Chain Core, plus:",
+    highlights: [
+      "2,000 Voice AI mins/mo + 3 full GEO/AEO branches",
+      "Bilingual (EN/HI/BN) & Dhaka cross-border AI prompts",
+      "Custom subdomain care.clinic.com + Patient Attribution",
+      "₹0 setup fee on Quarterly / Annual billing",
+    ],
+    ctaLabel: "Choose Flagship",
+    ctaHref: "/login?mode=signup&plan=specialty_flagship&geo=1&branches=3",
+    featured: true,
+    headerTint: "bg-gradient-to-b from-indigo-100/90 via-sky-50/80 to-white",
+    badgeClass: "bg-[#4F46E5] text-white border border-[#4F46E5]",
+    leadPillClass: "bg-indigo-50 text-[#4F46E5] border border-indigo-200",
+  },
+  {
+    id: "network_chain",
+    group: "hospital",
+    name: "Diagnostic & Network",
+    badge: "10 Branches",
+    priceInr: 39999,
+    priceUsd: 479,
+    billingNote: {
+      INR: "Includes 10 GEO branches · +₹2,499/extra branch",
+      USD: "Includes 10 GEO branches · +$29/extra branch",
+    },
+    description:
+      "Citywide diagnostic labs and multi-specialty hospital networks uniting central queues with AI Search dominance.",
+    includedLead: "Everything in Flagship, plus:",
+    highlights: [
+      "4,000 Voice AI mins/mo + 10 GEO/AEO branches included",
+      "Executive OEM multi-branch AI Visibility Rollup",
+      "Deep competitor benchmark sweeps per locality",
+      "Dedicated solutions architect & priority desk",
+    ],
+    ctaLabel: "Scale Network OS",
+    ctaHref: "/login?mode=signup&plan=network_chain&geo=1&branches=10",
+    featured: false,
+    headerTint: "bg-indigo-50/75",
+    badgeClass: "bg-white text-indigo-900 border border-indigo-200",
+    leadPillClass: "bg-indigo-50 text-indigo-900 border border-indigo-200/80",
+  },
+  {
+    id: "enterprise_chain",
+    group: "hospital",
+    name: "Enterprise Group",
+    badge: "15–50+ Branches",
+    priceInr: 59999,
+    priceUsd: 719,
+    billingNote: {
+      INR: "Starting price · Custom VPC & HIS SLA",
+      USD: "Starting price · Custom VPC & HIS SLA",
+    },
+    description:
+      "Bespoke healthcare networks with custom EHR/HIS webhooks, private cloud voice, and multi-region compliance.",
+    includedLead: "Everything in Network OS, plus:",
+    highlights: [
+      "15–50+ synced branches & 500+ DOC-ID rosters",
+      "Private VPC Voice & custom specialty LLM tuning",
+      "Custom HL7/FHIR, HIS, Salesforce & ERP integrations",
+      "Quarterly executive growth strategy reviews",
+    ],
+    ctaLabel: "Talk to Enterprise Desk",
+    ctaHref: "#pricing-contact",
+    featured: false,
+    headerTint: "bg-slate-100/90",
+    badgeClass: "bg-slate-900 text-white border border-slate-900",
+    leadPillClass: "bg-slate-100 text-slate-900 border border-slate-200",
+  },
+];
+
 const ENTERPRISE_FEATURES = [
   "Enterprise-ready scale (unlimited branches & 500+ DOC-IDs)",
   "On-premise or private VPC Synthycon Voice deployment",
@@ -158,11 +274,15 @@ const ENTERPRISE_FEATURES = [
 
 export function PricingPlansMatrix() {
   const [currency, setCurrency] = useState<CurrencyCode>("INR");
+  const [segment, setSegment] = useState<PricingSegment>("single");
+  const [includeGeoAddon, setIncludeGeoAddon] = useState<boolean>(false);
+  const [chainBranches, setChainBranches] = useState<number>(3);
 
   const symbol = currency === "INR" ? "₹" : "$";
   const periodLabel = currency === "INR" ? "/ mo + GST" : "/ mo";
 
-  const paygMonthly = currency === "INR" ? 999 : 12;
+  const paygMonthly =
+    (currency === "INR" ? 999 : 12) + (includeGeoAddon ? (currency === "INR" ? 3999 : 45) : 0);
   const slabs =
     currency === "INR"
       ? [
@@ -176,6 +296,32 @@ export function PricingPlansMatrix() {
           { range: "501 – 1,500+ mins / mo", rate: "$0.05", note: "High-volume slab" },
         ];
 
+  const activePlans = segment === "single" ? CORE_PLANS : CHAIN_PLANS;
+
+  const getDisplayPrice = (plan: CorePlanDef): { amount: number; addonLabel: string | null } => {
+    if (segment === "single") {
+      if (!includeGeoAddon) return { amount: currency === "INR" ? plan.priceInr : plan.priceUsd, addonLabel: null };
+      const addonInr = plan.id === "pro_growth" ? 3499 : 3999;
+      const addonUsd = plan.id === "pro_growth" ? 40 : 45;
+      const saveInr = plan.id === "pro_growth" ? "₹1,500" : "₹1,000";
+      return {
+        amount: (currency === "INR" ? plan.priceInr : plan.priceUsd) + (currency === "INR" ? addonInr : addonUsd),
+        addonLabel: currency === "INR" ? `Includes +₹${addonInr.toLocaleString("en-IN")} GEO Bundle (Save ${saveInr})` : `Includes +$${addonUsd} GEO Bundle`,
+      };
+    }
+    const base = currency === "INR" ? plan.priceInr : plan.priceUsd;
+    const includedBr = plan.id === "hospital" ? 2 : plan.id === "specialty_flagship" ? 3 : plan.id === "network_chain" ? 10 : 15;
+    const extraBr = Math.max(0, chainBranches - includedBr);
+    const extraRate = currency === "INR" ? 2499 : 29;
+    return {
+      amount: base + extraBr * extraRate,
+      addonLabel:
+        extraBr > 0
+          ? `${chainBranches} branches (${extraBr} extra × ${symbol}${extraRate.toLocaleString("en-IN")})`
+          : `Includes ${includedBr} GEO/AEO + Maps branches`,
+    };
+  };
+
   return (
     <section className="bg-white py-16 sm:py-20 px-4 sm:px-6 lg:px-8">
       <div className="max-w-6xl mx-auto space-y-10">
@@ -186,7 +332,7 @@ export function PricingPlansMatrix() {
               A growth plan for every clinic &amp; hospital.
             </h2>
             <p className="text-sm sm:text-base text-gray-600">
-              Start lean on Clinic CRM and scale into 24/7 Voice, Automated Reviews, Multi-Branch Hospital OS, or Pay-As-You-Go.
+              Choose single-clinic plans with modular AI Search (GEO/AEO) add-on, or multi-branch hospital chain packages.
             </p>
           </div>
 
@@ -227,31 +373,149 @@ export function PricingPlansMatrix() {
           </div>
         </div>
 
-        {/* Webflow-Style Category Super-Headers + Joined 4-Column Comparison Grid */}
-        <div className="space-y-3">
-          <div className="hidden xl:grid xl:grid-cols-4 gap-0 px-1">
-            <div className="xl:col-span-3 pr-6 pb-1">
-              <div className="text-xs font-semibold uppercase tracking-[0.12em] text-gray-950">
-                Clinic &amp; Polyclinic Plans
-              </div>
-              <p className="text-xs text-gray-500 mt-0.5">
-                Start with WhatsApp CRM, add 24/7 inbound Voice AI, and unlock 5★ review &amp; recall automation.
-              </p>
-            </div>
-            <div className="xl:col-span-1 pl-6 pb-1">
-              <div className="text-xs font-semibold uppercase tracking-[0.12em] text-[#4F46E5]">
-                Hospital Platform
-              </div>
-              <p className="text-xs text-gray-500 mt-0.5">
-                Multi-branch &amp; 50+ synced doctor rosters.
-              </p>
-            </div>
+        {/* Segment Switcher + GEO/AEO Bundle Power Toggle + Branch Stepper */}
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-slate-50/90 p-3.5 sm:p-4">
+          <div
+            role="tablist"
+            aria-label="Customer profile segment"
+            className="inline-flex flex-wrap items-center rounded-xl border border-slate-200 bg-white p-1 shadow-2xs"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={segment === "single"}
+              onClick={() => setSegment("single")}
+              className={`rounded-lg px-3.5 py-2 text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
+                segment === "single"
+                  ? "bg-[#071426] text-white shadow-xs"
+                  : "text-slate-600 hover:text-slate-950"
+              }`}
+            >
+              Single Clinic &amp; Growth Ladder
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={segment === "chain"}
+              onClick={() => setSegment("chain")}
+              className={`rounded-lg px-3.5 py-2 text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
+                segment === "chain"
+                  ? "bg-[#4F46E5] text-white shadow-xs"
+                  : "text-slate-600 hover:text-slate-950"
+              }`}
+            >
+              Specialty Flagship &amp; Chains (2–50+ Br)
+            </button>
           </div>
 
+          {segment === "single" ? (
+            <button
+              type="button"
+              onClick={() => setIncludeGeoAddon((v) => !v)}
+              aria-pressed={includeGeoAddon}
+              className={`flex items-center justify-between sm:justify-start gap-3 rounded-xl border px-4 py-2.5 text-left transition-all cursor-pointer ${
+                includeGeoAddon
+                  ? "border-indigo-400 bg-indigo-50/90 shadow-xs"
+                  : "border-slate-200 bg-white hover:border-slate-300"
+              }`}
+            >
+              <span
+                className={`relative inline-flex h-5 w-9 shrink-0 rounded-full transition-colors ${
+                  includeGeoAddon ? "bg-[#4F46E5]" : "bg-slate-300"
+                }`}
+              >
+                <span
+                  className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform mt-0.5 ${
+                    includeGeoAddon ? "translate-x-4.5 ml-0" : "translate-x-0.5"
+                  }`}
+                />
+              </span>
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-1.5 text-xs sm:text-[13px] font-semibold text-slate-950">
+                  <Sparkles className="h-3.5 w-3.5 text-[#4F46E5]" />
+                  <span>Add AI Search (GEO/AEO) &amp; Google Maps Autopilot</span>
+                  <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
+                    {currency === "INR" ? "Save ₹1,000–₹1,500/mo" : "Save $14–$19/mo"}
+                  </span>
+                </div>
+                <p className="text-[11px] text-slate-500">
+                  Bundled at {currency === "INR" ? "+₹3,499–₹3,999/mo" : "+$40–$45/mo"} vs {currency === "INR" ? "₹4,999" : "$59"} standalone · Zero-PHI GBP &amp; ChatGPT/Gemini radar
+                </p>
+              </div>
+            </button>
+          ) : (
+            <div className="flex flex-wrap items-center gap-3 rounded-xl border border-indigo-200 bg-white px-4 py-2">
+              <span className="text-xs font-semibold text-slate-700">Branches to cover:</span>
+              <div className="inline-flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setChainBranches((b) => Math.max(1, b - 1))}
+                  className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-100 cursor-pointer"
+                  aria-label="Decrease branch count"
+                >
+                  <Minus className="h-3.5 w-3.5" />
+                </button>
+                <span className="min-w-[2.5rem] text-center text-sm font-bold text-[#4F46E5]">
+                  {chainBranches}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setChainBranches((b) => Math.min(25, b + 1))}
+                  className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-100 cursor-pointer"
+                  aria-label="Increase branch count"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                </button>
+              </div>
+              <span className="text-[11px] text-slate-500">
+                Extra branches beyond plan quota: {currency === "INR" ? "+₹2,499/mo/branch" : "+$29/mo/branch"}
+              </span>
+            </div>
+          )}
+        </div>
+
+        {/* Webflow-Style Category Super-Headers + Joined 4-Column Comparison Grid */}
+        <div className="space-y-3">
+          {segment === "single" ? (
+            <div className="hidden xl:grid xl:grid-cols-4 gap-0 px-1">
+              <div className="xl:col-span-3 pr-6 pb-1">
+                <div className="text-xs font-semibold uppercase tracking-[0.12em] text-gray-950">
+                  Clinic &amp; Polyclinic Plans
+                </div>
+                <p className="text-xs text-gray-500 mt-0.5">
+                  Start with WhatsApp CRM, add 24/7 inbound Voice AI, or toggle on the AI Search (GEO/AEO) + Maps engine.
+                </p>
+              </div>
+              <div className="xl:col-span-1 pl-6 pb-1">
+                <div className="text-xs font-semibold uppercase tracking-[0.12em] text-[#4F46E5]">
+                  Hospital Platform
+                </div>
+                <p className="text-xs text-gray-500 mt-0.5">
+                  Multi-branch &amp; 50+ synced doctor rosters.
+                </p>
+              </div>
+            </div>
+          ) : (
+            <div className="px-1">
+              <div className="text-xs font-semibold uppercase tracking-[0.12em] text-[#4F46E5]">
+                High-Ticket Specialty &amp; Multi-Branch Chain Plans (GEO/AEO Included)
+              </div>
+              <p className="text-xs text-gray-500 mt-0.5">
+                Built for IVF centres, dental implant clinics, diagnostics chains &amp; multi-specialty hospitals · ₹9,999 setup waived on Quarterly/Annual plans.
+              </p>
+            </div>
+          )}
+
           <div className="rounded-3xl border border-gray-200/95 bg-white shadow-sm overflow-hidden grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 divide-y md:divide-y-0 md:divide-x divide-gray-200">
-            {CORE_PLANS.map((plan) => {
-              const amount = currency === "INR" ? plan.priceInr : plan.priceUsd;
+            {activePlans.map((plan) => {
+              const { amount, addonLabel } = getDisplayPrice(plan);
               const billingNote = plan.billingNote[currency];
+              const resolvedHref =
+                plan.ctaHref.startsWith("#")
+                  ? plan.ctaHref
+                  : segment === "single"
+                    ? `${plan.ctaHref}${includeGeoAddon ? "&geo=1" : ""}`
+                    : `/login?mode=signup&plan=${plan.id}&geo=1&branches=${chainBranches}`;
 
               const columnContent = (
                 <div className="flex flex-col h-full">
@@ -271,7 +535,7 @@ export function PricingPlansMatrix() {
                     <div className="mt-4 flex items-baseline gap-1.5">
                       <span className="text-3xl sm:text-[36px] font-bold tracking-tight text-gray-950">
                         <NumberTicker
-                          key={`${plan.id}-${currency}`}
+                          key={`${plan.id}-${currency}-${amount}`}
                           value={amount}
                           prefix={symbol}
                           durationMs={420}
@@ -280,16 +544,22 @@ export function PricingPlansMatrix() {
                       <span className="text-xs font-medium text-gray-600">{periodLabel}</span>
                     </div>
 
-                    <div className="text-[11px] font-medium text-gray-500 mt-1">
-                      {billingNote}
-                    </div>
+                    {addonLabel ? (
+                      <div className="text-[11px] font-semibold text-[#4F46E5] mt-1">
+                        {addonLabel}
+                      </div>
+                    ) : (
+                      <div className="text-[11px] font-medium text-gray-500 mt-1">
+                        {billingNote}
+                      </div>
+                    )}
 
                     <p className="mt-3 text-xs sm:text-[13px] leading-relaxed text-gray-600 min-h-[56px]">
                       {plan.description}
                     </p>
 
                     <Link
-                      href={plan.ctaHref}
+                      href={resolvedHref}
                       className={`mt-5 w-full inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-xs sm:text-sm font-semibold transition-colors ${
                         plan.featured
                           ? "bg-[#4F46E5] text-white hover:bg-[#4338CA] shadow-md shadow-indigo-500/20"
@@ -302,7 +572,7 @@ export function PricingPlansMatrix() {
 
                     <div className="mt-2.5 text-center">
                       <Link
-                        href={`/login?mode=signup&plan=${plan.id}&trial=7d`}
+                        href={`/login?mode=signup&plan=${plan.id}&trial=7d${includeGeoAddon || segment === "chain" ? "&geo=1" : ""}`}
                         className="inline-flex items-center gap-1 text-[11.5px] font-medium text-gray-500 hover:text-[#4F46E5] underline decoration-gray-300 underline-offset-4 transition-colors"
                       >
                         7-day free trial
@@ -319,6 +589,12 @@ export function PricingPlansMatrix() {
                     </div>
 
                     <ul className="space-y-3 text-[13px] text-gray-700">
+                      {includeGeoAddon && segment === "single" && (
+                        <li className="flex items-start gap-2.5 font-medium text-[#4F46E5]">
+                          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#4F46E5]" />
+                          <span>Weekly ChatGPT/Gemini AI Radar + Zero-PHI GBP Replies + Attribution</span>
+                        </li>
+                      )}
                       {plan.highlights.map((item) => (
                         <li key={item} className="flex items-start gap-2.5">
                           <CheckCircle2
@@ -352,6 +628,35 @@ export function PricingPlansMatrix() {
                 </div>
               );
             })}
+          </div>
+
+          {/* Standalone GEO/AEO Banner for Clinics Keeping Their Own CRM */}
+          <div className="rounded-2xl border border-teal-200/90 bg-gradient-to-r from-teal-50/70 via-white to-indigo-50/60 px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-start gap-3">
+              <div className="h-9 w-9 rounded-xl bg-white border border-teal-200 text-[#0F766E] flex items-center justify-center shrink-0">
+                <Globe2 className="h-4 w-4" />
+              </div>
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-sm font-semibold text-gray-950">
+                    Already use another Clinic CRM? Get AI Search (GEO/AEO) &amp; Google Maps Standalone
+                  </span>
+                  <span className="rounded-full bg-teal-100 px-2.5 py-0.5 text-[10.5px] font-bold text-teal-900">
+                    {currency === "INR" ? "₹4,999/mo · +₹3,499/extra branch" : "$59/mo · +$39/extra branch"}
+                  </span>
+                </div>
+                <p className="text-xs text-gray-600 mt-0.5">
+                  Replaces ₹12k–₹20k/mo SEO agencies: SSR Schema entity pages, /llms.txt, Bing IndexNow, Zero-PHI GBP Replies &amp; Weekly AI Visibility Radar.
+                </p>
+              </div>
+            </div>
+            <Link
+              href="/login?mode=signup&plan=geo_standalone&geo=1"
+              className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#071426] hover:bg-slate-800 px-4 py-2 text-xs font-semibold text-white shrink-0 transition-colors"
+            >
+              Start GEO Standalone
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
           </div>
         </div>
 

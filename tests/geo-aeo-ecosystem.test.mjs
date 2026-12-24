@@ -15,6 +15,7 @@ import {
   extractOpenAiResponseTextAndCitations,
 } from "../lib/geo/audit-engine.ts";
 import { classifyAiAttribution } from "../lib/geo/attribution.ts";
+import { calculateGeoBundleQuote } from "../lib/billing/subscription.ts";
 
 test("validateZeroPhiReviewReply blocks PHI, procedures, URLs, and offers", () => {
   assert.equal(
@@ -162,4 +163,25 @@ test("extractOpenAiResponseTextAndCitations extracts text & deduped annotations 
   const parsed = extractOpenAiResponseTextAndCitations(rawRestPayload);
   assert.equal(parsed.text, "Top clinic is IRM Kolkata in Salt Lake.");
   assert.deepEqual(parsed.citations, ["https://irmkolkata.org", "https://google.com/maps"]);
+});
+
+test("calculateGeoBundleQuote computes standalone, bundled discounts, and multi-branch totals", () => {
+  const standalone = calculateGeoBundleQuote({ planId: "geo_standalone", branchCount: 1 });
+  assert.equal(standalone.totalBasePaise, 499900);
+  assert.equal(standalone.geoIncludedNatively, true);
+
+  const proBundled = calculateGeoBundleQuote({ planId: "pro_growth", includeGeoAddon: true, branchCount: 1 });
+  assert.equal(proBundled.geoAddonPaise, 349900);
+  assert.equal(proBundled.bundleSavingsPaise, 150000);
+  assert.equal(proBundled.totalBasePaise, 699800);
+
+  const voiceBundled2Br = calculateGeoBundleQuote({ planId: "voice_starter", includeGeoAddon: true, branchCount: 2 });
+  assert.equal(voiceBundled2Br.geoAddonPaise, 399900);
+  assert.equal(voiceBundled2Br.extraBranchCount, 1);
+  assert.equal(voiceBundled2Br.totalBasePaise, 249900 + 399900 + 299900);
+
+  const flagship4Br = calculateGeoBundleQuote({ planId: "specialty_flagship", branchCount: 4 });
+  assert.equal(flagship4Br.geoIncludedNatively, true);
+  assert.equal(flagship4Br.extraBranchCount, 1);
+  assert.equal(flagship4Br.totalBasePaise, 1999900 + 249900);
 });

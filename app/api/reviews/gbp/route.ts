@@ -66,17 +66,20 @@ export async function POST(request: Request) {
   }
   const { organization, user } = gate;
 
-  const ent = await checkFeatureEntitlement(organization.id, "google_reviews_enabled");
-  if (!ent.allowed) {
+  const admin = createAdminClient();
+  const [{ data: orgGeo }, ent] = await Promise.all([
+    admin.from("organizations").select("geo_audit_enabled").eq("id", organization.id).maybeSingle(),
+    checkFeatureEntitlement(organization.id, "geo_ai_growth"),
+  ]);
+  if (!ent.allowed && !orgGeo?.geo_audit_enabled) {
     return NextResponse.json(
-      { error: ent.reason || "GBP automation requires Pro Growth Suite or higher." },
+      { error: ent.reason || "GBP API Autopilot requires the GEO/AEO Growth Add-On or Specialty Flagship plan." },
       { status: 402, headers: NO_STORE_HEADERS }
     );
   }
 
   const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
   const action = String(body.action ?? "").trim();
-  const admin = createAdminClient();
 
   if (action === "draft_reply") {
     const reviewId = String(body.reviewId ?? "").trim();

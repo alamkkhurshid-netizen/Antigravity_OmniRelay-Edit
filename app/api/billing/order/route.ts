@@ -4,6 +4,7 @@ import { getWorkspace } from "@/lib/workspace";
 import { supabaseUrl } from "@/lib/supabase/config";
 import { consumeRateLimit } from "@/lib/operations";
 import { isCashfreeConfigured, createCashfreeOrder, createCashfreeSubscription } from "@/lib/billing/cashfree";
+import { calculateGeoBundleQuote } from "@/lib/billing/subscription";
 
 export async function POST(request: Request) {
   const gateway = (process.env.PAYMENT_GATEWAY || (isCashfreeConfigured() ? "cashfree" : "razorpay")).toLowerCase();
@@ -24,15 +25,28 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Only a workspace owner or admin can manage billing." }, { status: 403 });
   }
 
-  const input = await request.json().catch(() => ({})) as { plan_id?: string; billing_mode?: "monthly" | "autopay"; gstin?: string };
+  const input = await request.json().catch(() => ({})) as {
+    plan_id?: string;
+    billing_mode?: "monthly" | "autopay";
+    gstin?: string;
+    include_geo_addon?: boolean;
+    branch_count?: number;
+  };
   const billingMode = input.billing_mode || "monthly";
   const customerGstin = input.gstin?.trim().toUpperCase().slice(0, 20) || null;
   const admin = createAdminClient(supabaseUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
   const { data: plan } = await admin.from("saas_plans").select("id,name,monthly_price_paise,currency,conversations_quota").eq("id", String(input.plan_id ?? "")).eq("active", true).maybeSingle();
   if (!plan) return NextResponse.json({ error: "Select an available plan." }, { status: 400 });
 
-  // Free Hook Tier (₹0/mo — 50 inbound bookings/mo, no outbound templates)
-  if (plan.monthly_price_paise === 0) {
+  const quote = calculateGeoBundleQuote({
+    planId: plan.id,
+    planBasePaise: plan.monthly_price_paise,
+    includeGeoAddon: Boolean(input.include_geo_addon),
+    branchCount: Number(input.branch_count ?? 1),
+  });
+
+  // Free Hook Tier (₹0/mo — only when no GEO add-on selected)
+  if (quote.totalBasePaise === 0) {
     await admin
       .from("entitlements")
       .update({
@@ -45,9 +59,12 @@ export async function POST(request: Request) {
     return NextResponse.json({ free_activated: true, plan_id: plan.id });
   }
 
-  const baseAmountPaise = plan.monthly_price_paise;
+  const baseAmountPaise = quote.totalBasePaise;
   const gstAmountPaise = Math.round(baseAmountPaise * 0.18);
   const totalAmountPaise = baseAmountPaise + gstAmountPaise;
+  const checkoutPlanLabel = quote.includeGeoAddon && !quote.geoIncludedNatively
+    ? `${plan.name} + AI Search (GEO/AEO)${quote.branchCount > 1 ? ` (${quote.branchCount} branches)` : ""}`
+    : `${plan.name}${quote.branchCount > quote.includedBranches ? ` (${quote.branchCount} branches)` : ""}`;
 
   const receipt = `OR-${organization.id.slice(0, 8)}-${Date.now().toString(36)}`.slice(0, 40);
   const { data: billingOrder, error: insertError } = await admin.from("saas_billing_orders").insert({
@@ -60,7 +77,18 @@ export async function POST(request: Request) {
     customer_gstin: customerGstin,
     currency: plan.currency,
     receipt,
-    metadata: { source: "workspace_checkout", gateway, billing_mode: billingMode, gst_rate: 0.18 },
+    metadata: {
+      source: "workspace_checkout",
+      gateway,
+      billing_mode: billingMode,
+      gst_rate: 0.18,
+      include_geo_addon: quote.includeGeoAddon,
+      branch_count: quote.branchCount,
+      plan_base_paise: quote.planBasePaise,
+      geo_addon_paise: quote.geoAddonPaise,
+      extra_branch_paise: quote.extraBranchPaise,
+      bundle_savings_paise: quote.bundleSavingsPaise,
+    },
   }).select("id").single();
 
   if (insertError || !billingOrder) {
@@ -74,7 +102,7 @@ export async function POST(request: Request) {
       try {
         const subResult = await createCashfreeSubscription({
           subscriptionId: `sub_${billingOrder.id.replace(/-/g, "").slice(0, 32)}`,
-          planName: plan.name,
+          planName: checkoutPlanLabel,
           amountInr: totalAmountPaise / 100,
           customerId: user.id,
           customerName: organization.name || "Clinic Owner",
@@ -91,7 +119,7 @@ export async function POST(request: Request) {
           auth_link: subResult.authLink,
           amount: totalAmountPaise,
           currency: plan.currency,
-          plan_name: plan.name,
+          plan_name: checkoutPlanLabel,
           billing_order_id: billingOrder.id,
           billing_mode: "autopay",
         }, { headers: { "Cache-Control": "no-store" } });
@@ -125,7 +153,7 @@ export async function POST(request: Request) {
         payment_session_id: cfOrder.paymentSessionId,
         amount: totalAmountPaise,
         currency: plan.currency,
-        plan_name: plan.name,
+        plan_name: checkoutPlanLabel,
         billing_order_id: billingOrder.id,
         billing_mode: "monthly",
       }, { headers: { "Cache-Control": "no-store" } });
@@ -160,7 +188,7 @@ export async function POST(request: Request) {
     order_id: result.id,
     amount: totalAmountPaise,
     currency: plan.currency,
-    plan_name: plan.name,
+    plan_name: checkoutPlanLabel,
     billing_order_id: billingOrder.id,
   }, { headers: { "Cache-Control": "no-store" } });
 }
