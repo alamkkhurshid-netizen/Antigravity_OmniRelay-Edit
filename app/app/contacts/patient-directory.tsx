@@ -6,6 +6,7 @@ import {
   type MedicineCatalogueSelection,
 } from "./medicine-lookup";
 import { getPatientJourneyStatus } from "./patient-journey";
+import { compressMedicalImageForUpload } from "@/lib/patient/compress-image";
 import {
   Activity,
   CalendarDays,
@@ -435,6 +436,11 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
     if(!active||saving)return;
     setSaving(true);setError("");
     const data=new FormData(event.currentTarget);
+    const rawFile = data.get("file");
+    if (rawFile instanceof File && rawFile.size > 0) {
+      const preparedFile = await compressMedicalImageForUpload(rawFile);
+      data.set("file", preparedFile);
+    }
     data.set("patientId",active.id);
     const response=await fetch("/api/patients/documents",{method:"POST",body:data});
     const result=await response.json().catch(()=>({})) as {document?:PatientDocument;error?:string};

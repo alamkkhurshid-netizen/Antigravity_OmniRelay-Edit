@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireClinicMember } from "@/lib/workspace";
 import { sniffMedicalFile, UUID_RE } from "@/lib/patient/security";
+import { deleteClinicalObject, uploadClinicalObject } from "@/lib/storage/clinical-vault";
 
 const allowedTypes = new Set([
   "application/pdf",
@@ -94,11 +95,14 @@ export async function POST(request: Request) {
 
   const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "-").slice(-100);
   const path = `${organization.id}/${patientId}/${crypto.randomUUID()}-${safeName}`;
-  const { error: uploadError } = await supabase.storage
-    .from("clinical-documents")
-    .upload(path, buffer, { contentType: sniffed.mime, upsert: false });
-  if (uploadError) {
-    return NextResponse.json({ error: uploadError.message }, { status: 400 });
+  const uploadRes = await uploadClinicalObject({
+    supabaseOrAdmin: supabase,
+    path,
+    buffer,
+    mimeType: sniffed.mime,
+  });
+  if (!uploadRes.ok) {
+    return NextResponse.json({ error: uploadRes.error }, { status: 400 });
   }
 
   const { data: document, error: documentError } = await supabase
@@ -110,7 +114,7 @@ export async function POST(request: Request) {
       appointment_id: appointmentId,
       document_type: documentType,
       title,
-      storage_bucket: "clinical-documents",
+      storage_bucket: uploadRes.storageBucket,
       storage_path: path,
       mime_type: sniffed.mime,
       file_size_bytes: file.size,
@@ -120,7 +124,11 @@ export async function POST(request: Request) {
     .single();
 
   if (documentError || !document) {
-    await supabase.storage.from("clinical-documents").remove([path]);
+    await deleteClinicalObject({
+      supabaseOrAdmin: supabase,
+      storageBucket: uploadRes.storageBucket,
+      storagePath: path,
+    });
     return NextResponse.json(
       { error: documentError?.message ?? "Document record could not be saved." },
       { status: 400 },

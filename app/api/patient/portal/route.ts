@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { supabaseUrl } from "@/lib/supabase/config";
+import { signClinicalObjectUrl } from "@/lib/storage/clinical-vault";
 
 function adminClient() {
   const secret = process.env.SUPABASE_SECRET_KEY;
@@ -301,9 +302,13 @@ export async function GET(request: Request) {
         docsRes.data.map(async (d: any) => {
           let signedFileUrl: string | null = null;
           if (d.storage_path) {
-            const safeBucket = d.storage_bucket === "clinical-documents" || !d.storage_bucket ? "clinical-documents" : "clinical-documents";
-            const { data: signed } = await admin.storage.from(safeBucket).createSignedUrl(String(d.storage_path), 900);
-            if (signed?.signedUrl) signedFileUrl = signed.signedUrl;
+            const signed = await signClinicalObjectUrl({
+              supabaseOrAdmin: admin,
+              storageBucket: d.storage_bucket,
+              storagePath: d.storage_path,
+              expiresInSeconds: 900,
+            });
+            if (signed) signedFileUrl = signed;
           }
           return {
             id: d.id,

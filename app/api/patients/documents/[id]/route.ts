@@ -1,32 +1,39 @@
 import { NextResponse } from "next/server";
-import { getWorkspace } from "@/lib/workspace";
+import { requireClinicMember } from "@/lib/workspace";
+import { NO_STORE_HEADERS, UUID_RE } from "@/lib/patient/security";
+import { signClinicalObjectUrl } from "@/lib/storage/clinical-vault";
 
 export async function GET(
   _request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  const { supabase, organization } = await getWorkspace();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
-  if (!organization) {
-    return NextResponse.json({ error: "Workspace not found." }, { status: 409 });
+  const gate = await requireClinicMember("member");
+  if (!gate.ok) {
+    return NextResponse.json({ error: gate.error }, { status: gate.status, headers: NO_STORE_HEADERS });
   }
+  const { supabase, organization } = gate;
+
   const { id } = await params;
+  if (!UUID_RE.test(id)) {
+    return NextResponse.json({ error: "Document not found." }, { status: 404, headers: NO_STORE_HEADERS });
+  }
+
   const { data: document } = await supabase
     .from("patient_documents")
     .select("storage_bucket,storage_path")
     .eq("id", id)
     .eq("organization_id", organization.id)
     .maybeSingle();
-  if (!document) return NextResponse.json({ error: "Document not found." }, { status: 404 });
+  if (!document) return NextResponse.json({ error: "Document not found." }, { status: 404, headers: NO_STORE_HEADERS });
 
-  const { data, error } = await supabase.storage
-    .from(document.storage_bucket)
-    .createSignedUrl(document.storage_path, 60);
-  if (error || !data?.signedUrl) {
-    return NextResponse.json({ error: error?.message ?? "Document could not be opened." }, { status: 400 });
+  const signedUrl = await signClinicalObjectUrl({
+    supabaseOrAdmin: supabase,
+    storageBucket: document.storage_bucket,
+    storagePath: document.storage_path,
+    expiresInSeconds: 120,
+  });
+  if (!signedUrl) {
+    return NextResponse.json({ error: "Document could not be opened." }, { status: 400, headers: NO_STORE_HEADERS });
   }
-  return NextResponse.redirect(data.signedUrl);
+  return NextResponse.redirect(signedUrl, { headers: NO_STORE_HEADERS });
 }

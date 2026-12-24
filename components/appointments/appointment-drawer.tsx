@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
+import { compressMedicalImageForUpload } from "@/lib/patient/compress-image";
 import {
   MessageSquare,
   Send,
@@ -228,8 +229,9 @@ export function AppointmentDrawer({
     setUploadingDoc(true);
     setUploadFeedback(null);
     try {
+      const preparedFile = await compressMedicalImageForUpload(uploadFile);
       const fd = new FormData();
-      fd.append("file", uploadFile);
+      fd.append("file", preparedFile);
       fd.append("documentType", uploadType);
       fd.append("title", uploadTitle);
       fd.append("appointmentId", activeAppointment.id);

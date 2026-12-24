@@ -3,6 +3,11 @@ import crypto from "crypto";
 import { normalizeSafePhoneVariants, requireClinicMember } from "@/lib/workspace";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { NO_STORE_HEADERS, UUID_RE, sniffMedicalFile } from "@/lib/patient/security";
+import {
+  deleteClinicalObject,
+  signClinicalObjectUrl,
+  uploadClinicalObject,
+} from "@/lib/storage/clinical-vault";
 
 export const dynamic = "force-dynamic";
 
@@ -93,9 +98,13 @@ export async function GET(request: Request) {
       (documents || []).map(async (d: any) => {
         let signedUrl: string | null = null;
         if (d.storage_path) {
-          const safeBucket = d.storage_bucket === "clinical-documents" || !d.storage_bucket ? "clinical-documents" : "clinical-documents";
-          const { data: signed } = await admin.storage.from(safeBucket).createSignedUrl(String(d.storage_path), 900);
-          signedUrl = signed?.signedUrl ?? `/api/patients/documents/${d.id}`;
+          const signed = await signClinicalObjectUrl({
+            supabaseOrAdmin: admin,
+            storageBucket: d.storage_bucket,
+            storagePath: d.storage_path,
+            expiresInSeconds: 900,
+          });
+          signedUrl = signed ?? `/api/patients/documents/${d.id}`;
         }
         return {
           id: d.id,
@@ -199,19 +208,24 @@ export async function POST(request: Request) {
     const docId = crypto.randomUUID();
     const storagePath = `${organization.id}/${patientId}/${docId}.${sniffed.ext}`;
 
-    const uploadResult = await admin.storage
-      .from("clinical-documents")
-      .upload(storagePath, buffer, {
-        contentType: sniffed.mime,
-        upsert: false,
-      });
+    const uploadResult = await uploadClinicalObject({
+      supabaseOrAdmin: admin,
+      path: storagePath,
+      buffer,
+      mimeType: sniffed.mime,
+    });
 
-    if (uploadResult.error) {
+    if (!uploadResult.ok) {
       return NextResponse.json({ error: "Could not store clinical document securely." }, { status: 500, headers: NO_STORE_HEADERS });
     }
 
-    const { data: signed } = await admin.storage.from("clinical-documents").createSignedUrl(storagePath, 900);
-    const signedUrl = signed?.signedUrl ?? `/api/patients/documents/${docId}`;
+    const signed = await signClinicalObjectUrl({
+      supabaseOrAdmin: admin,
+      storageBucket: uploadResult.storageBucket,
+      storagePath,
+      expiresInSeconds: 900,
+    });
+    const signedUrl = signed ?? `/api/patients/documents/${docId}`;
     const title = customTitle.trim().slice(0, 140) || file.name.replace(/\.[^/.]+$/, "").slice(0, 140) || "Clinical Document";
 
     const { data: insertedDoc, error: insertError } = await admin
@@ -224,7 +238,7 @@ export async function POST(request: Request) {
         uploaded_by_patient: false,
         document_type: documentType,
         title,
-        storage_bucket: "clinical-documents",
+        storage_bucket: uploadResult.storageBucket,
         storage_path: storagePath,
         file_url: null,
         mime_type: sniffed.mime,
@@ -234,7 +248,11 @@ export async function POST(request: Request) {
       .single();
 
     if (insertError) {
-      await admin.storage.from("clinical-documents").remove([storagePath]).catch(() => null);
+      await deleteClinicalObject({
+        supabaseOrAdmin: admin,
+        storageBucket: uploadResult.storageBucket,
+        storagePath,
+      });
       return NextResponse.json({ error: "Could not save document record." }, { status: 500, headers: NO_STORE_HEADERS });
     }
 

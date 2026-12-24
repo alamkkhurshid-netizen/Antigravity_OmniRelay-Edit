@@ -3,6 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import { requireClinicMember } from "@/lib/workspace";
 import { supabaseUrl } from "@/lib/supabase/config";
 import { UUID_RE } from "@/lib/patient/security";
+import { signClinicalObjectUrl } from "@/lib/storage/clinical-vault";
 
 export const dynamic = "force-dynamic";
 
@@ -63,13 +64,14 @@ export async function GET() {
   const reports = await Promise.all(
     (docsQuery.data ?? []).map(async (doc: any) => {
       const p = patientMap[String(doc.patient_id)] ?? { full_name: "Patient", phone: "" };
-      let signedUrl: string | null = null;
-      if (doc.storage_path) {
-        const { data: signed } = await db.storage
-          .from("clinical-documents")
-          .createSignedUrl(String(doc.storage_path), 900);
-        if (signed?.signedUrl) signedUrl = signed.signedUrl;
-      }
+      const signedUrl = doc.storage_path
+        ? await signClinicalObjectUrl({
+            supabaseOrAdmin: db,
+            storageBucket: doc.storage_bucket,
+            storagePath: doc.storage_path,
+            expiresInSeconds: 900,
+          })
+        : null;
       return {
         ...doc,
         file_url: signedUrl,

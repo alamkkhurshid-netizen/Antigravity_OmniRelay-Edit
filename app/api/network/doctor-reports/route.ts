@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { UUID_RE } from "@/lib/patient/security";
+import { signClinicalObjectUrl } from "@/lib/storage/clinical-vault";
 
 export const dynamic = "force-dynamic";
 
@@ -103,13 +104,12 @@ export async function GET() {
     docs.map(async (d: any) => {
       const p = patientMap.get(String(d.patient_id)) ?? { full_name: "Patient", phone: "" };
       const l10 = p.phone.replace(/\D/g, "").slice(-10);
-      let signedUrl: string | null = null;
-      if (d.storage_path) {
-        const { data: signed } = await admin.storage
-          .from("clinical-documents")
-          .createSignedUrl(String(d.storage_path), 900);
-        if (signed?.signedUrl) signedUrl = signed.signedUrl;
-      }
+      const signedUrl = await signClinicalObjectUrl({
+        supabaseOrAdmin: admin,
+        storageBucket: d.storage_bucket,
+        storagePath: d.storage_path,
+        expiresInSeconds: 900,
+      });
       return {
         id: d.id,
         organization_id: d.organization_id,

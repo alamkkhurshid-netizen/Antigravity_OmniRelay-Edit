@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { signClinicalObjectUrl } from "@/lib/storage/clinical-vault";
 
 export const dynamic = "force-dynamic";
 
@@ -168,13 +169,12 @@ export async function GET(request: Request) {
 
   const docsWithUrls = await Promise.all(
     (docsRes.data ?? []).map(async (d: any) => {
-      let url: string | null = null;
-      if (d.storage_path) {
-        const { data: signed } = await admin.storage
-          .from("clinical-documents")
-          .createSignedUrl(String(d.storage_path), 900);
-        if (signed?.signedUrl) url = signed.signedUrl;
-      }
+      const url = await signClinicalObjectUrl({
+        supabaseOrAdmin: admin,
+        storageBucket: d.storage_bucket,
+        storagePath: d.storage_path,
+        expiresInSeconds: 900,
+      });
       return {
         id: d.id,
         title: d.title,

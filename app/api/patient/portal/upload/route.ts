@@ -8,6 +8,11 @@ import {
   sniffMedicalFile,
   verifyPatientPortalSession,
 } from "@/lib/patient/security";
+import {
+  deleteClinicalObject,
+  signClinicalObjectUrl,
+  uploadClinicalObject,
+} from "@/lib/storage/clinical-vault";
 
 export const dynamic = "force-dynamic";
 
@@ -144,19 +149,26 @@ export async function POST(request: Request) {
     const docId = crypto.randomUUID();
     const storagePath = `${targetOrganizationId}/${targetPatientId}/${docId}.${sniffed.ext}`;
 
-    // Strictly private clinical-documents bucket ONLY (never fall back to public buckets)
-    const uploadRes = await admin.storage.from("clinical-documents").upload(storagePath, buffer, {
-      contentType: sniffed.mime,
-      upsert: false,
+    // Store in private Cloudflare R2 clinical bucket (or private Supabase Storage fallback)
+    const uploadRes = await uploadClinicalObject({
+      supabaseOrAdmin: admin,
+      path: storagePath,
+      buffer,
+      mimeType: sniffed.mime,
     });
 
-    if (uploadRes.error) {
-      console.error("[PATIENT_VAULT_UPLOAD] Storage upload error:", uploadRes.error.message);
+    if (!uploadRes.ok) {
+      console.error("[PATIENT_VAULT_UPLOAD] Storage upload error:", uploadRes.error);
       return NextResponse.json({ error: "Could not securely store medical document." }, { status: 500, headers: NO_STORE_HEADERS });
     }
 
-    const { data: signed } = await admin.storage.from("clinical-documents").createSignedUrl(storagePath, 900);
-    const signedUrl = signed?.signedUrl || "";
+    const signedUrl =
+      (await signClinicalObjectUrl({
+        supabaseOrAdmin: admin,
+        storageBucket: uploadRes.storageBucket,
+        storagePath,
+        expiresInSeconds: 900,
+      })) || "";
 
     const title = customTitle.trim().slice(0, 140) || file.name.replace(/\.[^/.]+$/, "").slice(0, 140) || "Medical Report";
 
@@ -166,7 +178,7 @@ export async function POST(request: Request) {
       patient_id: targetPatientId,
       document_type: ["prescription", "lab_report", "imaging", "referral", "consent", "other"].includes(documentType) ? documentType : "lab_report",
       title,
-      storage_bucket: "clinical-documents",
+      storage_bucket: uploadRes.storageBucket,
       storage_path: storagePath,
       file_url: null,
       mime_type: sniffed.mime,
@@ -197,7 +209,11 @@ export async function POST(request: Request) {
     const { data: docRecord, error: insertErr } = docInsert;
 
     if (insertErr) {
-      await admin.storage.from("clinical-documents").remove([storagePath]).catch(() => null);
+      await deleteClinicalObject({
+        supabaseOrAdmin: admin,
+        storageBucket: uploadRes.storageBucket,
+        storagePath,
+      });
       console.error("[PATIENT_VAULT_UPLOAD] Record insertion error:", insertErr.message);
       return NextResponse.json({ error: "Could not link uploaded file to patient vault." }, { status: 500, headers: NO_STORE_HEADERS });
     }

@@ -14,6 +14,7 @@ import {
 } from "@/components/patient/medics-booking-sheets";
 import { createClient } from "@/lib/supabase/client";
 import { expandIndianDose, parseScheduleSlots } from "@/lib/rx/indian-rx-helpers";
+import { compressMedicalImageForUpload } from "@/lib/patient/compress-image";
 import {
   FileText,
   UploadCloud,
@@ -708,10 +709,11 @@ export function PatientPortal({ token }: { token: string }) {
       return;
     }
 
+    const preparedFile = await compressMedicalImageForUpload(selectedFile);
     const formData = new FormData();
-    formData.append("file", selectedFile);
+    formData.append("file", preparedFile);
     formData.append("documentType", uploadType);
-    formData.append("title", uploadTitle || selectedFile.name);
+    formData.append("title", uploadTitle || preparedFile.name);
     if (chosenDoctorName) formData.append("doctorName", chosenDoctorName);
     if (resolvedOrgId) formData.append("organizationId", resolvedOrgId);
     if (chosenChamber?.resource_id) formData.append("resourceId", chosenChamber.resource_id);
