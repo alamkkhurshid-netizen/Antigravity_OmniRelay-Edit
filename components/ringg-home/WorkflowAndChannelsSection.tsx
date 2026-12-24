@@ -32,7 +32,7 @@ const CHANNEL_WORKFLOWS: Record<ChannelKey, ChannelWorkflowConfig> = {
     bullets: [
       "Auto-switches across English, Hindi, Bengali & regional accents",
       "Real-time slot verification before confirming appointments",
-      "Instant 108 emergency guidance + desk escalation boundary",
+      "Emergencies bypass booking: tells callers to dial 108 and transfers to desk",
     ],
     nodes: [
       { step: "Trigger", title: "Inbound or Reminder Call", detail: "Patient dials reception or triggers missed-call recovery." },

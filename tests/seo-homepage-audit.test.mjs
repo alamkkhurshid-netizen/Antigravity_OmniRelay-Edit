@@ -47,6 +47,15 @@ test("SEO & GEO foundations enforce www->apex 301 redirect, AI Voice Agent H1, F
     ));
   assert.deepEqual(sub12Files, [], `Expected >=12px mobile fonts across homepage components, found: ${sub12Files.join(", ")}`);
 
+  for (const f of fs.readdirSync(path.join(ROOT, "components/ringg-home")).filter((x) => x.endsWith(".tsx"))) {
+    const content = fs.readFileSync(path.join(ROOT, "components/ringg-home", f), "utf8");
+    assert.doesNotMatch(
+      content,
+      /Sentiment-Gated|Feedback Guard|Review Protection|Review Guard|108 emergency guidance|GIST lock/i,
+      `Found banned liability/jargon copy in components/ringg-home/${f}`
+    );
+  }
+
   // Guardrail against liability claims, price contradictions, and missing trust routes
   const clinicsEd = fs.readFileSync(path.join(ROOT, "components/clinics/clinics-editorial.tsx"), "utf8");
   const pricingMat = fs.readFileSync(path.join(ROOT, "components/pricing/PricingPlansMatrix.tsx"), "utf8");

@@ -184,9 +184,9 @@ const USE_CASES: Record<TabKey, UseCaseItem[]> = {
     },
     {
       id: "escalation",
-      title: "Urgent 108 guidance & warm handoff",
+      title: "Dial-108 bypass & warm desk transfer",
       vertical: "Clinical Safety",
-      desc: "Trigger 108 emergency guidance immediately on red-flag keywords and escalate complex calls to your human desk.",
+      desc: "Emergencies bypass the booking flow immediately: Maya tells callers to dial 108 and rings your staff.",
       icon: PhoneForwarded,
       previewHeader: "Safety Guardrail",
       previewLang: "Non-Diagnostic Escalation",
