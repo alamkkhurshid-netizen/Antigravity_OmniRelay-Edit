@@ -11,12 +11,13 @@ import {
   type DirectoryClinic,
   type DirectoryDoctor,
   type PortalApptSummary,
+  type VaccineBookingContext,
 } from "@/components/patient/medics-booking-sheets";
 import { createClient } from "@/lib/supabase/client";
 import { expandIndianDose, parseScheduleSlots } from "@/lib/rx/indian-rx-helpers";
 import { compressMedicalImageForUpload } from "@/lib/patient/compress-image";
 import { LabSummaryCard } from "@/components/ocr/lab-summary-card";
-import { PatientVaccineCard } from "@/components/immunization/patient-vaccine-card";
+import { PatientVaccineCard, type PatientVaccineRecord } from "@/components/immunization/patient-vaccine-card";
 import { EncounterMomCard } from "@/components/encounters/encounter-mom-card";
 import type { ParsedDocumentSummary } from "@/lib/ocr/types";
 import type { ConsultationMomSummary } from "@/lib/encounters/mom-types";
@@ -318,6 +319,8 @@ export function PatientPortal({ token }: { token: string }) {
   const [doctorsDirectoryOpen, setDoctorsDirectoryOpen] = useState(false);
   const [reportsHubOpen, setReportsHubOpen] = useState(false);
   const [bookingBanner, setBookingBanner] = useState("");
+  const [bookingVaccineCtx, setBookingVaccineCtx] = useState<VaccineBookingContext | null>(null);
+  const [vaccineRefreshKey, setVaccineRefreshKey] = useState(0);
 
   // Clinical Chat State
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
@@ -963,9 +966,48 @@ export function PatientPortal({ token }: { token: string }) {
       prev ? { ...prev, appointments: [apptRecord, ...prev.appointments] } : prev
     );
     setBookingBanner(`Booking confirmed (${bookingRef}) · ${newAppt.provider}`);
+    setBookingVaccineCtx(null);
+    setVaccineRefreshKey((k) => k + 1);
     if (!isDemoPortal) {
       void load();
     }
+  }
+
+  function handleBookVaccine(rec: PatientVaccineRecord & { beneficiary_name?: string | null }) {
+    const matchedClinic =
+      (rec.organization_id
+        ? directoryClinics.find((c) => c.organization_id === rec.organization_id)
+        : null) ||
+      directoryClinics[0] ||
+      (data?.organization?.id
+        ? {
+            organization_id: data.organization.id,
+            name: data.organization.name || data.business,
+            slug: data.organization.slug || "",
+            locality: data.organization.locality || "",
+            pincode: data.organization.pincode || "",
+            phone: "",
+            locations: [],
+            services: [],
+            resources: [],
+            assignments: [],
+          }
+        : null);
+
+    if (!matchedClinic) {
+      setBookingBanner("No clinic booking page available yet for this vaccine.");
+      return;
+    }
+
+    setBookingVaccineCtx({
+      recordIds: [rec.id],
+      familyMemberId: rec.family_member_id || null,
+      beneficiaryName: rec.beneficiary_name || null,
+      vaccineName: rec.vaccine_name,
+      doseLabel: rec.dose_label,
+      preferredDoctorName: rec.recommended_by_doctor_name || null,
+    });
+    setActiveClinicSheet(matchedClinic);
   }
 
   function switchTab(nextTab: "home" | "care_hub" | "chat" | "schedule" | "profile") {
@@ -2546,7 +2588,11 @@ export function PatientPortal({ token }: { token: string }) {
                         )}
                       </div>
 
-                      <PatientVaccineCard demoMode={isDemoPortal} />
+                      <PatientVaccineCard
+                        demoMode={isDemoPortal}
+                        refreshKey={vaccineRefreshKey}
+                        onBookVaccine={handleBookVaccine}
+                      />
 
                       {data.care_plans.length > 0 && (
                         <div className="space-y-2">
@@ -3136,7 +3182,11 @@ export function PatientPortal({ token }: { token: string }) {
                 demoMode={isDemoPortal}
                 selfName={data.patient.full_name}
                 selfPhone={data.patient.phone || "+91 98300 00000"}
-                onClose={() => setActiveClinicSheet(null)}
+                vaccineContext={bookingVaccineCtx}
+                onClose={() => {
+                  setActiveClinicSheet(null);
+                  setBookingVaccineCtx(null);
+                }}
                 onSelectDoctor={(name) => openDoctorByName(name)}
                 onRescheduleAppt={(appt) => {
                   const found = upcoming.find((u) => u.id === appt.id);

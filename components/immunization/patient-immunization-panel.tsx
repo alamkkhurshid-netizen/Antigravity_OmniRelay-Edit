@@ -65,9 +65,12 @@ export function PatientImmunizationPanel({
   const [quickLotId, setQuickLotId] = useState("");
   const [quickNextDays, setQuickNextDays] = useState<string>("");
 
-  // Pediatric IAP/UIP builder
+  // Pediatric IAP/UIP & Maternal OB-GYN builder
   const [dobInput, setDobInput] = useState(patientDob?.slice(0, 10) || "");
-  const [program, setProgram] = useState<"iap" | "uip">("iap");
+  const [lmpInput, setLmpInput] = useState("");
+  const [priorTdInput, setPriorTdInput] = useState("0");
+  const [doctorAttrInput, setDoctorAttrInput] = useState("");
+  const [program, setProgram] = useState<"iap" | "uip" | "maternal">("iap");
 
   // Add lot form
   const [lotVaccine, setLotVaccine] = useState("");
@@ -101,7 +104,7 @@ export function PatientImmunizationPanel({
 
   async function handleApplySchedule(e: React.FormEvent) {
     e.preventDefault();
-    if (!dobInput || busy) return;
+    if ((program === "maternal" ? !lmpInput : !dobInput) || busy) return;
     setBusy(true);
     setError("");
     setBanner("");
@@ -110,9 +113,12 @@ export function PatientImmunizationPanel({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          action: "apply_pediatric_schedule",
+          action: program === "maternal" ? "apply_maternal_schedule" : "apply_pediatric_schedule",
           patientId,
-          dateOfBirth: dobInput,
+          dateOfBirth: program === "maternal" ? null : dobInput,
+          pregnancyLmp: program === "maternal" ? lmpInput : null,
+          priorTdDoses: program === "maternal" ? Number(priorTdInput || 0) : undefined,
+          recommendedByDoctorName: doctorAttrInput.trim() || null,
           program,
           scheduleNextReminder: true,
         }),
@@ -121,8 +127,36 @@ export function PatientImmunizationPanel({
       if (!res.ok) {
         setError(String(json.error || "Could not generate vaccine schedule."));
       } else {
-        setBanner(`Added ${json.created_count} ${program.toUpperCase()} milestone(s) & scheduled next dose reminder.`);
+        const eddText = json.edd_date ? ` · EDD ${json.edd_date}` : "";
+        setBanner(`Added ${json.created_count} ${program.toUpperCase()} milestone(s)${eddText} & scheduled next dose reminder.`);
         setShowChildSchedule(false);
+        await load();
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleShiftDates(shiftDays: number) {
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    setBanner("");
+    try {
+      const res = await fetch("/api/immunization", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "shift_pending_dates",
+          patientId,
+          shiftDays,
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(String(json.error || "Could not shift due dates."));
+      } else {
+        setBanner(`Shifted ${json.shifted_count} pending due milestone(s) & reminders by +${shiftDays} days.`);
         await load();
       }
     } finally {
@@ -190,7 +224,11 @@ export function PatientImmunizationPanel({
       if (!res.ok) {
         setError(String(json.error || "Unable to complete milestone."));
       } else {
-        setBanner(`Marked ${rec.vaccine_name} given & issued QR Certificate ${json.record?.certificate_code || ""}.`);
+        const nextTxt = json.nextMilestone?.vaccine_name
+          ? ` · Next reminder auto-set: ${json.nextMilestone.vaccine_name} (${json.nextMilestone.due_date})`
+          : "";
+        const waTxt = json.whatsappStatus ? ` · WhatsApp ${json.whatsappStatus}` : "";
+        setBanner(`Marked ${rec.vaccine_name} given · QR ${json.record?.certificate_code || ""}${waTxt}${nextTxt}`);
         await load();
       }
     } finally {
@@ -257,8 +295,19 @@ export function PatientImmunizationPanel({
             }}
             className="inline-flex h-8 items-center gap-1 rounded-lg border border-teal-300 bg-teal-50 px-2.5 text-[11px] font-bold text-teal-900 hover:bg-teal-100 cursor-pointer"
           >
-            <Baby className="size-3.5" /> Child IAP/UIP
+            <Baby className="size-3.5" /> Child / Maternal
           </button>
+          {(dueCount > 0 || overdueCount > 0) && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void handleShiftDates(14)}
+              title="Doctor deferral: shift remaining due dates by +14 days"
+              className="inline-flex h-8 items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-2.5 text-[11px] font-bold text-amber-900 hover:bg-amber-100 cursor-pointer disabled:opacity-50"
+            >
+              Defer +14d
+            </button>
+          )}
           <button
             type="button"
             onClick={() => {
@@ -297,28 +346,66 @@ export function PatientImmunizationPanel({
 
       {showChildSchedule && (
         <form onSubmit={handleApplySchedule} className="rounded-xl border border-teal-200 bg-teal-50/40 p-3 space-y-2.5">
-          <div className="text-xs font-bold text-slate-900">1-Click Pediatric Schedule (Birth to 12 Yrs)</div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <div className="text-xs font-bold text-slate-900">1-Click Pediatric or Maternal Schedule Builder</div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
             <div>
-              <label className="text-[10px] font-bold uppercase text-slate-500 block mb-0.5">Child Date of Birth</label>
-              <input
-                type="date"
-                required
-                value={dobInput}
-                onChange={(e) => setDobInput(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
-              />
-            </div>
-            <div>
-              <label className="text-[10px] font-bold uppercase text-slate-500 block mb-0.5">Guideline</label>
+              <label className="text-[10px] font-bold uppercase text-slate-500 block mb-0.5">Guideline Track</label>
               <select
                 value={program}
-                onChange={(e) => setProgram(e.target.value as "iap" | "uip")}
+                onChange={(e) => setProgram(e.target.value as "iap" | "uip" | "maternal")}
                 className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
               >
-                <option value="iap">Indian IAP (Full Private Schedule)</option>
-                <option value="uip">Govt UIP Schedule</option>
+                <option value="iap">Indian IAP Pediatric (Birth–12y)</option>
+                <option value="uip">Govt UIP Pediatric Schedule</option>
+                <option value="maternal">Maternal / OB-GYN (LMP → Td/Tdap)</option>
               </select>
+            </div>
+            {program === "maternal" ? (
+              <>
+                <div>
+                  <label className="text-[10px] font-bold uppercase text-slate-500 block mb-0.5">Last Menstrual Period (LMP)</label>
+                  <input
+                    type="date"
+                    required
+                    value={lmpInput}
+                    onChange={(e) => setLmpInput(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="text-[10px] font-bold uppercase text-slate-500 block mb-0.5">Prior Td Doses (Last 3 yrs)</label>
+                  <select
+                    value={priorTdInput}
+                    onChange={(e) => setPriorTdInput(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                  >
+                    <option value="0">0 doses (Needs Td-1 &amp; Td-2)</option>
+                    <option value="1">1 dose</option>
+                    <option value="2">2+ doses (Single Booster)</option>
+                  </select>
+                </div>
+              </>
+            ) : (
+              <div>
+                <label className="text-[10px] font-bold uppercase text-slate-500 block mb-0.5">Child Date of Birth</label>
+                <input
+                  type="date"
+                  required
+                  value={dobInput}
+                  onChange={(e) => setDobInput(e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                />
+              </div>
+            )}
+            <div>
+              <label className="text-[10px] font-bold uppercase text-slate-500 block mb-0.5">Attending Doctor (Optional)</label>
+              <input
+                type="text"
+                value={doctorAttrInput}
+                onChange={(e) => setDoctorAttrInput(e.target.value)}
+                placeholder="e.g. Dr. Mehta"
+                className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+              />
             </div>
           </div>
           <div className="flex justify-end gap-2">

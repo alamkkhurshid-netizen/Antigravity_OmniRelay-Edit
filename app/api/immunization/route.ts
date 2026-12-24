@@ -1,12 +1,17 @@
 import { NextResponse } from "next/server";
 import { requireClinicMember } from "@/lib/workspace";
-import { NO_STORE_HEADERS, UUID_RE, getIstDateKey } from "@/lib/patient/security";
+import { NO_STORE_HEADERS, UUID_RE, getIstDateKey, normalizeCanonicalPhone } from "@/lib/patient/security";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { dispatchPatientVaultWhatsapp } from "@/lib/patient/send-rx-whatsapp";
 import {
   generateCertificateCode,
   signVaccineCertificate,
 } from "@/lib/immunization/certificate";
 import {
+  computeEddFromLmp,
+  generateMaternalSchedule,
   generatePediatricSchedule,
+  shiftIsoDateByDays,
   type ImmunizationProgram,
 } from "@/lib/immunization/schedules";
 
@@ -23,6 +28,8 @@ export async function GET(request: Request) {
 
   const { searchParams } = new URL(request.url);
   const patientId = searchParams.get("patientId")?.trim() || "";
+  const familyMemberId = searchParams.get("familyMemberId")?.trim() || "";
+  const includeQueue = searchParams.get("includeQueue") === "true";
 
   let recQuery = supabase
     .from("immunization_records")
@@ -37,6 +44,9 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: "Invalid patientId." }, { status: 400, headers: NO_STORE_HEADERS });
     }
     recQuery = recQuery.eq("patient_id", patientId);
+  }
+  if (familyMemberId && UUID_RE.test(familyMemberId)) {
+    recQuery = recQuery.eq("family_member_id", familyMemberId);
   }
 
   const [recRes, lotRes, driveRes] = await Promise.all([
@@ -72,11 +82,70 @@ export async function GET(request: Request) {
     return { ...r, status: computedStatus };
   });
 
+  if (!includeQueue) {
+    return NextResponse.json(
+      {
+        records: normalizedRecords,
+        lots: lotRes.data ?? [],
+        drives: driveRes.data ?? [],
+      },
+      { headers: NO_STORE_HEADERS }
+    );
+  }
+
+  // Reception / Pediatrician Closed-Loop Queue: Booked Vaccination Visits + Due/Overdue Recall List
+  const nextWeekIso = shiftIsoDateByDays(todayKey, 7) || todayKey;
+  const [{ data: bookedAppts }, { data: recallRows }] = await Promise.all([
+    supabase
+      .from("appointments")
+      .select("id, customer_name, customer_phone, starts_at, status, visit_category, immunization_record_ids, family_member_id, resource:booking_resources(id, name)")
+      .eq("organization_id", organization.id)
+      .in("status", ["pending", "confirmed", "arrived"])
+      .gte("starts_at", new Date(Date.now() - 6 * 3600000).toISOString())
+      .order("starts_at", { ascending: true })
+      .limit(120),
+    supabase
+      .from("immunization_records")
+      .select("id, patient_id, family_member_id, vaccine_name, dose_label, due_date, status, recommended_by_doctor_name, booking_appointment_id, pre_screen_notes, patient:patient_profiles(full_name, phone)")
+      .eq("organization_id", organization.id)
+      .in("status", ["due", "scheduled", "overdue"])
+      .lte("due_date", nextWeekIso)
+      .order("due_date", { ascending: true })
+      .limit(80),
+  ]);
+
+  const vaccinationVisits = (bookedAppts ?? []).filter(
+    (a: any) =>
+      a.visit_category === "vaccination" ||
+      (Array.isArray(a.immunization_record_ids) && a.immunization_record_ids.length > 0)
+  );
+
+  const dueRecall = (recallRows ?? []).map((r: any) => {
+    const p = Array.isArray(r.patient) ? r.patient[0] : r.patient;
+    const effStatus = r.status === "due" && r.due_date && String(r.due_date) < todayKey ? "overdue" : r.status;
+    return {
+      id: r.id,
+      patient_id: r.patient_id,
+      family_member_id: r.family_member_id,
+      patient_name: p?.full_name || "Patient",
+      patient_phone: p?.phone || "",
+      vaccine_name: r.vaccine_name,
+      dose_label: r.dose_label,
+      due_date: r.due_date,
+      status: effStatus,
+      recommended_by_doctor_name: r.recommended_by_doctor_name,
+      booking_appointment_id: r.booking_appointment_id,
+      pre_screen_notes: r.pre_screen_notes,
+    };
+  });
+
   return NextResponse.json(
     {
       records: normalizedRecords,
       lots: lotRes.data ?? [],
       drives: driveRes.data ?? [],
+      bookedVisits: vaccinationVisits,
+      dueRecall,
     },
     { headers: NO_STORE_HEADERS }
   );
@@ -148,41 +217,81 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Patient not found in this clinic." }, { status: 404, headers: NO_STORE_HEADERS });
   }
 
-  if (action === "apply_pediatric_schedule") {
-    const dob = String(body.dateOfBirth ?? patient.date_of_birth ?? "").trim().slice(0, 10);
-    const program: ImmunizationProgram = body.program === "uip" ? "uip" : "iap";
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(dob)) {
-      return NextResponse.json(
-        { error: "Child Date of Birth (YYYY-MM-DD) is required to build schedule." },
-        { status: 400, headers: NO_STORE_HEADERS }
-      );
+  if (action === "apply_pediatric_schedule" || action === "apply_maternal_schedule") {
+    const program: ImmunizationProgram =
+      action === "apply_maternal_schedule" || body.program === "maternal"
+        ? "maternal"
+        : body.program === "uip"
+          ? "uip"
+          : "iap";
+    const familyMemberIdRaw = body.familyMemberId ? String(body.familyMemberId).trim() : "";
+    const familyMemberId = UUID_RE.test(familyMemberIdRaw) ? familyMemberIdRaw : null;
+    const doctorIdRaw = body.recommendedByDoctorId ? String(body.recommendedByDoctorId).trim() : "";
+    const recommendedByDoctorId = UUID_RE.test(doctorIdRaw) ? doctorIdRaw : null;
+    const recommendedByDoctorName = body.recommendedByDoctorName
+      ? String(body.recommendedByDoctorName).trim().slice(0, 120)
+      : body.doctorName
+        ? String(body.doctorName).trim().slice(0, 120)
+        : null;
+
+    let milestones: ReturnType<typeof generatePediatricSchedule> = [];
+    let eddDate: string | null = null;
+
+    if (program === "maternal") {
+      const lmp = String(body.pregnancyLmp ?? body.lmpDate ?? "").trim().slice(0, 10);
+      const priorTd = Math.max(0, Math.min(5, Math.round(Number(body.priorTdDoses ?? 0))));
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(lmp)) {
+        return NextResponse.json(
+          { error: "Last Menstrual Period (LMP YYYY-MM-DD) is required for maternal schedule." },
+          { status: 400, headers: NO_STORE_HEADERS }
+        );
+      }
+      milestones = generateMaternalSchedule(lmp, priorTd);
+      eddDate = computeEddFromLmp(lmp);
+    } else {
+      const dob = String(body.dateOfBirth ?? patient.date_of_birth ?? "").trim().slice(0, 10);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(dob)) {
+        return NextResponse.json(
+          { error: "Child Date of Birth (YYYY-MM-DD) is required to build schedule." },
+          { status: 400, headers: NO_STORE_HEADERS }
+        );
+      }
+      if (!patient.date_of_birth && !familyMemberId) {
+        await supabase
+          .from("patient_profiles")
+          .update({ date_of_birth: dob })
+          .eq("id", patient.id)
+          .eq("organization_id", organization.id);
+      }
+      milestones = generatePediatricSchedule(dob, program);
     }
 
-    if (!patient.date_of_birth) {
-      await supabase
-        .from("patient_profiles")
-        .update({ date_of_birth: dob })
-        .eq("id", patient.id)
-        .eq("organization_id", organization.id);
-    }
-
-    const milestones = generatePediatricSchedule(dob, program);
-    const { data: existing } = await supabase
+    let existingQuery = supabase
       .from("immunization_records")
       .select("milestone_key")
       .eq("organization_id", organization.id)
       .eq("patient_id", patient.id);
+    if (familyMemberId) {
+      existingQuery = existingQuery.eq("family_member_id", familyMemberId);
+    }
+    const { data: existing } = await existingQuery;
 
     const existingKeys = new Set(
       (existing ?? []).map((x: any) => String(x.milestone_key || "")).filter(Boolean)
     );
+
+    const scheduleSource =
+      program === "maternal" ? "maternal_obgyn" : program === "uip" ? "uip_india" : "iap_2026";
 
     const toInsert = milestones
       .filter((m) => !existingKeys.has(m.milestone_key))
       .map((m) => ({
         organization_id: organization.id,
         patient_id: patient.id,
-        schedule_source: program === "uip" ? "uip_india" : "iap_2026",
+        family_member_id: familyMemberId,
+        recommended_by_doctor_id: recommendedByDoctorId,
+        recommended_by_doctor_name: recommendedByDoctorName,
+        schedule_source: scheduleSource,
         vaccine_name: m.vaccine_name,
         dose_label: `${m.age_label} · ${m.dose_label}`,
         milestone_key: m.milestone_key,
@@ -209,9 +318,10 @@ export async function POST(request: Request) {
           .insert({
             organization_id: organization.id,
             patient_id: patient.id,
-            patient_name: patient.full_name,
+            family_member_id: familyMemberId,
+            patient_name: body.beneficiaryName ? String(body.beneficiaryName).trim().slice(0, 120) : patient.full_name,
             patient_phone: patient.phone,
-            doctor_name: body.doctorName ? String(body.doctorName).trim() : null,
+            doctor_name: recommendedByDoctorName,
             followup_type: "vaccination",
             vaccine_name: nextDue.vaccine_name,
             dose_number: nextDue.dose_label,
@@ -234,8 +344,94 @@ export async function POST(request: Request) {
     }
 
     return NextResponse.json(
-      { ok: true, created_count: toInsert.length, total_milestones: milestones.length },
+      { ok: true, created_count: toInsert.length, total_milestones: milestones.length, edd_date: eddDate },
       { status: 201, headers: NO_STORE_HEADERS }
+    );
+  }
+
+  if (action === "shift_pending_dates") {
+    const shiftDays = Math.round(Number(body.shiftDays ?? 0));
+    if (!Number.isFinite(shiftDays) || shiftDays < -30 || shiftDays > 365 || shiftDays === 0) {
+      return NextResponse.json({ error: "Shift days must be between -30 and 365." }, { status: 400, headers: NO_STORE_HEADERS });
+    }
+    const familyMemberId = body.familyMemberId && UUID_RE.test(String(body.familyMemberId))
+      ? String(body.familyMemberId)
+      : null;
+
+    let q = supabase
+      .from("immunization_records")
+      .select("id, due_date, followup_id")
+      .eq("organization_id", organization.id)
+      .eq("patient_id", patient.id)
+      .in("status", ["due", "overdue", "scheduled"]);
+    if (familyMemberId) q = q.eq("family_member_id", familyMemberId);
+
+    const { data: pendingRows } = await q.limit(100);
+    const todayKey = getIstDateKey();
+    let updatedCount = 0;
+
+    for (const row of pendingRows ?? []) {
+      const shifted = row.due_date ? shiftIsoDateByDays(String(row.due_date), shiftDays) : null;
+      if (!shifted) continue;
+      const newStatus = shifted < todayKey ? "overdue" : "due";
+      await supabase
+        .from("immunization_records")
+        .update({ due_date: shifted, status: newStatus, updated_at: new Date().toISOString() })
+        .eq("id", row.id)
+        .eq("organization_id", organization.id);
+      if (row.followup_id) {
+        await supabase
+          .from("patient_followups")
+          .update({ due_at: new Date(`${shifted}T10:00:00+05:30`).toISOString(), updated_at: new Date().toISOString() })
+          .eq("id", row.followup_id)
+          .eq("organization_id", organization.id)
+          .in("status", ["pending", "notified", "booked"]);
+      }
+      updatedCount++;
+    }
+
+    return NextResponse.json({ ok: true, shifted_count: updatedCount, shift_days: shiftDays }, { headers: NO_STORE_HEADERS });
+  }
+
+  if (action === "send_recall_whatsapp") {
+    const recordIdRaw = String(body.recordId ?? "").trim();
+    if (!patient.phone || normalizeCanonicalPhone(patient.phone).last10.length !== 10) {
+      return NextResponse.json({ error: "Patient WhatsApp mobile number is missing." }, { status: 400, headers: NO_STORE_HEADERS });
+    }
+    const { data: rec } = UUID_RE.test(recordIdRaw)
+      ? await supabase
+          .from("immunization_records")
+          .select("id, vaccine_name, dose_label, due_date")
+          .eq("id", recordIdRaw)
+          .eq("organization_id", organization.id)
+          .maybeSingle()
+      : { data: null };
+
+    const { data: bp } = await supabase
+      .from("booking_pages")
+      .select("slug")
+      .eq("organization_id", organization.id)
+      .eq("active", true)
+      .limit(1)
+      .maybeSingle();
+
+    const siteBase = process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/+$/, "") || "https://synthycon.com";
+    const bookLink = bp?.slug ? `${siteBase}/book/${bp.slug}` : `${siteBase}/patient`;
+    const vaccineDesc = rec ? `${rec.vaccine_name} (${rec.dose_label})` : "scheduled immunization";
+    const dueInfo = rec?.due_date ? ` due ${rec.due_date}` : "";
+
+    const wa = await dispatchPatientVaultWhatsapp({
+      admin: createAdminClient(),
+      organizationId: organization.id,
+      organizationName: organization.name,
+      patientName: patient.full_name,
+      rawPhone: patient.phone,
+      customMessage: `Synthycon Care Reminder from ${organization.name}: ${patient.full_name || "Your"} ${vaccineDesc}${dueInfo} is ready. Book your slot cleanly here: ${bookLink}`,
+    });
+
+    return NextResponse.json(
+      { ok: true, deliveryStatus: wa.deliveryStatus },
+      { headers: NO_STORE_HEADERS }
     );
   }
 
@@ -245,6 +441,9 @@ export async function POST(request: Request) {
     const route = VALID_ROUTES.has(String(body.route)) ? String(body.route) : "IM";
     const lotIdRaw = String(body.lotId ?? "").trim();
     const recordIdRaw = String(body.recordId ?? "").trim();
+    const familyMemberId = body.familyMemberId && UUID_RE.test(String(body.familyMemberId))
+      ? String(body.familyMemberId)
+      : null;
     const administeredIso = new Date().toISOString();
 
     let batchLotNumber = body.batchLotNumber
@@ -258,53 +457,22 @@ export async function POST(request: Request) {
     let resolvedLotId: string | null = null;
 
     if (UUID_RE.test(lotIdRaw)) {
-      const todayKey = getIstDateKey();
-      const { data: lot } = await supabase
-        .from("vaccine_inventory_lots")
-        .select("id, brand_name, batch_lot_number, expiry_date, doses_remaining")
-        .eq("id", lotIdRaw)
-        .eq("organization_id", organization.id)
-        .maybeSingle();
+      const { data: lotResult, error: lotRpcErr } = await supabase.rpc("consume_vaccine_lot_dose", {
+        p_organization_id: organization.id,
+        p_lot_id: lotIdRaw,
+      });
 
-      if (!lot) {
-        return NextResponse.json({ error: "Selected vaccine batch lot not found." }, { status: 404, headers: NO_STORE_HEADERS });
-      }
-      if (lot.expiry_date && String(lot.expiry_date) < todayKey) {
+      if (lotRpcErr || !lotResult || lotResult.ok !== true) {
         return NextResponse.json(
-          { error: `Safety Block: Batch Lot ${lot.batch_lot_number} expired on ${lot.expiry_date}. Please select a valid non-expired batch.` },
-          { status: 400, headers: NO_STORE_HEADERS }
-        );
-      }
-      if (lot.doses_remaining <= 0) {
-        return NextResponse.json(
-          { error: `Batch Lot ${lot.batch_lot_number} has 0 remaining doses.` },
+          { error: String(lotResult?.error || lotRpcErr?.message || "Could not deduct batch lot.") },
           { status: 400, headers: NO_STORE_HEADERS }
         );
       }
 
-      resolvedLotId = lot.id;
-      batchLotNumber = batchLotNumber || lot.batch_lot_number;
-      brandName = brandName || lot.brand_name;
-      expiryDate = expiryDate || lot.expiry_date;
-
-      const { data: deducted } = await supabase
-        .from("vaccine_inventory_lots")
-        .update({
-          doses_remaining: lot.doses_remaining - 1,
-          updated_at: administeredIso,
-        })
-        .eq("id", lot.id)
-        .eq("organization_id", organization.id)
-        .gt("doses_remaining", 0)
-        .select("id")
-        .maybeSingle();
-
-      if (!deducted) {
-        return NextResponse.json(
-          { error: `Batch Lot ${lot.batch_lot_number} is out of stock.` },
-          { status: 409, headers: NO_STORE_HEADERS }
-        );
-      }
+      resolvedLotId = lotResult.lot_id ?? lotIdRaw;
+      batchLotNumber = batchLotNumber || lotResult.batch_lot_number;
+      brandName = brandName || lotResult.brand_name;
+      expiryDate = expiryDate || lotResult.expiry_date;
     }
 
     const administeredBy =
@@ -330,6 +498,8 @@ export async function POST(request: Request) {
         patientId: patient.id,
         vaccineName: existingRec.vaccine_name,
         administeredDateIso: administeredIso,
+        doseLabel: String(existingRec.dose_label || ""),
+        batchLotNumber,
       });
 
       const { data: updated, error: updErr } = await supabase
@@ -367,7 +537,76 @@ export async function POST(request: Request) {
           .eq("organization_id", organization.id);
       }
 
-      return NextResponse.json({ ok: true, record: updated }, { headers: NO_STORE_HEADERS });
+      // Auto-schedule NEXT pending milestone's reminder so the closed loop never breaks
+      let nextQ = supabase
+        .from("immunization_records")
+        .select("id, vaccine_name, dose_label, due_date, followup_id, recommended_by_doctor_name")
+        .eq("organization_id", organization.id)
+        .eq("patient_id", patient.id)
+        .in("status", ["due", "overdue"])
+        .neq("id", existingRec.id)
+        .order("due_date", { ascending: true, nullsFirst: false })
+        .limit(1);
+      if (existingRec.family_member_id) {
+        nextQ = nextQ.eq("family_member_id", existingRec.family_member_id);
+      }
+
+      const { data: nextList } = await nextQ;
+      const nextMilestone = nextList?.[0] ?? null;
+      let nextFollowupId: string | null = nextMilestone?.followup_id ?? null;
+
+      if (nextMilestone && !nextMilestone.followup_id && nextMilestone.due_date && patient.phone) {
+        const { data: fuNext } = await supabase
+          .from("patient_followups")
+          .insert({
+            organization_id: organization.id,
+            patient_id: patient.id,
+            family_member_id: existingRec.family_member_id || null,
+            patient_name: patient.full_name,
+            patient_phone: patient.phone,
+            doctor_name: nextMilestone.recommended_by_doctor_name || existingRec.recommended_by_doctor_name || administeredBy,
+            followup_type: "vaccination",
+            vaccine_name: nextMilestone.vaccine_name,
+            dose_number: nextMilestone.dose_label,
+            due_at: new Date(`${nextMilestone.due_date}T10:00:00+05:30`).toISOString(),
+            priority: "high",
+            status: "pending",
+          })
+          .select("id")
+          .maybeSingle();
+
+        if (fuNext?.id) {
+          nextFollowupId = fuNext.id;
+          await supabase
+            .from("immunization_records")
+            .update({ followup_id: fuNext.id })
+            .eq("id", nextMilestone.id)
+            .eq("organization_id", organization.id);
+        }
+      }
+
+      let whatsappStatus: string | null = null;
+      if (body.sendWhatsapp !== false && patient.phone && normalizeCanonicalPhone(patient.phone).last10.length === 10) {
+        const siteBase = process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/+$/, "") || "https://synthycon.com";
+        const certUrl = `${siteBase}/verify/vaccine/${certCode}`;
+        const nextLine = nextMilestone?.due_date
+          ? ` Next due: ${nextMilestone.vaccine_name} on ${nextMilestone.due_date}.`
+          : "";
+        const wa = await dispatchPatientVaultWhatsapp({
+          admin: createAdminClient(),
+          organizationId: organization.id,
+          organizationName: organization.name,
+          patientName: patient.full_name,
+          rawPhone: patient.phone,
+          customMessage: `${organization.name}: ${existingRec.vaccine_name} (${existingRec.dose_label}) recorded. Verified QR Cert (${certCode}): ${certUrl}.${nextLine}`,
+        }).catch(() => null);
+        whatsappStatus = wa?.deliveryStatus || null;
+      }
+
+      return NextResponse.json(
+        { ok: true, record: updated, nextMilestone, nextFollowupId, whatsappStatus },
+        { headers: NO_STORE_HEADERS }
+      );
     }
 
     if (!vaccineName) {
@@ -381,6 +620,8 @@ export async function POST(request: Request) {
       patientId: patient.id,
       vaccineName,
       administeredDateIso: administeredIso,
+      doseLabel,
+      batchLotNumber,
     });
 
     const { data: inserted, error: insErr } = await supabase
@@ -388,6 +629,7 @@ export async function POST(request: Request) {
       .insert({
         organization_id: organization.id,
         patient_id: patient.id,
+        family_member_id: familyMemberId,
         schedule_source: body.scheduleSource === "adult_travel" ? "adult_travel" : "solo_quick",
         vaccine_name: vaccineName,
         dose_label: doseLabel,
@@ -425,6 +667,7 @@ export async function POST(request: Request) {
           .insert({
             organization_id: organization.id,
             patient_id: patient.id,
+            family_member_id: familyMemberId,
             patient_name: patient.full_name,
             patient_phone: patient.phone,
             doctor_name: administeredBy,
@@ -443,6 +686,7 @@ export async function POST(request: Request) {
       await supabase.from("immunization_records").insert({
         organization_id: organization.id,
         patient_id: patient.id,
+        family_member_id: familyMemberId,
         schedule_source: body.scheduleSource === "adult_travel" ? "adult_travel" : "solo_quick",
         vaccine_name: vaccineName,
         dose_label: "Next Booster Due",

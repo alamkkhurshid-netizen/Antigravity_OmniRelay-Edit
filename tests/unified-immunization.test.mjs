@@ -1,6 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { generatePediatricSchedule } from "../lib/immunization/schedules.ts";
+import {
+  computeEddFromLmp,
+  generateMaternalSchedule,
+  generatePediatricSchedule,
+  shiftIsoDateByDays,
+} from "../lib/immunization/schedules.ts";
 import {
   generateCertificateCode,
   maskRecipientName,
@@ -93,4 +98,23 @@ test("parseCampRosterSpreadsheet deduplicates 10-digit phones cleanly", () => {
   assert.equal(parsed.length, 2);
   assert.equal(parsed[0].phone, "+919876543210");
   assert.equal(parsed[1].fullName, "Ananya Sen");
+});
+
+test("generateMaternalSchedule computes EDD and Td/Tdap milestones cleanly", () => {
+  assert.equal(computeEddFromLmp("2026-01-01"), "2026-10-08");
+  const ref = new Date("2026-02-01T12:00:00Z");
+
+  const firstPregnancy = generateMaternalSchedule("2026-01-01", 0, ref);
+  assert.equal(firstPregnancy.some((m) => m.milestone_key === "maternal_td1"), true);
+  assert.equal(firstPregnancy.some((m) => m.milestone_key === "maternal_td2"), true);
+  assert.equal(firstPregnancy.some((m) => m.milestone_key === "maternal_tdap"), true);
+
+  const boosterOnly = generateMaternalSchedule("2026-01-01", 2, ref);
+  assert.equal(boosterOnly.some((m) => m.milestone_key === "maternal_td_booster"), true);
+  assert.equal(boosterOnly.some((m) => m.milestone_key === "maternal_td2"), false);
+});
+
+test("shiftIsoDateByDays shifts pending due dates accurately", () => {
+  assert.equal(shiftIsoDateByDays("2026-05-01", 14), "2026-05-15");
+  assert.equal(shiftIsoDateByDays("bad-date", 14), null);
 });

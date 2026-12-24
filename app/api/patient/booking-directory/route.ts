@@ -419,6 +419,14 @@ export async function POST(request: Request) {
       contact_name?: string;
       contact_phone?: string;
       care_consent?: boolean;
+      care_communications_consent?: boolean;
+      family_member_id?: string | null;
+      immunization_record_ids?: string[];
+      pre_screen?: {
+        fever_today?: boolean;
+        known_allergy?: boolean;
+        prior_reaction?: boolean;
+      };
       notes?: string;
       service_name?: string;
       clinic_name?: string;
@@ -497,6 +505,14 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Patient name and a valid 10-digit phone number are required." }, { status: 400, headers });
     }
 
+    const effectiveConsent = body.care_consent ?? body.care_communications_consent;
+    const requestedImmIds = Array.isArray(body.immunization_record_ids)
+      ? body.immunization_record_ids.map((id) => String(id).trim()).filter((id) => UUID_RE.test(id)).slice(0, 10)
+      : [];
+    const requestedFamId = body.family_member_id && UUID_RE.test(String(body.family_member_id).trim())
+      ? String(body.family_member_id).trim()
+      : null;
+
     const { data: created, error: createErr } = await admin.rpc("create_public_appointment_v2", {
       p_slug: pSlug,
       p_resource_id: pResource,
@@ -508,8 +524,9 @@ export async function POST(request: Request) {
       p_customer_email: patientProf.email || "",
       p_notes: String(body.notes ?? "").trim().slice(0, 300) || (isOther ? `Booked via Care Pass for ${normalizedRelation}` : "Booked via Care Pass"),
       p_intake: {
-        care_communications_consent: isOther ? body.care_consent === true : body.care_consent !== false,
+        care_communications_consent: isOther ? effectiveConsent === true : effectiveConsent !== false,
         marketing_consent: false,
+        ...(body.pre_screen ? { vaccine_pre_screen: body.pre_screen } : {}),
       },
     });
 
@@ -527,6 +544,91 @@ export async function POST(request: Request) {
     });
     if (identErr) {
       console.warn("[PATIENT_BOOKING_DIR_POST] Identity attach warning:", identErr.message);
+    }
+
+    // Closed-loop vaccination linkage (verify caller owns family_member_id & immunization_record_ids)
+    if (created.appointment_id && (requestedImmIds.length > 0 || requestedFamId)) {
+      let verifiedFamId: string | null = null;
+      const callerE164 = normalizeCanonicalPhone(patientProf.phone).e164;
+      if (requestedFamId && callerE164.length >= 10) {
+        const { data: acct } = await admin
+          .from("patient_accounts")
+          .select("id")
+          .eq("phone_e164", callerE164)
+          .maybeSingle();
+        if (acct?.id) {
+          const { data: fam } = await admin
+            .from("patient_family_members")
+            .select("id")
+            .eq("id", requestedFamId)
+            .eq("account_id", acct.id)
+            .maybeSingle();
+          if (fam?.id) verifiedFamId = String(fam.id);
+        }
+      }
+
+      let verifiedImmIds: string[] = [];
+      if (requestedImmIds.length > 0) {
+        const allowedPatientIds = new Set<string>([String(patientProf.id)]);
+        const { last10 } = normalizeCanonicalPhone(patientProf.phone);
+        const callerVerified =
+          patientProf.identity_status === "verified" ||
+          patientProf.identity_status === "staff_verified";
+        if (callerVerified && last10.length === 10) {
+          const { data: linked } = await admin
+            .from("patient_profiles")
+            .select("id")
+            .in("identity_status", ["verified", "staff_verified"])
+            .ilike("phone", `%${last10}`)
+            .limit(20);
+          for (const p of linked ?? []) {
+            if (p.id) allowedPatientIds.add(String(p.id));
+          }
+        }
+
+        const { data: ownedRecs } = await admin
+          .from("immunization_records")
+          .select("id, followup_id")
+          .in("id", requestedImmIds)
+          .in("patient_id", Array.from(allowedPatientIds));
+
+        verifiedImmIds = (ownedRecs ?? []).map((r: any) => String(r.id));
+        const followupIds = (ownedRecs ?? []).map((r: any) => r.followup_id).filter(Boolean).map(String);
+
+        if (verifiedImmIds.length > 0) {
+          await admin
+            .from("immunization_records")
+            .update({
+              booking_appointment_id: created.appointment_id,
+              status: "scheduled",
+              ...(body.pre_screen ? { pre_screen_notes: body.pre_screen } : {}),
+              updated_at: new Date().toISOString(),
+            })
+            .in("id", verifiedImmIds);
+        }
+        if (followupIds.length > 0) {
+          await admin
+            .from("patient_followups")
+            .update({
+              status: "booked",
+              appointment_id: created.appointment_id,
+              updated_at: new Date().toISOString(),
+            })
+            .in("id", followupIds);
+        }
+      }
+
+      if (verifiedImmIds.length > 0 || verifiedFamId) {
+        await admin
+          .from("appointments")
+          .update({
+            ...(verifiedFamId ? { family_member_id: verifiedFamId } : {}),
+            ...(verifiedImmIds.length > 0
+              ? { immunization_record_ids: verifiedImmIds, visit_category: "vaccination" }
+              : {}),
+          })
+          .eq("id", created.appointment_id);
+      }
     }
 
     return NextResponse.json(

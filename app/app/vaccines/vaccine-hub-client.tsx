@@ -60,6 +60,34 @@ type QueueAttendee = {
   certificate_code: string | null;
 };
 
+type BookedVisitRow = {
+  id: string;
+  customer_name: string;
+  customer_phone: string | null;
+  starts_at: string;
+  status: string;
+  immunization_record_ids?: string[] | null;
+  resource?: { id: string; name: string } | Array<{ id: string; name: string }> | null;
+};
+
+type DueRecallRow = {
+  id: string;
+  patient_id: string;
+  patient_name: string;
+  patient_phone: string;
+  vaccine_name: string;
+  dose_label: string;
+  due_date: string | null;
+  status: string;
+  recommended_by_doctor_name?: string | null;
+  booking_appointment_id?: string | null;
+  pre_screen_notes?: {
+    fever_today?: boolean;
+    known_allergy?: boolean;
+    prior_reaction?: boolean;
+  } | null;
+};
+
 export function VaccineHubClient({
   organizationName,
   siteBase,
@@ -70,6 +98,8 @@ export function VaccineHubClient({
   const [drives, setDrives] = useState<DriveRow[]>([]);
   const [lots, setLots] = useState<LotRow[]>([]);
   const [queue, setQueue] = useState<QueueAttendee[]>([]);
+  const [bookedVisits, setBookedVisits] = useState<BookedVisitRow[]>([]);
+  const [dueRecall, setDueRecall] = useState<DueRecallRow[]>([]);
   const [selectedDriveId, setSelectedDriveId] = useState<string>("");
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -106,14 +136,23 @@ export function VaccineHubClient({
     try {
       const targetId = driveIdOverride ?? selectedDriveId;
       const qs = targetId ? `?driveId=${encodeURIComponent(targetId)}` : "";
-      const res = await fetch(`/api/immunization/camps${qs}`, { cache: "no-store" });
-      if (!res.ok) return;
-      const json = await res.json();
-      setDrives(Array.isArray(json.drives) ? json.drives : []);
-      setLots(Array.isArray(json.lots) ? json.lots : []);
-      setQueue(Array.isArray(json.queue) ? json.queue : []);
-      if (json.selectedDriveId && !targetId) {
-        setSelectedDriveId(String(json.selectedDriveId));
+      const [res, queueRes] = await Promise.all([
+        fetch(`/api/immunization/camps${qs}`, { cache: "no-store" }),
+        fetch(`/api/immunization?includeQueue=true`, { cache: "no-store" }),
+      ]);
+      if (res.ok) {
+        const json = await res.json();
+        setDrives(Array.isArray(json.drives) ? json.drives : []);
+        setLots(Array.isArray(json.lots) ? json.lots : []);
+        setQueue(Array.isArray(json.queue) ? json.queue : []);
+        if (json.selectedDriveId && !targetId) {
+          setSelectedDriveId(String(json.selectedDriveId));
+        }
+      }
+      if (queueRes.ok) {
+        const qJson = await queueRes.json();
+        setBookedVisits(Array.isArray(qJson.bookedVisits) ? qJson.bookedVisits : []);
+        setDueRecall(Array.isArray(qJson.dueRecall) ? qJson.dueRecall : []);
       }
     } finally {
       setLoading(false);
@@ -278,6 +317,32 @@ export function VaccineHubClient({
     }
   }
 
+  async function handleSendRecallWhatsapp(row: DueRecallRow) {
+    if (busyId) return;
+    setBusyId(`recall-${row.id}`);
+    setError("");
+    setBanner("");
+    try {
+      const res = await fetch("/api/immunization", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "send_recall_whatsapp",
+          patientId: row.patient_id,
+          recordId: row.id,
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(String(json.error || "Could not send WhatsApp vaccine recall."));
+      } else {
+        setBanner(`WhatsApp booking reminder (${json.deliveryStatus || "sent"}) dispatched to ${row.patient_name}.`);
+      }
+    } finally {
+      setBusyId(null);
+    }
+  }
+
   function copyCampLink(driveCode: string) {
     const url = `${siteBase}/camp/${driveCode}`;
     navigator.clipboard.writeText(url);
@@ -332,6 +397,95 @@ export function VaccineHubClient({
       {error && (
         <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-semibold text-rose-800">
           {error}
+        </div>
+      )}
+
+      {/* Closed-Loop Reception Queue: Upcoming Booked Vaccine Visits + Due/Overdue Recall */}
+      {(bookedVisits.length > 0 || dueRecall.length > 0) && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <section className="rounded-2xl border border-teal-200 bg-teal-50/40 p-4 space-y-2.5">
+            <div className="flex items-center justify-between">
+              <h2 className="text-xs font-extrabold uppercase tracking-wider text-teal-900">
+                Booked Vaccine Appointments ({bookedVisits.length})
+              </h2>
+            </div>
+            {bookedVisits.length === 0 ? (
+              <p className="text-xs text-slate-500">No upcoming vaccine appointments linked yet.</p>
+            ) : (
+              <div className="space-y-1.5 max-h-52 overflow-y-auto">
+                {bookedVisits.map((v) => {
+                  const resObj = Array.isArray(v.resource) ? v.resource[0] : v.resource;
+                  return (
+                    <div key={v.id} className="rounded-xl border border-teal-200 bg-white px-3 py-2 text-xs flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <strong className="text-slate-900 block truncate">{v.customer_name}</strong>
+                        <span className="text-[11px] text-slate-500">
+                          {new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" }).format(new Date(v.starts_at))}
+                          {resObj?.name ? ` · ${resObj.name}` : ""}
+                        </span>
+                      </div>
+                      <span className="rounded-full bg-teal-100 px-2 py-0.5 text-[10px] font-bold uppercase text-teal-800 shrink-0">
+                        {v.status}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+
+          <section className="rounded-2xl border border-slate-200 bg-white p-4 space-y-2.5">
+            <div className="flex items-center justify-between">
+              <h2 className="text-xs font-extrabold uppercase tracking-wider text-slate-700">
+                Due &amp; Overdue Patient Recall (Next 7d · {dueRecall.length})
+              </h2>
+            </div>
+            {dueRecall.length === 0 ? (
+              <p className="text-xs text-slate-500">No due or overdue patients awaiting recall.</p>
+            ) : (
+              <div className="space-y-1.5 max-h-52 overflow-y-auto">
+                {dueRecall.slice(0, 20).map((r) => {
+                  const flagged = Boolean(
+                    r.pre_screen_notes?.fever_today ||
+                      r.pre_screen_notes?.known_allergy ||
+                      r.pre_screen_notes?.prior_reaction
+                  );
+                  return (
+                    <div key={r.id} className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <strong className="text-slate-900 truncate">{r.patient_name}</strong>
+                          <span className={`rounded-full px-1.5 py-0.5 text-[9px] font-bold uppercase ${
+                            r.status === "overdue" ? "bg-rose-100 text-rose-800" : r.booking_appointment_id ? "bg-teal-100 text-teal-800" : "bg-amber-100 text-amber-900"
+                          }`}>
+                            {r.booking_appointment_id ? "BOOKED" : r.status}
+                          </span>
+                          {flagged && (
+                            <span className="rounded-full bg-amber-200 px-1.5 py-0.5 text-[9px] font-bold text-amber-950">
+                              Pre-Screen Flag
+                            </span>
+                          )}
+                        </div>
+                        <span className="text-[11px] text-slate-500 block truncate">
+                          {r.vaccine_name} · {r.dose_label}{r.due_date ? ` · Due ${r.due_date}` : ""}
+                        </span>
+                      </div>
+                      {!r.booking_appointment_id && r.patient_phone && (
+                        <button
+                          type="button"
+                          disabled={busyId === `recall-${r.id}`}
+                          onClick={() => void handleSendRecallWhatsapp(r)}
+                          className="rounded-lg bg-[#071426] px-2.5 py-1 text-[10px] font-bold text-white hover:bg-slate-800 disabled:opacity-50 cursor-pointer shrink-0"
+                        >
+                          {busyId === `recall-${r.id}` ? "Sending..." : "WhatsApp Book Link"}
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
         </div>
       )}
 

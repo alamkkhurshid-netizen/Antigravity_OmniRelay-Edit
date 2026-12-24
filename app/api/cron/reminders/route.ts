@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { timingSafeTokenEqual } from "@/lib/voice/security";
+import { dispatchPatientVaultWhatsapp } from "@/lib/patient/send-rx-whatsapp";
 import { GET as runDoctorShiftAlerts } from "../doctor-shift-alerts/route";
 
 const WHATSAPP_PHONE_ID = process.env.WHATSAPP_PHONE_ID || "";
@@ -106,6 +107,7 @@ async function handleReminderDispatch(request: Request) {
     doctor_queues_claimed: 0,
     doctor_queues_sent: 0,
     doctor_queues_failed: 0,
+    vaccination_recalls_sent: 0,
   };
 
   // ==========================================
@@ -378,6 +380,61 @@ async function handleReminderDispatch(request: Request) {
     }
   } catch (shiftErr) {
     console.error("[Doctor Shift Alerts 8AM] Error:", shiftErr);
+  }
+
+  // PART 3: AUTOMATED VACCINATION FOLLOW-UP CADENCE (T-5d / Due / Overdue)
+  try {
+    const windowEnd = new Date(Date.now() + 5 * 86400000).toISOString();
+    const cooldownCutoff = new Date(Date.now() - 4 * 86400000).toISOString();
+    const { data: dueVax } = await admin
+      .from("patient_followups")
+      .select("id, organization_id, patient_name, patient_phone, doctor_name, vaccine_name, dose_number, due_at, organization:organizations(name)")
+      .eq("followup_type", "vaccination")
+      .eq("status", "pending")
+      .lte("due_at", windowEnd)
+      .or(`last_notified_at.is.null,last_notified_at.lt.${cooldownCutoff}`)
+      .order("due_at", { ascending: true })
+      .limit(25);
+
+    if (dueVax && dueVax.length > 0) {
+      const orgIds = Array.from(new Set(dueVax.map((f: any) => String(f.organization_id))));
+      const { data: bpRows } = await admin
+        .from("booking_pages")
+        .select("organization_id, slug")
+        .in("organization_id", orgIds)
+        .eq("active", true);
+      const slugByOrg = new Map((bpRows ?? []).map((b: any) => [String(b.organization_id), String(b.slug)]));
+      const siteBase = process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/+$/, "") || "https://synthycon.com";
+
+      for (const fu of dueVax as any[]) {
+        if (!fu.patient_phone) continue;
+        const orgObj = Array.isArray(fu.organization) ? fu.organization[0] : fu.organization;
+        const clinicName = orgObj?.name || "Your Clinic";
+        const slug = slugByOrg.get(String(fu.organization_id));
+        const bookUrl = slug ? `${siteBase}/book/${slug}` : `${siteBase}/patient`;
+        const dueDate = String(fu.due_at).slice(0, 10);
+        const docText = fu.doctor_name ? ` with ${fu.doctor_name}` : "";
+
+        const wa = await dispatchPatientVaultWhatsapp({
+          admin,
+          organizationId: String(fu.organization_id),
+          organizationName: clinicName,
+          patientName: fu.patient_name,
+          rawPhone: fu.patient_phone,
+          customMessage: `${clinicName} Care Reminder: ${fu.patient_name}'s ${fu.vaccine_name || "vaccination"}${fu.dose_number ? ` (${fu.dose_number})` : ""} is due on ${dueDate}${docText}. Book slot in 1 tap: ${bookUrl}`,
+        }).catch(() => null);
+
+        if (wa?.deliveryStatus === "sent" || wa?.deliveryStatus === "queued") {
+          results.vaccination_recalls_sent++;
+          await admin
+            .from("patient_followups")
+            .update({ last_notified_at: new Date().toISOString(), updated_at: new Date().toISOString() })
+            .eq("id", fu.id);
+        }
+      }
+    }
+  } catch (vaxErr) {
+    console.error("[Vaccination Cron] Error:", vaxErr);
   }
 
   return NextResponse.json({

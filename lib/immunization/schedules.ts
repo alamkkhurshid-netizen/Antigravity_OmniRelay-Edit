@@ -1,4 +1,4 @@
-export type ImmunizationProgram = "iap" | "uip";
+export type ImmunizationProgram = "iap" | "uip" | "maternal";
 
 export type ScheduleMilestone = {
   milestone_key: string;
@@ -193,4 +193,122 @@ export function generatePediatricSchedule(
     }
   }
   return milestones;
+}
+
+/**
+ * Computes Expected Date of Delivery (EDD = LMP + 280 days) in YYYY-MM-DD.
+ */
+export function computeEddFromLmp(lmpIso: string): string | null {
+  const cleanLmp = String(lmpIso || "").trim().slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(cleanLmp)) return null;
+  const parsed = new Date(`${cleanLmp}T00:00:00Z`);
+  if (Number.isNaN(parsed.getTime())) return null;
+  parsed.setUTCDate(parsed.getUTCDate() + 280);
+  return parsed.toISOString().slice(0, 10);
+}
+
+/**
+ * Generates lightweight Indian OB-GYN Maternal Immunization milestones from Last Menstrual Period (LMP).
+ */
+export function generateMaternalSchedule(
+  lmpIso: string,
+  priorTdDosesInLast3Yrs = 0,
+  referenceDate: Date = new Date()
+): ScheduleMilestone[] {
+  const cleanLmp = String(lmpIso || "").trim().slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(cleanLmp)) return [];
+  const parsedLmp = new Date(`${cleanLmp}T00:00:00Z`);
+  if (Number.isNaN(parsedLmp.getTime())) return [];
+
+  const todayKey = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kolkata",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(referenceDate);
+
+  const addWeeks = (weeks: number) => {
+    const d = new Date(parsedLmp.getTime());
+    d.setUTCDate(d.getUTCDate() + weeks * 7);
+    return d.toISOString().slice(0, 10);
+  };
+
+  const candidates: Array<{
+    key: string;
+    ageLabel: string;
+    name: string;
+    doseLabel: string;
+    dueDate: string;
+  }> = [];
+
+  if (priorTdDosesInLast3Yrs >= 2) {
+    candidates.push({
+      key: "td_booster",
+      ageLabel: "Antenatal Early",
+      name: "Td / TT Booster",
+      doseLabel: "Single Maternal Booster",
+      dueDate: addWeeks(12) < todayKey ? todayKey : addWeeks(12),
+    });
+  } else {
+    const td1Due = addWeeks(12) < todayKey ? todayKey : addWeeks(12);
+    const td2D = new Date(`${td1Due}T00:00:00Z`);
+    td2D.setUTCDate(td2D.getUTCDate() + 28);
+    candidates.push(
+      {
+        key: "td1",
+        ageLabel: "1st ANC Visit (12w+)",
+        name: "Td-1 (Tetanus-Diphtheria)",
+        doseLabel: "Maternal Dose 1",
+        dueDate: td1Due,
+      },
+      {
+        key: "td2",
+        ageLabel: "4 Weeks after Td-1",
+        name: "Td-2 (Tetanus-Diphtheria)",
+        doseLabel: "Maternal Dose 2",
+        dueDate: td2D.toISOString().slice(0, 10),
+      }
+    );
+  }
+
+  candidates.push(
+    {
+      key: "flu",
+      ageLabel: "2nd Trimester (20w)",
+      name: "Influenza (Maternal IIV)",
+      doseLabel: "Pregnancy Protection Dose",
+      dueDate: addWeeks(20),
+    },
+    {
+      key: "tdap",
+      ageLabel: "27 - 36 Weeks",
+      name: "Tdap (Acellular Pertussis)",
+      doseLabel: "3rd Trimester Booster",
+      dueDate: addWeeks(28),
+    }
+  );
+
+  return candidates.map((c) => ({
+    milestone_key: `maternal_${c.key}`,
+    age_label: c.ageLabel,
+    vaccine_name: c.name,
+    dose_label: c.doseLabel,
+    route: "IM" as const,
+    recommended_site: "Left Deltoid",
+    due_date: c.dueDate,
+    status: c.dueDate < todayKey ? "overdue" : "due",
+    program: "maternal" as const,
+  }));
+}
+
+/**
+ * Safely shifts a YYYY-MM-DD date string by deltaDays (supports positive doctor deferrals).
+ */
+export function shiftIsoDateByDays(dateIso: string, deltaDays: number): string | null {
+  const clean = String(dateIso || "").trim().slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(clean) || !Number.isFinite(deltaDays)) return null;
+  const d = new Date(`${clean}T00:00:00Z`);
+  if (Number.isNaN(d.getTime())) return null;
+  d.setUTCDate(d.getUTCDate() + Math.round(deltaDays));
+  return d.toISOString().slice(0, 10);
 }

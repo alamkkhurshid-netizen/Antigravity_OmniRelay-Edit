@@ -151,6 +151,15 @@ function normalizeDrName(name: string) {
   return name.replace(/^Dr\.\s*/i, "").trim().toLowerCase();
 }
 
+export type VaccineBookingContext = {
+  recordIds: string[];
+  familyMemberId?: string | null;
+  beneficiaryName?: string | null;
+  vaccineName: string;
+  doseLabel: string;
+  preferredDoctorName?: string | null;
+};
+
 // ---------------------------------------------------------------------------
 // SHARED BOOKING COMPOSER (For Me vs For Others -> Service -> Chamber/Doctor -> Date & Slot -> Confirm)
 // ---------------------------------------------------------------------------
@@ -161,6 +170,7 @@ function LiveBookingComposer({
   demoMode,
   selfName,
   selfPhone,
+  vaccineContext,
   onBookingConfirmed,
 }: {
   mode: "clinic" | "doctor";
@@ -169,6 +179,7 @@ function LiveBookingComposer({
   demoMode: boolean;
   selfName: string;
   selfPhone: string;
+  vaccineContext?: VaccineBookingContext | null;
   onBookingConfirmed: (newAppt: PortalApptSummary, bookingRef: string) => void;
 }) {
   const chambers = useMemo(() => doctor?.chambers ?? [], [doctor]);
@@ -195,17 +206,39 @@ function LiveBookingComposer({
       : [];
   }, [mode, clinic, activeChamber, doctor]);
 
-  const [forWhom, setForWhom] = useState<"self" | "other">("self");
-  const [guestName, setGuestName] = useState("");
-  const [guestPhone, setGuestPhone] = useState("");
-  const [guestRelation, setGuestRelation] = useState("Parent");
-  const [otherConsent, setOtherConsent] = useState(false);
+  const isChildBooking = Boolean(
+    vaccineContext?.beneficiaryName &&
+      vaccineContext.beneficiaryName.toLowerCase() !== selfName.trim().toLowerCase()
+  );
+  const [forWhom, setForWhom] = useState<"self" | "other">(isChildBooking ? "other" : "self");
+  const [guestName, setGuestName] = useState(isChildBooking ? vaccineContext?.beneficiaryName || "" : "");
+  const [guestPhone, setGuestPhone] = useState(isChildBooking ? selfPhone : "");
+  const [guestRelation, setGuestRelation] = useState(isChildBooking ? "Child" : "Parent");
+  const [otherConsent, setOtherConsent] = useState(isChildBooking);
+
+  // Ultra-light 3-toggle Pre-Screening for Vaccination visits
+  const [preScreenFever, setPreScreenFever] = useState(false);
+  const [preScreenAllergy, setPreScreenAllergy] = useState(false);
+  const [preScreenReaction, setPreScreenReaction] = useState(false);
+
+  const preferredDocMatch = useMemo(() => {
+    const target = vaccineContext?.preferredDoctorName?.trim();
+    if (!target) return "";
+    const normTarget = normalizeDrName(target);
+    return (
+      availableProviders.find(
+        (p) =>
+          normalizeDrName(p.name) === normTarget ||
+          normalizeDrName(p.name).includes(normTarget)
+      )?.id || ""
+    );
+  }, [availableProviders, vaccineContext]);
 
   const [serviceId, setServiceId] = useState("");
-  const [resourceId, setResourceId] = useState(availableProviders[0]?.id || "");
+  const [resourceId, setResourceId] = useState(preferredDocMatch || availableProviders[0]?.id || "");
   const effectiveResourceId = availableProviders.some((p) => p.id === resourceId)
     ? resourceId
-    : availableProviders[0]?.id || "";
+    : preferredDocMatch || availableProviders[0]?.id || "";
 
   const filteredServices = useMemo(() => {
     if (mode !== "clinic" || !clinic?.assignments?.length || !effectiveResourceId) {
@@ -222,9 +255,16 @@ function LiveBookingComposer({
     return subset.length > 0 ? subset : availableServices;
   }, [mode, clinic, availableServices, effectiveResourceId, activeLocationId]);
 
+  const vaccinePreferredServiceId = useMemo(() => {
+    if (!vaccineContext) return "";
+    return (
+      filteredServices.find((s) => /vaccin|immuniz/i.test(s.name))?.id || ""
+    );
+  }, [filteredServices, vaccineContext]);
+
   const effectiveServiceId = filteredServices.some((s) => s.id === serviceId)
     ? serviceId
-    : filteredServices[0]?.id || "";
+    : vaccinePreferredServiceId || filteredServices[0]?.id || "";
 
   const dates = useMemo(
     () =>
@@ -324,6 +364,22 @@ function LiveBookingComposer({
           clinic_name: activeClinicName,
           doctor_name: pickedDoctorName,
           location_name: activeLocationName,
+          ...(vaccineContext
+            ? {
+                family_member_id: vaccineContext.familyMemberId || null,
+                immunization_record_ids: vaccineContext.recordIds,
+                pre_screen: {
+                  fever_today: preScreenFever,
+                  known_allergy: preScreenAllergy,
+                  prior_reaction: preScreenReaction,
+                },
+                notes: `Vaccination Visit: ${vaccineContext.vaccineName} (${vaccineContext.doseLabel})${
+                  preScreenFever || preScreenAllergy || preScreenReaction
+                    ? " · Pre-screen flagged"
+                    : " · Pre-screen clear"
+                }`,
+              }
+            : {}),
         }),
       });
       const json = await res.json();
@@ -365,6 +421,35 @@ function LiveBookingComposer({
 
   return (
     <form onSubmit={handleConfirmBooking} className="space-y-4">
+      {vaccineContext && (
+        <div className="rounded-xl border border-[#199A8E]/30 bg-[#E8F3F1]/70 p-3 space-y-2">
+          <div className="text-xs font-bold text-[#101623]">
+            Vaccination Slot: {vaccineContext.vaccineName} ({vaccineContext.doseLabel})
+          </div>
+          <div className="text-[11px] font-medium text-[#5A6270]">
+            Quick Pre-Screen Safety Check (optional):
+          </div>
+          <div className="grid grid-cols-1 gap-1.5 text-[11px] text-[#101623]">
+            <label className="flex items-center gap-2 cursor-pointer">
+              <input type="checkbox" checked={preScreenFever} onChange={(e) => setPreScreenFever(e.target.checked)} className="accent-[#199A8E]" />
+              <span>Fever above 100.4°F / active acute illness today</span>
+            </label>
+            <label className="flex items-center gap-2 cursor-pointer">
+              <input type="checkbox" checked={preScreenAllergy} onChange={(e) => setPreScreenAllergy(e.target.checked)} className="accent-[#199A8E]" />
+              <span>Known severe allergy (eggs / antibiotics / vaccine component)</span>
+            </label>
+            <label className="flex items-center gap-2 cursor-pointer">
+              <input type="checkbox" checked={preScreenReaction} onChange={(e) => setPreScreenReaction(e.target.checked)} className="accent-[#199A8E]" />
+              <span>Prior reaction after any earlier vaccine dose</span>
+            </label>
+          </div>
+          {(preScreenFever || preScreenAllergy || preScreenReaction) && (
+            <p className="text-[10px] font-semibold text-amber-800">
+              Note: Clinician will review your pre-screen note before giving the shot.
+            </p>
+          )}
+        </div>
+      )}
       {/* Step 1: Who is this booking for? */}
       <div className="space-y-1.5">
         <div className="text-xs font-semibold text-[#101623]">1. Who is this visit for?</div>
@@ -622,6 +707,7 @@ export function ClinicBookingSheet({
   demoMode,
   selfName,
   selfPhone,
+  vaccineContext,
   onClose,
   onSelectDoctor,
   onRescheduleAppt,
@@ -634,6 +720,7 @@ export function ClinicBookingSheet({
   demoMode: boolean;
   selfName: string;
   selfPhone: string;
+  vaccineContext?: VaccineBookingContext | null;
   onClose: () => void;
   onSelectDoctor: (doctorName: string) => void;
   onRescheduleAppt: (appt: PortalApptSummary) => void;
@@ -793,6 +880,7 @@ export function ClinicBookingSheet({
               demoMode={demoMode}
               selfName={selfName}
               selfPhone={selfPhone}
+              vaccineContext={vaccineContext}
               onBookingConfirmed={onBookingConfirmed}
             />
           </div>

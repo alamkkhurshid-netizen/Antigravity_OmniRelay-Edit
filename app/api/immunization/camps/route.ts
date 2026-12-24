@@ -321,45 +321,21 @@ export async function POST(request: Request) {
     let expiryDate: string | null = rec.expiry_date ?? null;
 
     if (chosenLotId) {
-      const { data: lot } = await supabase
-        .from("vaccine_inventory_lots")
-        .select("id, brand_name, batch_lot_number, expiry_date, doses_remaining")
-        .eq("id", chosenLotId)
-        .eq("organization_id", organization.id)
-        .maybeSingle();
+      const { data: lotResult, error: lotRpcErr } = await supabase.rpc("consume_vaccine_lot_dose", {
+        p_organization_id: organization.id,
+        p_lot_id: chosenLotId,
+      });
 
-      if (!lot) {
-        return NextResponse.json({ error: "Selected batch lot not found." }, { status: 404, headers: NO_STORE_HEADERS });
-      }
-      if (lot.expiry_date && String(lot.expiry_date) < todayKey) {
+      if (lotRpcErr || !lotResult || lotResult.ok !== true) {
         return NextResponse.json(
-          { error: `Safety Block: Batch Lot ${lot.batch_lot_number} expired on ${lot.expiry_date}.` },
-          { status: 400, headers: NO_STORE_HEADERS }
-        );
-      }
-      if (lot.doses_remaining <= 0) {
-        return NextResponse.json(
-          { error: `Batch Lot ${lot.batch_lot_number} has 0 remaining doses.` },
+          { error: String(lotResult?.error || lotRpcErr?.message || "Could not deduct batch lot.") },
           { status: 400, headers: NO_STORE_HEADERS }
         );
       }
 
-      const { data: deducted } = await supabase
-        .from("vaccine_inventory_lots")
-        .update({ doses_remaining: lot.doses_remaining - 1, updated_at: administeredIso })
-        .eq("id", lot.id)
-        .eq("organization_id", organization.id)
-        .gt("doses_remaining", 0)
-        .select("id")
-        .maybeSingle();
-
-      if (!deducted) {
-        return NextResponse.json({ error: "Lot stock exhausted." }, { status: 409, headers: NO_STORE_HEADERS });
-      }
-
-      brandName = lot.brand_name;
-      batchLotNumber = lot.batch_lot_number;
-      expiryDate = lot.expiry_date;
+      brandName = lotResult.brand_name ?? brandName;
+      batchLotNumber = lotResult.batch_lot_number ?? batchLotNumber;
+      expiryDate = lotResult.expiry_date ?? expiryDate;
     }
 
     const certCode = rec.certificate_code || generateCertificateCode();
@@ -369,6 +345,8 @@ export async function POST(request: Request) {
       patientId: String(rec.patient_id),
       vaccineName: String(rec.vaccine_name),
       administeredDateIso: administeredIso,
+      doseLabel: String(rec.dose_label || ""),
+      batchLotNumber,
     });
 
     const { data: updated, error: updErr } = await supabase

@@ -627,10 +627,14 @@ export async function POST(request: Request) {
   }
 
   if (action === "add_family_member") {
-    const fullName = String(body.full_name ?? "").trim();
-    const relation = String(body.relation ?? "family").trim();
+    const fullName = String(body.full_name ?? "").trim().slice(0, 120);
+    const relation = String(body.relation ?? "family").trim().slice(0, 40);
     const age = body.age != null && body.age !== "" ? Number(body.age) : null;
-    const gender = String(body.gender ?? "").trim();
+    const gender = String(body.gender ?? "").trim().slice(0, 30);
+    const dob = body.date_of_birth ? String(body.date_of_birth).trim().slice(0, 10) : null;
+    const isPregnant = Boolean(body.is_pregnant);
+    const pregnancyLmp = body.pregnancy_lmp ? String(body.pregnancy_lmp).trim().slice(0, 10) : null;
+
     if (!fullName) {
       return NextResponse.json({ error: "Family member name is required." }, { status: 400, headers: HEADERS });
     }
@@ -642,6 +646,9 @@ export async function POST(request: Request) {
         relation,
         age: age !== null && Number.isFinite(age) ? Math.round(age) : null,
         gender,
+        ...(dob && /^\d{4}-\d{2}-\d{2}$/.test(dob) ? { date_of_birth: dob } : {}),
+        is_pregnant: isPregnant,
+        ...(pregnancyLmp && /^\d{4}-\d{2}-\d{2}$/.test(pregnancyLmp) ? { pregnancy_lmp: pregnancyLmp } : {}),
       })
       .select("*")
       .single();
