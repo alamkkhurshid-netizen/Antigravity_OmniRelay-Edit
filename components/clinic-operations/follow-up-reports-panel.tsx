@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { FileText, MessageSquare, CheckCircle2, ExternalLink, Send, Loader2 } from "lucide-react";
+import { LabSummaryCard } from "@/components/ocr/lab-summary-card";
+import type { ParsedDocumentSummary } from "@/lib/ocr/types";
 
 type UploadedReport = {
   id: string;
@@ -17,6 +19,10 @@ type UploadedReport = {
   doctor_remark: string | null;
   reviewed_by: string | null;
   reviewed_at: string | null;
+  ocr_status?: string | null;
+  parsed_summary?: ParsedDocumentSummary | null;
+  abnormal_count?: number;
+  critical_flag?: boolean;
   created_at: string;
 };
 
@@ -251,6 +257,28 @@ export function FollowUpReportsPanel() {
                   <p className="mt-0.5">{rep.doctor_remark}</p>
                 </div>
               ) : null}
+
+              <LabSummaryCard
+                documentId={rep.id}
+                ocrStatus={rep.ocr_status}
+                summary={rep.parsed_summary}
+                audience="clinician"
+                onAnalyzed={(sum) => {
+                  setReports((prev) =>
+                    prev.map((row) =>
+                      row.id === rep.id
+                        ? {
+                            ...row,
+                            ocr_status: "completed",
+                            parsed_summary: sum,
+                            abnormal_count: sum.lab?.abnormal_count ?? 0,
+                            critical_flag: sum.lab?.critical_flag ?? false,
+                          }
+                        : row
+                    )
+                  );
+                }}
+              />
 
               <div className="flex gap-2">
                 <input

@@ -147,14 +147,27 @@ export async function GET(request: Request) {
           .limit(8)
       : Promise.resolve({ data: [] as any[] }),
     patientIds.length > 0
-      ? admin
-          .from("patient_documents")
-          .select("id, title, document_type, storage_bucket, storage_path, doctor_remark, created_at")
-          .in("organization_id", linkedOrgIds)
-          .in("patient_id", patientIds)
-          .eq("network_doctor_id", myDoc.id)
-          .order("created_at", { ascending: false })
-          .limit(12)
+      ? (async () => {
+          let r = await admin
+            .from("patient_documents")
+            .select("id, title, document_type, storage_bucket, storage_path, doctor_remark, ocr_status, parsed_summary, abnormal_count, critical_flag, created_at")
+            .in("organization_id", linkedOrgIds)
+            .in("patient_id", patientIds)
+            .eq("network_doctor_id", myDoc.id)
+            .order("created_at", { ascending: false })
+            .limit(12);
+          if (r.error && /column|schema cache/i.test(r.error.message || "")) {
+            r = (await admin
+              .from("patient_documents")
+              .select("id, title, document_type, storage_bucket, storage_path, doctor_remark, created_at")
+              .in("organization_id", linkedOrgIds)
+              .in("patient_id", patientIds)
+              .eq("network_doctor_id", myDoc.id)
+              .order("created_at", { ascending: false })
+              .limit(12)) as typeof r;
+          }
+          return r;
+        })()
       : Promise.resolve({ data: [] as any[] }),
     patientIds.length > 0
       ? admin
@@ -181,6 +194,10 @@ export async function GET(request: Request) {
         document_type: d.document_type,
         file_url: url,
         doctor_remark: d.doctor_remark ?? null,
+        ocr_status: d.ocr_status ?? "none",
+        parsed_summary: d.parsed_summary ?? null,
+        abnormal_count: d.abnormal_count ?? 0,
+        critical_flag: Boolean(d.critical_flag),
         created_at: d.created_at,
       };
     })

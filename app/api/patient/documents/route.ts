@@ -83,12 +83,23 @@ export async function GET(request: Request) {
       return NextResponse.json({ documents: [] }, { headers: NO_STORE_HEADERS });
     }
 
-    const { data: documents, error } = await admin
+    let docsQuery = await admin
       .from("patient_documents")
-      .select("id, title, document_type, storage_bucket, storage_path, mime_type, file_size_bytes, uploaded_by_patient, created_at")
+      .select("id, title, document_type, storage_bucket, storage_path, mime_type, file_size_bytes, uploaded_by_patient, ocr_status, parsed_summary, abnormal_count, critical_flag, created_at")
       .eq("organization_id", organization.id)
       .eq("patient_id", patientId)
       .order("created_at", { ascending: false });
+
+    if (docsQuery.error && /column|schema cache/i.test(docsQuery.error.message || "")) {
+      docsQuery = (await admin
+        .from("patient_documents")
+        .select("id, title, document_type, storage_bucket, storage_path, mime_type, file_size_bytes, uploaded_by_patient, created_at")
+        .eq("organization_id", organization.id)
+        .eq("patient_id", patientId)
+        .order("created_at", { ascending: false })) as typeof docsQuery;
+    }
+
+    const { data: documents, error } = docsQuery;
 
     if (error) {
       return NextResponse.json({ error: "Could not load clinical documents." }, { status: 500, headers: NO_STORE_HEADERS });
@@ -115,6 +126,10 @@ export async function GET(request: Request) {
           mime_type: d.mime_type,
           file_size_bytes: d.file_size_bytes,
           uploaded_by_patient: d.uploaded_by_patient,
+          ocr_status: d.ocr_status ?? "none",
+          parsed_summary: d.parsed_summary ?? null,
+          abnormal_count: d.abnormal_count ?? 0,
+          critical_flag: Boolean(d.critical_flag),
           created_at: d.created_at,
         };
       })

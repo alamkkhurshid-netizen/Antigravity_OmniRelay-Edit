@@ -1,3 +1,4 @@
+import type { ParsedDocumentSummary } from "@/lib/ocr/types";
 import { MedicineCatalogueSelection } from "./medicine-lookup";
 
 export type Patient = {
@@ -103,6 +104,10 @@ export type PatientDocument = {
   reviewed_by?: string | null;
   reviewed_at?: string | null;
   uploaded_by_patient?: boolean | null;
+  ocr_status?: string | null;
+  parsed_summary?: ParsedDocumentSummary | null;
+  abnormal_count?: number;
+  critical_flag?: boolean;
   created_at: string;
 };
 

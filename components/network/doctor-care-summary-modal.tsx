@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { Droplets, ExternalLink, HeartPulse, Loader2, Pill, X } from "lucide-react";
+import { LabSummaryCard } from "@/components/ocr/lab-summary-card";
+import type { ParsedDocumentSummary } from "@/lib/ocr/types";
 
 type DoctorCareSummary = {
   pat_code?: string | null;
@@ -30,7 +32,7 @@ type DoctorCareSummary = {
   active_medicines: Array<{ medicine_name: string; dosage?: string | null; schedule_times: string[] }>;
   manual_visits: Array<{ id: string; clinic_name: string; doctor_name: string; starts_at: string }>;
   family_members: Array<{ id: string; full_name: string; relation: string }>;
-  documents: Array<{ id: string; title: string; file_url: string | null; doctor_remark: string | null; created_at: string }>;
+  documents: Array<{ id: string; title: string; file_url: string | null; doctor_remark: string | null; ocr_status?: string | null; parsed_summary?: ParsedDocumentSummary | null; created_at: string }>;
 };
 
 export function DoctorCareSummaryModal({
@@ -194,13 +196,21 @@ export function DoctorCareSummaryModal({
                   ) : (
                     <div className="space-y-1.5">
                       {summary.documents.slice(0, 5).map((d) => (
-                        <div key={d.id} className="flex items-center justify-between gap-2 text-[11px] bg-slate-50 rounded-lg px-2.5 py-1.5">
-                          <span className="font-semibold text-slate-800 truncate">{d.title}</span>
-                          {d.file_url && (
-                            <a href={d.file_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-0.5 text-[#087fb9] font-bold shrink-0">
-                              Open <ExternalLink className="size-3" />
-                            </a>
-                          )}
+                        <div key={d.id} className="rounded-lg bg-slate-50 px-2.5 py-2 space-y-1">
+                          <div className="flex items-center justify-between gap-2 text-[11px]">
+                            <span className="font-semibold text-slate-800 truncate">{d.title}</span>
+                            {d.file_url && (
+                              <a href={d.file_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-0.5 text-[#087fb9] font-bold shrink-0">
+                                Open <ExternalLink className="size-3" />
+                              </a>
+                            )}
+                          </div>
+                          <LabSummaryCard
+                            documentId={d.id}
+                            ocrStatus={d.ocr_status}
+                            summary={d.parsed_summary}
+                            audience="clinician"
+                          />
                         </div>
                       ))}
                     </div>

@@ -265,13 +265,24 @@ export async function GET(request: Request) {
       }
     }
 
-    const [docsRes, msgsRes] = await Promise.all([
-      admin
+    let docsQuery = await admin
+      .from("patient_documents")
+      .select("id, organization_id, patient_id, document_type, title, storage_bucket, storage_path, mime_type, file_size_bytes, doctor_name, doctor_remark, reviewed_by, reviewed_at, uploaded_by_patient, ocr_status, parsed_summary, abnormal_count, critical_flag, created_at")
+      .in("patient_id", allPatientIds)
+      .order("created_at", { ascending: false })
+      .limit(50);
+
+    if (docsQuery.error && /column|schema cache/i.test(docsQuery.error.message || "")) {
+      docsQuery = (await admin
         .from("patient_documents")
         .select("id, organization_id, patient_id, document_type, title, storage_bucket, storage_path, mime_type, file_size_bytes, doctor_name, doctor_remark, reviewed_by, reviewed_at, uploaded_by_patient, created_at")
         .in("patient_id", allPatientIds)
         .order("created_at", { ascending: false })
-        .limit(50),
+        .limit(50)) as typeof docsQuery;
+    }
+
+    const [docsRes, msgsRes] = await Promise.all([
+      Promise.resolve(docsQuery),
       admin
         .from("patient_doctor_messages")
         .select("id, organization_id, document_id, doctor_name, message, is_read, created_at")
@@ -322,6 +333,10 @@ export async function GET(request: Request) {
             reviewed_by: d.reviewed_by ?? null,
             reviewed_at: d.reviewed_at ?? null,
             uploaded_by_patient: Boolean(d.uploaded_by_patient),
+            ocr_status: d.ocr_status ?? "none",
+            parsed_summary: d.parsed_summary ?? null,
+            abnormal_count: d.abnormal_count ?? 0,
+            critical_flag: Boolean(d.critical_flag),
             created_at: d.created_at,
             file_url: signedFileUrl,
             clinic_name: orgNameMap.get(String(d.organization_id)) || fallbackClinicName,

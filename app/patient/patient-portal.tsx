@@ -15,6 +15,8 @@ import {
 import { createClient } from "@/lib/supabase/client";
 import { expandIndianDose, parseScheduleSlots } from "@/lib/rx/indian-rx-helpers";
 import { compressMedicalImageForUpload } from "@/lib/patient/compress-image";
+import { LabSummaryCard } from "@/components/ocr/lab-summary-card";
+import type { ParsedDocumentSummary } from "@/lib/ocr/types";
 import {
   FileText,
   UploadCloud,
@@ -136,6 +138,10 @@ type VaultDocument = {
   doctor_name?: string | null;
   clinic_name?: string | null;
   organization_id?: string | null;
+  ocr_status?: string | null;
+  parsed_summary?: ParsedDocumentSummary | null;
+  abnormal_count?: number;
+  critical_flag?: boolean;
   created_at: string;
 };
 
@@ -730,6 +736,14 @@ export function PatientPortal({ token }: { token: string }) {
       if (!res.ok) {
         setUploadError(body.error || "Upload failed.");
       } else {
+        if (body?.document?.id) {
+          void fetch("/api/ocr/analyze-document", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ documentId: body.document.id }),
+            credentials: "same-origin",
+          }).catch(() => {});
+        }
         setUploadSuccess(`Uploaded & shared with ${chosenDoctorName} and clinic desk!`);
         setSelectedFile(null);
         setUploadTitle("");
@@ -2351,6 +2365,38 @@ export function PatientPortal({ token }: { token: string }) {
                                         <p>{doc.doctor_remark}</p>
                                       </div>
                                     )}
+                                    <LabSummaryCard
+                                      documentId={doc.id}
+                                      ocrStatus={doc.ocr_status}
+                                      summary={doc.parsed_summary}
+                                      audience="patient"
+                                      onAnalyzed={(sum) => {
+                                        setData((prev) =>
+                                          prev
+                                            ? {
+                                                ...prev,
+                                                documents: (prev.documents ?? []).map((row) =>
+                                                  row.id === doc.id
+                                                    ? {
+                                                        ...row,
+                                                        ocr_status: "completed",
+                                                        parsed_summary: sum,
+                                                        abnormal_count: sum.lab?.abnormal_count ?? 0,
+                                                        critical_flag: sum.lab?.critical_flag ?? false,
+                                                      }
+                                                    : row
+                                                ),
+                                              }
+                                            : prev
+                                        );
+                                      }}
+                                      onAskClinic={(digest) => {
+                                        setChatScope("clinic_desk");
+                                        setChatViewMode("thread");
+                                        setChatDraft(`Hi clinic team, regarding my report "${doc.title}": ${digest}. Please advise next steps.`);
+                                        setActiveTab("chat");
+                                      }}
+                                    />
                                   </div>
                                 ))}
                               </div>

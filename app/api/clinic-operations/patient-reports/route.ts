@@ -22,7 +22,7 @@ export async function GET() {
   let docsQuery = await db
     .from("patient_documents")
     .select(
-      "id, patient_id, document_type, title, file_url, storage_bucket, storage_path, mime_type, file_size_bytes, uploaded_by_patient, doctor_name, doctor_remark, reviewed_by, reviewed_at, created_at"
+      "id, patient_id, document_type, title, file_url, storage_bucket, storage_path, mime_type, file_size_bytes, uploaded_by_patient, doctor_name, doctor_remark, reviewed_by, reviewed_at, ocr_status, parsed_summary, abnormal_count, critical_flag, created_at"
     )
     .eq("organization_id", organization.id)
     .order("created_at", { ascending: false })

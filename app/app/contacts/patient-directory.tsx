@@ -7,9 +7,14 @@ import {
 } from "./medicine-lookup";
 import { getPatientJourneyStatus } from "./patient-journey";
 import { compressMedicalImageForUpload } from "@/lib/patient/compress-image";
+import { ClinicalScanCropper } from "@/components/ocr/clinical-scan-cropper";
+import { RxConfirmSheet } from "@/components/ocr/rx-confirm-sheet";
+import { LabSummaryCard } from "@/components/ocr/lab-summary-card";
+import type { ParsedMedicineItem } from "@/lib/ocr/types";
 import {
   Activity,
   CalendarDays,
+  Camera,
   CheckCircle2,
   ClipboardCheck,
   ClockAlert,
@@ -162,6 +167,14 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
   const [notice,setNotice]=useState("");
   const [issuedPrescriptionId,setIssuedPrescriptionId]=useState<string|null>(null);
   const [encounterFollowUpAt,setEncounterFollowUpAt]=useState("");
+  const [crmCropFile,setCrmCropFile]=useState<File|null>(null);
+  const [crmScanningRx,setCrmScanningRx]=useState(false);
+  const [crmRxItems,setCrmRxItems]=useState<ParsedMedicineItem[]>([]);
+  const [crmRxPreviewUrl,setCrmRxPreviewUrl]=useState<string|null>(null);
+  const [crmRxMeta,setCrmRxMeta]=useState<{diagnosisContext?:string|null;advice?:string|null;providerUsed?:string|null;escalatedToPro?:boolean}>({});
+  const [crmConfirmOpen,setCrmConfirmOpen]=useState(false);
+  const [crmConfirmBusy,setCrmConfirmBusy]=useState(false);
+  const [crmConfirmError,setCrmConfirmError]=useState("");
   const now=new Date(nowIso).getTime();
   const patientAppointments=useMemo(()=>{
     const grouped=new Map<string,PatientAppointment[]>();
@@ -445,8 +458,121 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
     const response=await fetch("/api/patients/documents",{method:"POST",body:data});
     const result=await response.json().catch(()=>({})) as {document?:PatientDocument;error?:string};
     if(!response.ok||!result.document)setError(result.error??"Document could not be uploaded.");
-    else{setDocumentRows((current)=>[result.document!,...current]);setUploading(false)}
+    else{
+      const savedDoc = result.document;
+      setDocumentRows((current)=>[savedDoc,...current]);
+      setUploading(false);
+      void fetch("/api/ocr/analyze-document",{
+        method:"POST",
+        headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({documentId:savedDoc.id}),
+      }).then(async(ocrRes)=>{
+        if(!ocrRes.ok)return;
+        const ocrJson=await ocrRes.json().catch(()=>null);
+        if(!ocrJson?.summary)return;
+        setDocumentRows((current)=>current.map((d)=>d.id===savedDoc.id?{...d,ocr_status:"completed",parsed_summary:ocrJson.summary,abnormal_count:ocrJson.summary?.lab?.abnormal_count??0,critical_flag:Boolean(ocrJson.summary?.lab?.critical_flag)}:d));
+      }).catch(()=>{});
+    }
     setSaving(false);
+  }
+
+  async function runCrmPaperRxScan(params:{base64:string;mimeType:string;previewUrl:string|null}) {
+    if(!active)return;
+    setCrmScanningRx(true);
+    setError("");
+    try{
+      const res=await fetch("/api/patients/scan-prescription",{
+        method:"POST",
+        headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({
+          patientId:active.id,
+          image_base64:params.base64,
+          mime_type:params.mimeType,
+        }),
+      });
+      const json=await res.json().catch(()=>({}));
+      if(!res.ok||json.error){
+        setError(String(json.error||"Could not decode paper prescription."));
+        return;
+      }
+      setCrmRxPreviewUrl(params.previewUrl);
+      setCrmRxMeta({
+        diagnosisContext:json.diagnosis_context??null,
+        advice:json.advice??null,
+        providerUsed:json.provider_used??null,
+        escalatedToPro:Boolean(json.escalated_to_pro),
+      });
+      setCrmRxItems(Array.isArray(json.items)?json.items:[]);
+      setCrmConfirmError("");
+      setCrmConfirmOpen(true);
+    }catch{
+      setError("Network error scanning paper prescription.");
+    }finally{
+      setCrmScanningRx(false);
+    }
+  }
+
+  async function confirmCrmDigitizedRx(confirmedItems:ParsedMedicineItem[]) {
+    if(!active)return;
+    setCrmConfirmBusy(true);
+    setCrmConfirmError("");
+    try{
+      const res=await fetch("/api/patients/confirm-scanned-medicines",{
+        method:"POST",
+        headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({
+          patientId:active.id,
+          diagnosis:crmRxMeta.diagnosisContext??null,
+          advice:crmRxMeta.advice??null,
+          items:confirmedItems.map((it)=>({
+            medicine_name:it.medicine_name,
+            dosage:it.dosage,
+            frequency:it.frequency,
+            duration_days:it.duration_days,
+            meal_timing:it.meal_timing,
+            catalog_entry_id:it.catalog_entry_id,
+            salt_composition:it.salt_composition,
+            confirmed:true,
+          })),
+        }),
+      });
+      const json=await res.json().catch(()=>({}));
+      if(!res.ok||!json.prescription){
+        setCrmConfirmError(String(json.error||"Could not save confirmed prescription."));
+        return;
+      }
+      const createdRx:Prescription={
+        id:json.prescription.id,
+        patient_id:active.id,
+        encounter_id:null,
+        appointment_id:null,
+        prescription_number:json.prescription.prescription_number,
+        issued_at:json.prescription.issued_at,
+        status:"issued",
+        diagnosis:crmRxMeta.diagnosisContext??"Digitized Prescription",
+        advice:crmRxMeta.advice??null,
+        tests_requested:null,
+        follow_up_at:null,
+        version:1,
+        items:confirmedItems.map((it,idx)=>({
+          id:`scanned-${idx}`,
+          prescription_id:json.prescription.id,
+          medicine_name:it.medicine_name,
+          dosage:it.dosage,
+          frequency:it.frequency,
+          duration:it.duration_days?`${it.duration_days} days`:null,
+          instructions:it.meal_timing==="before_meal"?"Before meal":it.meal_timing==="after_meal"?"After meal":null,
+          sort_order:idx,
+        })),
+      };
+      setPrescriptionRows((prev)=>[createdRx,...prev]);
+      setCrmConfirmOpen(false);
+      setNotice(`Saved verified digitized Rx (${json.prescription.prescription_number}) with ${confirmedItems.length} medicine(s).`);
+    }catch{
+      setCrmConfirmError("Network error saving digitized prescription.");
+    }finally{
+      setCrmConfirmBusy(false);
+    }
   }
 
   async function uploadAvatar(event:React.ChangeEvent<HTMLInputElement>) {
@@ -1807,6 +1933,13 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
                                   Open
                                 </a>
                               </div>
+                              <LabSummaryCard
+                                documentId={item.id}
+                                ocrStatus={item.ocr_status}
+                                summary={item.parsed_summary}
+                                audience="clinician"
+                                onAnalyzed={(sum)=>{setDocumentRows((curr)=>curr.map((d)=>d.id===item.id?{...d,ocr_status:"completed",parsed_summary:sum,abnormal_count:sum.lab?.abnormal_count??0,critical_flag:Boolean(sum.lab?.critical_flag)}:d));}}
+                              />
                               <div className="flex gap-1.5">
                                 <input
                                   value={docRemarkDrafts[item.id]??item.doctor_remark??""}
@@ -2103,9 +2236,15 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
           {!anySubForm&&drawerTab==="history"&&(
             <div className="space-y-4">
               <div className="rounded-2xl border border-slate-200 bg-white p-4 space-y-3">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
                   <div><span className="text-[10px] font-bold uppercase tracking-widest text-[#087fb9]">DIGITAL PRESCRIPTIONS</span><h4 className="text-sm font-bold text-slate-900">{activePrescriptions.length} Issued</h4></div>
-                  <button type="button" onClick={()=>openMode("prescribe")} className="inline-flex h-8 items-center gap-1 rounded-lg bg-[#087fb9] px-3 text-xs font-bold text-white cursor-pointer"><Plus className="size-3.5"/> New Rx</button>
+                  <div className="flex items-center gap-2">
+                    <label className="inline-flex h-8 items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-2.5 text-xs font-bold text-amber-900 hover:bg-amber-100 cursor-pointer">
+                      <Camera className="size-3.5"/> {crmScanningRx?"Scanning...":"Scan Paper Rx"}
+                      <input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" className="hidden" onChange={(e)=>{const f=e.target.files?.[0];e.target.value="";if(f)setCrmCropFile(f);}}/>
+                    </label>
+                    <button type="button" onClick={()=>openMode("prescribe")} className="inline-flex h-8 items-center gap-1 rounded-lg bg-[#087fb9] px-3 text-xs font-bold text-white cursor-pointer"><Plus className="size-3.5"/> New Rx</button>
+                  </div>
                 </div>
                 {activePrescriptions.length===0?<p className="text-xs text-slate-500">No digital prescription issued yet.</p>:activePrescriptions.map((item)=>{
                   const cleanDiag=item.diagnosis?.replace(/\s*\[(?:Clinical|RxBy):[^\]]+\]/gi,"").trim();
@@ -2158,6 +2297,13 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
                         {item.doctor_remark}
                       </div>
                     )}
+                    <LabSummaryCard
+                      documentId={item.id}
+                      ocrStatus={item.ocr_status}
+                      summary={item.parsed_summary}
+                      audience="clinician"
+                      onAnalyzed={(sum)=>{setDocumentRows((curr)=>curr.map((d)=>d.id===item.id?{...d,ocr_status:"completed",parsed_summary:sum,abnormal_count:sum.lab?.abnormal_count??0,critical_flag:Boolean(sum.lab?.critical_flag)}:d));}}
+                    />
                     <div className="flex gap-2">
                       <input
                         value={docRemarkDrafts[item.id]??item.doctor_remark??""}
@@ -2277,5 +2423,32 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
         </div>
       </aside>
     </div>}
+    {crmCropFile&&(
+      <ClinicalScanCropper
+        file={crmCropFile}
+        mode="rx"
+        title="Digitize Paper Prescription"
+        onCancel={()=>setCrmCropFile(null)}
+        onReady={({base64,mimeType,previewUrl})=>{
+          setCrmCropFile(null);
+          void runCrmPaperRxScan({base64,mimeType,previewUrl});
+        }}
+      />
+    )}
+    {crmConfirmOpen&&(
+      <RxConfirmSheet
+        mode="crm"
+        items={crmRxItems}
+        diagnosisContext={crmRxMeta.diagnosisContext}
+        advice={crmRxMeta.advice}
+        previewUrl={crmRxPreviewUrl}
+        providerUsed={crmRxMeta.providerUsed}
+        escalatedToPro={crmRxMeta.escalatedToPro}
+        saving={crmConfirmBusy}
+        error={crmConfirmError}
+        onCancel={()=>setCrmConfirmOpen(false)}
+        onConfirm={(confirmedItems)=>void confirmCrmDigitizedRx(confirmedItems)}
+      />
+    )}
   </main>;
 }

@@ -223,3 +223,22 @@ As Synthycon progresses through Phase 2–4 upgrades, every paid and free vertic
   - **`Profile`:** Preserves Profile/PAT-ID/DPDP settings + houses **Health Coins Rewards, Clinic Pharmacy Store, Weekly Pass Share Gate, and OEM Wellness Picks**.
 
 
+
+
+---
+
+## 9. Planned Future Module — Ambient Consultation Scribe & Visit MOM (Minutes of Meeting)
+
+> Recorded (`2026-12-24`) as a post-OCR phase so the architecture stays cleanly ready across both Desktop & Mobile CRM / Visiting Doctor Hubs without losing verbal clinical context between visits.
+
+- **Core Problem Solved:** During consultations, doctors give critical verbal explanations, dietary/lifestyle rules, red-flag warnings, and reasoning for why certain tests or medications were chosen—none of which appear on a terse printed prescription. On the next follow-up visit, the doctor (and patient) forgets what was verbally discussed.
+- **How It Works (Zero-Extra-Server Architecture):**
+  1. **Cross-Device Capture (Desktop CRM + Mobile App):** An optional *"Record Visit Summary (MOM)"* button on the active Appointment Drawer / Doctor Encounter uses native Web Speech / browser mic audio chunking (plus explicit patient recording consent toggle).
+  2. **Structured Encounter MOM Generation:** Extracts a concise **Consultation MOM Card** (`patient_encounters` + cached `mom_json`) containing:
+     - **Verbal Advice & Lifestyle Rules** (e.g., *"Cut refined sugar; 30-min walk post dinner"*)
+     - **Why Tests / Meds Were Ordered** (clinical rationale)
+     - **Warning Signs & Red Flags Explained** (when to call/visit urgently)
+     - **Verbal Follow-Up Plan**
+  3. **Seamless Ecosystem Sync:**
+     - **CRM & Visiting Doctor Next-Visit Recall:** Surfaces *"Last Visit Consultation MOM"* at the top of the patient summary modal & encounter drawer before the follow-up starts.
+     - **Consented Patient Portal Summary:** Optionally shares the plain-English *"What Doctor Advised During Your Visit"* card directly inside the patient's Visits/Reports timeline so patients retain verbal care instructions after leaving the clinic.

@@ -38,13 +38,23 @@ export async function GET() {
   }
   if (linkedOrgIds.length === 0) return NextResponse.json({ reports: [] });
 
-  const docsRes = await admin
+  let docsRes = await admin
     .from("patient_documents")
-    .select("id, organization_id, patient_id, document_type, title, storage_bucket, storage_path, doctor_name, network_doctor_id, doctor_remark, reviewed_by, reviewed_at, created_at")
+    .select("id, organization_id, patient_id, document_type, title, storage_bucket, storage_path, doctor_name, network_doctor_id, doctor_remark, reviewed_by, reviewed_at, ocr_status, parsed_summary, abnormal_count, critical_flag, created_at")
     .in("organization_id", linkedOrgIds)
     .eq("network_doctor_id", myDoc.id)
     .order("created_at", { ascending: false })
     .limit(40);
+
+  if (docsRes.error && /column|schema cache/i.test(docsRes.error.message || "")) {
+    docsRes = (await admin
+      .from("patient_documents")
+      .select("id, organization_id, patient_id, document_type, title, storage_bucket, storage_path, doctor_name, network_doctor_id, doctor_remark, reviewed_by, reviewed_at, created_at")
+      .in("organization_id", linkedOrgIds)
+      .eq("network_doctor_id", myDoc.id)
+      .order("created_at", { ascending: false })
+      .limit(40)) as typeof docsRes;
+  }
 
   if (docsRes.error) {
     return NextResponse.json({ error: docsRes.error.message }, { status: 500 });
@@ -122,6 +132,10 @@ export async function GET() {
         doctor_remark: d.doctor_remark ?? null,
         reviewed_by: d.reviewed_by ?? null,
         reviewed_at: d.reviewed_at ?? null,
+        ocr_status: d.ocr_status ?? "none",
+        parsed_summary: d.parsed_summary ?? null,
+        abnormal_count: d.abnormal_count ?? 0,
+        critical_flag: Boolean(d.critical_flag),
         latest_vitals: l10 ? vitalsByLast10.get(l10) ?? null : null,
         created_at: d.created_at,
       };

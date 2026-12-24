@@ -3,6 +3,8 @@
 import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { compressMedicalImageForUpload } from "@/lib/patient/compress-image";
+import { LabSummaryCard } from "@/components/ocr/lab-summary-card";
+import type { ParsedDocumentSummary } from "@/lib/ocr/types";
 import {
   MessageSquare,
   Send,
@@ -65,6 +67,10 @@ interface VaultDocument {
   mime_type: string;
   file_size_bytes?: number;
   uploaded_by_patient?: boolean;
+  ocr_status?: string | null;
+  parsed_summary?: ParsedDocumentSummary | null;
+  abnormal_count?: number;
+  critical_flag?: boolean;
   created_at: string;
 }
 
@@ -245,6 +251,13 @@ export function AppointmentDrawer({
       if (!res.ok) {
         setUploadFeedback({ success: false, text: data.error || "Upload failed." });
       } else {
+        if (data?.document?.id) {
+          void fetch("/api/ocr/analyze-document", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ documentId: data.document.id }),
+          }).catch(() => {});
+        }
         setUploadFeedback({ success: true, text: "Record uploaded and linked to Patient Vault." });
         setUploadFile(null);
         setUploadTitle("");
@@ -843,62 +856,85 @@ export function AppointmentDrawer({
                   return (
                     <div
                       key={doc.id}
-                      className="p-3 rounded-2xl bg-white border border-slate-200/90 shadow-2xs hover:border-emerald-300 transition-all flex items-center justify-between gap-3"
+                      className="p-3 rounded-2xl bg-white border border-slate-200/90 shadow-2xs hover:border-emerald-300 transition-all space-y-2"
                     >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <div className={`size-9 rounded-xl flex items-center justify-center shrink-0 ${
-                          doc.document_type === "prescription"
-                            ? "bg-emerald-50 text-emerald-700"
-                            : doc.document_type === "lab_report"
-                            ? "bg-sky-50 text-sky-700"
-                            : "bg-purple-50 text-purple-700"
-                        }`}>
-                          <FileText className="size-4" />
-                        </div>
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-1.5 flex-wrap">
-                            <span className="text-xs font-bold text-slate-900 truncate">
-                              {doc.title || "Clinical Document"}
-                            </span>
-                            <span className="text-[9px] uppercase px-1.5 py-0.5 rounded-full font-bold bg-slate-100 text-slate-700">
-                              {typeLabel}
-                            </span>
-                            {isPatientUpload ? (
-                              <span className="text-[9px] px-1.5 py-0.5 rounded-full font-bold bg-amber-50 text-amber-700 border border-amber-200">
-                                Patient Uploaded
-                              </span>
-                            ) : (
-                              <span className="text-[9px] px-1.5 py-0.5 rounded-full font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                                Doctor Issued
-                              </span>
-                            )}
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <div className={`size-9 rounded-xl flex items-center justify-center shrink-0 ${
+                            doc.document_type === "prescription"
+                              ? "bg-emerald-50 text-emerald-700"
+                              : doc.document_type === "lab_report"
+                              ? "bg-sky-50 text-sky-700"
+                              : "bg-purple-50 text-purple-700"
+                          }`}>
+                            <FileText className="size-4" />
                           </div>
-                          <span className="text-[10px] text-slate-400 block mt-0.5">
-                            {new Date(doc.created_at).toLocaleDateString("en-IN", {
-                              day: "numeric",
-                              month: "short",
-                              year: "numeric",
-                              hour: "2-digit",
-                              minute: "2-digit",
-                            })}
-                          </span>
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className="text-xs font-bold text-slate-900 truncate">
+                                {doc.title || "Clinical Document"}
+                              </span>
+                              <span className="text-[9px] uppercase px-1.5 py-0.5 rounded-full font-bold bg-slate-100 text-slate-700">
+                                {typeLabel}
+                              </span>
+                              {isPatientUpload ? (
+                                <span className="text-[9px] px-1.5 py-0.5 rounded-full font-bold bg-amber-50 text-amber-700 border border-amber-200">
+                                  Patient Uploaded
+                                </span>
+                              ) : (
+                                <span className="text-[9px] px-1.5 py-0.5 rounded-full font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                  Doctor Issued
+                                </span>
+                              )}
+                            </div>
+                            <span className="text-[10px] text-slate-400 block mt-0.5">
+                              {new Date(doc.created_at).toLocaleDateString("en-IN", {
+                                day: "numeric",
+                                month: "short",
+                                year: "numeric",
+                                hour: "2-digit",
+                                minute: "2-digit",
+                              })}
+                            </span>
+                          </div>
                         </div>
-                      </div>
 
-                      {doc.file_url ? (
-                        <a
-                          href={doc.file_url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition flex items-center gap-1 shrink-0"
-                          title="Open document"
-                        >
-                          <Eye className="size-3.5" />
-                          <span>View</span>
-                        </a>
-                      ) : (
-                        <span className="text-[10px] text-slate-400 shrink-0">Archived</span>
-                      )}
+                        {doc.file_url ? (
+                          <a
+                            href={doc.file_url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition flex items-center gap-1 shrink-0"
+                            title="Open document"
+                          >
+                            <Eye className="size-3.5" />
+                            <span>View</span>
+                          </a>
+                        ) : (
+                          <span className="text-[10px] text-slate-400 shrink-0">Archived</span>
+                        )}
+                      </div>
+                      <LabSummaryCard
+                        documentId={doc.id}
+                        ocrStatus={doc.ocr_status}
+                        summary={doc.parsed_summary}
+                        audience="clinician"
+                        onAnalyzed={(sum) => {
+                          setVaultDocs((prev) =>
+                            prev.map((row) =>
+                              row.id === doc.id
+                                ? {
+                                    ...row,
+                                    ocr_status: "completed",
+                                    parsed_summary: sum,
+                                    abnormal_count: sum.lab?.abnormal_count ?? 0,
+                                    critical_flag: sum.lab?.critical_flag ?? false,
+                                  }
+                                : row
+                            )
+                          );
+                        }}
+                      />
                     </div>
                   );
                 })

@@ -3,6 +3,9 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
+import { ClinicalScanCropper } from "@/components/ocr/clinical-scan-cropper";
+import { RxConfirmSheet } from "@/components/ocr/rx-confirm-sheet";
+import type { ParsedMedicineItem } from "@/lib/ocr/types";
 
 function nextDemoId(prefix: string): string {
   return `${prefix}-${Date.now()}`;
@@ -296,11 +299,22 @@ export function PatientWorkspaceEnhanced({
 
   const [dailyTipIdx] = useState(() => computeDailyTipIndex(DAILY_DOCTOR_TIPS.length));
 
-  // Handwritten Rx Scanner state
+  // Handwritten Rx Scanner state (CamScanner Cropper + Mandatory Confirm Sheet)
   const [scanningRx, setScanningRx] = useState(false);
-  const [activatedRxIndices, setActivatedRxIndices] = useState<number[]>([]);
-  const [scannedRxItems, setScannedRxItems] = useState<ScannedRxItem[]>([]);
+  const [cropFile, setCropFile] = useState<File | null>(null);
+  const [scanPreviewUrl, setScanPreviewUrl] = useState<string | null>(null);
+  const [scanMeta, setScanMeta] = useState<{
+    diagnosisContext?: string | null;
+    advice?: string | null;
+    providerUsed?: string | null;
+    escalatedToPro?: boolean;
+  }>({});
+  const [scannedRxItems, setScannedRxItems] = useState<ParsedMedicineItem[]>([]);
+  const [rxConfirmOpen, setRxConfirmOpen] = useState(false);
+  const [confirmingRx, setConfirmingRx] = useState(false);
+  const [rxConfirmError, setRxConfirmError] = useState("");
   const [rxScanError, setRxScanError] = useState("");
+  const [rxSuccessMsg, setRxSuccessMsg] = useState("");
 
   // MedGemma search state
   const [medQuery, setMedQuery] = useState("");
@@ -1002,23 +1016,19 @@ export function PatientWorkspaceEnhanced({
     }
   }
 
-  async function handleRxFileSelected(file?: File | null) {
+  async function runVisionRxScan(params: {
+    base64?: string;
+    mimeType?: string;
+    previewUrl?: string | null;
+    demo?: boolean;
+  }) {
     setScanningRx(true);
     setRxScanError("");
+    setRxSuccessMsg("");
     try {
-      let payload: Record<string, unknown> = { demo: demoMode };
-      if (file && !demoMode) {
-        const base64 = await new Promise<string>((resolve, reject) => {
-          const reader = new FileReader();
-          reader.onload = () => resolve(String(reader.result || ""));
-          reader.onerror = () => reject(new Error("Read failed"));
-          reader.readAsDataURL(file);
-        });
-        payload = { image_base64: base64, mime_type: file.type || "image/jpeg" };
-      } else if (!file && !demoMode) {
-        setScanningRx(false);
-        return;
-      }
+      const payload = params.demo
+        ? { demo: true }
+        : { image_base64: params.base64, mime_type: params.mimeType || "image/jpeg" };
 
       const res = await fetch("/api/patient/scan-prescription", {
         method: "POST",
@@ -1030,13 +1040,79 @@ export function PatientWorkspaceEnhanced({
       if (!res.ok || json.error) {
         setRxScanError(json.error || "Unable to read prescription.");
       } else {
+        setScanPreviewUrl(params.previewUrl ?? null);
+        setScanMeta({
+          diagnosisContext: json.diagnosis_context ?? null,
+          advice: json.advice ?? null,
+          providerUsed: json.provider_used ?? null,
+          escalatedToPro: Boolean(json.escalated_to_pro),
+        });
         setScannedRxItems(Array.isArray(json.items) ? json.items : []);
-        setActivatedRxIndices([]);
+        setRxConfirmError("");
+        setRxConfirmOpen(true);
       }
     } catch {
       setRxScanError("Failed to scan prescription image.");
     } finally {
       setScanningRx(false);
+    }
+  }
+
+  async function handleRxFileSelected(file?: File | null) {
+    if (!file) {
+      if (demoMode) {
+        await runVisionRxScan({ demo: true });
+      }
+      return;
+    }
+    setRxScanError("");
+    setRxSuccessMsg("");
+    setCropFile(file);
+  }
+
+  async function handleConfirmScannedMedicines(confirmedItems: ParsedMedicineItem[]) {
+    setConfirmingRx(true);
+    setRxConfirmError("");
+    try {
+      const res = await fetch("/api/patient/confirm-scanned-medicines", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({
+          demo: demoMode,
+          family_member_id: activeMemberId === "self" ? null : activeMemberId,
+          items: confirmedItems.map((it) => ({
+            medicine_name: it.medicine_name,
+            dosage: it.dosage,
+            schedule_times: it.schedule_times,
+            salt_composition: it.salt_composition,
+            confirmed: true,
+          })),
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setRxConfirmError(String(json.error || "Could not activate medicines."));
+        return;
+      }
+      if (Array.isArray(json.reminders) && json.reminders.length > 0) {
+        setReminders((prev) => [...json.reminders, ...prev]);
+      } else {
+        for (const it of confirmedItems) {
+          await handleAddReminder(
+            it.medicine_name,
+            `${it.dosage}${it.meal_timing === "before_meal" ? " · Before Meal" : it.meal_timing === "after_meal" ? " · After Meal" : ""}`,
+            it.schedule_times
+          );
+        }
+      }
+      setRxConfirmOpen(false);
+      setScannedRxItems([]);
+      setRxSuccessMsg(`✓ Activated ${confirmedItems.length} confirmed medicine reminder(s).`);
+    } catch {
+      setRxConfirmError("Network error confirming reminders.");
+    } finally {
+      setConfirmingRx(false);
     }
   }
 
@@ -2347,72 +2423,43 @@ export function PatientWorkspaceEnhanced({
 
         {scanningRx && (
           <div className="text-[11px] text-slate-600 flex items-center gap-1.5">
-            <Loader2 className="w-3.5 h-3.5 animate-spin text-[#D97706]" /> Reading prescription &amp; checking meal timing...
+            <Loader2 className="w-3.5 h-3.5 animate-spin text-[#D97706]" /> Decoding prescription &amp; matching Indian formulary...
           </div>
         )}
         {rxScanError && <p className="text-[11px] text-rose-600 font-semibold">{rxScanError}</p>}
+        {rxSuccessMsg && (
+          <p className="text-[11px] text-[#199A8E] font-semibold bg-[#E8F3F1] px-2.5 py-1.5 rounded-lg">
+            {rxSuccessMsg}
+          </p>
+        )}
 
-        {scannedRxItems.length > 0 && (
-          <div className="rounded-xl border border-[#E8F3F1] bg-slate-50 p-3 space-y-2">
-            <div className="text-[11px] font-bold text-slate-800">Extracted from Prescription</div>
-            {scannedRxItems.map((item, idx) => (
-              <div
-                key={`${item.medicine_name}-${idx}`}
-                className={`rounded-lg p-2 border text-[11px] flex items-center justify-between gap-2 ${
-                  item.needs_verification
-                    ? "bg-amber-50 border-amber-300 text-amber-900"
-                    : "bg-white border-[#199A8E]/25 text-slate-800"
-                }`}
-              >
-                <div className="min-w-0">
-                  <div className="font-bold truncate">
-                    {item.catalog_match || item.medicine_name} · {item.dosage}
-                  </div>
-                  <div className="text-[10px] opacity-80">
-                    {item.frequency} ·{" "}
-                    {item.meal_timing === "before_meal"
-                      ? "Before Meal"
-                      : item.meal_timing === "after_meal"
-                        ? "After Meal"
-                        : "Any Time"}{" "}
-                    ({item.schedule_times.join(", ")})
-                  </div>
-                </div>
-                {item.needs_verification ? (
-                  <span className="px-2 py-0.5 rounded bg-amber-200 text-amber-900 text-[9px] font-semibold shrink-0">
-                    Unclear · Verify with Clinic
-                  </span>
-                ) : activatedRxIndices.includes(idx) ? (
-                  <span className="px-2 py-1 rounded bg-[#E8F3F1] text-[#199A8E] text-[10px] font-bold shrink-0">
-                    ✓ Added
-                  </span>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      const mealLabel =
-                        item.meal_timing === "before_meal"
-                          ? "Before Meal"
-                          : item.meal_timing === "after_meal"
-                            ? "After Meal"
-                            : "";
-                      const okAdded = await handleAddReminder(
-                        item.catalog_match || item.medicine_name,
-                        `${item.dosage}${mealLabel ? ` · ${mealLabel}` : ""}`,
-                        item.schedule_times
-                      );
-                      if (okAdded) {
-                        setActivatedRxIndices((prev) => (prev.includes(idx) ? prev : [...prev, idx]));
-                      }
-                    }}
-                    className="px-2 py-1 rounded bg-[#199A8E] text-white text-[10px] font-bold shrink-0"
-                  >
-                    + Activate
-                  </button>
-                )}
-              </div>
-            ))}
-          </div>
+        {cropFile && (
+          <ClinicalScanCropper
+            file={cropFile}
+            mode="rx"
+            title="Crop & Clean Prescription Photo"
+            onCancel={() => setCropFile(null)}
+            onReady={({ base64, mimeType, previewUrl }) => {
+              setCropFile(null);
+              void runVisionRxScan({ base64, mimeType, previewUrl });
+            }}
+          />
+        )}
+
+        {rxConfirmOpen && (
+          <RxConfirmSheet
+            mode="patient"
+            items={scannedRxItems}
+            diagnosisContext={scanMeta.diagnosisContext}
+            advice={scanMeta.advice}
+            previewUrl={scanPreviewUrl}
+            providerUsed={scanMeta.providerUsed}
+            escalatedToPro={scanMeta.escalatedToPro}
+            saving={confirmingRx}
+            error={rxConfirmError}
+            onCancel={() => setRxConfirmOpen(false)}
+            onConfirm={(confirmedItems) => void handleConfirmScannedMedicines(confirmedItems)}
+          />
         )}
 
         {latestPrescriptionMedicines.length > 0 && reminders.length === 0 && (
