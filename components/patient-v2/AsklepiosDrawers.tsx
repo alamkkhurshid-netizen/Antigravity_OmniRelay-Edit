@@ -495,10 +495,12 @@ export function AiDialerModalSheet({
   open,
   onClose,
   patientName,
+  presetRequest,
 }: {
   open: boolean;
   onClose: () => void;
   patientName: string;
+  presetRequest?: { templateId: string; scheduleTime?: string; nonce: number } | null;
 }) {
   return (
     <V2ModalSheet
@@ -507,7 +509,7 @@ export function AiDialerModalSheet({
       subtitle="₹20 free trial wallet · ₹3.99/min only after trial"
       onClose={onClose}
     >
-      <AiVoiceRemindersPanel defaultName={patientName} />
+      <AiVoiceRemindersPanel defaultName={patientName} presetRequest={presetRequest} />
     </V2ModalSheet>
   );
 }

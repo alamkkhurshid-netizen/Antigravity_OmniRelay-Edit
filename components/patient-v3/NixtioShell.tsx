@@ -13,6 +13,7 @@ import {
   MessageSquare,
   Plus,
   Search,
+  UserPlus,
   Users,
 } from "lucide-react";
 import type { FamilyMemberV2, V2Tab } from "@/components/patient-v2/types";
@@ -24,6 +25,7 @@ export function NixtioShell({
   familyMembers,
   activeFamilyId,
   onSelectFamilyId,
+  onOpenAddFamily,
   unreadMessagesCount,
   isDemo,
   onOpenSearch,
@@ -38,6 +40,7 @@ export function NixtioShell({
   familyMembers: FamilyMemberV2[];
   activeFamilyId: string;
   onSelectFamilyId: (id: string) => void;
+  onOpenAddFamily: () => void;
   unreadMessagesCount: number;
   isDemo: boolean;
   onOpenSearch: () => void;
@@ -72,7 +75,7 @@ export function NixtioShell({
       <div
         className={`relative w-full max-w-[430px] min-h-screen sm:min-h-[852px] sm:max-h-[910px] sm:rounded-[44px] sm:ring-[8px] sm:ring-white sm:shadow-[0_32px_72px_-22px_rgba(40,36,128,0.34)] flex flex-col overflow-hidden ${
           isHome
-            ? "bg-gradient-to-b from-[#4442C9] via-[#7A6CF0] via-[38%] to-[#F4F6FB] to-[56%]"
+            ? "bg-gradient-to-b from-[#4442C9] via-[#7A6CF0] via-[44%] to-[#F4F6FB] to-[62%]"
             : "bg-[#F4F6FB]"
         }`}
       >
@@ -100,7 +103,7 @@ export function NixtioShell({
               </button>
 
               {familyMenuOpen && (
-                <div className="absolute left-0 mt-2 w-64 rounded-2xl bg-white text-[#0F172A] border border-slate-200 shadow-2xl p-1.5 z-50">
+                <div className="absolute left-0 mt-2 w-64 rounded-2xl bg-white text-[#0F172A] border border-slate-200 shadow-2xl p-1.5 z-50 space-y-0.5">
                   <button
                     type="button"
                     onClick={() => {
@@ -137,6 +140,19 @@ export function NixtioShell({
                       </span>
                     </button>
                   ))}
+                  <div className="pt-1 border-t border-slate-100">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setFamilyMenuOpen(false);
+                        onOpenAddFamily();
+                      }}
+                      className="w-full text-left px-3 py-2 rounded-xl text-[12.5px] font-extrabold text-[#4442C9] hover:bg-[#EEF0FF] flex items-center gap-2 cursor-pointer"
+                    >
+                      <UserPlus className="size-3.5" />
+                      Add Family Member
+                    </button>
+                  </div>
                 </div>
               )}
             </div>
@@ -188,23 +204,21 @@ export function NixtioShell({
                 isHome ? "text-white/80" : "text-slate-500"
               }`}
             >
-              <span>3D Companion Preview</span>
+              <span>Synthycon Care Pass · 3D Companion</span>
               <Link
-                href="/patient/v2?token=demo-portal"
+                href="/patient"
                 className={`underline font-bold ${isHome ? "text-white" : "text-[#4442C9]"}`}
               >
-                Compare v2
+                Classic App
               </Link>
             </div>
           )}
         </header>
 
         {/* Scrollable Content */}
-        <main className="flex-1 overflow-y-auto px-5 pb-28">
-          {children}
-        </main>
+        <main className="flex-1 overflow-y-auto px-5 pb-28">{children}</main>
 
-        {/* Detached Light Frosted Capsule + Floating Action Orb */}
+        {/* Locked Light Frosted Capsule + Floating Action Orb */}
         <div className="pointer-events-none sticky bottom-0 z-30 px-4 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))] flex items-center justify-between gap-3">
           <nav
             aria-label="Main navigation"

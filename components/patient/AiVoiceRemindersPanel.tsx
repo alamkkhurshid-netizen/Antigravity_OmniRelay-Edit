@@ -59,7 +59,13 @@ interface CallRunRow {
   created_at: string;
 }
 
-export function AiVoiceRemindersPanel({ defaultName }: { defaultName?: string }) {
+export function AiVoiceRemindersPanel({
+  defaultName,
+  presetRequest,
+}: {
+  defaultName?: string;
+  presetRequest?: { templateId: string; scheduleTime?: string; nonce: number } | null;
+}) {
   const firstDefault = String(defaultName || "").trim().split(/\s+/)[0] || "Champion";
 
   const [loading, setLoading] = useState(true);
@@ -117,10 +123,13 @@ export function AiVoiceRemindersPanel({ defaultName }: { defaultName?: string })
   }, []);
 
   useEffect(() => {
-    void loadData();
+    const timer = window.setTimeout(() => {
+      void loadData();
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [loadData]);
 
-  function applyTemplate(tplId: string) {
+  const applyTemplate = useCallback((tplId: string) => {
     setSelectedTemplateId(tplId);
     if (tplId === "custom") {
       setCategory("custom");
@@ -139,7 +148,20 @@ export function AiVoiceRemindersPanel({ defaultName }: { defaultName?: string })
     setCall2Mode(found.call2Mode);
     setTitle(found.label);
     setCustomScript(found.scriptTemplate);
-  }
+  }, []);
+
+  useEffect(() => {
+    if (!presetRequest) return;
+    const timer = window.setTimeout(() => {
+      setShowBuilder(true);
+      setShowRecharge(false);
+      applyTemplate(presetRequest.templateId);
+      if (presetRequest.scheduleTime) {
+        setScheduleTime(presetRequest.scheduleTime);
+      }
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [applyTemplate, presetRequest]);
 
   async function handleCreateReminder(e: React.FormEvent) {
     e.preventDefault();

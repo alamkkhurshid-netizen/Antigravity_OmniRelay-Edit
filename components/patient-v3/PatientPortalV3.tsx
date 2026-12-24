@@ -6,8 +6,11 @@ import {
   Activity,
   CalendarPlus,
   Camera,
+  Download,
   Loader2,
+  MessageSquare,
   PhoneCall,
+  Plus,
   ShieldAlert,
   Sparkles,
   UploadCloud,
@@ -17,6 +20,7 @@ import { expandIndianDose } from "@/lib/rx/indian-rx-helpers";
 import { compressMedicalImageForUpload } from "@/lib/patient/compress-image";
 import { ClinicalScanCropper } from "@/components/ocr/clinical-scan-cropper";
 import { RxConfirmSheet } from "@/components/ocr/rx-confirm-sheet";
+import { PatientWorkspaceEnhanced } from "@/components/patient/patient-workspace-enhanced";
 import {
   ClinicBookingSheet,
   Doctor360Sheet,
@@ -36,21 +40,18 @@ import type { ParsedMedicineItem } from "@/lib/ocr/types";
 import { V2ModalSheet } from "@/components/patient-v2/AsklepiosShell";
 import { AsklepiosVisits } from "@/components/patient-v2/AsklepiosVisits";
 import { AsklepiosRecords } from "@/components/patient-v2/AsklepiosRecords";
-import {
-  AsklepiosHealthScreen,
-  AsklepiosMessagesScreen,
-} from "@/components/patient-v2/AsklepiosMessagesAndHealth";
+import { AsklepiosMessagesScreen } from "@/components/patient-v2/AsklepiosMessagesAndHealth";
 import {
   AiDialerModalSheet,
   EmergencySheet,
   GlobalSearchSheet,
-  ProfilePrivacySheet,
   QuickVitalsSheet,
   RescheduleModalSheet,
   UploadReportSheet,
 } from "@/components/patient-v2/AsklepiosDrawers";
 import {
   dateKeyIst,
+  formatInIst,
   type DoseItemV2,
   type FamilyMemberV2,
   type PortalAppointment,
@@ -61,6 +62,15 @@ import {
 } from "@/components/patient-v2/types";
 import { NixtioShell } from "./NixtioShell";
 import { NixtioHome } from "./NixtioHome";
+import {
+  NixtioCompanionPrompt,
+  type CompanionPromptItem,
+} from "./NixtioCompanionPrompt";
+import {
+  AddFamilyMemberSheet,
+  ManualVisitLoggerSheet,
+  V3CompleteProfileSheet,
+} from "./ClassicFeatureSheets";
 
 type SlotItem = { starts_at: string; label: string };
 
@@ -85,7 +95,9 @@ export function PatientPortalV3({ token }: { token: string }) {
     self: 1250,
   });
   const [careCoins, setCareCoins] = useState<number>(120);
+  const [checkedInToday, setCheckedInToday] = useState(false);
   const [language, setLanguage] = useState<"en" | "hi" | "bn">("en");
+  const [avatarUrl, setAvatarUrl] = useState<string>("");
 
   // Directory & Booking Sheets
   const [directoryClinics, setDirectoryClinics] = useState<DirectoryClinic[]>([]);
@@ -104,10 +116,17 @@ export function PatientPortalV3({ token }: { token: string }) {
 
   // Drawers & Modals
   const [quickMenuOpen, setQuickMenuOpen] = useState(false);
+  const [addFamilyOpen, setAddFamilyOpen] = useState(false);
+  const [manualVisitOpen, setManualVisitOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [emergencyOpen, setEmergencyOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [aiDialerOpen, setAiDialerOpen] = useState(false);
+  const [aiPresetRequest, setAiPresetRequest] = useState<{
+    templateId: string;
+    scheduleTime?: string;
+    nonce: number;
+  } | null>(null);
   const [quickVitalsOpen, setQuickVitalsOpen] = useState(false);
   const [qvBp, setQvBp] = useState("");
   const [qvSugar, setQvSugar] = useState("");
@@ -157,6 +176,36 @@ export function PatientPortalV3({ token }: { token: string }) {
     window.setTimeout(() => setToastMsg((cur) => (cur === msg ? "" : cur)), 3200);
   }, []);
 
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      try {
+        const saved = window.localStorage.getItem("synthycon_patient_avatar");
+        if (saved) setAvatarUrl(saved);
+      } catch {
+        // ignore storage restrictions
+      }
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  function handleAvatarUpload(file?: File | null) {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = String(reader.result || "");
+      if (result) {
+        setAvatarUrl(result);
+        try {
+          window.localStorage.setItem("synthycon_patient_avatar", result);
+        } catch {
+          // ignore storage quota errors
+        }
+        showToast("Profile photo updated");
+      }
+    };
+    reader.readAsDataURL(file);
+  }
+
   const dates = useMemo(
     () =>
       Array.from({ length: 14 }, (_, i) => {
@@ -205,7 +254,9 @@ export function PatientPortalV3({ token }: { token: string }) {
           })
         );
         if (isDemo) {
-          setFamilyMembers([{ id: "demo-mom", full_name: "Kamala Devi", relation: "Mother" }]);
+          setFamilyMembers((prev) =>
+            prev.length > 0 ? prev : [{ id: "demo-mom", full_name: "Kamala Devi", relation: "Mother" }]
+          );
           setDoseListsByMember((prev) =>
             Object.keys(prev).length > 0
               ? prev
@@ -236,6 +287,7 @@ export function PatientPortalV3({ token }: { token: string }) {
         const wsJson = await wsRes.json().catch(() => ({}));
         if (Array.isArray(wsJson.family_members)) setFamilyMembers(wsJson.family_members);
         if (typeof wsJson.care_coins === "number") setCareCoins(wsJson.care_coins);
+        if (wsJson.checked_in_today) setCheckedInToday(true);
         const takenSet = new Set<string>(
           Array.isArray(wsJson.meds_taken_today) ? wsJson.meds_taken_today.map(String) : []
         );
@@ -485,6 +537,39 @@ export function PatientPortalV3({ token }: { token: string }) {
           label: doseName,
         }),
       }).catch(() => {});
+    }
+  }
+
+  async function handleDailyCheckin() {
+    if (checkedInToday) return;
+    setCheckedInToday(true);
+    setCareCoins((c) => c + 10);
+    showToast("+10 Care Coins earned for today's check-in!");
+    if (!isDemo) {
+      await fetch("/api/patient/workspace", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ action: "daily_checkin" }),
+      }).catch(() => {});
+    }
+  }
+
+  function handleCompanionPromptAction(item: CompanionPromptItem) {
+    const act = item.action;
+    if (act.kind === "ai_preset") {
+      setAiPresetRequest({
+        templateId: act.templateId,
+        scheduleTime: act.scheduleTime,
+        nonce: Date.now(),
+      });
+      setAiDialerOpen(true);
+    } else if (act.kind === "scan_rx") {
+      rxInputRef.current?.click();
+    } else if (act.kind === "upload_report") {
+      setUploadOpen(true);
+    } else if (act.kind === "daily_checkin") {
+      void handleDailyCheckin();
     }
   }
 
@@ -771,6 +856,23 @@ export function PatientPortalV3({ token }: { token: string }) {
     setActiveClinicSheet(matched);
   }
 
+  function handleShareReferral() {
+    if (!isDemo) {
+      void fetch("/api/patient/workspace", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ action: "log_clinic_referral" }),
+      }).catch(() => {});
+    }
+    setCareCoins((c) => c + 50);
+    const shareText = encodeURIComponent(
+      "Try Synthycon Care Pass — scan prescriptions into reminders, book zero-fee clinic slots, and get AI morning & medicine calls (with ₹20 free credit): https://care.synthycon.com/patient/v3?token=demo-portal"
+    );
+    window.open(`https://wa.me/?text=${shareText}`, "_blank", "noopener,noreferrer");
+    showToast("+50 Care Coins credited for sharing Care Pass!");
+  }
+
   function exportPatientJson() {
     if (!data) return;
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
@@ -833,8 +935,14 @@ export function PatientPortalV3({ token }: { token: string }) {
   const currentVitals = vitalByMember[activeFamilyId] ?? vitalByMember.self ?? { bp: "120/78", sugar: "98", weight: "71.0" };
   const currentHydration = hydrationByMember[activeFamilyId] ?? 1250;
   const clinicTitle = data.organization?.name || data.business || "Aurelia Medicity";
+  const clinicSlug = data.organization?.slug || upcomingAppts[0]?.slug || "aurelia-medicity";
   const primaryDoctor = data.primary_doctor || upcomingAppts[0]?.provider || "Dr. Aarav Sengupta (MD)";
   const unreadCount = (data.doctor_messages || []).filter((m) => !m.is_read).length;
+
+  const latestRxMedicines = (data.prescriptions || [])
+    .flatMap((rx) => rx.items || [])
+    .slice(0, 8)
+    .map((m) => ({ medicine_name: m.medicine_name, dosage: m.dosage || "" }));
 
   const searchItems = [
     ...data.appointments.map((a) => ({
@@ -886,6 +994,7 @@ export function PatientPortalV3({ token }: { token: string }) {
         familyMembers={familyMembers}
         activeFamilyId={activeFamilyId}
         onSelectFamilyId={setActiveFamilyId}
+        onOpenAddFamily={() => setAddFamilyOpen(true)}
         unreadMessagesCount={unreadCount}
         isDemo={isDemo}
         onOpenSearch={() => setSearchOpen(true)}
@@ -899,13 +1008,30 @@ export function PatientPortalV3({ token }: { token: string }) {
             upcomingAppointments={upcomingAppts}
             documents={data.documents || []}
             doses={currentDoses}
-            onOpenAiDialer={() => setAiDialerOpen(true)}
+            hydrationMl={currentHydration}
+            careCoins={careCoins}
+            checkedInToday={checkedInToday}
+            onTriggerPromptAction={handleCompanionPromptAction}
+            onNotifyBanner={showToast}
+            onAddHydration={() => {
+              setHydrationByMember((prev) => ({
+                ...prev,
+                [activeFamilyId]: Math.min(3500, (prev[activeFamilyId] ?? 1250) + 250),
+              }));
+              showToast("+250 ml hydration logged");
+            }}
+            onDailyCheckin={() => void handleDailyCheckin()}
+            onOpenAiDialer={() => {
+              setAiPresetRequest({ templateId: "wakeup_beast", scheduleTime: "05:30", nonce: Date.now() });
+              setAiDialerOpen(true);
+            }}
             onOpenVisits={() => setActiveTab("visits")}
             onOpenRecords={() => {
               setRecordFilter("reports");
               setActiveTab("records");
             }}
             onOpenScanRx={() => rxInputRef.current?.click()}
+            onOpenHealth={() => setActiveTab("health")}
             onToggleDose={(id, name) => void toggleDose(id, name)}
             onRescheduleAppt={(appt) => setMovingAppt(appt)}
             onBookNewVisit={() => openPrimaryBookingSheet(null)}
@@ -913,7 +1039,13 @@ export function PatientPortalV3({ token }: { token: string }) {
         )}
 
         {activeTab === "visits" && (
-          <div className="pt-3">
+          <div className="pt-3 space-y-3">
+            <NixtioCompanionPrompt
+              mode="strip"
+              patientName={data.patient.full_name}
+              onTriggerAction={handleCompanionPromptAction}
+              onNotifyStatusChange={showToast}
+            />
             <AsklepiosVisits
               upcoming={upcomingAppts}
               past={pastAppts}
@@ -926,11 +1058,43 @@ export function PatientPortalV3({ token }: { token: string }) {
                 setActiveTab("records");
               }}
             />
+            <button
+              type="button"
+              onClick={() => setManualVisitOpen(true)}
+              className="w-full rounded-2xl bg-white border border-dashed border-slate-300 py-3 px-4 text-[12.5px] font-bold text-[#4442C9] flex items-center justify-center gap-2 hover:bg-indigo-50/40 cursor-pointer"
+            >
+              <Plus className="size-4" />
+              Log External Clinic or Hospital Visit
+            </button>
           </div>
         )}
 
         {activeTab === "records" && (
-          <div className="pt-3">
+          <div className="pt-3 space-y-3">
+            <NixtioCompanionPrompt
+              mode="strip"
+              patientName={data.patient.full_name}
+              onTriggerAction={handleCompanionPromptAction}
+              onNotifyStatusChange={showToast}
+            />
+
+            {(data.doctor_messages || []).length > 0 && (
+              <section className="rounded-[22px] bg-white border border-slate-200/80 p-3.5 space-y-2">
+                <h2 className="text-[12px] font-extrabold uppercase tracking-wider text-[#4442C9] flex items-center gap-1.5">
+                  <MessageSquare className="size-3.5" />
+                  Doctor Remarks ({data.doctor_messages!.length})
+                </h2>
+                {data.doctor_messages!.slice(0, 3).map((dm) => (
+                  <div key={dm.id} className="rounded-xl bg-[#F4F6FB] p-2.5 text-[12px]">
+                    <p className="font-bold text-[#0F172A]">
+                      {dm.doctor_name} · {formatInIst(dm.created_at, true)}
+                    </p>
+                    <p className="text-slate-600 mt-0.5">{dm.message}</p>
+                  </div>
+                ))}
+              </section>
+            )}
+
             <AsklepiosRecords
               filter={recordFilter}
               onChangeFilter={setRecordFilter}
@@ -956,11 +1120,28 @@ export function PatientPortalV3({ token }: { token: string }) {
                 setActiveTab("messages");
               }}
             />
+
+            {(data.prescriptions || []).length > 0 && (
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="w-full rounded-2xl bg-white border border-slate-200 py-2.5 px-4 text-[12.5px] font-bold text-[#0F172A] flex items-center justify-center gap-2 hover:bg-slate-50 cursor-pointer print:hidden"
+              >
+                <Download className="size-4 text-[#4442C9]" />
+                Print / Save Medicine Schedule PDF
+              </button>
+            )}
           </div>
         )}
 
         {activeTab === "messages" && (
-          <div className="pt-3">
+          <div className="pt-3 space-y-2">
+            <NixtioCompanionPrompt
+              mode="strip"
+              patientName={data.patient.full_name}
+              onTriggerAction={handleCompanionPromptAction}
+              onNotifyStatusChange={showToast}
+            />
             <AsklepiosMessagesScreen
               doctorName={primaryDoctor}
               clinicName={clinicTitle}
@@ -987,23 +1168,45 @@ export function PatientPortalV3({ token }: { token: string }) {
         )}
 
         {activeTab === "health" && (
-          <div className="pt-3">
-            <AsklepiosHealthScreen
-              vitals={currentVitals}
-              doses={currentDoses}
-              careCoins={careCoins}
-              hydrationMl={currentHydration}
-              isDemo={isDemo}
-              onAddHydration={() =>
-                setHydrationByMember((prev) => ({
-                  ...prev,
-                  [activeFamilyId]: Math.min(3500, (prev[activeFamilyId] ?? 1250) + 250),
-                }))
-              }
-              onToggleDose={(id, name) => void toggleDose(id, name)}
-              onOpenQuickVitals={() => setQuickVitalsOpen(true)}
-              onOpenScanRx={() => rxInputRef.current?.click()}
-              onOpenAiDialer={() => setAiDialerOpen(true)}
+          <div className="pt-3 space-y-3">
+            <NixtioCompanionPrompt
+              mode="strip"
+              patientName={data.patient.full_name}
+              onTriggerAction={handleCompanionPromptAction}
+              onNotifyStatusChange={showToast}
+            />
+
+            <button
+              type="button"
+              onClick={() => {
+                setAiPresetRequest({ templateId: "wakeup_beast", scheduleTime: "05:30", nonce: Date.now() });
+                setAiDialerOpen(true);
+              }}
+              className="w-full rounded-[22px] bg-gradient-to-r from-[#4442C9] to-[#6459EC] text-white p-3.5 flex items-center justify-between gap-3 shadow-md cursor-pointer"
+            >
+              <div className="text-left min-w-0">
+                <p className="text-[13.5px] font-extrabold">AI Morning &amp; Medicine Call Coach</p>
+                <p className="text-[11px] text-indigo-100 truncate">
+                  Configure Wake-Up, Gym &amp; Med Calls · ₹20 free credit
+                </p>
+              </div>
+              <span className="size-9 rounded-full bg-white/20 flex items-center justify-center shrink-0">
+                <PhoneCall className="size-4" />
+              </span>
+            </button>
+
+            <PatientWorkspaceEnhanced
+              defaultName={data.patient.full_name}
+              defaultPhone={data.patient.phone || ""}
+              clinicSlug={clinicSlug}
+              doctorName={primaryDoctor}
+              latestPrescriptionMedicines={latestRxMedicines}
+              onOpenScheduleTab={() => setActiveTab("visits")}
+              hideBookingsCarousel={true}
+              sectionFilter="all"
+              initialCareTab="all"
+              hideWelcomePopups={true}
+              demoMode={isDemo}
             />
           </div>
         )}
@@ -1021,6 +1224,7 @@ export function PatientPortalV3({ token }: { token: string }) {
             type="button"
             onClick={() => {
               setQuickMenuOpen(false);
+              setAiPresetRequest({ templateId: "wakeup_beast", scheduleTime: "05:30", nonce: Date.now() });
               setAiDialerOpen(true);
             }}
             className="w-full rounded-2xl bg-gradient-to-r from-[#4442C9] to-[#6459EC] text-white p-3.5 flex items-center gap-3 text-left cursor-pointer"
@@ -1094,7 +1298,6 @@ export function PatientPortalV3({ token }: { token: string }) {
         </div>
       </V2ModalSheet>
 
-      {/* Hidden File Input for CamScanner Rx OCR */}
       <input
         ref={rxInputRef}
         type="file"
@@ -1109,10 +1312,28 @@ export function PatientPortalV3({ token }: { token: string }) {
       />
 
       {toastMsg && (
-        <div className="fixed bottom-24 left-1/2 -translate-x-1/2 z-50 rounded-full bg-[#0F172A] text-white px-4 py-2 text-[12px] font-bold shadow-lg">
+        <div className="fixed bottom-24 left-1/2 -translate-x-1/2 z-50 rounded-full bg-[#0F172A] text-white px-4 py-2 text-[12px] font-bold shadow-lg max-w-[90vw] truncate">
           {toastMsg}
         </div>
       )}
+
+      <AddFamilyMemberSheet
+        open={addFamilyOpen}
+        onClose={() => setAddFamilyOpen(false)}
+        onAdded={(member) => {
+          setFamilyMembers((prev) => [...prev, member]);
+          setActiveFamilyId(member.id);
+          showToast(`Added ${member.full_name} (${member.relation})`);
+        }}
+      />
+
+      <ManualVisitLoggerSheet
+        open={manualVisitOpen}
+        onClose={() => setManualVisitOpen(false)}
+        onSaved={(summary) => {
+          showToast(`Logged external visit: ${summary}`);
+        }}
+      />
 
       <EmergencySheet
         open={emergencyOpen}
@@ -1123,7 +1344,7 @@ export function PatientPortalV3({ token }: { token: string }) {
         }}
       />
 
-      <ProfilePrivacySheet
+      <V3CompleteProfileSheet
         open={profileOpen}
         onClose={() => setProfileOpen(false)}
         patientName={data.patient.full_name}
@@ -1133,8 +1354,13 @@ export function PatientPortalV3({ token }: { token: string }) {
           setLanguage(lang);
           showToast(`Language switched to ${lang.toUpperCase()}`);
         }}
+        avatarUrl={avatarUrl}
+        onUploadAvatar={handleAvatarUpload}
+        onOpenAddFamily={() => setAddFamilyOpen(true)}
+        onReferralShared={handleShareReferral}
         onExportJson={exportPatientJson}
         onSignOut={() => void signOut()}
+        onNotifyBanner={showToast}
       />
 
       <GlobalSearchSheet
@@ -1195,6 +1421,7 @@ export function PatientPortalV3({ token }: { token: string }) {
         open={aiDialerOpen}
         onClose={() => setAiDialerOpen(false)}
         patientName={data.patient.full_name}
+        presetRequest={aiPresetRequest}
       />
 
       {activeClinicSheet && (
