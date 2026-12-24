@@ -5,7 +5,16 @@ import { OperationalWallet } from "./operational-wallet";
 import { BillingControls } from "./billing-controls";
 import { ActiveWallet } from "./active-wallet";
 
-export default async function BillingPage() {
+export default async function BillingPage({
+  searchParams,
+}: {
+  searchParams?: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const query = (await searchParams) ?? {};
+  const initialPlan = typeof query.plan === "string" ? query.plan : undefined;
+  const initialGeoAddon = query.geo === "1" || query.geo === "true";
+  const initialBranchCount = typeof query.branches === "string" ? Math.max(1, Math.min(25, Number(query.branches) || 1)) : 1;
+
   const { supabase, organization, isVisitingDoctorOnly } = await getWorkspace();
   if (isVisitingDoctorOnly) redirect("/app/my-chambers");
   if (!organization) redirect("/onboarding");
@@ -64,7 +73,16 @@ export default async function BillingPage() {
         </div>
       </div>
     </div>
-    <BillingWorkspace plans={plans??[]} currentPlan={entitlement?.plan_id??null} status={entitlement?.status??"pending"} isTest={(process.env.RAZORPAY_KEY_ID??"").startsWith("rzp_test_")} business={organization.name}/>
+    <BillingWorkspace
+      plans={plans??[]}
+      currentPlan={entitlement?.plan_id??null}
+      status={entitlement?.status??"pending"}
+      isTest={(process.env.RAZORPAY_KEY_ID??"").startsWith("rzp_test_")}
+      business={organization.name}
+      initialIncludeGeo={initialGeoAddon}
+      initialBranches={initialBranchCount}
+      highlightedPlan={initialPlan}
+    />
     
     <div className="my-8">
       <ActiveWallet wallet={wallet ?? null} tier={tier ?? null} organizationId={organization.id} />

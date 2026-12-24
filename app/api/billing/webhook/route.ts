@@ -122,7 +122,33 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: true, saas_subscription: activation });
     }
 
-    // Otherwise, check if this payment is for Wallet Top-up (wallet_transactions)
+    // Check if this payment is for a Patient AI Voice Wallet Top-Up (patient_voice_wallet_transactions)
+    const { data: patientWalletTx } = await adminSupabase
+      .from("patient_voice_wallet_transactions")
+      .select("id, account_id, total_paid_paise, status")
+      .eq("provider_order_id", orderId)
+      .maybeSingle();
+
+    if (patientWalletTx) {
+      if (!Number.isFinite(totalPaise) || totalPaise <= 0 || totalPaise !== patientWalletTx.total_paid_paise) {
+        console.error(`[Billing Webhook] Patient Wallet Amount mismatch: Expected ${patientWalletTx.total_paid_paise}, received ${totalPaise}`);
+        return NextResponse.json({ error: "PAYMENT_AMOUNT_MISMATCH" }, { status: 400 });
+      }
+      if (patientWalletTx.status === "completed") {
+        return NextResponse.json({ success: true, message: "Patient wallet recharge already credited (idempotent)" });
+      }
+      const { data: creditedWallet, error: creditErr } = await adminSupabase.rpc("credit_patient_voice_wallet", {
+        p_provider_order_id: orderId,
+        p_provider_payment_id: paymentId,
+      });
+      if (creditErr) {
+        console.error("[Billing Webhook] Patient wallet credit failed:", creditErr);
+        return NextResponse.json({ error: creditErr.message }, { status: 400 });
+      }
+      return NextResponse.json({ success: true, patient_wallet: creditedWallet });
+    }
+
+    // Otherwise, check if this payment is for Workspace Wallet Top-up (wallet_transactions)
     let organizationId = notesOrgId;
     let expectedTotalPaise = totalPaise;
 

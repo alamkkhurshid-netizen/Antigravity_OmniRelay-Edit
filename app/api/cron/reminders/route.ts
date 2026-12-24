@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { timingSafeTokenEqual } from "@/lib/voice/security";
+import { checkFeatureEntitlement } from "@/lib/billing/subscription";
 import { dispatchPatientVaultWhatsapp } from "@/lib/patient/send-rx-whatsapp";
 import { GET as runDoctorShiftAlerts } from "../doctor-shift-alerts/route";
 
@@ -155,6 +156,17 @@ async function handleReminderDispatch(request: Request) {
               .update({ status: "cancelled", failure_reason: `Appointment status is ${appt.status}`, updated_at: new Date().toISOString() })
               .eq("id", item.id);
             continue;
+          }
+
+          if (item.event_type !== "cancellation") {
+            const remEnt = await checkFeatureEntitlement(appt.organization_id, "whatsapp_reminders");
+            if (!remEnt.allowed) {
+              await admin
+                .from("reminder_events")
+                .update({ status: "cancelled", failure_reason: remEnt.reason || "WhatsApp reminders not active on current plan.", updated_at: new Date().toISOString() })
+                .eq("id", item.id);
+              continue;
+            }
           }
 
           const patientName = appt.customer_name || "Patient";

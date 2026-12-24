@@ -269,7 +269,7 @@ export function normalizePlanId(rawPlanId?: string | null): SubscriptionPlanId {
   if (key === "hospital" || key === "plan_pro" || key === "pro") return "hospital";
   if (key === "pro_growth" || key === "plan_growth" || key === "growth") return "pro_growth";
   if (key === "voice_starter") return "voice_starter";
-  if (key === "starter" || key === "clinic_crm" || key === "plan_launchpad" || key === "launchpad" || key === "launch") {
+  if (key === "starter" || key === "payg" || key === "clinic_crm" || key === "plan_launchpad" || key === "launchpad" || key === "launch") {
     return "starter";
   }
   return "free";
@@ -445,6 +445,113 @@ export async function checkFeatureEntitlement(
     status,
     planId: planDef.id,
   };
+}
+
+export interface OrganizationQuotaCheckResult {
+  allowed: boolean;
+  current: number;
+  limit: number | null;
+  planId: string;
+  reason?: string;
+}
+
+/**
+ * Enforces numeric subscription quotas (`seats`, `locations`, `whatsapp_conversations`) from entitlements + saas_plans.
+ */
+export async function checkOrganizationQuota(
+  organizationId: string,
+  quotaType: "seats" | "locations" | "whatsapp_conversations"
+): Promise<OrganizationQuotaCheckResult> {
+  const { createAdminClient } = await import("../supabase/admin");
+  const admin = createAdminClient();
+
+  const { data: ent } = await admin
+    .from("entitlements")
+    .select("plan_id, status, max_workspaces, max_seats, conversations_quota")
+    .eq("organization_id", organizationId)
+    .maybeSingle();
+
+  const planKey = normalizePlanId(ent?.plan_id);
+  const planDef = SAAS_PLANS[planKey];
+  if (!ent || ent.status === "suspended") {
+    return {
+      allowed: false,
+      current: 0,
+      limit: 0,
+      planId: planKey,
+      reason: "Workspace subscription is suspended or unprovisioned. Check Billing to reactivate.",
+    };
+  }
+
+  if (quotaType === "seats") {
+    const limit = ent.max_seats ?? (planKey === "network_chain" ? 100 : planKey === "specialty_flagship" ? 35 : planKey === "hospital" ? 50 : planKey === "pro_growth" ? 15 : planKey === "free" ? 2 : 5);
+    const { count } = await admin
+      .from("agents")
+      .select("*", { count: "exact", head: true })
+      .eq("organization_id", organizationId)
+      .eq("ai", false);
+    const current = count ?? 0;
+    if (ent.status !== "trialing" && current >= limit) {
+      return {
+        allowed: false,
+        current,
+        limit,
+        planId: planDef.id,
+        reason: `Team staff limit reached (${current}/${limit} seats on ${planDef.name}). Upgrade in Billing to invite more staff.`,
+      };
+    }
+    return { allowed: true, current, limit, planId: planDef.id };
+  }
+
+  if (quotaType === "locations") {
+    const limit = ent.max_workspaces ?? planDef.maxLocations;
+    const { count } = await admin
+      .from("business_locations")
+      .select("*", { count: "exact", head: true })
+      .eq("organization_id", organizationId);
+    const current = count ?? 0;
+    if (ent.status !== "trialing" && current >= limit) {
+      return {
+        allowed: false,
+        current,
+        limit,
+        planId: planDef.id,
+        reason: `Branch limit reached (${current}/${limit} locations on ${planDef.name}). Upgrade or add branches in Billing.`,
+      };
+    }
+    return { allowed: true, current, limit, planId: planDef.id };
+  }
+
+  // Monthly WhatsApp conversation usage check
+  const limit = ent.conversations_quota ?? 500;
+  if (limit <= 0 && planKey === "geo_standalone") {
+    return {
+      allowed: false,
+      current: 0,
+      limit: 0,
+      planId: planDef.id,
+      reason: `WhatsApp campaigns are not included in ${planDef.name}. Add Clinic CRM or Pro Growth to enable WhatsApp.`,
+    };
+  }
+  const monthStart = new Date();
+  monthStart.setDate(1);
+  monthStart.setHours(0, 0, 0, 0);
+  const { count } = await admin
+    .from("operational_usage_events")
+    .select("*", { count: "exact", head: true })
+    .eq("organization_id", organizationId)
+    .gte("occurred_at", monthStart.toISOString());
+  const current = count ?? 0;
+  if (ent.status !== "trialing" && limit > 0 && current >= limit) {
+    return {
+      allowed: false,
+      current,
+      limit,
+      planId: planDef.id,
+      reason: `Monthly WhatsApp conversation quota reached (${current}/${limit} on ${planDef.name}). Upgrade your plan in Billing.`,
+    };
+  }
+  return { allowed: true, current, limit, planId: planDef.id };
 }
 
 export type DunningTransition = "payment_failed" | "payment_succeeded" | "cancelled" | "upgraded";

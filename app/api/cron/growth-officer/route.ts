@@ -54,16 +54,25 @@ export async function GET(req: Request) {
       .from('ai_agent_drafts')
       .select('*', { count: 'exact', head: true });
 
-    // 2.5 Weekly AI Visibility Radar Sweep for Geo-Audit Enabled Clinics (max 5/run for COGS control)
+    // 2.5 Weekly AI Visibility Radar Sweep for Geo-Audit Enabled Clinics (skip recently audited in last 6 days)
     let geoClinicsAudited = 0;
     try {
+      const sixDaysAgo = new Date(Date.now() - 6 * 86400000).toISOString();
       const { data: geoOrgs } = await supabase
         .from("organizations")
         .select("id, name, category")
         .eq("geo_audit_enabled", true)
-        .limit(5);
+        .limit(25);
 
       for (const gOrg of geoOrgs ?? []) {
+        const { count: recentCount } = await supabase
+          .from("ai_visibility_audits")
+          .select("*", { count: "exact", head: true })
+          .eq("organization_id", gOrg.id)
+          .eq("is_prospect", false)
+          .gte("created_at", sixDaysAgo);
+        if ((recentCount ?? 0) > 0) continue;
+
         const { data: loc } = await supabase
           .from("business_locations")
           .select("address, phone")

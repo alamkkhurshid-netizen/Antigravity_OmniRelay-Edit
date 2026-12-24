@@ -27,6 +27,16 @@ function LoginFormInner() {
   const [busy, setBusy] = useState(false);
   const showGoogleAuth = process.env.NEXT_PUBLIC_ENABLE_GOOGLE_AUTH === "true" || process.env.NODE_ENV === "test";
 
+  const planParam = searchParams.get("plan");
+  const geoParam = searchParams.get("geo");
+  const branchesParam = searchParams.get("branches");
+  const onboardingParams = new URLSearchParams();
+  if (planParam) onboardingParams.set("plan", planParam);
+  if (geoParam) onboardingParams.set("geo", geoParam);
+  if (branchesParam) onboardingParams.set("branches", branchesParam);
+  const onboardingQuery = onboardingParams.toString();
+  const onboardingUrl = onboardingQuery ? `/onboarding?${onboardingQuery}` : "/onboarding";
+
   useEffect(() => {
     // If redirected with an access token in the hash, establish session and redirect
     if (typeof window !== "undefined" && window.location.hash.includes("access_token")) {
@@ -73,7 +83,7 @@ function LoginFormInner() {
           email: email.trim(),
           password,
           options: {
-            emailRedirectTo: `${window.location.origin}/auth/callback?next=/onboarding`,
+            emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(onboardingUrl)}`,
             data: {
               phone: cleanPhone.length === 10 ? `+91${cleanPhone}` : `+${cleanPhone}`,
               website: website.trim() || null,
@@ -83,7 +93,7 @@ function LoginFormInner() {
         if (error) {
           setMessage(error.message);
         } else if (data.session) {
-          window.location.assign("/onboarding");
+          window.location.assign(onboardingUrl);
         } else if (data.user) {
           setSuccessNotice(
             `Account created! We've sent a verification link to ${email}. Please check your inbox to activate your workspace.`
@@ -111,7 +121,7 @@ function LoginFormInner() {
     setSuccessNotice("");
     try {
       const supabase = createClient();
-      const nextTarget = mode === "signup" ? "/onboarding" : (searchParams.get("next") || "/app");
+      const nextTarget = mode === "signup" ? onboardingUrl : (searchParams.get("next") || "/app");
       const { error } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: {

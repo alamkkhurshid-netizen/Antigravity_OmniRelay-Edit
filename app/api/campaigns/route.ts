@@ -4,6 +4,7 @@ import {getWorkspace} from "@/lib/workspace";
 import {isWorkerPaused, recordWorkerPauseAudit} from "@/lib/runtime-controls";
 import {executeCampaignDispatch, executeCampaignTestDispatch} from "@/lib/campaign-dispatcher";
 import {canSendMessage} from "@/lib/billing/deduction-engine";
+import {checkFeatureEntitlement, checkOrganizationQuota} from "@/lib/billing/subscription";
 import {parseServiceControls} from "@/lib/service-controls";
 const eventByType:Record<string,string>={care:"care_campaign",marketing:"marketing_campaign",emergency:"emergency_notice"};
 const normalizeAddress=(value:string)=>value.replace(/\D/g,"");
@@ -13,6 +14,17 @@ export async function POST(request:Request){
  const b=await request.json(),type=String(b.campaignType??"");
  const name=String(b.name??"").trim(),messageNote=String(b.messageNote??"").trim();
  if(!eventByType[type])return NextResponse.json({error:"Invalid campaign type."},{status:400});
+ const requiredFeature = type === "emergency" ? "whatsapp_reminders" : "campaigns_broadcast";
+ const [entCheck, quotaCheck] = await Promise.all([
+   checkFeatureEntitlement(organization.id, requiredFeature),
+   checkOrganizationQuota(organization.id, "whatsapp_conversations"),
+ ]);
+ if (!entCheck.allowed) {
+   return NextResponse.json({ error: entCheck.reason || "Broadcast campaigns require Pro Growth Suite or higher.", code: "UPGRADE_REQUIRED" }, { status: 402 });
+ }
+ if (!quotaCheck.allowed) {
+   return NextResponse.json({ error: quotaCheck.reason || "Monthly WhatsApp quota reached.", code: "QUOTA_EXCEEDED" }, { status: 402 });
+ }
  if(name.length<2||name.length>120)return NextResponse.json({error:"Enter a campaign name between 2 and 120 characters."},{status:400});
  if(messageNote.length<3||messageNote.length>1000)return NextResponse.json({error:"Enter a patient-safe message between 3 and 1,000 characters."},{status:400});
  const emergencyAction=String(b.action??"");
@@ -189,6 +201,16 @@ export async function PATCH(request:Request){
   return NextResponse.json({ ok: true, testDelivered: true, messageId: testResult.messageId });
  }
  if(action==="send_now"||action==="resume"){
+  const [entBroadcast, waQuota] = await Promise.all([
+    checkFeatureEntitlement(organization.id, "campaigns_broadcast"),
+    checkOrganizationQuota(organization.id, "whatsapp_conversations"),
+  ]);
+  if (!entBroadcast.allowed) {
+    return NextResponse.json({ error: entBroadcast.reason || "Broadcast campaigns require Pro Growth Suite or higher.", code: "UPGRADE_REQUIRED" }, { status: 402 });
+  }
+  if (!waQuota.allowed) {
+    return NextResponse.json({ error: waQuota.reason || "Monthly WhatsApp quota reached.", code: "QUOTA_EXCEEDED" }, { status: 402 });
+  }
   const svcControls = parseServiceControls(organization.extra);
   if (!svcControls.whatsapp_enabled) {
    return NextResponse.json({error:"WhatsApp Automation is currently OFF in Settings Kill Switch."},{status:403});

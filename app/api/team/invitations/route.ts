@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getWorkspace } from "@/lib/workspace";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { checkOrganizationQuota } from "@/lib/billing/subscription";
 import { consumeRateLimit, recordOperationalError, recordTeamAudit } from "@/lib/operations";
 
 const roles = new Set(["admin", "member"]);
@@ -29,6 +30,11 @@ export async function POST(request: Request) {
   const { data: existing } = await supabase.from("agents").select("id,user_id,extra").eq("organization_id", organization.id).eq("ai", false);
   const duplicate = existing?.find((item) => String(item.extra?.invitation?.email ?? "").toLowerCase() === email);
   if (duplicate) return NextResponse.json({ error: "This email already has a membership or pending invitation." }, { status: 409 });
+
+  const seatCheck = await checkOrganizationQuota(organization.id, "seats");
+  if (!seatCheck.allowed) {
+    return NextResponse.json({ error: seatCheck.reason || "Staff seat limit reached.", code: "UPGRADE_REQUIRED" }, { status: 402 });
+  }
 
   const invitation = { email, status: "pending", invited_at: new Date().toISOString(), invited_by: user.id };
   const { data: member, error: insertError } = await supabase.from("agents").insert({

@@ -21,19 +21,25 @@ export function BillingWorkspace({
   status,
   isTest,
   business,
+  initialIncludeGeo = false,
+  initialBranches = 1,
+  highlightedPlan,
 }: {
   plans: Plan[];
   currentPlan: string | null;
   status: string;
   isTest: boolean;
   business: string;
+  initialIncludeGeo?: boolean;
+  initialBranches?: number;
+  highlightedPlan?: string;
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState("");
   const [billingMode, setBillingMode] = useState<"autopay" | "monthly">("autopay");
-  const [includeGeoAddon, setIncludeGeoAddon] = useState<boolean>(false);
-  const [branchCount, setBranchCount] = useState<number>(1);
+  const [includeGeoAddon, setIncludeGeoAddon] = useState<boolean>(initialIncludeGeo);
+  const [branchCount, setBranchCount] = useState<number>(initialBranches);
 
   async function loadRazorpay(): Promise<void> {
     if ((window as unknown as { Razorpay?: unknown }).Razorpay) return;
@@ -260,8 +266,9 @@ export function BillingWorkspace({
             branchCount,
           });
           const hasGeoFeature = Boolean(plan.features?.geo_ai_growth) || quote.includeGeoAddon;
+          const isTargetHighlight = highlightedPlan ? plan.id === highlightedPlan : plan.id === currentPlan;
           return (
-          <article className={plan.id === currentPlan ? "current" : ""} key={plan.id}>
+          <article className={isTargetHighlight ? "current" : ""} key={plan.id}>
             <span>{plan.id === currentPlan ? status.toUpperCase() : "MONTHLY"}</span>
             <h3>{plan.name}</h3>
             <b>₹{(quote.totalBasePaise / 100).toLocaleString("en-IN")}<small>/month</small></b>
