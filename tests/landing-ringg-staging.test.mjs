@@ -217,7 +217,11 @@ test("Ringg-style Synthycon staging homepage renders all sections using Synthyco
   assert.match(security, /THERASYNERGY BIOMEDEX LLP/);
   assert.match(security, /href="\/security"/);
   assert.match(security, /aria-expanded/);
-  assert.doesNotMatch(security, /\/logos\/compliance\/(gdpr|hipaa|iso27001|soc2)-user\.png/);
+  assert.match(security, /\/logos\/compliance\/gdpr-user\.png/);
+  assert.match(security, /\/logos\/compliance\/hipaa-user\.png/);
+  assert.match(security, /\/logos\/compliance\/iso27001-user\.png/);
+  assert.match(security, /\/logos\/compliance\/soc2-user\.png/);
+  assert.match(security, /planned for 2027/i);
   assert.match(footer, /\/logos\/myna\.png/);
   assert.match(footer, /\/logos\/plivo\.svg/);
   assert.match(footer, /\/logos\/make-in-india\.svg/);

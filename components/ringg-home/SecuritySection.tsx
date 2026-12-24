@@ -2,7 +2,31 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { Lock, Server, ShieldCheck, HeartPulse, ChevronDown } from "lucide-react";
+
+const INFRA_AND_ALIGNMENT_BADGES = [
+  {
+    name: "ISO 27001 (Infra)",
+    note: "Infra providers",
+    src: "/logos/compliance/iso27001-user.png",
+  },
+  {
+    name: "SOC 2 (Infra)",
+    note: "Own audit 2027",
+    src: "/logos/compliance/soc2-user.png",
+  },
+  {
+    name: "GDPR Controls",
+    note: "Design aligned",
+    src: "/logos/compliance/gdpr-user.png",
+  },
+  {
+    name: "HIPAA Controls",
+    note: "Controls only",
+    src: "/logos/compliance/hipaa-user.png",
+  },
+];
 
 const SECURITY_CARDS = [
   {
@@ -99,6 +123,36 @@ export function SecuritySection() {
             <div className="pt-2 border-t border-white/10 text-slate-200">
               <strong className="text-white">THERASYNERGY BIOMEDEX LLP</strong> · LLPIN: ACJ-4420 · Gandhi Nagar, Kolkata 700114 ·{" "}
               <Link href="/contact" className="text-teal-300 underline">Contact</Link>
+            </div>
+
+            {/* Subtle understated 4-logo reference row with explicit infra/alignment scope */}
+            <div className="pt-2 border-t border-white/10">
+              <div className="text-xs text-slate-400 mb-2">
+                Partner infra standards &amp; control alignment (not Synthycon entity certifications):
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                {INFRA_AND_ALIGNMENT_BADGES.map((badge) => (
+                  <div
+                    key={badge.name}
+                    title={`${badge.name} — ${badge.note}`}
+                    className="flex items-center gap-2 rounded-lg border border-white/10 bg-white/[0.06] px-2 py-1.5"
+                  >
+                    <div className="h-7 w-7 rounded bg-white p-0.5 shrink-0 flex items-center justify-center overflow-hidden">
+                      <Image
+                        src={badge.src}
+                        alt={badge.name}
+                        width={28}
+                        height={28}
+                        className="w-full h-full object-contain"
+                      />
+                    </div>
+                    <div className="min-w-0 leading-tight">
+                      <div className="text-xs font-medium text-slate-200 truncate">{badge.name.replace(" (Infra)", "")}</div>
+                      <div className="text-xs text-slate-400 truncate">{badge.note}</div>
+                    </div>
+                  </div>
+                ))}
+              </div>
             </div>
           </div>
         </div>
