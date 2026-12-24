@@ -1,0 +1,55 @@
+/* Scoped Nixtio Royal Indigo-Periwinkle (#4442C9) design language overrides for /patient/v3 */
+.nixtio-v3-theme [class*="bg-[#1B63F6]"],
+.nixtio-v3-theme [class*="bg-[#199A8E]"],
+.nixtio-v3-theme [class*="bg-[#0F6E65]"],
+.nixtio-v3-theme [class*="bg-[#13857A]"],
+.nixtio-v3-theme [class*="bg-teal-600"],
+.nixtio-v3-theme [class*="bg-teal-700"] {
+  background-color: #4442c9 !important;
+}
+
+.nixtio-v3-theme [class*="hover:bg-[#1552D1]"]:hover,
+.nixtio-v3-theme [class*="hover:bg-[#13857A]"]:hover,
+.nixtio-v3-theme [class*="hover:bg-[#0F6E65]"]:hover,
+.nixtio-v3-theme [class*="hover:bg-teal-700"]:hover {
+  background-color: #3836b0 !important;
+}
+
+.nixtio-v3-theme [class*="text-[#1B63F6]"],
+.nixtio-v3-theme [class*="text-[#199A8E]"],
+.nixtio-v3-theme [class*="text-[#0F6E65]"],
+.nixtio-v3-theme [class*="text-[#13857A]"],
+.nixtio-v3-theme [class*="text-teal-700"],
+.nixtio-v3-theme [class*="text-teal-600"] {
+  color: #4442c9 !important;
+}
+
+.nixtio-v3-theme [class*="bg-[#EFF5FF]"],
+.nixtio-v3-theme [class*="bg-[#E8F3F1]"],
+.nixtio-v3-theme [class*="bg-[#F0FAF8]"],
+.nixtio-v3-theme [class*="bg-[#FBFDFC]"],
+.nixtio-v3-theme [class*="bg-teal-50"],
+.nixtio-v3-theme [class*="bg-blue-50"] {
+  background-color: #eef0ff !important;
+}
+
+.nixtio-v3-theme [class*="border-[#1B63F6]"],
+.nixtio-v3-theme [class*="border-[#199A8E]"] {
+  border-color: #4442c9 !important;
+}
+
+.nixtio-v3-theme [class*="border-[#E8F3F1]"],
+.nixtio-v3-theme [class*="border-teal-200"],
+.nixtio-v3-theme [class*="border-blue-200"] {
+  border-color: #dfe3fa !important;
+}
+
+.nixtio-v3-theme [class*="from-[#1B63F6]"],
+.nixtio-v3-theme [class*="from-[#199A8E]"] {
+  --tw-gradient-from: #4442c9 !important;
+}
+
+.nixtio-v3-theme [class*="to-[#1E40AF]"],
+.nixtio-v3-theme [class*="to-[#0F6E65]"] {
+  --tw-gradient-to: #7a6cf0 !important;
+}

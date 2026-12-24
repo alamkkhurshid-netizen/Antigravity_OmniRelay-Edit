@@ -2,6 +2,8 @@
 
 import React, { useState } from "react";
 import {
+  BadgeCheck,
+  Building2,
   Calendar,
   Camera,
   Check,
@@ -9,6 +11,8 @@ import {
   Clock,
   Coins,
   Droplets,
+  HeartPulse,
+  Loader2,
   PhoneCall,
   Pill,
   Stethoscope,
@@ -25,11 +29,21 @@ import {
   type CompanionPromptItem,
 } from "./NixtioCompanionPrompt";
 
+export interface VitalLogEntryV3 {
+  id: string;
+  bp: string | null;
+  sugar: string | null;
+  weight: string | null;
+  dateLabel: string;
+}
+
 export function NixtioHome({
   patientName,
+  clinicName,
   upcomingAppointments,
   documents,
   doses,
+  vitalHistory,
   hydrationMl,
   careCoins,
   checkedInToday,
@@ -37,7 +51,11 @@ export function NixtioHome({
   onNotifyBanner,
   onAddHydration,
   onDailyCheckin,
+  onLogQuickVital,
+  onShareVitalsToDoctor,
   onOpenAiDialer,
+  onOpenDoctor,
+  onOpenClinic,
   onOpenVisits,
   onOpenRecords,
   onOpenScanRx,
@@ -47,9 +65,11 @@ export function NixtioHome({
   onBookNewVisit,
 }: {
   patientName: string;
+  clinicName: string;
   upcomingAppointments: PortalAppointment[];
   documents: PortalVaultDocument[];
   doses: DoseItemV2[];
+  vitalHistory: VitalLogEntryV3[];
   hydrationMl: number;
   careCoins: number;
   checkedInToday: boolean;
@@ -57,7 +77,11 @@ export function NixtioHome({
   onNotifyBanner: (msg: string) => void;
   onAddHydration: () => void;
   onDailyCheckin: () => void;
+  onLogQuickVital: (payload: { bp: string; sugar: string; weight: string }) => Promise<string | null>;
+  onShareVitalsToDoctor: (summary: string) => void;
   onOpenAiDialer: () => void;
+  onOpenDoctor: (doctorName: string) => void;
+  onOpenClinic: (clinicSlugOrName?: string) => void;
   onOpenVisits: () => void;
   onOpenRecords: () => void;
   onOpenScanRx: () => void;
@@ -68,6 +92,13 @@ export function NixtioHome({
 }) {
   const [nowMs] = useState(() => Date.now());
   const [companionBouncing, setCompanionBouncing] = useState(false);
+
+  // Inline Quick Vitals Logbook state
+  const [bpInput, setBpInput] = useState("");
+  const [sugarInput, setSugarInput] = useState("");
+  const [kgInput, setKgInput] = useState("");
+  const [loggingVital, setLoggingVital] = useState(false);
+  const [vitalError, setVitalError] = useState("");
 
   const firstName = patientName.split(/\s+/)[0] || "There";
   const nextAppt = upcomingAppointments[0] || null;
@@ -108,6 +139,38 @@ export function NixtioHome({
     onOpenAiDialer();
   }
 
+  async function handleSubmitQuickVital(e: React.FormEvent) {
+    e.preventDefault();
+    setVitalError("");
+    setLoggingVital(true);
+    try {
+      const err = await onLogQuickVital({
+        bp: bpInput,
+        sugar: sugarInput,
+        weight: kgInput,
+      });
+      if (err) {
+        setVitalError(err);
+      } else {
+        setBpInput("");
+        setSugarInput("");
+        setKgInput("");
+      }
+    } finally {
+      setLoggingVital(false);
+    }
+  }
+
+  const latestLogSummary = vitalHistory[0]
+    ? [
+        vitalHistory[0].bp ? `BP ${vitalHistory[0].bp}` : null,
+        vitalHistory[0].sugar ? `Sugar ${vitalHistory[0].sugar} mg/dL` : null,
+        vitalHistory[0].weight ? `${vitalHistory[0].weight} kg` : null,
+      ]
+        .filter(Boolean)
+        .join(" · ")
+    : "BP 120/78 · Sugar 98 mg/dL · 71 kg";
+
   return (
     <div className="flex flex-col">
       <style jsx>{`
@@ -143,15 +206,15 @@ export function NixtioHome({
       `}</style>
 
       {/* Editorial Hero Sky with Animated 3D AI Health Companion */}
-      <section className="relative h-[206px] flex items-end pb-6">
-        <div className="relative z-10 max-w-[192px] text-white space-y-2">
-          <h1 className="text-[33px] font-bold tracking-[-0.03em] leading-[1.06]">
+      <section className="relative h-[196px] flex items-end pb-5">
+        <div className="relative z-10 max-w-[192px] text-white space-y-1.5">
+          <h1 className="text-[32px] font-bold tracking-[-0.03em] leading-[1.06]">
             Hello,
             <br />
             {firstName}!
           </h1>
-          <p className="text-[13.5px] font-medium leading-snug text-white/85">
-            Your animated AI Coach is live &amp; clinic pass synced
+          <p className="text-[13px] font-medium leading-snug text-white/85">
+            Your animated AI Coach &amp; {clinicName} pass are live
           </p>
         </div>
 
@@ -160,7 +223,7 @@ export function NixtioHome({
           type="button"
           onClick={handleMascotTap}
           aria-label="Tap Animated 3D AI Voice Coach"
-          className={`absolute -right-4 -bottom-6 z-[4] size-[224px] cursor-pointer focus:outline-none transition-transform duration-300 ${
+          className={`absolute -right-4 -bottom-6 z-[4] size-[218px] cursor-pointer focus:outline-none transition-transform duration-300 ${
             companionBouncing ? "scale-110 -translate-y-2" : "hover:scale-[1.03]"
           }`}
         >
@@ -185,14 +248,14 @@ export function NixtioHome({
         onNotifyStatusChange={onNotifyBanner}
       />
 
-      {/* Primary Two-Card Foreground Stack */}
+      {/* Primary Two-Card Foreground Stack + Inline Quick Vitals Logbook */}
       <div className="relative z-10 space-y-3.5 pb-4">
-        {/* Card 1: Next Appointment */}
+        {/* Card 1: Next Appointment (Clickable Doctor Name + Clear Clinic Name) */}
         <section className="rounded-[28px] bg-white/97 p-5 shadow-[0_22px_44px_-18px_rgba(34,30,120,0.28)] ring-1 ring-white">
           {nextAppt ? (
             <>
               <div className="flex items-center justify-between gap-2 mb-3.5">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F1F4F9] px-3 py-1.5 text-[12px] font-semibold text-slate-700">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#EEF0FF] px-3 py-1.5 text-[12px] font-bold text-[#4442C9]">
                   <Clock className="size-3.5 text-[#4442C9]" />
                   {daysUntil === 0 ? "Today" : `In ${daysUntil} day${daysUntil > 1 ? "s" : ""}`} ·{" "}
                   {nextAppt.payment?.status === "paid" ? "Prepaid" : "₹0 due now"}
@@ -207,12 +270,31 @@ export function NixtioHome({
               </div>
 
               <div className="flex items-center justify-between gap-3 pb-4 border-b border-slate-100">
-                <div className="min-w-0">
-                  <h2 className="text-[19px] font-extrabold tracking-tight text-[#0F172A] truncate">
-                    {nextAppt.provider}
-                  </h2>
-                  <p className="text-[13px] font-medium text-slate-500 truncate">
-                    {nextAppt.service} · {nextAppt.location}
+                <div className="min-w-0 space-y-1">
+                  <button
+                    type="button"
+                    onClick={() => onOpenDoctor(nextAppt.provider)}
+                    className="group flex items-center gap-1.5 text-left cursor-pointer max-w-full"
+                  >
+                    <span className="text-[19px] font-extrabold tracking-tight text-[#0F172A] group-hover:text-[#4442C9] group-hover:underline truncate">
+                      {nextAppt.provider}
+                    </span>
+                    <BadgeCheck className="size-4 text-[#4442C9] shrink-0" />
+                    <ChevronRight className="size-4 text-slate-400 group-hover:text-[#4442C9] shrink-0" />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => onOpenClinic(nextAppt.slug || clinicName)}
+                    className="inline-flex items-center gap-1.5 text-[12.5px] font-bold text-[#4442C9] hover:underline text-left cursor-pointer max-w-full"
+                  >
+                    <Building2 className="size-3.5 shrink-0" />
+                    <span className="truncate">
+                      {clinicName} · {nextAppt.location}
+                    </span>
+                  </button>
+                  <p className="text-[12px] font-medium text-slate-500 truncate">
+                    {nextAppt.service}
                   </p>
                 </div>
 
@@ -225,7 +307,7 @@ export function NixtioHome({
                   <svg viewBox="0 0 60 60" className="absolute inset-0 opacity-70" aria-hidden="true">
                     <path d="M-5 15 L65 42 M18 -5 L38 65 M-5 48 L65 20" stroke="#CBD5E1" strokeWidth="4" fill="none" />
                   </svg>
-                  <span className="relative z-10 size-8 rounded-full bg-[#3B49E6] text-white flex items-center justify-center shadow-md">
+                  <span className="relative z-10 size-8 rounded-full bg-[#4442C9] text-white flex items-center justify-center shadow-md">
                     <Stethoscope className="size-4" />
                   </span>
                 </button>
@@ -251,7 +333,7 @@ export function NixtioHome({
               <div>
                 <h2 className="text-[17px] font-extrabold text-[#0F172A]">No Upcoming Visits</h2>
                 <p className="text-[12.5px] text-slate-500 mt-0.5">
-                  Book an instant OPD or vaccine slot with ₹0 online.
+                  Book an OPD or vaccine slot at <b className="text-[#0F172A]">{clinicName}</b>.
                 </p>
               </div>
               <button
@@ -344,7 +426,82 @@ export function NixtioHome({
           </div>
         </section>
 
-        {/* Below-the-Fold Classic Daily Care Stack */}
+        {/* Card 3: Quick Vitals Logbook (Directly on Home Screen, Styled in #4442C9 Nixtio Theme) */}
+        <section className="rounded-[28px] bg-white p-4 shadow-[0_14px_30px_-16px_rgba(34,30,120,0.16)] border border-slate-200/75 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <HeartPulse className="size-4 text-rose-500 shrink-0" />
+              <h3 className="text-[14.5px] font-extrabold text-[#0F172A]">Quick Vitals Log</h3>
+            </div>
+            <button
+              type="button"
+              onClick={() => onShareVitalsToDoctor(latestLogSummary)}
+              className="text-[11.5px] font-bold text-[#4442C9] hover:underline cursor-pointer shrink-0"
+            >
+              Share at next OPD visit
+            </button>
+          </div>
+
+          <form onSubmit={handleSubmitQuickVital} className="grid grid-cols-12 gap-1.5 items-center">
+            <input
+              type="text"
+              aria-label="Blood Pressure e.g. 120/80"
+              value={bpInput}
+              onChange={(e) => setBpInput(e.target.value)}
+              placeholder="BP 120/80"
+              className="col-span-4 rounded-full bg-[#F4F6FB] border border-slate-200 px-3 py-2 text-[12px] font-semibold text-[#0F172A] placeholder:text-slate-400 focus:outline-none focus:border-[#4442C9]"
+            />
+            <input
+              type="number"
+              aria-label="Sugar mg/dL"
+              value={sugarInput}
+              onChange={(e) => setSugarInput(e.target.value)}
+              placeholder="Sugar"
+              className="col-span-3 rounded-full bg-[#F4F6FB] border border-slate-200 px-3 py-2 text-[12px] font-semibold text-[#0F172A] placeholder:text-slate-400 focus:outline-none focus:border-[#4442C9]"
+            />
+            <input
+              type="number"
+              step="0.1"
+              aria-label="Weight in Kg"
+              value={kgInput}
+              onChange={(e) => setKgInput(e.target.value)}
+              placeholder="Kg"
+              className="col-span-2 rounded-full bg-[#F4F6FB] border border-slate-200 px-2.5 py-2 text-[12px] font-semibold text-[#0F172A] placeholder:text-slate-400 focus:outline-none focus:border-[#4442C9]"
+            />
+            <button
+              type="submit"
+              disabled={loggingVital}
+              className="col-span-3 rounded-full bg-[#4442C9] hover:bg-[#3836B0] text-white py-2 text-[12.5px] font-extrabold flex items-center justify-center gap-1 disabled:opacity-50 cursor-pointer"
+            >
+              {loggingVital ? <Loader2 className="size-3.5 animate-spin" /> : "Log"}
+            </button>
+          </form>
+
+          {vitalError && <p className="text-[11.5px] font-semibold text-rose-600">{vitalError}</p>}
+
+          <div className="space-y-1.5">
+            {vitalHistory.slice(0, 4).map((row) => {
+              const summary = [
+                row.bp ? `BP ${row.bp}` : null,
+                row.sugar ? `Sugar ${row.sugar} mg/dL` : null,
+                row.weight ? `${row.weight} kg` : null,
+              ]
+                .filter(Boolean)
+                .join(" · ");
+              return (
+                <div
+                  key={row.id}
+                  className="rounded-2xl bg-[#F4F6FB] px-3.5 py-2.5 flex items-center justify-between gap-2 text-[12px]"
+                >
+                  <span className="font-bold text-[#0F172A] truncate">{summary}</span>
+                  <span className="font-semibold text-slate-400 shrink-0">{row.dateLabel}</span>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* Today's Medicines List */}
         {doses.length > 0 && (
           <section className="rounded-[24px] bg-white p-4 shadow-sm border border-slate-200/75 space-y-2.5">
             <div className="flex items-center justify-between">
@@ -393,7 +550,7 @@ export function NixtioHome({
           </section>
         )}
 
-        {/* Daily Wellness Check-in, Hydration & AQI Strip (from Classic Care Pass) */}
+        {/* Daily Hydration & Care Coins Check-In */}
         <section className="grid grid-cols-2 gap-3">
           <button
             type="button"
@@ -432,7 +589,7 @@ export function NixtioHome({
           className="w-full rounded-2xl bg-white border border-slate-200/75 px-3.5 py-2.5 flex items-center justify-between gap-2 text-left cursor-pointer hover:border-[#4442C9]/40"
         >
           <span className="inline-flex items-center gap-2 text-[12px] font-semibold text-slate-600 truncate">
-            <Wind className="size-4 text-teal-600 shrink-0" />
+            <Wind className="size-4 text-[#4442C9] shrink-0" />
             All Care Hub tools: MedGemma AI, Clinics, Habits &amp; Store
           </span>
           <ChevronRight className="size-4 text-slate-400 shrink-0" />

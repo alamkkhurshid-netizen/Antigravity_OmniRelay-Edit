@@ -19,6 +19,10 @@ test("Patient Portal v3 keeps classic /patient + v2 intact, locks light nav, ani
   assert.match(homeSrc, /companion-float/);
   assert.match(homeSrc, /NixtioCompanionPrompt/);
   assert.match(homeSrc, /ai-companion-3d\.webp/);
+  assert.match(homeSrc, /Quick Vitals Log/);
+  assert.match(homeSrc, /onOpenDoctor/);
+
+  assert.equal(fs.existsSync(nodePath.join(ROOT, "app/patient/v3/v3-theme.css")), true);
 
   const promptSrc = fs.readFileSync(
     nodePath.join(ROOT, "components/patient-v3/NixtioCompanionPrompt.tsx"),

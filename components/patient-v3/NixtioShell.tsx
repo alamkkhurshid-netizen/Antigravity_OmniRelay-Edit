@@ -6,6 +6,7 @@ import {
   Activity,
   AlertTriangle,
   Bell,
+  Building2,
   Calendar,
   ChevronDown,
   FileText,
@@ -22,10 +23,12 @@ export function NixtioShell({
   activeTab,
   onSelectTab,
   patientName,
+  clinicName,
   familyMembers,
   activeFamilyId,
   onSelectFamilyId,
   onOpenAddFamily,
+  onOpenClinic,
   unreadMessagesCount,
   isDemo,
   onOpenSearch,
@@ -37,10 +40,12 @@ export function NixtioShell({
   activeTab: V2Tab;
   onSelectTab: (tab: V2Tab) => void;
   patientName: string;
+  clinicName: string;
   familyMembers: FamilyMemberV2[];
   activeFamilyId: string;
   onSelectFamilyId: (id: string) => void;
   onOpenAddFamily: () => void;
+  onOpenClinic: () => void;
   unreadMessagesCount: number;
   isDemo: boolean;
   onOpenSearch: () => void;
@@ -198,21 +203,32 @@ export function NixtioShell({
             </div>
           </div>
 
-          {isDemo && (
-            <div
-              className={`mt-2 flex items-center justify-between text-[11px] font-semibold px-2 ${
-                isHome ? "text-white/80" : "text-slate-500"
+          {/* Clearly Visible Clinic Name Row + Optional Demo Switch */}
+          <div className="mt-2 flex items-center justify-between gap-2 px-0.5">
+            <button
+              type="button"
+              onClick={onOpenClinic}
+              className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11.5px] font-bold transition cursor-pointer truncate max-w-[270px] ${
+                isHome
+                  ? "bg-white/16 border border-white/25 text-white hover:bg-white/25"
+                  : "bg-[#EEF0FF] text-[#4442C9] border border-indigo-200/70"
               }`}
             >
-              <span>Synthycon Care Pass · 3D Companion</span>
+              <Building2 className="size-3.5 shrink-0" />
+              <span className="truncate">{clinicName}</span>
+            </button>
+
+            {isDemo && (
               <Link
                 href="/patient"
-                className={`underline font-bold ${isHome ? "text-white" : "text-[#4442C9]"}`}
+                className={`text-[11px] font-bold underline shrink-0 ${
+                  isHome ? "text-white/90" : "text-[#4442C9]"
+                }`}
               >
                 Classic App
               </Link>
-            </div>
-          )}
+            )}
+          </div>
         </header>
 
         {/* Scrollable Content */}
@@ -234,7 +250,9 @@ export function NixtioShell({
                   onClick={() => onSelectTab(item.id)}
                   aria-current={active ? "page" : undefined}
                   className={`relative flex flex-col items-center justify-center h-12 rounded-full transition cursor-pointer ${
-                    active ? "text-[#0F172A] bg-slate-100/90" : "text-slate-400 hover:text-slate-700"
+                    active
+                      ? "text-[#4442C9] bg-[#EEF0FF]"
+                      : "text-slate-400 hover:text-slate-700"
                   }`}
                 >
                   <div className="relative">

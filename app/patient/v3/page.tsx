@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { PatientPortalV3 } from "@/components/patient-v3/PatientPortalV3";
+import "./v3-theme.css";
 
 export const viewport: Viewport = {
   themeColor: "#4442C9",

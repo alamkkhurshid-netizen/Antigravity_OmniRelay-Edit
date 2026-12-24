@@ -61,7 +61,7 @@ import {
   type VitalReadingV2,
 } from "@/components/patient-v2/types";
 import { NixtioShell } from "./NixtioShell";
-import { NixtioHome } from "./NixtioHome";
+import { NixtioHome, type VitalLogEntryV3 } from "./NixtioHome";
 import {
   NixtioCompanionPrompt,
   type CompanionPromptItem,
@@ -73,6 +73,24 @@ import {
 } from "./ClassicFeatureSheets";
 
 type SlotItem = { starts_at: string; label: string };
+
+const DEFAULT_DEMO_VITAL_HISTORY: VitalLogEntryV3[] = [
+  { id: "v-1", bp: "120/78", sugar: "98", weight: "71", dateLabel: "23 Dec" },
+  { id: "v-2", bp: "124/82", sugar: "106", weight: "71.5", dateLabel: "21 Dec" },
+  { id: "v-3", bp: "130/84", sugar: "112", weight: "72.1", dateLabel: "18 Dec" },
+];
+
+function shortIstDayMonth(iso?: string | null): string {
+  try {
+    return new Intl.DateTimeFormat("en-IN", {
+      day: "numeric",
+      month: "short",
+      timeZone: "Asia/Kolkata",
+    }).format(iso ? new Date(iso) : new Date());
+  } catch {
+    return "Today";
+  }
+}
 
 export function PatientPortalV3({ token }: { token: string }) {
   const isDemo = token === "demo-portal";
@@ -90,6 +108,9 @@ export function PatientPortalV3({ token }: { token: string }) {
   const [doseListsByMember, setDoseListsByMember] = useState<Record<string, DoseItemV2[]>>({});
   const [vitalByMember, setVitalByMember] = useState<Record<string, VitalReadingV2>>({
     self: { bp: "120/78", sugar: "98", weight: "71.0" },
+  });
+  const [vitalHistoryByMember, setVitalHistoryByMember] = useState<Record<string, VitalLogEntryV3[]>>({
+    self: DEFAULT_DEMO_VITAL_HISTORY,
   });
   const [hydrationByMember, setHydrationByMember] = useState<Record<string, number>>({
     self: 1250,
@@ -316,23 +337,40 @@ export function PatientPortalV3({ token }: { token: string }) {
         }
         if (Array.isArray(wsJson.vitals_logs) && wsJson.vitals_logs.length > 0) {
           const nextVitals: Record<string, VitalReadingV2> = {};
+          const nextHistory: Record<string, VitalLogEntryV3[]> = {};
           for (const v of wsJson.vitals_logs as Array<{
+            id?: string;
             family_member_id?: string | null;
             bp_systolic?: number | null;
             bp_diastolic?: number | null;
             blood_sugar_mg_dl?: number | null;
             weight_kg?: number | null;
+            recorded_at?: string | null;
           }>) {
             const key = v.family_member_id || "self";
+            const bpStr = v.bp_systolic ? `${v.bp_systolic}/${v.bp_diastolic ?? 80}` : null;
+            const sugStr = v.blood_sugar_mg_dl != null ? String(v.blood_sugar_mg_dl) : null;
+            const wtStr = v.weight_kg != null ? String(v.weight_kg) : null;
+
+            nextHistory[key] = nextHistory[key] || [];
+            nextHistory[key].push({
+              id: v.id || `v-${nextHistory[key].length}`,
+              bp: bpStr,
+              sugar: sugStr,
+              weight: wtStr,
+              dateLabel: shortIstDayMonth(v.recorded_at),
+            });
+
             if (!nextVitals[key]) {
               nextVitals[key] = {
-                bp: v.bp_systolic ? `${v.bp_systolic}/${v.bp_diastolic ?? 80}` : "120/78",
-                sugar: v.blood_sugar_mg_dl != null ? String(v.blood_sugar_mg_dl) : "98",
-                weight: v.weight_kg != null ? String(v.weight_kg) : "71.0",
+                bp: bpStr || "120/78",
+                sugar: sugStr || "98",
+                weight: wtStr || "71.0",
               };
             }
           }
           setVitalByMember((prev) => ({ ...prev, ...nextVitals }));
+          setVitalHistoryByMember((prev) => ({ ...prev, ...nextHistory }));
         }
       }
     } catch {
@@ -573,63 +611,99 @@ export function PatientPortalV3({ token }: { token: string }) {
     }
   }
 
-  async function handleSaveVitals(e: React.FormEvent) {
-    e.preventDefault();
-    setQvError("");
-    const bpMatch = qvBp.trim().match(/^(\d{2,3})\s*\/\s*(\d{2,3})$/);
-    if (qvBp.trim() && !bpMatch) {
-      setQvError("Enter BP as systolic/diastolic (e.g. 120/80).");
-      return;
+  async function submitVitalReading(payload: {
+    bp: string;
+    sugar: string;
+    weight: string;
+  }): Promise<string | null> {
+    const bpMatch = payload.bp.trim().match(/^(\d{2,3})\s*\/\s*(\d{2,3})$/);
+    if (payload.bp.trim() && !bpMatch) {
+      return "Enter BP as systolic/diastolic (e.g. 120/80).";
     }
     const bp_systolic = bpMatch ? Number(bpMatch[1]) : null;
     const bp_diastolic = bpMatch ? Number(bpMatch[2]) : null;
-    const blood_sugar_mg_dl = qvSugar.trim() ? Number(qvSugar) : null;
-    const weight_kg = qvWeight.trim() ? Number(qvWeight) : null;
+    const blood_sugar_mg_dl = payload.sugar.trim() ? Number(payload.sugar) : null;
+    const weight_kg = payload.weight.trim() ? Number(payload.weight) : null;
 
     if (!bp_systolic && !blood_sugar_mg_dl && !weight_kg) {
-      setQvError("Enter at least one reading.");
-      return;
+      return "Enter at least one reading (BP, Sugar, or Kg).";
+    }
+    if (bp_systolic !== null && (bp_systolic < 50 || bp_systolic > 260)) {
+      return "Systolic BP must be between 50 and 260.";
+    }
+    if (bp_diastolic !== null && (bp_diastolic < 30 || bp_diastolic > 160)) {
+      return "Diastolic BP must be between 30 and 160.";
     }
 
+    if (!isDemo) {
+      const res = await fetch("/api/patient/workspace", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({
+          action: "add_vitals_log",
+          family_member_id: activeFamilyId !== "self" ? activeFamilyId : null,
+          bp_systolic,
+          bp_diastolic,
+          blood_sugar_mg_dl,
+          weight_kg,
+        }),
+      });
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({}));
+        return String(j.error || "Unable to save vitals.");
+      }
+    }
+
+    const key = activeFamilyId || "self";
+    const bpStr = bp_systolic ? `${bp_systolic}/${bp_diastolic ?? 80}` : null;
+    const sugStr = blood_sugar_mg_dl != null ? String(blood_sugar_mg_dl) : null;
+    const wtStr = weight_kg != null ? String(weight_kg) : null;
+
+    setVitalByMember((prev) => {
+      const cur = prev[key] || { bp: "120/78", sugar: "98", weight: "71.0" };
+      return {
+        ...prev,
+        [key]: {
+          bp: bpStr || cur.bp,
+          sugar: sugStr || cur.sugar,
+          weight: wtStr || cur.weight,
+        },
+      };
+    });
+
+    setVitalHistoryByMember((prev) => ({
+      ...prev,
+      [key]: [
+        {
+          id: `v-${Date.now()}`,
+          bp: bpStr,
+          sugar: sugStr,
+          weight: wtStr,
+          dateLabel: shortIstDayMonth(null),
+        },
+        ...(prev[key] || DEFAULT_DEMO_VITAL_HISTORY),
+      ],
+    }));
+
+    showToast("Vitals logged & ready to share at OPD visit");
+    return null;
+  }
+
+  async function handleSaveVitals(e: React.FormEvent) {
+    e.preventDefault();
+    setQvError("");
     setQvSaving(true);
     try {
-      if (!isDemo) {
-        const res = await fetch("/api/patient/workspace", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          credentials: "include",
-          body: JSON.stringify({
-            action: "add_vitals_log",
-            family_member_id: activeFamilyId !== "self" ? activeFamilyId : null,
-            bp_systolic,
-            bp_diastolic,
-            blood_sugar_mg_dl,
-            weight_kg,
-          }),
-        });
-        if (!res.ok) {
-          const j = await res.json().catch(() => ({}));
-          setQvError(String(j.error || "Unable to save vitals."));
-          return;
-        }
+      const err = await submitVitalReading({ bp: qvBp, sugar: qvSugar, weight: qvWeight });
+      if (err) {
+        setQvError(err);
+        return;
       }
-      const key = activeFamilyId || "self";
-      setVitalByMember((prev) => {
-        const cur = prev[key] || { bp: "120/78", sugar: "98", weight: "71.0" };
-        return {
-          ...prev,
-          [key]: {
-            bp: bp_systolic ? `${bp_systolic}/${bp_diastolic ?? 80}` : cur.bp,
-            sugar: blood_sugar_mg_dl != null ? String(blood_sugar_mg_dl) : cur.sugar,
-            weight: weight_kg != null ? String(weight_kg) : cur.weight,
-          },
-        };
-      });
       setQuickVitalsOpen(false);
       setQvBp("");
       setQvSugar("");
       setQvWeight("");
-      showToast("Vitals logged & synced");
     } finally {
       setQvSaving(false);
     }
@@ -838,8 +912,10 @@ export function PatientPortalV3({ token }: { token: string }) {
     }
   }
 
-  function openPrimaryBookingSheet(vaccineCtx?: VaccineBookingContext | null) {
+  function openPrimaryBookingSheet(vaccineCtx?: VaccineBookingContext | null, slugOrName?: string) {
+    const q = (slugOrName || "").trim().toLowerCase();
     const matched =
+      directoryClinics.find((c) => c.slug.toLowerCase() === q || c.name.toLowerCase() === q) ||
       directoryClinics[0] || {
         organization_id: data?.organization?.id || "primary-clinic",
         name: data?.organization?.name || data?.business || "Aurelia Medicity · Kolkata",
@@ -854,6 +930,46 @@ export function PatientPortalV3({ token }: { token: string }) {
       };
     setBookingVaccineCtx(vaccineCtx || null);
     setActiveClinicSheet(matched);
+  }
+
+  function openDoctorProfile(doctorName: string) {
+    const norm = doctorName.replace(/^Dr\.\s*/i, "").trim().toLowerCase();
+    const matched = directoryDoctors.find((d) =>
+      d.full_name.toLowerCase().includes(norm)
+    );
+    if (matched) {
+      setActiveDoctorSheet(matched);
+      return;
+    }
+
+    const fallbackClinic = directoryClinics[0];
+    const clinicNm = data?.organization?.name || data?.business || fallbackClinic?.name || "Aurelia Medicity";
+    const clinicSlugVal = data?.organization?.slug || data?.appointments?.[0]?.slug || fallbackClinic?.slug || "aurelia-medicity";
+    const syntheticDoc: DirectoryDoctor = {
+      key: `doc-${norm}`,
+      full_name: doctorName,
+      specialty: data?.appointments?.[0]?.service || "Specialist Consultation",
+      phone_e164: fallbackClinic?.phone || "+91 93304 83304",
+      chambers: [
+        {
+          organization_id: data?.organization?.id || fallbackClinic?.organization_id || "primary-clinic",
+          clinic_name: clinicNm,
+          clinic_slug: clinicSlugVal,
+          role: "Senior Consultant",
+          payment_mode: "pay_at_clinic",
+          location_id: data?.appointments?.[0]?.location_id || fallbackClinic?.locations?.[0]?.id || "loc-1",
+          chamber_name: data?.appointments?.[0]?.location || fallbackClinic?.locations?.[0]?.name || "Main Chamber",
+          locality: data?.organization?.locality || fallbackClinic?.locality || "Salt Lake Sector V, Kolkata",
+          pincode: data?.organization?.pincode || fallbackClinic?.pincode || "700091",
+          phone: fallbackClinic?.phone || "+91 93304 83304",
+          resource_id: data?.appointments?.[0]?.resource_id || fallbackClinic?.resources?.[0]?.id || "doc-1",
+          services: fallbackClinic?.services || [
+            { id: "svc-1", name: data?.appointments?.[0]?.service || "OPD Consultation", duration_minutes: 20, price_paise: 80000 },
+          ],
+        },
+      ],
+    };
+    setActiveDoctorSheet(syntheticDoc);
   }
 
   function handleShareReferral() {
@@ -933,6 +1049,7 @@ export function PatientPortalV3({ token }: { token: string }) {
   const pastAppts = data.appointments.filter((a) => new Date(a.starts_at) < new Date() || a.status === "cancelled");
   const currentDoses = doseListsByMember[activeFamilyId] ?? doseListsByMember.self ?? [];
   const currentVitals = vitalByMember[activeFamilyId] ?? vitalByMember.self ?? { bp: "120/78", sugar: "98", weight: "71.0" };
+  const currentVitalHistory = vitalHistoryByMember[activeFamilyId] ?? vitalHistoryByMember.self ?? DEFAULT_DEMO_VITAL_HISTORY;
   const currentHydration = hydrationByMember[activeFamilyId] ?? 1250;
   const clinicTitle = data.organization?.name || data.business || "Aurelia Medicity";
   const clinicSlug = data.organization?.slug || upcomingAppts[0]?.slug || "aurelia-medicity";
@@ -986,15 +1103,17 @@ export function PatientPortalV3({ token }: { token: string }) {
   }));
 
   return (
-    <>
+    <div className="nixtio-v3-theme">
       <NixtioShell
         activeTab={activeTab}
         onSelectTab={setActiveTab}
         patientName={data.patient.full_name}
+        clinicName={clinicTitle}
         familyMembers={familyMembers}
         activeFamilyId={activeFamilyId}
         onSelectFamilyId={setActiveFamilyId}
         onOpenAddFamily={() => setAddFamilyOpen(true)}
+        onOpenClinic={() => openPrimaryBookingSheet(null, clinicSlug)}
         unreadMessagesCount={unreadCount}
         isDemo={isDemo}
         onOpenSearch={() => setSearchOpen(true)}
@@ -1005,9 +1124,11 @@ export function PatientPortalV3({ token }: { token: string }) {
         {activeTab === "home" && (
           <NixtioHome
             patientName={data.patient.full_name}
+            clinicName={clinicTitle}
             upcomingAppointments={upcomingAppts}
             documents={data.documents || []}
             doses={currentDoses}
+            vitalHistory={currentVitalHistory}
             hydrationMl={currentHydration}
             careCoins={careCoins}
             checkedInToday={checkedInToday}
@@ -1021,10 +1142,17 @@ export function PatientPortalV3({ token }: { token: string }) {
               showToast("+250 ml hydration logged");
             }}
             onDailyCheckin={() => void handleDailyCheckin()}
+            onLogQuickVital={(payload) => submitVitalReading(payload)}
+            onShareVitalsToDoctor={(summary) => {
+              setChatDraft(`Doctor, here is my latest reading before my OPD visit: ${summary}.`);
+              setActiveTab("messages");
+            }}
             onOpenAiDialer={() => {
               setAiPresetRequest({ templateId: "wakeup_beast", scheduleTime: "05:30", nonce: Date.now() });
               setAiDialerOpen(true);
             }}
+            onOpenDoctor={(name) => openDoctorProfile(name)}
+            onOpenClinic={(slugOrNm) => openPrimaryBookingSheet(null, slugOrNm)}
             onOpenVisits={() => setActiveTab("visits")}
             onOpenRecords={() => {
               setRecordFilter("reports");
@@ -1438,13 +1566,8 @@ export function PatientPortalV3({ token }: { token: string }) {
             setBookingVaccineCtx(null);
           }}
           onSelectDoctor={(name) => {
-            const doc = directoryDoctors.find((d) =>
-              d.full_name.toLowerCase().includes(name.toLowerCase())
-            );
-            if (doc) {
-              setActiveClinicSheet(null);
-              setActiveDoctorSheet(doc);
-            }
+            setActiveClinicSheet(null);
+            openDoctorProfile(name);
           }}
           onRescheduleAppt={(appt) => {
             const matched = data.appointments.find((x) => x.id === appt.id);
@@ -1577,6 +1700,6 @@ export function PatientPortalV3({ token }: { token: string }) {
           </div>
         </div>
       )}
-    </>
+    </div>
   );
 }
