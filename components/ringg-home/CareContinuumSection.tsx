@@ -158,12 +158,15 @@ function PillarCard({
   pillar,
   isActive,
   onSelect,
+  headingTag = "h3",
 }: {
   pillar: PillarConfig;
   isActive: boolean;
   onSelect: () => void;
+  headingTag?: "h3" | "div";
 }) {
   const Icon = pillar.icon;
+  const Heading = headingTag;
   return (
     <button
       type="button"
@@ -186,9 +189,9 @@ function PillarCard({
             <div className="text-[10px] font-mono uppercase tracking-wider text-gray-600">
               {pillar.num}
             </div>
-            <h3 className="text-sm font-semibold text-gray-950 leading-tight">
+            <Heading className="text-sm font-semibold text-gray-950 leading-tight">
               {pillar.title}
-            </h3>
+            </Heading>
           </div>
         </div>
         {isActive && (
@@ -409,6 +412,7 @@ export function CareContinuumSection() {
                 <PillarCard
                   key={p.id}
                   pillar={p}
+                  headingTag="div"
                   isActive={activePillar === p.id}
                   onSelect={() => handleSelect(p.id)}
                 />

@@ -208,7 +208,7 @@ export function HeroSection() {
       <div className="relative z-10 max-w-6xl mx-auto text-center space-y-5">
         <HeroStackLogoCluster />
 
-        {/* Single-line smooth upward masked flipping headline */}
+        {/* Single-line smooth upward masked flipping headline — clean SSR H1 for crawlers */}
         <h1
           onMouseEnter={() => setHoverPaused(true)}
           onMouseLeave={() => setHoverPaused(false)}
@@ -218,10 +218,9 @@ export function HeroSection() {
             ref={slotARef}
             className="synthycon-roller-mask relative inline-flex items-center justify-center h-[1.3em] overflow-hidden transition-[width] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] align-middle"
           >
-            <span className="invisible pointer-events-none select-none whitespace-nowrap">
-              {activeCycle.engine}
-            </span>
-            {ENGINE_LABELS.map((label) => {
+            {ENGINE_LABELS.filter(
+              (label) => label === activeCycle.engine || prevCycle?.engine === label
+            ).map((label) => {
               const isCurrent = activeCycle.engine === label;
               const isPrev = prevCycle?.engine === label && !isCurrent;
               const animClass =
@@ -229,23 +228,17 @@ export function HeroSection() {
                   ? "synthycon-word-enter"
                   : isPrev
                     ? "synthycon-word-exit"
-                    : isCurrent
-                      ? "opacity-100"
-                      : "opacity-0 invisible pointer-events-none";
+                    : "opacity-100";
               return (
                 <span
                   key={label}
                   aria-hidden={!isCurrent}
-                  className={`absolute inset-x-0 flex items-center justify-center ${animClass}`}
+                  ref={(el) => {
+                    engineSpanRefs.current[label] = el;
+                  }}
+                  className={`${isPrev ? "absolute inset-x-0" : ""} flex items-center justify-center whitespace-nowrap ${animClass}`}
                 >
-                  <span
-                    ref={(el) => {
-                      engineSpanRefs.current[label] = el;
-                    }}
-                    className="whitespace-nowrap"
-                  >
-                    {label}
-                  </span>
+                  {label}
                 </span>
               );
             })}
@@ -257,10 +250,10 @@ export function HeroSection() {
             ref={slotBRef}
             className="synthycon-roller-mask relative inline-flex items-center justify-center h-[1.3em] overflow-hidden transition-[width] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] align-middle"
           >
-            <span className="invisible pointer-events-none select-none whitespace-nowrap">
-              {activeCycle.outcome}
-            </span>
-            {HERO_CYCLES.map((item, idx) => {
+            {HERO_CYCLES.filter(
+              (_, idx) => idx === cycle.activeIdx || idx === cycle.prevIdx
+            ).map((item) => {
+              const idx = HERO_CYCLES.indexOf(item);
               const isCurrent = idx === cycle.activeIdx;
               const isPrev = idx === cycle.prevIdx && !isCurrent;
               const animClass =
@@ -268,27 +261,21 @@ export function HeroSection() {
                   ? "synthycon-word-enter"
                   : isPrev
                     ? "synthycon-word-exit"
-                    : isCurrent
-                      ? "opacity-100"
-                      : "opacity-0 invisible pointer-events-none";
+                    : "opacity-100";
               return (
                 <span
                   key={`${item.engine}-${item.outcome}`}
                   aria-hidden={!isCurrent}
+                  ref={(el) => {
+                    outcomeSpanRefs.current[idx] = el;
+                  }}
                   style={{
                     color: item.color,
                     animationDelay: isCurrent || isPrev ? "90ms" : undefined,
                   }}
-                  className={`absolute inset-x-0 flex items-center justify-center ${animClass}`}
+                  className={`${isPrev ? "absolute inset-x-0" : ""} flex items-center justify-center whitespace-nowrap ${animClass}`}
                 >
-                  <span
-                    ref={(el) => {
-                      outcomeSpanRefs.current[idx] = el;
-                    }}
-                    className="whitespace-nowrap"
-                  >
-                    {item.outcome}
-                  </span>
+                  {item.outcome}
                 </span>
               );
             })}

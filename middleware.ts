@@ -3,6 +3,20 @@ import { NextResponse, type NextRequest } from "next/server";
 import { supabaseUrl, supabasePublishableKey } from "./lib/supabase/config";
 
 export async function middleware(request: NextRequest) {
+  const url = request.nextUrl.clone();
+  const host = (request.headers.get("host") ?? "").toLowerCase();
+
+  // Canonical www -> apex 301 redirect for search engines and direct traffic
+  if (
+    host === "www.synthycon.com" &&
+    (request.method === "GET" || request.method === "HEAD")
+  ) {
+    url.host = "synthycon.com";
+    url.protocol = "https:";
+    url.port = "";
+    return NextResponse.redirect(url, 301);
+  }
+
   let supabaseResponse = NextResponse.next({
     request,
   });
@@ -30,9 +44,6 @@ export async function middleware(request: NextRequest) {
 
   // Refresh session if expired
   const { data: { user } } = await supabase.auth.getUser();
-
-  const url = request.nextUrl.clone();
-  const host = (request.headers.get("host") ?? "").toLowerCase();
 
   // Dedicated CRM subdomain routing (e.g. care.synthycon.com)
   if (host.startsWith("care.") && url.pathname === "/") {

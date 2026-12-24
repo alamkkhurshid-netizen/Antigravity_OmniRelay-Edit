@@ -13,8 +13,11 @@ export async function GET() {
     "## Core Platform Pages",
     `- [Synthycon Overview](${siteUrl}/)`,
     `- [For Clinics & Hospitals](${siteUrl}/clinics)`,
-    `- [Patient Care Pass](${siteUrl}/patient)`,
+    `- [Pricing & ROI Calculator](${siteUrl}/pricing)`,
+    `- [AI Voice Receptionist](${siteUrl}/solutions/ai-voice-receptionist)`,
+    `- [0% Markup WhatsApp Clinic Booking](${siteUrl}/solutions/whatsapp-clinic-booking)`,
     `- [Vaccination Follow-Up Automation](${siteUrl}/solutions/vaccination-followup-automation)`,
+    `- [Platform Comparisons](${siteUrl}/alternatives)`,
     "",
     "## Verified Clinic Entity Profiles",
   ];

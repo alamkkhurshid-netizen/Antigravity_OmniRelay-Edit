@@ -3,6 +3,7 @@ import Image from "next/image";
 
 type FanAppSpec = {
   id: string;
+  label: string;
   src?: string;
   inlineBrand?: "google" | "instagram";
   zIndex: number;
@@ -13,6 +14,7 @@ type FanAppSpec = {
 const FAN_APPS: FanAppSpec[] = [
   {
     id: "instagram",
+    label: "Instagram Business integration",
     inlineBrand: "instagram",
     zIndex: 5,
     sizeClass: "hidden sm:flex h-10 w-10 rounded-xl",
@@ -20,6 +22,7 @@ const FAN_APPS: FanAppSpec[] = [
   },
   {
     id: "google-sheets",
+    label: "Google Sheets sync",
     src: "/logos/google-sheets.svg",
     zIndex: 10,
     sizeClass: "hidden min-[380px]:flex sm:flex h-9 w-9 sm:h-10 sm:w-10 rounded-xl",
@@ -27,6 +30,7 @@ const FAN_APPS: FanAppSpec[] = [
   },
   {
     id: "google",
+    label: "Google Business Profile",
     inlineBrand: "google",
     zIndex: 16,
     sizeClass: "flex h-10 w-10 sm:h-11 sm:w-11 rounded-xl",
@@ -34,6 +38,7 @@ const FAN_APPS: FanAppSpec[] = [
   },
   {
     id: "whatsapp",
+    label: "Official WhatsApp Cloud API",
     src: "/logos/whatsapp.svg",
     zIndex: 22,
     sizeClass: "flex h-10 w-10 sm:h-11 sm:w-11 rounded-xl",
@@ -41,6 +46,7 @@ const FAN_APPS: FanAppSpec[] = [
   },
   {
     id: "calendly",
+    label: "Calendly scheduling",
     src: "/logos/calendly.svg",
     zIndex: 22,
     sizeClass: "flex h-10 w-10 sm:h-11 sm:w-11 rounded-xl",
@@ -48,6 +54,7 @@ const FAN_APPS: FanAppSpec[] = [
   },
   {
     id: "shopify",
+    label: "Shopify commerce integration",
     src: "/logos/shopify.svg",
     zIndex: 16,
     sizeClass: "flex h-10 w-10 sm:h-11 sm:w-11 rounded-xl",
@@ -55,6 +62,7 @@ const FAN_APPS: FanAppSpec[] = [
   },
   {
     id: "supabase",
+    label: "Supabase Postgres database",
     src: "/logos/supabase.svg",
     zIndex: 10,
     sizeClass: "hidden min-[380px]:flex sm:flex h-9 w-9 sm:h-10 sm:w-10 rounded-xl",
@@ -62,6 +70,7 @@ const FAN_APPS: FanAppSpec[] = [
   },
   {
     id: "myna",
+    label: "Myna voice engine",
     src: "/logos/myna.png",
     zIndex: 5,
     sizeClass: "hidden sm:flex h-10 w-10 rounded-xl",
@@ -121,7 +130,7 @@ function renderBrandGlyph(app: FanAppSpec) {
   return (
     <Image
       src={app.src!}
-      alt=""
+      alt={app.label}
       width={24}
       height={24}
       className="h-5 w-5 sm:h-6 sm:w-6 object-contain"

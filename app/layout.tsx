@@ -35,23 +35,17 @@ const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://synthycon.com").re
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: {
-    default: "Synthycon — Outcome-Led Revenue Growth & Operations Engine",
+    default: "Synthycon — AI Voice & WhatsApp Revenue Engine",
     template: "%s | Synthycon",
   },
   description:
-    "Synthycon turns missed calls and unconfirmed slots into attended visits, repeat revenue, and 5★ Google reviews — powered by 24/7 voice reception, 0% markup WhatsApp, and Patient Care Pass.",
+    "Recover missed calls and empty slots with 24/7 AI voice reception, 0% markup WhatsApp journeys, and Care Pass for clinics and service teams.",
   keywords: [
-    "Synthycon",
-    "Revenue Growth Engine",
-    "Therasynergy Biomedex",
-    "missed call revenue recovery",
+    "AI voice receptionist India",
     "WhatsApp appointment booking software",
     "0% markup WhatsApp Business API",
-    "clinic management software India",
-    "hospital CRM India",
-    "patient retention and follow up automation",
-    "Synthycon Care Pass",
-    "multilingual voice automation",
+    "missed call recovery software",
+    "Synthycon",
   ],
   applicationName: "Synthycon",
   authors: [{ name: "Synthycon" }],
@@ -62,24 +56,24 @@ export const metadata: Metadata = {
     locale: "en_IN",
     url: "/",
     siteName: "Synthycon",
-    title: "Synthycon — Outcome-Led Revenue Growth & Operations Engine",
+    title: "Synthycon — AI Voice & WhatsApp Revenue Engine",
     description:
-      "Every enquiry attended, every visit satisfied, and every satisfied patient converted into repeat care and 5★ reviews.",
+      "Recover missed calls and empty slots with 24/7 AI voice reception, 0% markup WhatsApp journeys, and Care Pass.",
     images: [
       {
-        url: "/synthycon-icon-512.png?v=4",
-        width: 512,
-        height: 512,
-        alt: "Synthycon — Revenue Growth & Operations Engine",
+        url: "/og-synthycon-home.png",
+        width: 1200,
+        height: 630,
+        alt: "Synthycon — AI Voice & WhatsApp Revenue Growth Engine",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "Synthycon — Outcome-Led Revenue Growth & Operations Engine",
+    title: "Synthycon — AI Voice & WhatsApp Revenue Engine",
     description:
-      "Turn missed calls and empty slots into measurable revenue growth with 24/7 voice, 0% markup WhatsApp, and Patient Care Pass.",
-    images: ["/synthycon-icon-512.png?v=4"],
+      "Turn missed calls and empty slots into bookings, WhatsApp journeys, and 5★ reviews.",
+    images: ["/og-synthycon-home.png"],
   },
   robots: {
     index: true,

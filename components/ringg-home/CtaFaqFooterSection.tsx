@@ -145,6 +145,7 @@ export function SiteFooter() {
               <li><Link href="/clinics" className="hover:text-white transition-colors">For Clinics &amp; Hospitals</Link></li>
               <li><Link href="/solutions/ai-voice-receptionist" className="hover:text-white transition-colors">Revenue Recovery Voice</Link></li>
               <li><Link href="/solutions/whatsapp-clinic-booking" className="hover:text-white transition-colors">0% Markup WhatsApp Flow</Link></li>
+              <li><Link href="/solutions/vaccination-followup-automation" className="hover:text-white transition-colors">Vaccination Follow-Up Automation</Link></li>
               <li><Link href="/pricing" className="hover:text-white transition-colors">Pricing &amp; Calculator</Link></li>
             </ul>
           </div>
@@ -160,28 +161,22 @@ export function SiteFooter() {
                 </li>
               ))}
               <li>
-                <button
-                  type="button"
-                  onClick={() => setCompareOpen((prev) => !prev)}
-                  aria-expanded={compareOpen}
-                  className="inline-flex items-center gap-1 text-teal-300 hover:text-teal-200 font-medium transition-colors cursor-pointer"
-                >
-                  <span>Synthycon Voice vs Others</span>
-                  <ChevronDown
-                    className={`w-3.5 h-3.5 transition-transform ${
-                      compareOpen ? "rotate-180" : ""
-                    }`}
-                  />
-                </button>
+                <details className="group" open={compareOpen} onToggle={(e) => setCompareOpen((e.currentTarget as HTMLDetailsElement).open)}>
+                  <summary className="list-none inline-flex items-center gap-1 text-teal-300 hover:text-teal-200 font-medium transition-colors cursor-pointer">
+                    <span>Synthycon Voice vs Others</span>
+                    <ChevronDown className="w-3.5 h-3.5 transition-transform group-open:rotate-180" />
+                  </summary>
+                  <ul className="mt-2 space-y-1.5 pl-2 border-l border-white/15">
+                    {MORE_COMPARISONS.map((item) => (
+                      <li key={item.href}>
+                        <Link href={item.href} className="hover:text-white transition-colors">
+                          {item.label}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
               </li>
-              {compareOpen &&
-                MORE_COMPARISONS.map((item) => (
-                  <li key={item.href} className="pl-2 border-l border-white/15">
-                    <Link href={item.href} className="hover:text-white transition-colors">
-                      {item.label}
-                    </Link>
-                  </li>
-                ))}
             </ul>
           </div>
 

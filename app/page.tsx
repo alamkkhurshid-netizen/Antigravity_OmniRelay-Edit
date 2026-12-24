@@ -26,18 +26,28 @@ import {
 } from "@/lib/seo/jsonld";
 
 export const metadata: Metadata = {
-  title: "Synthycon — Outcome-Led Revenue Growth & Operations Engine",
+  title: {
+    absolute: "Synthycon — AI Voice & WhatsApp Revenue Engine",
+  },
   description:
-    "Recover missed calls, eliminate empty slots, automate 0% markup WhatsApp journeys, and turn satisfied patients and customers into repeat revenue and 5★ Google reviews.",
+    "Recover missed calls and empty slots with 24/7 AI voice reception, 0% markup WhatsApp journeys, and Care Pass for clinics and service teams.",
   alternates: {
     canonical: "/",
   },
   openGraph: {
-    title: "Synthycon — Outcome-Led Revenue Growth & Operations Engine",
+    title: "Synthycon — AI Voice & WhatsApp Revenue Engine",
     description:
-      "Every enquiry attended, every visit satisfied — driving measurable revenue growth, 0% markup WhatsApp journeys, and 5★ reputation across clinics & service teams.",
+      "Recover missed calls and empty slots with 24/7 AI voice reception, 0% markup WhatsApp journeys, and Care Pass.",
     url: "/",
     type: "website",
+    images: [
+      {
+        url: "/og-synthycon-home.png",
+        width: 1200,
+        height: 630,
+        alt: "Synthycon — AI Voice & WhatsApp Revenue Growth Engine",
+      },
+    ],
   },
 };
 
