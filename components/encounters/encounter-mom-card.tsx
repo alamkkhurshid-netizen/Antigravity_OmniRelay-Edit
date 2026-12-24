@@ -72,16 +72,33 @@ export function EncounterMomCard({
         {audience === "clinician" && onToggleShare && mom && (
           <button
             type="button"
+            role="switch"
+            aria-checked={Boolean(shareWithPatient)}
             disabled={togglingShare}
             onClick={() => void onToggleShare(!shareWithPatient)}
-            className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[10px] font-bold transition-colors cursor-pointer disabled:opacity-50 ${
+            title="Toggle whether the crisp MOM advice summary is visible in the Patient Portal"
+            className={`inline-flex items-center gap-2 rounded-full border px-2.5 py-1 text-[10px] font-bold transition-colors cursor-pointer disabled:opacity-50 ${
               shareWithPatient
-                ? "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                ? "border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
                 : "border-slate-200 bg-white text-slate-600 hover:bg-slate-100"
             }`}
           >
-            {shareWithPatient ? <Eye className="size-3" /> : <EyeOff className="size-3" />}
-            {shareWithPatient ? "Shared on Care App" : "Private to Clinic"}
+            {shareWithPatient ? <Eye className="size-3 text-emerald-600" /> : <EyeOff className="size-3 text-slate-400" />}
+            <span>Patient Portal MOM</span>
+            <span
+              className={`relative inline-flex h-4 w-7 items-center rounded-full transition-colors ${
+                shareWithPatient ? "bg-emerald-600" : "bg-slate-300"
+              }`}
+            >
+              <span
+                className={`inline-block size-3 transform rounded-full bg-white shadow-xs transition-transform ${
+                  shareWithPatient ? "translate-x-3.5" : "translate-x-0.5"
+                }`}
+              />
+            </span>
+            <span className={shareWithPatient ? "text-emerald-700" : "text-slate-500"}>
+              {togglingShare ? "…" : shareWithPatient ? "ON" : "OFF"}
+            </span>
           </button>
         )}
       </div>

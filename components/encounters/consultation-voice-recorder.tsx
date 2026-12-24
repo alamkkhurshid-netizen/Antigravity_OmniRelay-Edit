@@ -416,19 +416,37 @@ export function ConsultationVoiceRecorder({
 
       {momSummary && (
         <div className="rounded-lg border border-teal-200 bg-white p-3 space-y-2 text-xs">
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-[10px] font-bold uppercase tracking-wider text-[#199A8E]">
               Crisp MOM Ready · Auto-filled into Visit Form
             </span>
-            <label className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-700 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={shareWithPatient}
-                onChange={(e) => onShareWithPatientChange(e.target.checked)}
-                className="size-3.5 accent-[#199A8E]"
-              />
-              Share Advice Summary with Patient
-            </label>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={shareWithPatient}
+              onClick={() => onShareWithPatientChange(!shareWithPatient)}
+              className={`inline-flex items-center gap-2 rounded-full border px-2.5 py-1 text-[11px] font-bold transition-colors cursor-pointer ${
+                shareWithPatient
+                  ? "border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
+                  : "border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100"
+              }`}
+            >
+              <span>Show MOM in Patient Portal</span>
+              <span
+                className={`relative inline-flex h-4 w-7 items-center rounded-full transition-colors ${
+                  shareWithPatient ? "bg-emerald-600" : "bg-slate-300"
+                }`}
+              >
+                <span
+                  className={`inline-block size-3 transform rounded-full bg-white shadow-xs transition-transform ${
+                    shareWithPatient ? "translate-x-3.5" : "translate-x-0.5"
+                  }`}
+                />
+              </span>
+              <span className={shareWithPatient ? "text-emerald-700" : "text-slate-500"}>
+                {shareWithPatient ? "ON" : "OFF"}
+              </span>
+            </button>
           </div>
           <p className="text-slate-900 font-semibold">{momSummary.chief_complaint}</p>
           <p className="text-[11px] text-slate-600">{momSummary.clinical_reasoning}</p>
@@ -440,7 +458,7 @@ export function ConsultationVoiceRecorder({
             </ul>
           )}
           <p className="text-[10px] text-slate-400">
-            Note: Full verbatim transcript stays private inside Clinic &amp; Doctor CRM; patient only sees advice bullets if checked above.
+            Note: Full verbatim transcript stays private inside Clinic CRM; turning this toggle ON shares only the crisp advice summary to Patient Portal.
           </p>
         </div>
       )}
