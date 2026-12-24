@@ -11,24 +11,24 @@ const MODULES = [
   },
   {
     icon: FileText,
-    title: "2-Page Digital Rx & Triage",
-    badge: "736 Specialty Conditions",
-    desc: "Issue structured 2-page prescriptions in seconds with specialty-mapped diagnoses, OTC + custom formulary lookup, and one-tap WhatsApp delivery.",
+    title: "Consultation MOM + 2-Page Digital Rx",
+    badge: "Transcript + Multi-Specialty Rx",
+    desc: "Records 2–15 min doctor–patient visits in Indian regional languages into a crisp MOM & verbatim transcript, plus structured Digital Rx PDFs.",
     href: "/clinics",
   },
   {
     icon: MessageCircle,
     title: "Zero-Markup WhatsApp & Care Pass",
     badge: "Direct Meta Billing",
-    desc: "Give patients a ₹0 Care Pass PWA with offline .ics medicine alarms and lab report uploads—while paying Meta directly with 0% markup.",
+    desc: "Give patients a Care Pass (₹249/mo · ₹2,988/yr value, ₹0 for registered patients) with 3D AI reminders—while paying Meta directly with 0% markup.",
     href: "/pricing#simulator",
   },
   {
     icon: Star,
-    title: "5★ Google Review Shield",
-    badge: "Automated Day-After Call",
-    desc: "Checks post-visit satisfaction via AI voice/WhatsApp: routes happy 4–5★ patients straight to Google Maps and escalates issues privately.",
-    href: "/clinics",
+    title: "Zero-Gating Google Reviews & AI Radar",
+    badge: "Policy-Safe Day-After Call",
+    desc: "Checks post-visit satisfaction via Maya: every patient gets the same Google review link while complaints reach your desk privately.",
+    href: "/solutions/geo-ai-visibility",
   },
 ];
 

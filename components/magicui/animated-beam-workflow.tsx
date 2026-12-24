@@ -50,9 +50,9 @@ const OUTPUTS = [
   },
   {
     icon: Star,
-    title: "5★ Review Shield",
-    sub: "Happy visits to Maps",
-    badge: "Gated",
+    title: "Zero-Gating Reviews",
+    sub: "Equal invite + desk alert",
+    badge: "Policy-Safe",
   },
 ];
 
@@ -70,7 +70,7 @@ export function AnimatedBeamWorkflow() {
           </span>
         </div>
         <span className="rounded-full bg-[#071426] px-2.5 py-0.5 text-[10px] font-bold text-white font-mono">
-          &lt; 600ms latency
+          Maya on Myna Engine
         </span>
       </div>
 

@@ -884,8 +884,8 @@ export function PricingPlansMatrix() {
                   </span>
                 </div>
                 <p className="mt-1.5 text-sm text-gray-600 leading-relaxed">
-                  Normally {currency === "INR" ? "₹199/month" : "$3/month"}, unlocked{" "}
-                  {symbol}0 for registered patients of active Synthycon clinics — includes 2-Page Digital Rx, offline pill alarms, report uploads, and doctor-controlled follow-up.
+                  Normally {currency === "INR" ? "₹249/month (₹2,988/year)" : "$3/month"}, unlocked{" "}
+                  {symbol}0 for registered patients of active Synthycon clinics — includes 2-Page Digital Rx, offline pill alarms, 3D companion AI reminder calls, Consultation MOM summaries, and doctor-controlled follow-up.
                 </p>
               </div>
             </div>

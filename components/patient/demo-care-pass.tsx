@@ -204,15 +204,15 @@ export function DemoCarePassView({
             </button>
           </div>
 
-          {/* Stage 6: Day-After Sentiment-Gated 5★ Review Demo */}
+          {/* Stage 6: Day-After Policy-Safe Check-In Demo */}
           <div className="rounded-2xl bg-white border border-[#E8F3F1] p-4 space-y-3">
             <div className="flex items-center gap-2 text-xs font-bold text-[#101623]">
               <Sparkles className="w-4 h-4 text-[#199A8E]" />
-              <span>Day-After Feedback &amp; Review Guard Preview</span>
+              <span>Day-After Check-In &amp; Honest Review Preview</span>
             </div>
             <p className="text-[11px] text-[#555555]">
-              Tap a star to see how Synthycon routes <strong>5★ happy patients to Google Maps</strong>{" "}
-              while keeping <strong>1–3★ issues private to management</strong>:
+              Tap any star rating: <strong>every patient receives the same Google review link</strong>{" "}
+              (zero gating), while <strong>1–3★ ratings also notify your front desk privately</strong>:
             </p>
             <div className="flex items-center justify-between gap-1 bg-[#FBFBFB] border border-[#E8F3F1] rounded-xl p-2">
               {[1, 2, 3, 4, 5].map((star) => (
@@ -239,14 +239,14 @@ export function DemoCarePassView({
                 className={`rounded-xl px-3 py-2 text-[11px] font-semibold flex items-start gap-2 ${
                   selectedStar >= 4
                     ? "bg-[#E8F3F1] border border-[#199A8E]/20 text-[#101623]"
-                    : "bg-rose-50 border border-rose-200 text-rose-900"
+                    : "bg-amber-50 border border-amber-200 text-amber-950"
                 }`}
               >
-                <CheckCircle2 className={`w-4 h-4 shrink-0 mt-0.5 ${selectedStar >= 4 ? "text-[#199A8E]" : "text-rose-600"}`} />
+                <CheckCircle2 className={`w-4 h-4 shrink-0 mt-0.5 ${selectedStar >= 4 ? "text-[#199A8E]" : "text-amber-600"}`} />
                 <span>
                   {selectedStar >= 4
-                    ? `Positive (${selectedStar}★): AI shares ${clinicName}'s Google Review link to grow your Maps ranking.`
-                    : `Recovery Alert (${selectedStar}★): Google link withheld automatically — private priority ticket raised for clinic manager callback.`}
+                    ? `Rated ${selectedStar}★: Same ${clinicName} Google Review link sent to help grow Maps visibility.`
+                    : `Rated ${selectedStar}★: Private priority alert sent to your front desk immediately, and the same Google Review link remains available with zero gating.`}
                 </span>
               </div>
             )}

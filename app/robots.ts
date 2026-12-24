@@ -8,6 +8,8 @@ const ALLOW_PATHS = [
   "/alternatives",
   "/solutions/",
   "/about",
+  "/contact",
+  "/security",
   "/book/",
   "/llms.txt",
   "/privacy",

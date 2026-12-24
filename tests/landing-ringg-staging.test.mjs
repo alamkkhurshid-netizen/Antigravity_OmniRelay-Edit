@@ -165,9 +165,10 @@ test("Ringg-style Synthycon staging homepage renders all sections using Synthyco
   );
   assert.match(hero, /synthycon-roller-mask/);
   assert.match(hero, /\+91/);
+  assert.match(hero, /OUTCOME-LED REVENUE ARCHITECTURE/);
   assert.match(hero, /Global Voice & WhatsApp Ready/);
-  assert.match(hero, /Attended/);
-  assert.match(hero, /Satisfied/);
+  assert.match(hero, /attended/i);
+  assert.match(hero, /satisfied/i);
   assert.match(hero, /revisits, referrals/i);
   assert.match(hero, /#revenue-reality/);
   assert.match(hero, /Customer Satisfaction/);
@@ -193,7 +194,7 @@ test("Ringg-style Synthycon staging homepage renders all sections using Synthyco
   assert.match(revenueReality, /rose-400/);
   assert.match(revenueReality, /bg-\[#4F46E5\]/);
   assert.match(revenueReality, /The hidden cost of “we’ll call them back\.”/);
-  assert.match(revenueReality, /Daily Bleed Right Now/);
+  assert.match(revenueReality, /Missed Today \(Estimate\)/);
   assert.match(revenueReality, /Estimated Recoverable Leakage/);
   assert.match(revenueReality, /Multi-Specialty Clinic/);
   assert.match(revenueReality, /30–500 Bed Hospital/);
@@ -212,20 +213,19 @@ test("Ringg-style Synthycon staging homepage renders all sections using Synthyco
   assert.doesNotMatch(workflow + useCases, /review shield|1–3 star shield/i);
   assert.match(useCases, /TAB_ORDER/);
   assert.match(security, /bg-\[#071426\]/);
-  assert.match(security, /Myna/);
-  assert.match(security, /\/logos\/myna\.png/);
+  assert.match(security, /Myna Voice Engine/);
+  assert.match(security, /THERASYNERGY BIOMEDEX LLP/);
+  assert.match(security, /href="\/security"/);
   assert.match(security, /aria-expanded/);
-  assert.match(security, /\/logos\/compliance\/gdpr-user\.png/);
-  assert.match(security, /\/logos\/compliance\/hipaa-user\.png/);
-  assert.match(security, /\/logos\/compliance\/iso27001-user\.png/);
-  assert.match(security, /\/logos\/compliance\/soc2-user\.png/);
+  assert.doesNotMatch(security, /\/logos\/compliance\/(gdpr|hipaa|iso27001|soc2)-user\.png/);
   assert.match(footer, /\/logos\/myna\.png/);
   assert.match(footer, /\/logos\/plivo\.svg/);
   assert.match(footer, /\/logos\/make-in-india\.svg/);
   assert.match(footer, /\/logos\/startup-india\.png/);
   assert.match(footer, /\/logos\/digital-india\.png/);
   assert.doesNotMatch(footer, /chatgpt\.svg|grok\.svg/);
-  assert.match(footer, /Therasynergy Biomedex/);
+  assert.match(footer, /Therasynergy Biomedex/i);
+  assert.match(footer, /Day 18: The Profit Audit/);
   assert.match(footer, /text-white\/\[0\.045\]/);
   assert.match(footer, /absolute inset-x-0 bottom-0/);
   assert.match(footer, /relative z-10 max-w-6xl/);
@@ -275,13 +275,13 @@ test("Ringg-style Synthycon staging homepage renders all sections using Synthyco
   assert.match(conciergeApi, /concierge_question_logs/);
   assert.match(ragMod, /composeNonRepetitiveRagReply/);
   assert.match(ragMod, /\/audio\/faq\/faq_greeting\.mp3/);
-  assert.match(voiceWidget, /Synthycon.*Own Language Model/);
+  assert.match(voiceWidget, /Maya.*Myna Voice Engine/);
   assert.match(voiceWidget, /voiceSessionActiveRef/);
   assert.match(voiceWidget, /rec\.continuous = true/);
   assert.match(voiceWidget, /dataUrlToBlobUrl/);
   assert.doesNotMatch(voiceWidget, /speechSynthesis/);
   assert.match(chrome, /<SynthyconVoiceWidget/);
-  assert.match(sandbox, /Powered by Myna/);
+  assert.match(sandbox, /Powered by Maya · Myna Voice Engine/);
   assert.match(sandbox, /getCachedDemoAudioUrl/);
 
   // Verify full Patient Portal preview mode and CSP audio playback support

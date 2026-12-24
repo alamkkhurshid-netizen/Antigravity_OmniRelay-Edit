@@ -47,5 +47,25 @@ test("SEO & GEO foundations enforce www->apex 301 redirect, AI Voice Agent H1, F
     ));
   assert.deepEqual(sub12Files, [], `Expected >=12px mobile fonts across homepage components, found: ${sub12Files.join(", ")}`);
 
+  // Guardrail against liability claims, price contradictions, and missing trust routes
+  const clinicsEd = fs.readFileSync(path.join(ROOT, "components/clinics/clinics-editorial.tsx"), "utf8");
+  const pricingMat = fs.readFileSync(path.join(ROOT, "components/pricing/PricingPlansMatrix.tsx"), "utf8");
+  const alts = fs.readFileSync(path.join(ROOT, "lib/seo-alternatives.ts"), "utf8");
+  const pillars = fs.readFileSync(path.join(ROOT, "lib/clinic-pillars-data.ts"), "utf8");
+  for (const text of [clinicsEd, alts, pillars]) {
+    assert.doesNotMatch(text, /Sentiment-Gated|Feedback Guard|Review Protection|Review Guard|108 emergency guidance|GIST lock/i);
+  }
+  assert.doesNotMatch(clinicsEd, /₹8,000/);
+  assert.match(clinicsEd, /₹7,499/);
+  assert.match(clinicsEd, /Illustrative — sample data/);
+  assert.match(pricingMat, /₹249\/month \(₹2,988\/year\)/);
+
+  const contactPage = fs.readFileSync(path.join(ROOT, "app/contact/page.tsx"), "utf8");
+  const securityPage = fs.readFileSync(path.join(ROOT, "app/security/page.tsx"), "utf8");
+  assert.match(contactPage, /THERASYNERGY BIOMEDEX LLP/);
+  assert.match(contactPage, /ACJ-4420/);
+  assert.match(contactPage, /93304\s?83304/);
+  assert.match(securityPage, /THERASYNERGY BIOMEDEX LLP/);
+
   assert.equal(fs.existsSync(path.join(ROOT, "public/og-synthycon-home.png")), true);
 });

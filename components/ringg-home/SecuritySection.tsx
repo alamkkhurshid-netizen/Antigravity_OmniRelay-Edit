@@ -2,52 +2,28 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import Image from "next/image";
 import { Lock, Server, ShieldCheck, HeartPulse, ChevronDown } from "lucide-react";
-
-const COMPLIANCE_BADGES = [
-  {
-    name: "GDPR Privacy Alignment",
-    src: "/logos/compliance/gdpr-user.png",
-    fullBleed: true,
-  },
-  {
-    name: "HIPAA Controls Alignment",
-    src: "/logos/compliance/hipaa-user.png",
-    fullBleed: false,
-  },
-  {
-    name: "ISO 27001 Cloud Infra",
-    src: "/logos/compliance/iso27001-user.png",
-    fullBleed: false,
-  },
-  {
-    name: "SOC 2 Cloud Infra",
-    src: "/logos/compliance/soc2-user.png",
-    fullBleed: true,
-  },
-];
 
 const SECURITY_CARDS = [
   {
     icon: Server,
     title: "Mumbai Core Hosting",
-    desc: "Core voice servers and clinic databases run in Mumbai, India with strict row-level tenant isolation.",
+    desc: "Core voice servers and clinic databases run in Mumbai, India with strict row-level isolation per clinic. Call recordings purge automatically after 30 days.",
   },
   {
     icon: ShieldCheck,
     title: "DPDP Act 2023",
-    desc: "Itemised consent tracking, WhatsApp opt-out suppression, audit logs, and configurable retention.",
+    desc: "Itemised consent tracking, WhatsApp opt-out suppression, audit logs, and configurable data retention aligned with India's DPDP Act.",
   },
   {
     icon: Lock,
     title: "TRAI Service-Call Hygiene",
-    desc: "Reminders and alerts follow DLT guidelines, quiet hours, and automated DND opt-outs.",
+    desc: "Reminders and alerts follow DLT guidelines, quiet hours (09:00–21:00 IST), and automated DND opt-outs.",
   },
   {
     icon: HeartPulse,
     title: "Non-Diagnostic Guardrails",
-    desc: "Never gives diagnoses or drug advice — urgent cases trigger 108 guidance and desk alerts.",
+    desc: "Emergencies bypass the booking agent immediately: Maya stops the flow, instructs the caller to dial 108, and rings your desk.",
   },
 ];
 
@@ -61,74 +37,69 @@ export function SecuritySection() {
       className="border-y border-slate-800 bg-[#071426] py-18 sm:py-22 px-4 sm:px-6 lg:px-8 text-white"
     >
       <div className="max-w-6xl mx-auto space-y-6">
-        {/* Full-Bleed Dark Obsidian Trust Vault with High-Contrast Compliance Seals */}
-        <div className="rounded-3xl border border-white/15 bg-slate-950/60 p-7 sm:p-11 flex flex-col md:flex-row md:items-center justify-between gap-10 shadow-2xl">
-          <div className="space-y-5 max-w-xl">
+        {/* Full-Bleed Dark Obsidian Trust & Infrastructure Transparency Card */}
+        <div className="rounded-3xl border border-white/15 bg-slate-950/60 p-7 sm:p-11 grid md:grid-cols-12 gap-8 items-start shadow-2xl">
+          <div className="md:col-span-7 space-y-5">
             <div className="inline-flex items-center gap-2 rounded-full border border-teal-400/30 bg-teal-500/10 px-3 py-1 text-xs font-semibold uppercase tracking-[0.14em] text-teal-200">
               <ShieldCheck className="w-3.5 h-3.5 text-teal-300" />
-              Clinical Privacy &amp; Governance
+              Clinical Privacy &amp; Honest Infrastructure Disclosures
             </div>
             <h2 className="text-3xl sm:text-[40px] font-semibold tracking-[-0.025em] text-white leading-[1.12]">
-              Built for clinical privacy &amp; DPDP Act 2023.
+              Built for Mumbai data residency &amp; transparent governance.
             </h2>
 
             <p className="text-[15px] sm:text-base text-slate-300 leading-relaxed">
-              Patient records stay isolated per clinic on encrypted Mumbai servers—or deploy a private VPC / on-premise stack powered by{" "}
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-white border border-white/20 pl-1.5 pr-2.5 py-0.5 text-sm font-semibold text-gray-950 shadow-2xs align-baseline">
-                <Image
-                  src="/logos/myna.png"
-                  alt="Myna"
-                  width={18}
-                  height={18}
-                  className="w-4 h-4 rounded-full object-contain"
-                />
-                <span>Myna</span>
-              </span>{" "}
-              speech models for multi-hospital groups.
+              Synthycon is built deliberately on the administrative side of clinic operations—orchestrating{" "}
+              <strong className="text-white font-semibold">Maya on the Myna Voice Engine</strong>{" "}
+              (powered by Sarvam, Deepgram, Gemini, Cartesia &amp; Groq) without diagnosing, advising, or gating reviews.
             </p>
 
             <div className="pt-1 flex flex-wrap items-center gap-3">
               <Link
-                href="/privacy"
+                href="/security"
                 className="inline-flex items-center justify-center rounded-full bg-white hover:bg-slate-100 px-5 py-2.5 text-xs sm:text-sm font-semibold text-gray-950 transition-colors shadow-xs"
               >
-                Trust &amp; Privacy Center
+                Security &amp; Compliance Page
+              </Link>
+              <Link
+                href="/privacy"
+                className="text-xs sm:text-sm font-medium text-teal-300 hover:text-teal-200 underline underline-offset-4"
+              >
+                Privacy Policy
               </Link>
               <Link
                 href="/data-deletion"
-                className="text-xs sm:text-sm font-medium text-teal-300 hover:text-teal-200 underline underline-offset-4"
+                className="text-xs sm:text-sm font-medium text-slate-300 hover:text-white underline underline-offset-4"
               >
-                DPDP Data Deletion Policy
+                DPDP Data Deletion
               </Link>
             </div>
           </div>
 
-          {/* 2x2 User-Uploaded Compliance Seals on Crisp Elevated White Tiles */}
-          <div className="space-y-2 shrink-0 self-start md:self-center">
-            <div className="grid grid-cols-2 gap-4">
-              {COMPLIANCE_BADGES.map((badge) => (
-                <div
-                  key={badge.name}
-                  className="w-24 h-24 sm:w-28 sm:h-28 rounded-2xl border border-white/20 bg-white p-1.5 flex items-center justify-center shadow-lg overflow-hidden"
-                  title={badge.name}
-                >
-                  <Image
-                    src={badge.src}
-                    alt={badge.name}
-                    width={112}
-                    height={112}
-                    className={
-                      badge.fullBleed
-                        ? "w-full h-full object-cover rounded-xl"
-                        : "w-full h-full object-contain p-1"
-                    }
-                  />
-                </div>
-              ))}
+          {/* Honest 4-Part Disclosure Block (replaces uncertified seals) */}
+          <div className="md:col-span-5 rounded-2xl border border-white/15 bg-white/[0.04] p-5 space-y-3.5 text-xs text-slate-300 leading-relaxed">
+            <div>
+              <div className="font-semibold text-teal-300">Where your data lives</div>
+              <div>
+                Voice orchestration and clinic databases run in Mumbai, India, with row-level tenant isolation per clinic. Call recordings purge automatically after 30 days.
+              </div>
             </div>
-            <p className="text-xs text-slate-400 text-center">
-              Privacy controls &amp; infrastructure security alignment
-            </p>
+            <div>
+              <div className="font-semibold text-teal-300">Whose certifications these are</div>
+              <div>
+                Synthycon runs on <strong className="text-white">Supabase, Vercel, Plivo &amp; Razorpay</strong> — cloud infrastructure independently certified to SOC 2 Type II and ISO 27001. Those certificates belong to them.
+              </div>
+            </div>
+            <div>
+              <div className="font-semibold text-amber-300">What we are not yet</div>
+              <div>
+                Synthycon itself is not yet independently certified and does not issue HIPAA BAAs. Our own SOC 2 audit is planned for 2027. We would rather tell you plainly than show a badge we did not earn.
+              </div>
+            </div>
+            <div className="pt-2 border-t border-white/10 text-slate-200">
+              <strong className="text-white">THERASYNERGY BIOMEDEX LLP</strong> · LLPIN: ACJ-4420 · Gandhi Nagar, Kolkata 700114 ·{" "}
+              <Link href="/contact" className="text-teal-300 underline">Contact</Link>
+            </div>
           </div>
         </div>
 

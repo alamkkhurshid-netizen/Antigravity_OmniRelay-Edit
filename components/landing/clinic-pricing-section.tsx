@@ -97,7 +97,7 @@ export function ClinicPricingSection() {
           <PatientJourneySimulator />
         </div>
 
-        {/* Left-to-right High-to-Low anchoring: ₹8,000 -> ₹3,499 -> ₹2,499 -> ₹399 */}
+        {/* Left-to-right High-to-Low anchoring: ₹7,499 -> ₹3,499 -> ₹2,499 -> ₹399 */}
         <div className="mt-12 grid gap-6 md:grid-cols-2 lg:grid-cols-4 items-stretch">
           {CLINIC_TIERS.map((tier) => (
             <div

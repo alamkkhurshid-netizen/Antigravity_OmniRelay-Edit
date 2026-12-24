@@ -106,8 +106,8 @@ export function SynthyconVoiceWidget() {
     {
       id: "welcome",
       role: "assistant",
-      text: "Hi, I'm Myna — Synthycon's own language model. Tap the mic to start hands-free voice chat, or ask me about pricing, workflows, WhatsApp, or integrations.",
-      cachedLabel: "Myna 24kHz",
+      text: "Hi, I'm Maya on Synthycon's Myna Voice Engine. Tap the mic to start hands-free voice chat, or ask me about pricing, workflows, WhatsApp, or integrations.",
+      cachedLabel: "Maya · Myna Engine",
     },
   ]);
 
@@ -646,7 +646,7 @@ export function SynthyconVoiceWidget() {
                   <span className="h-2 w-2 rounded-full bg-emerald-400 shrink-0" />
                 </div>
                 <div className="text-xs text-teal-300 font-medium truncate">
-                  Myna · Synthycon’s Own Language Model
+                  Maya · Myna Voice Engine (EN · HI · BN)
                 </div>
               </div>
             </div>

@@ -32,17 +32,17 @@ const ORCHESTRATION_STEPS = [
   {
     code: "01 · ROSTER",
     label: "Check live doctor roster & slot availability",
-    latency: "180ms",
+    latency: "Live Check",
   },
   {
     code: "02 · BOOKING",
-    label: "Confirm 11:30 AM appointment & lock calendar",
-    latency: "290ms",
+    label: "Confirm 11:30 AM slot while caller stays on the line",
+    latency: "Slot Locked",
   },
   {
     code: "03 · WHATSAPP",
-    label: "Dispatch WhatsApp Care Pass & desk alert",
-    latency: "540ms",
+    label: "Dispatch 0%-markup WhatsApp Care Pass & desk alert",
+    latency: "Instant Card",
   },
 ];
 

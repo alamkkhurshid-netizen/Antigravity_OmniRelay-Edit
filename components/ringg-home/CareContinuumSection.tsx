@@ -63,22 +63,22 @@ const PILLARS: PillarConfig[] = [
     id: 2,
     num: "02",
     title: "Synthycon Clinic Cloud",
-    subtitle: "OPD queue, digital Rx & daily counter settlement",
-    chips: ["OPD Queue", "2-Page Rx", "Counter Audit"],
+    subtitle: "Consultation MOM transcripts, OPD queue, immunization & GEO radar",
+    chips: ["Consultation MOM", "Immunization", "GEO AI Radar"],
     liveSentence:
-      "Consultation logged in Clinic Cloud — ₹1,200 UPI/cash settlement and follow-up date reconciled.",
+      "Consultation MOM & verbatim transcript saved (portal visibility toggle ready); vaccination revisit auto-scheduled.",
     detailSteps: [
       {
-        title: "Front-Desk Workspace",
-        note: "Live doctor roster, patient CRM, inbox, and consent logs",
+        title: "Regional Consultation MOM & Transcript",
+        note: "Records 2–15 min visits in metro Indian languages into a crisp MOM + full transcript with an On/Off portal toggle",
       },
       {
-        title: "Doctor Rx Desk",
-        note: "Specialty-mapped Digital Rx templates and printable PDF output",
+        title: "Closed-Loop Pediatric Immunization",
+        note: "Tracks vaccine doses, fires due reminders, books open revisits, and verifies via QR certificate",
       },
       {
-        title: "Counter Reconciliation",
-        note: "Tracks call pickup rate, walk-in conversion, and daily collections",
+        title: "Weekly GEO & Zero-Gating Reviews",
+        note: "Equal Google review invite for every patient, private desk alert, Zero-PHI replies & AI Visibility Radar",
       },
     ],
     icon: Building2,
@@ -91,22 +91,22 @@ const PILLARS: PillarConfig[] = [
     id: 3,
     num: "03",
     title: "SynthyCare Patient Companion",
-    subtitle: "Zero-app health pass, pill alarms & adherence",
-    chips: ["Care Pass", "Pill Alarms", "Follow-Ups"],
+    subtitle: "3D AI Companion, morning/medicine voice calls & Care Pass",
+    chips: ["Care Pass (₹249/mo · ₹0 clinic)", "3D Companion", "2-Call AI Loop"],
     liveSentence:
-      "Patient Care Pass opened on mobile — 8:00 PM dose reminder and revisit schedule active.",
+      "3D Companion scheduled 5:00 AM wake-up & 8:00 PM medication calls with follow-up confirmation.",
     detailSteps: [
       {
-        title: "Mobile Care Pass",
-        note: "Zero-app health pass storing visits, Rx PDFs, and scan reports",
+        title: "3D Companion & Personalized AI Calls",
+        note: "Custom morning wake-up, workout, motivational & medicine voice calls with a 2-call confirmation loop",
       },
       {
-        title: "Medication Reminders",
-        note: "Automated WhatsApp & voice dose alarms plus elder-care sharing",
+        title: "Mobile Care Pass & Digital Rx",
+        note: "Zero-app health pass storing visits, shared consultation MOM summaries, Rx PDFs, and scan reports",
       },
       {
-        title: "Revisit & Review Loop",
-        note: "Timely check-in prompts that drive follow-up visits and 5★ reviews",
+        title: "Revisit & Honest Review Loop",
+        note: "Automated follow-up recalls and policy-safe Google review invitations after every completed visit",
       },
     ],
     icon: HeartPulse,
@@ -134,7 +134,7 @@ const PILLARS: PillarConfig[] = [
       },
       {
         title: "Clinical Boundaries",
-        note: "Clinician can close, redirect, or trigger 108 emergency guidance",
+        note: "Clinician keeps full control; emergency calls transfer to desk and advise dialing 108",
       },
     ],
     icon: Stethoscope,

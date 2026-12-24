@@ -56,10 +56,11 @@ const homeGraph = graph([
     "@type": "Organization",
     "@id": ORG_ID,
     name: "Synthycon",
-    legalName: "Synthycon (A Therasynergy Biomedex Company)",
+    legalName: "THERASYNERGY BIOMEDEX LLP",
+    identifier: "LLPIN: ACJ-4420",
     parentOrganization: {
       "@type": "Organization",
-      name: "Therasynergy Biomedex",
+      name: "THERASYNERGY BIOMEDEX LLP",
     },
     url: SITE,
     logo: {
@@ -72,13 +73,15 @@ const homeGraph = graph([
     },
     image: ref(`${SITE}/#logo`),
     description:
-      "Synthycon builds multilingual AI voice agents, 0% markup WhatsApp automation, live calendar booking, Care Pass, and GEO AI visibility systems for healthcare centres (IVF, dental, diagnostics, hospitals) and service businesses.",
+      "Synthycon builds multilingual AI voice agents (Maya on the Myna Voice Engine), 0% markup WhatsApp automation, consultation MOM transcripts, pediatric vaccination tracking, Care Pass, and GEO AI visibility systems.",
     foundingDate: "2026",
     founder: ref(FOUNDER_ID),
     address: {
       "@type": "PostalAddress",
+      streetAddress: "Gandhi Nagar Kolkata, Panihati",
       addressLocality: "Kolkata",
       addressRegion: "West Bengal",
+      postalCode: "700114",
       addressCountry: "IN",
     },
     areaServed: [
@@ -201,10 +204,18 @@ const homeGraph = graph([
       },
       {
         "@type": "Question",
-        name: "Can I test a real voice and WhatsApp workflow before going live?",
+        name: "What happens when a caller has a medical emergency?",
         acceptedAnswer: {
           "@type": "Answer",
-          text: "Yes. Enter your mobile number on the Synthycon homepage to run the protected live voice and WhatsApp demo flow in seconds, or launch a workspace directly from Login.",
+          text: "Emergencies bypass the booking agent immediately. Maya stops booking, instructs the caller to dial 108, and transfers to your clinic desk right away. Synthycon never assesses symptoms, advises, or triages.",
+        },
+      },
+      {
+        "@type": "Question",
+        name: "Is Synthycon a medical device under CDSCO rules?",
+        acceptedAnswer: {
+          "@type": "Answer",
+          text: "No. Synthycon handles administrative workflows—appointment booking, reminders, consultation MOM transcription for doctor review, vaccination follow-ups, and reception operations. It does not diagnose, triage, interpret reports, or recommend treatment.",
         },
       },
     ],

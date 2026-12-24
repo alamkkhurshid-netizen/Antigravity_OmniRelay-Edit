@@ -83,25 +83,25 @@ const REGIONAL_STATS: Record<
     {
       metric: "18–27%",
       label: "Working-Hour Call Misses",
-      detail: "Rises to 35–55% during peak OPD hours across 40 audited Indian clinics.",
+      detail: "Published audits (40 Indian clinics & NASSCOM): rises to 35% at peak OPD.",
       kind: "bleed",
     },
     {
       metric: "19.4% → 7.1%",
       label: "No-Show Drop via T-3h Loop",
-      detail: "47-clinic specialist sample recovered ₹1.62L–₹3.81L/mo per centre.",
+      detail: "47-clinic India cohort study recovered ₹1.62L–₹3.81L/mo per centre.",
       kind: "recovery",
     },
     {
       metric: "87% vs 13%",
       label: "WhatsApp vs SMS Open Rate",
-      detail: "87% read WhatsApp within 4 min; 48h recall lifted return rate 63% → 86%.",
+      detail: "Meta / India cohort studies: 87% read WhatsApp in 4m; 48h recall 63% → 86%.",
       kind: "recovery",
     },
     {
       metric: "5.9% vs 2.8%",
       label: "Google Profile Call Rate",
-      detail: "328 Indian clinics (2026): 4.5★+ profiles convert 2.1× more profile views.",
+      detail: "2026 India GBP study (328 clinics): 4.5★+ profiles convert 2.1× more views.",
       kind: "recovery",
     },
   ],
@@ -282,8 +282,8 @@ export function RevenueLeakRealitySection() {
               The hidden cost of “we’ll call them back.”
             </h2>
             <p className="mt-3 text-sm leading-relaxed text-gray-600 sm:text-base">
-              Every missed ring, unconfirmed slot, and forgotten Google review quietly drains patient trust before your doctor ever walks in. Dial in your clinic numbers below to see your{" "}
-              <span className="font-semibold text-gray-950">Daily Bleed</span>.
+              Every missed ring, unconfirmed slot, and forgotten Google review quietly drains patient trust before your doctor ever walks in. Four numbers from your own front desk show what you{" "}
+              <span className="font-semibold text-gray-950">Missed Today</span> (estimate from published studies below—verify against your billing register on Day 18).
             </p>
           </div>
 
@@ -491,11 +491,11 @@ export function RevenueLeakRealitySection() {
 
           {/* Right: Dark #071426 Telemetry Readout Card (matches Hero device surface) */}
           <div className="flex flex-col justify-between gap-4 rounded-2xl border border-slate-800 bg-[#071426] p-5 text-white shadow-xl lg:col-span-6">
-            {/* Hero Metrics: Coral/Rose Daily Bleed & Teal Recoverable Upside */}
+            {/* Hero Metrics: Coral/Rose Missed Today & Teal Recoverable Upside */}
             <div className="grid gap-3.5 sm:grid-cols-2">
               <div className="rounded-xl border border-rose-400/40 bg-rose-400/10 p-4">
                 <p className="text-xs font-semibold uppercase tracking-[0.12em] text-rose-300">
-                  Daily Bleed Right Now
+                  Missed Today (Estimate)
                 </p>
                 <p className="mt-1.5 text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
                   {formatMoney(metrics.dailyBleed, region)}

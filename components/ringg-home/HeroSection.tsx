@@ -211,6 +211,10 @@ export function HeroSection() {
       </div>
 
       <div className="relative z-10 max-w-6xl mx-auto text-center space-y-5">
+        <div className="inline-flex items-center gap-2 rounded-full border border-teal-200 bg-teal-50/70 px-3.5 py-1 text-xs font-semibold uppercase tracking-[0.14em] text-[#0F766E]">
+          OUTCOME-LED REVENUE ARCHITECTURE
+        </div>
+
         <HeroStackLogoCluster />
 
         {/* Single-line smooth upward masked flipping headline — clean SSR H1 for crawlers */}
@@ -287,13 +291,15 @@ export function HeroSection() {
           </span>
         </h1>
 
-        {/* Outcome-First Positioning: Attended -> Satisfied -> Repeat Visits, Referrals & 5-Star Reviews */}
-        <p className="text-[13.5px] sm:text-[15.5px] text-gray-600 max-w-2xl mx-auto leading-relaxed">
-          Never miss an inbound call or enquiry—or leave a booking slot empty again. Every enquiry is{" "}
-          <strong className="font-semibold text-gray-950">Attended</strong> in under 1 second, every journey ends{" "}
-          <strong className="font-semibold text-gray-950">Satisfied</strong>, and happy patients &amp; customers reward you with{" "}
-          <strong className="font-semibold text-gray-950">revisits, referrals &amp; 5★ Google reviews</strong> — live for clinics today and built to scale across retail, hospitality &amp; service teams.
-        </p>
+        {/* Tightened plain-English subhead + 35x ratio & zero-lock-in shield */}
+        <div className="space-y-2 max-w-2xl mx-auto">
+          <p className="text-[14px] sm:text-base text-gray-700 leading-relaxed">
+            Every inbound call answered or called back automatically in Bengali, Hindi &amp; English—slots locked live and confirmed on WhatsApp at Meta&apos;s own rate with 0% markup.
+          </p>
+          <p className="text-xs sm:text-sm text-gray-600">
+            Every enquiry attended, patients left satisfied, driving revisits, referrals &amp; policy-safe reviews · Fixed monthly fee, zero per-booking commission.
+          </p>
+        </div>
 
         {/* Clean Single Country Code Pill with Inline SVG Flag + Phone Input + Cached Demo Trigger */}
         <form

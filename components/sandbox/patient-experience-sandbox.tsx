@@ -76,7 +76,7 @@ const PATIENT_STAGES = [
   { id: "remind", label: "24h & 2h OPD Reminders", icon: CalendarClock },
   { id: "rx", label: "2-Page Digital Rx", icon: FileText },
   { id: "pass", label: "Care Pass & Pill Alarms", icon: Sparkles },
-  { id: "review", label: "5★ Feedback Guard", icon: Star },
+  { id: "review", label: "5★ Google Reviews", icon: Star },
 ];
 
 function readStoredEngagement(): EngagementStore | null {
@@ -489,7 +489,7 @@ export function PatientExperienceSandbox({
               isDark ? "text-[#18bfc5]" : "text-[#0F766E]"
             }`}
           >
-            Powered by Myna · Synthycon’s Own Language Model
+            Powered by Maya · Myna Voice Engine (Sarvam, Deepgram &amp; Groq)
           </span>
         </div>
         <span
@@ -500,7 +500,7 @@ export function PatientExperienceSandbox({
           }`}
         >
           <Lock className="w-3 h-3" />
-          Cached 10-Language Audio · 1 Live Call / Number
+          1 Live Call / Number · Auto-Callback on Busy
         </span>
       </div>
 

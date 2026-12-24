@@ -40,12 +40,12 @@ const SAMPLE_CALLS = [
     id: "CALL-8471",
     vertical: "Post-Visit Care",
     duration: "0m 52s",
-    summary: "5★ Feedback Guard → Google Review link",
+    summary: "Day-after check-in → Google Review invite sent",
     caller: "Meenakshi Das",
-    channel: "Outbound Feedback (English)",
+    channel: "Outbound Check-In (English)",
     status: "Review Link Dispatched",
-    tags: ["Positive CSAT", "Review Routed", "Care Pass Synced"],
-    note: "Logged 5/5 consultation satisfaction and sent one-tap Google Business Profile review link over WhatsApp.",
+    tags: ["Zero-Gating Invite", "Private Desk Alert", "Care Pass Synced"],
+    note: "Every patient receives the exact same Google review link; lower scores also notify your front desk privately.",
   },
 ];
 

@@ -421,26 +421,26 @@ const CAPABILITIES = [
   {
     icon: TrendingUp,
     color: "text-[#F97316] bg-[#F97316]/10",
-    title: "Local Growth",
-    desc: "Campaigns, broadcasts, gated Google reviews and re-engagement.",
+    title: "Reviews & Local Visibility",
+    desc: "Campaigns, policy-safe equal Google review invites, private desk alerts and AI Visibility Radar.",
   },
   {
     icon: UserCheck,
     color: "text-[#0B1F3A] bg-[#0B1F3A]/10",
-    title: "Customer Portal",
-    desc: "Self-service booking, history and updates for patients & customers.",
+    title: "Care Pass & Consultation MOM",
+    desc: "3D AI Companion, regional consultation MOM transcripts (with toggle) and immunization tracking.",
   },
   {
     icon: CreditCard,
     color: "text-[#EA580C] bg-[#EA580C]/10",
     title: "Payments",
-    desc: "Deposits, online UPI/card payment links and instant receipts.",
+    desc: "Deposits, online UPI/card payment links and instant 18% GST receipts.",
   },
   {
     icon: Sparkles,
     color: "text-[#16A34A] bg-[#16A34A]/10",
-    title: "Continuous Learning",
-    desc: "Self-improving AI model trained safely on your resolved outcomes.",
+    title: "Weekly Call Audit",
+    desc: "Human-approved weekly prompt and phonetic name updates from real call reviews.",
   },
   {
     icon: LineChart,
@@ -609,14 +609,14 @@ export function CarePassEditorialSection() {
       benefit: "Higher treatment adherence",
     },
     {
-      title: "Task-Gated Exclusive Share Pass",
-      desc: "Locked by default to protect exclusivity — patients complete 5 clinic referrals or 5 morning missions to unlock 2 weekly share invites.",
+      title: "Milestone Referral Share Pass",
+      desc: "Patients earn weekly share invites after completing morning missions or clinic referrals.",
       benefit: "Earned word-of-mouth growth",
     },
     {
-      title: "MedGemma AI Pop-Up & 108 Emergency Map",
-      desc: "Live PIN-code AQI alerts, safe AI health Q&A that routes to clinic booking, and an embedded 1-tap hospital/ambulance map.",
-      benefit: "Indispensable daily utility",
+      title: "Environmental Alerts & Dial-108 Routing",
+      desc: "Live PIN-code AQI tips plus non-diagnostic emergency routing that instructs callers to dial 108 and alerts your desk.",
+      benefit: "Safe daily patient utility",
     },
   ];
 
@@ -696,7 +696,7 @@ export function CarePassEditorialSection() {
                 <div className="rounded-xl bg-[#FAF7F2] border border-[#E8E1D5] p-3">
                   <div className="font-extrabold text-[#F97316]">For Clinics</div>
                   <p className="text-[11px] text-slate-600 mt-1">
-                    Higher repeat visits, task-gated viral referrals, zero-cost camp pop-up alerts, and in-app broadcasts &amp; clinic promotions.
+                    Higher repeat visits, milestone referrals, zero-cost camp alerts, and compliant in-app clinic broadcasts.
                   </p>
                 </div>
               </div>

@@ -27,8 +27,16 @@ const FAQS = [
     a: "Synthycon syncs live specialist schedules and prep guides into SSR Schema.org entity pages, tracks clinic citations across ChatGPT Search, Google Gemini, and Perplexity, and prompts verified post-visit Google reviews with zero-PHI reply guardrails.",
   },
   {
-    q: "Can I test a real voice and WhatsApp workflow before going live?",
-    a: "Yes. Enter your mobile number in the hero above to run our protected live demo flow in seconds, or launch a dedicated workspace directly from Login.",
+    q: "What happens when a caller has a medical emergency?",
+    a: "Emergencies bypass the booking agent immediately. Maya stops booking, instructs the caller to dial 108, and transfers to your clinic desk right away. Synthycon never assesses symptoms, advises, or triages.",
+  },
+  {
+    q: "Is Synthycon a medical device under CDSCO rules?",
+    a: "No. Synthycon handles administrative workflows—appointment booking, reminders, consultation MOM transcription for doctor review, vaccination follow-ups, and reception operations. It does not diagnose, triage, interpret reports, or recommend treatment.",
+  },
+  {
+    q: "What new clinical and patient features are included now?",
+    a: "In addition to Maya voice reception and 0% markup WhatsApp, Synthycon ships regional Consultation MOM & verbatim transcripts (with an On/Off patient portal toggle), closed-loop pediatric vaccination tracking, Care Pass 3D Companion with personalized 2-call AI morning/medicine reminders, and weekly GEO AI Visibility Radar.",
   },
 ];
 
@@ -189,6 +197,8 @@ export function SiteFooter() {
             <div className="text-xs font-semibold text-white uppercase tracking-wider">Company &amp; Legal</div>
             <ul className="space-y-2 text-xs text-gray-400">
               <li><Link href="/about" className="hover:text-white transition-colors">About Synthycon</Link></li>
+              <li><Link href="/contact" className="hover:text-white transition-colors">Contact &amp; Legal Info</Link></li>
+              <li><Link href="/security" className="hover:text-white transition-colors">Security &amp; Compliance</Link></li>
               <li><Link href="/privacy" className="hover:text-white transition-colors">Privacy Policy</Link></li>
               <li><Link href="/terms" className="hover:text-white transition-colors">Terms of Service</Link></li>
               <li><Link href="/data-deletion" className="hover:text-white transition-colors">Data Deletion (DPDP)</Link></li>
@@ -197,8 +207,8 @@ export function SiteFooter() {
         </div>
 
         <div className="relative z-10 max-w-6xl mx-auto pt-6 flex flex-col md:flex-row items-center justify-between gap-5 text-xs text-gray-400">
-          <div className="flex flex-wrap items-center justify-center md:justify-start gap-2">
-            <span>© 2026 Synthycon · A Therasynergy Biomedex Company. All rights reserved.</span>
+          <div className="flex flex-wrap items-center justify-center md:justify-start gap-2 text-center md:text-left">
+            <span>© 2026 Synthycon · THERASYNERGY BIOMEDEX LLP (LLPIN: ACJ-4420 · Gandhi Nagar, Kolkata 700114). All rights reserved.</span>
           </div>
 
           <div className="flex flex-wrap items-center justify-center gap-2.5">
@@ -230,14 +240,32 @@ export function CtaFaqFooterSection() {
 
   return (
     <>
+      {/* Falsifiable Proof Section — Day 18 Profit Audit */}
+      <section className="bg-slate-950 text-white py-14 sm:py-16 px-4 sm:px-6 lg:px-8 border-t border-slate-800">
+        <div className="max-w-4xl mx-auto rounded-3xl border border-white/15 bg-white/[0.04] p-7 sm:p-10 space-y-4 text-left">
+          <div className="text-xs font-semibold uppercase tracking-[0.14em] text-teal-300">
+            In Writing — Zero Fake Logo Walls
+          </div>
+          <h2 className="text-2xl sm:text-3xl font-semibold tracking-tight text-white">
+            We have no public case studies yet. Here is what we put in writing instead.
+          </h2>
+          <p className="text-sm sm:text-base text-slate-300 leading-relaxed">
+            <strong className="text-white">Day 18: The Profit Audit.</strong> Run Synthycon for fourteen days on your clinic line. On day eighteen we sit with your own billing register—not our dashboard—and count the appointments that came from calls your desk used to miss. If that number does not cover the fee, you stop—no lock-in.
+          </p>
+          <p className="text-xs text-slate-400">
+            We will publish our first ten clinics&apos; verified outcomes right here—including what didn&apos;t work—once those clinics agree to be named.
+          </p>
+        </div>
+      </section>
+
       {/* Final CTA Banner */}
       <section className="bg-white py-18 sm:py-22 px-4 sm:px-6 lg:px-8 border-b border-gray-100">
         <div className="max-w-4xl mx-auto text-center space-y-6">
           <h2 className="text-3xl sm:text-[42px] font-semibold tracking-[-0.025em] leading-[1.12] text-gray-950">
-            Stop losing 1 in 4 callers to voicemail and empty slots.
+            Ten minutes to set up. Your clinic number stays the same.
           </h2>
           <p className="text-base sm:text-lg text-gray-600 max-w-2xl mx-auto leading-relaxed">
-            Turn unanswered calls into <strong className="font-semibold text-gray-950">attended visits, repeat revenue, and 5★ reviews</strong> in 10 minutes — keeping your existing number, HMS, and <strong className="font-semibold text-gray-950">0% Meta WhatsApp markup</strong>.
+            Import your doctor roster, fees, and sitting hours from a spreadsheet—keeping your existing phone number, HMS, Google listing, and <strong className="font-semibold text-gray-950">0% Meta WhatsApp markup</strong>.
           </p>
           <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
             <Link

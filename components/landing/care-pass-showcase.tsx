@@ -26,14 +26,14 @@ const CARE_PASS_HIGHLIGHTS = [
     benefit: "Higher treatment adherence",
   },
   {
-    title: "Task-Gated Exclusive Share Pass",
-    desc: "Locked by default to protect exclusivity — patients complete 5 clinic referrals or 5 morning missions to unlock 2 weekly share invites.",
+    title: "Milestone Referral Share Pass",
+    desc: "Patients earn weekly share invites after completing morning missions or clinic referrals.",
     benefit: "Earned word-of-mouth growth",
   },
   {
-    title: "MedGemma AI Pop-Up & 108 Emergency Map",
-    desc: "Live PIN-code AQI alerts, safe AI health Q&A that routes to clinic booking, and an embedded 1-tap hospital/ambulance map.",
-    benefit: "Indispensable daily utility",
+    title: "Environmental Alerts & Dial-108 Routing",
+    desc: "Live PIN-code AQI tips plus non-diagnostic emergency routing that instructs callers to dial 108 and alerts your desk.",
+    benefit: "Safe daily patient utility",
   },
 ];
 
@@ -116,7 +116,7 @@ export function CarePassShowcaseSection() {
                 <div className="rounded-xl bg-white/10 border border-white/10 p-3">
                   <div className="font-extrabold text-[#FB923C]">For Clinics</div>
                   <p className="text-[11px] text-slate-200 mt-1">
-                    Higher repeat visits, task-gated viral referrals, zero-cost camp pop-up alerts, and in-app broadcasts &amp; clinic promotions.
+                    Higher repeat visits, milestone referrals, zero-cost camp alerts, and compliant in-app clinic broadcasts.
                   </p>
                 </div>
               </div>

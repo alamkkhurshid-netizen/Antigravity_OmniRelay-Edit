@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Logo } from "./shared";
 
 export function FooterSection() {
@@ -7,7 +8,7 @@ export function FooterSection() {
         <div className="col-span-2 flex flex-col gap-4">
           <Logo reverse />
           <p className="text-xs text-slate-400 leading-relaxed max-w-sm">
-            Multilingual AI Voice Receptionist, Zero-Markup WhatsApp Automation, Digital Rx &amp;
+            Multilingual AI Voice Receptionist (Maya on Myna Voice Engine), Zero-Markup WhatsApp Automation, Digital Rx &amp;
             Patient Care Pass OS — built in India for clinics and service businesses.
           </p>
           <div className="inline-flex w-fit items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-[11px] font-semibold text-emerald-300">
@@ -20,18 +21,18 @@ export function FooterSection() {
           <span className="text-[11px] font-bold text-white uppercase tracking-wider">
             Platform
           </span>
-          <a href="/clinics" className="text-xs text-slate-400 hover:text-white transition-colors">
+          <Link href="/clinics" className="text-xs text-slate-400 hover:text-white transition-colors">
             For Clinics &amp; Hospitals
-          </a>
-          <a href="/pricing" className="text-xs text-slate-400 hover:text-white transition-colors">
+          </Link>
+          <Link href="/pricing" className="text-xs text-slate-400 hover:text-white transition-colors">
             Pricing &amp; Simulator
-          </a>
-          <a href="/solutions/ai-voice-receptionist" className="text-xs text-slate-400 hover:text-white transition-colors">
+          </Link>
+          <Link href="/solutions/ai-voice-receptionist" className="text-xs text-slate-400 hover:text-white transition-colors">
             AI Voice Receptionist
-          </a>
-          <a href="/solutions/whatsapp-clinic-booking" className="text-xs text-slate-400 hover:text-white transition-colors">
+          </Link>
+          <Link href="/solutions/whatsapp-clinic-booking" className="text-xs text-slate-400 hover:text-white transition-colors">
             WhatsApp Booking
-          </a>
+          </Link>
           <a href="https://care.synthycon.com" className="text-xs text-slate-400 hover:text-white transition-colors">
             Care CRM Login
           </a>
@@ -41,44 +42,50 @@ export function FooterSection() {
           <span className="text-[11px] font-bold text-white uppercase tracking-wider">
             Alternatives
           </span>
-          <a href="/alternatives" className="text-xs text-slate-400 hover:text-white transition-colors">
+          <Link href="/alternatives" className="text-xs text-slate-400 hover:text-white transition-colors">
             All Comparisons
-          </a>
-          <a href="/alternatives/wati" className="text-xs text-slate-400 hover:text-white transition-colors">
+          </Link>
+          <Link href="/alternatives/wati" className="text-xs text-slate-400 hover:text-white transition-colors">
             Synthycon vs Wati
-          </a>
-          <a href="/alternatives/gallabox" className="text-xs text-slate-400 hover:text-white transition-colors">
+          </Link>
+          <Link href="/alternatives/gallabox" className="text-xs text-slate-400 hover:text-white transition-colors">
             Synthycon vs Gallabox
-          </a>
-          <a href="/alternatives/aisensy" className="text-xs text-slate-400 hover:text-white transition-colors">
+          </Link>
+          <Link href="/alternatives/aisensy" className="text-xs text-slate-400 hover:text-white transition-colors">
             Synthycon vs AiSensy
-          </a>
-          <a href="/alternatives/interakt" className="text-xs text-slate-400 hover:text-white transition-colors">
+          </Link>
+          <Link href="/alternatives/interakt" className="text-xs text-slate-400 hover:text-white transition-colors">
             Synthycon vs Interakt
-          </a>
+          </Link>
         </div>
 
         <div className="flex flex-col gap-3">
           <span className="text-[11px] font-bold text-white uppercase tracking-wider">
             Company &amp; Legal
           </span>
-          <a href="/about" className="text-xs text-slate-400 hover:text-white transition-colors">
+          <Link href="/about" className="text-xs text-slate-400 hover:text-white transition-colors">
             About Synthycon
-          </a>
-          <a href="/privacy" className="text-xs text-slate-400 hover:text-white transition-colors">
+          </Link>
+          <Link href="/contact" className="text-xs text-slate-400 hover:text-white transition-colors">
+            Contact &amp; Legal Info
+          </Link>
+          <Link href="/security" className="text-xs text-slate-400 hover:text-white transition-colors">
+            Security &amp; Compliance
+          </Link>
+          <Link href="/privacy" className="text-xs text-slate-400 hover:text-white transition-colors">
             Privacy Policy
-          </a>
-          <a href="/terms" className="text-xs text-slate-400 hover:text-white transition-colors">
+          </Link>
+          <Link href="/terms" className="text-xs text-slate-400 hover:text-white transition-colors">
             Terms of Service
-          </a>
-          <a href="/data-deletion" className="text-xs text-slate-400 hover:text-white transition-colors">
+          </Link>
+          <Link href="/data-deletion" className="text-xs text-slate-400 hover:text-white transition-colors">
             Data Deletion (DPDP)
-          </a>
+          </Link>
         </div>
       </div>
 
       <div className="max-w-7xl mx-auto border-t border-white/10 pt-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500">
-        <span>© 2026 Synthycon. All rights reserved.</span>
+        <span>© 2026 Synthycon · THERASYNERGY BIOMEDEX LLP (LLPIN: ACJ-4420 · Gandhi Nagar, Kolkata 700114).</span>
         <span>Built in Kolkata · DPDP Act 2023 &amp; TRAI DND Aligned</span>
       </div>
     </footer>

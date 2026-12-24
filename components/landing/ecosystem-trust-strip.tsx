@@ -18,7 +18,6 @@ export function EcosystemTrustStrip({
     { name: "Plivo", src: "/logos/plivo.svg", heightClass: "h-5" },
     { name: "Exotel" },
     { name: "Google Gemini", src: "/logos/gemini.svg", heightClass: "h-5" },
-    { name: "Google Antigravity" },
     { name: "Sarvam AI", src: "/logos/sarvam.svg", heightClass: "h-4" },
     { name: "Pipecat", src: "/logos/pipecat.svg", showLabel: true, heightClass: "h-4" },
     { name: "LiveKit", src: "/logos/livekit.svg", heightClass: "h-4" },
@@ -81,7 +80,7 @@ export function EcosystemTrustStrip({
               href="#solutions"
               className="inline-flex items-center gap-2 rounded-full border border-teal-200 bg-teal-50/70 px-3.5 py-1 text-xs font-semibold text-teal-800 hover:bg-teal-100 transition"
             >
-              ✦ Self-Improving AI Model (Continuous Learning Loop)
+              ✦ Weekly Human-Approved Voice &amp; Prompt Audit
             </a>
             <a
               href="#agents"

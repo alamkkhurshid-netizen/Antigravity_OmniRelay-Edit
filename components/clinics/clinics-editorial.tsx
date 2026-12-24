@@ -102,55 +102,55 @@ const CLINIC_SIX_PILLARS = [
     id: "voice",
     icon: Mic,
     color: "text-[#F97316] bg-[#F97316]/10",
-    title: "Voice AI (Maya)",
-    desc: "Your 24x7 multilingual receptionist for booking, clinic info and missed-call recovery.",
+    title: "Maya on Myna Voice Engine",
+    desc: "Answers calls in English, Hindi & Bengali, books verified slots, and triggers automatic callbacks when the line is busy.",
     example:
-      "A patient calls at 10:15 PM in Hindi asking for Dr. Sen's fee and tomorrow's 11 AM slot. Maya checks Dr. Sen's live calendar, skips leave days, books the slot, and sends a WhatsApp confirmation in 45 seconds.",
+      "A patient calls at 10:15 PM in Hindi asking for Dr. Sen's fee and tomorrow's 11 AM slot. Maya checks Dr. Sen's live calendar, skips leave days, confirms the slot on the call, and sends a WhatsApp confirmation.",
   },
   {
     id: "whatsapp",
     icon: MessageCircle,
     color: "text-[#16A34A] bg-[#16A34A]/10",
-    title: "WhatsApp & Email Flow",
-    desc: "Automated appointments, reminders, reports and Express Booking links.",
+    title: "WhatsApp Confirmations & 0% Markup",
+    desc: "Booking cards, 24h/2h reminders, lab prep checklists, and 1-tap rescheduling—paid at Meta's published rate with zero markup.",
     example:
-      "Right after a call or web booking, the patient receives an official Meta WhatsApp confirmation with Doctor Name, Fee, Chamber, and a 1-tap Express Booking link to reschedule without calling reception.",
+      "Right after a call or web booking, the patient receives an official Meta WhatsApp confirmation with Doctor Name, Fee, Chamber, and a 1-tap Express Booking link.",
   },
   {
     id: "followups",
     icon: Syringe,
     color: "text-[#087fb9] bg-[#087fb9]/10",
-    title: "Follow-Ups & Vaccination",
-    desc: "Care plans, 1-month revisit calls, vaccination schedules and adherence.",
+    title: "Follow-Ups & Pediatric Immunization",
+    desc: "1-click doctor revisit scheduling, unified pediatric vaccine schedule tracking, dose alerts, and QR verification.",
     example:
-      "Dr. Mehta marks a 1-month revisit or child vaccination due in the patient's profile. Synthycon checks Dr. Mehta's sitting days, excludes holidays, and calls + WhatsApps the patient 24h before with Express Booking.",
+      "Dr. Mehta marks a 1-month revisit or child vaccine dose due in the patient profile. Synthycon checks sitting days, skips leaves, and contacts the family before the due date.",
   },
   {
     id: "growth",
     icon: Star,
     color: "text-[#EA580C] bg-[#EA580C]/10",
-    title: "Local Growth & Reviews",
-    desc: "Gated patient feedback, 5★ Google reviews and recall re-engagement campaigns.",
+    title: "Reviews, Local Visibility & AI Radar",
+    desc: "Day-after check-in calls, equal Google review invites (zero gating), private front-desk alerts, and weekly AI visibility tracking.",
     example:
-      "The morning after OPD, Synthycon asks how the visit went. Happy patients (4–5★) get a direct Google Review link; low ratings route privately to the Clinic Admin Action Centre instead of public Google Maps.",
+      "The morning after OPD, Maya asks how the visit went. Every patient receives the same Google review link with zero gating, while any complaint triggers an immediate private desk callback.",
   },
   {
     id: "payments",
     icon: CreditCard,
     color: "text-[#0B1F3A] bg-[#0B1F3A]/10",
-    title: "Payments & GST Billing",
-    desc: "Razorpay & Cashfree deposits, online UPI links, 18% GST invoices and receipts.",
+    title: "Deposits & 18% GST Invoices",
+    desc: "Razorpay & Cashfree UPI links, counter payment options, and automated 18% GST billing.",
     example:
-      "For high-demand slots, Synthycon sends a Razorpay/Cashfree deposit link on WhatsApp, records the transaction automatically, and generates a compliant 18% GST invoice.",
+      "For high-demand slots, Synthycon sends a Razorpay/Cashfree deposit link on WhatsApp, reconciles settlement automatically, and generates a compliant GST invoice.",
   },
   {
     id: "operations",
     icon: UserCheck,
     color: "text-[#16A34A] bg-[#16A34A]/10",
-    title: "Clinic Operations & Patient Portal",
-    desc: "OPD queue, doctor calendar, staff roles, self-service portal & self-improving AI.",
+    title: "Consultation MOM, OPD Queue & Care Pass",
+    desc: "2–15 min doctor–patient voice MOM + verbatim transcripts in Indian languages, live OPD queue, and no-install Care Pass.",
     example:
-      "Patients log into the OTP-verified Patient Portal to download prescriptions/lab PDFs or chat with their care team, while doctors & staff manage live OPD queues from one role-based dashboard.",
+      "During consultations, doctors record a crisp MOM + full transcript in regional languages with an On/Off patient portal toggle, while families access Rx PDFs and AI reminders inside Care Pass.",
   },
 ];
 
@@ -299,7 +299,10 @@ export function ClinicDashboardPreview() {
             <div className="bg-[#0B1F3A] text-white px-5 py-3 flex items-center justify-between text-xs">
               <div className="font-bold tracking-wide flex items-center gap-2">
                 <Activity className="w-4 h-4 text-[#4ADE80]" />
-                Synthycon Clinic Performance
+                <span>Synthycon Clinic Performance</span>
+                <span className="rounded bg-white/15 px-2 py-0.5 text-[10px] font-medium text-amber-200">
+                  Illustrative — sample data
+                </span>
               </div>
               <div className="flex items-center gap-2 text-[11px] text-slate-300">
                 <span className="px-2 py-0.5 rounded bg-white/10">30 Days</span>
@@ -513,9 +516,9 @@ const CLINIC_PLANS = [
   {
     id: "hospital",
     name: "Hospital / Chain",
-    price: "₹8,000",
-    desc: "1,500 Voice AI mins + multi-location ops, roles & integrations.",
-    cta: "Contact Sales",
+    price: "₹7,499",
+    desc: "1,500 Voice AI mins + multi-branch ops, Consultation MOM & 2 GEO branches.",
+    cta: "Start Free Trial",
     href: "/login?mode=signup&plan=hospital",
     popular: false,
   },
@@ -525,34 +528,34 @@ export function ClinicCarePassShowcase() {
   const [expanded, setExpanded] = useState(false);
   const highlights = [
     {
-      title: "Active-Clinic CRM Sync & Swipe Bookings",
-      desc: "DigiYatra-style booking cards with 1-tap Call, WhatsApp Booking, Reschedule & Cancel synced instantly to the exact clinic CRM.",
-      benefit: "Zero reception phone tag",
+      title: "3D Companion & Personalized AI Call Scheduler",
+      desc: "Animated Care Companion guides patients to set morning wake-up, workout, or medication voice calls—complete with a 2-call reminder & confirmation loop.",
+      benefit: "Daily patient engagement",
     },
     {
-      title: "Patient Report Uploads → CRM Doctor Remarks",
-      desc: "Patients upload blood tests & scans to a chronological Reports tab; doctors review in CRM and push remarks back to the patient portal.",
-      benefit: "Eliminates WhatsApp photo clutter",
+      title: "Consultation MOM Summary + Portal Visibility Toggle",
+      desc: "Doctors record 2–15 min visits into crisp regional-language MOM summaries + full transcripts, choosing per encounter when to share with the patient portal.",
+      benefit: "Clear post-visit recall",
     },
     {
-      title: "Daily Care Ring, Health Coins & 6 AM Mission",
-      desc: "Streak multipliers (1.5x/2x), 0–1000 Care Score, BP/Sugar sparklines & 60-sec Doctor Tips turn patients into daily active users.",
-      benefit: "365-day clinic brand recall",
+      title: "Closed-Loop Pediatric & Adult Immunization Tracker",
+      desc: "Clean doctor-to-patient dose calendar, upcoming vaccine alerts, 1-click next-visit booking, and QR-verifiable vaccine certificates.",
+      benefit: "Higher booster adherence",
     },
     {
       title: "AI Handwritten Rx Scanner & Offline Alarms",
-      desc: "Gemini scans handwritten prescriptions into structured schedules and downloads offline .ics calendar alarms that work without internet.",
+      desc: "Structured digital prescriptions and offline .ics medicine alarms that keep working on patients' phones without internet.",
       benefit: "Higher treatment adherence",
     },
     {
-      title: "Task-Gated Exclusive Share Pass",
-      desc: "Locked by default to protect exclusivity — patients complete 5 clinic referrals or 5 morning missions to unlock 2 weekly share invites.",
-      benefit: "Earned word-of-mouth growth",
+      title: "Milestone Family & Referral Share Pass",
+      desc: "Patients earn weekly Care Pass share invites by completing morning wellness streaks or clinic referrals.",
+      benefit: "Organic word-of-mouth growth",
     },
     {
-      title: "MedGemma AI Pop-Up & 108 Emergency Map",
-      desc: "Live PIN-code AQI alerts, safe AI health Q&A that routes to clinic booking, and an embedded 1-tap hospital/ambulance map.",
-      benefit: "Indispensable daily utility",
+      title: "Environmental Alerts & Instant 108 Desk Routing",
+      desc: "Live PIN-code AQI tips plus non-diagnostic emergency notices instructing patients to dial 108 and reach clinic staff immediately.",
+      benefit: "Safe daily patient utility",
     },
   ];
 
@@ -633,7 +636,7 @@ export function ClinicCarePassShowcase() {
                 <div className="rounded-xl bg-white/10 border border-white/10 p-3">
                   <div className="font-extrabold text-[#FB923C]">For Clinics</div>
                   <p className="text-[11px] text-slate-200 mt-1">
-                    Higher repeat visits, task-gated viral referrals, zero-cost camp pop-up alerts, and in-app broadcasts &amp; clinic promotions.
+                    Higher repeat visits, milestone referrals, zero-cost camp alerts, and compliant in-app clinic broadcasts.
                   </p>
                 </div>
               </div>
@@ -836,13 +839,13 @@ export function ClinicTrustAndFaqSection() {
             with Synthycon.
           </p>
           <div className="flex flex-wrap items-center justify-center gap-4">
-            <a
-              href="#pricing"
+            <Link
+              href="/book-a-demo"
               className="inline-flex items-center gap-2 px-6 h-12 rounded-xl bg-[#F97316] hover:bg-[#EA580C] text-white text-sm font-semibold shadow-lg shadow-[#F97316]/25 transition-all"
             >
               Book a Demo
               <ArrowRight className="w-4 h-4" />
-            </a>
+            </Link>
             <Link
               href="/login?mode=signup&plan=pro_growth"
               className="inline-flex items-center justify-center px-6 h-12 rounded-xl border border-white/25 bg-white/5 hover:bg-white/10 text-white text-sm font-semibold transition-colors"
