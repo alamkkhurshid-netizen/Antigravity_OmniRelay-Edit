@@ -65,3 +65,32 @@ test("signed QR vaccine certificates verify intact data and reject tampering", (
 
   assert.equal(maskRecipientName("Aarav Sharma"), "Aarav S.");
 });
+
+import * as XLSX from "xlsx";
+import { evaluateColdChainLot, parseCampRosterSpreadsheet } from "../lib/immunization/camps.ts";
+
+test("evaluateColdChainLot flags expired, empty, <=30d expiring, and low-stock lots", () => {
+  const ref = new Date("2026-12-24T00:00:00Z");
+  assert.equal(evaluateColdChainLot({ expiry_date: "2026-12-20", doses_remaining: 5 }, ref).alertLevel, "expired");
+  assert.equal(evaluateColdChainLot({ expiry_date: "2027-06-01", doses_remaining: 0 }, ref).alertLevel, "empty");
+  assert.equal(evaluateColdChainLot({ expiry_date: "2027-01-10", doses_remaining: 20 }, ref).alertLevel, "expiring_soon");
+  assert.equal(evaluateColdChainLot({ expiry_date: "2027-06-01", doses_remaining: 4 }, ref).alertLevel, "low_stock");
+  assert.equal(evaluateColdChainLot({ expiry_date: "2027-06-01", doses_remaining: 25 }, ref).alertLevel, "ok");
+});
+
+test("parseCampRosterSpreadsheet deduplicates 10-digit phones cleanly", () => {
+  const wb = XLSX.utils.book_new();
+  const ws = XLSX.utils.json_to_sheet([
+    { Name: "Rohan Das", Phone: "9876543210", Age: 28 },
+    { Name: "Rohan Duplicate", Phone: "+91 9876543210", Age: 28 },
+    { Name: "Ananya Sen", Mobile: "9123456789", Age: 34 },
+    { Name: "Invalid Row", Phone: "123" },
+  ]);
+  XLSX.utils.book_append_sheet(wb, ws, "Roster");
+  const buf = XLSX.write(wb, { type: "buffer", bookType: "xlsx" });
+
+  const parsed = parseCampRosterSpreadsheet(buf);
+  assert.equal(parsed.length, 2);
+  assert.equal(parsed[0].phone, "+919876543210");
+  assert.equal(parsed[1].fullName, "Ananya Sen");
+});
