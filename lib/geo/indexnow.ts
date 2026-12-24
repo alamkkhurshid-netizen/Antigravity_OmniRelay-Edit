@@ -30,7 +30,7 @@ export async function notifyIndexNow(paths: string[]): Promise<{ ok: boolean; st
       body: JSON.stringify({
         host,
         key: indexNowKey,
-        keyLocation: `${siteUrl}/${indexNowKey}.txt`,
+        keyLocation: `${siteUrl}/indexnow-verify.txt`,
         urlList,
       }),
     });
