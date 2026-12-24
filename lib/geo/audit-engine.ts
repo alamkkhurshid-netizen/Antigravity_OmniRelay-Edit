@@ -287,6 +287,38 @@ async function runGeminiGroundedPrompt(prompt: string): Promise<{
   }
 }
 
+export function extractOpenAiResponseTextAndCitations(json: any): { text: string; citations: string[] } {
+  const parts: string[] = [];
+  if (typeof json?.output_text === "string" && json.output_text.trim()) {
+    parts.push(json.output_text.trim());
+  }
+  const citations: string[] = [];
+  const seenCitations = new Set<string>();
+  for (const item of json?.output || []) {
+    for (const content of item?.content || []) {
+      if (parts.length === 0 && typeof content?.text === "string" && content.text.trim()) {
+        parts.push(content.text.trim());
+      } else if (
+        typeof content?.text === "string" &&
+        content.text.trim() &&
+        !parts.includes(content.text.trim())
+      ) {
+        parts.push(content.text.trim());
+      }
+      for (const ann of content?.annotations || []) {
+        if (ann?.url) {
+          const url = String(ann.url);
+          if (!seenCitations.has(url)) {
+            seenCitations.add(url);
+            citations.push(url);
+          }
+        }
+      }
+    }
+  }
+  return { text: parts.join("\n").trim(), citations };
+}
+
 async function runOpenAiWebPrompt(prompt: string): Promise<{
   available: boolean;
   text: string;
@@ -313,16 +345,8 @@ async function runOpenAiWebPrompt(prompt: string): Promise<{
       return { available: true, text: "", citations: [], error: `HTTP ${res.status}` };
     }
     const json = (await res.json()) as any;
-    const outputText = String(json.output_text || "");
-    const citations: string[] = [];
-    for (const item of json.output || []) {
-      for (const content of item.content || []) {
-        for (const ann of content.annotations || []) {
-          if (ann.url) citations.push(String(ann.url));
-        }
-      }
-    }
-    return { available: true, text: outputText, citations };
+    const { text, citations } = extractOpenAiResponseTextAndCitations(json);
+    return { available: true, text, citations };
   } catch (err) {
     return { available: true, text: "", citations: [], error: String(err) };
   }

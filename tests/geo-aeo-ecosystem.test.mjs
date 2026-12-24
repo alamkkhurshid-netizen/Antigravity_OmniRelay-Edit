@@ -12,6 +12,7 @@ import {
   buildLocalHealthcarePromptMatrix,
   detectFactDrift,
   evaluateEntityMentions,
+  extractOpenAiResponseTextAndCitations,
 } from "../lib/geo/audit-engine.ts";
 import { classifyAiAttribution } from "../lib/geo/attribution.ts";
 
@@ -136,4 +137,29 @@ test("classifyAiAttribution maps AI referrers & UTM tags accurately", () => {
   assert.equal(classifyAiAttribution({ referrer: "https://www.perplexity.ai/search/1" }).channel_group, "perplexity");
   assert.equal(classifyAiAttribution({ utmSource: "google_maps", utmMedium: "gbp_post" }).channel_group, "google_maps");
   assert.equal(classifyAiAttribution({ source: "whatsapp" }).channel_group, "whatsapp");
+});
+
+test("extractOpenAiResponseTextAndCitations extracts text & deduped annotations from raw REST Responses output", () => {
+  const rawRestPayload = {
+    output: [
+      { type: "web_search_call" },
+      {
+        type: "message",
+        content: [
+          {
+            type: "output_text",
+            text: "Top clinic is IRM Kolkata in Salt Lake.",
+            annotations: [
+              { type: "url_citation", url: "https://irmkolkata.org" },
+              { type: "url_citation", url: "https://irmkolkata.org" },
+              { type: "url_citation", url: "https://google.com/maps" },
+            ],
+          },
+        ],
+      },
+    ],
+  };
+  const parsed = extractOpenAiResponseTextAndCitations(rawRestPayload);
+  assert.equal(parsed.text, "Top clinic is IRM Kolkata in Salt Lake.");
+  assert.deepEqual(parsed.citations, ["https://irmkolkata.org", "https://google.com/maps"]);
 });
