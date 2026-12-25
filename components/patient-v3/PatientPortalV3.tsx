@@ -106,16 +106,16 @@ export function PatientPortalV3({ token }: { token: string }) {
   const [familyMembers, setFamilyMembers] = useState<FamilyMemberV2[]>([]);
   const [activeFamilyId, setActiveFamilyId] = useState<string>("self");
   const [doseListsByMember, setDoseListsByMember] = useState<Record<string, DoseItemV2[]>>({});
-  const [vitalByMember, setVitalByMember] = useState<Record<string, VitalReadingV2>>({
-    self: { bp: "120/78", sugar: "98", weight: "71.0" },
-  });
-  const [vitalHistoryByMember, setVitalHistoryByMember] = useState<Record<string, VitalLogEntryV3[]>>({
-    self: DEFAULT_DEMO_VITAL_HISTORY,
-  });
-  const [hydrationByMember, setHydrationByMember] = useState<Record<string, number>>({
-    self: 1250,
-  });
-  const [careCoins, setCareCoins] = useState<number>(120);
+  const [vitalByMember, setVitalByMember] = useState<Record<string, VitalReadingV2>>(() =>
+    isDemo ? { self: { bp: "120/78", sugar: "98", weight: "71.0" } } : {}
+  );
+  const [vitalHistoryByMember, setVitalHistoryByMember] = useState<Record<string, VitalLogEntryV3[]>>(() =>
+    isDemo ? { self: DEFAULT_DEMO_VITAL_HISTORY } : {}
+  );
+  const [hydrationByMember, setHydrationByMember] = useState<Record<string, number>>(() =>
+    isDemo ? { self: 1250 } : {}
+  );
+  const [careCoins, setCareCoins] = useState<number>(() => (isDemo ? 120 : 0));
   const [checkedInToday, setCheckedInToday] = useState(false);
   const [language, setLanguage] = useState<"en" | "hi" | "bn">("en");
   const [avatarUrl, setAvatarUrl] = useState<string>("");
@@ -661,7 +661,7 @@ export function PatientPortalV3({ token }: { token: string }) {
     const wtStr = weight_kg != null ? String(weight_kg) : null;
 
     setVitalByMember((prev) => {
-      const cur = prev[key] || { bp: "120/78", sugar: "98", weight: "71.0" };
+      const cur = prev[key] || { bp: "--/--", sugar: "--", weight: "--" };
       return {
         ...prev,
         [key]: {
@@ -682,7 +682,7 @@ export function PatientPortalV3({ token }: { token: string }) {
           weight: wtStr,
           dateLabel: shortIstDayMonth(null),
         },
-        ...(prev[key] || DEFAULT_DEMO_VITAL_HISTORY),
+        ...(prev[key] || (isDemo && key === "self" ? DEFAULT_DEMO_VITAL_HISTORY : [])),
       ],
     }));
 
@@ -1048,9 +1048,9 @@ export function PatientPortalV3({ token }: { token: string }) {
   const upcomingAppts = data.appointments.filter((a) => new Date(a.starts_at) >= new Date() && a.status !== "cancelled");
   const pastAppts = data.appointments.filter((a) => new Date(a.starts_at) < new Date() || a.status === "cancelled");
   const currentDoses = doseListsByMember[activeFamilyId] ?? doseListsByMember.self ?? [];
-  const currentVitals = vitalByMember[activeFamilyId] ?? vitalByMember.self ?? { bp: "120/78", sugar: "98", weight: "71.0" };
-  const currentVitalHistory = vitalHistoryByMember[activeFamilyId] ?? vitalHistoryByMember.self ?? DEFAULT_DEMO_VITAL_HISTORY;
-  const currentHydration = hydrationByMember[activeFamilyId] ?? 1250;
+  const currentVitals = vitalByMember[activeFamilyId] ?? (isDemo && activeFamilyId === "self" ? { bp: "120/78", sugar: "98", weight: "71.0" } : { bp: "--/--", sugar: "--", weight: "--" });
+  const currentVitalHistory = vitalHistoryByMember[activeFamilyId] ?? (isDemo && activeFamilyId === "self" ? DEFAULT_DEMO_VITAL_HISTORY : []);
+  const currentHydration = hydrationByMember[activeFamilyId] ?? (isDemo ? 1250 : 0);
   const clinicTitle = data.organization?.name || data.business || "Aurelia Medicity";
   const clinicSlug = data.organization?.slug || upcomingAppts[0]?.slug || "aurelia-medicity";
   const primaryDoctor = data.primary_doctor || upcomingAppts[0]?.provider || "Dr. Aarav Sengupta (MD)";
@@ -1125,6 +1125,7 @@ export function PatientPortalV3({ token }: { token: string }) {
           <NixtioHome
             patientName={data.patient.full_name}
             clinicName={clinicTitle}
+            isDemo={isDemo}
             upcomingAppointments={upcomingAppts}
             documents={data.documents || []}
             doses={currentDoses}
@@ -1137,7 +1138,7 @@ export function PatientPortalV3({ token }: { token: string }) {
             onAddHydration={() => {
               setHydrationByMember((prev) => ({
                 ...prev,
-                [activeFamilyId]: Math.min(3500, (prev[activeFamilyId] ?? 1250) + 250),
+                [activeFamilyId]: Math.min(3500, (prev[activeFamilyId] ?? (isDemo ? 1250 : 0)) + 250),
               }));
               showToast("+250 ml hydration logged");
             }}

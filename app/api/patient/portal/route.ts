@@ -463,6 +463,21 @@ export async function POST(request: Request) {
     : { p_token: sessionToken, p_appointment_id: body.appointmentId, p_starts_at: body.startsAt };
   const { error } = await admin.rpc(requestName, args);
   if (error) return NextResponse.json({ error: error.message }, { status: 409, headers });
+  if (requestName === "patient_portal_cancel" && body.appointmentId) {
+    const nowIso = new Date().toISOString();
+    await Promise.allSettled([
+      admin
+        .from("immunization_records")
+        .update({ status: "due", booking_appointment_id: null, updated_at: nowIso })
+        .eq("booking_appointment_id", body.appointmentId)
+        .eq("status", "scheduled"),
+      admin
+        .from("patient_followups")
+        .update({ status: "pending", appointment_id: null, updated_at: nowIso })
+        .eq("appointment_id", body.appointmentId)
+        .eq("status", "booked"),
+    ]);
+  }
   return NextResponse.json({ ok: true }, { headers });
 }
 

@@ -40,6 +40,7 @@ export interface VitalLogEntryV3 {
 export function NixtioHome({
   patientName,
   clinicName,
+  isDemo = false,
   upcomingAppointments,
   documents,
   doses,
@@ -66,6 +67,7 @@ export function NixtioHome({
 }: {
   patientName: string;
   clinicName: string;
+  isDemo?: boolean;
   upcomingAppointments: PortalAppointment[];
   documents: PortalVaultDocument[];
   doses: DoseItemV2[];
@@ -137,7 +139,7 @@ export function NixtioHome({
     }
   }
 
-  const showSampleStats = totalParams === 0;
+  const showSampleStats = Boolean(isDemo) && totalParams === 0;
   const optCount = showSampleStats ? 36 : optimal;
   const borCount = showSampleStats ? 9 : borderline;
   const outCount = showSampleStats ? 7 : outOfRange;
@@ -188,7 +190,7 @@ export function NixtioHome({
       ]
         .filter(Boolean)
         .join(" · ")
-    : "BP 120/78 · Sugar 98 mg/dL · 71 kg";
+    : "";
 
   return (
     <div className="flex flex-col">
@@ -407,6 +409,19 @@ export function NixtioHome({
             <div className="bg-rose-400 rounded-full" style={{ flex: Math.max(1, outCount) }} />
           </div>
 
+          {!isDemo && totalParams === 0 && (
+            <div className="mt-3 rounded-2xl border border-slate-200/80 bg-[#F4F6FB] px-3 py-2.5 flex items-center justify-between gap-2 text-[11.5px] text-slate-600">
+              <span>Upload your blood or lab report for an instant AI parameter breakdown.</span>
+              <button
+                type="button"
+                onClick={onOpenRecords}
+                className="font-bold text-[#4442C9] hover:underline shrink-0 cursor-pointer"
+              >
+                Upload
+              </button>
+            </div>
+          )}
+
           {flaggedMarkers.length > 0 && (
             <div className="mt-3 rounded-2xl border border-amber-200/90 bg-amber-50/70 px-3 py-2.5 text-[11.5px] text-amber-950">
               <div className="flex items-center justify-between gap-2 font-bold">
@@ -484,13 +499,15 @@ export function NixtioHome({
                 {clinicName} checks your logged BP, Sugar &amp; Weight trend before visits.
               </p>
             </div>
-            <button
-              type="button"
-              onClick={() => onShareVitalsToDoctor(latestLogSummary)}
-              className="text-[11.5px] font-bold text-[#4442C9] hover:underline cursor-pointer shrink-0"
-            >
-              Share at next OPD visit
-            </button>
+            {latestLogSummary ? (
+              <button
+                type="button"
+                onClick={() => onShareVitalsToDoctor(latestLogSummary)}
+                className="text-[11.5px] font-bold text-[#4442C9] hover:underline cursor-pointer shrink-0"
+              >
+                Share at next OPD visit
+              </button>
+            ) : null}
           </div>
 
           <form onSubmit={handleSubmitQuickVital} className="grid grid-cols-12 gap-1.5 items-center">
@@ -531,24 +548,30 @@ export function NixtioHome({
           {vitalError && <p className="text-[11.5px] font-semibold text-rose-600">{vitalError}</p>}
 
           <div className="space-y-1.5">
-            {vitalHistory.slice(0, 4).map((row) => {
-              const summary = [
-                row.bp ? `BP ${row.bp}` : null,
-                row.sugar ? `Sugar ${row.sugar} mg/dL` : null,
-                row.weight ? `${row.weight} kg` : null,
-              ]
-                .filter(Boolean)
-                .join(" · ");
-              return (
-                <div
-                  key={row.id}
-                  className="rounded-2xl bg-[#F4F6FB] px-3.5 py-2.5 flex items-center justify-between gap-2 text-[12px]"
-                >
-                  <span className="font-bold text-[#0F172A] truncate">{summary}</span>
-                  <span className="font-semibold text-slate-400 shrink-0">{row.dateLabel}</span>
-                </div>
-              );
-            })}
+            {vitalHistory.length === 0 ? (
+              <p className="rounded-2xl bg-[#F4F6FB] px-3.5 py-2.5 text-[11.5px] text-slate-500">
+                No vitals logged yet — enter your BP, Sugar, or Weight above to track trends for {clinicName}.
+              </p>
+            ) : (
+              vitalHistory.slice(0, 4).map((row) => {
+                const summary = [
+                  row.bp ? `BP ${row.bp}` : null,
+                  row.sugar ? `Sugar ${row.sugar} mg/dL` : null,
+                  row.weight ? `${row.weight} kg` : null,
+                ]
+                  .filter(Boolean)
+                  .join(" · ");
+                return (
+                  <div
+                    key={row.id}
+                    className="rounded-2xl bg-[#F4F6FB] px-3.5 py-2.5 flex items-center justify-between gap-2 text-[12px]"
+                  >
+                    <span className="font-bold text-[#0F172A] truncate">{summary}</span>
+                    <span className="font-semibold text-slate-400 shrink-0">{row.dateLabel}</span>
+                  </div>
+                );
+              })
+            )}
           </div>
         </section>
 
