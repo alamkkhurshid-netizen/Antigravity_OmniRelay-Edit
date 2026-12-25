@@ -123,7 +123,7 @@ const homeGraph = graph([
     sameAs: [
       SITE,
       "https://care.synthycon.com",
-      "https://www.linkedin.com/company/144209700/",
+      "https://www.linkedin.com/company/synthycon/",
       "https://x.com/synthycon",
       "https://github.com/Synthycon",
     ],
