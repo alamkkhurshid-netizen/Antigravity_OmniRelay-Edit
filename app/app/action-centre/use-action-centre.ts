@@ -46,7 +46,7 @@ export function useActionCentre({
   const exceptions:ExceptionItem[]=[
     ...(pilotControlException?[pilotControlException]:[]),
     ...readinessChecks.map(item=>withOwner({id:item.id,kind:"blocked" as const,type:"Clinic launch gate blocked",name:item.check_key.replaceAll("_"," "),detail:item.notes??"Owner evidence is required before controlled clinic launch.",priority:"urgent",rank:98,href:"/app/readiness"})),
-    ...aiDrafts.map(r=>withOwner({id:r.id,kind:"agent_draft" as const,type:`AI Draft: ${r.proposed_action}`,name:`Agent: ${r.agent_role}`,detail:typeof r.draft_payload?.text === 'string' ? r.draft_payload.text : 'Review required.',priority:"urgent",rank:105,href:"#",draft_payload:r.draft_payload})),
+    ...aiDrafts.map(r=>withOwner({id:r.id,kind:"agent_draft" as const,type:`${r.agent_role === "growth_officer" ? "Growth AI" : r.agent_role === "admin_agent" ? "Admin Agent" : r.agent_role}: ${(r.impact_summary?.headline || r.proposed_action.replaceAll("_", " "))}`,name:r.impact_summary?.headline || `Agent: ${r.agent_role}`,detail:typeof r.draft_payload?.text === 'string' ? r.draft_payload.text : 'Review required.',priority:"urgent",rank:105,href:"#",draft_payload:r.draft_payload,impact_summary:r.impact_summary})),
     ...bookingRequests.map(r=>withOwner({id:r.id,kind:"booking_approval" as const,type:"Booking approval required",name:r.patient_name,detail:`${r.service?.name??"Appointment"} · ${r.location?.name??"Clinic"} · ${r.resource?.name??"Provider"} · ${when(r.starts_at)}`,priority:"urgent",rank:100,href:"/app/booking-concierge#booking-requests"})),
     ...disruptions.map(r=>withOwner({id:r.id,kind:"schedule_disruption" as const,type:`${r.exception_type.replaceAll("_"," ")} disruption`,name:r.resource?.name??"Clinic schedule",detail:`${r.location?.name??"All locations"} · ${when(r.starts_at)} · ${r.reason}`,priority:"urgent",rank:95,href:`/app/campaigns?new=1&type=emergency&resourceId=${r.resource_id??""}&locationId=${r.location_id??""}&date=${r.starts_at.slice(0,10)}&reason=${encodeURIComponent(r.reason??"")}`})),
     ...emergencyRecipients.map(r=>withOwner({id:r.id,kind:"emergency_recipient" as const,type:"Emergency notice needs manual contact",name:r.patient?.full_name??"Patient",detail:r.failure_reason??"WhatsApp emergency notice was not delivered. Call the patient and record the outcome.",priority:"urgent",rank:94,href:"/app/campaigns"})),
@@ -157,8 +157,12 @@ export function useActionCentre({
     setWorking(item.id);setError("");setNotice("");
     const { resolveAgentDraft } = await import("./actions");
     const result = await resolveAgentDraft(item.id, action, feedback);
-    if (!result.success) setError("Failed to resolve AI draft.");
-    else { setNotice(`AI draft ${action}d successfully.`); }
+    if (!result.success) {
+      setError(result.error || "Failed to resolve AI draft.");
+    } else {
+      setNotice(result.message || `AI draft ${action}d successfully.`);
+      router.refresh();
+    }
     setWorking(null);
   }
 

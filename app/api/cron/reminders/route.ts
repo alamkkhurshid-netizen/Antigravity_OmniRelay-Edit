@@ -4,6 +4,8 @@ import { timingSafeTokenEqual } from "@/lib/voice/security";
 import { checkFeatureEntitlement } from "@/lib/billing/subscription";
 import { dispatchPatientVaultWhatsapp } from "@/lib/patient/send-rx-whatsapp";
 import { GET as runDoctorShiftAlerts } from "../doctor-shift-alerts/route";
+import { runAdminScanForOrg } from "@/lib/agents/admin-scanner";
+import { runGrowthScanForOrg } from "@/lib/agents/growth-scanner";
 
 const WHATSAPP_PHONE_ID = process.env.WHATSAPP_PHONE_ID || "";
 const WHATSAPP_SYSTEM_TOKEN = process.env.WHATSAPP_SYSTEM_TOKEN || "";
@@ -109,6 +111,8 @@ async function handleReminderDispatch(request: Request) {
     doctor_queues_sent: 0,
     doctor_queues_failed: 0,
     vaccination_recalls_sent: 0,
+    admin_scans_completed: 0,
+    growth_scans_completed: 0,
   };
 
   // ==========================================
@@ -447,6 +451,35 @@ async function handleReminderDispatch(request: Request) {
     }
   } catch (vaxErr) {
     console.error("[Vaccination Cron] Error:", vaxErr);
+  }
+
+  // ==========================================
+  // PART 4: MORNING ADMIN & GROWTH AGENT SCANS (Bounded batch)
+  // ==========================================
+  try {
+    const scanCooldown = new Date(Date.now() - 18 * 3600 * 1000).toISOString();
+    const { data: agentOrgs } = await admin
+      .from("organizations")
+      .select("id, premium_admin_agent_active, premium_growth_agent_active, last_admin_scan_at, last_growth_scan_at")
+      .or(`last_admin_scan_at.is.null,last_admin_scan_at.lt.${scanCooldown}`)
+      .order("last_admin_scan_at", { ascending: true, nullsFirst: true })
+      .limit(20);
+
+    for (const aOrg of agentOrgs ?? []) {
+      if (aOrg.premium_admin_agent_active !== false) {
+        await runAdminScanForOrg(admin, String(aOrg.id), {
+          runSilentMaintenance: true,
+          sendMorningBrief: true,
+        }).catch(() => null);
+        results.admin_scans_completed++;
+      }
+      if (aOrg.premium_growth_agent_active !== false && (!aOrg.last_growth_scan_at || aOrg.last_growth_scan_at < scanCooldown)) {
+        await runGrowthScanForOrg(admin, String(aOrg.id)).catch(() => null);
+        results.growth_scans_completed++;
+      }
+    }
+  } catch (agentCronErr) {
+    console.error("[Agent Morning Scan Cron] Error:", agentCronErr);
   }
 
   return NextResponse.json({

@@ -508,6 +508,94 @@ export const OMNIRELAY_MASTER_KNOWLEDGE: KnowledgeCard[] = [
       "A patient requested an appointment on WhatsApp but needs approval: The request appears in Action Centre with a 15-minute escalation countdown."
     ],
     quickAction: { label: "Open Action Centre", href: "/app/action-centre" }
+  },
+  {
+    id: "admin-agent-watchdog",
+    title: "Admin Agent (Daily OPD Operations Watchdog)",
+    category: "AI Agents",
+    paths: ["/app/agents", "/app/action-centre"],
+    keywords: [
+      "admin agent", "pre opd", "daily audit", "morning brief", "collision reschedule",
+      "same day nudge", "abandoned calls", "waitlist match", "unreviewed reports", "wallet alert"
+    ],
+    what: "The Admin Agent is Synthycon's automated clinic operations watchdog designed so solo doctors and clinic managers only spend 5 to 10 minutes a day approving prepared fixes rather than patrolling 20 pages. It silently handles 07:30 AM doctor roster dispatch and 1x transient retry of failed reminders, while queuing 6 high-impact operational drafts into Action Centre.",
+    why: "Clinics lose revenue and patient trust silently when doctor leaves overlap existing bookings, unconfirmed visits no-show, dropped calls go unrecovered, lab reports sit unreviewed >24h, or WhatsApp wallets run dry mid-day.",
+    how: [
+      "Open AI Agents (/app/agents) -> Executive Agents tab -> click 'Run Pre-OPD Audit' (or let the daily morning cron run automatically).",
+      "Open Action Centre (/app/action-centre) or tap the link in your optional 08:00 AM WhatsApp Owner Morning Brief.",
+      "Review the exact patient count, rupee value at risk, and approved Meta template for each card (Collision Reschedule, Same-Day Nudge, Inquiry Recovery, Waitlist Offer, Clinical Backlog, Wallet/Channel Guard).",
+      "Click 'Approve' once to execute safely with atomic concurrency locking."
+    ],
+    watchOut: [
+      "All patient-facing WhatsApp messages outside the 24-hour reply window dispatch strictly through approved Meta templates.",
+      "Concurrent Approve clicks are locked atomically so patients never receive duplicate messages."
+    ],
+    examples: [
+      "Dr. Sen blocks 11 AM–1 PM tomorrow: Admin Agent spots all 8 colliding bookings, drafts approved emergency reschedule notices, and lets reception dispatch them with one click."
+    ],
+    quickAction: { label: "Open AI Agents", href: "/app/agents" },
+    faqs: [
+      {
+        q: "How does Admin Agent save time for solo doctors?",
+        a: "Instead of checking Appointments, Booking Concierge, Conversations, Operations, and Billing separately, Admin Agent pre-scans all 6 areas and packages 1-click approval drafts in Action Centre plus an optional 08:00 AM WhatsApp digest."
+      }
+    ]
+  },
+  {
+    id: "growth-officer-lifecycle",
+    title: "Growth Officer AI (Retention Touchbase, Reviews & GEO)",
+    category: "AI Agents",
+    paths: ["/app/agents", "/app/reviews", "/app/action-centre"],
+    keywords: [
+      "growth officer", "growth ai", "day 30", "day 90", "day 180", "monthly check-in",
+      "post visit", "repeat lab", "google review reply", "geo radar", "missed visit winback"
+    ],
+    what: "Growth Officer AI turns one-time OPD visitors into repeat lifetime patients and strengthens Google Maps + AI search visibility. It tracks completed visits through a Day 14 recovery check, Day 30 warm monthly wellness check-in, Day 90 chronic/specialty recall, Day 180 family checkup, missed-visit win-backs, 90-day repeat lab recalls, un-replied Google reviews, and Weekly AI Search (GEO/AEO) visibility drops.",
+    why: "Most clinics follow up once on Day 2 and then go silent for months, causing patients to forget the doctor when new symptoms arise. Longitudinal touchpoints keep your clinic top-of-mind with zero manual marketing effort.",
+    how: [
+      "Growth Officer scans automatically alongside the weekly GEO Radar cron or via 'Run Growth & GEO Scan' inside AI Agents (/app/agents).",
+      "Patients who already booked a future visit, opted out with STOP, lack marketing/care consent, or were contacted within 72 hours are excluded automatically.",
+      "Review the batched cohorts, Zero-PHI Google review replies, and GBP update posts inside Action Centre (/app/action-centre).",
+      "Click 'Approve' once to trigger wave-throttled dispatches or publish approved replies."
+    ],
+    watchOut: [
+      "Day 30 and Day 180 wellness messages require marketing_consent = true and automatically honor Reply STOP.",
+      "Google review replies are screened by validateZeroPhiReviewReply() to block any patient health or treatment disclosure."
+    ],
+    examples: [
+      "A patient who visited Dr. X on Jan 1 and never returned receives a gentle Day-30 check-in in February with a direct 1-tap slot link."
+    ],
+    quickAction: { label: "Open Reviews & GEO Hub", href: "/app/reviews" },
+    faqs: [
+      {
+        q: "Will Growth AI bother a patient who already rebooked?",
+        a: "No. Growth Officer checks active upcoming appointments, 72-hour cooldowns, opt-outs, and patient_touchbase_logs stage history before queuing any cohort."
+      }
+    ]
+  },
+  {
+    id: "care-pass-vitals-lab-loop",
+    title: "Care Pass Closed-Loop Vitals & Lab Watchlist",
+    category: "Patient Care",
+    paths: ["/app/care-plans", "/app/appointments"],
+    keywords: [
+      "care pass", "vitals log", "bp sugar weight", "uric acid", "hba1c", "abnormal report",
+      "ocr watchlist", "vitals inactivity", "between visit tracking"
+    ],
+    what: "Synthycon Care Pass connects patient-logged vitals (BP, blood sugar, weight in patient_vitals_logs) and OCR blood report monitoring (high/low parameters like Uric Acid or HbA1c) directly back to clinic follow-ups and Growth AI tracking nudges.",
+    why: "Patients stay engaged with Care Pass between visits when they know their doctor sees their trends before consultations—while out-of-range lab parameters remind patients to maintain daily hydration/habits and book timely reviews.",
+    how: [
+      "Patients log BP, Sugar, or Weight directly on the Care Pass home screen or upload blood test PDFs for OCR parameter extraction.",
+      "Flagged high/low parameters appear as a non-diagnostic Report Watchlist pill on the patient screen and alert doctors if unreviewed >24h.",
+      "If a care-plan patient logs 0 vitals for 14 days or has a 90-day old abnormal lab report without follow-up, Growth Officer queues a polite Care Update tracking reminder in Action Centre."
+    ],
+    watchOut: [
+      "Care Pass watchlist pills and tracking reminders never diagnose conditions or alter medicine dosages; they encourage habit tracking and doctor consultation."
+    ],
+    examples: [
+      "A blood report shows Uric Acid 8.4 (High): Care Pass highlights Uric Acid in the Report Watchlist pill reminding the patient to maintain hydration habits and review at their next visit."
+    ],
+    quickAction: { label: "Open Care Plans", href: "/app/care-plans" }
   }
 ];
 

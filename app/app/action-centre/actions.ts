@@ -1,26 +1,27 @@
 "use server";
 
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { requireClinicMember } from "@/lib/workspace";
 import { revalidatePath } from "next/cache";
+import {
+  formatIstShort,
+  sendApprovedWhatsAppTemplate,
+} from "@/lib/agents/draft-helpers";
+import { dispatchPatientVaultWhatsapp } from "@/lib/patient/send-rx-whatsapp";
 
-// Helper: Send WhatsApp message via the Cloud API
 async function sendWhatsAppMessage(orgId: string, recipientPhone: string, messageText: string) {
-  // S6-10: Pre-flight billing check before Meta Graph API call
   try {
     const { canSendMessage } = await import("@/lib/billing/deduction-engine");
     const preflight = await canSendMessage(orgId, "utility");
     if (!preflight.allowed) {
-      console.warn(`[Billing Preflight Blocked] Org ${orgId} cannot send message: ${preflight.reason}`);
-      return { success: false, error: `Outbound blocked: Insufficient operational wallet balance (${preflight.reason})` };
+      return { success: false, error: `Outbound blocked: Insufficient wallet balance (${preflight.reason})` };
     }
   } catch (err) {
-    // In production fail-closed; if check fails, log and proceed only if non-blocking
     console.error("[Billing Preflight Check Error]:", err);
   }
 
   const supabase = await createClient();
-  
-  // Fetch the organization's WhatsApp connection and sealed credentials
   const { data: connection } = await supabase
     .from("channel_connections")
     .select("external_phone_number_id, status")
@@ -30,12 +31,9 @@ async function sendWhatsAppMessage(orgId: string, recipientPhone: string, messag
     .maybeSingle();
 
   if (!connection?.external_phone_number_id) {
-    console.error("[WhatsApp Send] No active WhatsApp connection found for org:", orgId);
     return { success: false, error: "WhatsApp credentials not configured" };
   }
 
-  // Fetch sealed provider credentials via admin client from organizations_addresses
-  const { createAdminClient } = await import("@/lib/supabase/admin");
   const adminClient = createAdminClient();
   const { data: addressRow } = await adminClient
     .from("organizations_addresses")
@@ -49,30 +47,25 @@ async function sendWhatsAppMessage(orgId: string, recipientPhone: string, messag
   const accessToken = extra?.access_token || process.env.META_SYSTEM_USER_ACCESS_TOKEN;
 
   if (!accessToken) {
-    console.error("[WhatsApp Send] No sealed credentials found for org:", orgId);
     return { success: false, error: "WhatsApp credentials not configured" };
   }
 
-  const url = `https://graph.facebook.com/v19.0/${connection.external_phone_number_id}/messages`;
-  
-  const response = await fetch(url, {
+  const response = await fetch(`https://graph.facebook.com/v21.0/${connection.external_phone_number_id}/messages`, {
     method: "POST",
     headers: {
-      "Authorization": `Bearer ${accessToken}`,
-      "Content-Type": "application/json"
+      Authorization: `Bearer ${accessToken}`,
+      "Content-Type": "application/json",
     },
     body: JSON.stringify({
       messaging_product: "whatsapp",
       to: recipientPhone,
       type: "text",
-      text: { body: messageText }
-    })
+      text: { body: messageText },
+    }),
   });
 
   const result = await response.json();
-
   if (!response.ok) {
-    console.error("[WhatsApp Send] API Error:", result);
     return { success: false, error: result.error?.message || "Send failed" };
   }
 
@@ -82,151 +75,515 @@ async function sendWhatsAppMessage(orgId: string, recipientPhone: string, messag
       const { recordAndDeduct } = await import("@/lib/billing/deduction-engine");
       await recordAndDeduct(orgId, metaMessageId, "utility");
     } catch (deductErr) {
-      console.error("[Billing] Failed to record and deduct after dispatch:", deductErr);
+      console.error("[Billing] Failed to record deduction:", deductErr);
     }
   }
 
   return { success: true, messageId: metaMessageId };
 }
 
-export async function resolveAgentDraft(draftId: string, action: 'approve' | 'reject' | 'edit', feedback?: string) {
-  const supabase = await createClient();
-  
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) throw new Error("Unauthorized");
-
-  // Fetch the existing draft with org context
-  const { data: draft } = await supabase
-    .from("ai_agent_drafts")
-    .select("*, organizations(is_demo)")
-    .eq("id", draftId)
-    .single();
-
-  if (!draft) return { success: false, error: "Draft not found" };
-
-  let status = "approved";
-  if (action === "reject") status = "rejected";
-  if (action === "edit") status = "rejected"; // Current draft rejected; Hermes will produce a new one
-
-  // 1. Update the database
-  const { error } = await supabase
-    .from("ai_agent_drafts")
-    .update({ 
-      status, 
-      human_feedback: feedback || null,
-      updated_at: new Date().toISOString()
-    })
-    .eq("id", draftId);
-
-  if (error) {
-    console.error("Failed to resolve draft:", error);
-    return { success: false, error: "Failed to update draft." };
+export async function resolveAgentDraft(
+  draftId: string,
+  action: "approve" | "reject" | "edit",
+  feedback?: string
+) {
+  const gate = await requireClinicMember("admin");
+  if (!gate.ok) {
+    return { success: false, error: gate.error };
   }
 
-  // 2. If approved, ACTUALLY execute the action
-  if (status === "approved") {
-    const isDemo = Array.isArray(draft.organizations) 
-      ? draft.organizations[0]?.is_demo 
-      : draft.organizations?.is_demo;
-    
-    if (isDemo) {
-      // Sandbox mode: neutralize but return success for UX
-      return { success: true, sandbox: true };
+  const admin = createAdminClient();
+  const nowIso = new Date().toISOString();
+
+  // Handle reject / edit immediately
+  if (action === "reject" || action === "edit") {
+    const { data: updatedDraft, error } = await admin
+      .from("ai_agent_drafts")
+      .update({
+        status: "rejected",
+        human_feedback: feedback || null,
+        updated_at: nowIso,
+      })
+      .eq("id", draftId)
+      .eq("organization_id", gate.organization.id)
+      .eq("status", "pending_approval")
+      .select("id, organization_id, context_source")
+      .maybeSingle();
+
+    if (error || !updatedDraft) {
+      return { success: false, error: "Draft was already processed or not found." };
     }
 
-    // REAL EXECUTION — no more console.log placeholders
+    const hermesUrl =
+      process.env.HERMES_AGENT_URL ||
+      (process.env.NODE_ENV === "production" ? null : "http://localhost:8000/api/v1/agent/invoke");
+    if (hermesUrl) {
+      const aiMessage =
+        action === "edit"
+          ? `The user wants you to revise the draft. Feedback: "${feedback}". Please generate and save a NEW, revised draft.`
+          : `The user rejected your draft. Reason: "${feedback}". Please acknowledge and learn from this.`;
+      try {
+        await fetch(hermesUrl, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            user_id: gate.user.id,
+            session_id: `${updatedDraft.organization_id}-${updatedDraft.context_source}`,
+            message: aiMessage,
+            context: {
+              workspace_id: updatedDraft.organization_id,
+              payload_type: updatedDraft.context_source,
+            },
+          }),
+        });
+      } catch (err) {
+        console.warn("[Hermes Feedback Error]:", err);
+      }
+    }
+
+    revalidatePath("/app/action-centre");
+    revalidatePath("/app/agents");
+    return { success: true, message: action === "edit" ? "Revision requested." : "Draft rejected and recorded." };
+  }
+
+  // ATOMIC CLAIM LOCK: prevents double execution on concurrent clicks
+  const { data: draft, error: claimError } = await admin
+    .from("ai_agent_drafts")
+    .update({
+      status: "processing",
+      approved_by: gate.user.id,
+      human_feedback: feedback || null,
+      updated_at: nowIso,
+    })
+    .eq("id", draftId)
+    .eq("organization_id", gate.organization.id)
+    .eq("status", "pending_approval")
+    .select("*, organizations(is_demo, name)")
+    .maybeSingle();
+
+  if (claimError || !draft) {
+    return { success: false, error: "This draft is already being executed or was resolved by a colleague." };
+  }
+
+  const orgRel = Array.isArray(draft.organizations) ? draft.organizations[0] : draft.organizations;
+  const isDemo = Boolean(orgRel?.is_demo);
+  const clinicName = String(draft.draft_payload?.clinic_name || orgRel?.name || "Synthycon Clinic");
+  const payload = (draft.draft_payload ?? {}) as Record<string, any>;
+  let summaryMessage = "Action approved and executed.";
+
+  const rollbackDraft = async (errMsg: string) => {
+    await admin
+      .from("ai_agent_drafts")
+      .update({ status: "pending_approval", updated_at: new Date().toISOString() })
+      .eq("id", draft.id);
+    return { success: false, error: errMsg };
+  };
+
+  if (isDemo) {
+    await admin
+      .from("ai_agent_drafts")
+      .update({ status: "approved", executed_at: new Date().toISOString(), updated_at: new Date().toISOString() })
+      .eq("id", draft.id);
+    revalidatePath("/app/action-centre");
+    revalidatePath("/app/agents");
+    return { success: true, sandbox: true, message: "Sandbox execution simulated cleanly." };
+  }
+
+  try {
+    // -----------------------------------------------------------------------
+    // 1. SUPPORT LEAD WHATSAPP REPLY (24h Window Checked + Template Fallback)
+    // -----------------------------------------------------------------------
     if (draft.proposed_action === "send_whatsapp_message") {
-      const payload = draft.draft_payload;
-      const recipientPhone = payload?.recipient_phone || payload?.metadata?.customer_phone;
-      const messageText = payload?.text;
+      const recipientPhone = String(payload?.recipient_phone || payload?.metadata?.customer_phone || "").trim();
+      const messageText = String(payload?.text || "").trim();
 
       if (recipientPhone && messageText) {
-        const sendResult = await sendWhatsAppMessage(
-          draft.organization_id, 
-          recipientPhone, 
-          messageText
-        );
-        
-        if (!sendResult.success) {
-          // Revert status back to pending so user can retry
-          await supabase
-            .from("ai_agent_drafts")
-            .update({ status: "pending_approval" })
-            .eq("id", draftId);
-          return { success: false, error: `WhatsApp send failed: ${sendResult.error}` };
+        const lastDigits = recipientPhone.replace(/\D/g, "").slice(-10);
+        const twentyFourHoursAgo = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
+        const { data: recentInbound } = await admin
+          .from("messages")
+          .select("id")
+          .eq("organization_id", draft.organization_id)
+          .eq("direction", "incoming")
+          .ilike("contact_address", `%${lastDigits}`)
+          .gte("timestamp", twentyFourHoursAgo)
+          .limit(1);
+
+        if (recentInbound && recentInbound.length > 0) {
+          const sendResult = await sendWhatsAppMessage(draft.organization_id, recipientPhone, messageText);
+          if (!sendResult.success) return await rollbackDraft(`WhatsApp send failed: ${sendResult.error}`);
+        } else {
+          const tplResult = await sendApprovedWhatsAppTemplate({
+            admin,
+            organizationId: draft.organization_id,
+            recipientPhone,
+            templateName: "omnirelay_care_update",
+            bodyParams: [String(payload?.patient_name || "Patient"), clinicName, messageText],
+            category: "utility",
+          });
+          if (!tplResult.success) return await rollbackDraft(`Template fallback failed: ${tplResult.error}`);
         }
       }
     }
 
-    if (draft.proposed_action === "pause_meta_campaign") {
-      const payload = draft.draft_payload;
+    // -----------------------------------------------------------------------
+    // 2. GROWTH OFFICER / META CAMPAIGN PAUSE
+    // -----------------------------------------------------------------------
+    else if (draft.proposed_action === "pause_meta_campaign") {
       const campaignId = payload?.campaign_id;
-      
       if (campaignId) {
-        // Execute the MCP command equivalent directly on the database
-        const { error: updateError } = await supabase
+        const { error: updateError } = await admin
           .from("marketing_campaigns")
           .update({ status: "paused" })
           .eq("id", campaignId)
           .eq("organization_id", draft.organization_id);
-          
-        if (updateError) {
-          await supabase
-            .from("ai_agent_drafts")
-            .update({ status: "pending_approval" })
-            .eq("id", draftId);
-          return { success: false, error: `Failed to execute MCP pause command: ${updateError.message}` };
+        if (updateError) return await rollbackDraft(`Failed to pause campaign: ${updateError.message}`);
+        summaryMessage = "Low-ROAS campaign paused.";
+      }
+    }
+
+    // -----------------------------------------------------------------------
+    // 3. ADM-1: SCHEDULE COLLISION EMERGENCY RESCHEDULE
+    // -----------------------------------------------------------------------
+    else if (draft.proposed_action === "admin_collision_reschedule") {
+      const list = Array.isArray(payload.affected_patients) ? payload.affected_patients : [];
+      let sent = 0;
+      for (const item of list) {
+        if (!item?.whatsapp_ready || !item?.patient_phone) continue;
+        const r = await sendApprovedWhatsAppTemplate({
+          admin,
+          organizationId: draft.organization_id,
+          recipientPhone: String(item.patient_phone),
+          templateName: "omnirelay_emergency_notic",
+          bodyParams: [
+            String(item.patient_name || "Patient"),
+            clinicName,
+            `${item.doctor_name || "Doctor"} (${item.reason || "Schedule update"})`,
+            formatIstShort(String(item.starts_at)),
+          ],
+          category: "utility",
+        });
+        if (r.success) sent++;
+      }
+      if (list.some((p: any) => p.whatsapp_ready) && sent === 0) {
+        return await rollbackDraft("No emergency WhatsApp notices could be delivered. Check WABA credentials/wallet.");
+      }
+      summaryMessage = `Sent ${sent} emergency reschedule notice(s).`;
+    }
+
+    // -----------------------------------------------------------------------
+    // 4. ADM-2: SAME-DAY UNCONFIRMED / UNPAID SLOT NUDGE
+    // -----------------------------------------------------------------------
+    else if (draft.proposed_action === "admin_same_day_nudge") {
+      const list = Array.isArray(payload.recipients) ? payload.recipients : [];
+      let sent = 0;
+      for (const item of list) {
+        if (!item?.patient_phone) continue;
+        const dt = new Date(String(item.starts_at));
+        const dateLabel = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "long", timeZone: "Asia/Kolkata" }).format(dt);
+        const timeLabel = new Intl.DateTimeFormat("en-IN", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" }).format(dt);
+        const r = await sendApprovedWhatsAppTemplate({
+          admin,
+          organizationId: draft.organization_id,
+          recipientPhone: String(item.patient_phone),
+          templateName: "omnirelay_appointment_reminder",
+          bodyParams: [
+            String(item.patient_name || "Patient"),
+            String(item.doctor_name || "Doctor"),
+            dateLabel,
+            timeLabel,
+            clinicName,
+            String(item.appointment_id || "OPD").slice(0, 8).toUpperCase(),
+          ],
+          category: "utility",
+        });
+        if (r.success) sent++;
+      }
+      if (list.length > 0 && sent === 0) {
+        return await rollbackDraft("Could not dispatch same-day confirmation nudges. Check WhatsApp credentials/wallet.");
+      }
+      summaryMessage = `Dispatched ${sent} same-day confirmation reminder(s).`;
+    }
+
+    // -----------------------------------------------------------------------
+    // 5. ADM-3 & GRW-2: BOOKING RESUME / MISSED VISIT WIN-BACK
+    // -----------------------------------------------------------------------
+    else if (
+      draft.proposed_action === "admin_unbooked_inquiry_recovery" ||
+      draft.proposed_action === "growth_missed_visit_winback"
+    ) {
+      const rawList =
+        draft.proposed_action === "admin_unbooked_inquiry_recovery"
+          ? payload.leads
+          : payload.recipients;
+      const list = Array.isArray(rawList) ? rawList : [];
+      let sent = 0;
+      for (const item of list) {
+        const phone = String(item?.phone || item?.patient_phone || "").trim();
+        if (!phone) continue;
+        const r = await sendApprovedWhatsAppTemplate({
+          admin,
+          organizationId: draft.organization_id,
+          recipientPhone: phone,
+          templateName: "omnirelay_booking_resume",
+          bodyParams: [String(item?.name || item?.patient_name || "Patient"), clinicName],
+          category: "utility",
+        });
+        if (r.success) {
+          sent++;
+          if (draft.proposed_action === "growth_missed_visit_winback" && item?.source_id) {
+            await admin.from("patient_touchbase_logs").insert({
+              organization_id: draft.organization_id,
+              patient_id: item.patient_id || null,
+              patient_phone: phone,
+              source_type: "missed_visit",
+              source_id: String(item.source_id),
+              stage: "missed_winback",
+              draft_id: draft.id,
+              status: "sent",
+            });
+          }
         }
       }
-    }
-
-    // For review_advice actions, approval simply records the decision (no external API needed)
-  }
-
-  // 3. If edited or rejected, bounce feedback back to Hermes Agent (Honcho Memory)
-  if (action === "edit" || action === "reject") {
-    const hermesUrl = process.env.HERMES_AGENT_URL || (process.env.NODE_ENV === "production" ? null : "http://localhost:8000/api/v1/agent/invoke");
-    if (!hermesUrl) {
-      console.warn("HERMES_AGENT_URL is not configured. Skipping agent feedback loop.");
-      revalidatePath("/app/action-centre");
-      return { success: true };
-    }
-    
-    let aiMessage = `The user rejected your draft. Reason: "${feedback}". Please acknowledge and learn from this. Do NOT generate a new draft.`;
-    if (action === "edit") {
-      aiMessage = `The user wants you to revise the draft. Feedback: "${feedback}". Please generate and save a NEW, revised draft.`;
-    }
-
-    const hermesPayload = {
-      user_id: user.id,
-      session_id: `${draft.organization_id}-${draft.context_source}`,
-      message: aiMessage,
-      context: {
-        workspace_id: draft.organization_id,
-        payload_type: draft.context_source
+      if (list.length > 0 && sent === 0) {
+        return await rollbackDraft("Failed to deliver booking-resume templates.");
       }
-    };
-
-    // Use proper async handling — don't fire-and-forget in edge runtime
-    try {
-      await fetch(hermesUrl, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(hermesPayload)
-      });
-    } catch (err) {
-      // Non-blocking: log but don't fail the user action
-      console.error("[Hermes Feedback Error]:", err);
+      summaryMessage = `Sent ${sent} booking recovery message(s).`;
     }
-  }
 
-  revalidatePath("/app/action-centre");
-  return { success: true };
+    // -----------------------------------------------------------------------
+    // 6. ADM-4: WAITLIST SLOT OFFER
+    // -----------------------------------------------------------------------
+    else if (draft.proposed_action === "admin_waitlist_fill") {
+      const matches = Array.isArray(payload.matches) ? payload.matches : [];
+      let offered = 0;
+      for (const m of matches) {
+        if (!m?.patient_phone) continue;
+        const dueDate = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "long", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" }).format(new Date(String(m.slot_starts_at)));
+        const r = await sendApprovedWhatsAppTemplate({
+          admin,
+          organizationId: draft.organization_id,
+          recipientPhone: String(m.patient_phone),
+          templateName: "omnirelay_express_followup_reminder",
+          bodyParams: [
+            String(m.patient_name || "Patient"),
+            clinicName,
+            "Open waitlist slot",
+            String(m.doctor_name || "Doctor"),
+            dueDate,
+          ],
+          category: "utility",
+        });
+        if (r.success) {
+          offered++;
+          if (m.waitlist_id) {
+            await admin
+              .from("appointment_waitlist")
+              .update({ status: "offered", offer_expires_at: new Date(Date.now() + 30 * 60000).toISOString() })
+              .eq("id", m.waitlist_id);
+          }
+        }
+      }
+      summaryMessage = `Sent ${offered} priority waitlist slot offer(s).`;
+    }
+
+    // -----------------------------------------------------------------------
+    // 7. ADM-5: CLINICAL BACKLOG (RELEASE DUE VACCINE RECALLS)
+    // -----------------------------------------------------------------------
+    else if (draft.proposed_action === "admin_clinical_backlog") {
+      const dueVaccines = Array.isArray(payload.due_vaccines) ? payload.due_vaccines : [];
+      const bookingUrl = String(payload.booking_url || "https://synthycon.com/patient");
+      let sent = 0;
+      for (const fu of dueVaccines) {
+        if (!fu?.patient_phone) continue;
+        const wa = await dispatchPatientVaultWhatsapp({
+          admin,
+          organizationId: draft.organization_id,
+          organizationName: clinicName,
+          patientName: fu.patient_name,
+          rawPhone: String(fu.patient_phone),
+          customMessage: `${clinicName} Care Reminder: ${fu.patient_name}'s ${fu.vaccine_name || "vaccination"} is due on ${String(fu.due_at).slice(0, 10)}. Book slot: ${bookingUrl}`,
+        }).catch(() => null);
+
+        if (wa?.deliveryStatus === "sent" || wa?.deliveryStatus === "queued") {
+          sent++;
+          await admin
+            .from("patient_followups")
+            .update({ last_notified_at: new Date().toISOString() })
+            .eq("id", fu.id);
+        }
+      }
+      summaryMessage = `Released ${sent} due vaccine recall(s); doctor report alerts remain linked for remark sign-off.`;
+    }
+
+    // -----------------------------------------------------------------------
+    // 8. GRW-1: POST-VISIT TOUCHBASE LADDER (DAY 14 / 30 / 90 / 180)
+    // -----------------------------------------------------------------------
+    else if (draft.proposed_action === "growth_post_visit_ladder") {
+      const cohorts = Array.isArray(payload.cohorts) ? payload.cohorts : [];
+      const bookingUrl = String(payload.booking_url || "https://synthycon.com/patient");
+      let sent = 0;
+      for (const c of cohorts) {
+        if (!c?.patient_phone) continue;
+        const isMarketing = c.stage === "day_30" || c.stage === "day_180";
+        const msgCopy =
+          c.stage === "day_30"
+            ? `Hope you are keeping well after visiting ${c.doctor_name}. Need a follow-up check or fresh appointment? Book in 10s: ${bookingUrl}`
+            : c.stage === "day_90"
+              ? `It has been ~90 days since your consultation with ${c.doctor_name}. Regular periodic checkups help keep care on track: ${bookingUrl}`
+              : c.stage === "day_180"
+                ? `Six-month wellness check from ${clinicName}: book a preventive checkup for yourself or your family anytime: ${bookingUrl}`
+                : `Checking how you are recovering after visiting ${c.doctor_name}. Upload any test reports or book a quick review here: ${bookingUrl}`;
+
+        const r = await sendApprovedWhatsAppTemplate({
+          admin,
+          organizationId: draft.organization_id,
+          recipientPhone: String(c.patient_phone),
+          templateName: isMarketing ? "omnirelay_patient_news" : "omnirelay_care_update",
+          bodyParams: [String(c.patient_name || "Patient"), clinicName, msgCopy],
+          category: isMarketing ? "marketing" : "utility",
+        });
+
+        await admin.from("patient_touchbase_logs").insert({
+          organization_id: draft.organization_id,
+          patient_id: c.patient_id || null,
+          patient_phone: String(c.patient_phone),
+          source_type: "visit",
+          source_id: String(c.source_id),
+          stage: c.stage,
+          draft_id: draft.id,
+          status: r.success ? "sent" : "failed",
+        });
+        if (r.success) sent++;
+      }
+      if (cohorts.length > 0 && sent === 0) {
+        return await rollbackDraft("No post-visit check-ins could be sent. Verify Marketing/Care Meta templates & wallet.");
+      }
+      summaryMessage = `Sent ${sent}/${cohorts.length} longitudinal post-visit check-in(s).`;
+    }
+
+    // -----------------------------------------------------------------------
+    // 9. GRW-5 & GRW-6: REPEAT LAB RECALL & VITALS INACTIVITY NUDGE
+    // -----------------------------------------------------------------------
+    else if (
+      draft.proposed_action === "growth_repeat_lab_recall" ||
+      draft.proposed_action === "growth_vitals_inactivity"
+    ) {
+      const recipients = Array.isArray(payload.recipients) ? payload.recipients : [];
+      const bookingUrl = String(payload.booking_url || "https://synthycon.com/patient");
+      const isLab = draft.proposed_action === "growth_repeat_lab_recall";
+      let sent = 0;
+
+      for (const item of recipients) {
+        if (!item?.patient_phone) continue;
+        const msg = isLab
+          ? `It has been ~90 days since your ${item.report_title || "lab report"} was uploaded. Upload fresh tests or book a follow-up in Care Pass: ${bookingUrl}`
+          : `Our clinic monitors your logged ${item.goal_title || "BP / Sugar / Weight"} trend before visits. Please update a quick reading in Care Pass: ${bookingUrl}`;
+
+        const r = await sendApprovedWhatsAppTemplate({
+          admin,
+          organizationId: draft.organization_id,
+          recipientPhone: String(item.patient_phone),
+          templateName: "omnirelay_care_update",
+          bodyParams: [String(item.patient_name || "Patient"), clinicName, msg],
+          category: "utility",
+        });
+
+        await admin.from("patient_touchbase_logs").insert({
+          organization_id: draft.organization_id,
+          patient_id: item.patient_id || null,
+          patient_phone: String(item.patient_phone),
+          source_type: isLab ? "lab" : "vitals",
+          source_id: String(item.source_id),
+          stage: isLab ? "lab_90" : "vitals_nudge",
+          draft_id: draft.id,
+          status: r.success ? "sent" : "failed",
+        });
+        if (r.success) sent++;
+      }
+      if (recipients.length > 0 && sent === 0) {
+        return await rollbackDraft("Failed to deliver care reminders. Check WABA status.");
+      }
+      summaryMessage = `Sent ${sent} Care Pass tracking / repeat-lab prompt(s).`;
+    }
+
+    // -----------------------------------------------------------------------
+    // 10. GRW-3: ZERO-PHI GOOGLE REVIEW REPLIES
+    // -----------------------------------------------------------------------
+    else if (draft.proposed_action === "growth_gbp_review_replies") {
+      const reviews = Array.isArray(payload.reviews) ? payload.reviews : [];
+      let approvedCount = 0;
+      for (const r of reviews) {
+        if (!r?.review_id || !r?.reply_text) continue;
+        const { error: revErr } = await admin
+          .from("gbp_reviews")
+          .update({
+            reply_text: String(r.reply_text),
+            reply_state: "APPROVED",
+            phi_guard_passed: true,
+            published_at: new Date().toISOString(),
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", r.review_id)
+          .eq("organization_id", draft.organization_id);
+        if (!revErr) approvedCount++;
+      }
+      summaryMessage = `Approved & recorded ${approvedCount} Zero-PHI Google review reply(ies).`;
+    }
+
+    // -----------------------------------------------------------------------
+    // 11. GRW-4: GEO VISIBILITY GBP POST SCHEDULE
+    // -----------------------------------------------------------------------
+    else if (draft.proposed_action === "growth_geo_visibility_post") {
+      const { data: loc } = await admin
+        .from("business_locations")
+        .select("id")
+        .eq("organization_id", draft.organization_id)
+        .eq("active", true)
+        .limit(1)
+        .maybeSingle();
+
+      if (loc?.id && payload.post_summary) {
+        await admin.from("gbp_local_posts").insert({
+          organization_id: draft.organization_id,
+          location_id: loc.id,
+          topic_type: "STANDARD",
+          summary: String(payload.post_summary),
+          call_to_action_type: "BOOK",
+          call_to_action_url: String(payload.cta_url || "https://synthycon.com"),
+          scheduled_for: new Date().toISOString(),
+          status: "scheduled",
+          created_by: gate.user.id,
+        });
+      }
+      summaryMessage = "Scheduled Google Business Profile visibility update post.";
+    }
+
+    // Mark draft approved & executed cleanly
+    await admin
+      .from("ai_agent_drafts")
+      .update({
+        status: "approved",
+        executed_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", draft.id);
+
+    revalidatePath("/app/action-centre");
+    revalidatePath("/app/agents");
+    revalidatePath("/app/reviews");
+    return { success: true, message: summaryMessage };
+  } catch (execErr) {
+    console.error("[resolveAgentDraft Execution Error]:", execErr);
+    return await rollbackDraft(execErr instanceof Error ? execErr.message : "Execution error");
+  }
 }
 
 export async function resolveEmergencyContact(recipientId: string) {
   const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
   if (!user) throw new Error("Unauthorized");
 
   const { error } = await supabase
@@ -240,7 +597,6 @@ export async function resolveEmergencyContact(recipientId: string) {
     .eq("id", recipientId);
 
   if (error) {
-    console.error("Failed to resolve emergency recipient:", error);
     return { success: false, error: error.message };
   }
 
@@ -250,7 +606,9 @@ export async function resolveEmergencyContact(recipientId: string) {
 
 export async function resolveDisruption(disruptionId: string) {
   const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
   if (!user) throw new Error("Unauthorized");
 
   const { error } = await supabase
@@ -262,7 +620,6 @@ export async function resolveDisruption(disruptionId: string) {
     .eq("id", disruptionId);
 
   if (error) {
-    console.error("Failed to resolve disruption:", error);
     return { success: false, error: error.message };
   }
 

@@ -154,6 +154,30 @@ export function PriorityReviewQueue({
                     <span className="text-xs font-medium text-slate-600">· {item.type}</span>
                   </div>
                   <span className="mt-0.5 block whitespace-pre-wrap text-xs font-medium leading-relaxed text-slate-700">{item.detail}</span>
+                  {item.kind === "agent_draft" && item.impact_summary && (
+                    <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                      {typeof item.impact_summary.count === "number" && (
+                        <span className="rounded-md border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[11px] font-bold text-[#2E37A4]">
+                          {item.impact_summary.count} affected
+                        </span>
+                      )}
+                      {typeof item.impact_summary.revenueAtRiskInr === "number" && item.impact_summary.revenueAtRiskInr > 0 && (
+                        <span className="rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-800">
+                          ₹{item.impact_summary.revenueAtRiskInr.toLocaleString("en-IN")} at risk
+                        </span>
+                      )}
+                      {item.impact_summary.templateName && (
+                        <span className="rounded-md border border-teal-200 bg-teal-50 px-2 py-0.5 text-[11px] font-semibold text-[#0F766E]">
+                          Template: {item.impact_summary.templateName}
+                        </span>
+                      )}
+                      {(item.impact_summary.highlights ?? []).slice(0, 3).map((hl) => (
+                        <span key={hl} className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-medium text-slate-600">
+                          {hl}
+                        </span>
+                      ))}
+                    </div>
+                  )}
                   <div className="mt-1.5 flex items-center gap-1.5">
                     <span className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium border ${
                       claimedByYou

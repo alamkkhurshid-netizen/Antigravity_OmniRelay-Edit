@@ -107,14 +107,33 @@ export function NixtioHome({
   let borderline = 0;
   let outOfRange = 0;
   let totalParams = 0;
+  const flaggedMarkers: Array<{ name: string; display: string; status: string }> = [];
 
   for (const doc of documents) {
     const params = doc.parsed_summary?.lab?.parameters || [];
     for (const p of params) {
       totalParams++;
-      if (p.status === "normal") optimal++;
-      else if (p.status === "borderline") borderline++;
-      else outOfRange++;
+      if (p.status === "normal") {
+        optimal++;
+      } else if (p.status === "low" || p.status === "high") {
+        borderline++;
+        if (flaggedMarkers.length < 3) {
+          flaggedMarkers.push({
+            name: p.name,
+            display: p.value_display || String(p.value_numeric ?? ""),
+            status: p.status,
+          });
+        }
+      } else {
+        outOfRange++;
+        if (flaggedMarkers.length < 3) {
+          flaggedMarkers.push({
+            name: p.name,
+            display: p.value_display || String(p.value_numeric ?? ""),
+            status: p.status || "critical",
+          });
+        }
+      }
     }
   }
 
@@ -388,6 +407,33 @@ export function NixtioHome({
             <div className="bg-rose-400 rounded-full" style={{ flex: Math.max(1, outCount) }} />
           </div>
 
+          {flaggedMarkers.length > 0 && (
+            <div className="mt-3 rounded-2xl border border-amber-200/90 bg-amber-50/70 px-3 py-2.5 text-[11.5px] text-amber-950">
+              <div className="flex items-center justify-between gap-2 font-bold">
+                <span>Report Watchlist (Keep an eye on daily habits)</span>
+                {!nextAppt && (
+                  <button
+                    type="button"
+                    onClick={onBookNewVisit}
+                    className="text-[#4442C9] hover:underline shrink-0 cursor-pointer"
+                  >
+                    Book Review
+                  </button>
+                )}
+              </div>
+              <div className="mt-1.5 flex flex-wrap gap-1.5">
+                {flaggedMarkers.map((m) => (
+                  <span
+                    key={`${m.name}-${m.display}`}
+                    className="inline-flex items-center gap-1 rounded-full bg-white px-2 py-0.5 text-[11px] font-bold text-amber-900 border border-amber-200"
+                  >
+                    {m.name}: {m.display} ({m.status})
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+
           <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between gap-2 text-[12px]">
             {nextDose ? (
               <button
@@ -429,9 +475,14 @@ export function NixtioHome({
         {/* Card 3: Quick Vitals Logbook (Directly on Home Screen, Styled in #4442C9 Nixtio Theme) */}
         <section className="rounded-[28px] bg-white p-4 shadow-[0_14px_30px_-16px_rgba(34,30,120,0.16)] border border-slate-200/75 space-y-3">
           <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <HeartPulse className="size-4 text-rose-500 shrink-0" />
-              <h3 className="text-[14.5px] font-extrabold text-[#0F172A]">Quick Vitals Log</h3>
+            <div>
+              <div className="flex items-center gap-2">
+                <HeartPulse className="size-4 text-rose-500 shrink-0" />
+                <h3 className="text-[14.5px] font-extrabold text-[#0F172A]">Quick Vitals Log</h3>
+              </div>
+              <p className="text-[11px] font-medium text-slate-500 mt-0.5">
+                {clinicName} checks your logged BP, Sugar &amp; Weight trend before visits.
+              </p>
             </div>
             <button
               type="button"

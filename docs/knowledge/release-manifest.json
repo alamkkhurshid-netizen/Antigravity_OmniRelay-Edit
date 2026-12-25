@@ -1,7 +1,16 @@
 {
   "schema_version": 1,
-  "latest_release": "2026-11-14-cto-security-audit-remediation",
+  "latest_release": "2026-12-25-admin-growth-closed-loop",
   "releases": [
+    {
+      "id": "2026-12-25-admin-growth-closed-loop",
+      "record": "docs/knowledge/releases/2026-12-25-admin-growth-closed-loop.md",
+      "guide_reviewed_on": "2026-12-25",
+      "product_areas": ["Admin Agent Watchdog", "Growth Officer Lifecycle", "Post-Visit Touchbase Ladder", "Care Pass Vitals & Lab Watchlist", "Action Centre Atomic Executors"],
+      "guide_articles": ["admin-agent-watchdog", "growth-officer-lifecycle", "care-pass-vitals-lab-loop"],
+      "rag_impact": "tenant_indexing",
+      "verified_by": ["Automated test suite", "ESLint gate", "Admin & Growth scanner unit verification", "Action Centre atomic claim verification"]
+    },
     {
       "id": "2026-11-14-cto-security-audit-remediation",
       "record": "docs/knowledge/releases/2026-11-14-cto-security-audit-remediation.md",

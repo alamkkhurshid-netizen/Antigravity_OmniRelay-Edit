@@ -4,6 +4,7 @@ import { GoogleGenerativeAI } from "@google/generative-ai";
 import { isWorkerPaused, recordWorkerPauseAudit } from "@/lib/runtime-controls";
 import { timingSafeTokenEqual } from "@/lib/voice/security";
 import { runAiVisibilityAudit } from "@/lib/geo/audit-engine";
+import { runGrowthScanForOrg } from "@/lib/agents/growth-scanner";
 
 export async function GET(req: Request) {
   try {
@@ -114,6 +115,7 @@ export async function GET(req: Request) {
           engine_status: report.engineStatus,
           summary_text: report.summaryText,
         });
+        await runGrowthScanForOrg(supabase, String(gOrg.id)).catch(() => null);
         geoClinicsAudited += 1;
       }
     } catch (geoErr) {

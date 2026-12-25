@@ -1,122 +1,142 @@
 import { NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
+import { requireClinicMember } from "@/lib/workspace";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { GoogleGenerativeAI } from "@google/generative-ai";
+import { createKnowledgeEmbedding, vectorLiteral } from "@/lib/rag-embeddings";
+import { fetchWithGeminiFallback } from "@/lib/ai/model-resolver";
 
 export async function POST(req: Request) {
   try {
-    const supabase = await createClient();
-    
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const gate = await requireClinicMember("member");
+    if (!gate.ok) return NextResponse.json({ error: gate.error }, { status: gate.status });
+    const { supabase, organization } = gate;
 
-    const { data: profile } = await supabase.from('user_profiles').select('active_organization_id').eq('id', user.id).single();
-    if (!profile?.active_organization_id) return NextResponse.json({ error: "No organization" }, { status: 400 });
-
-    const orgId = profile.active_organization_id;
-
-    // --- OEM CONTROL & MONETIZATION LAYER ---
-    // Check if the tenant actually paid for / was granted the Premium AI Agent
     const { data: orgData } = await supabase
-      .from('organizations')
-      .select('premium_support_agent_active')
-      .eq('id', orgId)
+      .from("organizations")
+      .select("premium_support_agent_active, name")
+      .eq("id", organization.id)
       .single();
 
     if (!orgData?.premium_support_agent_active) {
-      console.log(`[Router] Tenant ${orgId} attempted to use AI Support Agent without PRO tier.`);
-      return NextResponse.json({ 
-        success: false, 
-        error: "PRO Tier Required: The AI Support Lead is only available on premium plans. Please upgrade your workspace." 
-      }, { status: 403 });
-    }
-    // ----------------------------------------
-
-    // Parse incoming event
-    const body = await req.json();
-    const { source, event_type, payload } = body;
-
-    console.log(`[Router] Received ${event_type} from ${source}. Processing Intent...`);
-
-    // Use actual Gemini API for intent routing instead of mocking
-    const apiKey = process.env.GEMINI_API_KEY;
-    
-    if (apiKey) {
-      const genAI = new GoogleGenerativeAI(apiKey);
-      const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash", generationConfig: { responseMimeType: "application/json" } });
-      const embeddingModel = genAI.getGenerativeModel({ model: "text-embedding-004" });
-
-      // 1. Generate embedding for the user's message
-      const embedResult = await embeddingModel.embedContent(payload.message || "");
-      const queryEmbedding = embedResult.embedding.values;
-
-      // 2. Perform Vector Search (RAG) in Supabase
-      // Using the Supabase Service Key to bypass RLS in the edge function if necessary, or rely on RLS if authenticated
-      // We will assume the service key is available for system-level RAG lookups
-      const serviceKey = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || "";
-      let ragContext = "No relevant knowledge base documents found.";
-      
-      if (serviceKey) {
-        const adminSupabase = createAdminClient();
-        const { data: matchedDocs, error: matchError } = await adminSupabase.rpc('match_documents', {
-          query_embedding: queryEmbedding,
-          match_threshold: 0.5,
-          match_count: 5,
-          p_organization_id: orgId
-        });
-
-        if (!matchError && matchedDocs && matchedDocs.length > 0) {
-          ragContext = matchedDocs.map((doc: any) => doc.content).join("\n\n---\n\n");
-        }
-      }
-
-      // 3. Inject RAG context into the Gemini Prompt
-      const prompt = `
-        You are the Synthycon AI Customer Support & Sales Agent.
-        Analyze the incoming user message and generate a response based strictly on the provided Knowledge Base context.
-        
-        Knowledge Base Context:
-        ${ragContext}
-        
-        Incoming Event:
-        Source: ${source}
-        Event Type: ${event_type}
-        User Message: ${JSON.stringify(payload)}
-
-        Return a JSON object matching this schema:
+      return NextResponse.json(
         {
-          "agent_role": "Customer Support | Sales | Clinical",
-          "proposed_action": "Short description of what the AI wants to do",
-          "draft_payload": { "text": "The exact message to reply to the user based on the knowledge base" }
-        }
-      `;
-
-      const result = await model.generateContent(prompt);
-      const aiDecision = JSON.parse(result.response.text());
-
-      // Save the draft directly to Action Centre for human approval
-      await supabase.from('ai_agent_drafts').insert({
-        organization_id: orgId,
-        agent_role: aiDecision.agent_role,
-        proposed_action: aiDecision.proposed_action,
-        draft_payload: aiDecision.draft_payload
-      });
-
-      return NextResponse.json({ 
-        success: true, 
-        message: "AI Router successfully processed the event using Gemini 1.5." 
-      });
+          success: false,
+          error: "PRO Tier Required: The AI Support Lead is only available on premium plans.",
+        },
+        { status: 403 }
+      );
     }
 
-    // Fallback if no API key is provided
-    return NextResponse.json({ 
-      success: false, 
-      error: "GEMINI_API_KEY is not configured in production." 
-    }, { status: 500 });
+    const body = (await req.json().catch(() => ({}))) as {
+      source?: string;
+      event_type?: string;
+      payload?: { message?: string; customer_phone?: string; patient_name?: string };
+    };
+    const userMessage = String(body.payload?.message ?? "").trim();
+    if (!userMessage) {
+      return NextResponse.json({ error: "Message payload is required." }, { status: 400 });
+    }
 
-  } catch (error: unknown) {
-    const err = error as Error;
-    console.error("[Router] Error:", err);
-    return NextResponse.json({ error: err.message }, { status: 500 });
+    const apiKey = process.env.GEMINI_API_KEY;
+    if (!apiKey) {
+      return NextResponse.json(
+        { success: false, error: "GEMINI_API_KEY is not configured in production." },
+        { status: 500 }
+      );
+    }
+
+    let ragContext = "No relevant verified clinic knowledge documents found.";
+    try {
+      const embedding = await createKnowledgeEmbedding(userMessage, "QUESTION_ANSWERING");
+      const admin = createAdminClient();
+      const { data: matchedDocs } = await admin.rpc("match_rag_knowledge_chunks", {
+        query_embedding: vectorLiteral(embedding),
+        match_threshold: 0.55,
+        match_count: 5,
+        p_organization_id: organization.id,
+      });
+
+      if (matchedDocs && matchedDocs.length > 0) {
+        ragContext = matchedDocs
+          .map((doc: { title?: string; content?: string }) => `[${doc.title || "FAQ"}]: ${doc.content}`)
+          .join("\n\n---\n\n");
+      }
+    } catch (ragErr) {
+      console.warn("[Router RAG] Vector lookup fallback:", ragErr);
+    }
+
+    const prompt = `
+You are the Synthycon AI Customer Support & Care Coordinator for ${orgData.name || "the clinic"}.
+Analyze the incoming message and draft a polite, concise, non-diagnostic reply based STRICTLY on the verified clinic knowledge below. Do not diagnose or prescribe.
+
+Verified Knowledge Base:
+${ragContext}
+
+Incoming Event (${body.source ?? "whatsapp"} · ${body.event_type ?? "inquiry"}):
+${JSON.stringify(body.payload ?? {})}
+
+Return valid JSON only:
+{
+  "agent_role": "Customer Support",
+  "proposed_action": "send_whatsapp_message",
+  "draft_payload": {
+    "text": "The reply message",
+    "recipient_phone": "${body.payload?.customer_phone ?? ""}",
+    "patient_name": "${body.payload?.patient_name ?? "Patient"}"
+  }
+}
+`;
+
+    const { response: llmRes } = await fetchWithGeminiFallback({
+      apiKey,
+      preferredModel: "gemini-2.5-flash",
+      buildUrl: (m) =>
+        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`,
+      body: {
+        contents: [{ role: "user", parts: [{ text: prompt }] }],
+        generationConfig: { responseMimeType: "application/json", temperature: 0.2 },
+      },
+    });
+
+    if (!llmRes?.ok) {
+      return NextResponse.json({ error: "Support LLM request failed." }, { status: 502 });
+    }
+
+    const raw = await llmRes.json();
+    const rawText = raw?.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
+    const aiDecision = JSON.parse(rawText) as {
+      agent_role?: string;
+      proposed_action?: string;
+      draft_payload?: Record<string, unknown>;
+    };
+
+    const admin = createAdminClient();
+    await admin.from("ai_agent_drafts").insert({
+      organization_id: organization.id,
+      agent_role: aiDecision.agent_role || "Customer Support",
+      context_source: `${body.source ?? "whatsapp"}:${Date.now()}`,
+      proposed_action: aiDecision.proposed_action || "send_whatsapp_message",
+      draft_payload: {
+        ...(aiDecision.draft_payload ?? {}),
+        recipient_phone: body.payload?.customer_phone || aiDecision.draft_payload?.recipient_phone,
+        patient_name: body.payload?.patient_name || aiDecision.draft_payload?.patient_name,
+      },
+      impact_summary: {
+        count: 1,
+        category: "admin",
+        headline: `Support draft for ${body.payload?.patient_name || body.payload?.customer_phone || "patient"}`,
+      },
+      status: "pending_approval",
+    });
+
+    return NextResponse.json({
+      success: true,
+      message: "Support AI queued RAG-grounded draft into Action Centre.",
+    });
+  } catch (error) {
+    console.error("[Router] Error:", error);
+    return NextResponse.json(
+      { error: error instanceof Error ? error.message : "Router error" },
+      { status: 500 }
+    );
   }
 }

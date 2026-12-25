@@ -1,0 +1,226 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { normalizeIndianWhatsAppPhone } from "@/lib/patient/send-rx-whatsapp";
+
+export interface DraftImpactSummary {
+  count: number;
+  revenueAtRiskInr?: number;
+  category: "admin" | "growth";
+  headline: string;
+  templateName?: string;
+  highlights?: string[];
+}
+
+export async function getClinicBookingUrl(
+  admin: SupabaseClient,
+  organizationId: string
+): Promise<string> {
+  const { data: bookingPage } = await admin
+    .from("booking_pages")
+    .select("slug")
+    .eq("organization_id", organizationId)
+    .eq("active", true)
+    .limit(1)
+    .maybeSingle();
+
+  const siteBase = (process.env.NEXT_PUBLIC_SITE_URL || "https://synthycon.com").replace(/\/+$/, "");
+  return bookingPage?.slug ? `${siteBase}/book/${bookingPage.slug}` : `${siteBase}/patient`;
+}
+
+/**
+ * Inserts or refreshes an `ai_agent_drafts` card using a deterministic `dedupe_key`
+ * so repeated cron runs update counts instead of stacking duplicate cards.
+ */
+export async function upsertDedupedAgentDraft(
+  admin: SupabaseClient,
+  params: {
+    organizationId: string;
+    agentRole: "admin_agent" | "growth_officer" | "Customer Support" | "meta_intelligence";
+    contextSource: string;
+    proposedAction: string;
+    dedupeKey: string;
+    draftPayload: Record<string, unknown>;
+    impactSummary: DraftImpactSummary;
+  }
+): Promise<{ id: string | null; action: "created" | "updated" | "skipped" }> {
+  const { data: existing } = await admin
+    .from("ai_agent_drafts")
+    .select("id, status")
+    .eq("organization_id", params.organizationId)
+    .eq("dedupe_key", params.dedupeKey)
+    .in("status", ["pending_approval", "processing"])
+    .maybeSingle();
+
+  if (existing?.status === "processing") {
+    return { id: existing.id, action: "skipped" };
+  }
+
+  if (existing?.id) {
+    const { error } = await admin
+      .from("ai_agent_drafts")
+      .update({
+        draft_payload: params.draftPayload,
+        impact_summary: params.impactSummary,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", existing.id);
+
+    return { id: error ? null : existing.id, action: error ? "skipped" : "updated" };
+  }
+
+  const { data: inserted, error } = await admin
+    .from("ai_agent_drafts")
+    .insert({
+      organization_id: params.organizationId,
+      agent_role: params.agentRole,
+      context_source: params.contextSource,
+      proposed_action: params.proposedAction,
+      dedupe_key: params.dedupeKey,
+      draft_payload: params.draftPayload,
+      impact_summary: params.impactSummary,
+      status: "pending_approval",
+    })
+    .select("id")
+    .single();
+
+  if (error || !inserted?.id) {
+    console.warn("[AgentDraft] Insert warning:", error?.message);
+    return { id: null, action: "skipped" };
+  }
+
+  return { id: inserted.id, action: "created" };
+}
+
+/**
+ * Sends a pre-approved Meta WhatsApp template safely (24h-window compliant).
+ * Resolves tenant WABA credentials first, falling back to platform sender credentials.
+ */
+export async function sendApprovedWhatsAppTemplate(params: {
+  admin: SupabaseClient;
+  organizationId: string;
+  recipientPhone: string;
+  templateName: string;
+  languageCode?: string;
+  bodyParams: string[];
+  category?: "utility" | "marketing";
+}): Promise<{ success: boolean; wamid?: string; error?: string }> {
+  const normalizedPhone = normalizeIndianWhatsAppPhone(params.recipientPhone);
+  if (normalizedPhone.length < 10) {
+    return { success: false, error: "Invalid patient mobile number" };
+  }
+
+  const category = params.category ?? "utility";
+
+  try {
+    const { canSendMessage } = await import("@/lib/billing/deduction-engine");
+    const preflight = await canSendMessage(params.organizationId, category);
+    if (!preflight.allowed) {
+      return {
+        success: false,
+        error: `Wallet preflight blocked (${category}): ${preflight.reason}`,
+      };
+    }
+  } catch (err) {
+    console.warn("[TemplateDispatch] Billing preflight check error:", err);
+  }
+
+  const { data: connection } = await params.admin
+    .from("channel_connections")
+    .select("external_phone_number_id, status")
+    .eq("organization_id", params.organizationId)
+    .eq("channel", "whatsapp")
+    .in("status", ["live", "test"])
+    .maybeSingle();
+
+  let phoneId = process.env.WHATSAPP_PHONE_ID || "";
+  let accessToken = process.env.WHATSAPP_SYSTEM_TOKEN || process.env.META_SYSTEM_USER_ACCESS_TOKEN || "";
+
+  if (connection?.external_phone_number_id) {
+    const { data: addressRow } = await params.admin
+      .from("organizations_addresses")
+      .select("extra")
+      .eq("organization_id", params.organizationId)
+      .eq("address", connection.external_phone_number_id)
+      .eq("service", "whatsapp")
+      .maybeSingle();
+    const extra = addressRow?.extra as { access_token?: string } | null;
+    if (extra?.access_token) {
+      phoneId = connection.external_phone_number_id;
+      accessToken = extra.access_token;
+    }
+  }
+
+  if (!phoneId || !accessToken) {
+    return { success: false, error: "WhatsApp Cloud API credentials are not configured" };
+  }
+
+  const sanitizedParams = params.bodyParams.map((p) => {
+    const clean = String(p ?? "").replace(/\s+/g, " ").trim();
+    return clean.length > 0 ? clean.slice(0, 900) : "-";
+  });
+
+  const payload = {
+    messaging_product: "whatsapp",
+    recipient_type: "individual",
+    to: normalizedPhone,
+    type: "template",
+    template: {
+      name: params.templateName,
+      language: { code: params.languageCode || "en" },
+      ...(sanitizedParams.length > 0
+        ? {
+            components: [
+              {
+                type: "body",
+                parameters: sanitizedParams.map((text) => ({ type: "text", text })),
+              },
+            ],
+          }
+        : {}),
+    },
+  };
+
+  try {
+    const res = await fetch(`https://graph.facebook.com/v21.0/${phoneId}/messages`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(payload),
+    });
+
+    const data = await res.json();
+    if (!res.ok || !data?.messages?.[0]?.id) {
+      return {
+        success: false,
+        error: data?.error?.message ? `#${data.error.code ?? ""} ${data.error.message}`.trim() : JSON.stringify(data),
+      };
+    }
+
+    const wamid = String(data.messages[0].id);
+    try {
+      const { recordAndDeduct } = await import("@/lib/billing/deduction-engine");
+      await recordAndDeduct(params.organizationId, wamid, category);
+    } catch (deductErr) {
+      console.warn("[TemplateDispatch] Deduction error:", deductErr);
+    }
+
+    return { success: true, wamid };
+  } catch (err) {
+    return { success: false, error: err instanceof Error ? err.message : String(err) };
+  }
+}
+
+export function istDateKey(date = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(date);
+}
+
+export function formatIstShort(iso: string): string {
+  return new Intl.DateTimeFormat("en-IN", {
+    day: "numeric",
+    month: "short",
+    hour: "numeric",
+    minute: "2-digit",
+    timeZone: "Asia/Kolkata",
+  }).format(new Date(iso));
+}

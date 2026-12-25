@@ -1,0 +1,73 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+test("Admin Agent & Growth Officer migration, scanners, atomic executors, and RAG updates hold", async () => {
+  const migration = readFileSync(
+    new URL("../supabase/migrations/20261225150000_admin_growth_agent_ecosystem.sql", import.meta.url),
+    "utf8"
+  );
+  assert.match(migration, /CREATE TABLE IF NOT EXISTS public\.patient_touchbase_logs/);
+  assert.match(migration, /idx_ai_agent_drafts_active_dedupe/);
+  assert.match(migration, /'processing'/);
+  assert.match(migration, /morning_brief_enabled/);
+
+  const adminScanner = readFileSync(new URL("../lib/agents/admin-scanner.ts", import.meta.url), "utf8");
+  for (const action of [
+    "admin_collision_reschedule",
+    "admin_same_day_nudge",
+    "admin_unbooked_inquiry_recovery",
+    "admin_waitlist_fill",
+    "admin_clinical_backlog",
+    "admin_channel_wallet_guard",
+  ]) {
+    assert.match(adminScanner, new RegExp(action));
+  }
+  assert.match(adminScanner, /sendApprovedWhatsAppTemplate/);
+
+  const growthScanner = readFileSync(new URL("../lib/agents/growth-scanner.ts", import.meta.url), "utf8");
+  for (const action of [
+    "growth_post_visit_ladder",
+    "growth_missed_visit_winback",
+    "growth_gbp_review_replies",
+    "growth_geo_visibility_post",
+    "growth_repeat_lab_recall",
+    "growth_vitals_inactivity",
+  ]) {
+    assert.match(growthScanner, new RegExp(action));
+  }
+  assert.match(growthScanner, /validateZeroPhiReviewReply/);
+  assert.match(growthScanner, /upcomingPatientIds/);
+
+  const actionsTs = readFileSync(new URL("../app/app/action-centre/actions.ts", import.meta.url), "utf8");
+  assert.match(actionsTs, /status:\s*"processing"/);
+  assert.match(actionsTs, /eq\("status",\s*"pending_approval"\)/);
+  assert.match(actionsTs, /sendApprovedWhatsAppTemplate/);
+  assert.match(actionsTs, /patient_touchbase_logs/);
+
+  const upsell = readFileSync(new URL("../app/app/agents/premium-upsell.tsx", import.meta.url), "utf8");
+  assert.match(upsell, /\/api\/agents\/admin\/scan/);
+  assert.match(upsell, /\/api\/agents\/growth\/scan/);
+  assert.match(upsell, /\/api\/agents\/cto-bot/);
+
+  const router = readFileSync(new URL("../app/api/agents/router/route.ts", import.meta.url), "utf8");
+  assert.match(router, /match_rag_knowledge_chunks/);
+  assert.doesNotMatch(router, /match_documents/);
+
+  const nixtioHome = readFileSync(new URL("../components/patient-v3/NixtioHome.tsx", import.meta.url), "utf8");
+  assert.match(nixtioHome, /Report Watchlist/);
+  assert.match(nixtioHome, /flaggedMarkers/);
+  assert.doesNotMatch(nixtioHome, /status === "borderline"/);
+
+  const remindersCron = readFileSync(new URL("../app/api/cron/reminders/route.ts", import.meta.url), "utf8");
+  assert.match(remindersCron, /runAdminScanForOrg/);
+  assert.match(remindersCron, /runGrowthScanForOrg/);
+
+  const { OMNIRELAY_MASTER_KNOWLEDGE, searchMasterKnowledge } = await import(
+    "../lib/omni-relay-knowledge-corpus.ts"
+  );
+  assert.ok(OMNIRELAY_MASTER_KNOWLEDGE.some((c) => c.id === "admin-agent-watchdog"));
+  assert.ok(OMNIRELAY_MASTER_KNOWLEDGE.some((c) => c.id === "growth-officer-lifecycle"));
+  assert.ok(OMNIRELAY_MASTER_KNOWLEDGE.some((c) => c.id === "care-pass-vitals-lab-loop"));
+  assert.ok(searchMasterKnowledge("uric acid hba1c vitals day 30").length > 0);
+});

@@ -79,4 +79,20 @@ export const clinicFaqStarter = [
     title: "How is my patient information protected?",
     content: "Synthycon uses your information to manage permitted clinic services such as appointments, communications and reminders. Contact the clinic for access, correction or deletion requests.",
   },
+  {
+    title: "How does the doctor see my daily BP, blood sugar, or weight logs?",
+    content: "When you log BP, blood sugar, or weight inside Synthycon Care Pass, your recent readings are saved to prepare a summary before your next clinic consultation. Always consult your doctor directly before making treatment changes.",
+  },
+  {
+    title: "What do the highlighted lab parameters in my Care Pass report watchlist mean?",
+    content: "When you upload a lab report, Care Pass highlights values marked out of range on the lab sheet (such as high Uric Acid or HbA1c) so you can keep track of daily habits and review them with your doctor at your follow-up visit.",
+  },
+  {
+    title: "Why did I receive a monthly wellness or check-in message from the clinic?",
+    content: "Clinics using Synthycon send periodic consented check-ins after visits or lab tests to make sure you are doing well and to offer an easy link if you would like to schedule a follow-up visit.",
+  },
+  {
+    title: "How can I pause monthly wellness or check-in messages?",
+    content: "You can reply STOP at any time on WhatsApp to opt out of promotional and periodic check-in broadcasts, while keeping essential active appointment confirmations unchanged.",
+  },
 ] as const;
