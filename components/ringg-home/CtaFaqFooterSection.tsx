@@ -158,7 +158,12 @@ export function SiteFooter() {
               <li><Link href="/solutions/dental-clinic-automation" className="hover:text-white transition-colors">Dental &amp; Implant Automation</Link></li>
               <li><Link href="/solutions/diagnostic-lab-automation" className="hover:text-white transition-colors">Diagnostic &amp; MRI Automation</Link></li>
               <li><Link href="/solutions/vaccination-followup-automation" className="hover:text-white transition-colors">Vaccination Follow-Up Automation</Link></li>
+              <li><Link href="/tools/vaccination-schedule-calculator" className="hover:text-white transition-colors">IAP Vaccination Calculator (Tool)</Link></li>
+              <li><Link href="/0-percent-whatsapp-markup" className="hover:text-white transition-colors">0% WhatsApp Markup Rate Card</Link></li>
+              <li><Link href="/solutions/ai-receptionist-bengali" className="hover:text-white transition-colors">Bengali AI Clinic Receptionist</Link></li>
+              <li><Link href="/solutions/clinic-voice-agent-kolkata" className="hover:text-white transition-colors">Kolkata Clinic Voice Agent</Link></li>
               <li><Link href="/solutions/geo-ai-visibility" className="hover:text-white transition-colors">GEO &amp; AI Visibility Radar</Link></li>
+              <li><Link href="/learn" className="hover:text-white transition-colors">Guides &amp; Research (/learn)</Link></li>
               <li><Link href="/pricing" className="hover:text-white transition-colors">Pricing &amp; Calculator</Link></li>
             </ul>
           </div>

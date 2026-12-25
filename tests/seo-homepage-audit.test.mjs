@@ -108,4 +108,20 @@ test("SEO & GEO foundations enforce www->apex 301 redirect, AI Voice Agent H1, F
   assert.match(securityPage, /THERASYNERGY BIOMEDEX LLP/);
 
   assert.equal(fs.existsSync(path.join(ROOT, "public/og-synthycon-home.png")), true);
+
+  // SEO Phase 2: standalone calculator, 0% markup pillar, /learn hub & articles, Bengali/Kolkata pages, expanded Wati guide
+  assert.equal(fs.existsSync(path.join(ROOT, "app/tools/vaccination-schedule-calculator/page.tsx")), true);
+  assert.equal(fs.existsSync(path.join(ROOT, "app/0-percent-whatsapp-markup/page.tsx")), true);
+  assert.equal(fs.existsSync(path.join(ROOT, "app/learn/page.tsx")), true);
+  assert.equal(fs.existsSync(path.join(ROOT, "app/learn/[slug]/page.tsx")), true);
+  assert.match(solutionsSrc, /"ai-receptionist-bengali"/);
+  assert.match(solutionsSrc, /"clinic-voice-agent-kolkata"/);
+  assert.match(alts, /deepGuide/);
+  assert.match(sitemapSrc, /0-percent-whatsapp-markup/);
+  assert.match(sitemapSrc, /vaccination-schedule-calculator/);
+  assert.match(sitemapSrc, /SEO_LEARN_ARTICLES/);
+  assert.match(llmsSrc, /0-percent-whatsapp-markup/);
+  assert.match(llmsSrc, /vaccination-schedule-calculator/);
+  const globalReadySrc = fs.readFileSync(path.join(ROOT, "components/ringg-home/GlobalHealthcareReadySection.tsx"), "utf8");
+  assert.match(globalReadySrc, /Maya on the Myna Voice Engine/);
 });

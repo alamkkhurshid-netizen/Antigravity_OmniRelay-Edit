@@ -17,7 +17,7 @@ const HEALTHCARE_FORMATS = [
     title: "Multi-Specialty Clinics",
     tag: "OPD & Specialist Practices",
     summary:
-      "Never miss a walk-in or tele-enquiry. Maya books verified doctor slots, issues 2-page Digital Rx with QR verification, and routes 5-star Google reviews.",
+      "Never miss a walk-in or tele-enquiry. Maya on the Myna Voice Engine books verified doctor slots, issues 2-page Digital Rx with QR verification, and routes 5-star Google reviews.",
     highlights: [
       "Bilingual voice & instant slot sync",
       "Specialty-mapped Digital Rx templates",

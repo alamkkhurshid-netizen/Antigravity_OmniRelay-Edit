@@ -20,6 +20,26 @@ const SOLUTION_ITEMS = [
     desc: "Outcome-led reception, OPD scheduling, 0% markup WhatsApp & Care Pass",
     href: "/clinics",
   },
+  {
+    label: "0% WhatsApp Markup",
+    desc: "Direct Meta India Cloud API rates vs third-party BSP markups",
+    href: "/0-percent-whatsapp-markup",
+  },
+  {
+    label: "IAP Vaccine Calculator",
+    desc: "Free birth-to-12yr IAP ACVIP & Govt UIP milestone calculator",
+    href: "/tools/vaccination-schedule-calculator",
+  },
+  {
+    label: "Bengali & Kolkata Clinic AI",
+    desc: "Natural EN/HI/BN call handling for East India polyclinics",
+    href: "/solutions/clinic-voice-agent-kolkata",
+  },
+  {
+    label: "Guides & Research (/learn)",
+    desc: "2026 India WhatsApp rates, voice AI breakdowns & playbooks",
+    href: "/learn",
+  },
 ];
 
 export function Navbar() {

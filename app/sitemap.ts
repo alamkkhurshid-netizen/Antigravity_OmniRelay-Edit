@@ -2,11 +2,12 @@ import type { MetadataRoute } from "next";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { SEO_SOLUTIONS } from "@/lib/seo-solutions";
 import { SEO_ALTERNATIVES } from "@/lib/seo-alternatives";
+import { SEO_LEARN_ARTICLES } from "@/lib/seo-learn";
 import { isEligiblePublicClinicEntity } from "@/lib/seo/clinic-eligibility";
 
 export const revalidate = 3600;
 
-const STATIC_LAST_MODIFIED = new Date("2026-12-25T16:00:00.000Z");
+const STATIC_LAST_MODIFIED = new Date("2026-12-26T00:00:00.000Z");
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://synthycon.com").replace(/\/$/, "");
@@ -48,6 +49,30 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       lastModified: now,
       changeFrequency: "weekly" as const,
       priority: 0.9,
+    })),
+    {
+      url: `${siteUrl}/0-percent-whatsapp-markup`,
+      lastModified: now,
+      changeFrequency: "weekly",
+      priority: 0.9,
+    },
+    {
+      url: `${siteUrl}/tools/vaccination-schedule-calculator`,
+      lastModified: now,
+      changeFrequency: "monthly",
+      priority: 0.85,
+    },
+    {
+      url: `${siteUrl}/learn`,
+      lastModified: now,
+      changeFrequency: "weekly",
+      priority: 0.8,
+    },
+    ...Object.keys(SEO_LEARN_ARTICLES).map((slug) => ({
+      url: `${siteUrl}/learn/${slug}`,
+      lastModified: now,
+      changeFrequency: "monthly" as const,
+      priority: 0.8,
     })),
     {
       url: `${siteUrl}/about`,

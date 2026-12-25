@@ -33,6 +33,15 @@ export function FooterSection() {
           <Link href="/solutions/whatsapp-clinic-booking" className="text-xs text-slate-400 hover:text-white transition-colors">
             WhatsApp Booking
           </Link>
+          <Link href="/0-percent-whatsapp-markup" className="text-xs text-slate-400 hover:text-white transition-colors">
+            0% WhatsApp Markup
+          </Link>
+          <Link href="/tools/vaccination-schedule-calculator" className="text-xs text-slate-400 hover:text-white transition-colors">
+            IAP Vaccine Calculator
+          </Link>
+          <Link href="/learn" className="text-xs text-slate-400 hover:text-white transition-colors">
+            Research &amp; Guides
+          </Link>
           <a href="https://care.synthycon.com" className="text-xs text-slate-400 hover:text-white transition-colors">
             Care CRM Login
           </a>

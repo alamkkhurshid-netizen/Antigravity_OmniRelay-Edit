@@ -20,6 +20,10 @@ export type AlternativeComparison = {
     question: string;
     answer: string;
   }>;
+  deepGuide?: Array<{
+    heading: string;
+    paragraphs: string[];
+  }>;
 };
 
 export const SEO_ALTERNATIVES: Record<string, AlternativeComparison> = {
@@ -103,6 +107,43 @@ export const SEO_ALTERNATIVES: Record<string, AlternativeComparison> = {
         question: "What if our clinic also needs voice call handling, not just WhatsApp?",
         answer:
           "Synthycon Voice Starter (₹2,499/mo + GST) includes Maya, our 24/7 multilingual AI Voice Receptionist synced with the exact same doctor calendar.",
+      },
+    ],
+    deepGuide: [
+      {
+        heading: "1. Monthly Cost Comparison in INR: Generic EUR Tiers + Markups vs 0% Meta Pass-Through",
+        paragraphs: [
+          "Most clinics first discover Wati when looking for an official WhatsApp team inbox. However, generic e-commerce BSPs commonly price subscriptions in EUR (approximately €64–€315/month on published international tiers as of 2026) and layer platform markups on top of Meta's underlying India conversation fees. When a growing polyclinic sends 1,500–3,000 monthly appointment confirmations, T-24h reminders, consultation summaries, and recall nudges, those per-message markups quietly compound faster than the seat license itself.",
+          "Synthycon separates platform software pricing (starting at ₹399/month + 18% GST for Clinic CRM, ₹2,499/month + GST for Voice AI, and ₹7,499/month + GST for Growth Suites) from WhatsApp conversation costs. You link your own Meta WhatsApp Business Account via Embedded Signup and pay Meta's published India Cloud API rates (Oct 2026 India baseline: ₹0.12 Utility, ₹0.12 Authentication, ₹0.29 Service, ₹0.78 Marketing) with 0% Synthycon surcharge and automated GST ledger invoices inside /app/billing.",
+        ],
+      },
+      {
+        heading: "2. Visiting Doctor Conflict Locking Across Multiple Polyclinics",
+        paragraphs: [
+          "In India, specialist consultants rarely sit in just one room all day. A cardiologist, orthopedist, or gynecologist may run a 10:00 AM–1:00 PM chamber at Polyclinic A, take surgical rounds at 2:00 PM, and sit from 5:30 PM–8:30 PM at Polyclinic B. Generic WhatsApp flow builders treat every workspace as an isolated sheet—meaning they cannot prevent Clinic B from confirming a 1:00 PM overlap or enforce a 30-minute commute buffer between chambers.",
+          "Synthycon natively models doctors by Doctor ID (DOC-ID), clinics by Clinic ID (CLN-ID), and patients by Patient ID (PAT-ID). When a slot fills or a doctor adds a schedule block, every linked booking surface—WhatsApp flows, public booking links, front-desk calendar, and the AI voice receptionist—sees the exact updated sitting availability immediately.",
+        ],
+      },
+      {
+        heading: "3. Why Phone Calls + Pre-Connect Missed Rings Still Drive 40–60% of Indian OPD Revenue",
+        paragraphs: [
+          "Patients calling a diagnostic lab for MRI prep or calling an urgent pediatric clinic rarely start by filling out a multi-step WhatsApp menu—they dial the clinic's Google Maps number first. When the desk is busy checking in walk-ins, those unanswered rings translate directly into leaked consultations.",
+          "Wati does not include an AI voice receptionist. Synthycon pairs WhatsApp automation with Maya on the Myna Voice Engine (supporting Indian English, Hindi/Hinglish, and Bengali/Banglish out of the box), so busy or unanswered rings convert directly into booked slots, Consultation MOM transcripts for doctor approval, or instant WhatsApp callback recovery in the Action Centre queue.",
+        ],
+      },
+      {
+        heading: "4. Clinical Operations Built-In Without Replacing Your Existing HMS",
+        paragraphs: [
+          "Beyond initial appointment confirmation, clinics leak repeat visits through missed follow-ups, unreviewed uploaded lab reports, paused Google reviews, and expired vaccination due dates. Building those flows manually on top of a horizontal WhatsApp inbox requires fragile third-party webhooks and spreadsheet syncs.",
+          "Synthycon ships structured patient workflows out of the box: a doctor-approval 5-minute Action Centre queue, Care Pass PWA portals (with non-diagnostic Consultation MOMs, report storage, and two-call custom AI reminders), equal non-gated Google review invites (following Google Business Profile policies cleanly), and weekly AI Search Visibility (GEO) audits.",
+        ],
+      },
+      {
+        heading: "5. Step-by-Step Zero-Downtime Migration from Wati to Synthycon",
+        paragraphs: [
+          "Migrating off Wati does not mean changing your clinic's published phone number. First, export your consented patient CSV from your existing system and disable two-factor PIN locks cleanly with Meta Business Manager. Next, connect your clinic WABA in Synthycon Integrations via official Meta Embedded Signup—your verified display name and existing number stay intact.",
+          "Finally, map your pre-approved Utility templates (confirmation, 24h reminder, follow-up, emergency reschedule), import your doctor weekday roster CSV, and forward busy/after-hours landline calls to activate unified voice + WhatsApp recovery in a single afternoon.",
+        ],
       },
     ],
   },

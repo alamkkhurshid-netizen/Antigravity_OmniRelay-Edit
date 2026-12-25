@@ -180,7 +180,7 @@ export default async function AlternativeDetailPage({
         </div>
       </section>
 
-      <section className="mx-auto max-w-5xl px-6 pb-20">
+      <section className="mx-auto max-w-5xl px-6 pb-14">
         <h2 className="text-2xl font-bold text-slate-900">
           Frequently Asked Questions ({page.competitor} Migration)
         </h2>
@@ -193,6 +193,45 @@ export default async function AlternativeDetailPage({
           ))}
         </div>
       </section>
+
+      {page.deepGuide && page.deepGuide.length > 0 && (
+        <section className="mx-auto max-w-5xl px-6 pb-20">
+          <div className="rounded-3xl border border-slate-200 bg-slate-50/70 p-6 sm:p-10 space-y-8">
+            <div>
+              <span className="text-xs font-bold uppercase tracking-widest text-[#087fb9]">
+                Detailed Clinic Buyer&apos;s Guide
+              </span>
+              <h2 className="mt-2 text-2xl font-extrabold text-slate-900">
+                Complete Technical &amp; Cost Breakdown: {page.competitor} vs Synthycon
+              </h2>
+            </div>
+            {page.deepGuide.map((sec) => (
+              <div key={sec.heading} className="space-y-3 border-t border-slate-200/80 pt-6 first:border-t-0 first:pt-0">
+                <h3 className="text-lg font-bold text-slate-900">{sec.heading}</h3>
+                {sec.paragraphs.map((p, idx) => (
+                  <p key={idx} className="text-sm sm:text-base leading-relaxed text-slate-700">
+                    {p}
+                  </p>
+                ))}
+              </div>
+            ))}
+            <div className="flex flex-wrap gap-3 pt-4 border-t border-slate-200">
+              <Link
+                href="/0-percent-whatsapp-markup"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 px-4 py-2.5 text-xs font-bold text-white hover:bg-emerald-800"
+              >
+                Read Full 0% Meta Rate Card Breakdown <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+              <Link
+                href="/book-a-demo"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-bold text-slate-800 hover:bg-slate-50"
+              >
+                Schedule Migration Walkthrough
+              </Link>
+            </div>
+          </div>
+        </section>
+      )}
 
       <FooterSection />
     </main>

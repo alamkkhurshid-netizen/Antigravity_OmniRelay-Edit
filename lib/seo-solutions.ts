@@ -43,9 +43,9 @@ export const SEO_SOLUTIONS: Record<string, SolutionPageData> = {
           "Every booked call triggers an instant WhatsApp appointment confirmation with clinic details, fee, and booking reference.",
       },
       {
-        title: "Zero-Wait Warm Transfer to Front Desk",
+        title: "Instant Dial-108 & Desk Warm Transfer",
         description:
-          "Emergency triage (108 guidance) and front-desk escalations bridge directly to your receptionist number with zero post-transfer AI billing.",
+          "Urgent clinical emergencies bypass booking immediately, instruct callers to dial 108, and warm-transfer directly to your clinic desk with zero post-transfer AI billing.",
       },
     ],
     faqs: [
@@ -500,6 +500,100 @@ export const SEO_SOLUTIONS: Record<string, SolutionPageData> = {
         question: "Do you gate unhappy reviews or post fake AI reviews?",
         answer:
           "Never. Synthycon strictly follows Google Business Profile policies—inviting genuine reviews from verified visits with topic prompts and zero review gating.",
+      },
+    ],
+  },
+  "ai-receptionist-bengali": {
+    slug: "ai-receptionist-bengali",
+    title: "Bengali & Banglish AI Voice Receptionist for Clinics",
+    metaTitle: "Bengali & Banglish AI Clinic Receptionist (নমস্কার · EN/HI/BN) | Synthycon",
+    metaDescription:
+      "Native Bengali and Banglish AI voice receptionist for West Bengal & East India clinics. Understands mixed Bangla-English time words, checks real doctor schedules, and confirms slots on WhatsApp.",
+    keywords: [
+      "AI receptionist Bengali",
+      "Banglish clinic voice AI",
+      "Bengali medical receptionist software",
+      "West Bengal clinic appointment voice bot",
+    ],
+    eyebrow: "BENGALI & BANGLISH VOICE AI",
+    heroHeading: "Natural Bengali & Banglish AI Receptionist That Books Real OPD Slots",
+    heroSubheading:
+      "Patients across Kolkata, Siliguri, Durgapur, and Dhaka rarely speak textbook pure Bengali or English on the phone—they switch naturally in one sentence. Maya on the Myna Voice Engine answers in natural Bengali, Banglish, Hindi, and English with zero IVR phone menus.",
+    audience: ["West Bengal Clinics", "Kolkata Polyclinics", "Diagnostic & Maternity Centres"],
+    highlights: [
+      {
+        title: "Banglish Code-Switching & Bengali Time Words",
+        description:
+          "Accurately resolves real patient speech such as 'kal shokal-e', 'porshu bikel-e', or 'shondhe 6-tar pore' against live doctor chamber schedules.",
+      },
+      {
+        title: "Zero 'Press 1' Drop-Offs for Elderly Callers",
+        description:
+          "Elderly callers simply speak naturally in Bengali or Hindi; Maya checks live leave blocks, doctor fees, and books verified slots directly.",
+      },
+      {
+        title: "0% Markup WhatsApp Confirmations & Missed Call Callback",
+        description:
+          "Unanswered rings trigger automated callback queues and bilingual WhatsApp self-booking links paying Meta's direct rate with zero surcharge.",
+      },
+    ],
+    faqs: [
+      {
+        question: "Can Maya handle mixed Bengali and English in the same sentence?",
+        answer:
+          "Yes. Banglish callers frequently mix medical terms and dates in English with conversational Bengali. Our pipeline handles mixed utterances out of the box alongside Hindi/Hinglish and Indian English.",
+      },
+      {
+        question: "What happens if a Bengali caller asks an urgent medical or diagnostic question?",
+        answer:
+          "Synthycon is strictly non-diagnostic. Urgent symptoms trigger an immediate dial-108 instruction and warm-transfer to your reception desk; general questions route from clinic-approved FAQ knowledge only.",
+      },
+    ],
+  },
+  "clinic-voice-agent-kolkata": {
+    slug: "clinic-voice-agent-kolkata",
+    title: "Clinic Voice Agent & OPD Automation in Kolkata",
+    metaTitle: "AI Clinic Voice Agent for Kolkata Hospitals & Polyclinics | Synthycon",
+    metaDescription:
+      "Engineered in Kolkata by THERASYNERGY BIOMEDEX LLP: 033 landline & mobile AI call pickup, Salt Lake to Behala multi-chamber visiting doctor locking, and 0% markup WhatsApp.",
+    keywords: [
+      "clinic voice agent Kolkata",
+      "Kolkata hospital AI receptionist",
+      "AI appointment booking Kolkata polyclinic",
+      "visiting doctor scheduling Salt Lake Park Street",
+    ],
+    eyebrow: "BUILT IN KOLKATA · MULTILINGUAL OPD OS",
+    heroHeading: "24/7 Clinic Voice Agent & Multi-Chamber OPD Sync Built for Kolkata",
+    heroSubheading:
+      "Whether your specialists practice across Salt Lake, New Town, Park Street, Ballygunge, Behala, Gariahat, or Howrah, Synthycon keeps 033 clinic lines answered in Bengali, Hindi, and English while locking visiting-doctor chambers so no specialist gets double-booked.",
+    audience: ["Kolkata Polyclinics", "Salt Lake & New Town Clinics", "South & North Kolkata Hospitals"],
+    highlights: [
+      {
+        title: "033 Landline Forwarding & After-Hours Capture",
+        description:
+          "Keep your existing clinic phone number across Salt Lake, Ballygunge, or Behala—unanswered rings forward to Maya and log every missed caller for instant recovery.",
+      },
+      {
+        title: "Multi-Chamber Visiting Doctor Conflict Lock",
+        description:
+          "Built for Kolkata specialists who split morning, evening, and alternate-day sittings across multiple clinics—blocking overlapping slots automatically.",
+      },
+      {
+        title: "Puja, Strike & Doctor-Leave One-Tap Cascades",
+        description:
+          "When a specialist cancels an evening chamber due to traffic or hospital surgery, Admin Agent identifies every impacted slot and queues approved WhatsApp reschedule notices in seconds.",
+      },
+    ],
+    faqs: [
+      {
+        question: "Do clinics in Kolkata need a new phone number or SIM?",
+        answer:
+          "No. Keep your published Google Maps landline or mobile number. Unanswered or busy calls forward via SIP/carrier routing straight to Synthycon.",
+      },
+      {
+        question: "Where is Synthycon based and supported from?",
+        answer:
+          "Synthycon is built and operated from Kolkata, West Bengal by THERASYNERGY BIOMEDEX LLP (LLPIN: ACJ-4420) with India-residency data hosting in Mumbai.",
       },
     ],
   },

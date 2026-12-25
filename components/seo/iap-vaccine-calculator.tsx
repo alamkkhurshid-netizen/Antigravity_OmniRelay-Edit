@@ -123,7 +123,18 @@ export function IapVaccineCalculator() {
         </div>
       )}
 
-      <div className="mt-6 flex flex-col gap-4 rounded-2xl bg-[#071426] p-5 text-white sm:flex-row sm:items-center sm:justify-between">
+      <div className="mt-4 rounded-xl border border-slate-200 bg-white/80 px-4 py-2.5 text-[11.5px] text-slate-600 flex flex-wrap items-center justify-between gap-2">
+        <span>
+          <strong className="text-slate-900">Sources:</strong>{" "}
+          <span title="Indian Academy of Pediatrics Advisory Committee on Vaccines and Immunization Practices">IAP ACVIP (2023–2024 schedule)</span> &amp;{" "}
+          <span title="Government of India Universal Immunization Programme">Govt. of India UIP</span>.
+        </span>
+        <span className="font-medium text-slate-700">
+          Informational estimator only — not medical advice. Always confirm due dates &amp; brands with your pediatrician.
+        </span>
+      </div>
+
+      <div className="mt-5 flex flex-col gap-4 rounded-2xl bg-[#071426] p-5 text-white sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-start gap-3">
           <div className="grid size-10 place-items-center rounded-xl bg-teal-500/20 text-teal-300 shrink-0">
             <QrCode className="size-5" />
