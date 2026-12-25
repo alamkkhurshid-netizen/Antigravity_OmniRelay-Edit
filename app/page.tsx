@@ -125,6 +125,7 @@ const homeGraph = graph([
       "https://care.synthycon.com",
       "https://www.linkedin.com/company/144209700/",
       "https://x.com/synthycon",
+      "https://github.com/Synthycon",
     ],
   },
   {
