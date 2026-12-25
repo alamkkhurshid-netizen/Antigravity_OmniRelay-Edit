@@ -120,7 +120,12 @@ const homeGraph = graph([
         availableLanguage: ["English", "Hindi", "Bengali"],
       },
     ],
-    sameAs: [SITE, "https://care.synthycon.com"],
+    sameAs: [
+      SITE,
+      "https://care.synthycon.com",
+      "https://www.linkedin.com/company/144209700/",
+      "https://x.com/synthycon",
+    ],
   },
   {
     "@type": "Person",
