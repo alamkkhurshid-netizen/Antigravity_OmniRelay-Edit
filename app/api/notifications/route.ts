@@ -10,7 +10,11 @@ export async function GET() {
 
   const shouldReconcile = shouldRunOrgSync(`notif:${organization.id}`, 60_000);
   if (shouldReconcile) {
-    await supabase.rpc("refresh_priority_action_alerts", { p_organization_id: organization.id }).catch(() => null);
+    try {
+      await supabase.rpc("refresh_priority_action_alerts", { p_organization_id: organization.id });
+    } catch {
+      // Non-blocking alert reconciliation
+    }
   }
   const [, , unreadConversations] = await Promise.all([
     shouldReconcile
