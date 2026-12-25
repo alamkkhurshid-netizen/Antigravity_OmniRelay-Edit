@@ -75,7 +75,7 @@ export function VisitingConsultants({
                         {doc.name}
                       </h3>
                       {doc.qualifications && (
-                        <div className="text-[11px] text-slate-600 font-medium mt-0.5">
+                        <div className="text-xs text-slate-600 font-medium mt-0.5">
                           {doc.qualifications}
                         </div>
                       )}
@@ -84,24 +84,24 @@ export function VisitingConsultants({
                           {doc.specialization}
                         </span>
                         {doc.experienceYears !== null && doc.experienceYears !== undefined && (
-                          <span className="inline-block rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">
+                          <span className="inline-block rounded-md bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600">
                             {doc.experienceYears} yrs exp
                           </span>
                         )}
                         {doc.registrationNumber && (
-                          <span className="inline-block rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-mono text-slate-500" title="Medical Registration Number">
+                          <span className="inline-block rounded-md bg-slate-100 px-2 py-0.5 text-xs font-mono text-slate-500" title="Medical Registration Number">
                             Reg: {doc.registrationNumber}
                           </span>
                         )}
                       </div>
                     </div>
                     {isVisitingOnSelectedDate ? (
-                      <span className="rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-1 text-[11px] font-extrabold flex items-center gap-1 shrink-0">
+                      <span className="rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-1 text-xs font-extrabold flex items-center gap-1 shrink-0">
                         <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
                         Visiting {dayInfo.weekdayName.slice(0, 3)}
                       </span>
                     ) : (
-                      <span className="rounded-lg bg-slate-100 px-2 py-1 text-[11px] font-semibold text-slate-600 shrink-0">
+                      <span className="rounded-lg bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-600 shrink-0">
                         {doc.chambers[0] || "Chamber"}
                       </span>
                     )}
@@ -116,7 +116,7 @@ export function VisitingConsultants({
                         )}
                       </span>
                       {doc.queueEnabled && (
-                        <span className="text-[10px] bg-emerald-50 text-emerald-700 border border-emerald-200 px-1.5 py-0.5 rounded font-bold">
+                        <span className="text-xs bg-emerald-50 text-emerald-700 border border-emerald-200 px-1.5 py-0.5 rounded font-bold">
                           WhatsApp Active
                         </span>
                       )}
@@ -147,13 +147,13 @@ export function VisitingConsultants({
 
                   <div className="mt-4 pt-3 border-t border-slate-100">
                     <div className="flex items-center justify-between mb-2">
-                      <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+                      <div className="text-xs font-bold text-slate-400 uppercase tracking-wider">
                         Weekly Recurring Shifts ({doc.shifts.length})
                       </div>
                       <button
                         type="button"
                         onClick={() => setEditingDoctor(doc)}
-                        className="text-[11px] font-bold text-teal-600 hover:text-teal-700 hover:underline"
+                        className="text-xs font-bold text-teal-600 hover:text-teal-700 hover:underline"
                       >
                         Edit Timings
                       </button>
@@ -178,7 +178,7 @@ export function VisitingConsultants({
                             <span className="text-slate-600">
                               {shift.startTime}–{shift.endTime}
                             </span>
-                            <span className="text-[10px] text-teal-700 font-semibold">
+                            <span className="text-xs text-teal-700 font-semibold">
                               ({shift.chamber})
                             </span>
                           </button>
@@ -213,7 +213,7 @@ export function VisitingConsultants({
                   </div>
 
                   <div className="flex items-center gap-3">
-                    <span className="text-[11px] text-slate-400 font-medium">
+                    <span className="text-xs text-slate-400 font-medium">
                       {doc.shifts.length} shift{doc.shifts.length === 1 ? "" : "s"}
                     </span>
                     {doc.shifts.length > 0 && (

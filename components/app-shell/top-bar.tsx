@@ -44,11 +44,11 @@ export function TopBar({
   signingOut,
 }: TopBarProps) {
   return (
-    <header className="flex min-h-20 items-center justify-between gap-3 sm:min-h-24">
+    <header className="sticky top-0 z-20 -mx-4 mb-5 flex min-h-16 items-center justify-between gap-3 border-b border-slate-200/80 bg-white/95 px-4 backdrop-blur-sm sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
       <div className="flex min-w-0 items-center gap-3">
         <button
           type="button"
-          className="grid size-11 shrink-0 place-items-center rounded-xl border border-[#d7e3ec] bg-white text-[#30516b] shadow-[0_8px_20px_#0d4d7d0d] lg:hidden cursor-pointer"
+          className="grid size-10 shrink-0 place-items-center rounded-xl border border-slate-200 bg-white text-slate-600 lg:hidden cursor-pointer"
           aria-label="Open navigation"
           aria-controls="workspace-navigation"
           aria-expanded={mobileNavOpen}
@@ -58,8 +58,8 @@ export function TopBar({
         </button>
         <Brand compact className="lg:hidden shrink-0" />
         <div className="min-w-0">
-          <small className="or-type-label text-[#407c9d]">WORKSPACE</small>
-          <h1 className="or-type-section mt-1 truncate text-[#173047]">{title}</h1>
+          <small className="text-xs font-bold uppercase tracking-wider text-[#2E37A4]">WORKSPACE</small>
+          <h1 className="truncate text-lg sm:text-xl font-bold tracking-tight text-slate-900">{title}</h1>
         </div>
       </div>
 
@@ -221,7 +221,7 @@ export function TopBar({
         {/* User Account Menu */}
         <div className="relative">
           <button
-            className="grid size-11 place-items-center rounded-xl bg-[linear-gradient(145deg,#1c789c,#243f9a)] text-sm font-black text-white shadow-[0_8px_20px_#0d4d7d0d] cursor-pointer"
+            className="grid size-10 place-items-center rounded-xl bg-gradient-to-br from-[#2E37A4] to-[#0F766E] text-sm font-bold text-white shadow-xs cursor-pointer"
             aria-label="Open account menu"
             aria-expanded={accountOpen}
             onClick={() => setAccountOpen(!accountOpen)}
@@ -229,18 +229,18 @@ export function TopBar({
             {email.slice(0, 1).toUpperCase()}
           </button>
           {accountOpen && (
-            <div className="absolute right-0 top-12 z-50 flex w-60 flex-col gap-2 rounded-2xl border border-[#d7e3ec] bg-white p-4 text-sm shadow-2xl">
-              <span className="text-[#718397]">Signed in as</span>
-              <b className="truncate text-[#173047]">{email}</b>
+            <div className="absolute right-0 top-12 z-50 flex w-60 flex-col gap-2 rounded-2xl border border-slate-200 bg-white p-4 text-sm shadow-2xl">
+              <span className="text-slate-500">Signed in as</span>
+              <b className="truncate text-slate-900">{email}</b>
               <Link
-                className="mt-1 min-h-11 rounded-lg px-2 py-3 font-bold text-[#177b73] hover:bg-[#effaf8]"
+                className="mt-1 min-h-10 rounded-lg px-2 py-2.5 font-semibold text-[#2E37A4] hover:bg-[#EEF0FA]"
                 href="/app/settings"
                 onClick={() => setAccountOpen(false)}
               >
                 Business setup
               </Link>
               <button
-                className="min-h-11 rounded-lg px-2 py-3 text-left font-bold text-[#a72e2e] hover:bg-[#fff4f4] disabled:opacity-60 cursor-pointer"
+                className="min-h-10 rounded-lg px-2 py-2.5 text-left font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-60 cursor-pointer"
                 onClick={signOut}
                 disabled={signingOut}
               >

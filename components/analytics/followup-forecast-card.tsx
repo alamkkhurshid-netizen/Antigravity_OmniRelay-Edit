@@ -74,7 +74,7 @@ export function FollowUpForecastCard() {
     <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <span className="text-[11px] font-bold uppercase tracking-widest text-teal-600">
+          <span className="text-xs font-bold uppercase tracking-widest text-teal-600">
             FORWARD PATIENT FLOW &amp; REVENUE FORECAST
           </span>
           <h3 className="mt-1 text-lg font-bold text-slate-900">
@@ -113,7 +113,7 @@ export function FollowUpForecastCard() {
           <div className="mt-2 text-2xl font-bold text-slate-900">
             {loading ? "…" : data?.totalExpectedVisits ?? 0}
           </div>
-          <div className="mt-1 text-[11px] text-slate-500">
+          <div className="mt-1 text-xs text-slate-500">
             {data?.bookedCount ?? 0} booked · {data?.pendingCount ?? 0} pending outreach
           </div>
         </div>
@@ -126,7 +126,7 @@ export function FollowUpForecastCard() {
           <div className="mt-2 text-2xl font-bold text-emerald-700">
             ₹{loading ? "…" : (data?.totalProjectedRevenueInr ?? 0).toLocaleString("en-IN")}
           </div>
-          <div className="mt-1 text-[11px] text-slate-500">
+          <div className="mt-1 text-xs text-slate-500">
             Calculated from per-doctor consultation fees
           </div>
         </div>
@@ -163,7 +163,7 @@ export function FollowUpForecastCard() {
               <button
                 type="button"
                 onClick={() => setSelectedDate(null)}
-                className="text-[11px] font-semibold text-teal-600 hover:underline"
+                className="text-xs font-semibold text-teal-600 hover:underline"
               >
                 Show all dates
               </button>
@@ -188,7 +188,7 @@ export function FollowUpForecastCard() {
                   >
                     <div>
                       <div className="font-semibold">{d.date}</div>
-                      <div className={`text-[11px] ${active ? "text-teal-100" : "text-slate-500"}`}>
+                      <div className={`text-xs ${active ? "text-teal-100" : "text-slate-500"}`}>
                         {d.count} visit{d.count === 1 ? "" : "s"} · ₹{d.projectedRevenueInr.toLocaleString("en-IN")}
                       </div>
                     </div>
@@ -212,7 +212,7 @@ export function FollowUpForecastCard() {
               </p>
             ) : (
               <table className="w-full text-left text-xs">
-                <thead className="border-b border-slate-200 text-[11px] uppercase text-slate-500">
+                <thead className="border-b border-slate-200 text-xs uppercase text-slate-500">
                   <tr>
                     <th className="py-2 pr-3">Patient</th>
                     <th className="py-2 pr-3">Case / Vaccine</th>
@@ -227,7 +227,7 @@ export function FollowUpForecastCard() {
                     <tr key={item.id} className="hover:bg-slate-50">
                       <td className="py-2 pr-3 font-medium text-slate-900">
                         <div>{item.patient_name}</div>
-                        <div className="text-[11px] text-slate-400">{item.patient_phone}</div>
+                        <div className="text-xs text-slate-400">{item.patient_phone}</div>
                       </td>
                       <td className="py-2 pr-3">
                         <span className="inline-flex items-center gap-1 font-medium text-slate-800">
@@ -241,19 +241,19 @@ export function FollowUpForecastCard() {
                           {TYPE_LABELS[item.followup_type] || item.followup_type}
                         </span>
                         {item.vaccine_name && (
-                          <div className="text-[11px] text-teal-700">
+                          <div className="text-xs text-teal-700">
                             {item.vaccine_name}
                             {item.dose_number ? ` (${item.dose_number})` : ""}
                           </div>
                         )}
-                        {item.reason && <div className="text-[11px] text-slate-500">{item.reason}</div>}
+                        {item.reason && <div className="text-xs text-slate-500">{item.reason}</div>}
                       </td>
                       <td className="py-2 pr-3 text-slate-700">{item.doctor_name || "Clinic OPD"}</td>
                       <td className="py-2 pr-3 text-slate-600">{item.date_key}</td>
                       <td className="py-2 pr-3 font-semibold text-emerald-700">₹{item.estimated_fee_inr}</td>
                       <td className="py-2">
                         <span
-                          className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase ${
+                          className={`rounded-full px-2 py-0.5 text-xs font-semibold uppercase ${
                             item.status === "booked"
                               ? "bg-emerald-100 text-emerald-800"
                               : item.status === "notified"

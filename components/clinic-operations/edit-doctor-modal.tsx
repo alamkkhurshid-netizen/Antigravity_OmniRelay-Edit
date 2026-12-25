@@ -272,7 +272,7 @@ export function EditDoctorModal({
                     >
                       {/* Day Selector */}
                       <div className="w-full md:w-36">
-                        <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">
+                        <label className="block text-xs font-bold text-slate-500 uppercase mb-1">
                           Day
                         </label>
                         <select
@@ -293,7 +293,7 @@ export function EditDoctorModal({
                       {/* Start - End Time */}
                       <div className="flex-1 flex items-center gap-2">
                         <div className="flex-1">
-                          <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">
+                          <label className="block text-xs font-bold text-slate-500 uppercase mb-1">
                             Start Time
                           </label>
                           <input
@@ -308,7 +308,7 @@ export function EditDoctorModal({
                         </div>
                         <span className="text-slate-400 mt-4">–</span>
                         <div className="flex-1">
-                          <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">
+                          <label className="block text-xs font-bold text-slate-500 uppercase mb-1">
                             End Time
                           </label>
                           <input
@@ -325,7 +325,7 @@ export function EditDoctorModal({
 
                       {/* Chamber Location */}
                       <div className="w-full md:w-36">
-                        <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">
+                        <label className="block text-xs font-bold text-slate-500 uppercase mb-1">
                           Chamber Room
                         </label>
                         <select
@@ -349,7 +349,7 @@ export function EditDoctorModal({
 
                       {/* Slot Interval */}
                       <div className="w-full md:w-24">
-                        <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">
+                        <label className="block text-xs font-bold text-slate-500 uppercase mb-1">
                           Slot
                         </label>
                         <select

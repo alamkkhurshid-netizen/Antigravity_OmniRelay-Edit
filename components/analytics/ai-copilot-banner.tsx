@@ -27,7 +27,7 @@ export function AiCopilotBanner({
               <h2 className="text-base font-bold text-[#0d3b37]">
                 AI Operations Copilot
               </h2>
-              <span className="rounded-full bg-[#d7f3ec] px-2.5 py-0.5 text-[10px] font-black uppercase text-[#148261]">
+              <span className="rounded-full bg-[#d7f3ec] px-2.5 py-0.5 text-xs font-black uppercase text-[#148261]">
                 {aiInsights?.source === "gemini"
                   ? "Gemini 2.5 Flash Verified"
                   : "Deterministic Rule Engine"}
@@ -91,8 +91,8 @@ export function AiCopilotBanner({
                 priority: "medium",
               },
             ]).map((act, i) => (
-              <div key={i} className="flex items-start gap-1.5 text-[11px] leading-tight text-[#0f354a]">
-                <span className="shrink-0 rounded bg-[#e0f2fe] px-1.5 py-0.5 text-[10px] font-bold text-[#0369a1]">
+              <div key={i} className="flex items-start gap-1.5 text-xs leading-tight text-[#0f354a]">
+                <span className="shrink-0 rounded bg-[#e0f2fe] px-1.5 py-0.5 text-xs font-bold text-[#0369a1]">
                   {act.role}
                 </span>
                 <span>{act.action}</span>

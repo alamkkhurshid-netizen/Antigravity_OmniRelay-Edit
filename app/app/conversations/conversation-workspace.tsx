@@ -56,7 +56,7 @@ export function ConversationWorkspace({
           <span className={`h-2 w-2 shrink-0 rounded-full ${state.realtimeStatus === "live" ? "bg-teal" : "bg-amber-500"}`} />
           <span className="truncate font-semibold">{connection.display_name ?? "WhatsApp Business"}</span>
           <span className="hidden text-muted-foreground sm:inline">· {connection.display_address ?? "Connected"}</span>
-          {state.realtimeStatus !== "live" && <span className="hidden text-[11px] text-muted-foreground md:inline">· Reconnecting…</span>}
+          {state.realtimeStatus !== "live" && <span className="hidden text-xs text-muted-foreground md:inline">· Reconnecting…</span>}
         </div>
         <button type="button" className="rounded-md bg-primary px-2.5 py-1 text-xs font-semibold text-primary-foreground shadow-sm transition hover:opacity-90" onClick={() => state.openTemplateComposer(false)}>New conversation</button>
       </header>

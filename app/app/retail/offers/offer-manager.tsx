@@ -122,7 +122,7 @@ export function OfferManager({ initialDiscounts }: Props) {
                   {d.description && (
                     <p className="text-xs text-slate-600 mt-2 line-clamp-1">{d.description}</p>
                   )}
-                  <div className="mt-3 space-y-1 text-[11px] text-slate-500">
+                  <div className="mt-3 space-y-1 text-xs text-slate-500">
                     {d.min_order_amount > 0 && <p>Min Order: ₹{d.min_order_amount}</p>}
                     {d.max_discount_amount && <p>Max Cap: ₹{d.max_discount_amount}</p>}
                     {d.expires_at && (
@@ -134,7 +134,7 @@ export function OfferManager({ initialDiscounts }: Props) {
                   </div>
                 </div>
 
-                <div className="mt-4 pt-3 border-t border-slate-200 flex items-center justify-between text-[11px] text-slate-400">
+                <div className="mt-4 pt-3 border-t border-slate-200 flex items-center justify-between text-xs text-slate-400">
                   <span>Used {d.times_used} times</span>
                   <span className="font-semibold text-emerald-600 flex items-center gap-0.5">
                     <Check className="size-3" /> Active
@@ -162,7 +162,7 @@ export function OfferManager({ initialDiscounts }: Props) {
             <div>
               <div className="flex items-center justify-between mb-2">
                 <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Tier 1</span>
-                <span className="text-[10px] font-bold bg-slate-100 text-slate-700 px-2 py-0.5 rounded-full">New</span>
+                <span className="text-xs font-bold bg-slate-100 text-slate-700 px-2 py-0.5 rounded-full">New</span>
               </div>
               <h3 className="text-base font-extrabold text-slate-900">Bronze</h3>
               <p className="text-xs text-slate-500 mt-1">Starting tier for all new buyers.</p>
@@ -175,7 +175,7 @@ export function OfferManager({ initialDiscounts }: Props) {
                 </li>
               </ul>
             </div>
-            <p className="mt-4 pt-3 border-t border-slate-100 text-[11px] text-slate-400 font-medium">
+            <p className="mt-4 pt-3 border-t border-slate-100 text-xs text-slate-400 font-medium">
               Spend: ₹0+
             </p>
           </div>
@@ -184,7 +184,7 @@ export function OfferManager({ initialDiscounts }: Props) {
             <div>
               <div className="flex items-center justify-between mb-2">
                 <span className="text-xs font-bold text-indigo-600 uppercase tracking-wider">Tier 2</span>
-                <span className="text-[10px] font-bold bg-indigo-100 text-indigo-700 px-2 py-0.5 rounded-full">5% OFF</span>
+                <span className="text-xs font-bold bg-indigo-100 text-indigo-700 px-2 py-0.5 rounded-full">5% OFF</span>
               </div>
               <h3 className="text-base font-extrabold text-slate-900">Silver</h3>
               <p className="text-xs text-slate-500 mt-1">Repeat shoppers with 2+ completed orders.</p>
@@ -197,7 +197,7 @@ export function OfferManager({ initialDiscounts }: Props) {
                 </li>
               </ul>
             </div>
-            <p className="mt-4 pt-3 border-t border-indigo-100 text-[11px] text-indigo-600 font-medium">
+            <p className="mt-4 pt-3 border-t border-indigo-100 text-xs text-indigo-600 font-medium">
               Spend: ₹3,000+ or 2 orders
             </p>
           </div>
@@ -206,7 +206,7 @@ export function OfferManager({ initialDiscounts }: Props) {
             <div>
               <div className="flex items-center justify-between mb-2">
                 <span className="text-xs font-bold text-amber-600 uppercase tracking-wider">Tier 3</span>
-                <span className="text-[10px] font-bold bg-amber-100 text-amber-700 px-2 py-0.5 rounded-full">10% OFF</span>
+                <span className="text-xs font-bold bg-amber-100 text-amber-700 px-2 py-0.5 rounded-full">10% OFF</span>
               </div>
               <h3 className="text-base font-extrabold text-slate-900">Gold</h3>
               <p className="text-xs text-slate-500 mt-1">High-value repeat customers.</p>
@@ -219,7 +219,7 @@ export function OfferManager({ initialDiscounts }: Props) {
                 </li>
               </ul>
             </div>
-            <p className="mt-4 pt-3 border-t border-amber-100 text-[11px] text-amber-700 font-medium">
+            <p className="mt-4 pt-3 border-t border-amber-100 text-xs text-amber-700 font-medium">
               Spend: ₹10,000+ or 5 orders
             </p>
           </div>
@@ -228,7 +228,7 @@ export function OfferManager({ initialDiscounts }: Props) {
             <div>
               <div className="flex items-center justify-between mb-2">
                 <span className="text-xs font-bold text-purple-600 uppercase tracking-wider">VIP Tier</span>
-                <span className="text-[10px] font-bold bg-purple-100 text-purple-700 px-2 py-0.5 rounded-full">15% OFF</span>
+                <span className="text-xs font-bold bg-purple-100 text-purple-700 px-2 py-0.5 rounded-full">15% OFF</span>
               </div>
               <h3 className="text-base font-extrabold text-slate-900 flex items-center gap-1">
                 Platinum <Sparkles className="size-4 text-purple-600" />
@@ -246,7 +246,7 @@ export function OfferManager({ initialDiscounts }: Props) {
                 </li>
               </ul>
             </div>
-            <p className="mt-4 pt-3 border-t border-purple-100 text-[11px] text-purple-700 font-medium">
+            <p className="mt-4 pt-3 border-t border-purple-100 text-xs text-purple-700 font-medium">
               Spend: ₹25,000+ or 10 orders
             </p>
           </div>

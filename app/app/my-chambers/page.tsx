@@ -76,26 +76,26 @@ export default async function MyChambersPage() {
 
   return (
     <main className="mx-auto max-w-5xl p-4 sm:p-6 space-y-5">
-      <div className="rounded-2xl bg-gradient-to-br from-[#071426] to-[#0B2A4A] p-5 text-white flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <div className="grid size-11 place-items-center rounded-xl bg-[#18bfc5]/20 text-[#18bfc5]">
+      <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-center gap-3.5">
+          <div className="grid size-11 place-items-center rounded-xl bg-[#EEF0FA] text-[#2E37A4]">
             <Stethoscope className="size-5" />
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <span className="font-mono text-xs font-bold bg-[#18bfc5]/20 text-[#18bfc5] px-2 py-0.5 rounded">
+              <span className="font-mono text-xs font-bold bg-[#EEF0FA] text-[#2E37A4] px-2 py-0.5 rounded">
                 {myDoc.doc_code}
               </span>
-              <span className="text-xs text-slate-300">{myDoc.specialty || "Consultant"}</span>
+              <span className="text-xs font-medium text-slate-500">{myDoc.specialty || "Consultant"}</span>
             </div>
-            <h1 className="text-lg font-extrabold mt-0.5">Dr. {myDoc.full_name} — All Chambers Schedule</h1>
+            <h1 className="text-lg font-bold text-slate-900 mt-0.5">Dr. {myDoc.full_name} — All Chambers Schedule</h1>
           </div>
         </div>
         <div className="flex items-center gap-2">
           <Link
             href={`/doc/${myDoc.doc_code}`}
             target="_blank"
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#18bfc5] px-3 py-2 text-xs font-bold text-slate-950"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#2E37A4] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#232a82] transition-colors"
           >
             Public Chamber Link <ExternalLink className="size-3.5" />
           </Link>
@@ -113,10 +113,10 @@ export default async function MyChambersPage() {
           <div key={orgId} className="rounded-xl border border-slate-200 bg-white p-3.5 flex items-center justify-between gap-2 shadow-sm">
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
-                <Building2 className="size-3.5 text-[#087fb9] shrink-0" />
+                <Building2 className="size-3.5 text-[#2E37A4] shrink-0" />
                 <span className="text-xs font-bold text-slate-900 truncate">{info.clinicName}</span>
               </div>
-              <div className="mt-1 flex items-center gap-1.5 text-[10px]">
+              <div className="mt-1 flex items-center gap-1.5 text-xs">
                 <span
                   className={`px-1.5 py-0.5 rounded font-bold uppercase ${
                     info.role === "owner" ? "bg-indigo-100 text-indigo-800" : "bg-amber-100 text-amber-800"
@@ -127,7 +127,7 @@ export default async function MyChambersPage() {
                 {info.clnCode && <span className="font-mono text-slate-500">{info.clnCode}</span>}
               </div>
             </div>
-            <span className="text-[10px] font-semibold text-slate-500">
+            <span className="text-xs font-semibold text-slate-500">
               {info.paymentMode === "online_and_offline" ? "Online + Counter" : "Pay at Clinic"}
             </span>
           </div>
@@ -141,7 +141,7 @@ export default async function MyChambersPage() {
       <section className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 shadow-sm space-y-3">
         <div className="flex items-center justify-between">
           <h2 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
-            <Calendar className="size-4 text-[#087fb9]" /> Upcoming Appointments Across All Chambers (Next 7 Days)
+            <Calendar className="size-4 text-[#2E37A4]" /> Upcoming Appointments Across All Chambers (Next 7 Days)
           </h2>
           <span className="text-xs font-semibold text-slate-500">{(appointments ?? []).length} bookings</span>
         </div>
@@ -158,14 +158,14 @@ export default async function MyChambersPage() {
                     <div className="flex items-center gap-2">
                       <span className="text-xs font-bold text-slate-900">{appt.customer_name || "Patient"}</span>
                       <span
-                        className={`px-1.5 py-0.5 rounded text-[10px] font-bold uppercase ${
+                        className={`px-1.5 py-0.5 rounded text-xs font-bold uppercase ${
                           clinic?.role === "owner" ? "bg-indigo-100 text-indigo-800" : "bg-amber-100 text-amber-800"
                         }`}
                       >
                         {clinic?.role === "owner" ? "My Clinic" : "Visiting"} · {clinic?.clinicName || "Clinic"}
                       </span>
                     </div>
-                    <div className="text-[11px] text-slate-500 flex items-center gap-2">
+                    <div className="text-xs text-slate-500 flex items-center gap-2">
                       <Clock className="size-3" />
                       {new Date(appt.starts_at).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}
                       {appt.service_name ? ` · ${appt.service_name}` : ""}
@@ -173,11 +173,11 @@ export default async function MyChambersPage() {
                   </div>
                   <div className="flex items-center gap-2">
                     {appt.reschedule_status === "awaiting_patient_choice" && (
-                      <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold">
+                      <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-xs font-bold">
                         Leave · Awaiting Patient
                       </span>
                     )}
-                    <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-bold uppercase">
+                    <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-xs font-bold uppercase">
                       {appt.status}
                     </span>
                   </div>

@@ -24,7 +24,7 @@ export function ContactSidebar({
           <div className="border-b border-border pb-3 text-center">
             <span className="mx-auto grid h-10 w-10 place-items-center rounded-full bg-secondary text-xs font-bold text-secondary-foreground">{activeName.slice(0, 1).toUpperCase()}</span>
             <h2 className="mt-1.5 text-xs font-semibold text-foreground truncate">{activeName}</h2>
-            <p className="mt-0.5 text-[11px] text-muted-foreground">{active.ai_paused ? "Human takeover active" : "AI assist ready"}</p>
+            <p className="mt-0.5 text-xs text-muted-foreground">{active.ai_paused ? "Human takeover active" : "AI assist ready"}</p>
           </div>
           <Tabs.Root defaultValue="info" className="mt-2.5">
             <Tabs.List className="grid grid-cols-3 rounded-lg bg-muted p-0.5" aria-label="Patient context">
@@ -51,8 +51,8 @@ export function ContactSidebar({
                     <Accordion.Trigger className="flex w-full items-center justify-between px-2.5 py-2 text-left text-xs font-semibold">Appointments <ChevronDown className="h-3.5 w-3.5 text-muted-foreground transition data-[state=open]:rotate-180" /></Accordion.Trigger>
                   </Accordion.Header>
                   <Accordion.Content className="px-2.5 pb-2 text-xs text-muted-foreground">
-                    <p className="text-[11px]">View booking context and history.</p>
-                    <a className="mt-1 inline-block text-[11px] font-semibold text-primary" href="/app/appointments">Open visits →</a>
+                    <p className="text-xs">View booking context and history.</p>
+                    <a className="mt-1 inline-block text-xs font-semibold text-primary" href="/app/appointments">Open visits →</a>
                   </Accordion.Content>
                 </Accordion.Item>
                 <Accordion.Item value="payments">
@@ -60,15 +60,15 @@ export function ContactSidebar({
                     <Accordion.Trigger className="flex w-full items-center justify-between px-2.5 py-2 text-left text-xs font-semibold">Payment links <ChevronDown className="h-3.5 w-3.5 text-muted-foreground transition data-[state=open]:rotate-180" /></Accordion.Trigger>
                   </Accordion.Header>
                   <Accordion.Content className="px-2.5 pb-2 text-xs text-muted-foreground">
-                    <p className="text-[11px]">Protected clinical payment workflow.</p>
-                    <a className="mt-1 inline-block text-[11px] font-semibold text-primary" href="/app/appointments">Open billing →</a>
+                    <p className="text-xs">Protected clinical payment workflow.</p>
+                    <a className="mt-1 inline-block text-xs font-semibold text-primary" href="/app/appointments">Open billing →</a>
                   </Accordion.Content>
                 </Accordion.Item>
               </Accordion.Root>
             </Tabs.Content>
             <Tabs.Content value="files" className="mt-2.5 rounded-lg border border-dashed border-border p-3 text-center text-xs text-muted-foreground">
               <FileText className="mx-auto h-4 w-4" />
-              <p className="mt-1 text-[11px]">No files in this chat.</p>
+              <p className="mt-1 text-xs">No files in this chat.</p>
             </Tabs.Content>
             <Tabs.Content value="care" className="mt-2.5">
               <Accordion.Root type="single" collapsible defaultValue="plan" className="rounded-lg border border-border">
@@ -77,8 +77,8 @@ export function ContactSidebar({
                     <Accordion.Trigger className="flex w-full items-center justify-between px-2.5 py-2 text-left text-xs font-semibold">Care plan <ChevronDown className="h-3.5 w-3.5 text-muted-foreground transition data-[state=open]:rotate-180" /></Accordion.Trigger>
                   </Accordion.Header>
                   <Accordion.Content className="px-2.5 pb-2 text-xs text-muted-foreground">
-                    <p className="text-[11px]">Care communication: {object(linked?.contact?.extra).care_communications_consent === false ? "not allowed" : "allowed"}.</p>
-                    <a className="mt-1 inline-block text-[11px] font-semibold text-primary" href="/app/care-plans">Care plans →</a>
+                    <p className="text-xs">Care communication: {object(linked?.contact?.extra).care_communications_consent === false ? "not allowed" : "allowed"}.</p>
+                    <a className="mt-1 inline-block text-xs font-semibold text-primary" href="/app/care-plans">Care plans →</a>
                   </Accordion.Content>
                 </Accordion.Item>
               </Accordion.Root>

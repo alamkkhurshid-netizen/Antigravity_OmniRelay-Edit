@@ -335,14 +335,14 @@ export function MedicineLookup({
           }}
           autoComplete="off"
           required
-          className="h-10 w-full rounded-xl border border-slate-200 bg-white pl-9 pr-3 text-sm font-medium text-slate-900 placeholder:text-slate-400 shadow-2xs transition focus:border-[#087fb9] focus:outline-none focus:ring-2 focus:ring-[#087fb9]/15"
+          className="h-10 w-full rounded-xl border border-slate-200 bg-white pl-9 pr-3 text-sm font-medium text-slate-900 placeholder:text-slate-400 shadow-2xs transition focus:border-[#2E37A4] focus:outline-none focus:ring-2 focus:ring-[#2E37A4]/15"
         />
       </div>
 
       {selection ? (
         <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-teal-200/80 bg-teal-50/70 px-3 py-1.5 text-xs">
           <div className="flex flex-wrap items-center gap-2 min-w-0">
-            <span className="inline-flex items-center gap-1 rounded-full bg-[#087fb9] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
+            <span className="inline-flex items-center gap-1 rounded-full bg-[#2E37A4] px-2 py-0.5 text-xs font-bold uppercase tracking-wider text-white">
               <Check className="size-3" />
               {selection.entryType === "generic" ? "Generic" : "Verified"}
             </span>
@@ -355,15 +355,15 @@ export function MedicineLookup({
           <button
             type="button"
             onClick={() => onChange(value, null)}
-            className="shrink-0 text-[11px] font-bold text-[#087fb9] hover:text-[#065f8c] cursor-pointer"
+            className="shrink-0 text-xs font-bold text-[#2E37A4] hover:text-[#065f8c] cursor-pointer"
           >
             Change
           </button>
         </div>
       ) : (
         value.trim().length >= 2 && (
-          <div className="mt-1.5 flex items-center gap-1.5 text-[11px] font-medium text-slate-500">
-            <Sparkles className="size-3 text-[#087fb9]" />
+          <div className="mt-1.5 flex items-center gap-1.5 text-xs font-medium text-slate-500">
+            <Sparkles className="size-3 text-[#2E37A4]" />
             <span>
               {loading
                 ? "Searching 2.4L+ Indian index & clinic formulary…"
@@ -389,7 +389,7 @@ export function MedicineLookup({
               }}
               className="flex w-full items-start gap-2.5 rounded-xl bg-teal-50/70 p-2.5 text-left transition hover:bg-teal-100/70 cursor-pointer"
             >
-              <span className="mt-0.5 inline-flex shrink-0 items-center gap-1 rounded-full bg-slate-900 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
+              <span className="mt-0.5 inline-flex shrink-0 items-center gap-1 rounded-full bg-slate-900 px-2 py-0.5 text-xs font-bold uppercase tracking-wider text-white">
                 <Plus className="size-3" /> Manual
               </span>
               <div className="min-w-0">
@@ -410,14 +410,14 @@ export function MedicineLookup({
                   className="flex w-full items-start gap-2.5 rounded-xl px-2.5 py-2 text-left transition hover:bg-slate-50 cursor-pointer"
                 >
                   <span
-                    className={`mt-0.5 shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
+                    className={`mt-0.5 shrink-0 rounded-full px-2 py-0.5 text-xs font-bold uppercase tracking-wider ${
                       entry.isRecent
                         ? "bg-amber-100 text-amber-800"
                         : entry.isClinicSaved
                           ? "bg-emerald-100 text-emerald-800"
                           : entry.entry_type === "generic"
                             ? "bg-indigo-100 text-indigo-800"
-                            : "bg-sky-100 text-[#087fb9]"
+                            : "bg-sky-100 text-[#2E37A4]"
                     }`}
                   >
                     {entry.isRecent
@@ -449,14 +449,14 @@ export function MedicineLookup({
                     }}
                     className="mt-1 flex w-full items-start gap-2.5 rounded-xl border-t border-slate-100 bg-slate-50/70 px-2.5 py-2 text-left transition hover:bg-slate-100 cursor-pointer"
                   >
-                    <span className="mt-0.5 inline-flex shrink-0 items-center gap-1 rounded-full bg-slate-800 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
+                    <span className="mt-0.5 inline-flex shrink-0 items-center gap-1 rounded-full bg-slate-800 px-2 py-0.5 text-xs font-bold uppercase tracking-wider text-white">
                       <Plus className="size-3" /> Manual
                     </span>
                     <div className="min-w-0">
                       <div className="text-xs font-bold text-slate-900">
                         Keep &ldquo;{value.trim()}&rdquo; as custom entry
                       </div>
-                      <div className="text-[11px] text-slate-500">
+                      <div className="text-xs text-slate-500">
                         Use your exact typed name and remember it for future visits
                       </div>
                     </div>

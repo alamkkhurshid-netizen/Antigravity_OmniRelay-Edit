@@ -23,7 +23,7 @@ export function ConciergeControl({
         <div className="p-6 md:p-8">
           <div className="mb-6 flex items-start justify-between">
             <div>
-              <span className="mb-3 inline-flex items-center gap-1.5 rounded-full bg-[#087fb9]/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-[#087fb9]">
+              <span className="mb-3 inline-flex items-center gap-1.5 rounded-full bg-[#2E37A4]/10 px-2.5 py-1 text-xs font-bold uppercase tracking-wider text-[#2E37A4]">
                 <Bot className="size-3" /> Clinic AI Concierge
               </span>
               <h3 className="mb-2 text-2xl font-bold text-slate-900">

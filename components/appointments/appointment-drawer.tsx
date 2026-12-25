@@ -390,7 +390,7 @@ export function AppointmentDrawer({
             <FolderArchive className="size-3.5 text-emerald-600" />
             <span>Health Vault</span>
             {vaultDocs.length > 0 && (
-              <span className="size-4 rounded-full bg-emerald-600 text-white text-[10px] flex items-center justify-center font-bold">
+              <span className="size-4 rounded-full bg-emerald-600 text-white text-xs flex items-center justify-center font-bold">
                 {vaultDocs.length}
               </span>
             )}
@@ -517,13 +517,13 @@ export function AppointmentDrawer({
 
                 <div className="mt-2.5 text-xs text-slate-600 flex items-center justify-between">
                   <span>Recipient: <b>{activeAppointment.customer_phone}</b></span>
-                  <span className="text-[11px] text-sky-700 bg-sky-100/60 px-2 py-0.5 rounded-full border border-sky-200">
+                  <span className="text-xs text-sky-700 bg-sky-100/60 px-2 py-0.5 rounded-full border border-sky-200">
                     Caller DID: 08047283676
                   </span>
                 </div>
 
                 <div className="mt-3 space-y-1.5">
-                  <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">Call Campaign & Persona:</span>
+                  <span className="text-xs font-bold text-slate-500 uppercase tracking-wider block">Call Campaign & Persona:</span>
                   <div className="grid grid-cols-2 gap-2">
                     <button
                       type="button"
@@ -533,7 +533,7 @@ export function AppointmentDrawer({
                       <span className="text-xs font-bold flex items-center gap-1">
                         <span>⏰ Pre-Visit Reminder</span>
                       </span>
-                      <span className="text-[10px] text-slate-500 line-clamp-2">
+                      <span className="text-xs text-slate-500 line-clamp-2">
                         Maya AI verifies attendance with {doctorName} for {slotTime}. Confirms or frees slot.
                       </span>
                     </button>
@@ -546,7 +546,7 @@ export function AppointmentDrawer({
                       <span className="text-xs font-bold flex items-center gap-1">
                         <span>🌟 Health Wellness Promo</span>
                       </span>
-                      <span className="text-[10px] text-slate-500 line-clamp-2">
+                      <span className="text-xs text-slate-500 line-clamp-2">
                         Maya AI pitches checkup packages & wellness tests with instant booking.
                       </span>
                     </button>
@@ -563,7 +563,7 @@ export function AppointmentDrawer({
                     <div className="flex-1">
                       <p>{voiceCallFeedback.text}</p>
                       {voiceCallFeedback.callSid && (
-                        <span className="text-[10px] font-mono text-slate-500 block mt-1">
+                        <span className="text-xs font-mono text-slate-500 block mt-1">
                           Call SID: {voiceCallFeedback.callSid}
                         </span>
                       )}
@@ -572,7 +572,7 @@ export function AppointmentDrawer({
                 )}
 
                 <div className="mt-3.5 flex items-center justify-between gap-2 pt-2 border-t border-sky-100">
-                  <span className="text-[10px] text-slate-400">
+                  <span className="text-xs text-slate-400">
                     PSTN/SIP Telecom • Ultra-low latency (&lt;500ms)
                   </span>
                   <button
@@ -696,7 +696,7 @@ export function AppointmentDrawer({
                   </div>
                   <div>
                     <h4 className="text-xs font-bold text-emerald-950">Digital Patient Health Vault</h4>
-                    <p className="text-[11px] text-emerald-800">Unified prescriptions, diagnostics, and patient-uploaded records</p>
+                    <p className="text-xs text-emerald-800">Unified prescriptions, diagnostics, and patient-uploaded records</p>
                   </div>
                 </div>
                 <button
@@ -769,7 +769,7 @@ export function AppointmentDrawer({
 
                 <div className="grid grid-cols-2 gap-2 text-xs">
                   <div>
-                    <label className="text-[11px] font-semibold text-slate-600 block mb-1">Record Type</label>
+                    <label className="text-xs font-semibold text-slate-600 block mb-1">Record Type</label>
                     <select
                       value={uploadType}
                       onChange={(e) => setUploadType(e.target.value)}
@@ -783,7 +783,7 @@ export function AppointmentDrawer({
                     </select>
                   </div>
                   <div>
-                    <label className="text-[11px] font-semibold text-slate-600 block mb-1">Custom Title (Optional)</label>
+                    <label className="text-xs font-semibold text-slate-600 block mb-1">Custom Title (Optional)</label>
                     <input
                       type="text"
                       placeholder="e.g. Complete Blood Count (CBC)"
@@ -795,7 +795,7 @@ export function AppointmentDrawer({
                 </div>
 
                 <div>
-                  <label className="text-[11px] font-semibold text-slate-600 block mb-1">Select File (PDF, JPG, PNG)</label>
+                  <label className="text-xs font-semibold text-slate-600 block mb-1">Select File (PDF, JPG, PNG)</label>
                   <input
                     type="file"
                     accept="application/pdf,image/*"
@@ -831,7 +831,7 @@ export function AppointmentDrawer({
 
             {/* Document Listing */}
             <div className="space-y-2">
-              <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block">
+              <span className="text-xs font-bold text-slate-500 uppercase tracking-wider block">
                 Vault Documents ({vaultDocs.length})
               </span>
 
@@ -844,7 +844,7 @@ export function AppointmentDrawer({
                 <div className="p-6 text-center border-2 border-dashed border-slate-200 rounded-2xl">
                   <FileText className="size-8 mx-auto text-slate-300 mb-1.5" />
                   <p className="text-xs font-semibold text-slate-700">No medical documents yet</p>
-                  <p className="text-[11px] text-slate-400 mt-0.5">
+                  <p className="text-xs text-slate-400 mt-0.5">
                     When the patient uploads lab reports via their PWA or WhatsApp, or when you attach prescriptions, they will be safely stored here.
                   </p>
                 </div>
@@ -874,20 +874,20 @@ export function AppointmentDrawer({
                               <span className="text-xs font-bold text-slate-900 truncate">
                                 {doc.title || "Clinical Document"}
                               </span>
-                              <span className="text-[9px] uppercase px-1.5 py-0.5 rounded-full font-bold bg-slate-100 text-slate-700">
+                              <span className="text-xs uppercase px-1.5 py-0.5 rounded-full font-bold bg-slate-100 text-slate-700">
                                 {typeLabel}
                               </span>
                               {isPatientUpload ? (
-                                <span className="text-[9px] px-1.5 py-0.5 rounded-full font-bold bg-amber-50 text-amber-700 border border-amber-200">
+                                <span className="text-xs px-1.5 py-0.5 rounded-full font-bold bg-amber-50 text-amber-700 border border-amber-200">
                                   Patient Uploaded
                                 </span>
                               ) : (
-                                <span className="text-[9px] px-1.5 py-0.5 rounded-full font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                <span className="text-xs px-1.5 py-0.5 rounded-full font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
                                   Doctor Issued
                                 </span>
                               )}
                             </div>
-                            <span className="text-[10px] text-slate-400 block mt-0.5">
+                            <span className="text-xs text-slate-400 block mt-0.5">
                               {new Date(doc.created_at).toLocaleDateString("en-IN", {
                                 day: "numeric",
                                 month: "short",
@@ -911,7 +911,7 @@ export function AppointmentDrawer({
                             <span>View</span>
                           </a>
                         ) : (
-                          <span className="text-[10px] text-slate-400 shrink-0">Archived</span>
+                          <span className="text-xs text-slate-400 shrink-0">Archived</span>
                         )}
                       </div>
                       <LabSummaryCard
@@ -954,7 +954,7 @@ export function AppointmentDrawer({
                 </div>
                 <div className="min-w-0">
                   <h4 className="text-xs font-bold leading-tight truncate">{activeAppointment.customer_name}</h4>
-                  <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[10px]">
+                  <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs">
                     <span className={`px-1.5 py-0.5 rounded font-semibold ${postVisitWindowOpen ? "bg-emerald-400/20 text-emerald-100" : "bg-amber-400/20 text-amber-100"}`}>
                       {postVisitWindowOpen ? "Post-Visit 24h Open" : "Post-Visit 24h Ended"}
                     </span>
@@ -989,7 +989,7 @@ export function AppointmentDrawer({
                 <div className="p-4 my-auto text-center rounded-2xl bg-white/70 max-w-xs mx-auto border border-emerald-100 shadow-2xs">
                   <MessageSquare className="size-6 mx-auto text-[#075E54] mb-1.5" />
                   <p className="text-xs font-bold text-slate-800">Direct Doctor-Patient Chat</p>
-                  <p className="text-[11px] text-slate-500 mt-1">
+                  <p className="text-xs text-slate-500 mt-1">
                     Send an urgent follow-up, answer patient queries, or give clinical instructions. Your personal mobile number stays 100% private.
                   </p>
                 </div>
@@ -1011,8 +1011,8 @@ export function AppointmentDrawer({
                         }`}
                       >
                         {(msg.chatScope || msg.senderLabel) && (
-                          <div className="mb-1 flex items-center gap-1 text-[9px] font-bold uppercase tracking-wide">
-                            <span className={msg.chatScope === "emergency" ? "text-rose-700" : msg.chatScope === "doctor_direct" ? "text-[#087fb9]" : "text-slate-500"}>
+                          <div className="mb-1 flex items-center gap-1 text-xs font-bold uppercase tracking-wide">
+                            <span className={msg.chatScope === "emergency" ? "text-rose-700" : msg.chatScope === "doctor_direct" ? "text-[#2E37A4]" : "text-slate-500"}>
                               {msg.senderLabel || (msg.chatScope === "emergency" ? "🚨 Emergency" : msg.chatScope === "doctor_direct" ? "Doctor Direct" : "Clinic Desk")}
                             </span>
                           </div>
@@ -1025,7 +1025,7 @@ export function AppointmentDrawer({
                               href={msg.attachmentUrl}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="text-emerald-800 hover:underline flex items-center gap-1 font-bold text-[11px]"
+                              className="text-emerald-800 hover:underline flex items-center gap-1 font-bold text-xs"
                             >
                               <FileText className="size-3" />
                               <span>View Attached {msg.attachmentType || "File"}</span>
@@ -1033,7 +1033,7 @@ export function AppointmentDrawer({
                           </div>
                         )}
 
-                        <div className="flex items-center justify-end gap-1 mt-1 text-[9px] text-slate-500">
+                        <div className="flex items-center justify-end gap-1 mt-1 text-xs text-slate-500">
                           <span>{timeStr}</span>
                           {isDoctor && (
                             <CheckCheck className="size-3 text-sky-500" />
@@ -1047,38 +1047,38 @@ export function AppointmentDrawer({
             </div>
 
             {/* Quick Clinical Presets + Scope Toggle */}
-            <div className="px-3 py-1.5 bg-[#F0F2F5] border-t border-slate-200/80 flex items-center gap-1.5 overflow-x-auto text-[11px]">
+            <div className="px-3 py-1.5 bg-[#F0F2F5] border-t border-slate-200/80 flex items-center gap-1.5 overflow-x-auto text-xs">
               <button
                 type="button"
                 onClick={() => setReplyScope((prev) => (prev === "doctor_direct" ? "clinic_desk" : "doctor_direct"))}
-                className={`px-2 py-0.5 rounded-full font-bold whitespace-nowrap cursor-pointer border text-[10px] shrink-0 ${
+                className={`px-2 py-0.5 rounded-full font-bold whitespace-nowrap cursor-pointer border text-xs shrink-0 ${
                   replyScope === "doctor_direct"
-                    ? "bg-[#087fb9] text-white border-[#087fb9]"
+                    ? "bg-[#2E37A4] text-white border-[#2E37A4]"
                     : "bg-white text-slate-700 border-slate-300"
                 }`}
                 title="Switch which channel receives your reply"
               >
                 {replyScope === "doctor_direct" ? "Sending as: Doctor Direct" : "Sending as: Clinic Reception"}
               </button>
-              <span className="text-[10px] font-bold text-slate-500 shrink-0 uppercase tracking-wider">Presets:</span>
+              <span className="text-xs font-bold text-slate-500 shrink-0 uppercase tracking-wider">Presets:</span>
               <button
                 type="button"
                 onClick={() => handleSendDoctorReply(`Hello ${activeAppointment.customer_name}, ${doctorName} has issued your prescription. Please check your Digital Health Vault.`)}
-                className="px-2 py-0.5 rounded-full bg-white border border-slate-200 text-slate-700 hover:border-emerald-500 hover:text-emerald-700 whitespace-nowrap cursor-pointer transition text-[11px]"
+                className="px-2 py-0.5 rounded-full bg-white border border-slate-200 text-slate-700 hover:border-emerald-500 hover:text-emerald-700 whitespace-nowrap cursor-pointer transition text-xs"
               >
                 💊 Prescription Issued
               </button>
               <button
                 type="button"
                 onClick={() => handleSendDoctorReply(`Hello ${activeAppointment.customer_name}, please upload your latest diagnostic report or blood test into your Health Vault.`)}
-                className="px-2 py-0.5 rounded-full bg-white border border-slate-200 text-slate-700 hover:border-emerald-500 hover:text-emerald-700 whitespace-nowrap cursor-pointer transition text-[11px]"
+                className="px-2 py-0.5 rounded-full bg-white border border-slate-200 text-slate-700 hover:border-emerald-500 hover:text-emerald-700 whitespace-nowrap cursor-pointer transition text-xs"
               >
                 🧪 Request Lab Report
               </button>
               <button
                 type="button"
                 onClick={() => handleSendDoctorReply(`Hello ${activeAppointment.customer_name}, please take the prescribed medicines with warm water after meals twice daily.`)}
-                className="px-2 py-0.5 rounded-full bg-white border border-slate-200 text-slate-700 hover:border-emerald-500 hover:text-emerald-700 whitespace-nowrap cursor-pointer transition text-[11px]"
+                className="px-2 py-0.5 rounded-full bg-white border border-slate-200 text-slate-700 hover:border-emerald-500 hover:text-emerald-700 whitespace-nowrap cursor-pointer transition text-xs"
               >
                 🩺 Dosage Instructions
               </button>
@@ -1111,7 +1111,7 @@ export function AppointmentDrawer({
             </div>
 
             {doctorChatFeedback && (
-              <div className="p-2 bg-rose-50 text-rose-800 text-[11px] font-medium border-t border-rose-200">
+              <div className="p-2 bg-rose-50 text-rose-800 text-xs font-medium border-t border-rose-200">
                 {doctorChatFeedback}
               </div>
             )}

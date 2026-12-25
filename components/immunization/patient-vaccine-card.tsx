@@ -129,12 +129,12 @@ export function PatientVaccineCard({
     <section className="rounded-[18px] border border-[#E8F3F1] bg-white p-4 space-y-3">
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <div className="grid size-8 place-items-center rounded-xl bg-[#E8F3F1] text-[#199A8E]">
+          <div className="grid size-8 place-items-center rounded-xl bg-[#E8F3F1] text-[#0F766E]">
             <Syringe className="size-4" />
           </div>
           <div>
             <h3 className="text-xs font-bold text-[#101623]">Digital Immunization &amp; Vaccine Card</h3>
-            <p className="text-[11px] text-[#5A6270]">
+            <p className="text-xs text-[#5A6270]">
               {completed.length} Completed · {upcoming.length} Scheduled / Due
             </p>
           </div>
@@ -147,7 +147,7 @@ export function PatientVaccineCard({
           <button
             type="button"
             onClick={() => setSelectedFamilyId("all")}
-            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-bold shrink-0 cursor-pointer ${
+            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold shrink-0 cursor-pointer ${
               selectedFamilyId === "all"
                 ? "bg-[#101623] text-white"
                 : "bg-[#F4F7F6] text-[#5A6270]"
@@ -158,9 +158,9 @@ export function PatientVaccineCard({
           <button
             type="button"
             onClick={() => setSelectedFamilyId("self")}
-            className={`rounded-full px-2.5 py-1 text-[10px] font-bold shrink-0 cursor-pointer ${
+            className={`rounded-full px-2.5 py-1 text-xs font-bold shrink-0 cursor-pointer ${
               selectedFamilyId === "self"
-                ? "bg-[#199A8E] text-white"
+                ? "bg-[#0F766E] text-white"
                 : "bg-[#E8F3F1] text-[#101623]"
             }`}
           >
@@ -171,9 +171,9 @@ export function PatientVaccineCard({
               key={fm.id}
               type="button"
               onClick={() => setSelectedFamilyId(fm.id)}
-              className={`rounded-full px-2.5 py-1 text-[10px] font-bold shrink-0 cursor-pointer ${
+              className={`rounded-full px-2.5 py-1 text-xs font-bold shrink-0 cursor-pointer ${
                 selectedFamilyId === fm.id
-                  ? "bg-[#199A8E] text-white"
+                  ? "bg-[#0F766E] text-white"
                   : "bg-[#E8F3F1] text-[#101623]"
               }`}
             >
@@ -194,7 +194,7 @@ export function PatientVaccineCard({
                 rec.status === "completed"
                   ? "border-emerald-200 bg-emerald-50/40"
                   : isBooked
-                    ? "border-[#199A8E]/40 bg-[#E8F3F1]/40"
+                    ? "border-[#0F766E]/40 bg-[#E8F3F1]/40"
                     : rec.status === "overdue"
                       ? "border-rose-200 bg-rose-50/50"
                       : "border-[#E8F3F1] bg-[#FBFBFB]"
@@ -204,12 +204,12 @@ export function PatientVaccineCard({
                 <div className="flex items-center gap-1.5 flex-wrap">
                   <span className="font-bold text-[#101623] truncate">{rec.vaccine_name}</span>
                   {isBooked ? (
-                    <span className="rounded-full px-2 py-0.5 text-[10px] font-bold uppercase bg-[#199A8E] text-white">
+                    <span className="rounded-full px-2 py-0.5 text-xs font-bold uppercase bg-[#0F766E] text-white">
                       BOOKED
                     </span>
                   ) : (
                     <span
-                      className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
+                      className={`rounded-full px-2 py-0.5 text-xs font-bold uppercase ${
                         rec.status === "completed"
                           ? "bg-emerald-100 text-emerald-800"
                           : rec.status === "overdue"
@@ -221,12 +221,12 @@ export function PatientVaccineCard({
                     </span>
                   )}
                   {fam && (
-                    <span className="rounded-full bg-white border border-[#E8F3F1] px-2 py-0.5 text-[10px] font-semibold text-[#101623]">
+                    <span className="rounded-full bg-white border border-[#E8F3F1] px-2 py-0.5 text-xs font-semibold text-[#101623]">
                       {fam.full_name}
                     </span>
                   )}
                 </div>
-                <div className="text-[10px] text-[#5A6270] mt-0.5">
+                <div className="text-xs text-[#5A6270] mt-0.5">
                   {rec.dose_label}
                   {rec.clinic_name ? ` · ${rec.clinic_name}` : ""}
                   {isBooked && rec.booked_appointment
@@ -242,12 +242,12 @@ export function PatientVaccineCard({
                   href={`/verify/vaccine/${rec.certificate_code}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 rounded-full bg-white border border-emerald-300 px-2.5 py-1 text-[10px] font-bold text-emerald-800 shrink-0"
+                  className="inline-flex items-center gap-1 rounded-full bg-white border border-emerald-300 px-2.5 py-1 text-xs font-bold text-emerald-800 shrink-0"
                 >
                   <QrCode className="size-3" /> QR Cert <ExternalLink className="size-2.5" />
                 </a>
               ) : rec.status === "completed" ? (
-                <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 shrink-0">
+                <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 shrink-0">
                   <CheckCircle2 className="size-3" /> Verified
                 </span>
               ) : !isBooked && onBookVaccine ? (
@@ -259,7 +259,7 @@ export function PatientVaccineCard({
                       beneficiary_name: fam?.full_name ?? null,
                     })
                   }
-                  className="inline-flex items-center gap-1 rounded-full bg-[#199A8E] hover:bg-[#148278] px-3 py-1.5 text-[10px] font-bold text-white shrink-0 cursor-pointer"
+                  className="inline-flex items-center gap-1 rounded-full bg-[#0F766E] hover:bg-[#148278] px-3 py-1.5 text-xs font-bold text-white shrink-0 cursor-pointer"
                 >
                   <Calendar className="size-3" /> Book Shot
                 </button>

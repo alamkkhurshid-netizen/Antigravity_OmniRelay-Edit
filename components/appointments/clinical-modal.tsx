@@ -76,7 +76,7 @@ export function ClinicalModal({
           ))}
         </div>
         {activeAppointment.customer_phone && (
-          <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200/80 text-[11px] text-emerald-900 flex items-center gap-2">
+          <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200/80 text-xs text-emerald-900 flex items-center gap-2">
             <span className="text-emerald-600 font-bold">📲 WhatsApp Vault:</span>
             <span>A secure, 1-click Digital Health Vault link will be sent to <b>{activeAppointment.customer_phone}</b>.</span>
           </div>

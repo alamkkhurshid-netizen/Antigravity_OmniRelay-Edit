@@ -72,33 +72,25 @@ export default async function ReadinessPage() {
   const multiDoctorLabels:Record<string,string>={clinic_mode:"Clinic operating mode",department_routing:"Department routing",provider_resolution:"Provider assignment",any_available_doctor:"Any available doctor",booking_safety:"Live slots and concurrency",payment_reschedule_cancel:"Payment and appointment management"};
 
   return <main className="mx-auto grid max-w-7xl gap-5 pb-12">
-    <section className="relative flex flex-col gap-6 overflow-hidden rounded-2xl bg-slate-950 px-6 py-8 text-white shadow-xl sm:flex-row sm:items-center sm:justify-between sm:px-8 isolate mb-6">
-      {/* Ambient Orbs & Grain */}
-      <div className="absolute -top-32 -right-32 h-[30rem] w-[30rem] rounded-full bg-teal-500/20 blur-[120px] -z-10 pointer-events-none" />
-      <div className="absolute -bottom-32 -left-32 h-[30rem] w-[30rem] rounded-full bg-blue-600/20 blur-[120px] -z-10 pointer-events-none" />
-      <div className="absolute inset-0 bg-[url('/noise.png')] opacity-[0.03] mix-blend-overlay pointer-events-none -z-10" />
-      
-      <div className="z-10 max-w-2xl">
-        <span className="inline-flex items-center gap-2 rounded-full bg-teal-500/10 px-2.5 py-1 text-[10px] font-bold tracking-widest text-teal-400 ring-1 ring-inset ring-teal-500/20 uppercase">
-          <span className="relative flex h-1.5 w-1.5">
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-teal-400 opacity-75"></span>
-            <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-teal-500"></span>
-          </span>
+    <section className="flex flex-col gap-4 rounded-2xl border border-slate-200/90 bg-white px-6 py-5 shadow-2xs sm:flex-row sm:items-center sm:justify-between">
+      <div className="max-w-2xl">
+        <span className="inline-flex items-center gap-2 rounded-full border border-[#2E37A4]/15 bg-[#EEF0FA] px-2.5 py-0.5 text-xs font-semibold tracking-wide text-[#2E37A4] uppercase">
+          <span className="h-1.5 w-1.5 rounded-full bg-[#0F766E]" />
           CLINIC PRODUCTION GATE
         </span>
-        <h2 className="mt-4 text-2xl sm:text-3xl font-bold tracking-tight text-transparent bg-clip-text bg-gradient-to-br from-white via-slate-100 to-slate-400 leading-[1.15]">
+        <h2 className="mt-2.5 text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
           {launchReady ? "Clinic pilot is cleared for controlled launch." : "Clinic launch still has open gates."}
         </h2>
-        <p className="mt-4 text-sm sm:text-base text-slate-400 font-medium tracking-wide">
+        <p className="mt-1.5 text-sm text-slate-500 font-medium">
           This control room combines live technical evidence with accountable owner sign-off. It does not mark a clinic ready based on assumptions.
         </p>
       </div>
       
-      <div className="flex flex-wrap items-center gap-3 z-10">
-        <div className={`inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-4 py-2 text-[13px] font-bold text-white shadow-sm backdrop-blur-md`}>
+      <div className="flex flex-wrap items-center gap-3 shrink-0">
+        <div className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2 text-xs font-semibold text-slate-700">
           <div className="flex flex-col text-right">
-            <span>{readyCount}/{total} gates ready</span>
-            <span className={launchReady ? "text-teal-400" : "text-slate-400"}>{launchReady ? "GO" : "HOLD"}</span>
+            <span className="text-slate-500">{readyCount}/{total} gates ready</span>
+            <span className={launchReady ? "text-[#0F766E] font-bold" : "text-amber-700 font-bold"}>{launchReady ? "GO" : "HOLD"}</span>
           </div>
         </div>
       </div>

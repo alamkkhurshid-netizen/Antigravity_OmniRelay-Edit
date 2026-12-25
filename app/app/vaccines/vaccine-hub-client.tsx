@@ -354,7 +354,7 @@ export function VaccineHubClient({
     <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6 space-y-6">
       <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-widest text-[#199A8E]">
+          <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-[#0F766E]">
             <Syringe className="size-3.5" /> HOSPITAL, CLINIC &amp; SOLO IMMUNIZATION HUB
           </span>
           <h1 className="mt-1 text-2xl font-extrabold text-slate-900">
@@ -374,7 +374,7 @@ export function VaccineHubClient({
             }}
             className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-800 hover:bg-slate-50 cursor-pointer"
           >
-            <PackagePlus className="size-4 text-[#087fb9]" /> Add Batch Lot
+            <PackagePlus className="size-4 text-[#2E37A4]" /> Add Batch Lot
           </button>
           <button
             type="button"
@@ -419,12 +419,12 @@ export function VaccineHubClient({
                     <div key={v.id} className="rounded-xl border border-teal-200 bg-white px-3 py-2 text-xs flex items-center justify-between gap-2">
                       <div className="min-w-0">
                         <strong className="text-slate-900 block truncate">{v.customer_name}</strong>
-                        <span className="text-[11px] text-slate-500">
+                        <span className="text-xs text-slate-500">
                           {new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" }).format(new Date(v.starts_at))}
                           {resObj?.name ? ` · ${resObj.name}` : ""}
                         </span>
                       </div>
-                      <span className="rounded-full bg-teal-100 px-2 py-0.5 text-[10px] font-bold uppercase text-teal-800 shrink-0">
+                      <span className="rounded-full bg-teal-100 px-2 py-0.5 text-xs font-bold uppercase text-teal-800 shrink-0">
                         {v.status}
                       </span>
                     </div>
@@ -455,18 +455,18 @@ export function VaccineHubClient({
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5">
                           <strong className="text-slate-900 truncate">{r.patient_name}</strong>
-                          <span className={`rounded-full px-1.5 py-0.5 text-[9px] font-bold uppercase ${
+                          <span className={`rounded-full px-1.5 py-0.5 text-xs font-bold uppercase ${
                             r.status === "overdue" ? "bg-rose-100 text-rose-800" : r.booking_appointment_id ? "bg-teal-100 text-teal-800" : "bg-amber-100 text-amber-900"
                           }`}>
                             {r.booking_appointment_id ? "BOOKED" : r.status}
                           </span>
                           {flagged && (
-                            <span className="rounded-full bg-amber-200 px-1.5 py-0.5 text-[9px] font-bold text-amber-950">
+                            <span className="rounded-full bg-amber-200 px-1.5 py-0.5 text-xs font-bold text-amber-950">
                               Pre-Screen Flag
                             </span>
                           )}
                         </div>
-                        <span className="text-[11px] text-slate-500 block truncate">
+                        <span className="text-xs text-slate-500 block truncate">
                           {r.vaccine_name} · {r.dose_label}{r.due_date ? ` · Due ${r.due_date}` : ""}
                         </span>
                       </div>
@@ -475,7 +475,7 @@ export function VaccineHubClient({
                           type="button"
                           disabled={busyId === `recall-${r.id}`}
                           onClick={() => void handleSendRecallWhatsapp(r)}
-                          className="rounded-lg bg-[#071426] px-2.5 py-1 text-[10px] font-bold text-white hover:bg-slate-800 disabled:opacity-50 cursor-pointer shrink-0"
+                          className="rounded-lg bg-[#071426] px-2.5 py-1 text-xs font-bold text-white hover:bg-slate-800 disabled:opacity-50 cursor-pointer shrink-0"
                         >
                           {busyId === `recall-${r.id}` ? "Sending..." : "WhatsApp Book Link"}
                         </button>
@@ -499,7 +499,7 @@ export function VaccineHubClient({
             {alertLots.map((l) => (
               <span
                 key={l.id}
-                className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-bold ${
+                className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-bold ${
                   l.alertLevel === "expired" || l.alertLevel === "empty"
                     ? "border-rose-300 bg-rose-100 text-rose-900"
                     : "border-amber-300 bg-white text-amber-900"
@@ -515,7 +515,7 @@ export function VaccineHubClient({
       {showNewLot && (
         <form onSubmit={handleAddLot} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-3">
           <h2 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
-            <ThermometerSnowflake className="size-4 text-[#087fb9]" /> Register Fridge Batch / Lot
+            <ThermometerSnowflake className="size-4 text-[#2E37A4]" /> Register Fridge Batch / Lot
           </h2>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <input required value={lotVaccine} onChange={(e) => setLotVaccine(e.target.value)} placeholder="Vaccine (e.g. FluQuadri)" className="rounded-xl border border-slate-300 px-3 py-2 text-xs" />
@@ -527,7 +527,7 @@ export function VaccineHubClient({
           </div>
           <div className="flex justify-end gap-2">
             <button type="button" onClick={() => setShowNewLot(false)} className="px-3 py-1.5 text-xs font-semibold text-slate-600 cursor-pointer">Cancel</button>
-            <button type="submit" disabled={busyId === "add-lot"} className="rounded-xl bg-[#087fb9] px-4 py-2 text-xs font-bold text-white cursor-pointer disabled:opacity-50">
+            <button type="submit" disabled={busyId === "add-lot"} className="rounded-xl bg-[#2E37A4] px-4 py-2 text-xs font-bold text-white cursor-pointer disabled:opacity-50">
               {busyId === "add-lot" ? "Saving..." : "Save Cold-Chain Batch"}
             </button>
           </div>
@@ -537,7 +537,7 @@ export function VaccineHubClient({
       {showNewDrive && (
         <form onSubmit={handleCreateDrive} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-3">
           <h2 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
-            <Building2 className="size-4 text-[#199A8E]" /> Launch Vaccination Camp / Drive
+            <Building2 className="size-4 text-[#0F766E]" /> Launch Vaccination Camp / Drive
           </h2>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <input required value={driveTitle} onChange={(e) => setDriveTitle(e.target.value)} placeholder="Title (e.g. Sector V Tech Park Flu Drive)" className="rounded-xl border border-slate-300 px-3 py-2 text-xs" />
@@ -598,21 +598,21 @@ export function VaccineHubClient({
                         }}
                         className={`rounded-xl border p-3 text-xs cursor-pointer transition space-y-1.5 ${
                           isActive
-                            ? "border-[#199A8E] bg-teal-50/50 ring-1 ring-[#199A8E]/20"
+                            ? "border-[#0F766E] bg-teal-50/50 ring-1 ring-[#0F766E]/20"
                             : "border-slate-200 bg-slate-50/50 hover:bg-slate-50"
                         }`}
                       >
                         <div className="flex items-center justify-between gap-2">
                           <strong className="text-slate-900 truncate">{d.title}</strong>
-                          <span className="rounded-full bg-white border border-slate-200 px-2 py-0.5 text-[10px] font-bold uppercase text-slate-700">
+                          <span className="rounded-full bg-white border border-slate-200 px-2 py-0.5 text-xs font-bold uppercase text-slate-700">
                             {d.completed_count}/{d.registered_count}
                           </span>
                         </div>
-                        <div className="text-[11px] text-slate-600">
+                        <div className="text-xs text-slate-600">
                           {d.vaccine_name} · {d.drive_date}
                         </div>
                         <div className="flex items-center justify-between pt-1">
-                          <span className="font-mono text-[10px] font-bold text-[#087fb9]">{d.drive_code}</span>
+                          <span className="font-mono text-xs font-bold text-[#2E37A4]">{d.drive_code}</span>
                           <div className="flex items-center gap-1.5">
                             <button
                               type="button"
@@ -620,7 +620,7 @@ export function VaccineHubClient({
                                 e.stopPropagation();
                                 copyCampLink(d.drive_code);
                               }}
-                              className="inline-flex items-center gap-1 rounded-md bg-white border border-slate-200 px-2 py-0.5 text-[10px] font-bold text-slate-700 hover:bg-slate-100"
+                              className="inline-flex items-center gap-1 rounded-md bg-white border border-slate-200 px-2 py-0.5 text-xs font-bold text-slate-700 hover:bg-slate-100"
                             >
                               <Copy className="size-2.5" /> {copiedCode === d.drive_code ? "Copied!" : "QR Link"}
                             </button>
@@ -629,7 +629,7 @@ export function VaccineHubClient({
                               target="_blank"
                               rel="noreferrer"
                               onClick={(e) => e.stopPropagation()}
-                              className="inline-flex items-center gap-0.5 text-[10px] font-bold text-[#199A8E]"
+                              className="inline-flex items-center gap-0.5 text-xs font-bold text-[#0F766E]"
                             >
                               Open <ExternalLink className="size-2.5" />
                             </a>
@@ -651,7 +651,7 @@ export function VaccineHubClient({
               ) : (
                 <div className="space-y-1.5 max-h-64 overflow-y-auto">
                   {lots.map((l) => (
-                    <div key={l.id} className="rounded-xl border border-slate-100 bg-slate-50 px-3 py-2 text-[11px] flex items-center justify-between gap-2">
+                    <div key={l.id} className="rounded-xl border border-slate-100 bg-slate-50 px-3 py-2 text-xs flex items-center justify-between gap-2">
                       <div className="min-w-0">
                         <strong className="text-slate-900 block truncate">{l.vaccine_name}</strong>
                         <span className="text-slate-500">
@@ -680,7 +680,7 @@ export function VaccineHubClient({
                   <div>
                     <div className="flex items-center gap-2">
                       <h2 className="text-base font-extrabold text-slate-900">{activeDrive.title}</h2>
-                      <span className="rounded-full bg-teal-100 px-2 py-0.5 text-[10px] font-bold text-teal-800">
+                      <span className="rounded-full bg-teal-100 px-2 py-0.5 text-xs font-bold text-teal-800">
                         {activeDrive.completed_count} / {activeDrive.registered_count} Vaccinated
                       </span>
                     </div>
@@ -695,7 +695,7 @@ export function VaccineHubClient({
                       {busyId === "upload-roster" ? (
                         <Loader2 className="size-3.5 animate-spin" />
                       ) : (
-                        <Upload className="size-3.5 text-[#087fb9]" />
+                        <Upload className="size-3.5 text-[#2E37A4]" />
                       )}
                       <span>Import CSV / Excel Roster</span>
                       <input
@@ -723,16 +723,16 @@ export function VaccineHubClient({
                     />
                   </div>
                   <div className="flex items-center gap-2">
-                    <label className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-700 cursor-pointer">
+                    <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 cursor-pointer">
                       <input
                         type="checkbox"
                         checked={sendWhatsappOnGive}
                         onChange={(e) => setSendWhatsappOnGive(e.target.checked)}
-                        className="size-3.5 accent-[#199A8E]"
+                        className="size-3.5 accent-[#0F766E]"
                       />
                       Auto-WhatsApp QR Cert
                     </label>
-                    <div className="inline-flex rounded-lg bg-slate-100 p-0.5 text-[11px] font-bold">
+                    <div className="inline-flex rounded-lg bg-slate-100 p-0.5 text-xs font-bold">
                       {(["pending", "completed", "all"] as const).map((tab) => (
                         <button
                           key={tab}
@@ -768,12 +768,12 @@ export function VaccineHubClient({
                         <div className="min-w-0">
                           <div className="flex items-center gap-2">
                             <strong className="text-slate-900">{row.patient_name}</strong>
-                            <span className="text-[11px] text-slate-500">{row.patient_phone}</span>
+                            <span className="text-xs text-slate-500">{row.patient_phone}</span>
                             {row.patient_age != null && (
-                              <span className="text-[10px] text-slate-400">· {row.patient_age}y</span>
+                              <span className="text-xs text-slate-400">· {row.patient_age}y</span>
                             )}
                           </div>
-                          <div className="text-[10px] text-slate-500 mt-0.5">
+                          <div className="text-xs text-slate-500 mt-0.5">
                             {row.vaccine_name}
                             {row.batch_lot_number ? ` · Lot ${row.batch_lot_number}` : ""}
                           </div>
@@ -784,7 +784,7 @@ export function VaccineHubClient({
                             href={`/verify/vaccine/${row.certificate_code}`}
                             target="_blank"
                             rel="noreferrer"
-                            className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-white px-2.5 py-1 text-[11px] font-bold text-emerald-800"
+                            className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-white px-2.5 py-1 text-xs font-bold text-emerald-800"
                           >
                             <QrCode className="size-3" /> {row.certificate_code}
                           </a>
@@ -793,7 +793,7 @@ export function VaccineHubClient({
                             type="button"
                             disabled={busyId === row.id}
                             onClick={() => void handleAdministerCampShot(row)}
-                            className="inline-flex items-center gap-1 rounded-lg bg-[#199A8E] px-3 py-1.5 text-[11px] font-bold text-white hover:bg-[#137c72] disabled:opacity-50 cursor-pointer"
+                            className="inline-flex items-center gap-1 rounded-lg bg-[#0F766E] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#137c72] disabled:opacity-50 cursor-pointer"
                           >
                             {busyId === row.id ? (
                               <Loader2 className="size-3 animate-spin" />

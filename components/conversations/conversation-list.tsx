@@ -27,14 +27,14 @@ export function ConversationList({
         </label>
         {rows.length > 1 && (
           <div className="mt-2.5">
-            <p className="mb-1 text-[11px] font-semibold text-muted-foreground">Recent</p>
+            <p className="mb-1 text-xs font-semibold text-muted-foreground">Recent</p>
             <div className="flex gap-1.5 overflow-x-auto pb-0.5" aria-label="Recent contacts">
               {rows.slice(0, 5).map((conversation) => {
                 const contact = conversation.contact_address ? contactByAddress.get(conversation.contact_address) : null;
                 const name = contact?.contact?.name ?? conversation.name ?? "Contact";
                 return (
-                  <button type="button" className={`flex shrink-0 flex-col items-center gap-0.5 rounded-md px-1.5 py-1 text-[10px] text-muted-foreground transition hover:bg-accent hover:text-accent-foreground ${activeId === conversation.id ? "bg-accent text-accent-foreground" : ""}`} key={conversation.id} onClick={() => selectConversation(conversation.id)}>
-                    <span className="grid h-7 w-7 place-items-center rounded-full bg-secondary text-[11px] font-bold text-secondary-foreground">{name.slice(0, 1).toUpperCase()}</span>
+                  <button type="button" className={`flex shrink-0 flex-col items-center gap-0.5 rounded-md px-1.5 py-1 text-xs text-muted-foreground transition hover:bg-accent hover:text-accent-foreground ${activeId === conversation.id ? "bg-accent text-accent-foreground" : ""}`} key={conversation.id} onClick={() => selectConversation(conversation.id)}>
+                    <span className="grid h-7 w-7 place-items-center rounded-full bg-secondary text-xs font-bold text-secondary-foreground">{name.slice(0, 1).toUpperCase()}</span>
                     <span className="max-w-12 truncate">{name.split(" ")[0]}</span>
                   </button>
                 );
@@ -45,7 +45,7 @@ export function ConversationList({
       </div>
       <div className="flex items-center justify-between border-b border-border px-3 py-2 text-xs">
         <span className="font-semibold text-muted-foreground">Chats</span>
-        <span className="rounded-full bg-secondary px-1.5 py-0.2 text-[10px] font-bold text-secondary-foreground">{rows.length}</span>
+        <span className="rounded-full bg-secondary px-1.5 py-0.2 text-xs font-bold text-secondary-foreground">{rows.length}</span>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto p-1.5">
         {rows.length === 0 && <div className="p-4 text-center text-xs text-muted-foreground">Your inbox is ready. New WhatsApp conversations will appear here.</div>}
@@ -58,9 +58,9 @@ export function ConversationList({
               <span className="grid h-7 w-7 place-items-center rounded-full bg-secondary text-xs font-bold text-secondary-foreground">{name.slice(0, 1).toUpperCase()}</span>
               <span className="min-w-0">
                 <span className="block truncate text-xs font-semibold">{name}</span>
-                <span className="block truncate text-[11px] text-muted-foreground">{last ? textFromContent(last.content) : "Conversation started"}</span>
+                <span className="block truncate text-xs text-muted-foreground">{last ? textFromContent(last.content) : "Conversation started"}</span>
               </span>
-              <time className="self-start text-[10px] text-muted-foreground">{timeLabel(last?.timestamp ?? conversation.updated_at)}</time>
+              <time className="self-start text-xs text-muted-foreground">{timeLabel(last?.timestamp ?? conversation.updated_at)}</time>
             </button>
           );
         })}

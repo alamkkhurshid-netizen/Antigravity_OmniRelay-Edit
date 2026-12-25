@@ -22,7 +22,7 @@ export function GroundingLab({
         {/* Left Side: Copy and Example Questions */}
         <div className="p-6 md:p-8">
           <div className="mb-6">
-            <span className="mb-3 inline-flex items-center gap-1.5 rounded-full bg-rose-100 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-rose-700">
+            <span className="mb-3 inline-flex items-center gap-1.5 rounded-full bg-rose-100 px-2.5 py-1 text-xs font-bold uppercase tracking-wider text-rose-700">
               <Beaker className="size-3" /> Grounding Lab
             </span>
             <h3 className="mb-2 text-2xl font-bold text-slate-900">
@@ -34,7 +34,7 @@ export function GroundingLab({
           </div>
 
           <div className="mt-6">
-            <span className="mb-3 block text-[10px] font-bold uppercase tracking-wider text-slate-400">
+            <span className="mb-3 block text-xs font-bold uppercase tracking-wider text-slate-400">
               Example questions
             </span>
             <div className="flex flex-wrap gap-2">
@@ -43,7 +43,7 @@ export function GroundingLab({
                   type="button" 
                   key={question} 
                   onClick={() => setTestQuestion(question)}
-                  className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 shadow-sm transition-colors hover:border-[#087fb9] hover:text-[#087fb9]"
+                  className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 shadow-sm transition-colors hover:border-[#2E37A4] hover:text-[#2E37A4]"
                 >
                   {question}
                 </button>
@@ -64,7 +64,7 @@ export function GroundingLab({
                 maxLength={500} 
                 required 
                 placeholder="Ask the concierge a question…"
-                className="h-24 w-full resize-none rounded-xl border border-slate-200 bg-white p-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#087fb9] focus:outline-none focus:ring-2 focus:ring-[#087fb9]/20"
+                className="h-24 w-full resize-none rounded-xl border border-slate-200 bg-white p-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#2E37A4] focus:outline-none focus:ring-2 focus:ring-[#2E37A4]/20"
               />
             </label>
             
@@ -88,7 +88,7 @@ export function GroundingLab({
                   <b className="flex items-center gap-1.5 text-sm font-bold">
                     {preview.confidence === "grounded" ? <><ShieldCheck className="size-4" /> Grounded answer</> : preview.confidence === "limited" ? <><AlertTriangle className="size-4" /> Limited evidence</> : <><Sparkles className="size-4" /> Human handoff</>}
                   </b>
-                  <span className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
+                  <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-bold uppercase tracking-wider ${
                     preview.confidence === "grounded" ? "bg-emerald-200/50 text-emerald-800" : preview.confidence === "limited" ? "bg-amber-200/50 text-amber-800" : "bg-rose-200/50 text-rose-800"
                   }`}>
                     {preview.confidence}
@@ -102,7 +102,7 @@ export function GroundingLab({
                     <ul className="space-y-1">
                       {preview.sources.map((source) => (
                         <li key={source.id} className="text-xs italic opacity-80 flex items-start gap-1.5">
-                          <span className="mt-0.5 text-[10px]">■</span> {source.title}
+                          <span className="mt-0.5 text-xs">■</span> {source.title}
                         </li>
                       ))}
                     </ul>

@@ -172,7 +172,7 @@ export function FollowUpReportsPanel() {
       {patients.length > 0 && (
         <form onSubmit={handlePushMessage} className="rounded-xl bg-slate-50 border border-slate-200 p-3 flex flex-wrap items-center gap-2">
           <span className="inline-flex items-center gap-1 text-xs font-bold text-slate-700 shrink-0">
-            <MessageSquare className="w-3.5 h-3.5 text-[#087fb9]" /> Push Note to Patient:
+            <MessageSquare className="w-3.5 h-3.5 text-[#2E37A4]" /> Push Note to Patient:
           </span>
           <select
             value={msgPatientId}
@@ -197,7 +197,7 @@ export function FollowUpReportsPanel() {
           <button
             type="submit"
             disabled={sendingMsg || !msgText.trim()}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#087fb9] hover:bg-[#076fa1] text-white text-xs font-bold disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#2E37A4] hover:bg-[#076fa1] text-white text-xs font-bold disabled:opacity-50"
           >
             <Send className="w-3 h-3" /> {sendingMsg ? "Pushing..." : "Push to Portal"}
           </button>
@@ -219,21 +219,21 @@ export function FollowUpReportsPanel() {
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5 flex-wrap">
-                    <FileText className="w-3.5 h-3.5 text-[#087fb9]" />
+                    <FileText className="w-3.5 h-3.5 text-[#2E37A4]" />
                     <span className="text-xs font-extrabold text-slate-900 truncate">{rep.title}</span>
-                    <span className="px-1.5 py-0.5 rounded bg-slate-200 text-slate-700 text-[10px] font-bold uppercase">
+                    <span className="px-1.5 py-0.5 rounded bg-slate-200 text-slate-700 text-xs font-bold uppercase">
                       {rep.document_type.replace("_", " ")}
                     </span>
                     {rep.doctor_name && (
-                      <span className="px-1.5 py-0.5 rounded bg-sky-100 text-[#087fb9] text-[10px] font-bold">
+                      <span className="px-1.5 py-0.5 rounded bg-sky-100 text-[#2E37A4] text-xs font-bold">
                         For {rep.doctor_name}
                       </span>
                     )}
                   </div>
-                  <div className="text-[11px] text-slate-600 mt-0.5">
+                  <div className="text-xs text-slate-600 mt-0.5">
                     Patient: <strong>{rep.patient_name}</strong> {rep.patient_phone ? `· ${rep.patient_phone}` : ""}
                   </div>
-                  <div className="text-[10px] text-slate-400">
+                  <div className="text-xs text-slate-400">
                     Uploaded {new Date(rep.created_at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })}
                   </div>
                 </div>
@@ -242,7 +242,7 @@ export function FollowUpReportsPanel() {
                     href={rep.file_url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-[11px] font-bold text-[#087fb9] hover:bg-slate-50 shrink-0"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-xs font-bold text-[#2E37A4] hover:bg-slate-50 shrink-0"
                   >
                     View <ExternalLink className="w-3 h-3" />
                   </a>
@@ -250,7 +250,7 @@ export function FollowUpReportsPanel() {
               </div>
 
               {rep.doctor_remark ? (
-                <div className="rounded-lg bg-emerald-50 border border-emerald-200 p-2 text-[11px] text-emerald-900">
+                <div className="rounded-lg bg-emerald-50 border border-emerald-200 p-2 text-xs text-emerald-900">
                   <div className="font-bold flex items-center gap-1 text-emerald-700">
                     <CheckCircle2 className="w-3 h-3" /> Reviewed by {rep.reviewed_by || "Doctor"}
                   </div>

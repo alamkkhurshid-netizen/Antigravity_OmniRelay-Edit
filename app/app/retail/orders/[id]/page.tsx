@@ -217,7 +217,7 @@ export default async function RetailOrderDetailPage({
                     <span className="absolute -left-[21px] top-1 size-2.5 rounded-full bg-indigo-500 ring-4 ring-white" />
                     <p className="text-xs font-semibold text-slate-900 uppercase">{evt.status}</p>
                     <p className="text-xs text-slate-500">{evt.note}</p>
-                    <p className="text-[10px] text-slate-400 mt-0.5">
+                    <p className="text-xs text-slate-400 mt-0.5">
                       {new Date(evt.timestamp).toLocaleString("en-IN", {
                         month: "short",
                         day: "numeric",

@@ -44,22 +44,22 @@ export function EncounterMomCard({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 flex-wrap">
           <span
-            className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
+            className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold uppercase tracking-wider ${
               audience === "patient"
-                ? "bg-[#E8F3F1] text-[#199A8E]"
-                : "bg-sky-100 text-[#087fb9]"
+                ? "bg-[#E8F3F1] text-[#0F766E]"
+                : "bg-sky-100 text-[#2E37A4]"
             }`}
           >
             <Sparkles className="size-3" />
             {audience === "patient" ? "What Doctor Advised" : "Consultation MOM"}
           </span>
           {durationSec != null && durationSec > 0 && (
-            <span className="inline-flex items-center gap-1 text-[10px] font-mono text-slate-500 bg-white border border-slate-200 rounded-full px-2 py-0.5">
+            <span className="inline-flex items-center gap-1 text-xs font-mono text-slate-500 bg-white border border-slate-200 rounded-full px-2 py-0.5">
               <Clock className="size-2.5" /> {formatDurationLabel(durationSec)}
             </span>
           )}
           {audience === "patient" && (doctorName || clinicName) && (
-            <span className="text-[10px] font-semibold text-slate-600">
+            <span className="text-xs font-semibold text-slate-600">
               {doctorName || "Attending Doctor"}
               {clinicName ? ` · ${clinicName}` : ""}
               {occurredAt
@@ -77,7 +77,7 @@ export function EncounterMomCard({
             disabled={togglingShare}
             onClick={() => void onToggleShare(!shareWithPatient)}
             title="Toggle whether the crisp MOM advice summary is visible in the Patient Portal"
-            className={`inline-flex items-center gap-2 rounded-full border px-2.5 py-1 text-[10px] font-bold transition-colors cursor-pointer disabled:opacity-50 ${
+            className={`inline-flex items-center gap-2 rounded-full border px-2.5 py-1 text-xs font-bold transition-colors cursor-pointer disabled:opacity-50 ${
               shareWithPatient
                 ? "border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
                 : "border-slate-200 bg-white text-slate-600 hover:bg-slate-100"
@@ -106,14 +106,14 @@ export function EncounterMomCard({
       {mom && (
         <div className="space-y-1.5">
           <p className="font-bold text-slate-900">{mom.chief_complaint}</p>
-          <p className="text-[11px] leading-relaxed text-slate-700">{mom.clinical_reasoning}</p>
+          <p className="text-xs leading-relaxed text-slate-700">{mom.clinical_reasoning}</p>
 
           {mom.verbal_advice_lifestyle.length > 0 && (
             <div className="pt-0.5">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block mb-0.5">
+              <span className="text-xs font-bold uppercase tracking-wider text-slate-500 block mb-0.5">
                 Advice &amp; Lifestyle
               </span>
-              <ul className="list-disc pl-4 space-y-0.5 text-[11px] text-slate-700">
+              <ul className="list-disc pl-4 space-y-0.5 text-xs text-slate-700">
                 {mom.verbal_advice_lifestyle.map((item, idx) => (
                   <li key={idx}>{item}</li>
                 ))}
@@ -122,7 +122,7 @@ export function EncounterMomCard({
           )}
 
           {mom.warning_signs_explained.length > 0 && (
-            <div className="rounded-lg border border-amber-200 bg-amber-50/80 px-2.5 py-1.5 text-[11px] text-amber-900">
+            <div className="rounded-lg border border-amber-200 bg-amber-50/80 px-2.5 py-1.5 text-xs text-amber-900">
               <span className="inline-flex items-center gap-1 font-bold text-amber-800 mr-1.5">
                 <AlertTriangle className="size-3" /> Warning signs:
               </span>
@@ -131,7 +131,7 @@ export function EncounterMomCard({
           )}
 
           {mom.follow_up_plan && (
-            <p className="text-[11px] text-slate-700">
+            <p className="text-xs text-slate-700">
               <b className="text-slate-900">Next Review:</b> {mom.follow_up_plan}
             </p>
           )}
@@ -143,7 +143,7 @@ export function EncounterMomCard({
           <button
             type="button"
             onClick={() => setShowTranscript((prev) => !prev)}
-            className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#087fb9] hover:underline cursor-pointer"
+            className="inline-flex items-center gap-1.5 text-xs font-bold text-[#2E37A4] hover:underline cursor-pointer"
           >
             <FileText className="size-3.5" />
             {showTranscript ? "Hide Full Conversation Transcript" : "View Full Conversation Transcript"}
@@ -151,7 +151,7 @@ export function EncounterMomCard({
           </button>
 
           {showTranscript && (
-            <div className="mt-2 max-h-52 overflow-y-auto whitespace-pre-wrap rounded-lg border border-slate-200 bg-white p-2.5 text-[11px] leading-relaxed text-slate-700 font-mono">
+            <div className="mt-2 max-h-52 overflow-y-auto whitespace-pre-wrap rounded-lg border border-slate-200 bg-white p-2.5 text-xs leading-relaxed text-slate-700 font-mono">
               {transcriptText}
             </div>
           )}

@@ -22,38 +22,30 @@ export function ExecutiveHeader({
   doctors, downloadCsv
 }: ExecutiveHeaderProps) {
   return (
-    <section className="relative flex flex-col gap-6 overflow-hidden rounded-2xl bg-slate-950 px-6 py-8 text-white shadow-xl md:flex-row md:items-center md:justify-between isolate">
-      {/* Ambient Orbs & Grain */}
-      <div className="absolute -top-32 -right-32 h-[30rem] w-[30rem] rounded-full bg-teal-500/20 blur-[120px] -z-10 pointer-events-none" />
-      <div className="absolute -bottom-32 -left-32 h-[30rem] w-[30rem] rounded-full bg-blue-600/20 blur-[120px] -z-10 pointer-events-none" />
-      <div className="absolute inset-0 bg-[url('/noise.png')] opacity-[0.03] mix-blend-overlay pointer-events-none -z-10" />
-
-      <div className="z-10 max-w-2xl">
-        <div className="flex items-center gap-2">
-          <span className="inline-flex items-center gap-2 rounded-full bg-teal-500/10 px-2.5 py-1 text-[10px] font-bold tracking-widest text-teal-400 ring-1 ring-inset ring-teal-500/20 uppercase">
-            <span className="relative flex h-1.5 w-1.5">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-teal-400 opacity-75"></span>
-              <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-teal-500"></span>
-            </span>
-            CLINIC INTELLIGENCE & VALUE ENGINE
+    <section className="flex flex-col gap-4 rounded-2xl border border-slate-200/90 bg-white px-6 py-5 shadow-2xs md:flex-row md:items-center md:justify-between">
+      <div className="max-w-2xl">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="inline-flex items-center gap-2 rounded-full border border-[#2E37A4]/15 bg-[#EEF0FA] px-2.5 py-0.5 text-xs font-semibold tracking-wide text-[#2E37A4] uppercase">
+            <span className="h-1.5 w-1.5 rounded-full bg-[#0F766E]" />
+            CLINIC INTELLIGENCE &amp; VALUE ENGINE
           </span>
-          <span className="text-[10px] font-medium tracking-wide text-slate-400">Stage 14A-14E Architecture</span>
+          <span className="text-xs font-medium text-slate-500">Stage 14A-14E Architecture</span>
         </div>
-        <h1 className="mt-4 text-2xl sm:text-3xl font-bold tracking-tight text-transparent bg-clip-text bg-gradient-to-br from-white via-slate-100 to-slate-400 leading-[1.15]">
-          {clinicName} Operations & Value Analytics
+        <h1 className="mt-2.5 text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
+          {clinicName} Operations &amp; Value Analytics
         </h1>
-        <p className="mt-4 text-sm sm:text-base text-slate-400 font-medium tracking-wide">
+        <p className="mt-1.5 text-sm text-slate-500 font-medium">
           Verified operational facts, queue delay benchmarks, and automated staff time savings.
         </p>
       </div>
 
-      <div className="flex flex-wrap items-center gap-3 z-10">
+      <div className="flex flex-wrap items-center gap-3 shrink-0">
         <WhatsAppLiveCounter 
           organizationId={organizationId} 
           initialCounts={initialWhatsappCounts} 
         />
 
-        <div className="inline-flex items-center rounded-xl border border-white/10 bg-white/5 p-1 text-[13px] font-bold shadow-sm backdrop-blur-md">
+        <div className="inline-flex items-center rounded-xl border border-slate-200 bg-slate-50 p-1 text-xs font-semibold">
           {(
             [
               ["today", "Today"],
@@ -66,10 +58,10 @@ export function ExecutiveHeader({
               key={key}
               type="button"
               onClick={() => handleRangeChange(key)}
-              className={`rounded-lg px-3 py-1.5 transition-all ${
+              className={`rounded-lg px-3 py-1.5 transition-all cursor-pointer ${
                 range === key
-                  ? "bg-white/15 text-white"
-                  : "text-slate-400 hover:text-slate-200"
+                  ? "bg-white text-[#2E37A4] shadow-2xs font-bold"
+                  : "text-slate-600 hover:text-slate-900"
               }`}
             >
               {label}
@@ -81,13 +73,13 @@ export function ExecutiveHeader({
           value={selectedDoctor}
           onChange={(e) => handleDoctorChange(e.target.value)}
           aria-label="Filter by doctor"
-          className="inline-flex h-10 items-center justify-center rounded-xl bg-white/10 border border-white/10 px-4 text-[13px] font-bold text-white shadow-sm backdrop-blur-md transition-all focus:outline-none focus:ring-1 focus:ring-teal-500/50 cursor-pointer"
+          className="inline-flex h-10 items-center justify-center rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-semibold text-slate-700 shadow-2xs transition-colors focus:border-[#2E37A4] focus:outline-none cursor-pointer"
         >
-          <option value="all" className="bg-slate-900 text-white">
+          <option value="all">
             All Doctors ({doctors.length})
           </option>
           {doctors.map((d) => (
-            <option key={d.id} value={d.id} className="bg-slate-900 text-white">
+            <option key={d.id} value={d.id}>
               {d.name}
             </option>
           ))}
@@ -96,7 +88,7 @@ export function ExecutiveHeader({
         <button
           type="button"
           onClick={downloadCsv}
-          className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-teal-400 to-blue-500 px-4 text-[13px] font-bold text-slate-950 shadow-[0_0_20px_rgba(45,212,191,0.25)] transition-all hover:from-teal-300 hover:to-blue-400 hover:scale-[1.02]"
+          className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl bg-[#2E37A4] px-4 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-[#232a82] cursor-pointer"
         >
           <Download className="size-3.5" />
           <span>Export CSV</span>

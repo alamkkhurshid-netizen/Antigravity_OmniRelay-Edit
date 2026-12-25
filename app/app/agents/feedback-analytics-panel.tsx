@@ -148,27 +148,27 @@ export function FeedbackAnalyticsPanel() {
         {/* 5-Metric Funnel Strip */}
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 text-xs">
           <div className="rounded-lg border bg-muted/20 p-2.5">
-            <span className="text-[10px] uppercase text-muted-foreground block">Feedback Calls</span>
+            <span className="text-xs uppercase text-muted-foreground block">Feedback Calls</span>
             <span className="text-lg font-bold">{funnel.totalCalls}</span>
           </div>
           <div className="rounded-lg border bg-muted/20 p-2.5">
-            <span className="text-[10px] uppercase text-muted-foreground block">Avg Rating</span>
+            <span className="text-xs uppercase text-muted-foreground block">Avg Rating</span>
             <span className="text-lg font-bold flex items-center gap-1">
               {funnel.avgRating || "—"} <Star className="h-3.5 w-3.5 text-amber-500 fill-amber-500" />
             </span>
           </div>
           <div className="rounded-lg border bg-muted/20 p-2.5">
-            <span className="text-[10px] uppercase text-muted-foreground block">Links Sent</span>
+            <span className="text-xs uppercase text-muted-foreground block">Links Sent</span>
             <span className="text-lg font-bold text-emerald-600">{funnel.linksSent}</span>
           </div>
           <div className="rounded-lg border bg-muted/20 p-2.5">
-            <span className="text-[10px] uppercase text-muted-foreground block">Links Clicked</span>
+            <span className="text-xs uppercase text-muted-foreground block">Links Clicked</span>
             <span className="text-lg font-bold text-blue-600 flex items-center gap-1">
               {funnel.linksClicked} <MousePointerClick className="h-3.5 w-3.5" />
             </span>
           </div>
           <div className="rounded-lg border bg-muted/20 p-2.5">
-            <span className="text-[10px] uppercase text-muted-foreground block">Open Recovery</span>
+            <span className="text-xs uppercase text-muted-foreground block">Open Recovery</span>
             <span className={`text-lg font-bold ${funnel.openEscalations > 0 ? "text-rose-600" : "text-muted-foreground"}`}>
               {funnel.openEscalations}
             </span>
@@ -184,12 +184,12 @@ export function FeedbackAnalyticsPanel() {
                 <div key={doc.doctor_name} className="flex items-center justify-between border-b last:border-0 pb-1.5 last:pb-0">
                   <div>
                     <div className="font-medium">{doc.doctor_name}</div>
-                    <div className="text-[11px] text-muted-foreground">
+                    <div className="text-xs text-muted-foreground">
                       {doc.total_responses} responses • top tag: {doc.top_tag.replace("_", " ")}
                     </div>
                   </div>
                   <div className="text-right">
-                    <Badge variant="outline" className="font-mono text-[11px]">
+                    <Badge variant="outline" className="font-mono text-xs">
                       {doc.avg_rating}★ ({doc.positive_pct}%)
                     </Badge>
                   </div>
@@ -200,7 +200,7 @@ export function FeedbackAnalyticsPanel() {
               <div className="font-semibold text-xs">Feedback Drivers (Tags)</div>
               <div className="flex flex-wrap gap-1.5">
                 {tagBreakdown.map((t) => (
-                  <Badge key={t.tag} variant="secondary" className="text-[11px]">
+                  <Badge key={t.tag} variant="secondary" className="text-xs">
                     {t.tag.replace("_", " ")} ({t.count})
                   </Badge>
                 ))}
@@ -226,25 +226,25 @@ export function FeedbackAnalyticsPanel() {
                     <span className="font-semibold">{row.patient_name}</span>
                     <Badge
                       variant={row.sentiment === "positive" ? "default" : "destructive"}
-                      className="text-[10px] py-0"
+                      className="text-xs py-0"
                     >
                       {row.sentiment} {row.rating ? `• ${row.rating}★` : ""}
                     </Badge>
                     {row.doctor_name && (
-                      <span className="text-[11px] text-muted-foreground">{row.doctor_name}</span>
+                      <span className="text-xs text-muted-foreground">{row.doctor_name}</span>
                     )}
                     {row.review_link_clicked_at && (
-                      <Badge variant="outline" className="text-[10px] text-blue-600 border-blue-500/30">
+                      <Badge variant="outline" className="text-xs text-blue-600 border-blue-500/30">
                         Clicked Google Link ({row.review_click_count || 1}x)
                       </Badge>
                     )}
                     {row.escalation_status === "open" && (
-                      <Badge variant="outline" className="text-[10px] text-rose-600 border-rose-500/30">
+                      <Badge variant="outline" className="text-xs text-rose-600 border-rose-500/30">
                         <AlertCircle className="h-3 w-3 mr-1" /> Needs Recovery
                       </Badge>
                     )}
                     {row.escalation_status === "resolved" && (
-                      <Badge variant="outline" className="text-[10px] text-emerald-600 border-emerald-500/30">
+                      <Badge variant="outline" className="text-xs text-emerald-600 border-emerald-500/30">
                         <CheckCircle2 className="h-3 w-3 mr-1" /> Resolved
                       </Badge>
                     )}
@@ -256,7 +256,7 @@ export function FeedbackAnalyticsPanel() {
                   <Button
                     size="sm"
                     variant="outline"
-                    className="h-7 text-[11px]"
+                    className="h-7 text-xs"
                     onClick={() => openPatientCrossView(row.patient_phone, row.patient_name)}
                   >
                     <UserCheck className="h-3 w-3 mr-1" /> Patient Cross-View
@@ -265,7 +265,7 @@ export function FeedbackAnalyticsPanel() {
                     <Button
                       size="sm"
                       variant="secondary"
-                      className="h-7 text-[11px]"
+                      className="h-7 text-xs"
                       onClick={() => handleResolve(row.id)}
                     >
                       Mark Resolved
@@ -285,7 +285,7 @@ export function FeedbackAnalyticsPanel() {
                 <div className="font-bold text-sm">
                   Patient Cross-View: {crossView.patientName} ({crossView.phone})
                 </div>
-                <div className="text-[11px] text-muted-foreground">
+                <div className="text-xs text-muted-foreground">
                   Unified timeline across bookings, voice calls, transcripts, and feedback
                 </div>
               </div>
@@ -303,7 +303,7 @@ export function FeedbackAnalyticsPanel() {
                     <Calendar className="h-3.5 w-3.5 text-emerald-500" /> Appointments ({crossView.appointments?.length || 0})
                   </div>
                   {(crossView.appointments || []).slice(0, 5).map((a: any) => (
-                    <div key={a.id} className="text-[11px] border-b last:border-0 pb-1">
+                    <div key={a.id} className="text-xs border-b last:border-0 pb-1">
                       <span className="font-medium">{a.status}</span> • {new Date(a.starts_at).toLocaleString()}
                       {a.notes && <div className="text-muted-foreground truncate">{a.notes}</div>}
                     </div>
@@ -314,7 +314,7 @@ export function FeedbackAnalyticsPanel() {
                     <PhoneCall className="h-3.5 w-3.5 text-blue-500" /> Voice Calls ({crossView.calls?.length || 0})
                   </div>
                   {(crossView.calls || []).slice(0, 5).map((c: any) => (
-                    <div key={c.id} className="text-[11px] border-b last:border-0 pb-1">
+                    <div key={c.id} className="text-xs border-b last:border-0 pb-1">
                       <span className="font-medium">{c.direction}</span> • {c.outcome} ({c.duration_seconds}s)
                       {c.summary && <div className="text-muted-foreground truncate">{c.summary}</div>}
                     </div>

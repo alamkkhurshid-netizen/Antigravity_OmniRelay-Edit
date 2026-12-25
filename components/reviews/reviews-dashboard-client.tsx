@@ -423,7 +423,7 @@ export function ReviewsDashboardClient() {
                         {row.status}
                       </span>
                       {row.metadata?.google_cta_clicked_at && (
-                        <span className="ml-1.5 rounded-full bg-teal-50 px-2 py-0.5 text-[11px] font-medium text-teal-700">
+                        <span className="ml-1.5 rounded-full bg-teal-50 px-2 py-0.5 text-xs font-medium text-teal-700">
                           Google tapped
                         </span>
                       )}

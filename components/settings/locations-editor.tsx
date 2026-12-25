@@ -97,11 +97,11 @@ export function LocationsEditor({
                   {location.name ? `: ${location.name}` : ""}
                 </span>
                 {location.id ? (
-                  <span style={{ fontSize: "11px", fontWeight: 600, color: "#059669", backgroundColor: "#ecfdf5", border: "1px solid #a7f3d0", padding: "2px 8px", borderRadius: "9999px" }}>
+                  <span style={{ fontSize: "12px", fontWeight: 600, color: "#059669", backgroundColor: "#ecfdf5", border: "1px solid #a7f3d0", padding: "2px 8px", borderRadius: "9999px" }}>
                     Active
                   </span>
                 ) : (
-                  <span style={{ fontSize: "11px", fontWeight: 600, color: "#d97706", backgroundColor: "#fffbeb", border: "1px solid #fde68a", padding: "2px 8px", borderRadius: "9999px" }}>
+                  <span style={{ fontSize: "12px", fontWeight: 600, color: "#d97706", backgroundColor: "#fffbeb", border: "1px solid #fde68a", padding: "2px 8px", borderRadius: "9999px" }}>
                     Unsaved
                   </span>
                 )}

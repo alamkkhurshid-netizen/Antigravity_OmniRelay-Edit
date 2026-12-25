@@ -1,9 +1,20 @@
 /* Shared workspace UX baseline. Imported last by /app so legacy modules cannot opt out. */
 .app-main {
-  --or-page-size: 2.25rem;
-  --or-section-size: 1.5rem;
-  --or-card-size: 1.25rem;
-  --or-stat-size: 1.875rem;
+  --background: #F5F7FA;
+  --foreground: #0f172a;
+  --primary: #2E37A4;
+  --primary-foreground: #ffffff;
+  --secondary: #EEF0FA;
+  --secondary-foreground: #2E37A4;
+  --accent: #EEF0FA;
+  --accent-foreground: #2E37A4;
+  --border: #e2e8f0;
+  --input: #cbd5e1;
+  --ring: #2E37A4;
+  --or-page-size: 1.5rem;
+  --or-section-size: 1.25rem;
+  --or-card-size: 1.0625rem;
+  --or-stat-size: 1.75rem;
   min-width: 0;
   overflow-x: clip;
 }

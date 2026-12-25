@@ -105,7 +105,7 @@ export function KoyalVoicePicker({
             </CardDescription>
           </div>
           {source === "plivo_live" && (
-            <Badge variant="outline" className="text-[10px] border-emerald-300 bg-emerald-50 text-emerald-700">
+            <Badge variant="outline" className="text-xs border-emerald-300 bg-emerald-50 text-emerald-700">
               Live Plivo Catalog
             </Badge>
           )}
@@ -159,13 +159,13 @@ export function KoyalVoicePicker({
                   <div>
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-sm font-bold text-slate-900">{v.name}</span>
-                      <Badge variant="secondary" className="text-[10px]">
+                      <Badge variant="secondary" className="text-xs">
                         {v.gender}
                       </Badge>
                     </div>
-                    <p className="mt-1 text-[11px] font-medium text-teal-700">{v.language}</p>
+                    <p className="mt-1 text-xs font-medium text-teal-700">{v.language}</p>
                     {v.description && (
-                      <p className="mt-1 text-[11px] text-slate-500 line-clamp-2">{v.description}</p>
+                      <p className="mt-1 text-xs text-slate-500 line-clamp-2">{v.description}</p>
                     )}
                   </div>
 
@@ -174,12 +174,12 @@ export function KoyalVoicePicker({
                       <button
                         type="button"
                         onClick={() => new Audio(v.sample_url!).play().catch(() => {})}
-                        className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
+                        className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50"
                       >
                         <Volume2 className="h-3 w-3" /> Preview
                       </button>
                     ) : (
-                      <span className="font-mono text-[10px] text-slate-400 truncate max-w-[110px]">
+                      <span className="font-mono text-xs text-slate-400 truncate max-w-[110px]">
                         {v.voice_id}
                       </span>
                     )}
@@ -189,7 +189,7 @@ export function KoyalVoicePicker({
                       variant={isSelected ? "default" : "outline"}
                       disabled={saving}
                       onClick={() => saveVoice(v.voice_id)}
-                      className="h-7 px-2.5 text-[11px]"
+                      className="h-7 px-2.5 text-xs"
                     >
                       {isSelected ? (
                         <>

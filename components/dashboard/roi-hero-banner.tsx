@@ -55,7 +55,7 @@ export function RoiHeroBanner({ metrics }: { metrics: RoiMetrics }) {
               <span className="text-xs font-bold uppercase tracking-wider text-emerald-400">
                 Revenue & ROI Attribution Engine
               </span>
-              <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-semibold border border-emerald-500/30">
+              <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-semibold border border-emerald-500/30">
                 Live Moat
               </span>
             </div>
@@ -82,13 +82,13 @@ export function RoiHeroBanner({ metrics }: { metrics: RoiMetrics }) {
         {/* Metric 1: OPD Revenue Booked */}
         <div className="p-3 rounded-xl bg-white/[0.04] border border-white/5 hover:border-emerald-500/30 transition-all">
           <div className="flex items-center justify-between text-slate-400 mb-1">
-            <span className="text-[11px] font-semibold">OPD Revenue Booked</span>
+            <span className="text-xs font-semibold">OPD Revenue Booked</span>
             <DollarSign className="size-3.5 text-emerald-400" />
           </div>
           <div className="text-xl sm:text-2xl font-bold text-white tracking-tight">
             {formatInr(metrics.revenueBookedInr)}
           </div>
-          <p className="text-[10px] text-slate-400 mt-1">
+          <p className="text-xs text-slate-400 mt-1">
             From {metrics.confirmedAppointments + metrics.completedAppointments} confirmed visits
           </p>
         </div>
@@ -96,13 +96,13 @@ export function RoiHeroBanner({ metrics }: { metrics: RoiMetrics }) {
         {/* Metric 2: No-Show Losses Prevented */}
         <div className="p-3 rounded-xl bg-white/[0.04] border border-white/5 hover:border-teal-500/30 transition-all">
           <div className="flex items-center justify-between text-slate-400 mb-1">
-            <span className="text-[11px] font-semibold">No-Show Losses Saved</span>
+            <span className="text-xs font-semibold">No-Show Losses Saved</span>
             <ShieldCheck className="size-3.5 text-teal-400" />
           </div>
           <div className="text-xl sm:text-2xl font-bold text-teal-300 tracking-tight">
             {formatInr(metrics.noShowsPreventedInr)}
           </div>
-          <p className="text-[10px] text-slate-400 mt-1">
+          <p className="text-xs text-slate-400 mt-1">
             Via automated pre-visit verification
           </p>
         </div>
@@ -110,13 +110,13 @@ export function RoiHeroBanner({ metrics }: { metrics: RoiMetrics }) {
         {/* Metric 3: Front-Desk Hours Saved */}
         <div className="p-3 rounded-xl bg-white/[0.04] border border-white/5 hover:border-sky-500/30 transition-all">
           <div className="flex items-center justify-between text-slate-400 mb-1">
-            <span className="text-[11px] font-semibold">Reception Hours Saved</span>
+            <span className="text-xs font-semibold">Reception Hours Saved</span>
             <Clock className="size-3.5 text-sky-400" />
           </div>
           <div className="text-xl sm:text-2xl font-bold text-white tracking-tight">
             {metrics.hoursSaved} hrs
           </div>
-          <p className="text-[10px] text-slate-400 mt-1">
+          <p className="text-xs text-slate-400 mt-1">
             Reclaimed from repetitive phone calls
           </p>
         </div>
@@ -124,13 +124,13 @@ export function RoiHeroBanner({ metrics }: { metrics: RoiMetrics }) {
         {/* Metric 4: Value vs Subscription */}
         <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20">
           <div className="flex items-center justify-between text-emerald-300 mb-1">
-            <span className="text-[11px] font-semibold">Gross Value Delivered</span>
-            <span className="text-[10px] font-bold text-emerald-400">Attributed</span>
+            <span className="text-xs font-semibold">Gross Value Delivered</span>
+            <span className="text-xs font-bold text-emerald-400">Attributed</span>
           </div>
           <div className="text-xl sm:text-2xl font-extrabold text-emerald-300 tracking-tight">
             {formatInr(totalValueGenerated)}
           </div>
-          <p className="text-[10px] text-emerald-400/80 mt-1">
+          <p className="text-xs text-emerald-400/80 mt-1">
             vs. {formatInr(metrics.monthlySubscriptionInr)}/mo SaaS fee
           </p>
         </div>
@@ -141,14 +141,14 @@ export function RoiHeroBanner({ metrics }: { metrics: RoiMetrics }) {
         <button
           type="button"
           onClick={() => setDetailsOpen(!detailsOpen)}
-          className="inline-flex items-center gap-1.5 text-[11px] text-slate-400 hover:text-white transition-colors cursor-pointer"
+          className="inline-flex items-center gap-1.5 text-xs text-slate-400 hover:text-white transition-colors cursor-pointer"
         >
           <HelpCircle className="size-3" />
           <span>How Synthycon calculates your return</span>
           {detailsOpen ? <ChevronUp className="size-3" /> : <ChevronDown className="size-3" />}
         </button>
 
-        <span className="text-[10px] text-slate-500">
+        <span className="text-xs text-slate-500">
           Updated live across Voice, WhatsApp & Doctor OPD Calendar
         </span>
       </div>

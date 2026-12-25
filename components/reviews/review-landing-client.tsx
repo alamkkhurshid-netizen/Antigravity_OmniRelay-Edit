@@ -212,7 +212,7 @@ export function ReviewLandingClient({
           )}
         </div>
 
-        <p className="mt-6 text-center text-[11px] text-slate-400">
+        <p className="mt-6 text-center text-xs text-slate-400">
           Powered by Synthycon
         </p>
       </div>

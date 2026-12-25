@@ -22,7 +22,7 @@ export function FaqStarterPack({
         {/* Left Side: Copy and Stats */}
         <div className="p-6 md:p-8">
           <div className="mb-6">
-            <span className="mb-3 inline-flex items-center gap-1.5 rounded-full bg-violet-100 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-violet-700">
+            <span className="mb-3 inline-flex items-center gap-1.5 rounded-full bg-violet-100 px-2.5 py-1 text-xs font-bold uppercase tracking-wider text-violet-700">
               <FileQuestion className="size-3" /> Clinic FAQ Starter Pack
             </span>
             <h3 className="mb-2 text-2xl font-bold text-slate-900">
@@ -36,17 +36,17 @@ export function FaqStarterPack({
           <div className="grid grid-cols-3 gap-4 rounded-xl border border-slate-100 bg-slate-50 p-4">
             <div className="text-center">
               <b className="block text-2xl font-bold text-emerald-600">{approvedFaqs}</b>
-              <span className="mt-1 block text-[10px] font-semibold uppercase tracking-wider text-slate-500">Approved</span>
+              <span className="mt-1 block text-xs font-semibold uppercase tracking-wider text-slate-500">Approved</span>
             </div>
             <div className="border-l border-slate-200 text-center">
               <b className="block text-2xl font-bold text-slate-700">{totalFaqs}</b>
-              <span className="mt-1 block text-[10px] font-semibold uppercase tracking-wider text-slate-500">Total</span>
+              <span className="mt-1 block text-xs font-semibold uppercase tracking-wider text-slate-500">Total</span>
             </div>
             <div className="border-l border-slate-200 text-center">
               <b className={`block text-2xl font-bold ${starterRemaining === 0 ? 'text-emerald-600' : 'text-amber-500'}`}>
                 {starterRemaining}
               </b>
-              <span className="mt-1 block text-[10px] font-semibold uppercase tracking-wider text-slate-500">Missing drafts</span>
+              <span className="mt-1 block text-xs font-semibold uppercase tracking-wider text-slate-500">Missing drafts</span>
             </div>
           </div>
         </div>
@@ -57,11 +57,11 @@ export function FaqStarterPack({
           <div className="mb-6">
             <div className="mb-2 flex items-center justify-between text-sm font-semibold">
               <span className="text-slate-700">Agent Readiness</span>
-              <span className="text-[#087fb9]">{readyPercent}%</span>
+              <span className="text-[#2E37A4]">{readyPercent}%</span>
             </div>
             <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200">
               <div 
-                className="h-full bg-gradient-to-r from-[#087fb9] to-[#18bfc5] transition-all duration-500"
+                className="h-full bg-gradient-to-r from-[#2E37A4] to-[#0F766E] transition-all duration-500"
                 style={{ width: `${readyPercent}%` }}
               />
             </div>

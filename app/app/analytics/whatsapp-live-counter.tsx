@@ -52,7 +52,7 @@ export function WhatsAppLiveCounter({ organizationId, initialCounts }: WhatsAppC
   const costRupees = useMemo(() => (costPaise / 100).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }), [costPaise]);
 
   return (
-    <div className={`relative flex items-center gap-4 rounded-xl border border-white/20 bg-white/10 px-4 py-2.5 backdrop-blur-md shadow-sm transition-all duration-300 ${justUpdated ? "scale-[1.02] bg-white/20 shadow-md ring-1 ring-[#1bc5a8]/50" : ""}`}>
+    <div className={`relative flex items-center gap-4 rounded-xl border border-white/20 bg-white/10 px-4 py-2.5 backdrop-blur-md shadow-sm transition-all duration-300 ${justUpdated ? "scale-[1.02] bg-white/20 shadow-md ring-1 ring-[#0F766E]/50" : ""}`}>
       {/* Live Indicator */}
       <div className="absolute -top-1.5 -right-1.5 flex h-4 w-4 items-center justify-center">
         <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-rose-400 opacity-75"></span>
@@ -66,7 +66,7 @@ export function WhatsAppLiveCounter({ organizationId, initialCounts }: WhatsAppC
         </div>
         <div className="mt-0.5 flex items-baseline gap-1">
           <b className="text-xl font-extrabold tracking-tight text-white">{messagesCount}</b>
-          <span className="text-[10px] text-slate-300">msgs today</span>
+          <span className="text-xs text-slate-300">msgs today</span>
         </div>
       </div>
 

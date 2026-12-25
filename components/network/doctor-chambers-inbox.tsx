@@ -81,9 +81,9 @@ export function DoctorChambersInbox() {
     <section className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 shadow-sm space-y-3">
       <div className="flex items-center justify-between">
         <h2 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
-          <MessageSquare className="size-4 text-[#087fb9]" /> Direct Patient Chats (Only Assigned to Your DOC-ID)
+          <MessageSquare className="size-4 text-[#2E37A4]" /> Direct Patient Chats (Only Assigned to Your DOC-ID)
         </h2>
-        <span className="text-[11px] font-semibold text-slate-500">{threads.length} active thread(s)</span>
+        <span className="text-xs font-semibold text-slate-500">{threads.length} active thread(s)</span>
       </div>
 
       {actionError && (
@@ -104,8 +104,8 @@ export function DoctorChambersInbox() {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <strong className="text-xs text-slate-900">{t.patient_name}</strong>
-                  <span className="text-[10px] font-mono text-slate-500">{t.patient_phone}</span>
-                  <span className="px-1.5 py-0.5 rounded bg-sky-100 text-sky-800 text-[10px] font-bold">
+                  <span className="text-xs font-mono text-slate-500">{t.patient_phone}</span>
+                  <span className="px-1.5 py-0.5 rounded bg-sky-100 text-sky-800 text-xs font-bold">
                     {t.clinic_name} {t.cln_code ? `(${t.cln_code})` : ""}
                   </span>
                 </div>
@@ -114,17 +114,17 @@ export function DoctorChambersInbox() {
                     <button
                       type="button"
                       onClick={() => setSummaryTarget({ phone: t.patient_phone, name: t.patient_name })}
-                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-teal-50 border border-teal-200 text-[#199A8E] text-[10px] font-bold hover:bg-teal-100 cursor-pointer"
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-teal-50 border border-teal-200 text-[#0F766E] text-xs font-bold hover:bg-teal-100 cursor-pointer"
                     >
                       <HeartPulse className="size-3" /> Care Summary
                     </button>
                   )}
                   {t.chat_scope === "emergency" ? (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 text-[10px] font-bold">
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 text-xs font-bold">
                       <AlertTriangle className="size-3" /> EMERGENCY
                     </span>
                   ) : (
-                    <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">
+                    <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold">
                       24h Follow-Up
                     </span>
                   )}
@@ -135,7 +135,7 @@ export function DoctorChambersInbox() {
                 {t.messages.map((m) => (
                   <div
                     key={m.id}
-                    className={`text-[11px] px-2.5 py-1.5 rounded-lg max-w-[85%] space-y-1 ${
+                    className={`text-xs px-2.5 py-1.5 rounded-lg max-w-[85%] space-y-1 ${
                       m.direction === "outgoing"
                         ? "ml-auto bg-[#071426] text-white"
                         : "bg-slate-100 text-slate-800"
@@ -147,7 +147,7 @@ export function DoctorChambersInbox() {
                         href={m.attachmentUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-block underline font-semibold text-[10px]"
+                        className="inline-block underline font-semibold text-xs"
                       >
                         View {m.attachmentType || "attachment"} ↗
                       </a>
@@ -167,7 +167,7 @@ export function DoctorChambersInbox() {
                   type="button"
                   disabled={sendingId === t.conversation_id || !(drafts[t.conversation_id] ?? "").trim()}
                   onClick={() => void sendReply(t.conversation_id)}
-                  className="inline-flex items-center gap-1 rounded-lg bg-[#087fb9] px-3 py-1.5 text-xs font-bold text-white disabled:opacity-50"
+                  className="inline-flex items-center gap-1 rounded-lg bg-[#2E37A4] px-3 py-1.5 text-xs font-bold text-white disabled:opacity-50"
                 >
                   <Send className="size-3" /> Reply
                 </button>
@@ -197,7 +197,7 @@ export function DoctorChambersInbox() {
                       setSendingId(null);
                     }
                   }}
-                  className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 px-2.5 py-1.5 text-[11px] font-bold text-slate-700 disabled:opacity-50"
+                  className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 px-2.5 py-1.5 text-xs font-bold text-slate-700 disabled:opacity-50"
                   title="Forward this query to Clinic Reception"
                 >
                   Hand off to Clinic

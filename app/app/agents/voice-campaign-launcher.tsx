@@ -96,7 +96,7 @@ export function VoiceCampaignLauncher() {
               Launch TRAI DND-scrubbed outbound AI calls for health camps, seasonal checkups, and clinic promotions.
             </CardDescription>
           </div>
-          <Badge variant="outline" className="text-[10px] w-fit flex items-center gap-1">
+          <Badge variant="outline" className="text-xs w-fit flex items-center gap-1">
             <ShieldAlert className="h-3 w-3 text-emerald-500" /> TRAI DND Scrubbed
           </Badge>
         </div>
@@ -105,7 +105,7 @@ export function VoiceCampaignLauncher() {
       <CardContent className="space-y-3 text-xs">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
           <div className="md:col-span-2 space-y-1">
-            <label className="text-[11px] font-medium text-muted-foreground">Health Camp / Offer Name</label>
+            <label className="text-xs font-medium text-muted-foreground">Health Camp / Offer Name</label>
             <Input
               value={offerName}
               onChange={(e) => setOfferName(e.target.value)}
@@ -114,7 +114,7 @@ export function VoiceCampaignLauncher() {
             />
           </div>
           <div className="space-y-1">
-            <label className="text-[11px] font-medium text-muted-foreground">Campaign Persona</label>
+            <label className="text-xs font-medium text-muted-foreground">Campaign Persona</label>
             <select
               value={campaignType}
               onChange={(e) => setCampaignType(e.target.value)}
@@ -131,7 +131,7 @@ export function VoiceCampaignLauncher() {
 
         <div className="space-y-1">
           <div className="flex items-center justify-between">
-            <label className="text-[11px] font-medium text-muted-foreground">
+            <label className="text-xs font-medium text-muted-foreground">
               Target Patients (one per line: <code>+919831582626, Patient Name</code>)
             </label>
             <Button
@@ -139,7 +139,7 @@ export function VoiceCampaignLauncher() {
               variant="ghost"
               onClick={handleLoadPatients}
               disabled={loadingPatients}
-              className="h-7 text-[11px] text-blue-600"
+              className="h-7 text-xs text-blue-600"
             >
               <Users className="h-3 w-3 mr-1" />
               {loadingPatients ? "Loading..." : "Load CRM Patients"}
@@ -173,11 +173,11 @@ export function VoiceCampaignLauncher() {
             <Send className="h-3 w-3 mr-1.5" />
             {launching ? "Launching..." : "Launch Voice Campaign"}
           </Button>
-          {errorMsg && <span className="text-destructive text-[11px] font-medium">{errorMsg}</span>}
+          {errorMsg && <span className="text-destructive text-xs font-medium">{errorMsg}</span>}
         </div>
 
         {result && (
-          <div className="rounded-lg border bg-muted/20 p-3 text-[11px] space-y-1">
+          <div className="rounded-lg border bg-muted/20 p-3 text-xs space-y-1">
             <div className="font-semibold">
               Status: <span className="uppercase">{result.status}</span>
               {result.job_id ? ` • Job ${result.job_id}` : ""}

@@ -48,7 +48,7 @@ export function DataRightsControl({initialRequests,canManage}:{initialRequests:D
         const patient=Array.isArray(item.patient_profiles)?item.patient_profiles[0]:item.patient_profiles;
         return <article key={item.id} className="flex flex-col lg:flex-row lg:items-center justify-between p-5 rounded-xl border border-slate-200 bg-white shadow-sm hover:border-blue-200 transition-colors gap-4">
           <div className="flex flex-col">
-            <span className="text-[11px] font-bold tracking-wider uppercase text-slate-500 mb-1 flex items-center gap-2">
+            <span className="text-xs font-bold tracking-wider uppercase text-slate-500 mb-1 flex items-center gap-2">
               <span className="font-mono text-slate-400 bg-slate-100 px-1.5 py-0.5 rounded">{item.reference}</span>
               <span className="px-2 py-0.5 rounded-full bg-blue-50 text-blue-700">{item.request_type.replaceAll("_"," ")}</span>
             </span>

@@ -145,7 +145,7 @@ export function WhatsAppAnalyticsCard({ initialCounts, automation }: WhatsAppAna
               <div className="space-y-0.5">
                 <div className="flex items-center gap-2">
                   <b className="text-slate-900 text-sm">{c.name}</b>
-                  <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">
+                  <span className="rounded bg-slate-100 px-1.5 py-0.5 text-xs font-semibold text-slate-600">
                     {c.count} msgs
                   </span>
                 </div>
@@ -153,15 +153,15 @@ export function WhatsAppAnalyticsCard({ initialCounts, automation }: WhatsAppAna
               </div>
               <div className="mt-2 sm:mt-0 flex items-center gap-6">
                 <div>
-                  <span className="text-slate-400 block text-[10px] uppercase">Delivered</span>
+                  <span className="text-slate-400 block text-xs uppercase">Delivered</span>
                   <b className="text-emerald-700">{c.deliveredRate}%</b>
                 </div>
                 <div>
-                  <span className="text-slate-400 block text-[10px] uppercase">Read Rate</span>
+                  <span className="text-slate-400 block text-xs uppercase">Read Rate</span>
                   <b className="text-sky-700">{c.readRate}%</b>
                 </div>
                 <div>
-                  <span className="text-slate-400 block text-[10px] uppercase">Rate</span>
+                  <span className="text-slate-400 block text-xs uppercase">Rate</span>
                   <b className="text-slate-700">{c.costPaise}p / msg</b>
                 </div>
               </div>
@@ -191,7 +191,7 @@ export function WhatsAppAnalyticsCard({ initialCounts, automation }: WhatsAppAna
             <tbody className="divide-y divide-slate-100">
               {templates.map((t) => (
                 <tr key={t.name} className="hover:bg-slate-50/50 transition-colors">
-                  <td className="px-4 py-2.5 font-medium text-slate-800 font-mono text-[11px]">{t.name}</td>
+                  <td className="px-4 py-2.5 font-medium text-slate-800 font-mono text-xs">{t.name}</td>
                   <td className="px-4 py-2.5 text-slate-600">{t.category}</td>
                   <td className="px-4 py-2.5 text-right font-semibold text-slate-900">{t.sent}</td>
                   <td className="px-4 py-2.5 text-right font-semibold text-emerald-700">{t.delivered}%</td>

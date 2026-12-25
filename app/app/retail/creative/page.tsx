@@ -54,10 +54,10 @@ export default async function CreativeVelocityPage() {
                     <span className="text-xs font-bold">Rendering...</span>
                   </div>
                 )}
-                <div className="absolute top-3 left-3 rounded-full bg-black/60 px-2.5 py-1 text-[10px] font-bold tracking-wider text-white uppercase backdrop-blur-md">
+                <div className="absolute top-3 left-3 rounded-full bg-black/60 px-2.5 py-1 text-xs font-bold tracking-wider text-white uppercase backdrop-blur-md">
                   {creative.angle.replace('_', ' ')}
                 </div>
-                <div className="absolute top-3 right-3 rounded-full bg-fuchsia-500/90 px-2.5 py-1 text-[10px] font-bold tracking-wider text-white uppercase backdrop-blur-md shadow-sm">
+                <div className="absolute top-3 right-3 rounded-full bg-fuchsia-500/90 px-2.5 py-1 text-xs font-bold tracking-wider text-white uppercase backdrop-blur-md shadow-sm">
                   {creative.engine}
                 </div>
               </div>
@@ -65,7 +65,7 @@ export default async function CreativeVelocityPage() {
                 <p className="text-xs font-medium text-slate-700 line-clamp-3">
                   &quot;{creative.hook_script}&quot;
                 </p>
-                <div className="mt-2 flex items-center justify-between text-[10px] font-bold text-slate-400 uppercase">
+                <div className="mt-2 flex items-center justify-between text-xs font-bold text-slate-400 uppercase">
                   <span>Product:</span>
                   <a href={creative.product_url} target="_blank" className="text-fuchsia-600 hover:underline truncate max-w-[120px]">
                     Link

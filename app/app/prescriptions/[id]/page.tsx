@@ -201,17 +201,17 @@ export default async function PrescriptionPage({ params }: { params: Promise<{ i
           {/* Top Clinic Banner */}
           <div className="flex items-start justify-between border-b border-slate-200 pb-4">
             <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#0c4a6e] text-white font-bold text-lg">
+              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#2E37A4] text-white font-bold text-lg">
                 Rx
               </div>
               <div>
                 <div className="text-lg font-bold tracking-tight text-slate-900">{clinicName}</div>
-                <div className="text-[11px] font-medium uppercase tracking-wider text-[#087fb9]">
+                <div className="text-xs font-medium uppercase tracking-wider text-[#2E37A4]">
                   Synthycon Digital Prescription
                 </div>
               </div>
             </div>
-            <div className="text-right text-[11px] leading-relaxed text-slate-600">
+            <div className="text-right text-xs leading-relaxed text-slate-600">
               <div className="font-semibold text-slate-800">
                 {clinicName}
                 {providerProfile?.specialization ? `, ${providerProfile.specialization}` : ""}
@@ -226,7 +226,7 @@ export default async function PrescriptionPage({ params }: { params: Promise<{ i
             <div>
               <h1 className="text-2xl font-bold tracking-tight text-slate-900">Prescription</h1>
               {prescription.status && prescription.status !== "issued" && (
-                <span className="mt-1 inline-block rounded bg-amber-100 px-2 py-0.5 text-[10px] font-bold uppercase text-amber-800">
+                <span className="mt-1 inline-block rounded bg-amber-100 px-2 py-0.5 text-xs font-bold uppercase text-amber-800">
                   {prescription.status}
                 </span>
               )}
@@ -253,7 +253,7 @@ export default async function PrescriptionPage({ params }: { params: Promise<{ i
           {/* Prescriber & Patient Cards */}
           <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
             <section className="rounded-lg border border-slate-200/80 bg-[#f3f7f9] p-4">
-              <div className="text-[10px] font-bold uppercase tracking-widest text-slate-500">PRESCRIBER</div>
+              <div className="text-xs font-bold uppercase tracking-widest text-slate-500">PRESCRIBER</div>
               <div className="mt-1 text-sm font-bold text-slate-900">{doctorName}</div>
               <div className="text-xs text-slate-600">
                 {[providerProfile?.qualifications, providerProfile?.specialization].filter(Boolean).join(" · ") || clinicName}
@@ -277,7 +277,7 @@ export default async function PrescriptionPage({ params }: { params: Promise<{ i
             </section>
 
             <section className="rounded-lg border border-slate-200/80 bg-[#f3f7f9] p-4">
-              <div className="text-[10px] font-bold uppercase tracking-widest text-slate-500">PATIENT</div>
+              <div className="text-xs font-bold uppercase tracking-widest text-slate-500">PATIENT</div>
               <div className="mt-1 text-sm font-bold text-slate-900">{patient?.full_name || "Patient"}</div>
               <div className="text-xs text-slate-600">{patientDobAge}</div>
               <dl className="mt-3 grid grid-cols-[78px_1fr] gap-y-1 text-xs">
@@ -302,11 +302,11 @@ export default async function PrescriptionPage({ params }: { params: Promise<{ i
           {/* RX MEDICATIONS LIST */}
           <section className="mt-6">
             <div className="flex items-center justify-between border-b border-slate-300 pb-1.5">
-              <div className="flex items-center gap-3 text-[11px] font-bold uppercase tracking-widest text-[#0c4a6e]">
+              <div className="flex items-center gap-3 text-xs font-bold uppercase tracking-widest text-[#2E37A4]">
                 <span>RX</span>
                 <span className="text-slate-500">MEDICATIONS</span>
               </div>
-              <span className="text-[11px] text-slate-500">
+              <span className="text-xs text-slate-500">
                 {items.length} ({numberToWords(items.length)}) prescription{items.length === 1 ? "" : "s"} on this form
               </span>
             </div>
@@ -322,15 +322,15 @@ export default async function PrescriptionPage({ params }: { params: Promise<{ i
                   <div key={`${item.sort_order}-${item.medicine_name}`} className="py-3.5">
                     <div className="flex items-baseline justify-between gap-4">
                       <div className="flex items-baseline gap-3">
-                        <span className="w-5 text-xs font-bold text-[#0c4a6e]">{idx + 1}</span>
+                        <span className="w-5 text-xs font-bold text-[#2E37A4]">{idx + 1}</span>
                         <div>
                           <div className="text-sm font-bold text-slate-900">{item.medicine_name}</div>
                           {genericName && (
-                            <div className="text-[11px] text-slate-500">Composition: {genericName}</div>
+                            <div className="text-xs text-slate-500">Composition: {genericName}</div>
                           )}
                         </div>
                       </div>
-                      <span className="shrink-0 text-[11px] font-semibold text-[#087fb9]">
+                      <span className="shrink-0 text-xs font-semibold text-[#2E37A4]">
                         Generic equivalent permitted
                       </span>
                     </div>
@@ -368,7 +368,7 @@ export default async function PrescriptionPage({ params }: { params: Promise<{ i
               })}
             </div>
 
-            <div className="border-t border-slate-200 pt-2 text-[11px] italic text-slate-400">
+            <div className="border-t border-slate-200 pt-2 text-xs italic text-slate-400">
               No entries follow.
             </div>
           </section>
@@ -377,13 +377,13 @@ export default async function PrescriptionPage({ params }: { params: Promise<{ i
             <section className="mt-4 grid grid-cols-1 gap-3 rounded-lg border border-slate-200 bg-slate-50/70 p-3.5 text-xs sm:grid-cols-2">
               {prescription.tests_requested && (
                 <div>
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Tests Requested</div>
+                  <div className="text-xs font-bold uppercase tracking-wider text-slate-500">Tests Requested</div>
                   <p className="mt-0.5 text-slate-800 whitespace-pre-line">{prescription.tests_requested}</p>
                 </div>
               )}
               {prescription.advice && (
                 <div>
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Clinical Advice</div>
+                  <div className="text-xs font-bold uppercase tracking-wider text-slate-500">Clinical Advice</div>
                   <p className="mt-0.5 text-slate-800 whitespace-pre-line">{prescription.advice}</p>
                 </div>
               )}
@@ -396,25 +396,25 @@ export default async function PrescriptionPage({ params }: { params: Promise<{ i
           <div className="grid grid-cols-2 gap-10">
             <div>
               <div className="h-9 border-b border-slate-400" />
-              <div className="mt-1.5 text-[11px] text-slate-500">Prescriber signature</div>
+              <div className="mt-1.5 text-xs text-slate-500">Prescriber signature</div>
               <div className="text-xs font-bold text-slate-900">{doctorName}</div>
               {providerProfile?.registration_number && (
-                <div className="text-[11px] text-slate-600">Reg. No: {providerProfile.registration_number}</div>
+                <div className="text-xs text-slate-600">Reg. No: {providerProfile.registration_number}</div>
               )}
             </div>
             <div>
               <div className="flex h-9 items-end border-b border-slate-400 pb-1 text-xs font-medium text-slate-800">
                 {issuedDateShort}
               </div>
-              <div className="mt-1.5 text-[11px] text-slate-500">Date</div>
+              <div className="mt-1.5 text-xs text-slate-500">Date</div>
             </div>
           </div>
 
-          <p className="mt-3 text-[11px] text-slate-500">
+          <p className="mt-3 text-xs text-slate-500">
             Digitally issued via Synthycon Health OS (v{prescription.version}). Valid with clinician authorisation or QR verification.
           </p>
 
-          <footer className="mt-5 flex items-center justify-between border-t border-slate-200 pt-2.5 text-[10px] text-slate-500">
+          <footer className="mt-5 flex items-center justify-between border-t border-slate-200 pt-2.5 text-xs text-slate-500">
             <span>
               {patient?.full_name || "Patient"}
               {patient?.phone ? ` · ${patient.phone}` : ""}
@@ -432,17 +432,17 @@ export default async function PrescriptionPage({ params }: { params: Promise<{ i
           {/* Top Clinic Banner */}
           <div className="flex items-start justify-between border-b border-slate-200 pb-4">
             <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#0c4a6e] text-white font-bold text-lg">
+              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#2E37A4] text-white font-bold text-lg">
                 Rx
               </div>
               <div>
                 <div className="text-lg font-bold tracking-tight text-slate-900">{clinicName}</div>
-                <div className="text-[11px] font-medium uppercase tracking-wider text-[#087fb9]">
+                <div className="text-xs font-medium uppercase tracking-wider text-[#2E37A4]">
                   Patient Medication Guide
                 </div>
               </div>
             </div>
-            <div className="text-right text-[11px] leading-relaxed text-slate-600">
+            <div className="text-right text-xs leading-relaxed text-slate-600">
               <div className="font-semibold text-slate-800">
                 {clinicName}
                 {providerProfile?.specialization ? `, ${providerProfile.specialization}` : ""}
@@ -454,7 +454,7 @@ export default async function PrescriptionPage({ params }: { params: Promise<{ i
 
           {/* After-Visit Summary Heading */}
           <div className="mt-5">
-            <div className="text-[10px] font-bold uppercase tracking-widest text-[#087fb9]">AFTER-VISIT SUMMARY</div>
+            <div className="text-xs font-bold uppercase tracking-widest text-[#2E37A4]">AFTER-VISIT SUMMARY</div>
             <h2 className="mt-1 text-2xl font-bold tracking-tight text-slate-900">Your medication schedule</h2>
             <p className="mt-1 text-xs text-slate-500">
               {patient?.full_name || "Patient"}
@@ -467,7 +467,7 @@ export default async function PrescriptionPage({ params }: { params: Promise<{ i
 
           {/* 4-Slot Time-of-Day Visual Grid */}
           <section className="mt-5 overflow-hidden rounded-lg border border-slate-200">
-            <div className="grid grid-cols-[2.2fr_1fr_1fr_1fr_1fr] bg-[#f3f7f9] px-4 py-2.5 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+            <div className="grid grid-cols-[2.2fr_1fr_1fr_1fr_1fr] bg-[#f3f7f9] px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-slate-500">
               <div>MEDICINE</div>
               <div className="text-center">MORNING</div>
               <div className="text-center">NOON</div>
@@ -485,17 +485,17 @@ export default async function PrescriptionPage({ params }: { params: Promise<{ i
                   >
                     <div className="pr-3">
                       <div className="font-bold text-slate-900">{item.medicine_name}</div>
-                      <div className="text-[11px] text-slate-500">
+                      <div className="text-xs text-slate-500">
                         {genericName || item.instructions || "As prescribed"}
                       </div>
                       {slots.asNeeded && (
-                        <div className="mt-0.5 text-[11px] font-semibold text-amber-700">{slots.asNeeded}</div>
+                        <div className="mt-0.5 text-xs font-semibold text-amber-700">{slots.asNeeded}</div>
                       )}
                     </div>
-                    <div className="text-center font-bold text-[#087fb9]">{slots.morning || ""}</div>
-                    <div className="text-center font-bold text-[#087fb9]">{slots.noon || ""}</div>
-                    <div className="text-center font-bold text-[#087fb9]">{slots.evening || ""}</div>
-                    <div className="text-center font-bold text-[#087fb9]">{slots.bedtime || ""}</div>
+                    <div className="text-center font-bold text-[#2E37A4]">{slots.morning || ""}</div>
+                    <div className="text-center font-bold text-[#2E37A4]">{slots.noon || ""}</div>
+                    <div className="text-center font-bold text-[#2E37A4]">{slots.evening || ""}</div>
+                    <div className="text-center font-bold text-[#2E37A4]">{slots.bedtime || ""}</div>
                   </div>
                 );
               })}
@@ -514,7 +514,7 @@ export default async function PrescriptionPage({ params }: { params: Promise<{ i
                     <div className="font-bold text-slate-900">{item.medicine_name}</div>
                     <div>
                       <div className="text-slate-800">{sig}</div>
-                      {courseEnd && <div className="mt-0.5 text-[11px] text-slate-500">{courseEnd}</div>}
+                      {courseEnd && <div className="mt-0.5 text-xs text-slate-500">{courseEnd}</div>}
                     </div>
                   </div>
                 );
@@ -528,20 +528,20 @@ export default async function PrescriptionPage({ params }: { params: Promise<{ i
               <h3 className="text-base font-bold text-slate-900">Next steps</h3>
               <div className="mt-3 space-y-3 text-xs">
                 <div>
-                  <div className="font-bold text-[#087fb9]">{issuedDateShort}</div>
+                  <div className="font-bold text-[#2E37A4]">{issuedDateShort}</div>
                   <div className="font-bold text-slate-900">Pick up your medicines</div>
                   <p className="text-slate-600">Show Page 1 at your pharmacy. Ask if generic salt equivalents are needed.</p>
                 </div>
                 {prescription.tests_requested && (
                   <div>
-                    <div className="font-bold text-[#087fb9]">Recommended tests</div>
+                    <div className="font-bold text-[#2E37A4]">Recommended tests</div>
                     <div className="font-bold text-slate-900">Complete diagnostic investigations</div>
                     <p className="text-slate-600 whitespace-pre-line">{prescription.tests_requested}</p>
                   </div>
                 )}
                 {followUpLabel && (
                   <div>
-                    <div className="font-bold text-[#087fb9]">{followUpLabel}</div>
+                    <div className="font-bold text-[#2E37A4]">{followUpLabel}</div>
                     <div className="font-bold text-slate-900">Follow-up visit with {doctorName}</div>
                     <p className="text-slate-600">Bring lab reports and this medication schedule to your review visit.</p>
                   </div>
@@ -573,7 +573,7 @@ export default async function PrescriptionPage({ params }: { params: Promise<{ i
           </section>
         </div>
 
-        <footer className="mt-8 flex items-center justify-between border-t border-slate-200 pt-2.5 text-[10px] text-slate-500">
+        <footer className="mt-8 flex items-center justify-between border-t border-slate-200 pt-2.5 text-xs text-slate-500">
           <span>
             {patient?.full_name || "Patient"}
             {patient?.phone ? ` · ${patient.phone}` : ""}

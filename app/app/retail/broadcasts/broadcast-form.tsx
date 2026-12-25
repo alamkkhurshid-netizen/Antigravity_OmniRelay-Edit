@@ -102,13 +102,13 @@ export function BroadcastForm({ organizationId }: { organizationId: string }) {
               <label className="flex flex-col gap-1.5 text-sm font-semibold text-slate-700">
                 Campaign Name
                 <input required type="text" value={formData.name} onChange={e => setFormData({...formData, name: e.target.value})} className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-medium outline-none focus:border-rose-500 focus:ring-1 focus:ring-rose-500" placeholder="E.g. Diwali Flash Sale" />
-                <span className="text-[11px] font-normal text-slate-500">Internal name for your reference</span>
+                <span className="text-xs font-normal text-slate-500">Internal name for your reference</span>
               </label>
 
               <label className="flex flex-col gap-1.5 text-sm font-semibold text-slate-700">
                 Message Content
                 <textarea required value={formData.template_text} onChange={e => setFormData({...formData, template_text: e.target.value})} rows={4} className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-medium outline-none focus:border-rose-500 focus:ring-1 focus:ring-rose-500 resize-none" placeholder="🎉 Special Offer! Get 20% off on all orders this weekend. Reply with 'ORDER' to see our catalog!" />
-                <span className="text-[11px] font-normal text-slate-500">In a real app, this would be a pre-approved Meta WhatsApp Template.</span>
+                <span className="text-xs font-normal text-slate-500">In a real app, this would be a pre-approved Meta WhatsApp Template.</span>
               </label>
 
               <label className="flex flex-col gap-1.5 text-sm font-semibold text-slate-700">

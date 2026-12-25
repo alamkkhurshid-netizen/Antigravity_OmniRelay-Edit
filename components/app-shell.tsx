@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   Bell,
   BellRing,
+  BookOpen,
   BookOpenCheck,
   Bot,
   Building2,
@@ -24,6 +25,8 @@ import {
   Menu,
   MessagesSquare,
   Package,
+  PanelLeftClose,
+  PanelLeftOpen,
   PlugZap,
   Radar,
   Search,
@@ -31,8 +34,10 @@ import {
   ShieldCheck,
   ShoppingBag,
   Sparkles,
+  Star,
   Stethoscope,
   Store,
+  Syringe,
   Target,
   TrendingUp,
   Users,
@@ -70,6 +75,7 @@ const navGroups: ReadonlyArray<{ label: string; items: readonly NavItem[] }> = [
       ["Care plans", "/app/care-plans", HeartPulse],
       ["Appointments", "/app/appointments", CalendarDays],
       ["Clinic operations", "/app/clinic-operations", Building2],
+      ["Vaccines & Camps", "/app/vaccines", Syringe],
       ["Booking concierge", "/app/booking-concierge", CalendarClock],
     ],
   },
@@ -78,6 +84,8 @@ const navGroups: ReadonlyArray<{ label: string; items: readonly NavItem[] }> = [
     items: [
       ["Care reminders", "/app/automations", BellRing],
       ["Campaigns", "/app/campaigns", Megaphone],
+      ["Google Reviews", "/app/reviews", Star],
+      ["Knowledge base", "/app/knowledge", BookOpen],
       ["Integrations", "/app/integrations", PlugZap],
       ["AI agents", "/app/agents", Bot],
     ],
@@ -100,6 +108,7 @@ const doctorNavGroups: ReadonlyArray<{ label: string; items: readonly NavItem[] 
     label: "Doctor Chambers",
     items: [
       ["My Chambers", "/app/my-chambers", Stethoscope],
+      ["Vaccines & Camps", "/app/vaccines", Syringe],
     ],
   },
 ];
@@ -136,6 +145,7 @@ const retailNavGroups: ReadonlyArray<{ label: string; items: readonly NavItem[] 
       ["Creative Engine", "/app/retail/creative", Sparkles],
       ["Content Calendar", "/app/retail/calendar", CalendarDays],
       ["Trend Radar", "/app/retail/trends", Radar],
+      ["Google Reviews", "/app/reviews", Star],
     ],
   },
   {
@@ -160,19 +170,24 @@ const titles: Record<string, string> = {
   "/app/appointments": "Appointments",
   "/app/my-chambers": "My Chambers",
   "/app/clinic-operations": "Clinic operations",
+  "/app/vaccines": "Vaccines & Camps",
   "/app/booking-concierge": "WhatsApp booking concierge",
   "/app/agents": "AI agents",
   "/app/automations": "Medication & follow-up reminders",
   "/app/campaigns": "Campaigns",
+  "/app/reviews": "Google Reviews & Local Growth",
+  "/app/knowledge": "Knowledge base",
   "/app/operations": "Operations centre",
   "/app/readiness": "Clinic go-live readiness",
   "/app/integrations": "Integrations",
   "/app/activity": "Activity logs",
   "/app/settings": "Business setup",
   "/app/billing": "Plans & billing",
+  "/app/super-cto": "Super CTO Architecture Bot",
   "/app/retail": "Store Hub",
   "/app/retail/orders": "Order Pipeline",
   "/app/retail/catalog": "Digital Catalog",
+  "/app/retail/offers": "Offers & Loyalty",
   "/app/retail/analytics": "Revenue Analytics",
   "/app/retail/customers": "Customer CRM",
   "/app/retail/flows": "Flow Builder",
@@ -182,6 +197,14 @@ const titles: Record<string, string> = {
   "/app/retail/calendar": "Content Calendar",
   "/app/retail/trends": "Trend Radar",
 };
+
+function resolveAppTitle(pathname: string): string {
+  if (titles[pathname]) return titles[pathname];
+  if (pathname.startsWith("/app/prescriptions/")) return "Digital Prescription";
+  if (pathname.startsWith("/app/retail/orders/")) return "Order Details";
+  if (pathname.startsWith("/app/retail/")) return "Retail Workspace";
+  return "Workspace";
+}
 
 function urlBase64ToBytes(value: string) {
   const padded = `${value.replace(/-/g, "+").replace(/_/g, "/")}${"=".repeat((4 - (value.length % 4)) % 4)}`;
@@ -250,10 +273,21 @@ export function AppShell({
   whatsappRates: WhatsAppRate[];
 }) {
   const pathname = usePathname();
-  const title = titles[pathname] ?? "Workspace";
+  const title = resolveAppTitle(pathname);
   const [accountOpen, setAccountOpen] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
+
+  const toggleSidebarCollapsed = () => {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      if (typeof window !== "undefined") {
+        window.localStorage.setItem("synthycon-sidebar-collapsed", next ? "1" : "0");
+      }
+      return next;
+    });
+  };
 
   const [unread, setUnread] = useState(unreadNotifications);
   const [critical, setCritical] = useState(criticalNotifications);
@@ -396,12 +430,12 @@ export function AppShell({
   const activeNav = isVisitingDoctorOnly ? doctorNavGroups : isRetail ? retailNavGroups : navGroups;
 
   return (
-    <div className="flex min-h-screen bg-[radial-gradient(circle_at_75%_-10%,#e4f8ff_0,transparent_27%),#f5f7fb] text-[#173047]">
+    <div className="flex min-h-screen bg-[#F5F7FA] text-slate-900">
       <PwaRegistration />
       {mobileNavOpen && (
         <button
           type="button"
-          className="fixed inset-0 z-40 bg-[#071426]/45 backdrop-blur-[2px] lg:hidden cursor-pointer"
+          className="fixed inset-0 z-40 bg-slate-950/40 backdrop-blur-[2px] lg:hidden cursor-pointer"
           aria-label="Close navigation"
           onClick={() => setMobileNavOpen(false)}
         />
@@ -410,15 +444,17 @@ export function AppShell({
       {/* Workspace Sidebar */}
       <aside
         id="workspace-navigation"
-        className={`group fixed inset-y-0 left-0 z-50 flex h-dvh w-72 shrink-0 flex-col overflow-y-auto border-r border-[#dfded7] bg-[linear-gradient(135deg,#fffefd_0%,#f3f2ee_48%,#fbfaf7_100%)] px-4 py-5 shadow-[10px_0_32px_rgba(35,47,58,.12)] transition-transform duration-200 lg:sticky lg:top-0 lg:z-40 lg:h-screen lg:w-20 lg:px-3 lg:shadow-[10px_0_32px_rgba(35,47,58,.05)] lg:transition-[width,padding] lg:hover:w-72 lg:hover:px-4 lg:focus-within:w-72 lg:focus-within:px-4 ${
+        className={`fixed inset-y-0 left-0 z-50 flex h-dvh w-64 shrink-0 flex-col overflow-y-auto border-r border-slate-200/90 bg-white px-4 py-4 shadow-xl transition-transform duration-200 lg:sticky lg:top-0 lg:z-40 lg:h-screen lg:shadow-none lg:transition-[width,padding] ${
+          sidebarCollapsed ? "lg:w-20 lg:px-2.5" : "lg:w-64 lg:px-4"
+        } ${
           mobileNavOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
         }`}
         aria-label="Workspace navigation"
       >
-        <div className="mb-4 flex justify-end lg:hidden">
+        <div className="mb-3 flex justify-end lg:hidden">
           <button
             type="button"
-            className="grid size-11 place-items-center rounded-xl border border-[#d7e3ec] bg-white text-[#30516b] cursor-pointer"
+            className="grid size-11 place-items-center rounded-xl border border-slate-200 bg-white text-slate-600 cursor-pointer"
             aria-label="Close navigation"
             onClick={() => setMobileNavOpen(false)}
           >
@@ -435,52 +471,82 @@ export function AppShell({
             <button
               type="button"
               onClick={enableBrowserAlerts}
-              className="mt-2.5 w-full rounded-lg bg-teal-600 py-2 text-center text-xs font-bold text-white shadow-sm hover:bg-teal-700 cursor-pointer"
+              className="mt-2.5 w-full rounded-lg bg-[#0F766E] py-2 text-center text-xs font-bold text-white shadow-xs hover:bg-teal-800 cursor-pointer"
             >
               Turn on alerts
             </button>
           </div>
         )}
-        <div className="mb-6 flex items-center justify-center group-hover:justify-start group-focus-within:justify-start">
-          <div className="hidden lg:block lg:group-hover:hidden lg:group-focus-within:hidden">
-            <Brand compact />
+        <div className={`mb-5 flex items-center ${sidebarCollapsed ? "lg:justify-center" : "justify-between"}`}>
+          {sidebarCollapsed ? (
+            <div className="hidden lg:block">
+              <Brand compact />
+            </div>
+          ) : null}
+          <div className={sidebarCollapsed ? "block lg:hidden" : "block"}>
+            <Brand className="h-9 w-40" />
           </div>
-          <div className="block lg:hidden lg:group-hover:block lg:group-focus-within:block">
-            <Brand className="h-11 w-44" />
-          </div>
+          {!sidebarCollapsed && (
+            <button
+              type="button"
+              onClick={toggleSidebarCollapsed}
+              className="hidden lg:grid size-8 place-items-center rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50 hover:text-[#2E37A4] cursor-pointer"
+              title="Collapse sidebar"
+              aria-label="Collapse sidebar"
+            >
+              <PanelLeftClose className="size-4" />
+            </button>
+          )}
         </div>
+
+        {sidebarCollapsed && (
+          <button
+            type="button"
+            onClick={toggleSidebarCollapsed}
+            className="hidden lg:mx-auto lg:mb-3 lg:grid size-9 place-items-center rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50 hover:text-[#2E37A4] cursor-pointer"
+            title="Expand sidebar"
+            aria-label="Expand sidebar"
+          >
+            <PanelLeftOpen className="size-4" />
+          </button>
+        )}
+
         <Link
           href={isVisitingDoctorOnly ? "/app/my-chambers" : "/app/settings"}
           title={isVisitingDoctorOnly ? "My Chambers Doctor Workspace" : "Customize company logo & workspace profile"}
-          className="flex items-center justify-center rounded-2xl border border-[#deddd6] bg-white/80 p-2.5 shadow-[0_7px_18px_rgba(35,46,52,.05)] transition hover:border-[#18bfc5]/50 group-hover:justify-start group-focus-within:justify-start max-lg:justify-start"
+          className={`flex items-center rounded-xl border border-slate-200 bg-slate-50/70 p-2.5 transition hover:border-[#2E37A4]/30 hover:bg-[#EEF0FA]/40 ${
+            sidebarCollapsed ? "lg:justify-center justify-start" : "justify-start"
+          }`}
         >
           {workspaceLogoUrl && !isVisitingDoctorOnly ? (
-            <span className="grid size-8 shrink-0 place-items-center overflow-hidden rounded-xl border border-slate-200 bg-white">
+            <span className="grid size-8 shrink-0 place-items-center overflow-hidden rounded-lg border border-slate-200 bg-white">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img className="size-full object-contain p-0.5" src={workspaceLogoUrl} alt={workspaceName} />
             </span>
           ) : (
-            <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-[#087fb9] to-[#18bfc5] text-xs font-bold text-white shadow-sm">
+            <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-gradient-to-br from-[#2E37A4] to-[#0F766E] text-xs font-bold text-white shadow-xs">
               {((isVisitingDoctorOnly ? doctorLabel : workspaceName) || "S").trim().charAt(0).toUpperCase()}
             </span>
           )}
-          <b className="hidden min-w-0 flex-1 flex-col pl-2.5 text-sm text-[#213548] group-hover:flex group-focus-within:flex max-lg:flex">
-            <span className="truncate">{isVisitingDoctorOnly ? (doctorLabel || "Visiting Doctor") : workspaceName}</span>
-            <small className="mt-0.5 truncate text-xs font-medium text-[#77848b]">
+          <b className={`min-w-0 flex-1 flex-col pl-2.5 text-sm text-slate-900 ${sidebarCollapsed ? "flex lg:hidden" : "flex"}`}>
+            <span className="truncate font-semibold">{isVisitingDoctorOnly ? (doctorLabel || "Visiting Doctor") : workspaceName}</span>
+            <small className="mt-0.5 truncate text-xs font-medium text-slate-500">
               {isVisitingDoctorOnly ? (doctorCode || "Linked Chambers") : isRetail ? `Retail · ${workspacePlanLabel}` : workspacePlanLabel}
             </small>
           </b>
-          <ChevronDown className="hidden size-4 shrink-0 text-[#77848b] group-hover:block group-focus-within:block max-lg:block" aria-hidden="true" />
+          <ChevronDown className={`size-4 shrink-0 text-slate-400 ${sidebarCollapsed ? "block lg:hidden" : "block"}`} aria-hidden="true" />
         </Link>
-        <nav className="mt-5 flex flex-col gap-2" aria-label="Workspace navigation">
+        <nav className="mt-4 flex flex-col gap-1.5" aria-label="Workspace navigation">
           {activeNav.map((group) => {
             const containsCurrent = group.items.some(([, href]) => href === pathname);
-            const open = containsCurrent || !collapsedGroups[group.label];
+            const open = sidebarCollapsed ? true : containsCurrent || !collapsedGroups[group.label];
             return (
-              <section className="flex flex-col gap-1" key={group.label}>
+              <section className="flex flex-col gap-0.5" key={group.label}>
                 <button
                   type="button"
-                  className="flex min-h-11 items-center justify-between rounded-lg px-3 py-2 text-left text-xs font-black uppercase tracking-[.1em] text-[#73746f] hover:text-[#177b73] lg:hidden lg:group-hover:flex lg:group-focus-within:flex cursor-pointer"
+                  className={`flex min-h-9 items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-xs font-bold uppercase tracking-wider text-slate-400 hover:text-[#2E37A4] cursor-pointer ${
+                    sidebarCollapsed ? "lg:hidden" : "flex"
+                  }`}
                   aria-expanded={open}
                   onClick={() => setCollapsedGroups((current) => ({ ...current, [group.label]: !open }))}
                 >
@@ -503,29 +569,31 @@ export function AppShell({
                             ? "appointments"
                             : undefined
                         }
-                        className={`relative flex min-h-11 items-center justify-start gap-3 rounded-xl border px-3 text-sm font-bold transition-colors lg:justify-center lg:gap-0 lg:px-0 lg:group-hover:justify-start lg:group-hover:gap-3 lg:group-hover:px-3 lg:group-focus-within:justify-start lg:group-focus-within:gap-3 lg:group-focus-within:px-3 ${
+                        className={`relative flex min-h-10 items-center rounded-xl border text-sm font-medium transition-colors ${
+                          sidebarCollapsed ? "gap-3 px-3 lg:justify-center lg:gap-0 lg:px-0" : "justify-start gap-3 px-3"
+                        } ${
                           active
-                            ? "border-[#d7e5e7] bg-[linear-gradient(90deg,#dff4f0,#e7effa)] text-[#163d59] shadow-[inset_3px_0_#23b8a4]"
-                            : "border-transparent text-[#53616a] hover:border-[#d7e5e7] hover:bg-[#f4fbfa] hover:text-[#163d59]"
+                            ? "border-[#2E37A4]/15 bg-[#EEF0FA] text-[#2E37A4] font-semibold shadow-[inset_3px_0_#2E37A4]"
+                            : "border-transparent text-slate-600 hover:border-slate-200/70 hover:bg-slate-50 hover:text-slate-900"
                         }`}
                         href={href}
                         key={label}
                         title={label}
                       >
-                        <Icon className="size-[1.1rem] shrink-0" strokeWidth={1.9} />
-                        <span className="inline lg:hidden lg:group-hover:inline lg:group-focus-within:inline">{label}</span>
+                        <Icon className="size-[1.05rem] shrink-0" strokeWidth={1.9} />
+                        <span className={sidebarCollapsed ? "inline lg:hidden" : "inline"}>{label}</span>
                         {href === "/app/action-centre" && critical.length > 0 && (
-                          <em className="ml-auto grid min-w-5 place-items-center rounded-full bg-[#d74747] px-1.5 py-0.5 text-xs not-italic text-white lg:absolute lg:right-1.5 lg:top-1.5 lg:group-hover:static lg:group-hover:ml-auto lg:group-focus-within:static lg:group-focus-within:ml-auto">
+                          <em className={`ml-auto grid min-w-5 place-items-center rounded-full bg-[#d74747] px-1.5 py-0.5 text-xs not-italic text-white ${sidebarCollapsed ? "lg:absolute lg:right-1 lg:top-1" : ""}`}>
                             {Math.min(critical.length, 99)}
                           </em>
                         )}
                         {href === "/app/conversations" && unreadConversations > 0 && (
-                          <em className="ml-auto grid min-w-5 place-items-center rounded-full bg-[#059669] px-1.5 py-0.5 text-xs not-italic text-white lg:absolute lg:right-1.5 lg:top-1.5 lg:group-hover:static lg:group-hover:ml-auto lg:group-focus-within:static lg:group-focus-within:ml-auto">
+                          <em className={`ml-auto grid min-w-5 place-items-center rounded-full bg-[#059669] px-1.5 py-0.5 text-xs not-italic text-white ${sidebarCollapsed ? "lg:absolute lg:right-1 lg:top-1" : ""}`}>
                             {Math.min(unreadConversations, 99)}
                           </em>
                         )}
                         {href === "/app/team" && unread > 0 && (
-                          <em className="ml-auto grid min-w-5 place-items-center rounded-full bg-[#0d8fd0] px-1.5 py-0.5 text-xs not-italic text-white lg:absolute lg:right-1.5 lg:top-1.5 lg:group-hover:static lg:group-hover:ml-auto lg:group-focus-within:static lg:group-focus-within:ml-auto">
+                          <em className={`ml-auto grid min-w-5 place-items-center rounded-full bg-[#2E37A4] px-1.5 py-0.5 text-xs not-italic text-white ${sidebarCollapsed ? "lg:absolute lg:right-1 lg:top-1" : ""}`}>
                             {Math.min(unread, 99)}
                           </em>
                         )}
@@ -537,28 +605,28 @@ export function AppShell({
           })}
         </nav>
         {!isVisitingDoctorOnly && (
-        <div className="mt-auto hidden flex-col rounded-2xl border border-[#dfded6] bg-white/65 p-4 shadow-[0_7px_16px_rgba(35,46,52,.04)] group-hover:flex group-focus-within:flex max-lg:flex">
-          <b className="text-sm text-[#177b73]">7 days to explore</b>
-          <span className="my-2 text-sm leading-5 text-[#707d83]">Connect a channel and launch your first workflow.</span>
-          <Link className="text-sm font-black text-[#177b73]" href="/app/billing">
+        <div className={`mt-4 flex-col rounded-xl border border-slate-200 bg-slate-50/80 p-3.5 ${sidebarCollapsed ? "flex lg:hidden" : "flex"}`}>
+          <b className="text-sm font-semibold text-[#2E37A4]">7 days to explore</b>
+          <span className="my-1.5 text-xs leading-5 text-slate-500">Connect a channel and launch your first workflow.</span>
+          <Link className="text-xs font-bold text-[#0F766E] hover:underline" href="/app/billing">
             View plans →
           </Link>
         </div>
         )}
         {isOperator && (
-          <Link className="mt-3 hidden px-2 text-sm font-black text-[#177b73] group-hover:block group-focus-within:block max-lg:block" href="/oem">
+          <Link className={`mt-3 px-2 text-xs font-bold text-[#2E37A4] hover:underline ${sidebarCollapsed ? "block lg:hidden" : "block"}`} href="/oem">
             OEM operator panel
           </Link>
         )}
       </aside>
 
       {/* Main Content Area */}
-      <main className="app-main min-w-0 flex-1 px-4 pb-24 sm:px-6 lg:px-10 lg:pb-12">
-        <header className="flex min-h-20 items-center justify-between gap-3 sm:min-h-24">
+      <main className="app-main min-w-0 flex-1 px-4 pb-24 sm:px-6 lg:px-8 lg:pb-12">
+        <header className="sticky top-0 z-20 -mx-4 mb-5 flex min-h-16 items-center justify-between gap-3 border-b border-slate-200/80 bg-white/95 px-4 backdrop-blur-sm sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
           <div className="flex min-w-0 items-center gap-3">
             <button
               type="button"
-              className="grid size-11 shrink-0 place-items-center rounded-xl border border-[#d7e3ec] bg-white text-[#30516b] shadow-[0_8px_20px_#0d4d7d0d] lg:hidden cursor-pointer"
+              className="grid size-10 shrink-0 place-items-center rounded-xl border border-slate-200 bg-white text-slate-600 lg:hidden cursor-pointer"
               aria-label="Open navigation"
               aria-controls="workspace-navigation"
               aria-expanded={mobileNavOpen}
@@ -566,9 +634,10 @@ export function AppShell({
             >
               <Menu className="size-5" />
             </button>
+            <Brand compact className="lg:hidden shrink-0" />
             <div className="min-w-0">
-              <small className="or-type-label text-[#407c9d]">WORKSPACE</small>
-              <h1 className="or-type-section mt-1 truncate text-[#173047]">{title}</h1>
+              <small className="text-xs font-bold uppercase tracking-wider text-[#2E37A4]">WORKSPACE</small>
+              <h1 className="truncate text-lg sm:text-xl font-bold tracking-tight text-slate-900">{title}</h1>
             </div>
           </div>
           <div className="flex items-center gap-3">
@@ -706,17 +775,17 @@ export function AppShell({
               )}
             </div>
             <div className="relative">
-              <button className="grid size-11 place-items-center rounded-xl bg-[linear-gradient(145deg,#1c789c,#243f9a)] text-sm font-black text-white shadow-[0_8px_20px_#0d4d7d0d] cursor-pointer" aria-label="Open account menu" aria-expanded={accountOpen} onClick={() => setAccountOpen(!accountOpen)}>
+              <button className="grid size-10 place-items-center rounded-xl bg-gradient-to-br from-[#2E37A4] to-[#0F766E] text-sm font-bold text-white shadow-xs cursor-pointer" aria-label="Open account menu" aria-expanded={accountOpen} onClick={() => setAccountOpen(!accountOpen)}>
                 {email.slice(0, 1).toUpperCase()}
               </button>
               {accountOpen && (
-                <div className="absolute right-0 top-12 z-50 flex w-60 flex-col gap-2 rounded-2xl border border-[#d7e3ec] bg-white p-4 text-sm shadow-2xl">
-                  <span className="text-[#718397]">Signed in as</span>
-                  <b className="truncate text-[#173047]">{email}</b>
-                  <Link className="mt-1 min-h-11 rounded-lg px-2 py-3 font-bold text-[#177b73] hover:bg-[#effaf8]" href="/app/settings" onClick={() => setAccountOpen(false)}>
+                <div className="absolute right-0 top-12 z-50 flex w-60 flex-col gap-2 rounded-2xl border border-slate-200 bg-white p-4 text-sm shadow-2xl">
+                  <span className="text-slate-500">Signed in as</span>
+                  <b className="truncate text-slate-900">{email}</b>
+                  <Link className="mt-1 min-h-10 rounded-lg px-2 py-2.5 font-semibold text-[#2E37A4] hover:bg-[#EEF0FA]" href="/app/settings" onClick={() => setAccountOpen(false)}>
                     Business setup
                   </Link>
-                  <button className="min-h-11 rounded-lg px-2 py-3 text-left font-bold text-[#a72e2e] hover:bg-[#fff4f4] disabled:opacity-60 cursor-pointer" onClick={signOut} disabled={signingOut}>
+                  <button className="min-h-10 rounded-lg px-2 py-2.5 text-left font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-60 cursor-pointer" onClick={signOut} disabled={signingOut}>
                     {signingOut ? "Signing out…" : "Sign out"}
                   </button>
                 </div>
@@ -753,25 +822,25 @@ export function AppShell({
       </main>
 
       {/* Mobile Bottom Navigation Bar: Thumb-reach ergonomics for phone screens */}
-      <nav className="fixed bottom-0 inset-x-0 z-40 flex items-center justify-around border-t border-[#dfded7] bg-white/95 px-1 py-1.5 backdrop-blur-md shadow-[0_-4px_20px_rgba(0,0,0,0.06)] lg:hidden" aria-label="Mobile quick navigation">
-        <Link href="/app" className={`flex min-h-[44px] min-w-[56px] flex-col items-center justify-center rounded-xl px-2 py-1 text-[11px] font-bold transition-colors ${pathname === "/app" ? "text-[#177b73]" : "text-[#5e6f7d] hover:text-[#177b73]"}`}>
+      <nav className="fixed bottom-0 inset-x-0 z-40 flex items-center justify-around border-t border-slate-200 bg-white/95 px-1 py-1.5 backdrop-blur-md shadow-[0_-4px_20px_rgba(15,23,42,0.06)] lg:hidden" aria-label="Mobile quick navigation">
+        <Link href="/app" className={`flex min-h-[44px] min-w-[56px] flex-col items-center justify-center rounded-xl px-2 py-1 text-xs font-semibold transition-colors ${pathname === "/app" ? "text-[#2E37A4]" : "text-slate-600 hover:text-[#2E37A4]"}`}>
           <House className="size-5" />
           <span className="mt-0.5">Overview</span>
         </Link>
-        <Link href="/app/analytics" className={`flex min-h-[44px] min-w-[56px] flex-col items-center justify-center rounded-xl px-2 py-1 text-[11px] font-bold transition-colors ${pathname === "/app/analytics" ? "text-[#177b73]" : "text-[#5e6f7d] hover:text-[#177b73]"}`}>
+        <Link href="/app/analytics" className={`flex min-h-[44px] min-w-[56px] flex-col items-center justify-center rounded-xl px-2 py-1 text-xs font-semibold transition-colors ${pathname === "/app/analytics" ? "text-[#2E37A4]" : "text-slate-600 hover:text-[#2E37A4]"}`}>
           <LineChart className="size-5" />
           <span className="mt-0.5">Analytics</span>
         </Link>
-        <Link href="/app/appointments" className={`flex min-h-[44px] min-w-[56px] flex-col items-center justify-center rounded-xl px-2 py-1 text-[11px] font-bold transition-colors ${pathname === "/app/appointments" ? "text-[#177b73]" : "text-[#5e6f7d] hover:text-[#177b73]"}`}>
+        <Link href="/app/appointments" className={`flex min-h-[44px] min-w-[56px] flex-col items-center justify-center rounded-xl px-2 py-1 text-xs font-semibold transition-colors ${pathname === "/app/appointments" ? "text-[#2E37A4]" : "text-slate-600 hover:text-[#2E37A4]"}`}>
           <CalendarDays className="size-5" />
           <span className="mt-0.5">Visits</span>
         </Link>
-        <Link href="/app/action-centre" className={`relative flex min-h-[44px] min-w-[56px] flex-col items-center justify-center rounded-xl px-2 py-1 text-[11px] font-bold transition-colors ${pathname === "/app/action-centre" ? "text-[#177b73]" : "text-[#5e6f7d] hover:text-[#177b73]"}`}>
+        <Link href="/app/action-centre" className={`relative flex min-h-[44px] min-w-[56px] flex-col items-center justify-center rounded-xl px-2 py-1 text-xs font-semibold transition-colors ${pathname === "/app/action-centre" ? "text-[#2E37A4]" : "text-slate-600 hover:text-[#2E37A4]"}`}>
           <CircleAlert className="size-5" />
           <span className="mt-0.5">Alerts</span>
-          {critical.length > 0 && <span className="absolute right-2 top-1.5 grid min-w-4 place-items-center rounded-full bg-[#d74747] px-1 text-[10px] font-bold text-white">{critical.length}</span>}
+          {critical.length > 0 && <span className="absolute right-2 top-1 grid min-w-4 place-items-center rounded-full bg-[#d74747] px-1 text-xs font-bold text-white">{critical.length}</span>}
         </Link>
-        <button type="button" onClick={() => setMobileNavOpen(true)} className="flex min-h-[44px] min-w-[56px] flex-col items-center justify-center rounded-xl px-2 py-1 text-[11px] font-bold text-[#5e6f7d] hover:text-[#177b73] transition-colors cursor-pointer" aria-label="Open full workspace navigation">
+        <button type="button" onClick={() => setMobileNavOpen(true)} className="flex min-h-[44px] min-w-[56px] flex-col items-center justify-center rounded-xl px-2 py-1 text-xs font-semibold text-slate-600 hover:text-[#2E37A4] transition-colors cursor-pointer" aria-label="Open full workspace navigation">
           <Menu className="size-5" />
           <span className="mt-0.5">Menu</span>
         </button>

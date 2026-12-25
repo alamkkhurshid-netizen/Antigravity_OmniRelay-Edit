@@ -222,7 +222,7 @@ export function KnowledgeWorkspace({
         <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
           <div className="flex items-center justify-between text-xs font-semibold text-slate-500 uppercase tracking-wider">
             <span>Total Knowledge</span>
-            <BookOpen className="size-4 text-[#087fb9]" />
+            <BookOpen className="size-4 text-[#2E37A4]" />
           </div>
           <div className="mt-3 text-3xl font-bold text-slate-900">{items.length}</div>
           <p className="mt-1 text-xs text-slate-500">Documents & FAQs</p>
@@ -246,11 +246,11 @@ export function KnowledgeWorkspace({
           <p className="mt-1 text-xs text-slate-500">Awaiting re-index</p>
         </div>
 
-        <div className="flex flex-col justify-center gap-2 rounded-2xl border border-[#18bfc5]/30 bg-gradient-to-br from-[#18bfc5]/10 to-white p-4 shadow-sm">
+        <div className="flex flex-col justify-center gap-2 rounded-2xl border border-[#0F766E]/30 bg-gradient-to-br from-[#0F766E]/10 to-white p-4 shadow-sm">
           <Button
             onClick={handleIndexAll}
             disabled={indexing}
-            className="w-full bg-gradient-to-r from-[#087fb9] to-[#18bfc5] text-white font-semibold hover:opacity-90 shadow-sm"
+            className="w-full bg-gradient-to-r from-[#2E37A4] to-[#0F766E] text-white font-semibold hover:opacity-90 shadow-sm"
           >
             <RotateCw className={`size-4 mr-2 ${indexing ? "animate-spin" : ""}`} />
             {indexing ? "Vectorizing..." : "Sync & Index All"}
@@ -264,7 +264,7 @@ export function KnowledgeWorkspace({
               size="sm"
               className="w-full text-xs"
             >
-              <DownloadCloud className="size-3.5 mr-1 text-[#087fb9]" />
+              <DownloadCloud className="size-3.5 mr-1 text-[#2E37A4]" />
               Load Clinic Pack
             </Button>
           )}
@@ -290,7 +290,7 @@ export function KnowledgeWorkspace({
             onClick={() => setActiveTab("library")}
             className={`pb-4 text-sm font-semibold transition-colors flex items-center gap-2 border-b-2 ${
               activeTab === "library"
-                ? "border-[#087fb9] text-[#087fb9]"
+                ? "border-[#2E37A4] text-[#2E37A4]"
                 : "border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300"
             }`}
           >
@@ -302,7 +302,7 @@ export function KnowledgeWorkspace({
             onClick={() => setActiveTab("create")}
             className={`pb-4 text-sm font-semibold transition-colors flex items-center gap-2 border-b-2 ${
               activeTab === "create"
-                ? "border-[#087fb9] text-[#087fb9]"
+                ? "border-[#2E37A4] text-[#2E37A4]"
                 : "border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300"
             }`}
           >
@@ -314,11 +314,11 @@ export function KnowledgeWorkspace({
             onClick={() => setActiveTab("test")}
             className={`pb-4 text-sm font-semibold transition-colors flex items-center gap-2 border-b-2 ${
               activeTab === "test"
-                ? "border-[#087fb9] text-[#087fb9]"
+                ? "border-[#2E37A4] text-[#2E37A4]"
                 : "border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300"
             }`}
           >
-            <Sparkles className="size-4 text-[#18bfc5]" />
+            <Sparkles className="size-4 text-[#0F766E]" />
             AI RAG Playground
           </button>
         </nav>
@@ -345,7 +345,7 @@ export function KnowledgeWorkspace({
                   onClick={() => setCategoryFilter(cat)}
                   className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
                     categoryFilter === cat
-                      ? "bg-[#087fb9] text-white shadow-sm"
+                      ? "bg-[#2E37A4] text-white shadow-sm"
                       : "bg-slate-100 text-slate-600 hover:bg-slate-200"
                   }`}
                 >
@@ -361,7 +361,7 @@ export function KnowledgeWorkspace({
               description="Upload clinic FAQs, consultation policies, and doctor profiles so the WhatsApp AI Concierge can answer patients accurately."
               icon={<BookOpen className="h-6 w-6 text-slate-400" />}
               action={
-                <Button onClick={() => setActiveTab("create")} size="sm" className="mt-2 bg-[#087fb9] text-white">
+                <Button onClick={() => setActiveTab("create")} size="sm" className="mt-2 bg-[#2E37A4] text-white">
                   <Plus className="size-4 mr-1.5" />
                   Add First Document
                 </Button>
@@ -372,11 +372,11 @@ export function KnowledgeWorkspace({
               {filteredItems.map((item) => (
                 <div
                   key={item.id}
-                  className="group flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-sm hover:border-[#18bfc5]/50 hover:shadow-md transition-all"
+                  className="group flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-sm hover:border-[#0F766E]/50 hover:shadow-md transition-all"
                 >
                   <div>
                     <div className="flex items-start justify-between gap-2 mb-2">
-                      <span className="inline-flex items-center rounded-md bg-slate-100 px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-700">
+                      <span className="inline-flex items-center rounded-md bg-slate-100 px-2 py-1 text-xs font-bold uppercase tracking-wider text-slate-700">
                         {CATEGORY_LABELS[item.source_type] || item.source_type}
                       </span>
                       <StatusBadge
@@ -396,7 +396,7 @@ export function KnowledgeWorkspace({
                         }
                       />
                     </div>
-                    <h3 className="text-base font-semibold text-slate-900 group-hover:text-[#087fb9] transition-colors">
+                    <h3 className="text-base font-semibold text-slate-900 group-hover:text-[#2E37A4] transition-colors">
                       {item.title}
                     </h3>
                     <p className="mt-2 text-xs text-slate-500 line-clamp-3 leading-relaxed">
@@ -448,7 +448,7 @@ export function KnowledgeWorkspace({
               <div className="space-y-2">
                 <label className="text-sm font-semibold text-slate-700">Category</label>
                 <select
-                  className="w-full rounded-xl border border-slate-200 bg-white p-3 text-sm text-slate-900 outline-none focus:border-[#18bfc5] focus:ring-4 focus:ring-[#18bfc5]/10"
+                  className="w-full rounded-xl border border-slate-200 bg-white p-3 text-sm text-slate-900 outline-none focus:border-[#0F766E] focus:ring-4 focus:ring-[#0F766E]/10"
                   value={newCategory}
                   onChange={(e) => setNewCategory(e.target.value as KnowledgeItem["source_type"])}
                 >
@@ -478,7 +478,7 @@ export function KnowledgeWorkspace({
               <Button
                 type="submit"
                 disabled={submitting || newContent.trim().length < 10}
-                className="bg-gradient-to-r from-[#087fb9] to-[#18bfc5] text-white font-semibold"
+                className="bg-gradient-to-r from-[#2E37A4] to-[#0F766E] text-white font-semibold"
               >
                 {submitting ? "Saving..." : "Save & Queue for Indexing"}
               </Button>
@@ -511,7 +511,7 @@ export function KnowledgeWorkspace({
               <Button
                 type="submit"
                 disabled={testing || !testQuestion.trim()}
-                className="bg-[#087fb9] text-white"
+                className="bg-[#2E37A4] text-white"
               >
                 <Send className="size-4 mr-2" />
                 {testing ? "Testing..." : "Test AI Query"}

@@ -61,7 +61,7 @@ export function IncidentControl({ initialIncidents, canManage }: { initialIncide
     {active.length ? <div className="flex flex-col gap-3">
       {active.map(incident => <article key={incident.id} className={`flex flex-col lg:flex-row lg:items-center justify-between p-5 rounded-xl border gap-4 ${incident.severity === 'critical' ? 'bg-red-50/50 border-red-200' : incident.severity === 'high' ? 'bg-orange-50/50 border-orange-200' : 'bg-white border-slate-200 shadow-sm'}`}>
         <div className="flex flex-col">
-          <span className="text-[11px] font-bold tracking-wider uppercase text-slate-500 mb-1 flex items-center gap-2">
+          <span className="text-xs font-bold tracking-wider uppercase text-slate-500 mb-1 flex items-center gap-2">
             <span className="font-mono text-slate-400 bg-slate-100 px-1.5 py-0.5 rounded">{incident.reference}</span>
             <span className={`px-2 py-0.5 rounded-full ${incident.severity === 'critical' ? 'bg-red-100 text-red-700' : incident.severity === 'high' ? 'bg-orange-100 text-orange-700' : 'bg-slate-100 text-slate-600'}`}>{incident.severity}</span>
           </span>

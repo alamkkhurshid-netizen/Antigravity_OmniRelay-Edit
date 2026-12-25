@@ -25,31 +25,23 @@ export function TeamOperations({currentUserId,currentRole,members:initialMembers
  async function updateTask(task:Task,status:string){setBusy(true);setMessage("");const response=await fetch("/api/patients/tasks",{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:task.id,status})});const data=await response.json();setBusy(false);if(!response.ok){setMessage(data.error??"Task could not be updated.");return}setTasks((current)=>current.map((item)=>item.id===task.id?data.task:item))}
  async function markNotificationsRead(){const response=await fetch("/api/notifications",{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({all:true})});if(response.ok)setNotifications((current)=>current.map((item)=>item.notification_type==="serious_action"?item:{...item,read_at:item.read_at??new Date().toISOString()}))}
  return <div className="mx-auto grid max-w-7xl gap-5 pb-12">
-    <section className="relative flex flex-col gap-6 overflow-hidden rounded-2xl bg-slate-950 px-6 py-8 text-white shadow-xl sm:flex-row sm:items-center sm:justify-between sm:px-8 isolate mb-6">
-      {/* Ambient Orbs & Grain */}
-      <div className="absolute -top-32 -right-32 h-[30rem] w-[30rem] rounded-full bg-teal-500/20 blur-[120px] -z-10 pointer-events-none" />
-      <div className="absolute -bottom-32 -left-32 h-[30rem] w-[30rem] rounded-full bg-blue-600/20 blur-[120px] -z-10 pointer-events-none" />
-      <div className="absolute inset-0 bg-[url('/noise.png')] opacity-[0.03] mix-blend-overlay pointer-events-none -z-10" />
-      
-      <div className="z-10 max-w-2xl">
-        <span className="inline-flex items-center gap-2 rounded-full bg-teal-500/10 px-2.5 py-1 text-[10px] font-bold tracking-widest text-teal-400 ring-1 ring-inset ring-teal-500/20 uppercase">
-          <span className="relative flex h-1.5 w-1.5">
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-teal-400 opacity-75"></span>
-            <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-teal-500"></span>
-          </span>
+    <section className="flex flex-col gap-4 rounded-2xl border border-slate-200/90 bg-white px-6 py-5 shadow-2xs sm:flex-row sm:items-center sm:justify-between">
+      <div className="max-w-2xl">
+        <span className="inline-flex items-center gap-2 rounded-full border border-[#2E37A4]/15 bg-[#EEF0FA] px-2.5 py-0.5 text-xs font-semibold tracking-wide text-[#2E37A4] uppercase">
+          <span className="h-1.5 w-1.5 rounded-full bg-[#0F766E]" />
           CLINIC OPERATIONS
         </span>
-        <h2 className="mt-4 text-2xl sm:text-3xl font-bold tracking-tight text-transparent bg-clip-text bg-gradient-to-br from-white via-slate-100 to-slate-400 leading-[1.15]">
+        <h2 className="mt-2.5 text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
           One team, clear ownership.
         </h2>
-        <p className="mt-4 text-sm sm:text-base text-slate-400 font-medium tracking-wide">
+        <p className="mt-1.5 text-sm text-slate-500 font-medium">
           Invite staff, separate clinic duties from workspace permissions, and make every patient-care task accountable.
         </p>
       </div>
       
       {currentRole === "owner" && (
-        <div className="flex flex-wrap items-center gap-3 z-10">
-          <button className="inline-flex min-h-10 items-center justify-center rounded-xl bg-gradient-to-r from-teal-400 to-blue-500 px-4 text-[13px] font-bold text-slate-950 shadow-[0_0_20px_rgba(45,212,191,0.25)] transition-all hover:from-teal-300 hover:to-blue-400 hover:scale-[1.02]" onClick={() => setInviteOpen(true)}>Invite team member</button>
+        <div className="flex flex-wrap items-center gap-3 shrink-0">
+          <button className="inline-flex min-h-10 items-center justify-center rounded-xl bg-[#2E37A4] px-4 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-[#232a82] cursor-pointer" onClick={() => setInviteOpen(true)}>Invite team member</button>
         </div>
       )}
     </section>

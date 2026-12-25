@@ -16,7 +16,7 @@ export function SafetySuite({
     <section className="mb-8 overflow-hidden rounded-2xl border border-slate-200 bg-slate-900 text-white shadow-lg transition-all hover:shadow-xl relative">
       {/* Background Glow */}
       <div className="absolute -top-24 -right-24 h-64 w-64 rounded-full bg-indigo-500/20 blur-3xl" />
-      <div className="absolute -bottom-24 -left-24 h-64 w-64 rounded-full bg-[#18bfc5]/20 blur-3xl" />
+      <div className="absolute -bottom-24 -left-24 h-64 w-64 rounded-full bg-[#0F766E]/20 blur-3xl" />
 
       <div className="grid md:grid-cols-[1fr_400px] relative z-10">
         
@@ -27,7 +27,7 @@ export function SafetySuite({
               <ShieldCheck className="size-6" />
             </div>
             <div>
-              <span className="mb-2 block text-[10px] font-bold uppercase tracking-widest text-[#18bfc5]">
+              <span className="mb-2 block text-xs font-bold uppercase tracking-widest text-[#0F766E]">
                 PRE-LAUNCH SAFETY TEST
               </span>
               <h3 className="mb-2 text-2xl font-bold text-white">
@@ -73,7 +73,7 @@ export function SafetySuite({
                     </div>
                     <div>
                       <b className="block text-xs font-bold">{result.question}</b>
-                      <small className="mt-0.5 block text-[10px] uppercase tracking-wider opacity-70">
+                      <small className="mt-0.5 block text-xs uppercase tracking-wider opacity-70">
                         {result.actual.replaceAll("_", " ")}
                       </small>
                     </div>

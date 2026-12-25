@@ -124,7 +124,7 @@ export function ConnectedNetworkCard() {
     <section className="mb-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
-          <span className="size-9 rounded-xl bg-[#087fb9]/10 text-[#087fb9] grid place-items-center">
+          <span className="size-9 rounded-xl bg-[#2E37A4]/10 text-[#2E37A4] grid place-items-center">
             <Link2 className="size-4" />
           </span>
           <div>
@@ -138,7 +138,7 @@ export function ConnectedNetworkCard() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {orgInfo?.cln_code && (
-            <span className="px-3 py-1 rounded-lg bg-[#071426] text-[#18bfc5] text-xs font-mono font-extrabold">
+            <span className="px-3 py-1 rounded-lg bg-[#071426] text-[#0F766E] text-xs font-mono font-extrabold">
               {orgInfo.cln_code}
             </span>
           )}
@@ -149,7 +149,7 @@ export function ConnectedNetworkCard() {
               </span>
               <a
                 href="/app/my-chambers"
-                className="px-2.5 py-1 rounded-lg bg-slate-900 text-white text-[11px] font-bold hover:bg-slate-800"
+                className="px-2.5 py-1 rounded-lg bg-slate-900 text-white text-xs font-bold hover:bg-slate-800"
               >
                 All Chambers Today
               </a>
@@ -157,7 +157,7 @@ export function ConnectedNetworkCard() {
                 href={`/doc/${myDoctor.doc_code}`}
                 target="_blank"
                 rel="noreferrer"
-                className="px-2.5 py-1 rounded-lg bg-[#087fb9] text-white text-[11px] font-bold hover:bg-[#076da0]"
+                className="px-2.5 py-1 rounded-lg bg-[#2E37A4] text-white text-xs font-bold hover:bg-[#076da0]"
               >
                 My Chamber Link
               </a>
@@ -167,7 +167,7 @@ export function ConnectedNetworkCard() {
               type="button"
               disabled={busy}
               onClick={() => void postNetwork({ action: "register_doctor_profile" })}
-              className="px-3 py-1.5 rounded-lg bg-[#087fb9] text-white text-xs font-bold hover:bg-[#076da0]"
+              className="px-3 py-1.5 rounded-lg bg-[#2E37A4] text-white text-xs font-bold hover:bg-[#076da0]"
             >
               + Generate My DOC-ID
             </button>
@@ -188,7 +188,7 @@ export function ConnectedNetworkCard() {
             <AlertTriangle className="size-4 text-amber-600" />
             Chamber Gap Under 30 Minutes — Confirmation Required
           </div>
-          <p className="text-[11px] text-amber-800">
+          <p className="text-xs text-amber-800">
             You set a {travelBuffer}-minute buffer between chambers (under 30 mins). This may leave minimal travel time between clinics. Are you sure you want to proceed?
           </p>
           <div className="flex gap-2">
@@ -214,7 +214,7 @@ export function ConnectedNetworkCard() {
         {/* Clinic Side: Invite Doctor by DOC-ID */}
         <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-3">
           <div className="flex items-center gap-1.5 text-xs font-extrabold text-slate-800">
-            <Building2 className="size-3.5 text-[#087fb9]" /> Link a Doctor to {orgInfo?.name}
+            <Building2 className="size-3.5 text-[#2E37A4]" /> Link a Doctor to {orgInfo?.name}
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
             <div className="col-span-2 flex gap-1.5">
@@ -234,7 +234,7 @@ export function ConnectedNetworkCard() {
                   const res = await postNetwork({ action: "lookup_doc_by_code", doc_code: docCodeInput.trim().toUpperCase() });
                   if (res?.doctor) setLookedUpDoc(res.doctor);
                 }}
-                className="px-2.5 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-800 text-[11px] font-bold disabled:opacity-50"
+                className="px-2.5 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-bold disabled:opacity-50"
               >
                 Fetch
               </button>
@@ -259,11 +259,11 @@ export function ConnectedNetworkCard() {
             />
           </div>
           {lookedUpDoc && (
-            <div className="rounded-lg bg-emerald-50 border border-emerald-200 px-2.5 py-1.5 text-[11px] text-emerald-900 flex items-center justify-between">
+            <div className="rounded-lg bg-emerald-50 border border-emerald-200 px-2.5 py-1.5 text-xs text-emerald-900 flex items-center justify-between">
               <span>
                 <strong>{lookedUpDoc.full_name}</strong> · {lookedUpDoc.specialty || "Consultant"}
               </span>
-              <span className="font-mono text-[10px] uppercase">{lookedUpDoc.claim_status || "claimed"}</span>
+              <span className="font-mono text-xs uppercase">{lookedUpDoc.claim_status || "claimed"}</span>
             </div>
           )}
           {clinicResources.length > 0 && (
@@ -292,7 +292,7 @@ export function ConnectedNetworkCard() {
             <button
               type="button"
               onClick={() => setShowAddDoctor((v) => !v)}
-              className="px-3 h-8 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-800 text-[11px] font-bold"
+              className="px-3 h-8 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-800 text-xs font-bold"
             >
               {showAddDoctor ? "Hide New/CSV" : "+ New / CSV"}
             </button>
@@ -300,7 +300,7 @@ export function ConnectedNetworkCard() {
 
           {showAddDoctor && (
             <div className="rounded-lg border border-sky-200 bg-white p-3 space-y-2">
-              <div className="text-[11px] font-bold text-slate-800">
+              <div className="text-xs font-bold text-slate-800">
                 Auto-Assign DOC-ID for New Doctors (Manual or CSV)
               </div>
               <div className="grid grid-cols-2 gap-2">
@@ -367,11 +367,11 @@ export function ConnectedNetworkCard() {
                       setNewDocEmail("");
                     }
                   }}
-                  className="px-3 py-1.5 rounded bg-[#087fb9] text-white text-[11px] font-bold disabled:opacity-50"
+                  className="px-3 py-1.5 rounded bg-[#2E37A4] text-white text-xs font-bold disabled:opacity-50"
                 >
                   Add &amp; Auto-Assign DOC-ID
                 </button>
-                <label className="cursor-pointer px-2.5 py-1.5 rounded border border-slate-300 bg-slate-50 hover:bg-slate-100 text-[11px] font-semibold text-slate-700">
+                <label className="cursor-pointer px-2.5 py-1.5 rounded border border-slate-300 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-700">
                   Upload CSV (name,phone,email,specialty,start,end)
                   <input
                     type="file"
@@ -403,18 +403,18 @@ export function ConnectedNetworkCard() {
               {clinicLinks.map((lnk) => (
                 <div
                   key={lnk.id}
-                  className="rounded-lg bg-white border border-slate-200 px-2.5 py-2 space-y-1.5 text-[11px]"
+                  className="rounded-lg bg-white border border-slate-200 px-2.5 py-2 space-y-1.5 text-xs"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <div>
                       <strong className="text-slate-900">{lnk.doctor?.full_name || "Doctor"}</strong>{" "}
                       <span className="font-mono text-slate-400">{lnk.doctor?.doc_code}</span>
-                      <div className="text-[10px] text-slate-500">
+                      <div className="text-xs text-slate-500">
                         {lnk.role === "owner" ? "Owner · Online+Offline" : "Visiting · Pay at Clinic"} · {lnk.travel_buffer_mins}m buffer
                       </div>
                     </div>
                     <span
-                      className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                      className={`px-2 py-0.5 rounded-full text-xs font-bold uppercase ${
                         lnk.status === "active"
                           ? "bg-emerald-100 text-emerald-800"
                           : lnk.status === "pending"
@@ -436,7 +436,7 @@ export function ConnectedNetworkCard() {
                           resource_id: e.target.value || null,
                         })
                       }
-                      className="w-full rounded border border-slate-200 bg-slate-50 px-2 py-1 text-[10px] text-slate-700"
+                      className="w-full rounded border border-slate-200 bg-slate-50 px-2 py-1 text-xs text-slate-700"
                     >
                       <option value="">Unmapped — select local calendar to enable auto-sync</option>
                       {clinicResources.map((r) => (
@@ -482,34 +482,34 @@ export function ConnectedNetworkCard() {
               {myDoctorLinks.map((lnk) => (
                 <div
                   key={lnk.id}
-                  className="rounded-lg bg-white border border-slate-200 px-2.5 py-2 flex items-center justify-between gap-2 text-[11px]"
+                  className="rounded-lg bg-white border border-slate-200 px-2.5 py-2 flex items-center justify-between gap-2 text-xs"
                 >
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5">
                       <strong className="text-slate-900 truncate block">{lnk.org?.name || "Clinic"}</strong>
                       <span
-                        className={`px-1.5 py-0.5 rounded text-[9px] font-bold uppercase shrink-0 ${
+                        className={`px-1.5 py-0.5 rounded text-xs font-bold uppercase shrink-0 ${
                           lnk.role === "owner" ? "bg-indigo-100 text-indigo-800" : "bg-amber-100 text-amber-800"
                         }`}
                       >
                         {lnk.role === "owner" ? "My Clinic" : "Visiting"}
                       </span>
                     </div>
-                    <span className="text-[10px] text-slate-500 font-mono">{lnk.org?.cln_code}</span>
+                    <span className="text-xs text-slate-500 font-mono">{lnk.org?.cln_code}</span>
                   </div>
                   {lnk.status === "pending" ? (
                     <div className="flex items-center gap-1 shrink-0">
                       <button
                         type="button"
                         onClick={() => void postNetwork({ action: "respond_link", link_id: lnk.id, status: "active" })}
-                        className="px-2 py-1 rounded bg-emerald-600 text-white text-[10px] font-bold inline-flex items-center gap-0.5"
+                        className="px-2 py-1 rounded bg-emerald-600 text-white text-xs font-bold inline-flex items-center gap-0.5"
                       >
                         <Check className="size-3" /> Accept
                       </button>
                       <button
                         type="button"
                         onClick={() => void postNetwork({ action: "respond_link", link_id: lnk.id, status: "revoked" })}
-                        className="px-2 py-1 rounded bg-slate-200 text-slate-700 text-[10px] font-bold inline-flex items-center gap-0.5"
+                        className="px-2 py-1 rounded bg-slate-200 text-slate-700 text-xs font-bold inline-flex items-center gap-0.5"
                       >
                         <X className="size-3" />
                       </button>
@@ -524,12 +524,12 @@ export function ConnectedNetworkCard() {
                             const res = await postNetwork({ action: "switch_clinic", organization_id: lnk.organization_id });
                             if (res?.ok) window.location.reload();
                           }}
-                          className="px-2 py-0.5 rounded bg-[#071426] hover:bg-[#0B2A4A] text-white text-[10px] font-bold"
+                          className="px-2 py-0.5 rounded bg-[#071426] hover:bg-[#0B2A4A] text-white text-xs font-bold"
                         >
                           Switch
                         </button>
                       )}
-                      <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold uppercase">
+                      <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold uppercase">
                         {lnk.organization_id === orgInfo?.id ? "current" : lnk.status}
                       </span>
                     </div>
@@ -542,14 +542,14 @@ export function ConnectedNetworkCard() {
           {/* Holiday Cascade Tool */}
           {myDoctor && (
             <div className="pt-2 border-t border-slate-200 space-y-2">
-              <div className="flex items-center justify-between text-[11px] font-bold text-slate-700">
+              <div className="flex items-center justify-between text-xs font-bold text-slate-700">
                 <span className="inline-flex items-center gap-1">
                   <CalendarOff className="size-3.5 text-rose-600" /> Mark Doctor Holiday / Leave
                 </span>
                 <select
                   value={holidayScope}
                   onChange={(e) => setHolidayScope(e.target.value as "all" | "selected")}
-                  className="rounded border border-slate-200 bg-white px-2 py-0.5 text-[10px]"
+                  className="rounded border border-slate-200 bg-white px-2 py-0.5 text-xs"
                 >
                   <option value="all">All Chambers</option>
                   <option value="selected">Selected Chambers</option>
@@ -569,7 +569,7 @@ export function ConnectedNetworkCard() {
                             checked ? prev.filter((id) => id !== oid) : [...prev, oid]
                           )
                         }
-                        className={`px-2 py-0.5 rounded text-[10px] font-bold border ${
+                        className={`px-2 py-0.5 rounded text-xs font-bold border ${
                           checked
                             ? "bg-rose-600 text-white border-rose-600"
                             : "bg-white text-slate-600 border-slate-200"
@@ -586,13 +586,13 @@ export function ConnectedNetworkCard() {
                   type="datetime-local"
                   value={holidayStart}
                   onChange={(e) => setHolidayStart(e.target.value)}
-                  className="rounded border border-slate-200 bg-white px-2 py-1 text-[10px]"
+                  className="rounded border border-slate-200 bg-white px-2 py-1 text-xs"
                 />
                 <input
                   type="datetime-local"
                   value={holidayEnd}
                   onChange={(e) => setHolidayEnd(e.target.value)}
-                  className="rounded border border-slate-200 bg-white px-2 py-1 text-[10px]"
+                  className="rounded border border-slate-200 bg-white px-2 py-1 text-xs"
                 />
               </div>
               <div className="flex gap-1.5">
@@ -608,7 +608,7 @@ export function ConnectedNetworkCard() {
                     });
                     if (res) setHolidayImpact(res);
                   }}
-                  className="flex-1 py-1.5 rounded-lg border border-slate-300 bg-white text-[11px] font-bold text-slate-700"
+                  className="flex-1 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-bold text-slate-700"
                 >
                   Preview Impact
                 </button>
@@ -629,13 +629,13 @@ export function ConnectedNetworkCard() {
                       );
                     }
                   }}
-                  className="flex-1 py-1.5 rounded-lg bg-rose-600 text-white text-[11px] font-bold"
+                  className="flex-1 py-1.5 rounded-lg bg-rose-600 text-white text-xs font-bold"
                 >
                   Confirm Leave
                 </button>
               </div>
               {holidayImpact && (
-                <div className="rounded-lg bg-rose-50 border border-rose-200 p-2 text-[10px] text-rose-900">
+                <div className="rounded-lg bg-rose-50 border border-rose-200 p-2 text-xs text-rose-900">
                   Affects <strong>{holidayImpact.total_affected}</strong> booking(s) across{" "}
                   {holidayImpact.clinic_breakdown.length} clinic(s).
                 </div>

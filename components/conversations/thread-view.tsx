@@ -77,7 +77,7 @@ export function ThreadView({
           <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-secondary text-xs font-bold text-secondary-foreground">{activeName.slice(0, 1).toUpperCase()}</span>
           <span className="min-w-0">
             <b className="block truncate text-xs sm:text-sm font-semibold">{activeName}</b>
-            <small className="block truncate text-[11px] text-muted-foreground">{active.ai_paused ? "Human takeover active" : "AI assist ready"} · WhatsApp</small>
+            <small className="block truncate text-xs text-muted-foreground">{active.ai_paused ? "Human takeover active" : "AI assist ready"} · WhatsApp</small>
           </span>
         </div>
         <div className="flex items-center gap-1">
@@ -93,7 +93,7 @@ export function ThreadView({
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4">
         <div className="mx-auto max-w-2xl">
-          <p className="mb-3 text-center text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">Conversation history</p>
+          <p className="mb-3 text-center text-xs font-semibold text-muted-foreground uppercase tracking-wider">Conversation history</p>
           {thread.map((message) => {
             const delivery = deliveryPresentation(message.status);
             const failure = whatsappFailure(message.status);
@@ -124,14 +124,14 @@ export function ThreadView({
                         <span className="text-xs font-bold text-slate-900 dark:text-white">
                           {isOutbound ? "AI Outbound Call" : "Inbound Voice Call"}
                         </span>
-                        <span className="text-[10px] text-slate-500 dark:text-slate-400 block">Maya Voice AI</span>
+                        <span className="text-xs text-slate-500 dark:text-slate-400 block">Maya Voice AI</span>
                       </div>
                     </div>
                     <div className="flex items-center gap-1.5">
-                      <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-sky-100 text-sky-800 dark:bg-sky-900/50 dark:text-sky-200 font-semibold border border-sky-200 dark:border-sky-700">
+                      <span className="text-xs font-mono px-2 py-0.5 rounded-full bg-sky-100 text-sky-800 dark:bg-sky-900/50 dark:text-sky-200 font-semibold border border-sky-200 dark:border-sky-700">
                         {durationLabel}
                       </span>
-                      <span className="text-[10px] uppercase tracking-wide px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-200 font-bold border border-emerald-200 dark:border-emerald-700">
+                      <span className="text-xs uppercase tracking-wide px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-200 font-bold border border-emerald-200 dark:border-emerald-700">
                         {outcomeLabel}
                       </span>
                     </div>
@@ -139,7 +139,7 @@ export function ThreadView({
                   <p className="mt-2 text-xs text-slate-700 dark:text-slate-200 leading-relaxed font-medium">
                     {summaryText}
                   </p>
-                  <div className="mt-2.5 flex items-center justify-between text-[10px] text-slate-400 pt-1.5 border-t border-slate-200/60 dark:border-slate-800/60">
+                  <div className="mt-2.5 flex items-center justify-between text-xs text-slate-400 pt-1.5 border-t border-slate-200/60 dark:border-slate-800/60">
                     <span>Carrier: Exotel SIP Telephony</span>
                     <time>{timeLabel(message.timestamp)}</time>
                   </div>
@@ -156,7 +156,7 @@ export function ThreadView({
             return (
               <article className={`mb-2 flex ${outgoing ? "justify-end" : "justify-start"}`} key={message.id}>
                 <div className={`max-w-[78%] rounded-xl px-3 py-2 text-xs sm:text-[13px] shadow-xs ${outgoing ? "rounded-br-sm bg-primary text-primary-foreground" : "rounded-bl-sm border border-border bg-panel text-foreground"}`}>
-                  {showOriginTag && <span className={`mb-1 block text-[10px] font-bold ${outgoing ? "text-primary-foreground/80" : "text-muted-foreground"}`}>{origin}</span>}
+                  {showOriginTag && <span className={`mb-1 block text-xs font-bold ${outgoing ? "text-primary-foreground/80" : "text-muted-foreground"}`}>{origin}</span>}
                   
                   {/* Photo attachment preview */}
                   {mediaUrl && isImage && (
@@ -181,15 +181,15 @@ export function ThreadView({
                     <p className="whitespace-pre-wrap leading-relaxed">{messageBody}</p>
                   )}
 
-                  <footer className={`mt-0.5 flex items-center justify-end gap-1 text-[10px] ${outgoing ? "text-primary-foreground/75" : "text-muted-foreground"}`}>
+                  <footer className={`mt-0.5 flex items-center justify-end gap-1 text-xs ${outgoing ? "text-primary-foreground/75" : "text-muted-foreground"}`}>
                     <time>{timeLabel(message.timestamp)}</time>
                     {outgoing && <span title={delivery.label} aria-label={`Message ${delivery.label.toLowerCase()}`}>{delivery.icon} {delivery.label}</span>}
                   </footer>
                   {failure && (
                     <aside className="mt-2 rounded-md border border-destructive/30 bg-destructive/10 p-2 text-xs text-foreground">
                       <b>{failure.title}</b>
-                      <p className="mt-0.5 text-[11px]">{failure.action}</p>
-                      <a className="mt-1 inline-block text-[11px] font-semibold text-primary" href="/app/operations">Review operations →</a>
+                      <p className="mt-0.5 text-xs">{failure.action}</p>
+                      <a className="mt-1 inline-block text-xs font-semibold text-primary" href="/app/operations">Review operations →</a>
                     </aside>
                   )}
                 </div>
@@ -200,11 +200,11 @@ export function ThreadView({
         </div>
       </div>
       <form className="shrink-0 border-t border-border bg-panel p-2.5 sm:p-3" onSubmit={send}>
-        {active.ai_paused && <p className="mb-1.5 text-[11px] font-medium text-accent-foreground">AI is paused while your team handles this conversation.</p>}
+        {active.ai_paused && <p className="mb-1.5 text-xs font-medium text-accent-foreground">AI is paused while your team handles this conversation.</p>}
         {error && <p className="mb-1.5 rounded-md bg-destructive/10 px-2.5 py-1.5 text-xs text-destructive">{error}</p>}
         <div className="mb-1.5 flex items-center justify-between gap-2">
           <button type="button" className="text-xs font-semibold text-primary disabled:cursor-not-allowed disabled:opacity-50" disabled={suggesting || !serviceWindowOpen} onClick={() => void suggestReply()}>{suggesting ? "Checking approved knowledge…" : "Suggest reply"}</button>
-          <span className="text-[10px] text-muted-foreground">Nothing sent automatically</span>
+          <span className="text-xs text-muted-foreground">Nothing sent automatically</span>
         </div>
         {aiSuggestion && (
           <aside className="mb-2 rounded-lg border border-border bg-muted p-2.5 text-xs">
@@ -279,7 +279,7 @@ export function ThreadView({
                 {sending ? "…" : <SendHorizontal className="h-3.5 w-3.5" />}
               </button>
             </div>
-            <p className="mt-1 text-[10px] text-muted-foreground">24h reply window active until {new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(serviceWindowEndsAt))}.</p>
+            <p className="mt-1 text-xs text-muted-foreground">24h reply window active until {new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(serviceWindowEndsAt))}.</p>
           </>
         ) : (
           <div className="flex items-center justify-between gap-2.5 rounded-lg border border-destructive/30 bg-destructive/10 p-2.5 text-xs">

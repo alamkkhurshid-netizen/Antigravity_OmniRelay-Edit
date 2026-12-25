@@ -76,7 +76,7 @@ export default async function IntegrationsPage() {
       slug,
       headline: organization.name || "Clinic Appointments",
       description: "Official Online & WhatsApp Booking Page",
-      accent_color: "#087fb9",
+      accent_color: "#2E37A4",
       active: true,
     });
   }
@@ -113,7 +113,7 @@ export default async function IntegrationsPage() {
         subtitle="Synthycon owns the appointment state, reminder schedule and retry history. Meta Cloud API delivers approved templates without exposing privileged credentials to the browser."
         action={
           <aside className="flex min-w-52 flex-col justify-center rounded-xl border border-white/10 bg-white/5 p-3.5 shadow-sm backdrop-blur-md z-10">
-            <span className="text-[11px] font-medium text-slate-300">
+            <span className="text-xs font-medium text-slate-300">
               {isLive ? "Active Live Connection" : isConnected ? "Connected (Acceptance Testing)" : connection?.status === "pending_registration" ? "Action Required: Registration" : "Test Mode / Pending"}
             </span>
             <div className="mt-1 flex items-center gap-2">
@@ -140,7 +140,7 @@ export default async function IntegrationsPage() {
             <span className="text-2xl font-bold tracking-tight text-slate-900">
               {isLive ? "Live" : isConnected ? "Connected" : connection?.status === "pending_registration" ? "Pending Reg" : "Pending"}
             </span>
-            <p className="mt-0.5 text-[11px] font-medium text-slate-600 truncate">
+            <p className="mt-0.5 text-xs font-medium text-slate-600 truncate">
               {connection?.display_address || "Meta credentials required"}
             </p>
           </div>
@@ -158,7 +158,7 @@ export default async function IntegrationsPage() {
             <span className="text-2xl font-bold tracking-tight text-slate-900">
               {approved}/{templates?.length ?? 0}
             </span>
-            <p className="mt-0.5 text-[11px] font-medium text-slate-600">
+            <p className="mt-0.5 text-xs font-medium text-slate-600">
               Meta-approved utility messages
             </p>
           </div>
@@ -176,7 +176,7 @@ export default async function IntegrationsPage() {
             <span className="text-2xl font-bold tracking-tight text-slate-900">
               {queued ?? 0}
             </span>
-            <p className="mt-0.5 text-[11px] font-medium text-slate-600">
+            <p className="mt-0.5 text-xs font-medium text-slate-600">
               Waiting for delivery
             </p>
           </div>
@@ -194,7 +194,7 @@ export default async function IntegrationsPage() {
             <span className="text-2xl font-bold tracking-tight text-slate-900">
               {sent ?? 0}
             </span>
-            <p className="mt-0.5 text-[11px] font-medium text-slate-600">
+            <p className="mt-0.5 text-xs font-medium text-slate-600">
               {failed ?? 0} failed attempts
             </p>
           </div>
@@ -232,7 +232,7 @@ export default async function IntegrationsPage() {
       <section className="rounded-xl border border-slate-200/80 bg-white p-4 shadow-2xs">
         <header className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between border-b border-slate-100 pb-3">
           <div>
-            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-700">SMOOTH CLINIC ONBOARDING</span>
+            <span className="text-xs font-bold uppercase tracking-wider text-slate-700">SMOOTH CLINIC ONBOARDING</span>
             <h3 className="text-sm font-bold text-slate-900 leading-snug">One guided Meta connection</h3>
           </div>
           <span className="inline-flex items-center gap-1 rounded-md bg-teal-50 px-2.5 py-1 text-xs font-semibold text-teal-800 border border-teal-200/60">
@@ -245,28 +245,28 @@ export default async function IntegrationsPage() {
             <span className="grid size-6 shrink-0 place-items-center rounded-md bg-teal-600 text-xs font-bold text-white shadow-2xs">1</span>
             <div>
               <b className="block text-xs font-bold text-slate-900">Continue with Meta</b>
-              <small className="mt-0.5 block text-[11px] font-medium text-slate-600 leading-snug">Clinic owner signs in directly; Synthycon never receives the Meta password.</small>
+              <small className="mt-0.5 block text-xs font-medium text-slate-600 leading-snug">Clinic owner signs in directly; Synthycon never receives the Meta password.</small>
             </div>
           </article>
           <article className="flex items-start gap-2.5 rounded-lg border border-slate-100 bg-slate-50/50 p-3">
             <span className="grid size-6 shrink-0 place-items-center rounded-md bg-teal-600 text-xs font-bold text-white shadow-2xs">2</span>
             <div>
               <b className="block text-xs font-bold text-slate-900">Select the business</b>
-              <small className="mt-0.5 block text-[11px] font-medium text-slate-600 leading-snug">Choose the verified business portfolio and WhatsApp Business Account.</small>
+              <small className="mt-0.5 block text-xs font-medium text-slate-600 leading-snug">Choose the verified business portfolio and WhatsApp Business Account.</small>
             </div>
           </article>
           <article className="flex items-start gap-2.5 rounded-lg border border-slate-100 bg-slate-50/50 p-3">
             <span className="grid size-6 shrink-0 place-items-center rounded-md bg-teal-600 text-xs font-bold text-white shadow-2xs">3</span>
             <div>
               <b className="block text-xs font-bold text-slate-900">Keep the existing number</b>
-              <small className="mt-0.5 block text-[11px] font-medium text-slate-600 leading-snug">Where Meta marks it eligible, connect through Coexistence and retain the Business app.</small>
+              <small className="mt-0.5 block text-xs font-medium text-slate-600 leading-snug">Where Meta marks it eligible, connect through Coexistence and retain the Business app.</small>
             </div>
           </article>
           <article className="flex items-start gap-2.5 rounded-lg border border-slate-100 bg-slate-50/50 p-3">
             <span className="grid size-6 shrink-0 place-items-center rounded-md bg-teal-600 text-xs font-bold text-white shadow-2xs">4</span>
             <div>
               <b className="block text-xs font-bold text-slate-900">Automatic verification</b>
-              <small className="mt-0.5 block text-[11px] font-medium text-slate-600 leading-snug">Synthycon maps the tenant, subscribes webhooks and verifies the number before activation.</small>
+              <small className="mt-0.5 block text-xs font-medium text-slate-600 leading-snug">Synthycon maps the tenant, subscribes webhooks and verifies the number before activation.</small>
             </div>
           </article>
         </div>
@@ -289,7 +289,7 @@ export default async function IntegrationsPage() {
       <section className="rounded-xl border border-slate-200/80 bg-white p-4 shadow-2xs">
         <header className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between border-b border-slate-100 pb-3">
           <div>
-            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-700">CONNECTION FOUNDATION</span>
+            <span className="text-xs font-bold uppercase tracking-wider text-slate-700">CONNECTION FOUNDATION</span>
             <h3 className="text-sm font-bold text-slate-900 leading-snug">Meta Cloud API readiness</h3>
           </div>
           <span className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-semibold border ${
@@ -304,21 +304,21 @@ export default async function IntegrationsPage() {
             <span className="grid size-6 shrink-0 place-items-center rounded-md bg-emerald-50 text-xs font-bold text-emerald-700 border border-emerald-200">✓</span>
             <div>
               <b className="block text-xs font-bold text-slate-900">Secure server adapter</b>
-              <small className="mt-0.5 block text-[11px] font-medium text-slate-600 leading-snug">Access tokens and app secrets stay server-side.</small>
+              <small className="mt-0.5 block text-xs font-medium text-slate-600 leading-snug">Access tokens and app secrets stay server-side.</small>
             </div>
           </article>
           <article className="flex items-start gap-2.5 rounded-lg border border-slate-100 bg-slate-50/50 p-3">
             <span className="grid size-6 shrink-0 place-items-center rounded-md bg-emerald-50 text-xs font-bold text-emerald-700 border border-emerald-200">✓</span>
             <div>
               <b className="block text-xs font-bold text-slate-900">Webhook verification</b>
-              <small className="mt-0.5 block text-[11px] font-medium text-slate-600 leading-snug">Signature checking and delivery receipts are ready.</small>
+              <small className="mt-0.5 block text-xs font-medium text-slate-600 leading-snug">Signature checking and delivery receipts are ready.</small>
             </div>
           </article>
           <article className="flex items-start gap-2.5 rounded-lg border border-slate-100 bg-slate-50/50 p-3">
             <span className="grid size-6 shrink-0 place-items-center rounded-md bg-emerald-50 text-xs font-bold text-emerald-700 border border-emerald-200">✓</span>
             <div>
               <b className="block text-xs font-bold text-slate-900">Durable message queue</b>
-              <small className="mt-0.5 block text-[11px] font-medium text-slate-600 leading-snug">Booking, reminder, cancellation and follow-up events are tracked.</small>
+              <small className="mt-0.5 block text-xs font-medium text-slate-600 leading-snug">Booking, reminder, cancellation and follow-up events are tracked.</small>
             </div>
           </article>
           <article className="flex items-start gap-2.5 rounded-lg border border-slate-100 bg-slate-50/50 p-3">
@@ -329,7 +329,7 @@ export default async function IntegrationsPage() {
             </span>
             <div>
               <b className="block text-xs font-bold text-slate-900">Meta credentials</b>
-              <small className="mt-0.5 block text-[11px] font-medium text-slate-600 leading-snug">
+              <small className="mt-0.5 block text-xs font-medium text-slate-600 leading-snug">
                 {connected ? "Business account and phone number verified." : "CTO will configure the required production secrets."}
               </small>
             </div>
@@ -338,10 +338,10 @@ export default async function IntegrationsPage() {
 
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-lg border border-slate-200/80 bg-slate-50/80 px-3.5 py-2.5">
           <div className="flex flex-col">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-700">CALLBACK URL</span>
+            <span className="text-xs font-bold uppercase tracking-wider text-slate-700">CALLBACK URL</span>
             <code className="mt-0.5 text-xs font-semibold text-slate-900 font-mono select-all">{callbackUrl}</code>
           </div>
-          <small className="text-[11px] font-medium text-slate-600 sm:max-w-md">
+          <small className="text-xs font-medium text-slate-600 sm:max-w-md">
             Customer accounts are subscribed automatically during Embedded Signup; no 24×7 Synthycon operator action is needed.
           </small>
         </div>
@@ -351,10 +351,10 @@ export default async function IntegrationsPage() {
       <section className="rounded-xl border border-slate-200/80 bg-white p-4 shadow-2xs">
         <header className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between border-b border-slate-100 pb-3">
           <div>
-            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-700">MESSAGE GOVERNANCE</span>
+            <span className="text-xs font-bold uppercase tracking-wider text-slate-700">MESSAGE GOVERNANCE</span>
             <h3 className="text-sm font-bold text-slate-900 leading-snug">Required WhatsApp templates</h3>
           </div>
-          <span className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-700">
+          <span className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700">
             Utility category
           </span>
         </header>
@@ -364,9 +364,9 @@ export default async function IntegrationsPage() {
             <article className="flex items-center justify-between gap-3 py-2.5" key={item.id}>
               <div>
                 <b className="block text-xs font-bold text-slate-900 capitalize">{item.event_type.replaceAll("_", " ")}</b>
-                <small className="text-[11px] font-medium text-slate-600">{item.provider_template_name} · {item.language_code}</small>
+                <small className="text-xs font-medium text-slate-600">{item.provider_template_name} · {item.language_code}</small>
               </div>
-              <span className={`inline-flex items-center rounded-md px-2 py-0.5 text-[10px] font-bold uppercase ${
+              <span className={`inline-flex items-center rounded-md px-2 py-0.5 text-xs font-bold uppercase ${
                 item.status === "approved" ? "bg-emerald-50 text-emerald-800 border border-emerald-200" : "bg-slate-100 text-slate-700 border border-slate-200"
               }`}>
                 {item.status}
@@ -382,7 +382,7 @@ export default async function IntegrationsPage() {
 
       {/* 8. ACTIVATION SEQUENCE */}
       <section className="rounded-xl border border-slate-200/80 bg-white p-4 shadow-2xs">
-        <span className="text-[10px] font-bold uppercase tracking-wider text-slate-700">ACTIVATION SEQUENCE</span>
+        <span className="text-xs font-bold uppercase tracking-wider text-slate-700">ACTIVATION SEQUENCE</span>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mt-3">
           <article className="flex items-center gap-2.5 rounded-lg border border-slate-100 bg-slate-50/50 p-2.5">
             <b className="grid size-6 place-items-center rounded-md bg-teal-50 text-xs font-bold text-teal-700 border border-teal-200">1</b>

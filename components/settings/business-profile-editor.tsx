@@ -101,7 +101,7 @@ export function BusinessProfileEditor({
               // eslint-disable-next-line @next/next/no-img-element
               <img src={logoUrl} alt="Company logo" style={{ width: "44px", height: "44px", objectFit: "contain", borderRadius: "10px", border: "1px solid #cbd5e1", background: "#fff", padding: "3px" }} />
             ) : (
-              <span style={{ width: "44px", height: "44px", display: "grid", placeItems: "center", borderRadius: "10px", background: "linear-gradient(135deg,#087fb9,#18bfc5)", color: "#fff", fontWeight: 700, fontSize: "16px" }}>
+              <span style={{ width: "44px", height: "44px", display: "grid", placeItems: "center", borderRadius: "10px", background: "linear-gradient(135deg,#2E37A4,#0F766E)", color: "#fff", fontWeight: 700, fontSize: "16px" }}>
                 {(name || "S").trim().charAt(0).toUpperCase()}
               </span>
             )}

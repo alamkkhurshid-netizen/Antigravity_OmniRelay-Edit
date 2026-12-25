@@ -34,13 +34,13 @@ export function OrderCard({ order, onMoveNext, nextActionLabel, disabled }: { or
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <h3 className="truncate text-sm font-bold text-slate-900">{order.customer_name}</h3>
-          <span className="mt-0.5 flex items-center gap-1 text-[11px] font-medium text-slate-500">
+          <span className="mt-0.5 flex items-center gap-1 text-xs font-medium text-slate-500">
             <Clock className="size-3" /> {timeAgo}
           </span>
         </div>
         <div className="flex shrink-0 flex-col items-end gap-1">
           <span className="text-sm font-black text-slate-900">₹{order.total_amount}</span>
-          <span className={`rounded px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider ${
+          <span className={`rounded px-1.5 py-0.5 text-xs font-bold uppercase tracking-wider ${
             order.payment_status === "paid" ? "bg-emerald-100 text-emerald-700" :
             order.payment_status === "cod" ? "bg-amber-100 text-amber-700" :
             "bg-slate-100 text-slate-600"
@@ -65,7 +65,7 @@ export function OrderCard({ order, onMoveNext, nextActionLabel, disabled }: { or
       </div>
 
       <div className="mt-1 flex items-center justify-between border-t border-slate-100 pt-2">
-        <span className="flex items-center gap-1 text-[11px] font-medium text-slate-500">
+        <span className="flex items-center gap-1 text-xs font-medium text-slate-500">
           <Phone className="size-3" /> {order.customer_phone}
         </span>
         
@@ -73,7 +73,7 @@ export function OrderCard({ order, onMoveNext, nextActionLabel, disabled }: { or
           <Link
             href={`/app/retail/orders/${order.id}`}
             onClick={(e) => e.stopPropagation()}
-            className="flex items-center gap-1 rounded bg-slate-100 px-2 py-1 text-[10px] font-bold text-slate-700 transition-colors hover:bg-slate-200"
+            className="flex items-center gap-1 rounded bg-slate-100 px-2 py-1 text-xs font-bold text-slate-700 transition-colors hover:bg-slate-200"
           >
             Details
           </Link>
@@ -82,7 +82,7 @@ export function OrderCard({ order, onMoveNext, nextActionLabel, disabled }: { or
               e.stopPropagation(); // prevent drag
               window.open(`https://wa.me/${order.customer_phone.replace(/\D/g,'')}`, '_blank');
             }}
-            className="flex items-center gap-1 rounded bg-[#25D366]/10 px-2 py-1 text-[10px] font-bold text-[#1b9a4a] transition-colors hover:bg-[#25D366]/20"
+            className="flex items-center gap-1 rounded bg-[#25D366]/10 px-2 py-1 text-xs font-bold text-[#1b9a4a] transition-colors hover:bg-[#25D366]/20"
           >
             <MessageCircle className="size-3" /> Chat
           </button>
@@ -94,7 +94,7 @@ export function OrderCard({ order, onMoveNext, nextActionLabel, disabled }: { or
               onMoveNext();
             }}
             disabled={disabled}
-            className="flex items-center gap-1 rounded bg-indigo-50 px-2 py-1 text-[10px] font-bold text-indigo-600 transition-colors hover:bg-indigo-100 disabled:opacity-50"
+            className="flex items-center gap-1 rounded bg-indigo-50 px-2 py-1 text-xs font-bold text-indigo-600 transition-colors hover:bg-indigo-100 disabled:opacity-50"
           >
             {nextActionLabel} &rarr;
           </button>

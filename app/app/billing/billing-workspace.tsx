@@ -140,7 +140,7 @@ export function BillingWorkspace({
         order_id: order.order_id,
         name: "Synthycon",
         description: `${order.plan_name} · one month`,
-        theme: { color: "#168de2" },
+        theme: { color: "#2E37A4" },
         handler: async (result: unknown) => {
           const verify = await fetch("/api/billing/verify", {
             method: "POST",
@@ -182,13 +182,13 @@ export function BillingWorkspace({
           onClick={() => setBillingMode("autopay")}
           className={`flex flex-col items-start p-4 text-left rounded-xl border-2 transition-all cursor-pointer ${
             billingMode === "autopay"
-              ? "border-[#1bc5a8] bg-[#1bc5a8]/10 shadow-sm"
+              ? "border-[#0F766E] bg-[#0F766E]/10 shadow-sm"
               : "border-slate-200 bg-white hover:border-slate-300 dark:border-slate-800 dark:bg-slate-900"
           }`}
         >
           <div className="flex w-full items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-[#1bc5a8]">⚡ Auto-Debit Renewal</span>
-            <span className="text-[10px] font-bold bg-[#1bc5a8]/20 text-[#0f8b76] dark:text-[#32e0c2] rounded px-1.5 py-0.5">Recommended</span>
+            <span className="text-xs font-bold uppercase tracking-wider text-[#0F766E]">⚡ Auto-Debit Renewal</span>
+            <span className="text-xs font-bold bg-[#0F766E]/20 text-[#0f8b76] dark:text-[#32e0c2] rounded px-1.5 py-0.5">Recommended</span>
           </div>
           <h4 className="mt-1 font-bold text-slate-900 dark:text-white">UPI Autopay & Card Mandate</h4>
           <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
@@ -201,13 +201,13 @@ export function BillingWorkspace({
           onClick={() => setBillingMode("monthly")}
           className={`flex flex-col items-start p-4 text-left rounded-xl border-2 transition-all cursor-pointer ${
             billingMode === "monthly"
-              ? "border-[#1bc5a8] bg-[#1bc5a8]/10 shadow-sm"
+              ? "border-[#0F766E] bg-[#0F766E]/10 shadow-sm"
               : "border-slate-200 bg-white hover:border-slate-300 dark:border-slate-800 dark:bg-slate-900"
           }`}
         >
           <div className="flex w-full items-center justify-between">
             <span className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">📄 B2B Accounts</span>
-            <span className="text-[10px] font-bold bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 rounded px-1.5 py-0.5">3-Day Grace</span>
+            <span className="text-xs font-bold bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 rounded px-1.5 py-0.5">3-Day Grace</span>
           </div>
           <h4 className="mt-1 font-bold text-slate-900 dark:text-white">Pay Monthly (Tax Invoice)</h4>
           <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
@@ -230,7 +230,7 @@ export function BillingWorkspace({
           <div>
             <div className="flex flex-wrap items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
               <span>Add AI Search (GEO/AEO) &amp; Google Maps Autopilot</span>
-              <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-200">
+              <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-bold text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-200">
                 Save ₹1,000–₹1,500/mo vs ₹4,999 Standalone
               </span>
             </div>
@@ -273,7 +273,7 @@ export function BillingWorkspace({
             <h3>{plan.name}</h3>
             <b>₹{(quote.totalBasePaise / 100).toLocaleString("en-IN")}<small>/month</small></b>
             {quote.geoAddonPaise > 0 && (
-              <div className="text-[11px] font-semibold text-indigo-600 dark:text-indigo-300">
+              <div className="text-xs font-semibold text-indigo-600 dark:text-indigo-300">
                 Base ₹{(quote.planBasePaise / 100).toLocaleString("en-IN")} + GEO ₹{(quote.geoAddonPaise / 100).toLocaleString("en-IN")}
                 {quote.extraBranchPaise > 0 ? ` + ${quote.extraBranchCount} extra br` : ""}
               </div>

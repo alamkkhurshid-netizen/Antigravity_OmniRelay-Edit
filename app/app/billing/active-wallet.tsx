@@ -94,7 +94,7 @@ export function ActiveWallet({ wallet, tier, organizationId }: ActiveWalletProps
         order_id: data.order_id,
         name: "Synthycon Message Wallet",
         description: `Prepaid Wallet Top-up (₹${amount})`,
-        theme: { color: "#168de2" },
+        theme: { color: "#2E37A4" },
         handler: () => {
           alert("Payment received! Updating wallet balance...");
           window.setTimeout(() => router.refresh(), 1000);
@@ -117,7 +117,7 @@ export function ActiveWallet({ wallet, tier, organizationId }: ActiveWalletProps
       <div className="flex items-center justify-between mb-6">
         <div>
           <h2 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
-            <MessageSquare className="size-5 text-[#1bc5a8]" />
+            <MessageSquare className="size-5 text-[#0F766E]" />
             AI Voice &amp; Usage Wallet
           </h2>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
@@ -152,10 +152,10 @@ export function ActiveWallet({ wallet, tier, organizationId }: ActiveWalletProps
           </div>
 
           <div className="mt-4 flex flex-wrap gap-2">
-            <button onClick={() => setAmount(10)} className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${amount === 10 ? 'bg-[#1bc5a8] text-white' : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50 dark:bg-slate-700 dark:border-slate-600 dark:text-slate-200'}`}>+ ₹10</button>
-            <button onClick={() => setAmount(500)} className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${amount === 500 ? 'bg-[#1bc5a8] text-white' : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50 dark:bg-slate-700 dark:border-slate-600 dark:text-slate-200'}`}>+ ₹500</button>
-            <button onClick={() => setAmount(1000)} className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${amount === 1000 ? 'bg-[#1bc5a8] text-white' : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50 dark:bg-slate-700 dark:border-slate-600 dark:text-slate-200'}`}>+ ₹1,000</button>
-            <button onClick={() => setAmount(5000)} className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${amount === 5000 ? 'bg-[#1bc5a8] text-white' : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50 dark:bg-slate-700 dark:border-slate-600 dark:text-slate-200'}`}>+ ₹5,000</button>
+            <button onClick={() => setAmount(10)} className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${amount === 10 ? 'bg-[#0F766E] text-white' : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50 dark:bg-slate-700 dark:border-slate-600 dark:text-slate-200'}`}>+ ₹10</button>
+            <button onClick={() => setAmount(500)} className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${amount === 500 ? 'bg-[#0F766E] text-white' : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50 dark:bg-slate-700 dark:border-slate-600 dark:text-slate-200'}`}>+ ₹500</button>
+            <button onClick={() => setAmount(1000)} className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${amount === 1000 ? 'bg-[#0F766E] text-white' : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50 dark:bg-slate-700 dark:border-slate-600 dark:text-slate-200'}`}>+ ₹1,000</button>
+            <button onClick={() => setAmount(5000)} className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${amount === 5000 ? 'bg-[#0F766E] text-white' : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50 dark:bg-slate-700 dark:border-slate-600 dark:text-slate-200'}`}>+ ₹5,000</button>
           </div>
 
           <button 
@@ -186,7 +186,7 @@ export function ActiveWallet({ wallet, tier, organizationId }: ActiveWalletProps
           </div>
           
           <div className="mt-4 rounded-lg bg-slate-50 p-3.5 dark:bg-slate-800/50 space-y-2">
-            <div className="flex justify-between text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+            <div className="flex justify-between text-xs font-semibold text-slate-500 dark:text-slate-400">
               <span>Starter (25%)</span>
               <span>Growth (20%)</span>
               <span>Scale (15%)</span>
@@ -199,7 +199,7 @@ export function ActiveWallet({ wallet, tier, organizationId }: ActiveWalletProps
                 tier?.tier_name === "Growth" ? "w-1/2" : "w-1/4"
               }`} />
             </div>
-            <p className="text-[10px] text-slate-500 dark:text-slate-400 text-center">
+            <p className="text-xs text-slate-500 dark:text-slate-400 text-center">
               Spend ₹10,000/mo to reach Growth tier and save 5% on every WhatsApp message.
             </p>
           </div>

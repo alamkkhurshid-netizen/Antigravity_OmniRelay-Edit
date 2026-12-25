@@ -457,38 +457,31 @@ export function CampaignWorkspace({
 
   return (
     <div className="mx-auto grid max-w-7xl gap-5 pb-12">
-      <section className="relative flex flex-col gap-6 overflow-hidden rounded-2xl bg-slate-950 px-6 py-8 text-white shadow-xl sm:flex-row sm:items-center sm:justify-between sm:px-8 isolate mb-6">
-        <div className="absolute -top-32 -right-32 h-[30rem] w-[30rem] rounded-full bg-teal-500/20 blur-[120px] -z-10 pointer-events-none" />
-        <div className="absolute -bottom-32 -left-32 h-[30rem] w-[30rem] rounded-full bg-blue-600/20 blur-[120px] -z-10 pointer-events-none" />
-        <div className="absolute inset-0 bg-[url('/noise.png')] opacity-[0.03] mix-blend-overlay pointer-events-none -z-10" />
-        
-        <div className="z-10 max-w-2xl">
-          <span className="inline-flex items-center gap-2 rounded-full bg-teal-500/10 px-2.5 py-1 text-[10px] font-bold tracking-widest text-teal-400 ring-1 ring-inset ring-teal-500/20 uppercase">
-            <span className="relative flex h-1.5 w-1.5">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-teal-400 opacity-75"></span>
-              <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-teal-500"></span>
-            </span>
-            HEALTHCARE BROADCAST & OUTREACH
+      <section className="flex flex-col gap-4 rounded-2xl border border-slate-200/90 bg-white px-6 py-5 shadow-2xs sm:flex-row sm:items-center sm:justify-between mb-2">
+        <div className="max-w-2xl">
+          <span className="inline-flex items-center gap-2 rounded-full border border-[#2E37A4]/15 bg-[#EEF0FA] px-2.5 py-0.5 text-xs font-semibold tracking-wide text-[#2E37A4] uppercase">
+            <span className="h-1.5 w-1.5 rounded-full bg-[#0F766E]" />
+            HEALTHCARE BROADCAST &amp; OUTREACH
           </span>
-          <h2 className="mt-4 text-2xl sm:text-3xl font-bold tracking-tight text-transparent bg-clip-text bg-gradient-to-br from-white via-slate-100 to-slate-400 leading-[1.15]">
+          <h2 className="mt-2.5 text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
             Reach patients with verified health campaigns.
           </h2>
-          <p className="mt-4 text-sm sm:text-base text-slate-400 font-medium tracking-wide">
+          <p className="mt-1.5 text-sm text-slate-500 font-medium">
             Broadcast health packages, eye checkup camps, specialty recalls, and chamber disruptions to both registered CRM patients and external CSV lists.
           </p>
         </div>
         
-        <div className="flex flex-wrap items-center gap-3 z-10">
+        <div className="flex flex-wrap items-center gap-3 shrink-0">
           <button
             type="button"
             onClick={downloadSampleCsv}
-            className="inline-flex min-h-10 items-center justify-center rounded-xl border border-slate-700 bg-slate-900/80 px-4 text-[13px] font-semibold text-slate-200 transition-all hover:bg-slate-800 hover:text-white"
+            className="inline-flex min-h-10 items-center justify-center rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 shadow-2xs transition-colors hover:bg-slate-50 cursor-pointer"
           >
             📥 Download Sample CSV
           </button>
           <button
             type="button"
-            className="inline-flex min-h-10 items-center justify-center rounded-xl border border-teal-400/40 bg-teal-500/15 px-4 text-[13px] font-bold text-teal-200 transition-all hover:bg-teal-500/25"
+            className="inline-flex min-h-10 items-center justify-center rounded-xl border border-[#0F766E]/25 bg-teal-50 px-4 text-sm font-semibold text-[#0F766E] transition-colors hover:bg-teal-100 cursor-pointer"
             onClick={() => {
               setError("");
               setVoiceResult(null);
@@ -498,7 +491,7 @@ export function CampaignWorkspace({
             📞 Launch Voice AI Campaign
           </button>
           <button
-            className="inline-flex min-h-10 items-center justify-center rounded-xl bg-gradient-to-r from-teal-400 to-blue-500 px-5 text-[13px] font-bold text-slate-950 shadow-[0_0_20px_rgba(45,212,191,0.25)] transition-all hover:from-teal-300 hover:to-blue-400 hover:scale-[1.02]"
+            className="inline-flex min-h-10 items-center justify-center rounded-xl bg-[#2E37A4] px-5 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-[#232a82] cursor-pointer"
             onClick={() => {
               setError("");
               setOpen(true);
@@ -554,7 +547,7 @@ export function CampaignWorkspace({
               Meta WhatsApp Broadcast Guidelines & Safe Sending Limits
             </h4>
           </div>
-          <span className="text-[11px] font-semibold text-teal-700 bg-teal-50 px-2.5 py-1 rounded-full border border-teal-200/60">
+          <span className="text-xs font-semibold text-teal-700 bg-teal-50 px-2.5 py-1 rounded-full border border-teal-200/60">
             Official Cloud API Tier Rules
           </span>
         </div>
@@ -564,7 +557,7 @@ export function CampaignWorkspace({
             <b className="text-xs text-slate-900 flex items-center gap-1.5">
               <span>📈</span> Daily Contact Tiers
             </b>
-            <p className="text-[11px] text-slate-600 leading-relaxed">
+            <p className="text-xs text-slate-600 leading-relaxed">
               • <strong>Tier 1:</strong> 250 unique patients / 24h (new unverified)<br />
               • <strong>Tier 2:</strong> 2,000 unique patients / 24h (verified)<br />
               • <strong>Tier 3:</strong> 10,000+ / day &rarr; Auto-scales at ≥50% 7-day usage with green quality.
@@ -575,7 +568,7 @@ export function CampaignWorkspace({
             <b className="text-xs text-slate-900 flex items-center gap-1.5">
               <span>🛡️</span> Quality Rating & Safety
             </b>
-            <p className="text-[11px] text-slate-600 leading-relaxed">
+            <p className="text-xs text-slate-600 leading-relaxed">
               Meta monitors user blocks. Synthycon auto-applies a <strong>72-hour frequency cap</strong> and mandatory <strong>STOP opt-out</strong> to keep your number rating <em>High (Green)</em>.
             </p>
           </div>
@@ -584,7 +577,7 @@ export function CampaignWorkspace({
             <b className="text-xs text-slate-900 flex items-center gap-1.5">
               <span>📎</span> Media & Link Support
             </b>
-            <p className="text-[11px] text-slate-600 leading-relaxed">
+            <p className="text-xs text-slate-600 leading-relaxed">
               Campaigns support <strong>PDF brochures</strong> (up to 100MB), <strong>JPEG/PNG posters</strong> (up to 5MB), and <strong>clickable booking links</strong> directly inside the template.
             </p>
           </div>
@@ -621,7 +614,7 @@ export function CampaignWorkspace({
                     <span className="text-sm font-semibold text-slate-900 flex items-center gap-1.5">
                       <span>{p.icon}</span> {p.title}
                     </span>
-                    <span className="text-[11px] text-slate-500 line-clamp-1">{p.desc}</span>
+                    <span className="text-xs text-slate-500 line-clamp-1">{p.desc}</span>
                   </button>
                 ))}
               </div>
@@ -669,7 +662,7 @@ export function CampaignWorkspace({
                     <Users className={`h-5 w-5 mt-0.5 ${audienceMode === "crm" ? "text-teal-600" : "text-slate-400"}`} />
                     <div>
                       <b className="text-xs text-slate-900 block">Option 1: Registered CRM Patients</b>
-                      <span className="text-[11px] text-slate-500">
+                      <span className="text-xs text-slate-500">
                         Patients accumulated automatically through Web, WhatsApp Bot, and Voice AI bookings.
                       </span>
                     </div>
@@ -687,7 +680,7 @@ export function CampaignWorkspace({
                     <FileSpreadsheet className={`h-5 w-5 mt-0.5 ${audienceMode === "csv" ? "text-teal-600" : "text-slate-400"}`} />
                     <div>
                       <b className="text-xs text-slate-900 block">Option 2: Upload CSV / Excel List</b>
-                      <span className="text-[11px] text-slate-500">
+                      <span className="text-xs text-slate-500">
                         Import audience from CSV file. Add historical patients or external camp attendees.
                       </span>
                     </div>
@@ -760,7 +753,7 @@ export function CampaignWorkspace({
                         {csvMeta ? ` (${csvMeta.duplicateCount} duplicates, ${csvMeta.invalidCount} invalid rows skipped)` : ""}
                       </p>
                     )}
-                    <small className="block text-[11px] text-[#64748b]">
+                    <small className="block text-xs text-[#64748b]">
                       Required CSV format: <code>Name, Phone, Notes</code>. Indian (+91) and international formats supported.
                     </small>
                   </div>
@@ -879,7 +872,7 @@ export function CampaignWorkspace({
                 <b className="text-xs text-slate-900 flex items-center gap-1.5">
                   <Paperclip className="h-4 w-4 text-teal-600" /> Attach Media or Action Link (Optional)
                 </b>
-                <span className="text-[10px] text-teal-800 bg-teal-100/70 px-2 py-0.5 rounded font-semibold border border-teal-300">
+                <span className="text-xs text-teal-800 bg-teal-100/70 px-2 py-0.5 rounded font-semibold border border-teal-300">
                   Auto-purged post-dispatch
                 </span>
               </div>
@@ -908,7 +901,7 @@ export function CampaignWorkspace({
                     >
                       {uploadingMedia ? "Uploading to secure cloud..." : "📂 Upload Image or PDF from Computer"}
                     </button>
-                    <span className="text-[10px] text-slate-500 mt-0.5">
+                    <span className="text-xs text-slate-500 mt-0.5">
                       JPEG, PNG or PDF (up to 10 MB)
                     </span>
                   </div>
@@ -957,7 +950,7 @@ export function CampaignWorkspace({
                       <span className="text-base">{f.mediaType === "document" ? "📑" : "🖼️"}</span>
                       <div className="truncate">
                         <span className="font-semibold block truncate">{f.fileName || (f.mediaType === "document" ? "Attached PDF Document" : "Attached Image Flyer")}</span>
-                        <span className="text-[10px] text-teal-800">
+                        <span className="text-xs text-teal-800">
                           {f.storagePath ? "✓ Stored securely · Will be automatically deleted after campaign finishes" : "External URL attached"}
                         </span>
                       </div>
@@ -991,13 +984,13 @@ export function CampaignWorkspace({
 
             {/* REAL-TIME WHATSAPP PREVIEW BUBBLE */}
             <div className="wide rounded-xl border border-slate-200 bg-slate-100/70 p-4 space-y-2">
-              <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block">
+              <span className="text-xs font-bold text-slate-500 uppercase tracking-wider block">
                 📱 Live Patient WhatsApp Preview · Patient message preview
               </span>
               <div className="max-w-md mx-auto bg-white rounded-2xl shadow-sm border border-slate-200/80 p-3.5 space-y-2.5 text-xs text-slate-800">
                 <div className="font-semibold text-slate-900 flex items-center justify-between border-b pb-1.5">
                   <span>{organizationName}</span>
-                  <span className="text-[10px] text-slate-400">Official Business</span>
+                  <span className="text-xs text-slate-400">Official Business</span>
                 </div>
 
                 {/* Attached Image Poster Preview */}
@@ -1011,7 +1004,7 @@ export function CampaignWorkspace({
                         (e.currentTarget as HTMLElement).style.display = "none";
                       }}
                     />
-                    <span className="absolute bottom-1 right-2 bg-black/60 text-white text-[9px] px-1.5 py-0.5 rounded">
+                    <span className="absolute bottom-1 right-2 bg-black/60 text-white text-xs px-1.5 py-0.5 rounded">
                       🖼️ Image Poster Attached
                     </span>
                   </div>
@@ -1022,10 +1015,10 @@ export function CampaignWorkspace({
                   <div className="flex items-center gap-2.5 p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs">
                     <span className="text-xl">📑</span>
                     <div className="truncate flex-1">
-                      <b className="text-[11px] text-slate-900 block truncate">
+                      <b className="text-xs text-slate-900 block truncate">
                         {f.fileName || (f.mediaUrl ? f.mediaUrl.split("/").pop() : "Health_Checkup_Brochure.pdf")}
                       </b>
-                      <span className="text-[10px] text-slate-400">PDF Document</span>
+                      <span className="text-xs text-slate-400">PDF Document</span>
                     </div>
                   </div>
                 )}
@@ -1039,19 +1032,19 @@ export function CampaignWorkspace({
 
                 {/* Attached Clickable Action Link */}
                 {f.actionLink && (
-                  <div className="p-2 rounded-lg bg-teal-50/60 border border-teal-100 text-[11px] text-teal-800 truncate">
+                  <div className="p-2 rounded-lg bg-teal-50/60 border border-teal-100 text-xs text-teal-800 truncate">
                     🔗 <strong>Link:</strong> <span className="underline">{f.actionLink}</span>
                   </div>
                 )}
 
-                <div className="border-t border-slate-100 pt-1 text-[10px] text-slate-400">
+                <div className="border-t border-slate-100 pt-1 text-xs text-slate-400">
                   Reply STOP anytime to unsubscribe.
                 </div>
                 <div className="pt-1.5 grid grid-cols-2 gap-2">
-                  <div className="text-center py-1.5 bg-slate-50 rounded-lg text-teal-700 font-semibold border border-teal-100 text-[11px] flex items-center justify-center gap-1">
+                  <div className="text-center py-1.5 bg-slate-50 rounded-lg text-teal-700 font-semibold border border-teal-100 text-xs flex items-center justify-center gap-1">
                     <Calendar className="w-3.5 h-3.5" /> Book Slot
                   </div>
-                  <div className="text-center py-1.5 bg-slate-50 rounded-lg text-slate-600 font-semibold border border-slate-200 text-[11px] flex items-center justify-center gap-1">
+                  <div className="text-center py-1.5 bg-slate-50 rounded-lg text-slate-600 font-semibold border border-slate-200 text-xs flex items-center justify-center gap-1">
                     <PhoneCall className="w-3.5 h-3.5" /> Call Reception
                   </div>
                 </div>

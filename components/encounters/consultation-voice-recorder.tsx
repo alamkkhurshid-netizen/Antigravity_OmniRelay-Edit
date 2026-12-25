@@ -305,7 +305,7 @@ export function ConsultationVoiceRecorder({
   }
 
   return (
-    <div className="rounded-xl border border-[#087fb9]/25 bg-sky-50/40 p-3.5 space-y-3">
+    <div className="rounded-xl border border-[#2E37A4]/25 bg-sky-50/40 p-3.5 space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <div
@@ -314,13 +314,13 @@ export function ConsultationVoiceRecorder({
                 ? "bg-rose-100 text-rose-600 animate-pulse"
                 : status === "paused"
                   ? "bg-amber-100 text-amber-700"
-                  : "bg-[#087fb9]/10 text-[#087fb9]"
+                  : "bg-[#2E37A4]/10 text-[#2E37A4]"
             }`}
           >
             {status === "recording" ? <Volume2 className="size-4" /> : <Mic className="size-4" />}
           </div>
           <div>
-            <span className="text-[10px] font-bold uppercase tracking-wider text-[#087fb9] block">
+            <span className="text-xs font-bold uppercase tracking-wider text-[#2E37A4] block">
               AI Consultation Voice Scribe · Zero Audio Bloat
             </span>
             <p className="text-xs font-bold text-slate-900">
@@ -340,7 +340,7 @@ export function ConsultationVoiceRecorder({
             value={language}
             disabled={status !== "idle"}
             onChange={(e) => setLanguage(e.target.value as ConsultationLanguageOption["code"])}
-            className="h-8 max-w-[190px] rounded-lg border border-slate-200 bg-white px-2 text-[11px] font-semibold text-slate-700 disabled:opacity-60"
+            className="h-8 max-w-[190px] rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold text-slate-700 disabled:opacity-60"
             title="Consultation spoken language (Indian metros & regional languages)"
           >
             {INDIA_METRO_CONSULTATION_LANGUAGES.map((opt) => (
@@ -354,7 +354,7 @@ export function ConsultationVoiceRecorder({
             <button
               type="button"
               onClick={startRecording}
-              className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#087fb9] px-3 text-xs font-bold text-white hover:bg-[#076fa2] cursor-pointer"
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#2E37A4] px-3 text-xs font-bold text-white hover:bg-[#076fa2] cursor-pointer"
             >
               <Mic className="size-3.5" /> {durationSec > 0 ? "Record More" : "Start Consultation Mic"}
             </button>
@@ -381,25 +381,25 @@ export function ConsultationVoiceRecorder({
       </div>
 
       {transcribingCount > 0 && (
-        <div className="flex items-center gap-1.5 text-[11px] font-medium text-[#087fb9]">
+        <div className="flex items-center gap-1.5 text-xs font-medium text-[#2E37A4]">
           <Loader2 className="size-3.5 animate-spin" /> Transcribing speech slice (audio is discarded immediately after text extraction)…
         </div>
       )}
 
       {err && (
-        <p className="rounded-lg bg-rose-50 border border-rose-200 px-2.5 py-1.5 text-[11px] font-semibold text-rose-700">
+        <p className="rounded-lg bg-rose-50 border border-rose-200 px-2.5 py-1.5 text-xs font-semibold text-rose-700">
           {err}
         </p>
       )}
 
       <div className="space-y-1.5">
-        <div className="flex items-center justify-between text-[11px]">
+        <div className="flex items-center justify-between text-xs">
           <span className="font-semibold text-slate-600">Verbatim Timestamped Discussion (editable)</span>
           <button
             type="button"
             disabled={summarizing || transcribingCount > 0 || !transcript.trim()}
             onClick={() => void handleGenerateMom()}
-            className="inline-flex h-7 items-center gap-1 rounded-lg bg-slate-900 px-2.5 text-[11px] font-bold text-white hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
+            className="inline-flex h-7 items-center gap-1 rounded-lg bg-slate-900 px-2.5 text-xs font-bold text-white hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
           >
             {summarizing ? <Loader2 className="size-3 animate-spin" /> : <Sparkles className="size-3 text-amber-300" />}
             {momSummary ? "Re-generate Crisp MOM" : "Generate Crisp MOM"}
@@ -410,14 +410,14 @@ export function ConsultationVoiceRecorder({
           value={transcript}
           onChange={(e) => onTranscriptChange(e.target.value)}
           placeholder="Spoken conversation appears here every 90s (or instantly on Stop). You may also type or dictate key discussion points."
-          className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs text-slate-800 placeholder:text-slate-400 focus:border-[#087fb9] focus:outline-none"
+          className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs text-slate-800 placeholder:text-slate-400 focus:border-[#2E37A4] focus:outline-none"
         />
       </div>
 
       {momSummary && (
         <div className="rounded-lg border border-teal-200 bg-white p-3 space-y-2 text-xs">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-[#199A8E]">
+            <span className="text-xs font-bold uppercase tracking-wider text-[#0F766E]">
               Crisp MOM Ready · Auto-filled into Visit Form
             </span>
             <button
@@ -425,7 +425,7 @@ export function ConsultationVoiceRecorder({
               role="switch"
               aria-checked={shareWithPatient}
               onClick={() => onShareWithPatientChange(!shareWithPatient)}
-              className={`inline-flex items-center gap-2 rounded-full border px-2.5 py-1 text-[11px] font-bold transition-colors cursor-pointer ${
+              className={`inline-flex items-center gap-2 rounded-full border px-2.5 py-1 text-xs font-bold transition-colors cursor-pointer ${
                 shareWithPatient
                   ? "border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
                   : "border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100"
@@ -449,15 +449,15 @@ export function ConsultationVoiceRecorder({
             </button>
           </div>
           <p className="text-slate-900 font-semibold">{momSummary.chief_complaint}</p>
-          <p className="text-[11px] text-slate-600">{momSummary.clinical_reasoning}</p>
+          <p className="text-xs text-slate-600">{momSummary.clinical_reasoning}</p>
           {momSummary.verbal_advice_lifestyle.length > 0 && (
-            <ul className="list-disc pl-4 text-[11px] text-slate-700 space-y-0.5">
+            <ul className="list-disc pl-4 text-xs text-slate-700 space-y-0.5">
               {momSummary.verbal_advice_lifestyle.map((item, idx) => (
                 <li key={idx}>{item}</li>
               ))}
             </ul>
           )}
-          <p className="text-[10px] text-slate-400">
+          <p className="text-xs text-slate-400">
             Note: Full verbatim transcript stays private inside Clinic CRM; turning this toggle ON shares only the crisp advice summary to Patient Portal.
           </p>
         </div>

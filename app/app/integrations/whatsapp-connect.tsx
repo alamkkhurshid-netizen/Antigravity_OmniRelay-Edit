@@ -364,7 +364,7 @@ export function WhatsAppConnect({
     return (
       <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-4 shadow-2xs">
         <div className="flex flex-col gap-1.5">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-amber-800">ACTION REQUIRED · OWNER ONLY</span>
+          <span className="text-xs font-bold uppercase tracking-wider text-amber-800">ACTION REQUIRED · OWNER ONLY</span>
           <b className="text-sm font-bold text-slate-900">Complete WhatsApp Registration: {displayAddress || phoneNumberId || "New Phone Number"}</b>
           <small className="text-xs font-medium text-slate-700">
             Meta Embedded Signup verified ownership of this number. To activate the Cloud API, enter your chosen 6-digit two-step verification PIN.
@@ -408,7 +408,7 @@ export function WhatsAppConnect({
     return (
       <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-4 shadow-2xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-800">CONNECTED · AWAITING INBOUND TEST MESSAGE</span>
+          <span className="text-xs font-bold uppercase tracking-wider text-emerald-800">CONNECTED · AWAITING INBOUND TEST MESSAGE</span>
           <b className="mt-0.5 block text-sm font-bold text-slate-900">{displayAddress || phoneNumberId || "WhatsApp Business"}</b>
           <small className="mt-0.5 block text-xs font-medium text-slate-700">
             Meta registration completed with status CONNECTED. Send a signed test message from WhatsApp to complete acceptance testing and mark this channel LIVE.
@@ -442,7 +442,7 @@ export function WhatsAppConnect({
     return (
       <div className="rounded-xl border border-teal-200/80 bg-teal-50/40 p-4 shadow-2xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <span className="text-[10px] font-bold uppercase tracking-wider text-teal-800">CONNECTED NUMBER</span>
+          <span className="text-xs font-bold uppercase tracking-wider text-teal-800">CONNECTED NUMBER</span>
           <b className="mt-0.5 block text-sm font-bold text-slate-900">{displayAddress || "WhatsApp Business"}</b>
           <small className="mt-0.5 block text-xs font-medium text-slate-700">{coexistence ? "Coexistence active: WhatsApp Business app and Synthycon inbox can work with this number." : "Cloud API active: webhooks and tenant routing are ready."}</small>
           <p className="mt-1 text-xs font-medium text-slate-600">This connection is tenant-scoped. Only the workspace owner can change it. Disconnecting an existing Business app number requires a guided support action so the clinic does not lose service.</p>
@@ -465,7 +465,7 @@ export function WhatsAppConnect({
     return (
       <div className="rounded-xl border border-slate-200/80 bg-white p-4 shadow-2xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-700">EMBEDDED SIGNUP + COEXISTENCE</span>
+          <span className="text-xs font-bold uppercase tracking-wider text-slate-700">EMBEDDED SIGNUP + COEXISTENCE</span>
           <b className="mt-0.5 block text-sm font-bold text-slate-900">{missingLabel}</b>
           <small className="mt-0.5 block text-xs font-medium text-slate-600">{missingDetail}</small>
         </div>
@@ -476,7 +476,7 @@ export function WhatsAppConnect({
   return (
     <div className="rounded-xl border border-slate-200/80 bg-white p-4 shadow-2xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
       <div className="max-w-2xl">
-        <span className="text-[10px] font-bold uppercase tracking-wider text-slate-700">SELF-SERVICE CONNECTION</span>
+        <span className="text-xs font-bold uppercase tracking-wider text-slate-700">SELF-SERVICE CONNECTION</span>
         <b className="mt-0.5 block text-sm font-bold text-slate-900">Connect WhatsApp Business</b>
         <small className="mt-0.5 block text-xs font-medium text-slate-600 leading-normal">
           Recommended: keep the existing WhatsApp Business app through Meta Coexistence. Meta will show the eligible connection choices and the business owner grants permission directly.

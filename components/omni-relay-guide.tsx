@@ -121,12 +121,12 @@ export function SynthyconGuide() {
         onClick={() => setOpen(true)} 
         aria-label="Open Synthycon Guide"
       >
-        <div className="grid size-8 place-items-center rounded-xl bg-gradient-to-br from-[#087fb9] to-[#18bfc5] shadow-[0_0_15px_rgba(24,191,197,0.4)]">
+        <div className="grid size-8 place-items-center rounded-xl bg-gradient-to-br from-[#2E37A4] to-[#0F766E] shadow-[0_0_15px_rgba(24,191,197,0.4)]">
           <Sparkles aria-hidden="true" className="size-4 text-white" />
         </div>
         <div className="flex flex-col items-start pr-2">
           <b className="text-sm font-bold leading-none tracking-tight">Guide</b>
-          <small className="mt-1 text-[10px] font-medium uppercase tracking-wider text-slate-300">Product help</small>
+          <small className="mt-1 text-xs font-medium uppercase tracking-wider text-slate-300">Product help</small>
         </div>
       </button>
 
@@ -150,7 +150,7 @@ export function SynthyconGuide() {
                 <BookOpenCheck aria-hidden="true" className="size-5" />
               </span>
               <div className="pr-8">
-                <span className="mb-0.5 block text-[10px] font-bold uppercase tracking-widest text-[#087fb9]">
+                <span className="mb-0.5 block text-xs font-bold uppercase tracking-widest text-[#2E37A4]">
                   Synthycon Guide
                 </span>
                 <h2 className="text-base font-bold leading-tight text-slate-900">Practical help, in context.</h2>
@@ -166,7 +166,7 @@ export function SynthyconGuide() {
             <div className="flex-1 overflow-y-auto p-4 bg-slate-50/70 space-y-3">
               <div className="flex items-center justify-between border-b pb-2">
                 <div className="flex items-center gap-2">
-                  <LifeBuoy className="size-4 text-[#087fb9]" />
+                  <LifeBuoy className="size-4 text-[#2E37A4]" />
                   <b className="text-sm text-slate-900">Raise Support Ticket</b>
                 </div>
                 <button
@@ -209,7 +209,7 @@ export function SynthyconGuide() {
                       value={ticketEmail}
                       onChange={(e) => setTicketEmail(e.target.value)}
                       placeholder="doctor@clinic.com"
-                      className="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-[#087fb9]"
+                      className="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-[#2E37A4]"
                     />
                   </label>
 
@@ -220,7 +220,7 @@ export function SynthyconGuide() {
                       value={ticketSubject}
                       onChange={(e) => setTicketSubject(e.target.value)}
                       placeholder={`Question regarding ${context.title}`}
-                      className="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-[#087fb9]"
+                      className="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-[#2E37A4]"
                     />
                   </label>
 
@@ -232,7 +232,7 @@ export function SynthyconGuide() {
                       value={ticketMessage}
                       onChange={(e) => setTicketMessage(e.target.value)}
                       placeholder="Explain what you need assistance with..."
-                      className="w-full rounded-lg border border-slate-200 p-3 text-xs text-slate-900 focus:outline-none focus:border-[#087fb9]"
+                      className="w-full rounded-lg border border-slate-200 p-3 text-xs text-slate-900 focus:outline-none focus:border-[#2E37A4]"
                     />
                   </label>
 
@@ -241,7 +241,7 @@ export function SynthyconGuide() {
                     <select
                       value={ticketPriority}
                       onChange={(e) => setTicketPriority(e.target.value as "normal" | "high" | "urgent")}
-                      className="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-[#087fb9]"
+                      className="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-[#2E37A4]"
                     >
                       <option value="normal">Normal (General Product Question)</option>
                       <option value="high">High (Feature Configuration)</option>
@@ -252,7 +252,7 @@ export function SynthyconGuide() {
                   <button
                     type="submit"
                     disabled={ticketBusy || !ticketMessage.trim() || !ticketEmail.trim()}
-                    className="w-full rounded-xl bg-[#087fb9] py-2.5 font-bold text-white shadow-sm hover:bg-[#066d9c] disabled:opacity-50 cursor-pointer"
+                    className="w-full rounded-xl bg-[#2E37A4] py-2.5 font-bold text-white shadow-sm hover:bg-[#066d9c] disabled:opacity-50 cursor-pointer"
                   >
                     {ticketBusy ? "Submitting Ticket…" : "Submit Support Ticket"}
                   </button>
@@ -283,7 +283,7 @@ export function SynthyconGuide() {
                 >
                   <div className={`max-w-[88%] rounded-2xl px-4 py-3 text-xs leading-relaxed whitespace-pre-wrap ${
                     message.role === "user" 
-                      ? "bg-[#087fb9] text-white rounded-br-sm shadow-sm" 
+                      ? "bg-[#2E37A4] text-white rounded-br-sm shadow-sm" 
                       : "bg-white text-slate-800 border border-slate-200/90 rounded-bl-sm shadow-sm"
                   }`}>
                     {message.text || (busy ? <span className="flex items-center gap-2 text-slate-400"><Loader2 className="size-3.5 animate-spin" /> Analyzing knowledge base…</span> : "")}
@@ -304,7 +304,7 @@ export function SynthyconGuide() {
                       key={suggestion} 
                       disabled={busy} 
                       onClick={() => void ask(suggestion)}
-                      className="flex w-full items-center justify-between gap-2 rounded-xl border border-slate-200/90 bg-white px-3 py-1.5 text-left text-xs font-medium text-slate-700 transition-colors hover:border-[#087fb9] hover:text-[#087fb9] disabled:opacity-50 cursor-pointer"
+                      className="flex w-full items-center justify-between gap-2 rounded-xl border border-slate-200/90 bg-white px-3 py-1.5 text-left text-xs font-medium text-slate-700 transition-colors hover:border-[#2E37A4] hover:text-[#2E37A4] disabled:opacity-50 cursor-pointer"
                     >
                       <span className="truncate">{suggestion}</span>
                       <ArrowUpRight className="size-3 shrink-0" />
@@ -314,7 +314,7 @@ export function SynthyconGuide() {
               )}
               
               <form 
-                className="relative flex items-center rounded-xl border border-slate-200 bg-slate-50 focus-within:border-[#087fb9] focus-within:bg-white focus-within:ring-2 focus-within:ring-[#087fb9]/20 transition-all" 
+                className="relative flex items-center rounded-xl border border-slate-200 bg-slate-50 focus-within:border-[#2E37A4] focus-within:bg-white focus-within:ring-2 focus-within:ring-[#2E37A4]/20 transition-all" 
                 onSubmit={(event) => { event.preventDefault(); void ask(); }}
               >
                 <textarea 
@@ -335,13 +335,13 @@ export function SynthyconGuide() {
                   type="submit" 
                   disabled={busy || question.trim().length < 2} 
                   aria-label="Ask Synthycon Guide"
-                  className="absolute right-1.5 grid size-7 place-items-center rounded-lg bg-[#087fb9] text-white transition-colors hover:bg-[#066d9c] disabled:bg-slate-200 disabled:text-slate-400 cursor-pointer"
+                  className="absolute right-1.5 grid size-7 place-items-center rounded-lg bg-[#2E37A4] text-white transition-colors hover:bg-[#066d9c] disabled:bg-slate-200 disabled:text-slate-400 cursor-pointer"
                 >
                   <Send className="size-3.5 ml-0.5" />
                 </button>
               </form>
               
-              {error && <p className="text-[11px] font-medium text-rose-500" role="status">{error}</p>}
+              {error && <p className="text-xs font-medium text-rose-500" role="status">{error}</p>}
               
               <div className="flex items-center justify-between pt-1">
                 <button
@@ -350,7 +350,7 @@ export function SynthyconGuide() {
                     setTicketSubject(question.trim() || `Inquiry regarding ${context.title}`);
                     setTicketOpen(true);
                   }}
-                  className="flex items-center gap-1.5 text-xs font-semibold text-[#087fb9] hover:underline cursor-pointer"
+                  className="flex items-center gap-1.5 text-xs font-semibold text-[#2E37A4] hover:underline cursor-pointer"
                 >
                   <LifeBuoy className="size-3.5" />
                   <span>Raise Support Ticket</span>
@@ -358,7 +358,7 @@ export function SynthyconGuide() {
 
                 <div className="flex items-center gap-1.5 text-xs text-slate-500">
                   <ShieldCheck className="size-3.5 text-slate-400" />
-                  <a href={supportHref} className="font-semibold text-slate-600 hover:text-[#087fb9] hover:underline">
+                  <a href={supportHref} className="font-semibold text-slate-600 hover:text-[#2E37A4] hover:underline">
                     Email support
                   </a>
                 </div>
@@ -366,7 +366,7 @@ export function SynthyconGuide() {
             </div>
           )}
           
-          <footer className="shrink-0 bg-slate-50 py-2 text-center text-[9px] font-medium uppercase tracking-wider text-slate-400 border-t border-slate-100">
+          <footer className="shrink-0 bg-slate-50 py-2 text-center text-xs font-medium uppercase tracking-wider text-slate-400 border-t border-slate-100">
             Informational only · Do not enter patient, customer, payment or secret data.
           </footer>
         </aside>

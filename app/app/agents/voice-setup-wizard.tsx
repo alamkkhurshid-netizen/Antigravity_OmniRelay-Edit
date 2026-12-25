@@ -416,7 +416,7 @@ export function VoiceSetupWizard({
                         </div>
                         {isSelected && <CheckCircle2 className="h-4 w-4 text-emerald-500" />}
                       </div>
-                      <p className="text-[11px] text-muted-foreground mt-1 leading-relaxed">
+                      <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
                         {vert.tagline}
                       </p>
                     </div>
@@ -476,7 +476,7 @@ export function VoiceSetupWizard({
                           <span className="text-xs font-bold text-foreground">{cat.name}</span>
                           {isSelected && <CheckCircle2 className="h-4 w-4 text-emerald-500" />}
                         </div>
-                        <p className="text-[11px] text-muted-foreground line-clamp-1">{cat.description}</p>
+                        <p className="text-xs text-muted-foreground line-clamp-1">{cat.description}</p>
                       </div>
                     );
                   })}
@@ -493,17 +493,17 @@ export function VoiceSetupWizard({
                   </span>
                   <div>
                     <h4 className="text-sm font-bold text-foreground">Agent 1: {activeVerticalDef.inboundTitle}</h4>
-                    <p className="text-[11px] text-muted-foreground">{activeVerticalDef.inboundSubtitle}</p>
+                    <p className="text-xs text-muted-foreground">{activeVerticalDef.inboundSubtitle}</p>
                   </div>
                 </div>
-                <Badge variant="outline" className="border-emerald-500 text-emerald-600 text-[10px]">
+                <Badge variant="outline" className="border-emerald-500 text-emerald-600 text-xs">
                   INBOUND ACTIVE
                 </Badge>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <div>
-                  <label className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground block mb-1">
+                  <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground block mb-1">
                     Agent Representative Name
                   </label>
                   <input
@@ -516,7 +516,7 @@ export function VoiceSetupWizard({
                 </div>
 
                 <div>
-                  <label className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground block mb-1">
+                  <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground block mb-1">
                     Emotional Intelligence & Conversational Tone
                   </label>
                   <select
@@ -533,7 +533,7 @@ export function VoiceSetupWizard({
 
               {/* Persona Voice Cards */}
               <div>
-                <label className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground block mb-2">
+                <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground block mb-2">
                   Voice Model
                 </label>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
@@ -553,10 +553,10 @@ export function VoiceSetupWizard({
                           <span className="font-semibold text-xs text-foreground">{persona.name} ({persona.gender})</span>
                           {isSelected && <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />}
                         </div>
-                        <p className="text-[10px] text-muted-foreground mt-0.5">{persona.style}</p>
+                        <p className="text-xs text-muted-foreground mt-0.5">{persona.style}</p>
                         <button
                           type="button"
-                          className="mt-2 text-[10px] text-emerald-600 dark:text-emerald-400 font-medium flex items-center gap-1 hover:underline"
+                          className="mt-2 text-xs text-emerald-600 dark:text-emerald-400 font-medium flex items-center gap-1 hover:underline"
                           onClick={(e) => {
                             e.stopPropagation();
                             playVoicePreview(persona.id);
@@ -571,7 +571,7 @@ export function VoiceSetupWizard({
               </div>
 
               <div>
-                <label className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground block mb-1">
+                <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground block mb-1">
                   Inbound Welcome Greeting
                 </label>
                 <textarea
@@ -592,11 +592,11 @@ export function VoiceSetupWizard({
                   </span>
                   <div>
                     <h4 className="text-sm font-bold text-foreground">Agent 2: {activeVerticalDef.outboundTitle}</h4>
-                    <p className="text-[11px] text-muted-foreground">{activeVerticalDef.outboundSubtitle}</p>
+                    <p className="text-xs text-muted-foreground">{activeVerticalDef.outboundSubtitle}</p>
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
-                  <Badge variant="outline" className="border-blue-500 text-blue-600 text-[10px]">
+                  <Badge variant="outline" className="border-blue-500 text-blue-600 text-xs">
                     OUTBOUND REVENUE
                   </Badge>
                   <input
@@ -612,7 +612,7 @@ export function VoiceSetupWizard({
                 <div className="space-y-4 pt-1">
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                     <div>
-                      <label className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground block mb-1">
+                      <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground block mb-1">
                         Sales Advisor Name
                       </label>
                       <input
@@ -625,7 +625,7 @@ export function VoiceSetupWizard({
                     </div>
 
                     <div>
-                      <label className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground block mb-1">
+                      <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground block mb-1">
                         Persuasion & Objection Handling Style
                       </label>
                       <select
@@ -644,10 +644,10 @@ export function VoiceSetupWizard({
                   <div className="p-3 rounded-lg border bg-background space-y-3">
                     <div className="flex items-center justify-between gap-2">
                       <div>
-                        <span className="text-[11px] font-bold text-foreground block">
+                        <span className="text-xs font-bold text-foreground block">
                           {activeVerticalDef.featuredOfferLabel}
                         </span>
-                        <span className="text-[10px] text-muted-foreground">
+                        <span className="text-xs text-muted-foreground">
                           Used live by your AI voice agent and sent as 1-tap WhatsApp offer + optional PDF brochure.
                         </span>
                       </div>
@@ -657,7 +657,7 @@ export function VoiceSetupWizard({
                           variant="outline"
                           size="sm"
                           onClick={addSalesPackage}
-                          className="h-7 text-[11px] gap-1"
+                          className="h-7 text-xs gap-1"
                         >
                           <Plus className="h-3 w-3" /> Add Package
                         </Button>
@@ -665,7 +665,7 @@ export function VoiceSetupWizard({
                     </div>
 
                     {pkgUploadError && (
-                      <div className="text-[11px] text-red-600 bg-red-500/10 border border-red-500/20 rounded px-2.5 py-1.5">
+                      <div className="text-xs text-red-600 bg-red-500/10 border border-red-500/20 rounded px-2.5 py-1.5">
                         {pkgUploadError}
                       </div>
                     )}
@@ -677,14 +677,14 @@ export function VoiceSetupWizard({
                       ).map((pkg, idx) => (
                         <div key={idx} className="p-2.5 rounded-md border bg-muted/20 space-y-2">
                           <div className="flex items-center justify-between">
-                            <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                            <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
                               Package #{idx + 1}
                             </span>
                             {(formData.sales_packages?.length || 0) > 1 && (
                               <button
                                 type="button"
                                 onClick={() => removeSalesPackage(idx)}
-                                className="text-[10px] text-red-600 hover:underline inline-flex items-center gap-1"
+                                className="text-xs text-red-600 hover:underline inline-flex items-center gap-1"
                               >
                                 <Trash2 className="h-3 w-3" /> Remove
                               </button>
@@ -693,7 +693,7 @@ export function VoiceSetupWizard({
 
                           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                             <div className="sm:col-span-2">
-                              <label className="text-[10px] text-muted-foreground uppercase font-semibold block mb-0.5">
+                              <label className="text-xs text-muted-foreground uppercase font-semibold block mb-0.5">
                                 Package / Offer Name
                               </label>
                               <input
@@ -705,7 +705,7 @@ export function VoiceSetupWizard({
                               />
                             </div>
                             <div>
-                              <label className="text-[10px] text-muted-foreground uppercase font-semibold block mb-0.5">
+                              <label className="text-xs text-muted-foreground uppercase font-semibold block mb-0.5">
                                 Special Price (INR ₹)
                               </label>
                               <input
@@ -718,7 +718,7 @@ export function VoiceSetupWizard({
                           </div>
 
                           <div>
-                            <label className="text-[10px] text-muted-foreground uppercase font-semibold block mb-0.5">
+                            <label className="text-xs text-muted-foreground uppercase font-semibold block mb-0.5">
                               Inclusions &amp; Details (Voice + WhatsApp Text)
                             </label>
                             <textarea
@@ -731,7 +731,7 @@ export function VoiceSetupWizard({
                           </div>
 
                           <div>
-                            <label className="text-[10px] text-muted-foreground uppercase font-semibold block mb-0.5">
+                            <label className="text-xs text-muted-foreground uppercase font-semibold block mb-0.5">
                               Prep / Fasting Note (Optional)
                             </label>
                             <input
@@ -745,10 +745,10 @@ export function VoiceSetupWizard({
 
                           <div className="pt-1 border-t border-dashed space-y-1.5">
                             <div className="flex flex-wrap items-center justify-between gap-2">
-                              <span className="text-[10px] text-muted-foreground uppercase font-semibold">
+                              <span className="text-xs text-muted-foreground uppercase font-semibold">
                                 Package Brochure PDF (Optional — Sent on WhatsApp)
                               </span>
-                              <label className="inline-flex items-center gap-1.5 rounded border border-teal-500/40 bg-teal-500/10 hover:bg-teal-500/20 px-2.5 py-1 text-[11px] font-semibold text-teal-700 dark:text-teal-300 cursor-pointer">
+                              <label className="inline-flex items-center gap-1.5 rounded border border-teal-500/40 bg-teal-500/10 hover:bg-teal-500/20 px-2.5 py-1 text-xs font-semibold text-teal-700 dark:text-teal-300 cursor-pointer">
                                 <Upload className="h-3 w-3" />
                                 {uploadingPkgIdx === idx ? "Uploading PDF..." : "Upload PDF (max 10 MB)"}
                                 <input
@@ -766,7 +766,7 @@ export function VoiceSetupWizard({
                             </div>
 
                             {pkg.brochure_pdf_url ? (
-                              <div className="flex items-center justify-between gap-2 rounded border bg-background px-2.5 py-1.5 text-[11px]">
+                              <div className="flex items-center justify-between gap-2 rounded border bg-background px-2.5 py-1.5 text-xs">
                                 <span className="inline-flex items-center gap-1.5 truncate font-medium text-emerald-700 dark:text-emerald-400">
                                   <FileText className="h-3.5 w-3.5 flex-shrink-0" />
                                   <span className="truncate">{pkg.brochure_file_name || pkg.brochure_pdf_url}</span>
@@ -793,7 +793,7 @@ export function VoiceSetupWizard({
                             ) : (
                               <input
                                 type="url"
-                                className="w-full rounded border px-2.5 py-1 text-[11px] bg-background"
+                                className="w-full rounded border px-2.5 py-1 text-xs bg-background"
                                 placeholder="Or paste public HTTPS PDF brochure link (https://...)"
                                 value={pkg.brochure_pdf_url || ""}
                                 onChange={(e) => updateSalesPackage(idx, { brochure_pdf_url: e.target.value, brochure_file_name: "" })}
@@ -807,29 +807,29 @@ export function VoiceSetupWizard({
 
                   {/* Automated Outbound Campaigns */}
                   <div>
-                    <label className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground block mb-1.5">
+                    <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground block mb-1.5">
                       Automated Revenue Campaigns Enabled:
                     </label>
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
                       <div className="p-2 rounded border bg-background flex items-center gap-2">
                         <CheckCircle2 className="h-4 w-4 text-blue-500 flex-shrink-0" />
                         <div>
-                          <div className="font-semibold text-foreground text-[11px]">Promotional Leads</div>
-                          <div className="text-[10px] text-muted-foreground">Inbounds inquiring about offers</div>
+                          <div className="font-semibold text-foreground text-xs">Promotional Leads</div>
+                          <div className="text-xs text-muted-foreground">Inbounds inquiring about offers</div>
                         </div>
                       </div>
                       <div className="p-2 rounded border bg-background flex items-center gap-2">
                         <CheckCircle2 className="h-4 w-4 text-blue-500 flex-shrink-0" />
                         <div>
-                          <div className="font-semibold text-foreground text-[11px]">Reactivation Dials</div>
-                          <div className="text-[10px] text-muted-foreground">Calls back inactive or missed leads</div>
+                          <div className="font-semibold text-foreground text-xs">Reactivation Dials</div>
+                          <div className="text-xs text-muted-foreground">Calls back inactive or missed leads</div>
                         </div>
                       </div>
                       <div className="p-2 rounded border bg-background flex items-center gap-2">
                         <CheckCircle2 className="h-4 w-4 text-blue-500 flex-shrink-0" />
                         <div>
-                          <div className="font-semibold text-foreground text-[11px]">Post-Service Upgrades</div>
-                          <div className="text-[10px] text-muted-foreground">Follow-up reorders & renewals</div>
+                          <div className="font-semibold text-foreground text-xs">Post-Service Upgrades</div>
+                          <div className="text-xs text-muted-foreground">Follow-up reorders & renewals</div>
                         </div>
                       </div>
                     </div>
@@ -888,7 +888,7 @@ export function VoiceSetupWizard({
                   onChange={(e) => setFormData(prev => ({ ...prev, receptionist_phone: e.target.value }))}
                   placeholder="e.g. +91 98450 12345 or 08047291019"
                 />
-                <p className="text-[11px] text-muted-foreground mt-1">
+                <p className="text-xs text-muted-foreground mt-1">
                   {activeVerticalDef.transferHelp}
                 </p>
               </div>
@@ -958,7 +958,7 @@ export function VoiceSetupWizard({
                     >
                       <div>
                         <div className="font-medium text-foreground">{lang.name}</div>
-                        <div className="text-[10px] opacity-70">{lang.native}</div>
+                        <div className="text-xs opacity-70">{lang.native}</div>
                       </div>
                       {isChecked && <CheckCircle2 className="h-4 w-4 text-emerald-500 flex-shrink-0" />}
                     </button>
@@ -971,7 +971,7 @@ export function VoiceSetupWizard({
               <div className="flex items-center justify-between p-3 rounded-lg border bg-muted/20">
                 <div>
                   <h4 className="text-xs font-semibold text-foreground">Auto-Detect & Switch Language Mid-Call</h4>
-                  <p className="text-[11px] text-muted-foreground">
+                  <p className="text-xs text-muted-foreground">
                     If caller starts speaking in Kannada or Hindi, Maya will automatically reply in that language.
                   </p>
                 </div>
@@ -986,7 +986,7 @@ export function VoiceSetupWizard({
               <div className="flex items-center justify-between p-3 rounded-lg border bg-muted/20">
                 <div>
                   <h4 className="text-xs font-semibold text-foreground">Post-Call WhatsApp & SMS Confirmations</h4>
-                  <p className="text-[11px] text-muted-foreground">
+                  <p className="text-xs text-muted-foreground">
                     Automatically sends the patient booking date, doctor name, and clinic address right after the call.
                   </p>
                 </div>
@@ -1041,10 +1041,10 @@ export function VoiceSetupWizard({
                     </span>
                     <div>
                       <h4 className="text-sm font-bold text-foreground">Option A: Smart Call Forwarding</h4>
-                      <p className="text-[11px] text-muted-foreground">Keep your existing clinic phone number</p>
+                      <p className="text-xs text-muted-foreground">Keep your existing clinic phone number</p>
                     </div>
                   </div>
-                  <Badge variant="outline" className="border-emerald-500 text-emerald-600 text-[10px] font-semibold">
+                  <Badge variant="outline" className="border-emerald-500 text-emerald-600 text-xs font-semibold">
                     FREE & INSTANT
                   </Badge>
                 </div>
@@ -1056,7 +1056,7 @@ export function VoiceSetupWizard({
                 {formData.telephony_mode !== "dedicated_vmn" && (
                   <div className="mt-4 pt-3 border-t space-y-3">
                     <div>
-                      <label className="text-[11px] font-semibold text-foreground uppercase tracking-wider block mb-1">
+                      <label className="text-xs font-semibold text-foreground uppercase tracking-wider block mb-1">
                         Select Your Clinic SIM Carrier:
                       </label>
                       <div className="grid grid-cols-4 gap-1.5">
@@ -1092,13 +1092,13 @@ export function VoiceSetupWizard({
                         <div className="space-y-2">
                           <div className="p-3 rounded-lg bg-background border font-mono text-xs space-y-1">
                             <div className="flex items-center justify-between">
-                              <span className="text-[10px] text-muted-foreground uppercase font-sans font-semibold">
+                              <span className="text-xs text-muted-foreground uppercase font-sans font-semibold">
                                 Dial this on your clinic phone to activate:
                               </span>
                               <button
                                 type="button"
                                 onClick={() => copyToClipboard(activationCode, "activation")}
-                                className="text-[10px] text-emerald-600 dark:text-emerald-400 font-sans font-medium flex items-center gap-1 hover:underline cursor-pointer"
+                                className="text-xs text-emerald-600 dark:text-emerald-400 font-sans font-medium flex items-center gap-1 hover:underline cursor-pointer"
                               >
                                 {copiedCode === "activation" ? (
                                   <>
@@ -1115,7 +1115,7 @@ export function VoiceSetupWizard({
                               {activationCode}
                             </code>
                             {carrier === "jio" && (
-                              <div className="text-[10px] font-sans text-amber-600 dark:text-amber-400 space-y-1 pt-1">
+                              <div className="text-xs font-sans text-amber-600 dark:text-amber-400 space-y-1 pt-1">
                                 <p>
                                   ⚠️ <strong>For Jio SIMs:</strong> If <code>*401*08047291019</code> says <em>&quot;number is invalid&quot;</em>, try 10 digits without leading 0: <code>*401*8047291019</code>.
                                 </p>
@@ -1128,13 +1128,13 @@ export function VoiceSetupWizard({
 
                           <div className="p-2.5 rounded-lg bg-muted/30 border font-mono text-xs">
                             <div className="flex items-center justify-between">
-                              <span className="text-[10px] text-muted-foreground uppercase font-sans font-semibold">
+                              <span className="text-xs text-muted-foreground uppercase font-sans font-semibold">
                                 To cancel / deactivate anytime (stops call divert):
                               </span>
                               <button
                                 type="button"
                                 onClick={() => copyToClipboard(deactivationCode, "deactivation")}
-                                className="text-[10px] text-muted-foreground font-sans font-medium flex items-center gap-1 hover:underline cursor-pointer"
+                                className="text-xs text-muted-foreground font-sans font-medium flex items-center gap-1 hover:underline cursor-pointer"
                               >
                                 {copiedCode === "deactivation" ? (
                                   <>
@@ -1150,7 +1150,7 @@ export function VoiceSetupWizard({
                             <code className="text-foreground font-bold text-sm block mt-0.5">
                               {deactivationCode}
                             </code>
-                            <p className="text-[10px] font-sans text-muted-foreground mt-0.5">
+                            <p className="text-xs font-sans text-muted-foreground mt-0.5">
                               {carrier === "jio" 
                                 ? "Dial *402 on your phone to cancel forwarding. Normal calls to your mobile immediately resume."
                                 : "Dial ##21# on your phone to cancel forwarding anytime."}
@@ -1161,7 +1161,7 @@ export function VoiceSetupWizard({
                     })()}
 
                     <div>
-                      <label className="text-[11px] font-semibold text-foreground uppercase tracking-wider block mb-1">
+                      <label className="text-xs font-semibold text-foreground uppercase tracking-wider block mb-1">
                         Your Existing Clinic Mobile / Landline:
                       </label>
                       <input
@@ -1192,10 +1192,10 @@ export function VoiceSetupWizard({
                     </span>
                     <div>
                       <h4 className="text-sm font-bold text-foreground">Option B: Dedicated Mobile Line</h4>
-                      <p className="text-[11px] text-muted-foreground">+91 9xxxxxxxxx Dedicated VMN</p>
+                      <p className="text-xs text-muted-foreground">+91 9xxxxxxxxx Dedicated VMN</p>
                     </div>
                   </div>
-                  <Badge variant="outline" className="border-blue-500 text-blue-600 text-[10px] font-semibold">
+                  <Badge variant="outline" className="border-blue-500 text-blue-600 text-xs font-semibold">
                     ENTERPRISE VMN
                   </Badge>
                 </div>
@@ -1207,7 +1207,7 @@ export function VoiceSetupWizard({
                 {formData.telephony_mode === "dedicated_vmn" && (
                   <div className="mt-4 pt-3 border-t space-y-3">
                     <div>
-                      <label className="text-[11px] font-semibold text-foreground uppercase tracking-wider block mb-1">
+                      <label className="text-xs font-semibold text-foreground uppercase tracking-wider block mb-1">
                         Assigned 10-Digit Enterprise Mobile Line:
                       </label>
                       <div className="space-y-1.5">
@@ -1229,13 +1229,13 @@ export function VoiceSetupWizard({
                             }`}
                           >
                             <span className="font-mono text-sm">{vmn.num}</span>
-                            <span className="text-[10px] text-muted-foreground">{vmn.tag}</span>
+                            <span className="text-xs text-muted-foreground">{vmn.tag}</span>
                           </div>
                         ))}
                       </div>
                     </div>
 
-                    <div className="p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-[11px] text-emerald-800 dark:text-emerald-300">
+                    <div className="p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-xs text-emerald-800 dark:text-emerald-300">
                       ✅ <strong>Direct Inbound &amp; Outbound Active:</strong> Patients can dial this mobile number directly or receive confirmation calls from it without busy tones.
                     </div>
                   </div>

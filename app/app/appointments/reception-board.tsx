@@ -64,36 +64,28 @@ export function ReceptionBoard({organizationId,appointments,resources,locations,
   async function assignToken(appointment:Appointment){setBusy(appointment.id);setNotice("");const {data,error}=await createClient().rpc("assign_appointment_queue_token",{p_organization_id:organizationId,p_appointment_id:appointment.id});setBusy("");setNotice(error?.message??`${appointment.customer_name}: token #${data.token_number} assigned.`);if(!error)router.refresh();}
   async function setServing(entry:QueueEntry){setBusy(entry.appointment_id);setNotice("");const {error}=await createClient().rpc("set_queue_now_serving",{p_organization_id:organizationId,p_resource_id:entry.resource_id,p_location_id:entry.location_id,p_queue_date:entry.queue_date,p_token_number:entry.token_number});setBusy("");setNotice(error?.message??`Now serving token #${entry.token_number}. Patient WhatsApp queue alerts remain off until the dedicated Meta template is approved.`);if(!error)router.refresh();}
   return <section className="reception-board" id="reception-board">
-    <section className="relative flex flex-col gap-6 overflow-hidden rounded-2xl bg-slate-950 px-6 py-8 text-white shadow-xl sm:flex-row sm:items-center sm:justify-between sm:px-8 isolate mb-6">
-      {/* Ambient Orbs & Grain */}
-      <div className="absolute -top-32 -right-32 h-[30rem] w-[30rem] rounded-full bg-teal-500/20 blur-[120px] -z-10 pointer-events-none" />
-      <div className="absolute -bottom-32 -left-32 h-[30rem] w-[30rem] rounded-full bg-blue-600/20 blur-[120px] -z-10 pointer-events-none" />
-      <div className="absolute inset-0 bg-[url('/noise.png')] opacity-[0.03] mix-blend-overlay pointer-events-none -z-10" />
-      
-      <div className="z-10 max-w-2xl">
-        <span className="inline-flex items-center gap-2 rounded-full bg-teal-500/10 px-2.5 py-1 text-[10px] font-bold tracking-widest text-teal-400 ring-1 ring-inset ring-teal-500/20 uppercase">
-          <span className="relative flex h-1.5 w-1.5">
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-teal-400 opacity-75"></span>
-            <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-teal-500"></span>
-          </span>
+    <section className="flex flex-col gap-4 rounded-2xl border border-slate-200/90 bg-white px-6 py-5 shadow-2xs sm:flex-row sm:items-center sm:justify-between mb-4">
+      <div className="max-w-2xl">
+        <span className="inline-flex items-center gap-2 rounded-full border border-[#2E37A4]/15 bg-[#EEF0FA] px-2.5 py-0.5 text-xs font-semibold tracking-wide text-[#2E37A4] uppercase">
+          <span className="h-1.5 w-1.5 rounded-full bg-[#0F766E]" />
           RECEPTION OPERATIONS
         </span>
-        <h1 className="mt-4 text-2xl sm:text-3xl font-bold tracking-tight text-transparent bg-clip-text bg-gradient-to-br from-white via-slate-100 to-slate-400 leading-[1.15]">
-          Appointments & Patient Board
+        <h1 className="mt-2.5 text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
+          Appointments &amp; Patient Board
         </h1>
-        <p className="mt-4 text-sm sm:text-base text-slate-400 font-medium tracking-wide">
+        <p className="mt-1.5 text-sm text-slate-500 font-medium">
           Use any date, doctor or chamber. Batch arrival and follow-up actions reduce end-of-session work; clinical completion remains protected in the appointment record.
         </p>
       </div>
       
-      <div className="flex flex-wrap items-center gap-3 z-10">
-        <button type="button" className="inline-flex min-h-10 items-center justify-center rounded-xl border border-white/10 bg-white/5 px-4 text-[13px] font-bold text-white shadow-sm backdrop-blur-md transition-all hover:bg-white/10" onClick={downloadRoster} title="Download Doctor-wise Booking Story as Excel/CSV">
+      <div className="flex flex-wrap items-center gap-3 shrink-0">
+        <button type="button" className="inline-flex min-h-10 items-center justify-center rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 shadow-2xs transition-colors hover:bg-slate-50 cursor-pointer" onClick={downloadRoster} title="Download Doctor-wise Booking Story as Excel/CSV">
           📥 Download Sheet (CSV)
         </button>
-        <button type="button" className="inline-flex min-h-10 items-center justify-center rounded-xl border border-white/10 bg-white/5 px-4 text-[13px] font-bold text-white shadow-sm backdrop-blur-md transition-all hover:bg-white/10" disabled={busy!==""} onClick={triggerEmailDispatch} title="Send Daily Summary Email to Clinic & Doctors">
+        <button type="button" className="inline-flex min-h-10 items-center justify-center rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 shadow-2xs transition-colors hover:bg-slate-50 cursor-pointer" disabled={busy!==""} onClick={triggerEmailDispatch} title="Send Daily Summary Email to Clinic & Doctors">
           {busy==="dispatch" ? "Dispatching..." : "✉️ Dispatch Email"}
         </button>
-        <span className="inline-flex items-center justify-center rounded-xl bg-gradient-to-r from-teal-400 to-blue-500 px-4 py-2 text-[13px] font-bold text-slate-950 shadow-[0_0_20px_rgba(45,212,191,0.25)]">
+        <span className="inline-flex items-center justify-center rounded-xl bg-[#2E37A4] px-4 py-2 text-sm font-semibold text-white shadow-xs">
           {rows.length} active visit{rows.length===1?"":"s"}
         </span>
       </div>
@@ -103,8 +95,8 @@ export function ReceptionBoard({organizationId,appointments,resources,locations,
         Date
         <div style={{display:"flex",gap:"6px",alignItems:"center"}}>
           <input type="date" value={date} onChange={event=>{setDate(event.target.value);setSelected([])}}/>
-          <button type="button" style={{padding:"6px 9px",fontSize:"11px",borderRadius:"6px",border:"1px solid #dce5eb",background:date===todayDate?"#eaf9fc":"#fff",fontWeight:date===todayDate?700:500,cursor:"pointer"}} onClick={()=>{setDate(todayDate);setSelected([])}}>Today</button>
-          <button type="button" style={{padding:"6px 9px",fontSize:"11px",borderRadius:"6px",border:"1px solid #dce5eb",background:date===tomorrowDate?"#eaf9fc":"#fff",fontWeight:date===tomorrowDate?700:500,cursor:"pointer"}} onClick={()=>{setDate(tomorrowDate);setSelected([])}}>Tomorrow</button>
+          <button type="button" style={{padding:"6px 10px",fontSize:"12px",borderRadius:"8px",border:"1px solid #cbd5e1",background:date===todayDate?"#eef0fa":"#fff",color:date===todayDate?"#2E37A4":"#334155",fontWeight:date===todayDate?700:500,cursor:"pointer"}} onClick={()=>{setDate(todayDate);setSelected([])}}>Today</button>
+          <button type="button" style={{padding:"6px 10px",fontSize:"12px",borderRadius:"8px",border:"1px solid #cbd5e1",background:date===tomorrowDate?"#eef0fa":"#fff",color:date===tomorrowDate?"#2E37A4":"#334155",fontWeight:date===tomorrowDate?700:500,cursor:"pointer"}} onClick={()=>{setDate(tomorrowDate);setSelected([])}}>Tomorrow</button>
         </div>
       </label>
       <label>Doctor<select value={resourceId} onChange={event=>{setResourceId(event.target.value);setSelected([])}}><option value="">All doctors</option>{resources.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label>

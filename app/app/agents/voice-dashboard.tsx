@@ -161,7 +161,7 @@ export function VoiceDashboard({
                 <div>
                   <CardTitle className="text-base font-bold flex items-center gap-2">
                     {config?.bot_name || "Maya"}
-                    <Badge className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20 text-[10px] py-0">
+                    <Badge className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20 text-xs py-0">
                       Inbound Receptionist
                     </Badge>
                   </CardTitle>
@@ -170,7 +170,7 @@ export function VoiceDashboard({
                   </CardDescription>
                 </div>
               </div>
-              <Badge variant="outline" className="text-[10px] bg-background">
+              <Badge variant="outline" className="text-xs bg-background">
                 {config?.telephony_mode === "dedicated_vmn" ? "Dedicated VMN" : "*401* Forwarded"}
               </Badge>
             </div>
@@ -178,7 +178,7 @@ export function VoiceDashboard({
           <CardContent className="space-y-3.5 text-xs">
             <div className="grid grid-cols-2 gap-2 bg-muted/20 p-2.5 rounded-lg border">
               <div>
-                <span className="text-[10px] uppercase font-semibold text-muted-foreground block">Telephony Line</span>
+                <span className="text-xs uppercase font-semibold text-muted-foreground block">Telephony Line</span>
                 <span className="font-mono font-bold text-foreground">
                   {config?.telephony_mode === "dedicated_vmn"
                     ? (config?.vmn_number || "+91 98450 24001")
@@ -186,7 +186,7 @@ export function VoiceDashboard({
                 </span>
               </div>
               <div>
-                <span className="text-[10px] uppercase font-semibold text-muted-foreground block">Front Desk Transfer</span>
+                <span className="text-xs uppercase font-semibold text-muted-foreground block">Front Desk Transfer</span>
                 <span className="font-mono text-rose-500 font-medium">
                   {config?.receptionist_phone || "Not set"}
                 </span>
@@ -224,7 +224,7 @@ export function VoiceDashboard({
             </div>
 
             <div className="pt-2 border-t flex items-center justify-between">
-              <span className="text-[11px] text-muted-foreground">
+              <span className="text-xs text-muted-foreground">
                 Turnaround: <span className="font-semibold text-foreground">Sub-500ms</span>
               </span>
               <Button
@@ -251,7 +251,7 @@ export function VoiceDashboard({
                 <div>
                   <CardTitle className="text-base font-bold flex items-center gap-2">
                     {config?.sales_agent_name || "Rohan"}
-                    <Badge className="bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20 text-[10px] py-0">
+                    <Badge className="bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20 text-xs py-0">
                       Sales &amp; Growth Advisor
                     </Badge>
                   </CardTitle>
@@ -260,7 +260,7 @@ export function VoiceDashboard({
                   </CardDescription>
                 </div>
               </div>
-              <Badge variant="outline" className={`text-[10px] ${config?.sales_agent_active !== false ? "text-blue-600 border-blue-500/30" : "text-muted-foreground"}`}>
+              <Badge variant="outline" className={`text-xs ${config?.sales_agent_active !== false ? "text-blue-600 border-blue-500/30" : "text-muted-foreground"}`}>
                 {config?.sales_agent_active !== false ? "Active" : "Paused"}
               </Badge>
             </div>
@@ -268,13 +268,13 @@ export function VoiceDashboard({
           <CardContent className="space-y-3.5 text-xs">
             <div className="grid grid-cols-2 gap-2 bg-muted/20 p-2.5 rounded-lg border">
               <div>
-                <span className="text-[10px] uppercase font-semibold text-muted-foreground block">Calling Window</span>
+                <span className="text-xs uppercase font-semibold text-muted-foreground block">Calling Window</span>
                 <span className="font-mono font-bold text-foreground">
                   {config?.outbound_calling_window?.start || "09:30"} - {config?.outbound_calling_window?.end || "19:30"}
                 </span>
               </div>
               <div>
-                <span className="text-[10px] uppercase font-semibold text-muted-foreground block">Category</span>
+                <span className="text-xs uppercase font-semibold text-muted-foreground block">Category</span>
                 <span className="font-semibold text-foreground capitalize">
                   {config?.business_category || "Dental Clinic"}
                 </span>
@@ -312,7 +312,7 @@ export function VoiceDashboard({
             </div>
 
             <div className="pt-2 border-t flex items-center justify-between">
-              <span className="text-[11px] text-muted-foreground">
+              <span className="text-xs text-muted-foreground">
                 Ethical Safeguard: <span className="font-semibold text-foreground">TRAI DND Scrubbed</span>
               </span>
               <Button
@@ -424,24 +424,24 @@ export function VoiceDashboard({
         </CardHeader>
         <CardContent className="p-4 grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
           <div className="p-3 rounded-lg bg-background border">
-            <span className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold block">Today</span>
+            <span className="text-xs uppercase tracking-wider text-muted-foreground font-semibold block">Today</span>
             <div className="text-xl font-bold font-mono text-foreground mt-0.5">{formatMinutes(todaySeconds)}</div>
-            <span className="text-[11px] text-muted-foreground">{callLogs.filter(l => new Date(l.created_at).getTime() >= startOfDay).length} calls</span>
+            <span className="text-xs text-muted-foreground">{callLogs.filter(l => new Date(l.created_at).getTime() >= startOfDay).length} calls</span>
           </div>
           <div className="p-3 rounded-lg bg-background border">
-            <span className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold block">This Week (7d)</span>
+            <span className="text-xs uppercase tracking-wider text-muted-foreground font-semibold block">This Week (7d)</span>
             <div className="text-xl font-bold font-mono text-foreground mt-0.5">{formatMinutes(weekSeconds)}</div>
-            <span className="text-[11px] text-muted-foreground">{callLogs.filter(l => new Date(l.created_at).getTime() >= startOfWeek).length} calls</span>
+            <span className="text-xs text-muted-foreground">{callLogs.filter(l => new Date(l.created_at).getTime() >= startOfWeek).length} calls</span>
           </div>
           <div className="p-3 rounded-lg bg-background border">
-            <span className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold block">This Month</span>
+            <span className="text-xs uppercase tracking-wider text-muted-foreground font-semibold block">This Month</span>
             <div className="text-xl font-bold font-mono text-foreground mt-0.5">{formatMinutes(monthSeconds)}</div>
-            <span className="text-[11px] text-muted-foreground">{callLogs.filter(l => new Date(l.created_at).getTime() >= startOfMonth).length} calls</span>
+            <span className="text-xs text-muted-foreground">{callLogs.filter(l => new Date(l.created_at).getTime() >= startOfMonth).length} calls</span>
           </div>
           <div className="p-3 rounded-lg bg-background border">
-            <span className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold block">All Time</span>
+            <span className="text-xs uppercase tracking-wider text-muted-foreground font-semibold block">All Time</span>
             <div className="text-xl font-bold font-mono text-foreground mt-0.5">{formatMinutes(totalSeconds)}</div>
-            <span className="text-[11px] text-muted-foreground">{callLogs.length} calls</span>
+            <span className="text-xs text-muted-foreground">{callLogs.length} calls</span>
           </div>
         </CardContent>
       </Card>
@@ -490,7 +490,7 @@ export function VoiceDashboard({
                       <Button
                         variant="outline"
                         size="sm"
-                        className="h-7 text-[11px]"
+                        className="h-7 text-xs"
                         onClick={() => setExpandedLogId(expandedLogId === log.id ? null : log.id)}
                       >
                         View Notes
@@ -536,7 +536,7 @@ export function VoiceDashboard({
                         <span className="font-medium text-sm flex items-center gap-2">
                           {log.contact_phone}
                           {log.emergency_flag && (
-                            <Badge variant="destructive" className="text-[10px] py-0">
+                            <Badge variant="destructive" className="text-xs py-0">
                               Emergency Alert
                             </Badge>
                           )}
@@ -582,7 +582,7 @@ export function VoiceDashboard({
                     {/* Expandable Turn-by-Turn Transcript Box */}
                     {isExpanded && log.transcript && (
                       <div className="mt-3 p-3.5 rounded-lg bg-muted/30 border text-xs space-y-2">
-                        <div className="flex items-center justify-between pb-1 border-b text-[11px] text-muted-foreground">
+                        <div className="flex items-center justify-between pb-1 border-b text-xs text-muted-foreground">
                           <span className="font-semibold uppercase tracking-wider">Conversation Audit (DPDP Act Redacted)</span>
                           {log.summary && <span>{log.summary}</span>}
                         </div>

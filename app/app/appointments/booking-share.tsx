@@ -82,7 +82,7 @@ async function createFramedQr(url: string, businessName: string, category: strin
   const qr = await QRCode.toDataURL(url, { width: 760, margin: 2, errorCorrectionLevel: "H", color: { dark: "#071426", light: "#ffffff" } });
   const image = await loadImage(qr);
   context.drawImage(image, 220, 556, 760, 760);
-  const brand = await loadImage("/synthycon-icon-192.png");
+  const brand = await loadImage("/synthycon-icon.svg");
   context.fillStyle = "#ffffff";
   context.beginPath(); context.arc(600, 936, 80, 0, Math.PI * 2); context.fill();
   context.save(); context.beginPath(); context.arc(600, 936, 66, 0, Math.PI * 2); context.clip();

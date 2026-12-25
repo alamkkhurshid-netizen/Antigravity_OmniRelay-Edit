@@ -79,11 +79,11 @@ export function CareAndAlerts({ fin, deterministicAlerts }: CareAndAlertsProps) 
               >
                 <div className="flex items-center justify-between font-bold">
                   <span>{alert.title}</span>
-                  <span className="rounded bg-white/70 px-2 py-0.5 text-[10px] uppercase font-black">
+                  <span className="rounded bg-white/70 px-2 py-0.5 text-xs uppercase font-black">
                     Action: {alert.recommendedRole}
                   </span>
                 </div>
-                <p className="mt-1 text-[11px] leading-relaxed opacity-90">
+                <p className="mt-1 text-xs leading-relaxed opacity-90">
                   {alert.detail}
                 </p>
               </div>

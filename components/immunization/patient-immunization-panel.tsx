@@ -278,7 +278,7 @@ export function PatientImmunizationPanel({
     <div className="rounded-2xl border border-slate-200 bg-white p-4 space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <span className="text-[10px] font-bold uppercase tracking-widest text-[#199A8E] flex items-center gap-1">
+          <span className="text-xs font-bold uppercase tracking-widest text-[#0F766E] flex items-center gap-1">
             <Syringe className="size-3" /> IMMUNIZATION LEDGER &amp; QR CERTIFICATES
           </span>
           <h4 className="text-sm font-bold text-slate-900">
@@ -293,7 +293,7 @@ export function PatientImmunizationPanel({
               setShowQuickLog(false);
               setShowAddLot(false);
             }}
-            className="inline-flex h-8 items-center gap-1 rounded-lg border border-teal-300 bg-teal-50 px-2.5 text-[11px] font-bold text-teal-900 hover:bg-teal-100 cursor-pointer"
+            className="inline-flex h-8 items-center gap-1 rounded-lg border border-teal-300 bg-teal-50 px-2.5 text-xs font-bold text-teal-900 hover:bg-teal-100 cursor-pointer"
           >
             <Baby className="size-3.5" /> Child / Maternal
           </button>
@@ -303,7 +303,7 @@ export function PatientImmunizationPanel({
               disabled={busy}
               onClick={() => void handleShiftDates(14)}
               title="Doctor deferral: shift remaining due dates by +14 days"
-              className="inline-flex h-8 items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-2.5 text-[11px] font-bold text-amber-900 hover:bg-amber-100 cursor-pointer disabled:opacity-50"
+              className="inline-flex h-8 items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-2.5 text-xs font-bold text-amber-900 hover:bg-amber-100 cursor-pointer disabled:opacity-50"
             >
               Defer +14d
             </button>
@@ -315,7 +315,7 @@ export function PatientImmunizationPanel({
               setShowChildSchedule(false);
               setShowAddLot(false);
             }}
-            className="inline-flex h-8 items-center gap-1 rounded-lg bg-[#071426] px-2.5 text-[11px] font-bold text-white hover:bg-slate-800 cursor-pointer"
+            className="inline-flex h-8 items-center gap-1 rounded-lg bg-[#071426] px-2.5 text-xs font-bold text-white hover:bg-slate-800 cursor-pointer"
           >
             <Plus className="size-3.5" /> Quick Log Dose
           </button>
@@ -326,7 +326,7 @@ export function PatientImmunizationPanel({
               setShowQuickLog(false);
               setShowChildSchedule(false);
             }}
-            className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 text-[11px] font-bold text-slate-700 hover:bg-slate-100 cursor-pointer"
+            className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 text-xs font-bold text-slate-700 hover:bg-slate-100 cursor-pointer"
           >
             <PackagePlus className="size-3.5" /> Batch ({lots.length})
           </button>
@@ -349,7 +349,7 @@ export function PatientImmunizationPanel({
           <div className="text-xs font-bold text-slate-900">1-Click Pediatric or Maternal Schedule Builder</div>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
             <div>
-              <label className="text-[10px] font-bold uppercase text-slate-500 block mb-0.5">Guideline Track</label>
+              <label className="text-xs font-bold uppercase text-slate-500 block mb-0.5">Guideline Track</label>
               <select
                 value={program}
                 onChange={(e) => setProgram(e.target.value as "iap" | "uip" | "maternal")}
@@ -363,7 +363,7 @@ export function PatientImmunizationPanel({
             {program === "maternal" ? (
               <>
                 <div>
-                  <label className="text-[10px] font-bold uppercase text-slate-500 block mb-0.5">Last Menstrual Period (LMP)</label>
+                  <label className="text-xs font-bold uppercase text-slate-500 block mb-0.5">Last Menstrual Period (LMP)</label>
                   <input
                     type="date"
                     required
@@ -373,7 +373,7 @@ export function PatientImmunizationPanel({
                   />
                 </div>
                 <div>
-                  <label className="text-[10px] font-bold uppercase text-slate-500 block mb-0.5">Prior Td Doses (Last 3 yrs)</label>
+                  <label className="text-xs font-bold uppercase text-slate-500 block mb-0.5">Prior Td Doses (Last 3 yrs)</label>
                   <select
                     value={priorTdInput}
                     onChange={(e) => setPriorTdInput(e.target.value)}
@@ -387,7 +387,7 @@ export function PatientImmunizationPanel({
               </>
             ) : (
               <div>
-                <label className="text-[10px] font-bold uppercase text-slate-500 block mb-0.5">Child Date of Birth</label>
+                <label className="text-xs font-bold uppercase text-slate-500 block mb-0.5">Child Date of Birth</label>
                 <input
                   type="date"
                   required
@@ -398,7 +398,7 @@ export function PatientImmunizationPanel({
               </div>
             )}
             <div>
-              <label className="text-[10px] font-bold uppercase text-slate-500 block mb-0.5">Attending Doctor (Optional)</label>
+              <label className="text-xs font-bold uppercase text-slate-500 block mb-0.5">Attending Doctor (Optional)</label>
               <input
                 type="text"
                 value={doctorAttrInput}
@@ -412,7 +412,7 @@ export function PatientImmunizationPanel({
             <button type="button" onClick={() => setShowChildSchedule(false)} className="px-3 py-1.5 text-xs font-semibold text-slate-600 cursor-pointer">
               Cancel
             </button>
-            <button type="submit" disabled={busy} className="rounded-lg bg-[#199A8E] px-3.5 py-1.5 text-xs font-bold text-white cursor-pointer disabled:opacity-50">
+            <button type="submit" disabled={busy} className="rounded-lg bg-[#0F766E] px-3.5 py-1.5 text-xs font-bold text-white cursor-pointer disabled:opacity-50">
               {busy ? "Generating..." : "Generate Schedule & Set Reminder"}
             </button>
           </div>
@@ -432,7 +432,7 @@ export function PatientImmunizationPanel({
                   setQuickDose(p.doseLabel);
                   setQuickNextDays(p.nextDays ? String(p.nextDays) : "");
                 }}
-                className="rounded-full border border-slate-300 bg-white px-2 py-0.5 text-[10px] font-semibold text-slate-700 hover:border-[#199A8E] cursor-pointer"
+                className="rounded-full border border-slate-300 bg-white px-2 py-0.5 text-xs font-semibold text-slate-700 hover:border-[#0F766E] cursor-pointer"
               >
                 {p.name.split(" (")[0]}
               </button>
@@ -484,7 +484,7 @@ export function PatientImmunizationPanel({
               value={quickNextDays}
               onChange={(e) => setQuickNextDays(e.target.value)}
               placeholder="Next booster reminder in days (e.g. 30, 365)"
-              className="w-64 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-[11px]"
+              className="w-64 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs"
             />
             <div className="flex gap-2">
               <button type="button" onClick={() => setShowQuickLog(false)} className="px-3 py-1.5 text-xs font-semibold text-slate-600 cursor-pointer">
@@ -507,7 +507,7 @@ export function PatientImmunizationPanel({
             <input required value={lotNumber} onChange={(e) => setLotNumber(e.target.value)} placeholder="Batch/Lot #" className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs" />
             <input required type="date" value={lotExpiry} onChange={(e) => setLotExpiry(e.target.value)} className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs" />
             <input required type="number" min={1} value={lotDoses} onChange={(e) => setLotDoses(e.target.value)} placeholder="Doses" className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs" />
-            <button type="submit" disabled={busy} className="rounded-lg bg-[#199A8E] text-white text-xs font-bold px-3 py-1.5 cursor-pointer disabled:opacity-50">
+            <button type="submit" disabled={busy} className="rounded-lg bg-[#0F766E] text-white text-xs font-bold px-3 py-1.5 cursor-pointer disabled:opacity-50">
               Save Lot
             </button>
           </div>
@@ -539,7 +539,7 @@ export function PatientImmunizationPanel({
                 <div className="flex items-center gap-1.5 flex-wrap">
                   <strong className="text-slate-900">{rec.vaccine_name}</strong>
                   <span
-                    className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold uppercase ${
+                    className={`rounded-full px-1.5 py-0.5 text-xs font-bold uppercase ${
                       rec.status === "completed"
                         ? "bg-emerald-100 text-emerald-800"
                         : rec.status === "overdue"
@@ -550,7 +550,7 @@ export function PatientImmunizationPanel({
                     {rec.status}
                   </span>
                 </div>
-                <div className="text-[11px] text-slate-500">
+                <div className="text-xs text-slate-500">
                   {rec.dose_label}
                   {rec.due_date ? ` · Due ${rec.due_date}` : ""}
                   {rec.batch_lot_number ? ` · Lot ${rec.batch_lot_number}` : ""}
@@ -563,7 +563,7 @@ export function PatientImmunizationPanel({
                     href={`/verify/vaccine/${rec.certificate_code}`}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-white px-2.5 py-1 text-[11px] font-bold text-emerald-800 hover:bg-emerald-50"
+                    className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-white px-2.5 py-1 text-xs font-bold text-emerald-800 hover:bg-emerald-50"
                   >
                     <QrCode className="size-3" /> QR Cert <ExternalLink className="size-3" />
                   </a>
@@ -572,7 +572,7 @@ export function PatientImmunizationPanel({
                     type="button"
                     disabled={busy}
                     onClick={() => void handleMarkGiven(rec)}
-                    className="inline-flex items-center gap-1 rounded-lg bg-[#199A8E] px-2.5 py-1 text-[11px] font-bold text-white hover:bg-[#148278] disabled:opacity-50 cursor-pointer"
+                    className="inline-flex items-center gap-1 rounded-lg bg-[#0F766E] px-2.5 py-1 text-xs font-bold text-white hover:bg-[#148278] disabled:opacity-50 cursor-pointer"
                   >
                     {rec.status === "overdue" ? (
                       <AlertTriangle className="size-3" />

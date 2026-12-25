@@ -390,7 +390,7 @@ export function TemplateReadiness({
             <p className="mt-1.5 text-xs text-slate-700 leading-relaxed font-medium">
               When any patient sends <b className="text-slate-900 font-bold">&quot;Hi&quot;</b> or messages your clinic WhatsApp number, Meta opens a free <strong className="text-teal-800">24-hour service window</strong>. Synthycon&apos;s interactive booking bot responds immediately with doctors, chambers, and slots. <strong className="text-teal-900 underline">NO Meta templates are needed for incoming patient chats!</strong>
             </p>
-            <div className="mt-2.5 flex items-center gap-2 text-[11px] font-semibold text-teal-800">
+            <div className="mt-2.5 flex items-center gap-2 text-xs font-semibold text-teal-800">
               <span className={`size-2 rounded-full ${bookingEnabled ? "bg-teal-500 animate-pulse" : "bg-amber-400"}`} />
               <span>{bookingEnabled ? "WhatsApp Concierge Bot is Active" : "Concierge paused - turn on below"}</span>
             </div>
@@ -404,7 +404,7 @@ export function TemplateReadiness({
             <p className="mt-1.5 text-xs text-slate-700 leading-relaxed font-medium">
               When Synthycon sends scheduled alerts <strong className="text-slate-900">outside the 24h window</strong> (e.g. 24h & 2h before the visit, doctor shift queue), Meta requires pre-approved templates. Once created in WhatsApp Manager, confirm each card below to enable automated dispatch.
             </p>
-            <div className="mt-2.5 flex items-center gap-2 text-[11px] font-semibold text-sky-800">
+            <div className="mt-2.5 flex items-center gap-2 text-xs font-semibold text-sky-800">
               <span className="size-2 rounded-full bg-sky-500" />
               <span>5 Standard Synthycon Templates Configured</span>
             </div>
@@ -415,7 +415,7 @@ export function TemplateReadiness({
       {/* 2. SECTION HEADER WITH ACTIONS */}
       <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-slate-200/80 bg-slate-50/70 px-5 py-4">
         <div>
-          <span className="text-[10px] font-bold uppercase tracking-widest text-teal-800">PRODUCTION TEMPLATE HEALTH</span>
+          <span className="text-xs font-bold uppercase tracking-widest text-teal-800">PRODUCTION TEMPLATE HEALTH</span>
           <h3 className="mt-0.5 text-base font-bold text-slate-900 leading-snug">Meta Utility Templates & Dispatch Status</h3>
           <p className="mt-1 max-w-2xl text-xs font-medium text-slate-600 leading-relaxed">
             Click <strong className="text-slate-800">&quot;Open WhatsApp Manager ↗&quot;</strong> to review or create templates on Meta, or use <strong className="text-slate-800">&quot;1-Click Activate&quot;</strong> once created in Meta to enable Synthycon delivery.
@@ -492,7 +492,7 @@ export function TemplateReadiness({
                   </div>
 
                   <strong
-                    className={`inline-flex items-center rounded-md px-1.5 py-0.5 text-[10px] font-bold shrink-0 ${
+                    className={`inline-flex items-center rounded-md px-1.5 py-0.5 text-xs font-bold shrink-0 ${
                       group.liveVerified
                         ? "bg-emerald-50 text-emerald-800 border border-emerald-200"
                         : group.approved
@@ -508,13 +508,13 @@ export function TemplateReadiness({
                   </strong>
                 </div>
 
-                <p className="mt-2 text-[11px] font-medium text-slate-600 leading-snug">
+                <p className="mt-2 text-xs font-medium text-slate-600 leading-snug">
                   {group.description}
                 </p>
 
                 {/* Template Name */}
-                <div className="mt-2.5 flex items-center justify-between gap-2 rounded-md bg-slate-100/80 px-2 py-1 text-[11px] font-mono text-slate-800 border border-slate-200/60">
-                  <span className="text-[10px] text-slate-500 font-sans uppercase font-bold tracking-wider">Template</span>
+                <div className="mt-2.5 flex items-center justify-between gap-2 rounded-md bg-slate-100/80 px-2 py-1 text-xs font-mono text-slate-800 border border-slate-200/60">
+                  <span className="text-xs text-slate-500 font-sans uppercase font-bold tracking-wider">Template</span>
                   <span className="truncate font-semibold text-teal-800">{group.templateName}</span>
                 </div>
 
@@ -524,9 +524,9 @@ export function TemplateReadiness({
                     {group.variableEntries.map(([position, name]) => (
                       <span
                         key={position}
-                        className="inline-flex items-center gap-1 rounded bg-white px-1.5 py-0.5 text-[10px] font-medium text-slate-700 border border-slate-200/80 shadow-2xs capitalize"
+                        className="inline-flex items-center gap-1 rounded bg-white px-1.5 py-0.5 text-xs font-medium text-slate-700 border border-slate-200/80 shadow-2xs capitalize"
                       >
-                        <code className="text-[9px] font-bold text-teal-700">{`{{${position}}}`}</code>
+                        <code className="text-xs font-bold text-teal-700">{`{{${position}}}`}</code>
                         {name.replaceAll("_", " ")}
                       </span>
                     ))}
@@ -538,25 +538,25 @@ export function TemplateReadiness({
                   <button
                     type="button"
                     onClick={() => setExpandedSpec(isExpanded ? null : group.key)}
-                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-teal-700 hover:text-teal-900"
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-teal-700 hover:text-teal-900"
                   >
                     <span>{isExpanded ? "Hide Meta Spec & Body" : "View Meta Spec & Body"}</span>
                     {isExpanded ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
                   </button>
 
                   {isExpanded && (
-                    <div className="mt-2 rounded-lg border border-slate-200 bg-slate-50 p-2.5 text-[11px]">
-                      <div className="flex items-center justify-between pb-1.5 border-b border-slate-200 text-slate-500 font-mono text-[10px]">
+                    <div className="mt-2 rounded-lg border border-slate-200 bg-slate-50 p-2.5 text-xs">
+                      <div className="flex items-center justify-between pb-1.5 border-b border-slate-200 text-slate-500 font-mono text-xs">
                         <span>CATEGORY: <b className="text-slate-800 font-bold">{group.category}</b></span>
                         <span>LANG: <b className="text-slate-800 font-bold">English (en)</b></span>
                       </div>
-                      <p className="mt-1.5 text-slate-700 font-mono text-[10px] leading-relaxed bg-white p-2 rounded border border-slate-200">
+                      <p className="mt-1.5 text-slate-700 font-mono text-xs leading-relaxed bg-white p-2 rounded border border-slate-200">
                         {group.bodyText}
                       </p>
                       <button
                         type="button"
                         onClick={() => copyText(group.key, group.bodyText)}
-                        className="mt-2 inline-flex items-center gap-1 rounded bg-white px-2 py-1 text-[10px] font-semibold text-slate-700 border border-slate-300 hover:bg-slate-100 transition"
+                        className="mt-2 inline-flex items-center gap-1 rounded bg-white px-2 py-1 text-xs font-semibold text-slate-700 border border-slate-300 hover:bg-slate-100 transition"
                       >
                         {copiedKey === group.key ? <Check size={11} className="text-emerald-600" /> : <Copy size={11} />}
                         <span>{copiedKey === group.key ? "Copied to clipboard!" : "Copy body for Meta"}</span>
@@ -568,7 +568,7 @@ export function TemplateReadiness({
 
               {/* Bottom Footer & Action */}
               <div className="mt-3 pt-2.5 border-t border-slate-100">
-                <div className="flex items-center justify-between text-[11px] font-medium text-slate-600">
+                <div className="flex items-center justify-between text-xs font-medium text-slate-600">
                   <div className="flex items-center gap-2">
                     <span><b className="text-slate-900 font-bold">{group.queued}</b> queued</span>
                     <span className="text-slate-300">·</span>
@@ -578,7 +578,7 @@ export function TemplateReadiness({
 
                 {!group.approved && (
                   <div className="mt-2.5 rounded-lg border border-amber-200 bg-amber-50/70 p-2 text-xs">
-                    <label className="flex items-start gap-1.5 cursor-pointer text-[10px] font-medium text-amber-950">
+                    <label className="flex items-start gap-1.5 cursor-pointer text-xs font-medium text-amber-950">
                       <input
                         type="checkbox"
                         className="size-3.5 mt-0.5 rounded border-amber-300 text-teal-600"
@@ -594,7 +594,7 @@ export function TemplateReadiness({
                     <button
                       onClick={() => activateGroup(group.key)}
                       disabled={!confirmed[group.key] || busy === group.key}
-                      className="mt-2 w-full inline-flex h-7.5 items-center justify-center rounded-md bg-slate-900 px-2.5 text-[11px] font-bold text-white shadow-2xs transition hover:bg-slate-800 disabled:opacity-40"
+                      className="mt-2 w-full inline-flex h-7.5 items-center justify-center rounded-md bg-slate-900 px-2.5 text-xs font-bold text-white shadow-2xs transition hover:bg-slate-800 disabled:opacity-40"
                     >
                       {busy === group.key ? "Activating…" : "Activate in Synthycon"}
                     </button>
@@ -609,7 +609,7 @@ export function TemplateReadiness({
       {/* Safety rule footer */}
       <footer className="flex items-start gap-2 border-t border-slate-100 bg-amber-50/40 px-4 py-2.5 text-xs text-amber-950">
         <b className="font-bold shrink-0 text-amber-800">Safety note:</b>
-        <span className="text-[11px] font-medium text-amber-900 leading-relaxed">
+        <span className="text-xs font-medium text-amber-900 leading-relaxed">
           &quot;Active in Synthycon&quot; allows automated queues to attempt delivery. A green verification badge appears as soon as Meta confirms real patient delivery from your connected WhatsApp number.
         </span>
       </footer>

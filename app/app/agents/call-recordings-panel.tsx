@@ -81,7 +81,7 @@ export function CallRecordingsPanel() {
               Filter clinic calls day-wise, patient-wise, or by doctor to replay audio and verify transcripts.
             </CardDescription>
           </div>
-          <Badge variant="outline" className="text-[10px] w-fit flex items-center gap-1 text-emerald-600 border-emerald-500/30">
+          <Badge variant="outline" className="text-xs w-fit flex items-center gap-1 text-emerald-600 border-emerald-500/30">
             <ShieldCheck className="h-3 w-3" /> 60-Day Auto-Retention (DPDP)
           </Badge>
         </div>
@@ -161,18 +161,18 @@ export function CallRecordingsPanel() {
                           {rec.patient_name || "Patient"} ({rec.contact_phone})
                         </span>
                         {rec.doctor_name && (
-                          <Badge variant="secondary" className="text-[10px] flex items-center gap-1">
+                          <Badge variant="secondary" className="text-xs flex items-center gap-1">
                             <Stethoscope className="h-3 w-3" /> {rec.doctor_name}
                           </Badge>
                         )}
-                        <Badge variant="outline" className="text-[10px]">
+                        <Badge variant="outline" className="text-xs">
                           {rec.outcome}
                         </Badge>
-                        <span className="text-[11px] text-muted-foreground flex items-center gap-1">
+                        <span className="text-xs text-muted-foreground flex items-center gap-1">
                           <Calendar className="h-3 w-3" /> {new Date(rec.created_at).toLocaleString()} • {rec.duration_seconds}s
                         </span>
                       </div>
-                      {rec.summary && <p className="text-[11px] text-muted-foreground">{rec.summary}</p>}
+                      {rec.summary && <p className="text-xs text-muted-foreground">{rec.summary}</p>}
                     </div>
 
                     <div className="flex items-center gap-2 shrink-0">
@@ -184,12 +184,12 @@ export function CallRecordingsPanel() {
                           className="h-8 max-w-[230px]"
                         />
                       ) : (
-                        <span className="text-[11px] text-muted-foreground italic">Transcript only</span>
+                        <span className="text-xs text-muted-foreground italic">Transcript only</span>
                       )}
                       <Button
                         size="sm"
                         variant="ghost"
-                        className="h-7 text-[11px]"
+                        className="h-7 text-xs"
                         onClick={() => setExpandedId(isOpen ? null : rec.id)}
                       >
                         <FileText className="h-3 w-3 mr-1" />
@@ -200,7 +200,7 @@ export function CallRecordingsPanel() {
                   </div>
 
                   {isOpen && (
-                    <div className="rounded-md bg-muted/30 border p-2.5 space-y-1 max-h-56 overflow-y-auto text-[11px]">
+                    <div className="rounded-md bg-muted/30 border p-2.5 space-y-1 max-h-56 overflow-y-auto text-xs">
                       {Array.isArray(rec.transcript) && rec.transcript.length > 0 ? (
                         rec.transcript.map((turn: any, idx: number) => (
                           <div key={idx}>

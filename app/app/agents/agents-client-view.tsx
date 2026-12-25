@@ -41,7 +41,7 @@ export function AgentsClientView({
             <PhoneCall className={`h-4 w-4 ${activeTab === "voice" ? "text-emerald-400 dark:text-emerald-600" : "text-muted-foreground"}`} />
             <span>Voice AI Telephony</span>
             <span
-              className={`rounded-full px-2 py-0.5 text-[11px] font-extrabold ${
+              className={`rounded-full px-2 py-0.5 text-xs font-extrabold ${
                 activeTab === "voice"
                   ? "bg-emerald-500/20 text-emerald-400 dark:bg-emerald-500/30 dark:text-emerald-700"
                   : "bg-muted text-muted-foreground"
@@ -64,7 +64,7 @@ export function AgentsClientView({
             <Bot className={`h-4 w-4 ${activeTab === "executive" ? "text-blue-400 dark:text-blue-600" : "text-muted-foreground"}`} />
             <span>Autonomous Executive Suite</span>
             <span
-              className={`rounded-full px-2 py-0.5 text-[11px] font-extrabold ${
+              className={`rounded-full px-2 py-0.5 text-xs font-extrabold ${
                 activeTab === "executive"
                   ? "bg-blue-500/20 text-blue-400 dark:bg-blue-500/30 dark:text-blue-700"
                   : "bg-muted text-muted-foreground"
@@ -87,7 +87,7 @@ export function AgentsClientView({
             <BookOpen className={`h-4 w-4 ${activeTab === "knowledge" ? "text-amber-400 dark:text-amber-600" : "text-muted-foreground"}`} />
             <span>RAG Knowledge Base</span>
             <span
-              className={`rounded-full px-2 py-0.5 text-[11px] font-extrabold ${
+              className={`rounded-full px-2 py-0.5 text-xs font-extrabold ${
                 activeTab === "knowledge"
                   ? "bg-amber-500/20 text-amber-400 dark:bg-amber-500/30 dark:text-amber-700"
                   : "bg-muted text-muted-foreground"

@@ -102,14 +102,14 @@ export function ServiceKillSwitchCard({ initialControls }: { initialControls: Se
                   <span className="text-xs font-extrabold text-slate-900">{item.label}</span>
                 </div>
                 <span
-                  className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase ${
+                  className={`px-2 py-0.5 rounded-full text-xs font-extrabold uppercase ${
                     active ? "bg-emerald-100 text-emerald-800" : "bg-rose-100 text-rose-700"
                   }`}
                 >
                   {active ? "ON" : "OFF"}
                 </span>
               </div>
-              <p className="text-[11px] text-slate-600 leading-relaxed">{item.desc}</p>
+              <p className="text-xs text-slate-600 leading-relaxed">{item.desc}</p>
               <button
                 type="button"
                 disabled={busy}

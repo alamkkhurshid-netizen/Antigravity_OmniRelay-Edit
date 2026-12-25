@@ -145,7 +145,7 @@ export function GeoGridPanel({ locationId, locationName }: Props) {
               Google Maps Geo-Grid Rank Tracker
             </h2>
             <span
-              className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+              className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
                 configured
                   ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
                   : "bg-amber-50 text-amber-800 border border-amber-200"
@@ -162,7 +162,7 @@ export function GeoGridPanel({ locationId, locationName }: Props) {
 
       <form onSubmit={handleRunScan} className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-6">
         <div className="md:col-span-2">
-          <label className="block text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+          <label className="block text-xs font-semibold uppercase tracking-wide text-slate-500">
             Search Keyword
           </label>
           <input
@@ -176,7 +176,7 @@ export function GeoGridPanel({ locationId, locationName }: Props) {
         </div>
 
         <div>
-          <label className="block text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+          <label className="block text-xs font-semibold uppercase tracking-wide text-slate-500">
             Grid Size
           </label>
           <select
@@ -191,7 +191,7 @@ export function GeoGridPanel({ locationId, locationName }: Props) {
         </div>
 
         <div>
-          <label className="block text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+          <label className="block text-xs font-semibold uppercase tracking-wide text-slate-500">
             Radius
           </label>
           <select
@@ -207,7 +207,7 @@ export function GeoGridPanel({ locationId, locationName }: Props) {
         </div>
 
         <div>
-          <label className="block text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+          <label className="block text-xs font-semibold uppercase tracking-wide text-slate-500">
             Center Lat / Lng
           </label>
           <div className="mt-1 flex gap-1.5">
@@ -359,7 +359,7 @@ export function GeoGridPanel({ locationId, locationName }: Props) {
                       <span className="truncate font-medium">
                         {s.keyword} ({s.grid_size}×{s.grid_size})
                       </span>
-                      <span className="ml-2 shrink-0 text-[11px] text-slate-500">
+                      <span className="ml-2 shrink-0 text-xs text-slate-500">
                         Avg #{s.avg_rank ?? "—"} · {s.top3_share}% Top-3
                       </span>
                     </button>

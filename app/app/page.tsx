@@ -38,7 +38,7 @@ export default async function DashboardPage() {
   if (!organizations?.length) {
     return (
       <section className="mx-auto my-12 max-w-md rounded-xl border border-slate-200 bg-white p-8 text-center shadow-xs">
-        <span className="text-[11px] font-bold tracking-widest text-slate-400 uppercase">First things first</span>
+        <span className="text-xs font-bold tracking-widest text-slate-400 uppercase">First things first</span>
         <h2 className="mt-2 text-lg font-bold text-slate-900">Build your Synthycon workspace</h2>
         <p className="mt-2 text-xs text-slate-500 leading-relaxed">
           Tell us about your business. We’ll recommend channels, AI agents and workflows that fit your clinic.
@@ -408,14 +408,14 @@ export default async function DashboardPage() {
           className="or-trademark-card group flex flex-col justify-between rounded-xl border border-slate-200/80 bg-white p-3.5 shadow-2xs hover:border-slate-300 hover:shadow-xs transition"
         >
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Appointments</span>
+            <span className="text-xs font-bold uppercase tracking-wider text-slate-500">Appointments</span>
             <div className="grid size-7 place-items-center rounded-md bg-slate-100 text-slate-600 group-hover:bg-teal-50 group-hover:text-teal-700 transition">
               <CalendarDays className="size-3.5" />
             </div>
           </div>
           <div className="mt-3">
             <span className="text-2xl font-bold tracking-tight text-slate-900">0</span>
-            <p className="mt-0.5 text-[11px] text-slate-500">Scheduled for today</p>
+            <p className="mt-0.5 text-xs text-slate-500">Scheduled for today</p>
           </div>
         </Link>
 
@@ -425,14 +425,14 @@ export default async function DashboardPage() {
           className="or-trademark-card group flex flex-col justify-between rounded-xl border border-slate-200/80 bg-white p-3.5 shadow-2xs hover:border-slate-300 hover:shadow-xs transition"
         >
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Active Doctors</span>
+            <span className="text-xs font-bold uppercase tracking-wider text-slate-500">Active Doctors</span>
             <div className="grid size-7 place-items-center rounded-md bg-slate-100 text-slate-600 group-hover:bg-teal-50 group-hover:text-teal-700 transition">
               <UsersRound className="size-3.5" />
             </div>
           </div>
           <div className="mt-3">
             <span className="text-2xl font-bold tracking-tight text-slate-900">{doctorCount ?? 0}</span>
-            <p className="mt-0.5 text-[11px] text-slate-500">Ready for patient consultations</p>
+            <p className="mt-0.5 text-xs text-slate-500">Ready for patient consultations</p>
           </div>
         </Link>
 
@@ -442,7 +442,7 @@ export default async function DashboardPage() {
           className="or-trademark-card group flex flex-col justify-between rounded-xl border border-slate-200/80 bg-white p-3.5 shadow-2xs hover:border-slate-300 hover:shadow-xs transition"
         >
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Staff Attention</span>
+            <span className="text-xs font-bold uppercase tracking-wider text-slate-500">Staff Attention</span>
             <div className={`grid size-7 place-items-center rounded-md transition ${
               (pendingActionsCount ?? 0) > 0 ? "bg-rose-50 text-rose-600" : "bg-slate-100 text-slate-600 group-hover:bg-teal-50 group-hover:text-teal-700"
             }`}>
@@ -453,7 +453,7 @@ export default async function DashboardPage() {
             <span className={`text-2xl font-bold tracking-tight ${(pendingActionsCount ?? 0) > 0 ? "text-rose-600" : "text-slate-900"}`}>
               {pendingActionsCount ?? 0}
             </span>
-            <p className="mt-0.5 text-[11px] text-slate-500">
+            <p className="mt-0.5 text-xs text-slate-500">
               {(pendingActionsCount ?? 0) > 0 ? "Urgent actions require review" : "All clinical queues clear"}
             </p>
           </div>
@@ -465,7 +465,7 @@ export default async function DashboardPage() {
           className="or-trademark-card group flex flex-col justify-between rounded-xl border border-slate-200/80 bg-white p-3.5 shadow-2xs hover:border-slate-300 hover:shadow-xs transition"
         >
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">WhatsApp Channel</span>
+            <span className="text-xs font-bold uppercase tracking-wider text-slate-500">WhatsApp Channel</span>
             <div className="grid size-7 place-items-center rounded-md bg-slate-100 text-slate-600 group-hover:bg-emerald-50 group-hover:text-emerald-700 transition">
               <MessageSquare className="size-3.5" />
             </div>
@@ -477,7 +477,7 @@ export default async function DashboardPage() {
                 {isWhatsAppConnected ? "Connected" : "Setup Required"}
               </span>
             </div>
-            <p className="mt-0.5 truncate text-[11px] text-slate-500">
+            <p className="mt-0.5 truncate text-xs text-slate-500">
               {connection?.display_address ?? "Meta Cloud API"}
             </p>
           </div>
@@ -491,7 +491,7 @@ export default async function DashboardPage() {
           <header className="flex items-center justify-between border-b border-slate-100 bg-slate-50/60 px-4 py-3">
             <div>
               <h2 className="text-xs font-bold text-slate-900">Workspace Activation Checklist</h2>
-              <p className="text-[11px] text-slate-500">Complete these clinical configurations to start receiving bookings.</p>
+              <p className="text-xs text-slate-500">Complete these clinical configurations to start receiving bookings.</p>
             </div>
             <div className="flex items-center gap-2.5">
               <div className="h-1.5 w-20 overflow-hidden rounded-full bg-slate-200">
@@ -500,7 +500,7 @@ export default async function DashboardPage() {
                   style={{ width: `${progressPercent}%` }}
                 />
               </div>
-              <span className="text-[11px] font-bold text-slate-700">{completedSteps}/{setupSteps.length}</span>
+              <span className="text-xs font-bold text-slate-700">{completedSteps}/{setupSteps.length}</span>
             </div>
           </header>
 
@@ -525,13 +525,13 @@ export default async function DashboardPage() {
                     <span className={`block text-xs font-semibold ${step.complete ? "text-slate-600" : "text-slate-900"}`}>
                       {step.title}
                     </span>
-                    <span className="block truncate text-[11px] text-slate-500">{step.detail}</span>
+                    <span className="block truncate text-xs text-slate-500">{step.detail}</span>
                   </div>
                 </div>
 
                 <div className="flex items-center gap-2 shrink-0">
                   <span
-                    className={`rounded-md px-2 py-0.5 text-[10px] font-semibold border ${
+                    className={`rounded-md px-2 py-0.5 text-xs font-semibold border ${
                       step.complete
                         ? "bg-emerald-50 text-emerald-700 border-emerald-200/50"
                         : "bg-amber-50 text-amber-700 border-amber-200/50 group-hover:bg-amber-100/60"
@@ -550,11 +550,11 @@ export default async function DashboardPage() {
         <div className="flex flex-col justify-between rounded-xl border border-slate-200/80 bg-white p-4 shadow-2xs">
           <div>
             <div className="flex items-center justify-between">
-              <span className="inline-flex items-center gap-1 rounded-md bg-teal-50 px-2 py-0.5 text-[10px] font-bold text-teal-700 border border-teal-200/50 uppercase tracking-wide">
+              <span className="inline-flex items-center gap-1 rounded-md bg-teal-50 px-2 py-0.5 text-xs font-bold text-teal-700 border border-teal-200/50 uppercase tracking-wide">
                 <Sparkles className="size-3" />
                 AI Assistant
               </span>
-              <span className="text-[11px] text-slate-400 font-medium">WhatsApp OPD</span>
+              <span className="text-xs text-slate-400 font-medium">WhatsApp OPD</span>
             </div>
             <h3 className="mt-2.5 text-sm font-bold text-slate-900 leading-snug">
               Automated Patient Booking Concierge
@@ -588,7 +588,7 @@ export default async function DashboardPage() {
             <Building2 className="size-4" />
           </div>
           <div>
-            <span className="block text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Bookable Services</span>
+            <span className="block text-xs font-semibold text-slate-500 uppercase tracking-wider">Bookable Services</span>
             <span className="text-sm font-bold text-slate-900">{serviceCount ?? 0} Services Active</span>
           </div>
         </div>
@@ -598,7 +598,7 @@ export default async function DashboardPage() {
             <ShieldCheck className="size-4 text-teal-600" />
           </div>
           <div>
-            <span className="block text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Subscription Tier</span>
+            <span className="block text-xs font-semibold text-slate-500 uppercase tracking-wider">Subscription Tier</span>
             <span className="text-sm font-bold text-slate-900 capitalize">{entitlements?.plan_id ?? "Growth"} · {trialEndsLabel}</span>
           </div>
         </div>
@@ -608,7 +608,7 @@ export default async function DashboardPage() {
             <Clock className="size-4 text-indigo-600" />
           </div>
           <div>
-            <span className="block text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Operational Engine</span>
+            <span className="block text-xs font-semibold text-slate-500 uppercase tracking-wider">Operational Engine</span>
             <span className="text-sm font-bold text-slate-900">99.98% Uptime · Production</span>
           </div>
         </div>

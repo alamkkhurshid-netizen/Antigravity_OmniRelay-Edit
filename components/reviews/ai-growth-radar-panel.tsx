@@ -225,7 +225,7 @@ export function AiGrowthRadarPanel({ locationId }: { locationId: string }) {
       <section className="rounded-2xl border border-slate-200 bg-white p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <span className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-teal-700">
+            <span className="inline-flex items-center gap-1 text-xs font-bold uppercase tracking-wider text-teal-700">
               <Globe className="size-3.5" /> GEO / AEO &amp; AI VISIBILITY RADAR
             </span>
             <h3 className="text-base font-bold text-slate-900">
@@ -260,21 +260,21 @@ export function AiGrowthRadarPanel({ locationId }: { locationId: string }) {
         {/* Readiness + Scorecards + Attribution */}
         <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
           <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
-            <span className="text-[11px] font-bold uppercase text-slate-500">Entity Readiness</span>
+            <span className="text-xs font-bold uppercase text-slate-500">Entity Readiness</span>
             <p className="mt-1 text-2xl font-extrabold text-teal-700">{readiness?.score ?? 0}/100</p>
           </div>
           <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
-            <span className="text-[11px] font-bold uppercase text-slate-500">AI Mention Share</span>
+            <span className="text-xs font-bold uppercase text-slate-500">AI Mention Share</span>
             <p className="mt-1 text-2xl font-extrabold text-slate-900">
               {latest ? `${latest.overall_mention_rate}%` : "Not Run"}
             </p>
           </div>
           <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
-            <span className="text-[11px] font-bold uppercase text-slate-500">Tracked AI/Map Bookings</span>
+            <span className="text-xs font-bold uppercase text-slate-500">Tracked AI/Map Bookings</span>
             <p className="mt-1 text-2xl font-extrabold text-slate-900">{totalAttrBookings}</p>
           </div>
           <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
-            <span className="text-[11px] font-bold uppercase text-slate-500">Latest Report</span>
+            <span className="text-xs font-bold uppercase text-slate-500">Latest Report</span>
             {latest ? (
               <a
                 href={`/audit/ai/${latest.share_code}`}
@@ -323,7 +323,7 @@ export function AiGrowthRadarPanel({ locationId }: { locationId: string }) {
             </div>
             <div className="flex flex-wrap gap-2">
               {Object.entries(attribution).map(([channel, stats]) => (
-                <span key={channel} className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700">
+                <span key={channel} className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700">
                   <strong>{channel.replaceAll("_", " ")}:</strong> {stats.bookings} booking(s)
                   {stats.revenuePaise > 0 ? ` · ₹${Math.round(stats.revenuePaise / 100).toLocaleString("en-IN")}` : ""}
                 </span>
@@ -337,7 +337,7 @@ export function AiGrowthRadarPanel({ locationId }: { locationId: string }) {
       <section className="rounded-2xl border border-slate-200 bg-white p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <span className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-teal-700">
+            <span className="inline-flex items-center gap-1 text-xs font-bold uppercase tracking-wider text-teal-700">
               <MessageSquare className="size-3.5" /> GOOGLE BUSINESS PROFILE REPLY INBOX &amp; POSTS
             </span>
             <h3 className="text-base font-bold text-slate-900">
@@ -345,7 +345,7 @@ export function AiGrowthRadarPanel({ locationId }: { locationId: string }) {
             </h3>
           </div>
           <span
-            className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${
+            className={`rounded-full px-2.5 py-1 text-xs font-bold ${
               gbpConnected ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-900"
             }`}
           >
@@ -365,7 +365,7 @@ export function AiGrowthRadarPanel({ locationId }: { locationId: string }) {
                   <div>
                     <strong className="text-slate-900">{rev.reviewer_name}</strong> · {"★".repeat(rev.rating)}
                   </div>
-                  <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
+                  <span className={`rounded-full px-2 py-0.5 text-xs font-bold uppercase ${
                     rev.reply_state === "APPROVED"
                       ? "bg-emerald-100 text-emerald-800"
                       : rev.reply_state === "REJECTED"
@@ -379,7 +379,7 @@ export function AiGrowthRadarPanel({ locationId }: { locationId: string }) {
                 </div>
                 {rev.review_text && <p className="text-slate-700">{rev.review_text}</p>}
                 {rev.policy_violation_reason && (
-                  <p className="flex items-center gap-1 text-[11px] font-semibold text-amber-800">
+                  <p className="flex items-center gap-1 text-xs font-semibold text-amber-800">
                     <ShieldAlert className="size-3.5" /> {rev.policy_violation_reason}
                   </p>
                 )}
@@ -398,7 +398,7 @@ export function AiGrowthRadarPanel({ locationId }: { locationId: string }) {
                         type="button"
                         disabled={busy === `draft-${rev.id}`}
                         onClick={() => void draftReply(rev.id, lang)}
-                        className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer"
+                        className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer"
                       >
                         AI Draft ({lang.toUpperCase()})
                       </button>
@@ -408,7 +408,7 @@ export function AiGrowthRadarPanel({ locationId }: { locationId: string }) {
                     type="button"
                     disabled={busy === `submit-${rev.id}`}
                     onClick={() => void submitReply(rev.id)}
-                    className="inline-flex items-center gap-1 rounded-lg bg-teal-700 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-teal-800 cursor-pointer"
+                    className="inline-flex items-center gap-1 rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-bold text-white hover:bg-teal-800 cursor-pointer"
                   >
                     <CheckCircle2 className="size-3" /> Validate Zero-PHI &amp; Save
                   </button>

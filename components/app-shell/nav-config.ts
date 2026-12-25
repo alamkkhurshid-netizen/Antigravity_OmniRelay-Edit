@@ -24,6 +24,7 @@ import {
   Sparkles,
   Star,
   Store,
+  Stethoscope,
   Syringe,
   Target,
   TrendingUp,
@@ -143,21 +144,26 @@ export const titles: Record<string, string> = {
   "/app/care-plans": "Care plans",
   "/app/team": "Team operations",
   "/app/appointments": "Appointments",
+  "/app/my-chambers": "My Chambers",
   "/app/clinic-operations": "Clinic operations",
+  "/app/vaccines": "Vaccines & Camps",
   "/app/booking-concierge": "WhatsApp booking concierge",
   "/app/agents": "AI agents",
   "/app/automations": "Medication & follow-up reminders",
   "/app/campaigns": "Campaigns",
   "/app/reviews": "Google Reviews & Local Growth",
+  "/app/knowledge": "Knowledge base",
   "/app/operations": "Operations centre",
   "/app/readiness": "Clinic go-live readiness",
   "/app/integrations": "Integrations",
   "/app/activity": "Activity logs",
   "/app/settings": "Business setup",
   "/app/billing": "Plans & billing",
+  "/app/super-cto": "Super CTO Architecture Bot",
   "/app/retail": "Store Hub",
   "/app/retail/orders": "Order Pipeline",
   "/app/retail/catalog": "Digital Catalog",
+  "/app/retail/offers": "Offers & Loyalty",
   "/app/retail/analytics": "Revenue Analytics",
   "/app/retail/customers": "Customer CRM",
   "/app/retail/flows": "Flow Builder",
@@ -167,6 +173,24 @@ export const titles: Record<string, string> = {
   "/app/retail/calendar": "Content Calendar",
   "/app/retail/trends": "Trend Radar",
 };
+
+export const doctorNavGroups: ReadonlyArray<NavGroup> = [
+  {
+    label: "Doctor Chambers",
+    items: [
+      ["My Chambers", "/app/my-chambers", Stethoscope],
+      ["Vaccines & Camps", "/app/vaccines", Syringe],
+    ],
+  },
+];
+
+export function resolveAppTitle(pathname: string): string {
+  if (titles[pathname]) return titles[pathname];
+  if (pathname.startsWith("/app/prescriptions/")) return "Digital Prescription";
+  if (pathname.startsWith("/app/retail/orders/")) return "Order Details";
+  if (pathname.startsWith("/app/retail/")) return "Retail Workspace";
+  return "Workspace";
+}
 
 export interface NotificationItem {
   id: string;
