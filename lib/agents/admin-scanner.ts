@@ -276,7 +276,10 @@ export async function runAdminScanForOrg(
       droppedLeadsMap.set(digits, {
         phone: String(call.contact_phone),
         name: "Caller",
-        channel: "Voice AI Drop-Off",
+        channel:
+          String(call.outcome) === "missed_pre_connect"
+            ? "Missed Ring (Pre-Connect)"
+            : "Voice AI Drop-Off",
       });
     }
   }

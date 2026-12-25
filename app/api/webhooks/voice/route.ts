@@ -2,6 +2,97 @@ import { NextRequest, NextResponse } from "next/server";
 import crypto from "crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { recordAndDeduct } from "@/lib/billing/deduction-engine";
+import {
+  getClinicBookingUrl,
+  istDateKey,
+  upsertDedupedAgentDraft,
+} from "@/lib/agents/draft-helpers";
+
+async function queueVoiceCallbackFollowup(
+  supabaseAdmin: ReturnType<typeof createAdminClient>,
+  opts: {
+    orgId: string;
+    callerPhone: string;
+    patientName?: string;
+    title: string;
+    summary: string;
+    urgency: "high" | "normal";
+    contextSource: string;
+    channelLabel: string;
+  }
+) {
+  const digits = opts.callerPhone.replace(/\D/g, "").slice(-10);
+  if (!digits || digits.length < 7) return;
+
+  const todayIst = istDateKey();
+  const [{ data: org }, bookingUrl, { data: patientMatch }, { data: adminMember }] = await Promise.all([
+    supabaseAdmin.from("organizations").select("name").eq("id", opts.orgId).maybeSingle(),
+    getClinicBookingUrl(supabaseAdmin, opts.orgId),
+    supabaseAdmin
+      .from("patient_profiles")
+      .select("id, full_name")
+      .eq("organization_id", opts.orgId)
+      .ilike("phone", `%${digits}`)
+      .limit(1)
+      .maybeSingle(),
+    supabaseAdmin
+      .from("agents")
+      .select("user_id")
+      .eq("organization_id", opts.orgId)
+      .eq("ai", false)
+      .not("user_id", "is", null)
+      .limit(1)
+      .maybeSingle(),
+  ]);
+
+  const clinicName = org?.name || "Clinic";
+  const displayName = opts.patientName || patientMatch?.full_name || "Caller";
+
+  await upsertDedupedAgentDraft(supabaseAdmin, {
+    organizationId: opts.orgId,
+    agentRole: "admin_agent",
+    contextSource: opts.contextSource,
+    proposedAction: "admin_unbooked_inquiry_recovery",
+    dedupeKey: `adm_voice_missed_${todayIst}_${digits}`,
+    draftPayload: {
+      text: `${opts.title} — ${opts.summary} Approve to send quick self-booking link via omnirelay_booking_resume.`,
+      booking_url: bookingUrl,
+      clinic_name: clinicName,
+      leads: [
+        {
+          phone: opts.callerPhone,
+          name: displayName,
+          channel: opts.channelLabel,
+        },
+      ],
+    },
+    impactSummary: {
+      count: 1,
+      category: "admin",
+      headline: `${opts.channelLabel}: ${displayName} (${opts.callerPhone})`,
+      templateName: "omnirelay_booking_resume",
+      highlights: [opts.title],
+    },
+  });
+
+  if (patientMatch?.id && adminMember?.user_id) {
+    const dueMins = opts.urgency === "high" ? 15 : 60;
+    const { error: taskErr } = await supabaseAdmin.from("patient_care_tasks").insert({
+      organization_id: opts.orgId,
+      patient_id: patientMatch.id,
+      created_by: adminMember.user_id,
+      title: opts.title,
+      task_type: "call",
+      priority: opts.urgency === "high" ? "high" : "normal",
+      status: "open",
+      due_at: new Date(Date.now() + dueMins * 60 * 1000).toISOString(),
+      details: opts.summary,
+    });
+    if (taskErr) {
+      console.warn("[Voice Webhook] Optional care task insert skipped:", taskErr.message);
+    }
+  }
+}
 
 export const dynamic = "force-dynamic";
 
@@ -114,18 +205,52 @@ export async function POST(req: NextRequest) {
             escalation_level: isTransferFailed ? 2 : 1,
           });
 
-          // Create durable callback task if receptionist was busy or unreachable (CTO item 9)
+          // Create durable Action Centre recovery + optional care task if receptionist was busy/unreachable
           if (isTransferFailed && data?.caller_phone) {
-            await supabaseAdmin.from("patient_care_tasks").insert({
-              organization_id: orgId,
-              title: `Urgent Callback: Patient ${data.caller_phone}`,
-              task_type: "call",
-              priority: "high",
-              status: "pending",
-              due_at: new Date(Date.now() + 15 * 60 * 1000).toISOString(), // 15 mins SLA
-              notes: `Voice AI attempted transfer to front desk but call was unanswered. Reason: ${data?.reason || "Patient inquiry"}.`,
+            await queueVoiceCallbackFollowup(supabaseAdmin, {
+              orgId,
+              callerPhone: String(data.caller_phone),
+              patientName: data?.patient_name ? String(data.patient_name) : undefined,
+              title: `Urgent Callback: Transfer Failed (${data.caller_phone})`,
+              summary: `Voice AI transfer to reception was unanswered or busy (${data?.dial_status || "failed"}). Reason: ${data?.reason || "Patient inquiry"}.`,
+              urgency: "high",
+              contextSource: `transfer_failed:${data?.call_sid || Date.now()}`,
+              channelLabel: "Reception Busy / Transfer Failed",
             });
           }
+        }
+        break;
+      }
+
+      case "call.missed": {
+        if (orgId && data?.caller_phone) {
+          const reasonLabel =
+            data?.reason === "dnd_blocked"
+              ? "Missed Call (DND Fallback)"
+              : data?.reason === "off_hours"
+                ? "Missed Call (After Hours)"
+                : "Missed Ring (Pre-Connect)";
+          await supabaseAdmin.from("app_notifications").insert({
+            organization_id: orgId,
+            notification_type: "serious_action",
+            priority: "high",
+            title: `${reasonLabel}: ${data.caller_phone}`,
+            body: `Caller ${data.caller_phone} could not connect (${data?.status || data?.reason || "missed"}). Recovery WhatsApp link prepared in Action Centre.`,
+            href: "/app/action-centre",
+            entity_type: "voice_call_missed",
+            entity_id: data?.call_sid || null,
+            escalation_level: 2,
+          });
+          await queueVoiceCallbackFollowup(supabaseAdmin, {
+            orgId,
+            callerPhone: String(data.caller_phone),
+            patientName: data?.patient_name ? String(data.patient_name) : undefined,
+            title: `${reasonLabel}: ${data.caller_phone}`,
+            summary: `Inbound ring ended (${data?.status || data?.reason || "missed"}) without live booking.`,
+            urgency: "high",
+            contextSource: `missed_call:${data?.call_sid || Date.now()}`,
+            channelLabel: reasonLabel,
+          });
         }
         break;
       }
@@ -249,14 +374,15 @@ export async function POST(req: NextRequest) {
             escalation_level: 1,
           });
           if (data?.contact_phone) {
-            await supabaseAdmin.from("patient_care_tasks").insert({
-              organization_id: orgId,
+            await queueVoiceCallbackFollowup(supabaseAdmin, {
+              orgId,
+              callerPhone: String(data.contact_phone),
+              patientName: data?.patient_name ? String(data.patient_name) : undefined,
               title: `Hot Lead Callback: ${data.patient_name || "Prospect"} (${data.contact_phone})`,
-              task_type: "call",
-              priority: "high",
-              status: "pending",
-              due_at: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
-              notes: `Voice AI marketing campaign converted lead. Package: ${data?.offer_name || "Healthcare Package"}. Confirm booking and send payment link.`,
+              summary: `Voice AI marketing campaign converted lead. Package: ${data?.offer_name || "Healthcare Package"}.`,
+              urgency: "high",
+              contextSource: `marketing_lead:${Date.now()}`,
+              channelLabel: "Voice Marketing Lead",
             });
           }
         }
@@ -325,16 +451,18 @@ export async function POST(req: NextRequest) {
           }
         }
 
-        // Auto-Recovery for dropped calls / transfer failures
-        if (orgId && data?.outcome === "caller_hung_up" && durationSec > 10 && data?.caller_phone) {
-          await supabaseAdmin.from("patient_care_tasks").insert({
-            organization_id: orgId,
-            title: `Follow-up: Incomplete Call (${data.caller_phone})`,
-            task_type: "call",
-            priority: "normal",
-            status: "pending",
-            due_at: new Date(Date.now() + 60 * 60 * 1000).toISOString(), // 1 hour SLA
-            notes: `Caller hung up after ${durationSec}s before appointment was scheduled. Call transcript summarized: "${data?.summary || "Inquiry in progress"}".`,
+        // Auto-Recovery for dropped calls (checks both caller_phone & contact_phone)
+        const droppedPhone = data?.caller_phone || data?.contact_phone;
+        if (orgId && data?.outcome === "caller_hung_up" && droppedPhone && droppedPhone !== "telephony_caller") {
+          await queueVoiceCallbackFollowup(supabaseAdmin, {
+            orgId,
+            callerPhone: String(droppedPhone),
+            patientName: data?.patient_name ? String(data.patient_name) : undefined,
+            title: `Follow-up: Dropped Call (${droppedPhone})`,
+            summary: `Caller disconnected after ${durationSec}s before completing booking (${data?.summary || "Inquiry in progress"}).`,
+            urgency: durationSec >= 10 ? "normal" : "high",
+            contextSource: `dropped_call:${callLogId || Date.now()}`,
+            channelLabel: "Voice AI Drop-Off",
           });
         }
         break;

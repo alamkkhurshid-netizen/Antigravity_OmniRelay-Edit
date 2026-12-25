@@ -70,4 +70,11 @@ test("Admin Agent & Growth Officer migration, scanners, atomic executors, and RA
   assert.ok(OMNIRELAY_MASTER_KNOWLEDGE.some((c) => c.id === "growth-officer-lifecycle"));
   assert.ok(OMNIRELAY_MASTER_KNOWLEDGE.some((c) => c.id === "care-pass-vitals-lab-loop"));
   assert.ok(searchMasterKnowledge("uric acid hba1c vitals day 30").length > 0);
+
+  const voiceWebhook = readFileSync(new URL("../app/api/webhooks/voice/route.ts", import.meta.url), "utf8");
+  assert.match(voiceWebhook, /case "call\.missed"/);
+  assert.match(voiceWebhook, /queueVoiceCallbackFollowup/);
+  assert.match(voiceWebhook, /data\?\.caller_phone \|\| data\?\.contact_phone/);
+  assert.doesNotMatch(voiceWebhook, /from\("patient_care_tasks"\)[\s\S]{0,250}notes:/);
+  assert.doesNotMatch(voiceWebhook, /from\("patient_care_tasks"\)[\s\S]{0,250}status:\s*"pending"/);
 });
