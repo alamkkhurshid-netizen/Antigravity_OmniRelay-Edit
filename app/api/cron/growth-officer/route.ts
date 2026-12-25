@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
-import { GoogleGenerativeAI } from "@google/generative-ai";
 import { isWorkerPaused, recordWorkerPauseAudit } from "@/lib/runtime-controls";
 import { timingSafeTokenEqual } from "@/lib/voice/security";
 import { runAiVisibilityAudit } from "@/lib/geo/audit-engine";
@@ -39,7 +38,6 @@ export async function GET(req: Request) {
     }
 
     const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL || "", supabaseKey);
-    const genAI = new GoogleGenerativeAI(apiKey);
 
     console.log("[Growth Officer] Commencing weekly analytics aggregation...");
 
@@ -122,8 +120,8 @@ export async function GET(req: Request) {
       console.warn("[Growth Officer] Weekly GEO sweep skipped:", geoErr);
     }
 
-    // 3. Formulate the Strategy Prompt
-    const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash" });
+    // 3. Formulate the Strategy Prompt using live Gemini fallback resolver
+    const { fetchWithGeminiFallback } = await import("@/lib/ai/model-resolver");
     const prompt = `
       You are the Synthycon "Growth & Strategy Officer" Agent.
       It is Monday morning. You are preparing a concise, high-impact weekly WhatsApp brief for the Founder.
@@ -139,15 +137,27 @@ export async function GET(req: Request) {
       Keep it under 100 words. Do not use Markdown, just plain text with emojis.
     `;
 
-    const result = await model.generateContent(prompt);
-    const brief = result.response.text().trim();
+    const { response: llmRes } = await fetchWithGeminiFallback({
+      apiKey,
+      preferredModel: "gemini-2.5-flash",
+      buildUrl: (model) =>
+        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+      body: {
+        contents: [{ role: "user", parts: [{ text: prompt }] }],
+        generationConfig: { temperature: 0.4 },
+      },
+    });
+    const llmData = llmRes?.ok ? await llmRes.json().catch(() => null) : null;
+    const brief =
+      llmData?.candidates?.[0]?.content?.parts?.[0]?.text?.trim() ||
+      `Weekly Summary: ${ctoFixesCount || 0} CTO updates approved, ${supportDraftsCount || 0} support drafts reviewed, ${geoClinicsAudited} GEO clinic audits completed.`;
 
     console.log("[Growth Officer] Strategy Brief generated. Sending to Founder...");
 
     // 4. Send the Strategic Brief via WhatsApp
     const messageText = `📈 *Growth Officer Weekly Brief* 📈\n\n${brief}`;
     
-    await fetch(`https://graph.facebook.com/v20.0/${phoneNumberId}/messages`, {
+    await fetch(`https://graph.facebook.com/v21.0/${phoneNumberId}/messages`, {
       method: "POST",
       headers: { "Authorization": `Bearer ${systemToken}`, "Content-Type": "application/json" },
       body: JSON.stringify({

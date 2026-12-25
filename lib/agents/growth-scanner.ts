@@ -51,8 +51,9 @@ export async function runGrowthScanForOrg(
       .gte("created_at", cutoff200d),
     admin
       .from("communication_opt_outs")
-      .select("phone_e164")
-      .eq("organization_id", organizationId),
+      .select("address")
+      .eq("organization_id", organizationId)
+      .eq("channel", "whatsapp"),
   ]);
 
   const upcomingPatientIds = new Set(
@@ -65,7 +66,7 @@ export async function runGrowthScanForOrg(
   );
   const optOutDigits = new Set(
     (optOutRows ?? [])
-      .map((o) => String(o.phone_e164 ?? "").replace(/\D/g, "").slice(-10))
+      .map((o) => String(o.address ?? "").replace(/\D/g, "").slice(-10))
       .filter((d) => d.length >= 10)
   );
   const recentlyTouchedDigits = new Set(
@@ -407,7 +408,7 @@ export async function runGrowthScanForOrg(
   // =========================================================================
   const { data: activePlans } = await admin
     .from("patient_care_plans")
-    .select("id, patient_id, goal_title, patient:patient_profiles(full_name, phone, care_communications_consent)")
+    .select("id, patient_id, title, goal, patient:patient_profiles(full_name, phone, care_communications_consent)")
     .eq("organization_id", organizationId)
     .eq("status", "active")
     .limit(60);
@@ -470,7 +471,7 @@ export async function runGrowthScanForOrg(
         patient_id: plan.patient_id,
         patient_name: String(prof?.full_name || "Patient"),
         patient_phone: String(prof?.phone),
-        goal_title: String(plan.goal_title || "BP / Sugar / Weight monitoring"),
+        goal_title: String(plan.goal || plan.title || "BP / Sugar / Weight monitoring"),
       });
     }
 

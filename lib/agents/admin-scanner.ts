@@ -82,10 +82,13 @@ export async function runAdminScanForOrg(
     }
 
     if (silentRetriedReminders > 0) {
-      await admin.from("team_audit_events").insert({
+      await admin.from("operational_events").insert({
         organization_id: organizationId,
-        event_type: "admin_agent_maintenance",
-        summary: `Admin Agent silently queued 1x transient retry for ${silentRetriedReminders} reminder(s).`,
+        event_source: "admin_agent_maintenance",
+        severity: "warning",
+        error_code: "transient_reminder_retry",
+        safe_message: `Admin Agent silently queued 1x transient retry for ${silentRetriedReminders} reminder(s).`,
+        resolved_at: nowIso,
         metadata: { retried_count: silentRetriedReminders, date: todayIst },
       });
     }
@@ -238,7 +241,7 @@ export async function runAdminScanForOrg(
   const [{ data: recentCalls }, { data: pausedChats }, { data: recentApptPhones }] = await Promise.all([
     admin
       .from("voice_call_logs")
-      .select("id, contact_phone, outcome, created_at")
+      .select("id, contact_phone, outcome, summary, created_at")
       .eq("org_id", organizationId)
       .eq("direction", "inbound")
       .gte("created_at", yesterdayIso)
@@ -273,13 +276,13 @@ export async function runAdminScanForOrg(
       continue;
     }
     if (!droppedLeadsMap.has(digits)) {
+      const isPreConnect =
+        String(call.outcome) === "missed_pre_connect" ||
+        String(call.summary ?? "").includes("[missed_pre_connect]");
       droppedLeadsMap.set(digits, {
         phone: String(call.contact_phone),
         name: "Caller",
-        channel:
-          String(call.outcome) === "missed_pre_connect"
-            ? "Missed Ring (Pre-Connect)"
-            : "Voice AI Drop-Off",
+        channel: isPreConnect ? "Missed Ring (Pre-Connect)" : "Voice AI Drop-Off",
       });
     }
   }

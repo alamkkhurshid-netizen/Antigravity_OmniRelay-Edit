@@ -8,7 +8,35 @@ import {
   formatIstShort,
   sendApprovedWhatsAppTemplate,
 } from "@/lib/agents/draft-helpers";
+import { validateZeroPhiReviewReply } from "@/lib/geo/zero-phi-reply";
 import { dispatchPatientVaultWhatsapp } from "@/lib/patient/send-rx-whatsapp";
+
+async function recordTouchbaseSafe(
+  admin: ReturnType<typeof createAdminClient>,
+  row: {
+    organization_id: string;
+    patient_id: string | null;
+    patient_phone: string;
+    source_type: string;
+    source_id: string;
+    stage: string;
+    draft_id: string;
+    status: "sent" | "failed";
+  }
+) {
+  await admin
+    .from("patient_touchbase_logs")
+    .delete()
+    .eq("organization_id", row.organization_id)
+    .eq("source_id", row.source_id)
+    .eq("stage", row.stage)
+    .eq("status", "failed");
+
+  const { error } = await admin.from("patient_touchbase_logs").insert(row);
+  if (error && !/duplicate|23505/i.test(error.message || "")) {
+    console.warn("[TouchbaseLog] Insert warning:", error.message);
+  }
+}
 
 async function sendWhatsAppMessage(orgId: string, recipientPhone: string, messageText: string) {
   try {
@@ -332,7 +360,7 @@ export async function resolveAgentDraft(
         if (r.success) {
           sent++;
           if (draft.proposed_action === "growth_missed_visit_winback" && item?.source_id) {
-            await admin.from("patient_touchbase_logs").insert({
+            await recordTouchbaseSafe(admin, {
               organization_id: draft.organization_id,
               patient_id: item.patient_id || null,
               patient_phone: phone,
@@ -444,7 +472,7 @@ export async function resolveAgentDraft(
           category: isMarketing ? "marketing" : "utility",
         });
 
-        await admin.from("patient_touchbase_logs").insert({
+        await recordTouchbaseSafe(admin, {
           organization_id: draft.organization_id,
           patient_id: c.patient_id || null,
           patient_phone: String(c.patient_phone),
@@ -489,7 +517,7 @@ export async function resolveAgentDraft(
           category: "utility",
         });
 
-        await admin.from("patient_touchbase_logs").insert({
+        await recordTouchbaseSafe(admin, {
           organization_id: draft.organization_id,
           patient_id: item.patient_id || null,
           patient_phone: String(item.patient_phone),
@@ -512,23 +540,55 @@ export async function resolveAgentDraft(
     // -----------------------------------------------------------------------
     else if (draft.proposed_action === "growth_gbp_review_replies") {
       const reviews = Array.isArray(payload.reviews) ? payload.reviews : [];
-      let approvedCount = 0;
+      const { data: gbpConns } = await admin
+        .from("gbp_connections")
+        .select("location_id, api_status, qpm_limit")
+        .eq("organization_id", draft.organization_id);
+      const apiReadyLocations = new Set(
+        (gbpConns ?? [])
+          .filter((c) => c.api_status === "connected" && Number(c.qpm_limit ?? 0) > 0)
+          .map((c) => String(c.location_id))
+      );
+
+      let queuedCount = 0;
+      let savedDraftCount = 0;
       for (const r of reviews) {
         if (!r?.review_id || !r?.reply_text) continue;
+        const replyText = String(r.reply_text).trim().slice(0, 1500);
+        const phiCheck = validateZeroPhiReviewReply(replyText);
+        if (!phiCheck.safe) continue;
+
+        const { data: revRow } = await admin
+          .from("gbp_reviews")
+          .select("id, location_id")
+          .eq("id", r.review_id)
+          .eq("organization_id", draft.organization_id)
+          .maybeSingle();
+        if (!revRow) continue;
+
+        const apiReady = apiReadyLocations.has(String(revRow.location_id));
         const { error: revErr } = await admin
           .from("gbp_reviews")
           .update({
-            reply_text: String(r.reply_text),
-            reply_state: "APPROVED",
+            reply_text: replyText,
+            reply_state: apiReady ? "PENDING" : "DRAFT",
             phi_guard_passed: true,
-            published_at: new Date().toISOString(),
+            policy_violation_reason: apiReady
+              ? null
+              : "Approved in Action Centre: awaiting Google GBP API QPM approval & OAuth connection.",
             updated_at: new Date().toISOString(),
           })
-          .eq("id", r.review_id)
+          .eq("id", revRow.id)
           .eq("organization_id", draft.organization_id);
-        if (!revErr) approvedCount++;
+        if (!revErr) {
+          if (apiReady) queuedCount++;
+          else savedDraftCount++;
+        }
       }
-      summaryMessage = `Approved & recorded ${approvedCount} Zero-PHI Google review reply(ies).`;
+      summaryMessage =
+        queuedCount > 0
+          ? `Approved & queued ${queuedCount} Zero-PHI Google review reply(ies) for GBP API sync${savedDraftCount > 0 ? ` (${savedDraftCount} saved as draft awaiting GBP OAuth)` : ""}.`
+          : `Approved & saved ${savedDraftCount} Zero-PHI reply draft(s); connect Google Business Profile OAuth in Reviews & GEO to publish.`;
     }
 
     // -----------------------------------------------------------------------

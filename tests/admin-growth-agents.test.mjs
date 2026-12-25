@@ -24,6 +24,9 @@ test("Admin Agent & Growth Officer migration, scanners, atomic executors, and RA
     assert.match(adminScanner, new RegExp(action));
   }
   assert.match(adminScanner, /sendApprovedWhatsAppTemplate/);
+  assert.match(adminScanner, /from\("operational_events"\)/);
+  assert.doesNotMatch(adminScanner, /from\("team_audit_events"\)/);
+  assert.match(adminScanner, /\[missed_pre_connect\]/);
 
   const growthScanner = readFileSync(new URL("../lib/agents/growth-scanner.ts", import.meta.url), "utf8");
   for (const action of [
@@ -38,12 +41,18 @@ test("Admin Agent & Growth Officer migration, scanners, atomic executors, and RA
   }
   assert.match(growthScanner, /validateZeroPhiReviewReply/);
   assert.match(growthScanner, /upcomingPatientIds/);
+  assert.match(growthScanner, /\.from\("communication_opt_outs"\)\s*\.select\("address"\)/);
+  assert.doesNotMatch(growthScanner, /phone_e164[\s\S]{0,80}communication_opt_outs|communication_opt_outs[\s\S]{0,80}phone_e164/);
+  assert.match(growthScanner, /\.from\("patient_care_plans"\)\s*\.select\("id, patient_id, title, goal/);
+  assert.doesNotMatch(growthScanner, /from\("patient_care_plans"\)[\s\S]{0,120}goal_title/);
 
   const actionsTs = readFileSync(new URL("../app/app/action-centre/actions.ts", import.meta.url), "utf8");
   assert.match(actionsTs, /status:\s*"processing"/);
   assert.match(actionsTs, /eq\("status",\s*"pending_approval"\)/);
   assert.match(actionsTs, /sendApprovedWhatsAppTemplate/);
   assert.match(actionsTs, /patient_touchbase_logs/);
+  assert.match(actionsTs, /gbp_connections/);
+  assert.match(actionsTs, /validateZeroPhiReviewReply/);
 
   const upsell = readFileSync(new URL("../app/app/agents/premium-upsell.tsx", import.meta.url), "utf8");
   assert.match(upsell, /\/api\/agents\/admin\/scan/);
@@ -54,6 +63,14 @@ test("Admin Agent & Growth Officer migration, scanners, atomic executors, and RA
   assert.match(router, /match_rag_knowledge_chunks/);
   assert.doesNotMatch(router, /match_documents/);
 
+  const ctoBot = readFileSync(new URL("../app/api/agents/cto-bot/route.ts", import.meta.url), "utf8");
+  assert.match(ctoBot, /fetchWithGeminiFallback/);
+  assert.doesNotMatch(ctoBot, /gemini-1\.5-/);
+
+  const growthCron = readFileSync(new URL("../app/api/cron/growth-officer/route.ts", import.meta.url), "utf8");
+  assert.match(growthCron, /fetchWithGeminiFallback/);
+  assert.doesNotMatch(growthCron, /gemini-1\.5-/);
+
   const nixtioHome = readFileSync(new URL("../components/patient-v3/NixtioHome.tsx", import.meta.url), "utf8");
   assert.match(nixtioHome, /Report Watchlist/);
   assert.match(nixtioHome, /flaggedMarkers/);
@@ -62,6 +79,7 @@ test("Admin Agent & Growth Officer migration, scanners, atomic executors, and RA
   const remindersCron = readFileSync(new URL("../app/api/cron/reminders/route.ts", import.meta.url), "utf8");
   assert.match(remindersCron, /runAdminScanForOrg/);
   assert.match(remindersCron, /runGrowthScanForOrg/);
+  assert.match(remindersCron, /premium_admin_agent_active\.eq\.true/);
 
   const { OMNIRELAY_MASTER_KNOWLEDGE, searchMasterKnowledge } = await import(
     "../lib/omni-relay-knowledge-corpus.ts"

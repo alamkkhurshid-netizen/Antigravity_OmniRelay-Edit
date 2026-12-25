@@ -5,8 +5,9 @@ import { requireClinicMember } from "@/lib/workspace";
 import { logger } from "@/lib/logger";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { ctoBotSchema } from "@/lib/validators";
+import { fetchWithGeminiFallback } from "@/lib/ai/model-resolver";
 
-// Use Gemini SDK for text generation
+// Use live-discovered Gemini model with automatic fallback
 const generateCtoResponse = async (question: string, context: string, history: string) => {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) throw new Error("Gemini API key is not configured.");
@@ -25,17 +26,20 @@ PREVIOUS CHAT:
 ${history}
 `;
 
-  const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-pro:generateContent?key=${apiKey}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
+  const { response, lastStatus } = await fetchWithGeminiFallback({
+    apiKey,
+    preferredModel: "gemini-2.5-flash",
+    buildUrl: (model) =>
+      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+    body: {
       contents: [
-        { role: "user", parts: [{ text: systemPrompt + "\n\nUSER QUESTION:\n" + question }] }
-      ]
-    })
+        { role: "user", parts: [{ text: systemPrompt + "\n\nUSER QUESTION:\n" + question }] },
+      ],
+      generationConfig: { temperature: 0.3 },
+    },
   });
 
-  if (!response.ok) throw new Error("Failed to generate response from Gemini.");
+  if (!response?.ok) throw new Error(`Failed to generate response from Gemini (${lastStatus || "upstream"}).`);
   const payload = await response.json();
   return payload.candidates?.[0]?.content?.parts?.[0]?.text || "No response generated.";
 };

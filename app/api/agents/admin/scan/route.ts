@@ -8,6 +8,19 @@ export async function POST(req: Request) {
     const gate = await requireClinicMember("admin");
     if (!gate.ok) return NextResponse.json({ error: gate.error }, { status: gate.status });
 
+    const { data: orgFlags } = await gate.supabase
+      .from("organizations")
+      .select("premium_admin_agent_active")
+      .eq("id", gate.organization.id)
+      .maybeSingle();
+
+    if (orgFlags?.premium_admin_agent_active === false) {
+      return NextResponse.json(
+        { error: "PRO Tier Required: The Admin Agent is only available on active plans." },
+        { status: 403 }
+      );
+    }
+
     const body = (await req.json().catch(() => ({}))) as {
       runSilentMaintenance?: boolean;
       sendMorningBrief?: boolean;

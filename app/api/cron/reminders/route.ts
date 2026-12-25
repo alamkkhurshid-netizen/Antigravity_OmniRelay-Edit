@@ -461,19 +461,22 @@ async function handleReminderDispatch(request: Request) {
     const { data: agentOrgs } = await admin
       .from("organizations")
       .select("id, premium_admin_agent_active, premium_growth_agent_active, last_admin_scan_at, last_growth_scan_at")
-      .or(`last_admin_scan_at.is.null,last_admin_scan_at.lt.${scanCooldown}`)
+      .or("premium_admin_agent_active.eq.true,premium_growth_agent_active.eq.true")
+      .or(`last_admin_scan_at.is.null,last_admin_scan_at.lt.${scanCooldown},last_growth_scan_at.is.null,last_growth_scan_at.lt.${scanCooldown}`)
       .order("last_admin_scan_at", { ascending: true, nullsFirst: true })
       .limit(20);
 
     for (const aOrg of agentOrgs ?? []) {
-      if (aOrg.premium_admin_agent_active !== false) {
+      const adminDue = !aOrg.last_admin_scan_at || aOrg.last_admin_scan_at < scanCooldown;
+      if (aOrg.premium_admin_agent_active === true && adminDue) {
         await runAdminScanForOrg(admin, String(aOrg.id), {
           runSilentMaintenance: true,
           sendMorningBrief: true,
         }).catch(() => null);
         results.admin_scans_completed++;
       }
-      if (aOrg.premium_growth_agent_active !== false && (!aOrg.last_growth_scan_at || aOrg.last_growth_scan_at < scanCooldown)) {
+      const growthDue = !aOrg.last_growth_scan_at || aOrg.last_growth_scan_at < scanCooldown;
+      if (aOrg.premium_growth_agent_active === true && growthDue) {
         await runGrowthScanForOrg(admin, String(aOrg.id)).catch(() => null);
         results.growth_scans_completed++;
       }
