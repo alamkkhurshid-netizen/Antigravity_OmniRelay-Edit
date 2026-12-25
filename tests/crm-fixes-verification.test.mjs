@@ -36,4 +36,18 @@ test("action-centre, operational-wallet, whatsapp-delivery, and doctor-name norm
   assert.match(appShell, /GEO & AEO Radar/);
   assert.match(appShell, /Reports & Updates/);
   assert.match(appShell, /CommandPalette/);
+  assert.match(appShell, /QuickBookingCalendar/);
+  assert.match(appShell, /WhatsAppCostCalculator/);
+
+  const wabaCalc = readFileSync(new URL("../components/whatsapp-cost-calculator.tsx", import.meta.url), "utf8");
+  assert.match(wabaCalc, /createPortal/);
+  assert.match(wabaCalc, /Plan a Typical OPD Month/);
+
+  const quickCal = readFileSync(new URL("../components/quick-booking-calendar.tsx", import.meta.url), "utf8");
+  assert.match(quickCal, /createPortal/);
+  assert.match(quickCal, /\/api\/appointments\/quick-calendar/);
+  assert.match(quickCal, /QUICK ACCESS CALENDAR/);
+
+  const convUtils = readFileSync(new URL("../app/app/conversations/utils.ts", import.meta.url), "utf8");
+  assert.match(convUtils, /normalizeConversationText/);
 });

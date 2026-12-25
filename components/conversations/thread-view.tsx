@@ -120,23 +120,23 @@ export function ThreadView({
 
               return (
                 <div key={message.id} className="my-3 mx-auto max-w-md rounded-2xl border border-sky-200 bg-gradient-to-r from-sky-50 via-slate-50 to-emerald-50 p-3.5 shadow-xs text-slate-800">
-                  <div className="flex items-center justify-between pb-2 border-b border-sky-200/50 dark:border-sky-800/50">
+                  <div className="flex items-center justify-between pb-2 border-b border-sky-200/70">
                     <div className="flex items-center gap-2">
-                      <div className="size-7 rounded-lg bg-sky-500/15 text-sky-700 dark:text-sky-300 flex items-center justify-center border border-sky-400/30">
+                      <div className="size-7 rounded-lg bg-sky-100 text-sky-700 flex items-center justify-center border border-sky-200">
                         {isOutbound ? <PhoneOutgoing className="size-3.5" /> : <PhoneIncoming className="size-3.5" />}
                       </div>
                       <div>
-                        <span className="text-xs font-bold text-slate-900 dark:text-white">
+                        <span className="text-xs font-bold text-slate-900">
                           {isOutbound ? "AI Outbound Call" : "Inbound Voice Call"}
                         </span>
-                        <span className="text-xs text-slate-500 dark:text-slate-400 block">Maya Voice AI</span>
+                        <span className="text-xs text-slate-500 block">Maya Voice AI</span>
                       </div>
                     </div>
                     <div className="flex items-center gap-1.5">
-                      <span className="text-xs font-mono px-2 py-0.5 rounded-full bg-sky-100 text-sky-800 dark:bg-sky-900/50 dark:text-sky-200 font-semibold border border-sky-200 dark:border-sky-700">
+                      <span className="text-xs font-mono px-2 py-0.5 rounded-full bg-sky-100 text-sky-800 font-semibold border border-sky-200">
                         {durationLabel}
                       </span>
-                      <span className="text-xs uppercase tracking-wide px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-200 font-bold border border-emerald-200 dark:border-emerald-700">
+                      <span className="text-xs uppercase tracking-wide px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold border border-emerald-200">
                         {outcomeLabel}
                       </span>
                     </div>

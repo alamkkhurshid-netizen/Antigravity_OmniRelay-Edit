@@ -1,13 +1,19 @@
 import { Json, Message } from "./types";
 
+export function normalizeConversationText(text: string): string {
+  return text
+    .replace(/\b(?:Dr\.?\s+){2,}/gi, "Dr. ")
+    .replace(/^(Hello\s+Dr\.\s+[^,\n]+),\s*Sir\b/im, "$1");
+}
+
 export function object(value: unknown): Record<string, unknown> {
   return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
 }
 
 export function textFromContent(content: Json) {
   const value = object(content);
-  if (typeof value.text === "string" && value.text.trim()) return value.text;
-  if (typeof value.caption === "string" && value.caption.trim()) return value.caption;
+  if (typeof value.text === "string" && value.text.trim()) return normalizeConversationText(value.text);
+  if (typeof value.caption === "string" && value.caption.trim()) return normalizeConversationText(value.caption);
   const file = object(value.file);
   if (typeof file.name === "string") return `Attachment · ${file.name}`;
   if (typeof value.fileName === "string") return `Attachment · ${value.fileName}`;

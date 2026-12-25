@@ -53,6 +53,7 @@ import { PwaRegistration } from "./pwa-registration";
 import { SynthyconGuide } from "./omni-relay-guide";
 import { ProductTour } from "./product-tour";
 import { WhatsAppCostCalculator } from "./whatsapp-cost-calculator";
+import { QuickBookingCalendar } from "./quick-booking-calendar";
 import { CommandPalette } from "./app-shell/command-palette";
 
 type NavItem = readonly [
@@ -646,7 +647,7 @@ export function AppShell({
 
       {/* Main Content Area */}
       <main className="app-main min-w-0 flex-1 px-4 pb-24 sm:px-6 lg:px-8 lg:pb-12">
-        <header className="sticky top-0 z-20 -mx-4 mb-4 flex h-14 items-center justify-between gap-3 border-b border-slate-200/80 bg-white/95 px-4 backdrop-blur-sm sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
+        <header className="sticky top-0 z-20 -mx-4 mb-4 flex h-14 items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
           <div className="flex min-w-0 items-center gap-3">
             <button
               type="button"
@@ -680,6 +681,7 @@ export function AppShell({
                 Alerts off
               </span>
             )}
+            {!isVisitingDoctorOnly && <QuickBookingCalendar />}
             {!isVisitingDoctorOnly && <WhatsAppCostCalculator rates={whatsappRates} variant="header" />}
             {!isVisitingDoctorOnly && (
             <Link className="or-compact-control grid size-9 place-items-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-[#2E37A4] transition-colors" aria-label="Search patients & directory" href="/app/contacts">

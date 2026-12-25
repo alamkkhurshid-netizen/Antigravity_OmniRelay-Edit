@@ -37,7 +37,16 @@ export default async function IntegrationsPage() {
       status: "approved",
       variable_map: s.variable_map,
     }));
-    await supabase.from("channel_message_templates").upsert(seedRows, { onConflict: "organization_id,channel,event_type,language_code" });
+    const { error: seedErr } = await supabase
+      .from("channel_message_templates")
+      .upsert(seedRows, { onConflict: "organization_id,channel,event_type,language_code" });
+    if (seedErr && seedErr.message?.includes("channel_message_templates_event_type_check")) {
+      await supabase
+        .from("channel_message_templates")
+        .upsert(seedRows.filter((r) => r.event_type !== "booking_resume"), {
+          onConflict: "organization_id,channel,event_type,language_code",
+        });
+    }
     const { data: refreshed } = await supabase.from("channel_message_templates").select("id,event_type,provider_template_name,language_code,status,variable_map").eq("organization_id", organization.id).eq("channel", "whatsapp").order("event_type");
     if (refreshed && refreshed.length > 0) {
       templateList = refreshed;

@@ -85,7 +85,8 @@ export function FeedbackAnalyticsPanel() {
   };
 
   useEffect(() => {
-    loadData();
+    const id = window.setTimeout(() => void loadData(), 0);
+    return () => window.clearTimeout(id);
   }, []);
 
   const handleResolve = async (id: string) => {
@@ -140,7 +141,7 @@ export function FeedbackAnalyticsPanel() {
 
       <CardContent className="space-y-4">
         {migrationRequired && (
-          <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-700 dark:text-amber-300">
+          <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
             Database migration <code>20261205230000_patient_feedback_and_recordings.sql</code> is pending on this Supabase instance. Once applied, structured feedback and review clicks will populate here automatically.
           </div>
         )}

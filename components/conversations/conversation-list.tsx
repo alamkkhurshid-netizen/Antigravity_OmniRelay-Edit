@@ -2,7 +2,8 @@
 
 import { Search } from "lucide-react";
 import { Conversation, ContactAddress, Contact, Message } from "@/app/app/conversations/types";
-import { textFromContent, timeLabel } from "@/app/app/conversations/utils";
+import { normalizeConversationText, textFromContent, timeLabel } from "@/app/app/conversations/utils";
+import { stripDoctorHonorific } from "@/lib/format-doctor-name";
 
 interface ConversationListProps {
   mobilePanel: "list" | "thread";
@@ -31,11 +32,14 @@ export function ConversationList({
             <div className="flex gap-1.5 overflow-x-auto pb-0.5" aria-label="Recent contacts">
               {rows.slice(0, 5).map((conversation) => {
                 const contact = conversation.contact_address ? contactByAddress.get(conversation.contact_address) : null;
-                const name = contact?.contact?.name ?? conversation.name ?? "Contact";
+                const name = normalizeConversationText(contact?.contact?.name ?? conversation.name ?? "Contact");
+                const isDoctor = /^Dr\.\s+/i.test(name);
+                const chipLabel = isDoctor ? `Dr. ${stripDoctorHonorific(name).split(" ")[0]}` : name.split(" ")[0];
+                const avatarChar = (isDoctor ? stripDoctorHonorific(name) : name).slice(0, 1).toUpperCase();
                 return (
-                  <button type="button" className={`flex shrink-0 flex-col items-center gap-0.5 rounded-md px-1.5 py-1 text-xs text-muted-foreground transition hover:bg-accent hover:text-accent-foreground ${activeId === conversation.id ? "bg-accent text-accent-foreground" : ""}`} key={conversation.id} onClick={() => selectConversation(conversation.id)}>
-                    <span className="grid h-7 w-7 place-items-center rounded-full bg-secondary text-xs font-bold text-secondary-foreground">{name.slice(0, 1).toUpperCase()}</span>
-                    <span className="max-w-12 truncate">{name.split(" ")[0]}</span>
+                  <button type="button" className={`flex shrink-0 flex-col items-center gap-0.5 rounded-md px-2 py-1 text-xs text-slate-600 transition hover:bg-indigo-50/70 hover:text-[#2E37A4] cursor-pointer ${activeId === conversation.id ? "bg-indigo-50 text-[#2E37A4] font-semibold" : ""}`} key={conversation.id} onClick={() => selectConversation(conversation.id)}>
+                    <span className="grid h-7 w-7 place-items-center rounded-full bg-indigo-50 text-xs font-bold text-[#2E37A4]">{avatarChar}</span>
+                    <span className="max-w-16 truncate">{chipLabel}</span>
                   </button>
                 );
               })}
@@ -52,10 +56,11 @@ export function ConversationList({
         {rows.map((conversation) => {
           const last = messagesByConversation.get(conversation.id)?.at(-1);
           const contact = conversation.contact_address ? contactByAddress.get(conversation.contact_address) : null;
-          const name = contact?.contact?.name ?? conversation.name ?? conversation.contact_address ?? "Unknown contact";
+          const name = normalizeConversationText(contact?.contact?.name ?? conversation.name ?? conversation.contact_address ?? "Unknown contact");
+          const avatarChar = (/^Dr\.\s+/i.test(name) ? stripDoctorHonorific(name) : name).slice(0, 1).toUpperCase();
           return (
-            <button className={`mb-1 grid min-h-11 w-full grid-cols-[2rem_minmax(0,1fr)_auto] items-center gap-2 rounded-lg px-2 py-1.5 text-left transition ${activeId === conversation.id ? "bg-accent text-accent-foreground" : "hover:bg-muted"}`} onClick={() => selectConversation(conversation.id)} key={conversation.id}>
-              <span className="grid h-7 w-7 place-items-center rounded-full bg-secondary text-xs font-bold text-secondary-foreground">{name.slice(0, 1).toUpperCase()}</span>
+            <button className={`mb-1 grid min-h-11 w-full grid-cols-[2rem_minmax(0,1fr)_auto] items-center gap-2 rounded-lg px-2 py-1.5 text-left transition cursor-pointer ${activeId === conversation.id ? "bg-indigo-50 text-[#2E37A4]" : "hover:bg-slate-50"}`} onClick={() => selectConversation(conversation.id)} key={conversation.id}>
+              <span className="grid h-7 w-7 place-items-center rounded-full bg-indigo-50 text-xs font-bold text-[#2E37A4]">{avatarChar}</span>
               <span className="min-w-0">
                 <span className="block truncate text-xs font-semibold">{name}</span>
                 <span className="block truncate text-xs text-muted-foreground">{last ? textFromContent(last.content) : "Conversation started"}</span>

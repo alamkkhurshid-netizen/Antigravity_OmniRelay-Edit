@@ -222,18 +222,21 @@ export function CampaignWorkspace({
       const targetEvent = { care: "care_campaign", marketing: "marketing_campaign", emergency: "emergency_notice" }[type];
       const matchingTpl = templates.find((t) => t.event_type === targetEvent && t.status === "approved");
 
-      setF((prev) => ({
-        ...prev,
-        name: prev.name || defaultName,
-        campaignType: type,
-        templateId: prev.templateId || matchingTpl?.id || "",
-        resourceId: resourceId || prev.resourceId,
-        locationId: locationId || prev.locationId,
-        appointmentDate: appointmentDate || prev.appointmentDate,
-        messageNote: reason || prev.messageNote,
-        action: "notify_only",
-      }));
-      setOpen(true);
+      const id = window.setTimeout(() => {
+        setF((prev) => ({
+          ...prev,
+          name: prev.name || defaultName,
+          campaignType: type,
+          templateId: prev.templateId || matchingTpl?.id || "",
+          resourceId: resourceId || prev.resourceId,
+          locationId: locationId || prev.locationId,
+          appointmentDate: appointmentDate || prev.appointmentDate,
+          messageNote: reason || prev.messageNote,
+          action: "notify_only",
+        }));
+        setOpen(true);
+      }, 0);
+      return () => window.clearTimeout(id);
     }
   }, [searchParams, resources, templates]);
 
@@ -247,7 +250,8 @@ export function CampaignWorkspace({
   // Sync template selection when approved templates load or type changes
   useEffect(() => {
     if (!f.templateId && approved.length > 0) {
-      setF((prev) => ({ ...prev, templateId: approved[0].id }));
+      const id = window.setTimeout(() => setF((prev) => ({ ...prev, templateId: approved[0].id })), 0);
+      return () => window.clearTimeout(id);
     }
   }, [approved, f.templateId]);
 
@@ -304,7 +308,8 @@ export function CampaignWorkspace({
     }
 
     // 90 days ago cutoff for dormant filter
-    const ninetyDaysAgo = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).toISOString();
+    const cutoffMs = new Date().getTime() - 90 * 24 * 60 * 60 * 1000;
+    const ninetyDaysAgo = new Date(cutoffMs).toISOString();
     const recentPatientIds = new Set(
       appointments.filter((a) => a.starts_at >= ninetyDaysAgo).map((a) => a.patient_id).filter(Boolean)
     );
@@ -405,7 +410,7 @@ export function CampaignWorkspace({
     if (!r.ok) {
       setError(d.error ?? "Campaign could not be updated.");
     } else if (actionName === "send_test") {
-      alert(`Test message dispatched to ${extra?.testPhone || "phone"}! Check your WhatsApp.`);
+      setError(`Test message dispatched to ${extra?.testPhone || "phone"} — check WhatsApp.`);
     }
     router.refresh();
     setBusy(false);

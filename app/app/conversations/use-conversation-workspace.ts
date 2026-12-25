@@ -1,7 +1,7 @@
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { AiSuggestion, Contact, ContactAddress, Conversation, Message } from "./types";
-import { object, textFromContent } from "./utils";
+import { object, textFromContent, normalizeConversationText } from "./utils";
 import { useRealtimeMessages } from "./use-realtime-messages";
 
 export interface ActiveAttachment {
@@ -99,7 +99,8 @@ export function useConversationWorkspace(
   const active = conversations.find((item) => item.id === activeId) ?? null;
   const thread = active ? messagesByConversation.get(active.id) ?? [] : [];
   const linked = active?.contact_address ? (contactByAddress.get(active.contact_address) ?? null) : null;
-  const activeName = linked?.contact?.name ?? active?.name ?? active?.contact_address ?? "Unknown contact";
+  const rawActiveName = linked?.contact?.name ?? active?.name ?? active?.contact_address ?? "Unknown contact";
+  const activeName = normalizeConversationText(rawActiveName);
 
   function selectConversation(id: string) {
     setActiveId(id);

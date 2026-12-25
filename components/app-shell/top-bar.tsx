@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Bell, BellRing, Menu, Search, Sparkles } from "lucide-react";
 import { Brand } from "../brand";
+import { QuickBookingCalendar } from "../quick-booking-calendar";
 import { WhatsAppCostCalculator } from "../whatsapp-cost-calculator";
 import { NotificationItem, WhatsAppRate, notificationHref, notificationTime } from "./nav-config";
 
@@ -44,7 +45,7 @@ export function TopBar({
   signingOut,
 }: TopBarProps) {
   return (
-    <header className="sticky top-0 z-20 -mx-4 mb-5 flex min-h-16 items-center justify-between gap-3 border-b border-slate-200/80 bg-white/95 px-4 backdrop-blur-sm sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
+      <header className="sticky top-0 z-20 -mx-4 mb-4 flex h-14 items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
       <div className="flex min-w-0 items-center gap-3">
         <button
           type="button"
@@ -82,6 +83,7 @@ export function TopBar({
           </span>
         )}
 
+        <QuickBookingCalendar />
         <WhatsAppCostCalculator rates={whatsappRates} variant="header" />
 
         <button

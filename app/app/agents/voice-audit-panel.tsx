@@ -41,7 +41,8 @@ export function VoiceAuditPanel() {
   };
 
   useEffect(() => {
-    loadAudit();
+    const id = window.setTimeout(() => void loadAudit(), 0);
+    return () => window.clearTimeout(id);
   }, []);
 
   const handleAction = async (
@@ -108,13 +109,13 @@ export function VoiceAuditPanel() {
 
       <CardContent className="space-y-4">
         {migrationRequired && (
-          <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-700 dark:text-amber-300">
+          <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
             Database migration <code>20261206010000_synthycon_voice_audit_loop.sql</code> is pending on this Supabase instance.
           </div>
         )}
 
         {statusMessage && (
-          <div className="rounded-lg border border-teal-500/30 bg-teal-500/10 px-3 py-2 text-xs text-teal-700 dark:text-teal-300">
+          <div className="rounded-lg border border-teal-200 bg-teal-50 px-3 py-2 text-xs text-teal-800">
             {statusMessage}
           </div>
         )}
