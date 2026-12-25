@@ -18,6 +18,7 @@ export interface RoiMetrics {
   completedAppointments: number;
   confirmedAppointments: number;
   avgConsultationFee: number;
+  usedBenchmarkFee?: boolean;
   revenueBookedInr: number;
   noShowsPreventedInr: number;
   hoursSaved: number;
@@ -53,10 +54,10 @@ export function RoiHeroBanner({ metrics }: { metrics: RoiMetrics }) {
           <div>
             <div className="flex items-center gap-2">
               <span className="text-xs font-bold uppercase tracking-wider text-emerald-400">
-                Revenue & ROI Attribution Engine
+                Revenue &amp; ROI Attribution Engine
               </span>
               <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-semibold border border-emerald-500/30">
-                Live Moat
+                {metrics.usedBenchmarkFee ? "Model Estimate" : "Verified Fees"}
               </span>
             </div>
             <p className="text-xs text-slate-300 mt-0.5">

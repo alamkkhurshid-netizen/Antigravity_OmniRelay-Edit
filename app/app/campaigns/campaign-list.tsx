@@ -1,5 +1,7 @@
 "use client";
 
+import { useState } from "react";
+
 export type CampaignItem = {
   id: string;
   name: string;
@@ -26,6 +28,9 @@ export interface CampaignListProps {
 }
 
 export function CampaignList({ campaigns, busy, error, onAction }: CampaignListProps) {
+  const [testingId, setTestingId] = useState<string | null>(null);
+  const [testPhone, setTestPhone] = useState("+919831582626");
+
   return (
     <section className="campaign-panel">
       <header>
@@ -81,16 +86,40 @@ export function CampaignList({ campaigns, busy, error, onAction }: CampaignListP
                 )}
                 {["scheduled", "paused"].includes(c.status) && (
                   <>
-                    <button
-                      disabled={busy}
-                      onClick={() => {
-                        const phone = prompt("Enter mobile number to send a test WhatsApp preview:", "+919831582626");
-                        if (phone) onAction(c.id, "send_test", { testPhone: phone });
-                      }}
-                      title="Send a sample WhatsApp message to verify formatting before bulk dispatch"
-                    >
-                      Test
-                    </button>
+                    {testingId === c.id ? (
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <input
+                          type="tel"
+                          value={testPhone}
+                          onChange={(e) => setTestPhone(e.target.value)}
+                          placeholder="+919831582626"
+                          aria-label="Test WhatsApp phone number"
+                          className="h-8 w-36 rounded-lg border border-slate-300 bg-white px-2 text-xs text-slate-900"
+                        />
+                        <button
+                          type="button"
+                          disabled={busy || !testPhone.trim()}
+                          onClick={() => {
+                            onAction(c.id, "send_test", { testPhone: testPhone.trim() });
+                            setTestingId(null);
+                          }}
+                        >
+                          Send
+                        </button>
+                        <button type="button" onClick={() => setTestingId(null)}>
+                          Close
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => setTestingId(c.id)}
+                        title="Send a sample WhatsApp message to verify formatting before bulk dispatch"
+                      >
+                        Test
+                      </button>
+                    )}
                     <button disabled={busy} onClick={() => onAction(c.id, "send_now")}>
                       {c.audience_filter?.totalWaves && c.audience_filter.totalWaves > 1 && c.sent_count < c.eligible_count
                         ? "Send next wave"

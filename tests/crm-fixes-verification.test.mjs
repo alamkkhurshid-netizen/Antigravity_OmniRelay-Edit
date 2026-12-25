@@ -51,3 +51,51 @@ test("action-centre, operational-wallet, whatsapp-delivery, and doctor-name norm
   const convUtils = readFileSync(new URL("../app/app/conversations/utils.ts", import.meta.url), "utf8");
   assert.match(convUtils, /normalizeConversationText/);
 });
+
+test("navigation, pwa install, billing alignment, campaigns, agents, readiness, and css contrast hold", () => {
+  const brand = readFileSync(new URL("../components/brand.tsx", import.meta.url), "utf8");
+  assert.match(brand, /href\?: string/);
+  assert.match(brand, /Dashboard home/);
+
+  const appShell = readFileSync(new URL("../components/app-shell.tsx", import.meta.url), "utf8");
+  assert.match(appShell, /<Brand compact href="\/app" \/>/);
+  assert.match(appShell, /<Brand href="\/app"/);
+  assert.match(appShell, /<PwaInstallBanner \/>/);
+  assert.match(appShell, /Install App/);
+  assert.match(appShell, /Enable browser notifications/);
+  assert.doesNotMatch(appShell, /Enable PWA & push alerts/);
+
+  const pwaBanner = readFileSync(new URL("../components/pwa-install-banner.tsx", import.meta.url), "utf8");
+  assert.match(pwaBanner, /synthycon:open-pwa-install/);
+  assert.match(pwaBanner, /beforeinstallprompt/);
+
+  const appLayout = readFileSync(new URL("../app/app/layout.tsx", import.meta.url), "utf8");
+  assert.match(appLayout, /from\("entitlements"\)/);
+  assert.match(appLayout, /from\("saas_plans"\)/);
+
+  const billingPage = readFileSync(new URL("../app/app/billing/page.tsx", import.meta.url), "utf8");
+  assert.match(billingPage, /BillingTabs/);
+  assert.doesNotMatch(billingPage, /Paid access.*until.*not scheduled/);
+
+  const campaignsWorkspace = readFileSync(new URL("../app/app/campaigns/campaign-workspace.tsx", import.meta.url), "utf8");
+  assert.match(campaignsWorkspace, /e\.key === "Escape"/);
+  assert.match(campaignsWorkspace, /aria-modal="true"/);
+
+  const campaignList = readFileSync(new URL("../app/app/campaigns/campaign-list.tsx", import.meta.url), "utf8");
+  assert.doesNotMatch(campaignList, /\bprompt\(/);
+  assert.match(campaignList, /Test WhatsApp phone number/);
+
+  const knowledgeMetrics = readFileSync(new URL("../components/agents/knowledge-metrics.tsx", import.meta.url), "utf8");
+  assert.match(knowledgeMetrics, /text-slate-900/);
+  assert.doesNotMatch(knowledgeMetrics, /className="knowledge-metrics"/);
+
+  const readinessPage = readFileSync(new URL("../app/app/readiness/page.tsx", import.meta.url), "utf8");
+  assert.match(readinessPage, /Computed Gate Status/);
+  assert.match(readinessPage, /DEVELOPER &amp; QA HARNESS/);
+
+  const globalsCss = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
+  assert.equal((globalsCss.match(/color\s*:\s*var\(--muted\)/g) || []).length, 0);
+
+  const appointmentsPage = readFileSync(new URL("../app/app/appointments/page.tsx", import.meta.url), "utf8");
+  assert.ok(appointmentsPage.indexOf("<ReceptionBoard") < appointmentsPage.indexOf("<FollowUpReportsPanel"));
+});

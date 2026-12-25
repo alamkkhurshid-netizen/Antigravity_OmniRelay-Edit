@@ -18,6 +18,7 @@ import {
   ClipboardList,
   ContactRound,
   CreditCard,
+  Download,
   FileBarChart2,
   Globe,
   HeartPulse,
@@ -50,6 +51,7 @@ import {
 import { Brand } from "./brand";
 import { createClient } from "@/lib/supabase/client";
 import { PwaRegistration } from "./pwa-registration";
+import { PwaInstallBanner } from "./pwa-install-banner";
 import { SynthyconGuide } from "./omni-relay-guide";
 import { ProductTour } from "./product-tour";
 import { WhatsAppCostCalculator } from "./whatsapp-cost-calculator";
@@ -442,6 +444,7 @@ export function AppShell({
   return (
     <div className="flex min-h-screen bg-[#F5F7FA] text-slate-900">
       <PwaRegistration />
+      <PwaInstallBanner />
       {mobileNavOpen && (
         <button
           type="button"
@@ -490,11 +493,11 @@ export function AppShell({
         <div className={`mb-5 flex items-center ${sidebarCollapsed ? "lg:justify-center" : "justify-between"}`}>
           {sidebarCollapsed ? (
             <div className="hidden lg:block">
-              <Brand compact />
+              <Brand compact href="/app" />
             </div>
           ) : null}
           <div className={sidebarCollapsed ? "block lg:hidden" : "block"}>
-            <Brand className="h-9 w-40" />
+            <Brand href="/app" className="h-9 w-40" />
           </div>
           {!sidebarCollapsed && (
             <button
@@ -659,7 +662,7 @@ export function AppShell({
             >
               <Menu className="size-4" />
             </button>
-            <Brand compact className="lg:hidden shrink-0" />
+            <Brand compact href="/app" className="lg:hidden shrink-0" />
             <div className="min-w-0 flex items-baseline gap-2.5">
               <small className="hidden sm:inline text-xs font-bold uppercase tracking-wider text-[#2E37A4]">WORKSPACE</small>
               <span className="hidden sm:inline text-slate-300">/</span>
@@ -707,11 +710,11 @@ export function AppShell({
                 )}
               </button>
               {notificationsOpen && (
-                <section className="fixed inset-x-4 top-20 z-50 overflow-hidden rounded-2xl border border-[#d7e3ec] bg-white shadow-2xl sm:absolute sm:inset-x-auto sm:right-0 sm:top-12 sm:w-96" role="dialog" aria-label="Notifications">
-                  <header className="flex min-h-14 items-center justify-between border-b border-[#e8eef2] px-4 py-3">
+                <section className="fixed inset-x-4 top-20 z-50 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl sm:absolute sm:inset-x-auto sm:right-0 sm:top-12 sm:w-96" role="dialog" aria-label="Notifications">
+                  <header className="flex min-h-14 items-center justify-between border-b border-slate-100 px-4 py-3">
                     <div>
-                      <b className="block text-base text-[#173047]">Notifications</b>
-                      <span className="text-sm text-[#718397]">{unread ? `${unread} unread update${unread === 1 ? "" : "s"}` : "You are up to date"}</span>
+                      <b className="block text-sm font-bold text-slate-900">Notifications</b>
+                      <span className="text-xs font-medium text-slate-500">{unread ? `${unread} unread update${unread === 1 ? "" : "s"}` : "You are up to date"}</span>
                     </div>
                     <div className="flex items-center gap-2">
                       {unread > 0 && (
@@ -725,33 +728,33 @@ export function AppShell({
                               body: JSON.stringify({ all: true }),
                             }).catch(() => null);
                           }}
-                          className="rounded-lg px-2 py-1 text-xs font-semibold text-[#177b73] hover:bg-[#e6f4f1] cursor-pointer"
+                          className="rounded-lg px-2 py-1 text-xs font-semibold text-[#0F766E] hover:bg-teal-50 cursor-pointer"
                         >
                           Mark all read
                         </button>
                       )}
-                      <Link className="min-h-11 rounded-lg px-2 py-3 text-sm font-black text-[#177b73]" href="/app/team" onClick={() => setNotificationsOpen(false)}>
+                      <Link className="rounded-lg px-2 py-1.5 text-xs font-bold text-[#2E37A4] hover:bg-indigo-50" href="/app/team" onClick={() => setNotificationsOpen(false)}>
                         View all
                       </Link>
                     </div>
                   </header>
                   {browserAlertState === "default" && (
-                    <div className="flex items-center justify-between gap-3 border-b border-[#e8eef2] bg-teal-50/80 px-4 py-2.5 text-xs text-teal-900">
+                    <div className="flex items-center justify-between gap-3 border-b border-slate-100 bg-teal-50/80 px-4 py-2.5 text-xs text-teal-900">
                       <div className="flex items-center gap-2">
                         <BellRing className="size-4 shrink-0 text-teal-600" />
-                        <span>Enable PWA & push alerts for instant phone notifications</span>
+                        <span className="font-medium leading-snug">Enable browser notifications for instant clinic updates</span>
                       </div>
                       <button
                         type="button"
                         onClick={enableBrowserAlerts}
-                        className="shrink-0 rounded-lg bg-teal-600 px-2.5 py-1 text-xs font-bold text-white shadow-sm hover:bg-teal-700 cursor-pointer"
+                        className="shrink-0 rounded-lg bg-[#0F766E] px-2.5 py-1 text-xs font-bold text-white shadow-xs hover:bg-teal-800 cursor-pointer"
                       >
                         Enable
                       </button>
                     </div>
                   )}
                   {notifications.length ? (
-                    <div className="max-h-[min(28rem,calc(100vh-8rem))] overflow-y-auto">
+                    <div className="max-h-[min(26rem,calc(100vh-10rem))] overflow-y-auto divide-y divide-slate-100">
                       {notifications.map((item) => (
                         <Link
                           key={item.id}
@@ -765,27 +768,27 @@ export function AppShell({
                               body: JSON.stringify({ id: item.id }),
                             }).catch(() => null);
                           }}
-                          className="group flex min-h-20 gap-3 border-b border-[#eef2f5] px-4 py-3 last:border-b-0 hover:bg-[#f4fbfa]"
+                          className="group flex items-start gap-3 px-4 py-3 hover:bg-slate-50/90 transition-colors"
                         >
-                          <span className={`mt-0.5 grid size-9 shrink-0 place-items-center rounded-xl text-sm font-black ${item.priority === "urgent" ? "bg-rose-100 text-rose-700" : "bg-sky-100 text-sky-700"}`}>
+                          <span className={`mt-0.5 grid size-8 shrink-0 place-items-center rounded-xl text-xs font-bold ${item.priority === "urgent" ? "bg-rose-100 text-rose-700" : "bg-sky-100 text-sky-700"}`}>
                             {item.priority === "urgent" ? "!" : "i"}
                           </span>
                           <span className="min-w-0 flex-1">
-                            <b className="block text-sm leading-5 text-[#173047] group-hover:text-[#177b73]">{item.title}</b>
-                            {item.body && <span className="mt-0.5 block text-sm leading-5 text-[#637481]">{item.body}</span>}
-                            <small className="mt-1 block text-xs font-medium text-[#84939c]">
+                            <b className="block truncate text-xs font-bold text-slate-900 group-hover:text-[#2E37A4]">{item.title}</b>
+                            {item.body && <span className="mt-0.5 line-clamp-2 text-xs leading-relaxed text-slate-600">{item.body}</span>}
+                            <small className="mt-1 block text-[11px] font-medium text-slate-500">
                               {notificationTime(item.created_at)} · {item.priority === "urgent" ? "Needs action" : "Update"}
                             </small>
                           </span>
-                          <span className="self-center text-sm font-black text-[#177b73]">Open</span>
+                          <span className="mt-1 shrink-0 text-xs font-bold text-[#0F766E]">Open</span>
                         </Link>
                       ))}
                     </div>
                   ) : (
                     <div className="px-4 py-8 text-center">
-                      <Bell className="mx-auto size-6 text-[#83a4b8]" />
-                      <b className="mt-2 block text-base text-[#173047]">No unread notifications</b>
-                      <span className="mt-1 block text-sm text-[#718397]">New clinic updates will appear here.</span>
+                      <Bell className="mx-auto size-6 text-slate-400" />
+                      <b className="mt-2 block text-sm font-bold text-slate-900">No unread notifications</b>
+                      <span className="mt-1 block text-xs text-slate-500">New clinic updates will appear here.</span>
                     </div>
                   )}
                 </section>
@@ -815,6 +818,17 @@ export function AppShell({
                       Take a tour
                     </button>
                   )}
+                  <button
+                    type="button"
+                    className="rounded-lg px-2.5 py-2 text-left font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer flex items-center gap-2"
+                    onClick={() => {
+                      setAccountOpen(false);
+                      window.dispatchEvent(new Event("synthycon:open-pwa-install"));
+                    }}
+                  >
+                    <Download className="size-3.5 text-[#0F766E]" />
+                    Install App
+                  </button>
                   <button className="rounded-lg px-2.5 py-2 text-left font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-60 cursor-pointer" onClick={signOut} disabled={signingOut}>
                     {signingOut ? "Signing out…" : "Sign out"}
                   </button>

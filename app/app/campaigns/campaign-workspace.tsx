@@ -121,6 +121,23 @@ export function CampaignWorkspace({
   const [uploadingMedia, setUploadingMedia] = useState(false);
   const [mediaUploadError, setMediaUploadError] = useState("");
 
+  useEffect(() => {
+    if (!open && !voiceOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setOpen(false);
+        setVoiceOpen(false);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [open, voiceOpen]);
+
   const [f, setF] = useState({
     name: "",
     campaignType: "marketing",
@@ -462,8 +479,8 @@ export function CampaignWorkspace({
 
   return (
     <div className="mx-auto grid max-w-7xl gap-5 pb-12">
-      <section className="flex flex-col gap-4 rounded-2xl border border-slate-200/90 bg-white px-6 py-5 shadow-2xs sm:flex-row sm:items-center sm:justify-between mb-2">
-        <div className="max-w-2xl">
+      <section className="flex flex-col gap-4 rounded-2xl border border-slate-200/90 bg-white px-6 py-5 shadow-2xs sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0 flex-1 max-w-2xl">
           <span className="inline-flex items-center gap-2 rounded-full border border-[#2E37A4]/15 bg-[#EEF0FA] px-2.5 py-0.5 text-xs font-semibold tracking-wide text-[#2E37A4] uppercase">
             <span className="h-1.5 w-1.5 rounded-full bg-[#0F766E]" />
             HEALTHCARE BROADCAST &amp; OUTREACH
@@ -471,67 +488,77 @@ export function CampaignWorkspace({
           <h2 className="mt-2.5 text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
             Reach patients with verified health campaigns.
           </h2>
-          <p className="mt-1.5 text-sm text-slate-500 font-medium">
+          <p className="mt-1.5 text-sm text-slate-600 font-medium">
             Broadcast health packages, eye checkup camps, specialty recalls, and chamber disruptions to both registered CRM patients and external CSV lists.
           </p>
         </div>
-        
-        <div className="flex flex-wrap items-center gap-3 shrink-0">
+
+        <div className="flex items-center gap-3 shrink-0">
           <button
             type="button"
-            onClick={downloadSampleCsv}
-            className="inline-flex min-h-10 items-center justify-center rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 shadow-2xs transition-colors hover:bg-slate-50 cursor-pointer"
-          >
-            📥 Download Sample CSV
-          </button>
-          <button
-            type="button"
-            className="inline-flex min-h-10 items-center justify-center rounded-xl border border-[#0F766E]/25 bg-teal-50 px-4 text-sm font-semibold text-[#0F766E] transition-colors hover:bg-teal-100 cursor-pointer"
-            onClick={() => {
-              setError("");
-              setVoiceResult(null);
-              setVoiceOpen(true);
-            }}
-          >
-            📞 Launch Voice AI Campaign
-          </button>
-          <button
             className="inline-flex min-h-10 items-center justify-center rounded-xl bg-[#2E37A4] px-5 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-[#232a82] cursor-pointer"
             onClick={() => {
               setError("");
               setOpen(true);
             }}
           >
-            + Create New Campaign →
+            + Create New Campaign
           </button>
         </div>
       </section>
+
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/90 bg-white px-5 py-3 shadow-2xs">
+        <span className="text-xs font-semibold text-slate-600">
+          Broadcast channels &amp; CSV utilities
+        </span>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            onClick={downloadSampleCsv}
+            className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-700 shadow-2xs transition-colors hover:bg-slate-50 cursor-pointer"
+          >
+            Download Sample CSV
+          </button>
+          <button
+            type="button"
+            className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-xl border border-[#0F766E]/25 bg-teal-50 px-3.5 text-xs font-semibold text-[#0F766E] transition-colors hover:bg-teal-100 cursor-pointer"
+            onClick={() => {
+              setError("");
+              setVoiceResult(null);
+              setVoiceOpen(true);
+            }}
+          >
+            <PhoneCall className="size-3.5" />
+            Launch Voice AI Campaign
+          </button>
+        </div>
+      </div>
       {voiceResult && (
         <div className="rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm font-medium text-teal-900">
           {voiceResult}
         </div>
       )}
 
-      <section className="campaign-metrics">
-        <article>
-          <span>Registered CRM Patients</span>
-          <b>{patients.length}</b>
-          <small>Accumulated via Web, Bot & Voice</small>
+      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
+          <span className="block text-xs font-semibold text-slate-600">Registered CRM Patients</span>
+          <b className="mt-2 block text-2xl font-extrabold tracking-tight text-slate-900">{patients.length}</b>
+          <small className="mt-1 block text-xs font-medium text-slate-500">Accumulated via Web, Bot &amp; Voice</small>
         </article>
-        <article>
-          <span>Consented Audience</span>
-          <b>{patients.filter((p) => p.marketing_consent || p.care_communications_consent).length}</b>
-          <small>Active WhatsApp recipients</small>
+        <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
+          <span className="block text-xs font-semibold text-slate-600">Consented Audience</span>
+          <b className="mt-2 block text-2xl font-extrabold tracking-tight text-slate-900">{patients.filter((p) => p.marketing_consent || p.care_communications_consent).length}</b>
+          <small className="mt-1 block text-xs font-medium text-slate-500">Active WhatsApp recipients</small>
         </article>
-        <article>
-          <span>Delivered</span>
-          <b>{campaigns.reduce((n, c) => n + c.delivered_count, 0)}</b>
-          <small>{campaigns.reduce((n, c) => n + c.read_count, 0)} confirmed read</small>
+        <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
+          <span className="block text-xs font-semibold text-slate-600">Delivered</span>
+          <b className="mt-2 block text-2xl font-extrabold tracking-tight text-slate-900">{campaigns.reduce((n, c) => n + c.delivered_count, 0)}</b>
+          <small className="mt-1 block text-xs font-medium text-slate-500">{campaigns.reduce((n, c) => n + c.read_count, 0)} confirmed read</small>
         </article>
-        <article>
-          <span>Opt-Out Protection</span>
-          <b>{optOuts.length}</b>
-          <small>Auto-skipped on STOP</small>
+        <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
+          <span className="block text-xs font-semibold text-slate-600">Opt-Out Protection</span>
+          <b className="mt-2 block text-2xl font-extrabold tracking-tight text-slate-900">{optOuts.length}</b>
+          <small className="mt-1 block text-xs font-medium text-slate-500">Auto-skipped on STOP</small>
         </article>
       </section>
 
@@ -591,14 +618,20 @@ export function CampaignWorkspace({
 
       {/* Campaign Creation Modal */}
       {open && (
-        <div className="care-modal-backdrop">
-          <form className="care-modal max-w-4xl max-h-[92vh] overflow-y-auto" onSubmit={submit}>
+        <div
+          className="care-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Create Patient Campaign"
+          onClick={() => setOpen(false)}
+        >
+          <form className="care-modal max-w-4xl max-h-[92vh] overflow-y-auto" onClick={(e) => e.stopPropagation()} onSubmit={submit}>
             <header>
               <div>
                 <span className="app-eyebrow">HEALTHCARE BROADCAST WIZARD</span>
                 <h3>Create Patient Campaign</h3>
               </div>
-              <button type="button" onClick={() => setOpen(false)}>
+              <button type="button" aria-label="Close modal" onClick={() => setOpen(false)}>
                 ×
               </button>
             </header>
@@ -1094,14 +1127,20 @@ export function CampaignWorkspace({
       )}
 
       {voiceOpen && (
-        <div className="care-modal" onClick={() => setVoiceOpen(false)}>
+        <div
+          className="care-modal"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Launch Voice AI Campaign"
+          onClick={() => setVoiceOpen(false)}
+        >
           <form className="care-form" onClick={(e) => e.stopPropagation()} onSubmit={submitVoiceCampaign}>
             <header>
               <div>
                 <span className="app-eyebrow">OUTBOUND VOICE AI</span>
                 <h3>Launch Voice AI Campaign</h3>
               </div>
-              <button type="button" onClick={() => setVoiceOpen(false)}>×</button>
+              <button type="button" aria-label="Close voice campaign modal" onClick={() => setVoiceOpen(false)}>×</button>
             </header>
 
             <label className="wide">

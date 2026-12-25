@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import type { ReactNode } from "react";
 
 const MAIN_SITE_URL = (
@@ -39,19 +40,44 @@ export function MainSiteLink({
   );
 }
 
-export function Brand({ compact = false, className = "" }: { compact?: boolean; className?: string }) {
+export function Brand({
+  compact = false,
+  className = "",
+  href,
+}: {
+  compact?: boolean;
+  className?: string;
+  href?: string;
+}) {
+  const logo = (
+    /* The supplied brand raster must be rendered directly in Sites/Vinext. */
+    /* eslint-disable-next-line @next/next/no-img-element */
+    <img
+      src={compact ? "/brand/logos/synthycon-symbol.svg" : "/brand/logos/synthycon-logo.svg"}
+      alt="Synthycon"
+    />
+  );
+
+  if (href) {
+    return (
+      <Link
+        href={href}
+        className={`product-brand ${compact ? "compact" : ""} ${className}`}
+        title="Dashboard home"
+        aria-label="Dashboard home"
+      >
+        {logo}
+      </Link>
+    );
+  }
+
   return (
     <MainSiteLink
       className={`product-brand ${compact ? "compact" : ""} ${className}`}
       title="Return to Synthycon Home"
       ariaLabel="Synthycon Home"
     >
-      {/* The supplied brand raster must be rendered directly in Sites/Vinext. */}
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src={compact ? "/brand/logos/synthycon-symbol.svg" : "/brand/logos/synthycon-logo.svg"}
-        alt="Synthycon"
-      />
+      {logo}
     </MainSiteLink>
   );
 }

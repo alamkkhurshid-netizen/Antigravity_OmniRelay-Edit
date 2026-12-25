@@ -257,7 +257,7 @@ export function BillingWorkspace({
         </div>
       </div>
 
-      <div className="plan-grid">
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
         {plans.map((plan) => {
           const quote = calculateGeoBundleQuote({
             planId: plan.id,
@@ -268,36 +268,63 @@ export function BillingWorkspace({
           const hasGeoFeature = Boolean(plan.features?.geo_ai_growth) || quote.includeGeoAddon;
           const isTargetHighlight = highlightedPlan ? plan.id === highlightedPlan : plan.id === currentPlan;
           return (
-          <article className={isTargetHighlight ? "current" : ""} key={plan.id}>
-            <span>{plan.id === currentPlan ? status.toUpperCase() : "MONTHLY"}</span>
-            <h3>{plan.name}</h3>
-            <b>₹{(quote.totalBasePaise / 100).toLocaleString("en-IN")}<small>/month</small></b>
-            {quote.geoAddonPaise > 0 && (
-              <div className="text-xs font-semibold text-[#2E37A4]">
-                Base ₹{(quote.planBasePaise / 100).toLocaleString("en-IN")} + GEO ₹{(quote.geoAddonPaise / 100).toLocaleString("en-IN")}
-                {quote.extraBranchPaise > 0 ? ` + ${quote.extraBranchCount} extra br` : ""}
+          <article
+            className={`flex flex-col justify-between rounded-2xl border p-5 transition-all ${
+              isTargetHighlight
+                ? "border-[#2E37A4] bg-[#EEF0FA]/40 shadow-sm ring-1 ring-[#2E37A4]/20"
+                : "border-slate-200 bg-white shadow-2xs hover:border-slate-300"
+            }`}
+            key={plan.id}
+          >
+            <div>
+              <span className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider ${
+                plan.id === currentPlan ? "bg-[#0F766E]/10 text-[#0F766E]" : "bg-slate-100 text-slate-600"
+              }`}>
+                {plan.id === currentPlan ? `CURRENT · ${status.toUpperCase()}` : "MONTHLY"}
+              </span>
+              <h3 className="mt-2.5 text-lg font-bold text-slate-900">{plan.name}</h3>
+              <div className="mt-2 flex items-baseline gap-1">
+                <b className="text-2xl font-extrabold tracking-tight text-slate-900">
+                  ₹{(quote.totalBasePaise / 100).toLocaleString("en-IN")}
+                </b>
+                <small className="text-xs font-medium text-slate-500">/month</small>
               </div>
-            )}
-            <ul>
-              <li>{Math.max(plan.max_locations, quote.branchCount)} locations · Unlimited doctors</li>
-              <li>{plan.conversations_quota.toLocaleString("en-IN")} WhatsApp conversations</li>
-              <li>
-                {(plan.voice_minutes_quota ?? 0) > 0
-                  ? `${plan.voice_minutes_quota} Voice AI mins/mo${plan.overage_rate_paise ? ` (₹${(plan.overage_rate_paise / 100).toFixed(0)}/min overage)` : ""}`
-                  : "Voice AI not included"}
-              </li>
-              {Boolean(plan.features?.google_reviews_enabled) && <li>Google Reviews QR &amp; Geo-Grid SEO</li>}
-              {hasGeoFeature && <li className="font-semibold text-[#2E37A4]">AI Search (GEO/AEO) + GBP Autopilot</li>}
-              {Boolean(plan.features?.email_campaigns_enabled) && <li>Branded Email &amp; Roster Dispatch</li>}
-            </ul>
-            <button disabled={busy !== null} onClick={() => choose(plan)}>
+              {quote.geoAddonPaise > 0 && (
+                <div className="mt-1 text-xs font-semibold text-[#2E37A4]">
+                  Base ₹{(quote.planBasePaise / 100).toLocaleString("en-IN")} + GEO ₹{(quote.geoAddonPaise / 100).toLocaleString("en-IN")}
+                  {quote.extraBranchPaise > 0 ? ` + ${quote.extraBranchCount} extra branch` : ""}
+                </div>
+              )}
+              <ul className="mt-4 space-y-2 border-t border-slate-100 pt-4 text-xs text-slate-600">
+                <li>• {Math.max(plan.max_locations, quote.branchCount)} locations · Unlimited doctors</li>
+                <li>• {plan.conversations_quota.toLocaleString("en-IN")} WhatsApp conversations</li>
+                <li>
+                  • {(plan.voice_minutes_quota ?? 0) > 0
+                    ? `${plan.voice_minutes_quota} Voice AI mins/mo${plan.overage_rate_paise ? ` (₹${(plan.overage_rate_paise / 100).toFixed(0)}/min overage)` : ""}`
+                    : "Voice AI not included"}
+                </li>
+                {Boolean(plan.features?.google_reviews_enabled) && <li>• Google Reviews QR &amp; Geo-Grid SEO</li>}
+                {hasGeoFeature && <li className="font-semibold text-[#2E37A4]">• AI Search (GEO/AEO) + GBP Autopilot</li>}
+                {Boolean(plan.features?.email_campaigns_enabled) && <li>• Branded Email &amp; Roster Dispatch</li>}
+              </ul>
+            </div>
+            <button
+              type="button"
+              disabled={busy !== null}
+              onClick={() => choose(plan)}
+              className={`mt-5 w-full rounded-xl px-4 py-2.5 text-sm font-semibold transition-colors cursor-pointer disabled:opacity-60 ${
+                isTargetHighlight
+                  ? "bg-[#2E37A4] text-white hover:bg-[#232a82]"
+                  : "border border-slate-200 bg-slate-50 text-slate-900 hover:bg-slate-100"
+              }`}
+            >
               {busy === plan.id ? "Opening secure checkout…" : plan.id === currentPlan && status === "active" ? "Renew this plan" : `Choose ${plan.name}`}
             </button>
           </article>
         );
         })}
       </div>
-      <p className="billing-footnote">
+      <p className="text-xs text-slate-500">
         {business} is charged for one month after verified payment.
       </p>
     </>

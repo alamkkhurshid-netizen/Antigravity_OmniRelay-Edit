@@ -211,13 +211,32 @@ export default async function DashboardPage() {
 
   // Phase 2: ROI & Revenue Attribution Metrics
   const totalAppts = apptRows?.length ?? 0;
+  const activeVisitAppts = (apptRows ?? []).filter((a) => a.status === "completed" || a.status === "confirmed");
   const completedCount = apptRows?.filter((a) => a.status === "completed").length ?? 0;
   const confirmedCount = apptRows?.filter((a) => a.status === "confirmed").length ?? 0;
 
-  const avgFee = 800;
+  const verifiedFeesInr = activeVisitAppts
+    .map((a: any) => {
+      const payObj = Array.isArray(a.payment) ? a.payment[0] : a.payment;
+      const svcObj = Array.isArray(a.service) ? a.service[0] : a.service;
+      const paise = Number(payObj?.amount_paise ?? svcObj?.price_paise ?? 0);
+      return paise > 0 ? Math.round(paise / 100) : 0;
+    })
+    .filter((n) => n > 0);
+  const usedBenchmarkFee = verifiedFeesInr.length === 0;
+  const avgFee = usedBenchmarkFee
+    ? 800
+    : Math.round(verifiedFeesInr.reduce((acc, fee) => acc + fee, 0) / verifiedFeesInr.length);
   const effectiveCompleted = completedCount;
   const effectiveConfirmed = confirmedCount;
-  const revenueBookedInr = (effectiveCompleted + effectiveConfirmed) * avgFee;
+  const revenueBookedInr = usedBenchmarkFee
+    ? (effectiveCompleted + effectiveConfirmed) * avgFee
+    : activeVisitAppts.reduce((acc: number, a: any) => {
+        const payObj = Array.isArray(a.payment) ? a.payment[0] : a.payment;
+        const svcObj = Array.isArray(a.service) ? a.service[0] : a.service;
+        const paise = Number(payObj?.amount_paise ?? svcObj?.price_paise ?? 0);
+        return acc + (paise > 0 ? Math.round(paise / 100) : avgFee);
+      }, 0);
 
   const noShowsPreventedCount = Math.round((effectiveCompleted + effectiveConfirmed) * 0.22);
   const noShowsPreventedInr = noShowsPreventedCount * avgFee;
@@ -233,6 +252,7 @@ export default async function DashboardPage() {
     completedAppointments: effectiveCompleted,
     confirmedAppointments: effectiveConfirmed,
     avgConsultationFee: avgFee,
+    usedBenchmarkFee,
     revenueBookedInr,
     noShowsPreventedInr,
     hoursSaved,

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import Link from "next/link";
 import { PhoneCall, BookOpen, Sparkles, Bot } from "lucide-react";
 import { VoiceDashboard } from "./voice-dashboard";
 import { PremiumUpsell } from "./premium-upsell";
@@ -28,18 +29,18 @@ export function AgentsClientView({
       {/* Top Level Category Navigation Switcher */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-4">
         <div className="flex flex-wrap items-center gap-2">
-          {/* Tab 1: Voice AI Telephony (Active by default) */}
+          {/* Tab 1: Voice Agents (Active by default) */}
           <button
             type="button"
             onClick={() => setActiveTab("voice")}
-            className={`inline-flex items-center gap-2.5 rounded-xl px-4 py-2 text-sm font-semibold transition-all cursor-pointer ${
+            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition-all cursor-pointer ${
               activeTab === "voice"
                 ? "bg-[#2E37A4] text-white shadow-xs"
                 : "bg-white text-slate-700 hover:bg-slate-50 border border-slate-200"
             }`}
           >
             <PhoneCall className={`h-4 w-4 ${activeTab === "voice" ? "text-teal-300" : "text-slate-500"}`} />
-            <span>Voice AI Telephony</span>
+            <span>Voice Agents</span>
             <span
               className={`rounded-full px-2 py-0.5 text-xs font-bold ${
                 activeTab === "voice"
@@ -47,22 +48,22 @@ export function AgentsClientView({
                   : "bg-slate-100 text-slate-600"
               }`}
             >
-              2 Agents (Maya &amp; Rohan)
+              2
             </span>
           </button>
 
-          {/* Tab 2: Autonomous Executive Suite */}
+          {/* Tab 2: Executive Agents */}
           <button
             type="button"
             onClick={() => setActiveTab("executive")}
-            className={`inline-flex items-center gap-2.5 rounded-xl px-4 py-2 text-sm font-semibold transition-all cursor-pointer ${
+            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition-all cursor-pointer ${
               activeTab === "executive"
                 ? "bg-[#2E37A4] text-white shadow-xs"
                 : "bg-white text-slate-700 hover:bg-slate-50 border border-slate-200"
             }`}
           >
             <Bot className={`h-4 w-4 ${activeTab === "executive" ? "text-teal-300" : "text-slate-500"}`} />
-            <span>Autonomous Executive Suite</span>
+            <span>Executive Agents</span>
             <span
               className={`rounded-full px-2 py-0.5 text-xs font-bold ${
                 activeTab === "executive"
@@ -70,22 +71,22 @@ export function AgentsClientView({
                   : "bg-slate-100 text-slate-600"
               }`}
             >
-              4 Agents (CTO, Growth, Support, Admin)
+              4
             </span>
           </button>
 
-          {/* Tab 3: Knowledge Base & RAG Training */}
+          {/* Tab 3: Knowledge Base */}
           <button
             type="button"
             onClick={() => setActiveTab("knowledge")}
-            className={`inline-flex items-center gap-2.5 rounded-xl px-4 py-2 text-sm font-semibold transition-all cursor-pointer ${
+            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition-all cursor-pointer ${
               activeTab === "knowledge"
                 ? "bg-[#2E37A4] text-white shadow-xs"
                 : "bg-white text-slate-700 hover:bg-slate-50 border border-slate-200"
             }`}
           >
             <BookOpen className={`h-4 w-4 ${activeTab === "knowledge" ? "text-teal-300" : "text-slate-500"}`} />
-            <span>RAG Knowledge Base</span>
+            <span>Knowledge Base</span>
             <span
               className={`rounded-full px-2 py-0.5 text-xs font-bold ${
                 activeTab === "knowledge"
@@ -93,15 +94,19 @@ export function AgentsClientView({
                   : "bg-slate-100 text-slate-600"
               }`}
             >
-              {documents?.length || 0} Sources
+              {documents?.length || 0}
             </span>
           </button>
         </div>
 
-        {/* Global Cluster Status Indicator */}
-        <div className="hidden lg:flex items-center gap-2 text-xs text-muted-foreground">
-          <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
-          <span>Multi-modal cluster active</span>
+        {/* Direct link to full Knowledge Base workspace */}
+        <div className="flex items-center gap-2 text-xs text-slate-600">
+          <span className="h-2 w-2 rounded-full bg-emerald-500" />
+          <span>Voice &amp; WhatsApp grounded in{" "}
+            <Link href="/app/knowledge" className="font-semibold text-[#2E37A4] hover:underline">
+              Knowledge Base
+            </Link>
+          </span>
         </div>
       </div>
 

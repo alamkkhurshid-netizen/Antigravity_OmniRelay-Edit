@@ -23,8 +23,8 @@ export function ExecutiveHeader({
   doctors, downloadCsv
 }: ExecutiveHeaderProps) {
   return (
-    <section className="flex flex-col gap-4 rounded-2xl border border-slate-200/90 bg-white px-6 py-5 shadow-2xs md:flex-row md:items-center md:justify-between">
-      <div className="max-w-2xl">
+    <section className="flex flex-col gap-4 rounded-2xl border border-slate-200/90 bg-white px-6 py-5 shadow-2xs lg:flex-row lg:items-center lg:justify-between">
+      <div className="min-w-0 max-w-xl">
         <div className="flex flex-wrap items-center gap-2">
           <span className="inline-flex items-center gap-2 rounded-full border border-[#2E37A4]/15 bg-[#EEF0FA] px-2.5 py-0.5 text-xs font-semibold tracking-wide text-[#2E37A4] uppercase">
             <span className="h-1.5 w-1.5 rounded-full bg-[#0F766E]" />
@@ -32,14 +32,14 @@ export function ExecutiveHeader({
           </span>
         </div>
         <h1 className="mt-2.5 text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
-          {clinicName} Operations &amp; Value Analytics
+          {clinicName ? `${clinicName.trim()} — Operations & Value Analytics` : "Operations & Value Analytics"}
         </h1>
-        <p className="mt-1.5 text-sm text-slate-500 font-medium">
+        <p className="mt-1.5 text-sm text-slate-600 font-medium">
           Verified operational facts, queue delay benchmarks, and automated staff time savings.
         </p>
       </div>
 
-      <div className="flex flex-wrap items-center gap-3 shrink-0">
+      <div className="flex flex-wrap items-center gap-2.5">
         <WhatsAppLiveCounter 
           organizationId={organizationId} 
           initialCounts={initialWhatsappCounts} 

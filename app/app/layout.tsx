@@ -47,6 +47,8 @@ export default async function DashboardLayout({ children }: { children: React.Re
     { data: recentNotifications },
     { data: whatsappRates },
     { data: profile },
+    { data: entitlement },
+    { data: saasPlans },
     { data: subscription }
   ] = await Promise.all([
     supabase.rpc("is_oem_operator"),
@@ -60,6 +62,10 @@ export default async function DashboardLayout({ children }: { children: React.Re
     organization?.id
       ? supabase.from("onboarding_profiles").select("business_category").eq("organization_id", organization.id).maybeSingle()
       : Promise.resolve({ data: null }),
+    organization?.id
+      ? supabase.from("entitlements").select("plan_id,status").eq("organization_id", organization.id).maybeSingle()
+      : Promise.resolve({ data: null }),
+    supabase.from("saas_plans").select("id,name").eq("active", true),
     organization?.id
       ? supabase.from("saas_subscriptions").select("plan_id,status").eq("organization_id", organization.id).maybeSingle()
       : Promise.resolve({ data: null }),
@@ -80,15 +86,23 @@ export default async function DashboardLayout({ children }: { children: React.Re
 
   const workspaceName = organization?.name || "Synthycon Workspace";
   const workspaceLogoUrl = ((organization?.extra as { logo_url?: string } | null)?.logo_url) || null;
-  const planId = (subscription?.plan_id as string | undefined) || "free";
+  const planId =
+    (entitlement?.plan_id as string | undefined) ||
+    (subscription?.plan_id as string | undefined) ||
+    "free";
+  const matchedPlanName = (saasPlans as Array<{ id: string; name: string }> | null)?.find((p) => p.id === planId)?.name;
   const planLabels: Record<string, string> = {
     free: "Free Plan",
+    launch: "Launch",
+    pro_growth: "Pro Growth",
+    growth_crm: "Growth CRM",
+    hospital_scale: "Hospital Scale",
     booking_starter: "Booking Starter",
     whatsapp_pro: "WhatsApp Pro",
     ai_clinic_growth: "AI Growth",
     ai_voice_scale: "Voice Scale",
   };
-  const workspacePlanLabel = planLabels[planId] || "Free Plan";
+  const workspacePlanLabel = matchedPlanName || planLabels[planId] || "Free Plan";
 
   return (
     <AppShell

@@ -4,6 +4,7 @@ import { BillingWorkspace } from "./billing-workspace";
 import { OperationalWallet } from "./operational-wallet";
 import { BillingControls } from "./billing-controls";
 import { ActiveWallet } from "./active-wallet";
+import { BillingTabs } from "./billing-tabs";
 
 export default async function BillingPage({
   searchParams,
@@ -40,7 +41,20 @@ export default async function BillingPage({
     supabase.schema("billing").from("tenant_pricing_tiers").select("tier_name,markup_percentage").eq("organization_id",organization.id).maybeSingle()
   ]);
   const accessEnd=entitlement?.status==="active"?entitlement.current_period_end:entitlement?.trial_ends_at;
-  const endLabel=accessEnd?new Intl.DateTimeFormat("en-IN",{day:"numeric",month:"long",year:"numeric"}).format(new Date(accessEnd)):"not scheduled";
+  const endLabel=accessEnd?new Intl.DateTimeFormat("en-IN",{day:"numeric",month:"long",year:"numeric"}).format(new Date(accessEnd)):null;
+  const activePlanObj=(plans??[]).find((p)=>p.id===entitlement?.plan_id);
+  const activePlanName=activePlanObj?.name??(entitlement?.plan_id?entitlement.plan_id.replaceAll("_"," "):"Launch Plan");
+  const accessTitle=endLabel
+    ? `${entitlement?.status==="active"?"Active plan":"Trial access"} until ${endLabel}`
+    : entitlement?.status==="active"
+      ? `${activePlanName} · Active subscription`
+      : `${activePlanName} · Setup & trial`;
+  const accessSubtitle=endLabel
+    ? `${activePlanName} plan · automatic invoicing and workspace controls are active.`
+    : `${activePlanName} plan · renewal cycle will reflect here once automatic checkout or tax invoicing is scheduled.`;
+  const defaultTab=(initialPlan||initialGeoAddon)?"plans":query.tab==="usage"?"usage":query.tab==="invoices"?"invoices":"overview";
+  const isTestGateway=(process.env.RAZORPAY_KEY_ID??"").startsWith("rzp_test_");
+
   return <section className="mx-auto grid max-w-7xl gap-5 pb-12">
     <div className="flex flex-col gap-4 rounded-2xl border border-slate-200/90 bg-white px-6 py-5 shadow-2xs sm:flex-row sm:items-center sm:justify-between">
       <div className="max-w-2xl">
@@ -49,15 +63,20 @@ export default async function BillingPage({
           CURRENT ACCESS
         </span>
         <h2 className="mt-2.5 text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
-          {entitlement?.status === "active" ? "Paid access" : "Trial access"} until {endLabel}
+          {accessTitle}
         </h2>
-        <p className="mt-1.5 text-sm text-slate-500 font-medium">
-          {entitlement?.plan_id ?? "launch"} plan · clinic access remains available while payment recovery is validated.
+        <p className="mt-1.5 text-sm text-slate-600 font-medium">
+          {accessSubtitle}
         </p>
       </div>
       
       <div className="flex flex-wrap items-center gap-3 shrink-0">
-        <div className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2 text-xs font-semibold text-slate-700">
+        <div className="inline-flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2 text-xs font-semibold text-slate-700">
+          <div className="flex flex-col text-left">
+            <span className="text-slate-500">Plan</span>
+            <span className="font-bold text-slate-900">{activePlanName}</span>
+          </div>
+          <span className="h-6 w-px bg-slate-200" />
           <div className="flex flex-col text-right">
             <span className="text-slate-500">Status</span>
             <span className={entitlement?.status === "active" ? "text-[#0F766E] uppercase font-bold" : "text-amber-700 uppercase font-bold"}>{entitlement?.status ?? "pending"}</span>
@@ -65,28 +84,51 @@ export default async function BillingPage({
         </div>
       </div>
     </div>
-    <BillingWorkspace
-      plans={plans??[]}
-      currentPlan={entitlement?.plan_id??null}
-      status={entitlement?.status??"pending"}
-      isTest={(process.env.RAZORPAY_KEY_ID??"").startsWith("rzp_test_")}
-      business={organization.name}
-      initialIncludeGeo={initialGeoAddon}
-      initialBranches={initialBranchCount}
-      highlightedPlan={initialPlan}
-    />
-    
-    <div className="my-8">
-      <ActiveWallet
-        wallet={wallet ?? null}
-        tier={tier ?? null}
-        organizationId={organization.id}
-        isTest={(process.env.RAZORPAY_KEY_ID ?? "").startsWith("rzp_test_")}
-      />
-    </div>
 
-    <OperationalWallet business={organization.name} usage={usage??[]} rates={rates??[]}/>
-    <BillingControls usage={usage??[]} rates={rates??[]}/>
-    <div className="billing-ledger"><article><span>INVOICES & PAYMENTS</span><h3>{invoices?.length??0} paid invoices</h3>{invoices?.length?invoices.map(invoice=><div className="billing-row flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 p-3 bg-slate-50 sm:bg-transparent rounded-xl sm:rounded-none" key={invoice.id}><div className="min-w-0"><b className="text-sm text-slate-800">{invoice.invoice_number}</b><small className="block text-xs text-slate-500">{invoice.plan_id} · {new Intl.DateTimeFormat("en-IN",{day:"numeric",month:"short",year:"numeric"}).format(new Date(invoice.issued_at))}</small></div><div className="flex items-center gap-3 self-end sm:self-auto"><span className="font-bold text-slate-900">₹{invoice.total_paise/100}</span><i className={`rounded-full px-2.5 py-1 text-xs font-bold uppercase ${invoice.status}`}>{invoice.status}</i></div></div>):orders?.length?orders.map(order=><div className="billing-row flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 p-3 bg-slate-50 sm:bg-transparent rounded-xl sm:rounded-none" key={order.id}><div className="min-w-0"><b className="text-sm text-slate-800">{order.plan_id}</b><small className="block text-xs text-slate-500">{new Intl.DateTimeFormat("en-IN",{day:"numeric",month:"short",year:"numeric"}).format(new Date(order.created_at))}</small></div><div className="flex items-center gap-3 self-end sm:self-auto"><span className="font-bold text-slate-900">₹{order.amount_paise/100}</span><i className={`rounded-full px-2.5 py-1 text-xs font-bold uppercase ${order.status}`}>{order.status}</i></div></div>):<p>No subscription payments yet.</p>}</article><article><span>REMINDER CENTRE</span><h3>{notices?.length??0} current notices</h3>{notices?.length?notices.map(notice=><div className="billing-row flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 p-3 bg-slate-50 sm:bg-transparent rounded-xl sm:rounded-none" key={notice.id}><div className="min-w-0"><b className="text-sm text-slate-800">{notice.notice_type.replaceAll("_"," ")}</b><small className="block text-xs text-slate-500">{new Intl.DateTimeFormat("en-IN",{day:"numeric",month:"short"}).format(new Date(notice.scheduled_for))}</small></div><i className={`self-end sm:self-auto rounded-full px-2.5 py-1 text-xs font-bold uppercase ${notice.status}`}>{notice.status}</i></div>):<p>Nothing needs your attention.</p>}</article></div>
+    <BillingTabs
+      defaultTab={defaultTab}
+      plansCount={(plans ?? []).length}
+      invoicesCount={invoices?.length ?? orders?.length ?? 0}
+      overviewContent={
+        <ActiveWallet
+          wallet={wallet ?? null}
+          tier={tier ?? null}
+          organizationId={organization.id}
+          isTest={isTestGateway}
+        />
+      }
+      plansContent={
+        <BillingWorkspace
+          plans={plans??[]}
+          currentPlan={entitlement?.plan_id??null}
+          status={entitlement?.status??"pending"}
+          isTest={isTestGateway}
+          business={organization.name}
+          initialIncludeGeo={initialGeoAddon}
+          initialBranches={initialBranchCount}
+          highlightedPlan={initialPlan}
+        />
+      }
+      usageContent={
+        <>
+          <OperationalWallet business={organization.name} usage={usage??[]} rates={rates??[]}/>
+          <BillingControls usage={usage??[]} rates={rates??[]}/>
+        </>
+      }
+      invoicesContent={
+        <div className="grid gap-5 md:grid-cols-2">
+          <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs space-y-3">
+            <span className="text-xs font-bold uppercase tracking-wider text-[#2E37A4]">INVOICES &amp; PAYMENTS</span>
+            <h3 className="text-lg font-bold text-slate-900">{invoices?.length??0} paid invoices</h3>
+            {invoices?.length?invoices.map(invoice=><div className="flex items-center justify-between gap-2 rounded-xl border border-slate-100 bg-slate-50/80 p-3" key={invoice.id}><div className="min-w-0"><b className="text-sm text-slate-900">{invoice.invoice_number}</b><small className="block text-xs text-slate-500">{invoice.plan_id.replaceAll("_"," ")} · {new Intl.DateTimeFormat("en-IN",{day:"numeric",month:"short",year:"numeric"}).format(new Date(invoice.issued_at))}</small></div><div className="flex items-center gap-3"><span className="font-bold text-slate-900">₹{invoice.total_paise/100}</span><i className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-bold not-italic uppercase text-emerald-800">{invoice.status}</i></div></div>):orders?.length?orders.map(order=><div className="flex items-center justify-between gap-2 rounded-xl border border-slate-100 bg-slate-50/80 p-3" key={order.id}><div className="min-w-0"><b className="text-sm text-slate-900">{order.plan_id.replaceAll("_"," ")}</b><small className="block text-xs text-slate-500">{new Intl.DateTimeFormat("en-IN",{day:"numeric",month:"short",year:"numeric"}).format(new Date(order.created_at))}</small></div><div className="flex items-center gap-3"><span className="font-bold text-slate-900">₹{order.amount_paise/100}</span><i className="rounded-full bg-slate-200 px-2.5 py-0.5 text-xs font-bold not-italic uppercase text-slate-700">{order.status}</i></div></div>):<p className="text-sm text-slate-500">No subscription payments recorded yet.</p>}
+          </article>
+          <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs space-y-3">
+            <span className="text-xs font-bold uppercase tracking-wider text-[#0F766E]">REMINDER CENTRE</span>
+            <h3 className="text-lg font-bold text-slate-900">{notices?.length??0} billing notices</h3>
+            {notices?.length?notices.map(notice=><div className="flex items-center justify-between gap-2 rounded-xl border border-slate-100 bg-slate-50/80 p-3" key={notice.id}><div className="min-w-0"><b className="text-sm text-slate-900">{notice.notice_type.replaceAll("_"," ")}</b><small className="block text-xs text-slate-500">{new Intl.DateTimeFormat("en-IN",{day:"numeric",month:"short"}).format(new Date(notice.scheduled_for))}</small></div><i className="rounded-full bg-slate-200 px-2.5 py-0.5 text-xs font-bold not-italic uppercase text-slate-700">{notice.status}</i></div>):<p className="text-sm text-slate-500">Nothing needs your attention.</p>}
+          </article>
+        </div>
+      }
+    />
   </section>;
 }
