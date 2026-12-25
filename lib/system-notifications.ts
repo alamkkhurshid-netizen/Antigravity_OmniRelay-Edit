@@ -2,6 +2,21 @@ import "server-only";
 
 import { createAdminClient } from "@/lib/supabase/admin";
 
+const syncTimestamps = new Map<string, number>();
+
+/**
+ * Throttles repetitive background reconciliations across rapid CRM navigations/polls
+ * on the same warm server instance.
+ */
+export function shouldRunOrgSync(key: string, cooldownMs = 60_000): boolean {
+  const now = Date.now();
+  const prev = syncTimestamps.get(key) ?? 0;
+  if (now - prev < cooldownMs) return false;
+  if (syncTimestamps.size > 500) syncTimestamps.clear();
+  syncTimestamps.set(key, now);
+  return true;
+}
+
 export interface SystemNotificationResult {
   created: number;
 }
@@ -227,7 +242,8 @@ export async function getUnreadConversationsCount(organizationId: string): Promi
       .select("conversation_id,direction,timestamp")
       .eq("organization_id", organizationId)
       .in("conversation_id", convIds)
-      .order("timestamp", { ascending: false });
+      .order("timestamp", { ascending: false })
+      .limit(250);
 
     if (!messages || messages.length === 0) return 0;
 

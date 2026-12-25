@@ -42,8 +42,9 @@ export async function middleware(request: NextRequest) {
     }
   );
 
-  // Refresh session if expired
-  const { data: { user } } = await supabase.auth.getUser();
+  // Skip Supabase Auth round-trip on /api/* requests; route handlers enforce their own auth/getWorkspace().
+  const isApiRoute = url.pathname.startsWith('/api/');
+  const { data: { user } } = isApiRoute ? { data: { user: null } } : await supabase.auth.getUser();
 
   // Dedicated CRM subdomain routing (e.g. care.synthycon.com)
   if (host.startsWith("care.") && url.pathname === "/") {

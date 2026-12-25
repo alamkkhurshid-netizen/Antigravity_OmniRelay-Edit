@@ -166,6 +166,7 @@ export function Sidebar({
                           : "border-transparent text-slate-600 hover:border-slate-200/70 hover:bg-slate-50 hover:text-slate-900"
                       }`}
                       href={href}
+                      prefetch={false}
                       key={label}
                       title={label}
                     >

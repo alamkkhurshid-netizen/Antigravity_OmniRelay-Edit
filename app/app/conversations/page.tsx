@@ -27,17 +27,19 @@ export default async function ConversationsPage() {
       .from("messages")
       .select("id,conversation_id,external_id,direction,content,status,timestamp,agent_id")
       .eq("organization_id", organization.id)
-      .order("timestamp", { ascending: true })
-      .limit(1000),
+      .order("timestamp", { ascending: false })
+      .limit(500),
     supabase
       .from("contacts_addresses")
       .select("address,contact_id,extra,status")
       .eq("organization_id", organization.id)
-      .eq("service", "whatsapp"),
+      .eq("service", "whatsapp")
+      .limit(500),
     supabase
       .from("contacts")
       .select("id,name,status,extra")
-      .eq("organization_id", organization.id),
+      .eq("organization_id", organization.id)
+      .limit(500),
     supabase
       .from("agents")
       .select("id,name,picture,ai,user_id")
@@ -93,7 +95,7 @@ export default async function ConversationsPage() {
     }];
   });
 
-  const allMessages = [...(messages ?? []), ...voiceMessages].sort(
+  const allMessages = [...([...(messages ?? [])].reverse()), ...voiceMessages].sort(
     (a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime()
   );
 

@@ -6,6 +6,9 @@ const nextConfig: NextConfig = {
     // TypeScript is strictly validated in CI with dedicated 4GB heap via `npm run typecheck`
     ignoreBuildErrors: true,
   },
+  experimental: {
+    optimizePackageImports: ["lucide-react"],
+  },
 };
 
 export default withSentryConfig(nextConfig, {

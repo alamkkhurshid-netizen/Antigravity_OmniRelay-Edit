@@ -17,6 +17,7 @@ export function MobileNav({ pathname, criticalCount, onOpenSidebar }: MobileNavP
     >
       <Link
         href="/app"
+        prefetch={false}
         className={`flex min-h-[44px] min-w-[56px] flex-col items-center justify-center rounded-xl px-2 py-1 text-xs font-semibold transition-colors ${
           pathname === "/app" ? "text-[#2E37A4]" : "text-slate-600 hover:text-[#2E37A4]"
         }`}
@@ -26,6 +27,7 @@ export function MobileNav({ pathname, criticalCount, onOpenSidebar }: MobileNavP
       </Link>
       <Link
         href="/app/analytics"
+        prefetch={false}
         className={`flex min-h-[44px] min-w-[56px] flex-col items-center justify-center rounded-xl px-2 py-1 text-xs font-semibold transition-colors ${
           pathname === "/app/analytics" ? "text-[#2E37A4]" : "text-slate-600 hover:text-[#2E37A4]"
         }`}
@@ -35,6 +37,7 @@ export function MobileNav({ pathname, criticalCount, onOpenSidebar }: MobileNavP
       </Link>
       <Link
         href="/app/appointments"
+        prefetch={false}
         className={`flex min-h-[44px] min-w-[56px] flex-col items-center justify-center rounded-xl px-2 py-1 text-xs font-semibold transition-colors ${
           pathname === "/app/appointments" ? "text-[#2E37A4]" : "text-slate-600 hover:text-[#2E37A4]"
         }`}
@@ -44,6 +47,7 @@ export function MobileNav({ pathname, criticalCount, onOpenSidebar }: MobileNavP
       </Link>
       <Link
         href="/app/action-centre"
+        prefetch={false}
         className={`relative flex min-h-[44px] min-w-[56px] flex-col items-center justify-center rounded-xl px-2 py-1 text-xs font-semibold transition-colors ${
           pathname === "/app/action-centre" ? "text-[#2E37A4]" : "text-slate-600 hover:text-[#2E37A4]"
         }`}

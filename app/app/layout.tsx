@@ -1,6 +1,8 @@
+import { unstable_cache } from "next/cache";
 import { redirect } from "next/navigation";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { getWorkspace } from "@/lib/workspace";
-import { refreshSystemNotifications } from "@/lib/system-notifications";
+import { refreshSystemNotifications, shouldRunOrgSync } from "@/lib/system-notifications";
 import { AppShell } from "@/components/app-shell";
 import "../appointments-refresh.css";
 import "../clinic-operations-refresh.css";
@@ -10,11 +12,33 @@ import "../conversations-layout-refactor.css";
 import "../typography-polish.css";
 import "../workspace-ux-system.css";
 
+const getCachedWhatsappRates = unstable_cache(
+  async () => {
+    try {
+      const admin = createAdminClient();
+      const { data } = await admin
+        .from("whatsapp_rate_cards")
+        .select("message_category,base_rate_paise,platform_fee_paise,source_version,verification_status")
+        .eq("channel", "whatsapp")
+        .eq("country_code", "IN")
+        .in("verification_status", ["draft", "verified"]);
+      return data ?? [];
+    } catch {
+      return null;
+    }
+  },
+  ["whatsapp-rate-cards-in"],
+  { revalidate: 3600 }
+);
+
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const { supabase, organization, user, workspace, isVisitingDoctorOnly, doctorProfile } = await getWorkspace();
   if (!user) redirect("/login");
 
-  // Parallelize operator check, invitations, notifications, profile, and alert refresh in one concurrent batch
+  const runHeavySync = organization?.id ? shouldRunOrgSync(`layout:${organization.id}`, 90_000) : false;
+  const cachedRates = await getCachedWhatsappRates();
+
+  // Parallelize light reads cleanly; gate heavy write reconciliations on 90s cooldown
   const [
     { data: isOperator },
     ,
@@ -26,18 +50,20 @@ export default async function DashboardLayout({ children }: { children: React.Re
     { data: subscription }
   ] = await Promise.all([
     supabase.rpc("is_oem_operator"),
-    supabase.rpc("accept_workspace_invitations"),
+    runHeavySync ? supabase.rpc("accept_workspace_invitations") : Promise.resolve({ data: null }),
     supabase.from("app_notifications").select("id", { count: "exact", head: true }).eq("recipient_user_id", user.id).is("read_at", null),
     supabase.from("app_notifications").select("id,title,body,href,priority,escalation_level,created_at").eq("recipient_user_id", user.id).eq("notification_type", "serious_action").is("read_at", null).order("escalation_level",{ascending:false}).order("created_at", { ascending: false }).limit(5),
     supabase.from("app_notifications").select("id,title,body,href,priority,escalation_level,created_at").eq("recipient_user_id", user.id).order("created_at", { ascending: false }).limit(8),
-    supabase.from("whatsapp_rate_cards").select("message_category,base_rate_paise,platform_fee_paise,source_version,verification_status").eq("channel","whatsapp").eq("country_code","IN").in("verification_status",["draft","verified"]),
+    cachedRates !== null
+      ? Promise.resolve({ data: cachedRates })
+      : supabase.from("whatsapp_rate_cards").select("message_category,base_rate_paise,platform_fee_paise,source_version,verification_status").eq("channel","whatsapp").eq("country_code","IN").in("verification_status",["draft","verified"]),
     organization?.id
       ? supabase.from("onboarding_profiles").select("business_category").eq("organization_id", organization.id).maybeSingle()
       : Promise.resolve({ data: null }),
     organization?.id
       ? supabase.from("saas_subscriptions").select("plan_id,status").eq("organization_id", organization.id).maybeSingle()
       : Promise.resolve({ data: null }),
-    organization?.id
+    organization?.id && runHeavySync
       ? Promise.all([
           supabase.rpc("refresh_priority_action_alerts", { p_organization_id: organization.id }),
           refreshSystemNotifications(organization.id).catch(() => ({ created: 0 })),

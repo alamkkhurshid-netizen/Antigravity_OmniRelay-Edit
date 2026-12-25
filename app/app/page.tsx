@@ -16,7 +16,6 @@ import {
   Stethoscope,
   UsersRound,
 } from "lucide-react";
-import { createClient } from "@/lib/supabase/server";
 import { getWorkspace } from "@/lib/workspace";
 import { WorkspaceHero } from "@/components/workspace-hero";
 import { RoiHeroBanner, RoiMetrics } from "@/components/dashboard/roi-hero-banner";
@@ -26,16 +25,10 @@ import {
 } from "@/components/dashboard/executive-dashboard-switcher";
 
 export default async function DashboardPage() {
-  const { isVisitingDoctorOnly } = await getWorkspace();
+  const { supabase, organization, isVisitingDoctorOnly } = await getWorkspace();
   if (isVisitingDoctorOnly) redirect("/app/my-chambers");
-  const supabase = await createClient();
-  const { data: organizations } = await supabase
-    .from("organizations")
-    .select("id,name,created_at,extra")
-    .order("created_at", { ascending: false })
-    .limit(1);
 
-  if (!organizations?.length) {
+  if (!organization) {
     return (
       <section className="mx-auto my-12 max-w-md rounded-xl border border-slate-200 bg-white p-8 text-center shadow-xs">
         <span className="text-xs font-bold tracking-widest text-slate-400 uppercase">First things first</span>
@@ -53,7 +46,6 @@ export default async function DashboardPage() {
     );
   }
 
-  const organization = organizations[0];
   const istKey = (d: Date) =>
     new Intl.DateTimeFormat("en-CA", {
       timeZone: "Asia/Kolkata",
@@ -61,8 +53,10 @@ export default async function DashboardPage() {
       month: "2-digit",
       day: "2-digit",
     }).format(d);
-  const todayIst = istKey(new Date());
+  const now = new Date();
+  const todayIst = istKey(now);
   const monthStartIso = new Date(`${todayIst.slice(0, 7)}-01T00:00:00+05:30`).toISOString();
+  const ninetyDaysAgoIso = new Date(now.getTime() - 90 * 24 * 60 * 60 * 1000).toISOString();
 
   const [
     { data: entitlements },
@@ -118,11 +112,16 @@ export default async function DashboardPage() {
     supabase
       .from("appointments")
       .select("id,status,starts_at,payment_status,source,resource:booking_resources(name),service:organization_services(price_paise),payment:booking_payments(payment_mode,amount_paise,status)")
-      .eq("organization_id", organization.id),
+      .eq("organization_id", organization.id)
+      .gte("starts_at", ninetyDaysAgoIso)
+      .order("starts_at", { ascending: false })
+      .limit(1000),
     supabase
       .from("voice_call_logs")
       .select("id,direction,duration_seconds,outcome,created_at")
-      .eq("org_id", organization.id),
+      .eq("org_id", organization.id)
+      .gte("created_at", ninetyDaysAgoIso)
+      .limit(500),
     supabase
       .from("app_notifications")
       .select("id,title,body,notification_type,href,created_at")
@@ -148,13 +147,15 @@ export default async function DashboardPage() {
       .eq("organization_id", organization.id)
       .eq("service", "whatsapp")
       .eq("direction", "outgoing")
-      .gte("timestamp", monthStartIso),
+      .gte("timestamp", monthStartIso)
+      .limit(1500),
     supabase
       .from("reminder_events")
       .select("id,event_type,status,sent_at")
       .eq("organization_id", organization.id)
       .eq("channel", "whatsapp")
-      .gte("sent_at", monthStartIso),
+      .gte("sent_at", monthStartIso)
+      .limit(1000),
   ]);
 
   const trialEndsLabel = entitlements?.trial_ends_at

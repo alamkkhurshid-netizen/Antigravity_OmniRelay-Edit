@@ -19,11 +19,8 @@ export const metadata = {
 };
 
 export default async function AnalyticsPage() {
-  const { supabase, organization, isVisitingDoctorOnly } = await getWorkspace();
+  const { supabase, organization, user, isVisitingDoctorOnly } = await getWorkspace();
   if (isVisitingDoctorOnly) redirect("/app/my-chambers");
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
 
   if (!user || !organization) {
     redirect("/login");
@@ -33,6 +30,7 @@ export default async function AnalyticsPage() {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
   const thirtyDaysAgo = new Date(today.getTime() - 30 * 24 * 60 * 60 * 1000).toISOString();
+  const ninetyDaysAgo = new Date(today.getTime() - 90 * 24 * 60 * 60 * 1000).toISOString();
 
   const [
     { data: appointments },
@@ -47,19 +45,25 @@ export default async function AnalyticsPage() {
       .from("appointments")
       .select("id,patient_id,location_id,resource_id,starts_at,status,service_id,payment:appointment_payments(payment_mode,amount_paise,status)")
       .eq("organization_id", organization.id)
-      .order("starts_at", { ascending: false }),
+      .gte("starts_at", ninetyDaysAgo)
+      .order("starts_at", { ascending: false })
+      .limit(1500),
     supabase
       .from("patient_queue")
       .select("appointment_id,token_number,queue_status,arrived_at,called_at,completed_at")
-      .eq("organization_id", organization.id),
+      .eq("organization_id", organization.id)
+      .limit(1000),
     supabase
       .from("appointment_reminders")
       .select("id,appointment_id,status,scheduled_for,sent_at")
-      .eq("organization_id", organization.id),
+      .eq("organization_id", organization.id)
+      .gte("scheduled_for", ninetyDaysAgo)
+      .limit(1500),
     supabase
       .from("patient_care_tasks")
       .select("id,appointment_id,status,priority,due_at")
-      .eq("organization_id", organization.id),
+      .eq("organization_id", organization.id)
+      .limit(1000),
     supabase
       .from("resources")
       .select("id,name,location_id")
