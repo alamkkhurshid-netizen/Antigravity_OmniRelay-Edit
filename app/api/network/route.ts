@@ -307,7 +307,7 @@ export async function POST(request: Request) {
 
       const claimUrl = `${appUrl}/onboarding?doc=${encodeURIComponent(docRow.doc_code)}`;
       const clnCode = String((organization as { cln_code?: string | null }).cln_code ?? "");
-      const doctorNameWithoutPrefix = displayName.replace(/^dr\.?\s+/i, "").trim() || displayName;
+      const doctorNameWithoutPrefix = displayName.replace(/^(?:dr\.?\s+)+/i, "").trim() || displayName;
 
       if (normalizedPhone) {
         await queueDoctorWhatsAppMessage({

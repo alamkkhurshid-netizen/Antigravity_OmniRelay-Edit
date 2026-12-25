@@ -115,7 +115,7 @@ export const STANDARD_TEMPLATES = [
       "3": "shift_and_chamber",
       "4": "booking_count"
     },
-    body_text: "Hello Dr. {{1}}, Sir\n\nYour upcoming schedule at {{2}}:\n\nShift: {{3}}\nTotal appointments: {{4}}\n\nPlease contact the clinic if any schedule adjustment is required.",
+    body_text: "Hello Dr. {{1}},\n\nYour upcoming schedule at {{2}}:\n\nShift: {{3}}\nTotal appointments: {{4}}\n\nPlease contact the clinic if any schedule adjustment is required.",
     sample_values: ["Khurshid Alam", "Neoclinic", "5th Aug 2 PM", "6"]
   },
   {
@@ -349,6 +349,9 @@ export async function POST(request: Request) {
         "care_pass_invite",
         "express_followup_reminder",
         "doctor_doc_id_welcome",
+        "doctor_daily_roster_summary",
+        "doctor_patient_message_alert",
+        "booking_resume",
       ]);
 
       const rowsToUpsert = targetSpecs
@@ -364,10 +367,21 @@ export async function POST(request: Request) {
           updated_at: nowIso,
         }));
 
-      const { data: upserted, error: upErr } = await supabase
+      let { data: upserted, error: upErr } = await supabase
         .from("channel_message_templates")
         .upsert(rowsToUpsert, { onConflict: "organization_id,channel,event_type,language_code" })
         .select();
+
+      // Graceful fallback if booking_resume migration hasn't been applied to the active database yet
+      if (upErr && upErr.message?.includes("channel_message_templates_event_type_check")) {
+        const compatibleRows = rowsToUpsert.filter((r) => r.event_type !== "booking_resume");
+        const retry = await supabase
+          .from("channel_message_templates")
+          .upsert(compatibleRows, { onConflict: "organization_id,channel,event_type,language_code" })
+          .select();
+        upserted = retry.data;
+        upErr = retry.error;
+      }
 
       if (upErr) {
         return NextResponse.json({ error: upErr.message }, { status: 400 });

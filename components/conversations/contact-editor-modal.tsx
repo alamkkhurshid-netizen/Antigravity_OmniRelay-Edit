@@ -61,14 +61,14 @@ export function ContactEditorModal({
           <input name="healthConcern" defaultValue={String(object(linked?.contact?.extra).health_concern ?? "")} />
         </label>
         <label className="contact-consent">
-          <input name="careConsent" type="checkbox" defaultChecked={object(linked?.contact?.extra).care_communications_consent !== false} />
+          <input name="careConsent" type="checkbox" defaultChecked={object(linked?.contact?.extra).care_communications_consent === true} />
           <span><b>Care communication consent</b><small>Booking, revisit and medication reminders</small></span>
         </label>
         <label className="contact-consent">
           <input name="marketingConsent" type="checkbox" defaultChecked={object(linked?.contact?.extra).marketing_consent === true} />
           <span><b>Marketing consent</b><small>Education, offers and broadcast campaigns</small></span>
         </label>
-        {error && <p>{error}</p>}
+        {error && <p className="text-xs font-medium text-rose-600">{error}</p>}
         <button className="contact-editor-save" disabled={savingContact}>{savingContact ? "Saving…" : linked?.contact ? "Save changes" : "Save contact"}</button>
           </form>
         </Dialog.Content>

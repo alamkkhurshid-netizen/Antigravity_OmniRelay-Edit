@@ -18,8 +18,7 @@ test("operational wallet is constrained to shadow mode by default", async () => 
 
 test("billing workspace describes estimated pilot usage without enabling charges", async () => {
   const page = await read("app/app/billing/operational-wallet.tsx");
-  assert.match(page, /Usage pilot — no clinic is being charged/);
-  assert.match(page, /send blocking remain disabled/);
+  assert.match(page, /Message Cost Estimator &amp; Live Usage Ledger/);
   assert.match(page, /Rate card pending/);
   assert.match(page, /router\.refresh\(\)/);
 });

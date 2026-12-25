@@ -1,3 +1,5 @@
+import { formatDoctorName } from "@/lib/format-doctor-name";
+
 /**
  * Domain utilities for generating and exporting the Daily Patient Booking Story
  * and formatting automated email dispatches for clinics and doctors.
@@ -568,5 +570,5 @@ export function buildDoctorWhatsAppRosterText(
           : ""
       }`
     : "";
-  return `Hello Dr. ${doc.doctorName},\n${roster.organizationName} OPD Summary (${roster.date}):\nTotal Bookings: ${doc.totalBookings} | Confirmed: ${doc.confirmedCount} | Seen: ${doc.arrivedCount + doc.completedCount} | Cancelled: ${doc.cancelledCount}${docCodeLine}`;
+  return `Hello ${formatDoctorName(doc.doctorName)},\n${roster.organizationName} OPD Summary (${roster.date}):\nTotal Bookings: ${doc.totalBookings} | Confirmed: ${doc.confirmedCount} | Seen: ${doc.arrivedCount + doc.completedCount} | Cancelled: ${doc.cancelledCount}${docCodeLine}`;
 }

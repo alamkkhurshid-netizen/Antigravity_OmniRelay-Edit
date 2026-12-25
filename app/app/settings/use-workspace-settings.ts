@@ -1,5 +1,6 @@
 import { FormEvent, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import type { EmailSenderMode } from "@/lib/email/sender-config";
 import { Department, Location, ProviderProfile, Resource, Service, emptyProvider } from "./types";
 import { validHttps, validPhone, validPostalCode, validWebsite, validWhatsapp } from "./utils";
 
@@ -32,6 +33,21 @@ export function useWorkspaceSettings(
   const [providers, setProviders] = useState<ProviderProfile[]>(initialProviderProfiles);
   const provider = providers.find((item) => item.resource_id === providerId) ?? emptyProvider(providerId);
   const [photoPreview, setPhotoPreview] = useState("");
+  const [logoUrl, setLogoUrl] = useState(String(extra.logo_url ?? ""));
+  const emailSenderInitial = (extra.email_sender || {}) as {
+    mode?: EmailSenderMode;
+    sender_name?: string;
+    reply_to?: string;
+    custom_from?: string;
+    verified?: boolean;
+  };
+  const [emailSenderMode, setEmailSenderMode] = useState<EmailSenderMode>(
+    emailSenderInitial.mode === "custom_domain" ? "custom_domain" : "platform_reply_to"
+  );
+  const [emailSenderName, setEmailSenderName] = useState(String(emailSenderInitial.sender_name ?? ""));
+  const [emailReplyTo, setEmailReplyTo] = useState(String(emailSenderInitial.reply_to ?? ""));
+  const [emailCustomFrom, setEmailCustomFrom] = useState(String(emailSenderInitial.custom_from ?? ""));
+  const [emailCustomVerified, setEmailCustomVerified] = useState(Boolean(emailSenderInitial.verified));
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
 
@@ -217,18 +233,18 @@ export function useWorkspaceSettings(
     if (websiteError) { setMessage("Enter a complete website address beginning with https://."); return; }
     if (brochureUrlError) { setMessage("Use a complete https:// link for the custom brochure."); return; }
     
-    // If any secondary chamber lacks address/phone, inherit from primary location if primary location has address
+    // Inherit missing fields on secondary chambers strictly from the clinic's own primary location (no synthetic fallbacks)
     const primary = locations[0];
     const resolvedLocations = locations.map((loc, idx) => {
       if (idx > 0 && primary?.address?.city) {
         return {
           ...loc,
-          phone: loc.phone?.trim() ? loc.phone : (primary.phone || phone || "+919831582626"),
+          phone: loc.phone?.trim() ? loc.phone : (primary.phone || phone),
           address: {
-            line1: loc.address?.line1?.trim() ? loc.address.line1 : (primary.address?.line1 || "Main Clinic Facility"),
-            city: loc.address?.city?.trim() ? loc.address.city : (primary.address?.city || "Kolkata"),
-            state: loc.address?.state?.trim() ? loc.address.state : (primary.address?.state || "West Bengal"),
-            postal_code: loc.address?.postal_code?.trim() ? loc.address.postal_code : (primary.address?.postal_code || "700066"),
+            line1: loc.address?.line1?.trim() ? loc.address.line1 : primary.address?.line1,
+            city: loc.address?.city?.trim() ? loc.address.city : primary.address?.city,
+            state: loc.address?.state?.trim() ? loc.address.state : primary.address?.state,
+            postal_code: loc.address?.postal_code?.trim() ? loc.address.postal_code : primary.address?.postal_code,
           }
         };
       }
@@ -270,6 +286,14 @@ export function useWorkspaceSettings(
           extra: {
             ...extra,
             business_category: category,
+            logo_url: logoUrl.trim() || null,
+            email_sender: {
+              mode: emailSenderMode,
+              sender_name: emailSenderName.trim() || null,
+              reply_to: emailReplyTo.trim() || null,
+              custom_from: emailCustomFrom.trim() || null,
+              verified: emailCustomVerified,
+            },
             onboarding_status: "foundation_complete",
             roster_dispatch: {
               enabled: dispatchEnabled,
@@ -378,6 +402,10 @@ export function useWorkspaceSettings(
 
   return {
     name, setName, category, setCategory, description, setDescription,
+    logoUrl, setLogoUrl,
+    emailSenderMode, setEmailSenderMode, emailSenderName, setEmailSenderName,
+    emailReplyTo, setEmailReplyTo, emailCustomFrom, setEmailCustomFrom,
+    emailCustomVerified, setEmailCustomVerified,
     clinicMode, setClinicMode, departments, setDepartments,
     providerDepartmentMap, setProviderDepartmentMap,
     phone, setPhone, email, setEmail, website, setWebsite,

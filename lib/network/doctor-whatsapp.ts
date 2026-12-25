@@ -1,11 +1,17 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { canSendMessage, recordAndDeduct } from "@/lib/billing/deduction-engine";
+import { stripDoctorHonorific } from "@/lib/format-doctor-name";
 
 export type DoctorWhatsAppEvent = "doctor_doc_id_welcome" | "doctor_daily_roster_summary" | "doctor_queue";
 
 export type DoctorWhatsAppDispatchResult = {
   ok: boolean;
   wamid: string | null;
+  error?: {
+    code: string;
+    message: string;
+    details?: string;
+  };
 };
 
 export async function dispatchMetaWhatsAppWithId({
@@ -90,9 +96,28 @@ export async function dispatchMetaWhatsAppWithId({
       },
       body: JSON.stringify(payload),
     });
-    if (!res.ok) return { ok: false, wamid: null };
 
-    const json = (await res.json().catch(() => null)) as { messages?: Array<{ id?: string }> } | null;
+    const json = (await res.json().catch(() => null)) as {
+      messages?: Array<{ id?: string }>;
+      error?: {
+        code?: number | string;
+        message?: string;
+        error_data?: { details?: string };
+      };
+    } | null;
+
+    if (!res.ok) {
+      const code = String(json?.error?.code ?? `HTTP_${res.status}`);
+      const message = String(json?.error?.message ?? "WhatsApp provider rejected this message.");
+      const details = typeof json?.error?.error_data?.details === "string" ? json.error.error_data.details : undefined;
+      console.warn(`[WhatsAppDispatch] Failed to ${toDigits} (code=${code}): ${message}`);
+      return {
+        ok: false,
+        wamid: null,
+        error: { code, message, ...(details ? { details } : {}) },
+      };
+    }
+
     const wamid = json?.messages?.[0]?.id ?? null;
 
     const eventId = `wa_${organizationId.slice(0, 8)}_${toDigits}_${Date.now()}`;
@@ -100,8 +125,15 @@ export async function dispatchMetaWhatsAppWithId({
       console.warn("[WhatsAppMeter] Non-blocking deduction skipped:", err);
     });
     return { ok: true, wamid };
-  } catch {
-    return { ok: false, wamid: null };
+  } catch (err) {
+    return {
+      ok: false,
+      wamid: null,
+      error: {
+        code: "network_error",
+        message: err instanceof Error ? err.message : "Network error while contacting Meta WhatsApp API.",
+      },
+    };
   }
 }
 
@@ -158,7 +190,7 @@ export async function queueDoctorWhatsAppMessage({
   if (!waConn?.external_phone_number_id) return false;
 
   const phoneId = waConn.external_phone_number_id;
-  const cleanDocName = doctorName.replace(/^Dr\.\s*/i, "").trim();
+  const cleanDocName = stripDoctorHonorific(doctorName);
   const { data: conv } = await admin
     .from("conversations")
     .select("id")
@@ -187,17 +219,56 @@ export async function queueDoctorWhatsAppMessage({
     convId = made.data?.id;
   }
 
-  const delivered = await dispatchMetaWhatsApp({
-    admin,
-    organizationId,
-    phoneId,
-    toDigits: waDigits,
-    templateName: tpl?.provider_template_name,
-    languageCode: tpl?.language_code,
-    bodyParams,
-    fallbackText,
-  });
+  let dispatchResult: DoctorWhatsAppDispatchResult;
+  if (!tpl?.provider_template_name) {
+    const recent24hIso = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+    const { data: recentIncoming } = convId
+      ? await admin
+          .from("messages")
+          .select("id")
+          .eq("organization_id", organizationId)
+          .eq("conversation_id", convId)
+          .eq("direction", "incoming")
+          .gte("timestamp", recent24hIso)
+          .limit(1)
+          .maybeSingle()
+      : { data: null };
 
+    if (!recentIncoming) {
+      dispatchResult = {
+        ok: false,
+        wamid: null,
+        error: {
+          code: "131047",
+          message: `No approved '${eventType}' template configured and the 24-hour reply window is closed.`,
+        },
+      };
+    } else {
+      dispatchResult = await dispatchMetaWhatsAppWithId({
+        admin,
+        organizationId,
+        phoneId,
+        toDigits: waDigits,
+        templateName: null,
+        languageCode: null,
+        bodyParams,
+        fallbackText,
+      });
+    }
+  } else {
+    dispatchResult = await dispatchMetaWhatsAppWithId({
+      admin,
+      organizationId,
+      phoneId,
+      toDigits: waDigits,
+      templateName: tpl.provider_template_name,
+      languageCode: tpl.language_code,
+      bodyParams,
+      fallbackText,
+    });
+  }
+
+  const delivered = dispatchResult.ok;
   if (!convId) return delivered;
 
   const nowIso = new Date().toISOString();
@@ -225,6 +296,14 @@ export async function queueDoctorWhatsAppMessage({
         text: fallbackText,
       };
 
+  const statusPayload = delivered
+    ? { sent: nowIso, source }
+    : {
+        failed: nowIso,
+        source,
+        errors: dispatchResult.error ? [dispatchResult.error] : [],
+      };
+
   await admin.from("messages").insert({
     organization_id: organizationId,
     conversation_id: convId,
@@ -232,9 +311,10 @@ export async function queueDoctorWhatsAppMessage({
     organization_address: phoneId,
     contact_address: waDigits,
     direction: "outgoing",
+    external_id: dispatchResult.wamid,
     content,
     timestamp: nowIso,
-    status: delivered ? { sent: nowIso } : { failed: nowIso },
+    status: statusPayload,
   });
 
   return delivered;

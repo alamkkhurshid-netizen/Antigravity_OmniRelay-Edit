@@ -1,6 +1,7 @@
 "use client";
 
-import { Download } from "lucide-react";
+import Link from "next/link";
+import { Download, FileBarChart2 } from "lucide-react";
 import { DateRangeKey, DoctorResource } from "@/lib/analytics-engine";
 import { WhatsAppLiveCounter } from "@/app/app/analytics/whatsapp-live-counter";
 
@@ -29,7 +30,6 @@ export function ExecutiveHeader({
             <span className="h-1.5 w-1.5 rounded-full bg-[#0F766E]" />
             CLINIC INTELLIGENCE &amp; VALUE ENGINE
           </span>
-          <span className="text-xs font-medium text-slate-500">Stage 14A-14E Architecture</span>
         </div>
         <h1 className="mt-2.5 text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
           {clinicName} Operations &amp; Value Analytics
@@ -84,6 +84,14 @@ export function ExecutiveHeader({
             </option>
           ))}
         </select>
+
+        <Link
+          href="/app/reports"
+          className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-semibold text-slate-700 shadow-2xs transition-colors hover:bg-slate-50"
+        >
+          <FileBarChart2 className="size-3.5 text-[#2E37A4]" />
+          <span>View Reports →</span>
+        </Link>
 
         <button
           type="button"

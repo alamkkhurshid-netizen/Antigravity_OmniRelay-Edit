@@ -188,7 +188,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Report is not attributed to you in an active chamber." }, { status: 403 });
   }
 
-  const cleanDocName = String(myDoc.full_name || "Doctor").replace(/^Dr\.\s*/i, "").trim();
+  const cleanDocName = String(myDoc.full_name || "Doctor").replace(/^(?:dr\.?\s+)+/i, "").trim() || "Doctor";
   const drDisplay = `Dr. ${cleanDocName}`;
   const { data: updated, error } = await admin
     .from("patient_documents")

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { queueDoctorWhatsAppMessage } from "@/lib/network/doctor-whatsapp";
+import { stripDoctorHonorific } from "@/lib/format-doctor-name";
 import { isWorkerPaused, recordWorkerPauseAudit } from "@/lib/runtime-controls";
 import { timingSafeTokenEqual } from "@/lib/voice/security";
 import {
@@ -207,7 +208,7 @@ export async function GET(request: Request) {
             doctorPhone: waPhone,
             eventType: "doctor_daily_roster_summary",
             bodyParams: [
-              doc.doctorName,
+              stripDoctorHonorific(doc.doctorName),
               todayIST,
               org.name || "Synthycon Clinic",
               String(doc.totalBookings),

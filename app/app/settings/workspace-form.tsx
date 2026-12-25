@@ -1,5 +1,6 @@
 "use client";
 
+import { ReactNode, useState } from "react";
 import { ChamberScheduleEditor } from "./chamber-schedule-editor";
 import { WorkspaceHero } from "@/components/workspace-hero";
 import { DoctorRosterImportModal } from "@/components/doctor-roster-import-modal";
@@ -14,7 +15,7 @@ import { RosterDispatchEditor } from "@/components/settings/roster-dispatch-edit
 import { EmailSenderEditor } from "@/components/settings/email-sender-editor";
 import { Department, Location, ProviderProfile, Resource, Service } from "./types";
 
-export function WorkspaceForm({ organization, profile, locations: initialLocations, services: initialServices, resources: initialResources, providerProfiles, assignments, assignmentServices, chamberRules, paymentGateway, departments: initialDepartments, providerDepartments, calendarConnections }: {
+export function WorkspaceForm({ organization, profile, locations: initialLocations, services: initialServices, resources: initialResources, providerProfiles, assignments, assignmentServices, chamberRules, paymentGateway, departments: initialDepartments, providerDepartments, calendarConnections, channelsSlot }: {
   organization: { id: string; name: string; extra: Record<string, unknown> | null };
   profile: Record<string, unknown> | null;
   locations: Location[];
@@ -28,7 +29,9 @@ export function WorkspaceForm({ organization, profile, locations: initialLocatio
   departments: Department[];
   providerDepartments: Array<{department_id:string;resource_id:string;primary_department:boolean}>;
   calendarConnections?: Array<{resource_id: string|null; expires_at: string}>;
+  channelsSlot?: ReactNode;
 }) {
+  const [settingsTab, setSettingsTab] = useState<"profile" | "doctors" | "locations" | "channels" | "dispatch">("profile");
   const state = useWorkspaceSettings(
     organization, profile, initialLocations, initialServices,
     initialResources, providerProfiles, initialDepartments, providerDepartments
@@ -53,71 +56,109 @@ export function WorkspaceForm({ organization, profile, locations: initialLocatio
         }
       />
 
-      <BusinessProfileEditor
-        name={state.name} setName={state.setName}
-        category={state.category} setCategory={state.setCategory}
-        description={state.description} setDescription={state.setDescription}
-        phone={state.phone} setPhone={state.setPhone}
-        email={state.email} setEmail={state.setEmail}
-        website={state.website} setWebsite={state.setWebsite}
-        logoUrl={state.logoUrl} setLogoUrl={state.setLogoUrl}
-        businessPhoneError={state.businessPhoneError} websiteError={state.websiteError}
-      />
+      <div className="flex flex-wrap gap-1.5 rounded-xl border border-slate-200 bg-slate-100/90 p-1" role="tablist" aria-label="Business setup sections">
+        {(
+          [
+            ["profile", "Profile & Departments"],
+            ["doctors", "Doctors & Schedules"],
+            ["locations", "Chambers & Services"],
+            ["channels", "Safety & Network"],
+            ["dispatch", "Roster & Email Sender"],
+          ] as const
+        ).map(([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            role="tab"
+            aria-selected={settingsTab === key}
+            onClick={() => setSettingsTab(key)}
+            className={`rounded-lg px-3 py-1.5 text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
+              settingsTab === key
+                ? "bg-white text-[#2E37A4] shadow-xs"
+                : "text-slate-600 hover:bg-white/60 hover:text-slate-900"
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
 
-      <ClinicOperatingModel
-        category={state.category} clinicMode={state.clinicMode} setClinicMode={state.setClinicMode}
-        departments={state.departments} setDepartments={state.setDepartments}
-        deleteDepartment={state.deleteDepartment}
-      />
+      <div className={settingsTab === "profile" ? "grid gap-5" : "hidden"}>
+        <BusinessProfileEditor
+          name={state.name} setName={state.setName}
+          category={state.category} setCategory={state.setCategory}
+          description={state.description} setDescription={state.setDescription}
+          phone={state.phone} setPhone={state.setPhone}
+          email={state.email} setEmail={state.setEmail}
+          website={state.website} setWebsite={state.setWebsite}
+          logoUrl={state.logoUrl} setLogoUrl={state.setLogoUrl}
+          businessPhoneError={state.businessPhoneError} websiteError={state.websiteError}
+        />
 
-      <ProviderIdentityEditor
-        category={state.category} resources={state.resources} providerId={state.providerId}
-        chooseProvider={state.chooseProvider} addDoctor={state.addDoctor} deleteDoctor={state.deleteDoctor}
-        photoPreview={state.photoPreview} provider={state.provider} uploadProviderPhoto={state.uploadProviderPhoto}
-        renameProvider={state.renameProvider} setProvider={state.setProvider} clinicMode={state.clinicMode}
-        departments={state.departments} providerDepartmentMap={state.providerDepartmentMap} setProviderDepartmentMap={state.setProviderDepartmentMap}
-        customBrochureUrl={state.customBrochureUrl} setCustomBrochureUrl={state.setCustomBrochureUrl}
-        brochureUrlError={state.brochureUrlError} uploadClinicBrochure={state.uploadClinicBrochure} customBrochurePath={state.customBrochurePath}
-      />
+        <ClinicOperatingModel
+          category={state.category} clinicMode={state.clinicMode} setClinicMode={state.setClinicMode}
+          departments={state.departments} setDepartments={state.setDepartments}
+          deleteDepartment={state.deleteDepartment}
+        />
+      </div>
 
-      <LocationsEditor
-        category={state.category} locations={state.locations} setLocations={state.setLocations}
-        changeLocation={state.changeLocation} changeAddress={state.changeAddress}
-        deleteLocation={state.deleteLocation}
-      />
+      <div className={settingsTab === "doctors" ? "grid gap-5" : "hidden"}>
+        <ProviderIdentityEditor
+          category={state.category} resources={state.resources} providerId={state.providerId}
+          chooseProvider={state.chooseProvider} addDoctor={state.addDoctor} deleteDoctor={state.deleteDoctor}
+          photoPreview={state.photoPreview} provider={state.provider} uploadProviderPhoto={state.uploadProviderPhoto}
+          renameProvider={state.renameProvider} setProvider={state.setProvider} clinicMode={state.clinicMode}
+          departments={state.departments} providerDepartmentMap={state.providerDepartmentMap} setProviderDepartmentMap={state.setProviderDepartmentMap}
+          customBrochureUrl={state.customBrochureUrl} setCustomBrochureUrl={state.setCustomBrochureUrl}
+          brochureUrlError={state.brochureUrlError} uploadClinicBrochure={state.uploadClinicBrochure} customBrochurePath={state.customBrochurePath}
+        />
 
-      <ServicesEditor
-        services={state.services} setServices={state.setServices} changeService={state.changeService}
-      />
+        <ChamberScheduleEditor organizationId={organization.id} category={state.category} resources={state.resources} locations={state.locations} services={state.services} assignments={assignments} assignmentServices={assignmentServices} chamberRules={chamberRules} paymentGateway={paymentGateway} calendarConnections={calendarConnections} />
+      </div>
 
-      <ChamberScheduleEditor organizationId={organization.id} category={state.category} resources={state.resources} locations={state.locations} services={state.services} assignments={assignments} assignmentServices={assignmentServices} chamberRules={chamberRules} paymentGateway={paymentGateway} calendarConnections={calendarConnections} />
+      <div className={settingsTab === "locations" ? "grid gap-5" : "hidden"}>
+        <LocationsEditor
+          category={state.category} locations={state.locations} setLocations={state.setLocations}
+          changeLocation={state.changeLocation} changeAddress={state.changeAddress}
+          deleteLocation={state.deleteLocation}
+        />
 
-      <IntegrationsPanel
-        category={state.category} calendarConnections={calendarConnections} organizationId={state.organizationId}
-      />
+        <ServicesEditor
+          services={state.services} setServices={state.setServices} changeService={state.changeService}
+        />
+      </div>
 
-      <RosterDispatchEditor
-        category={state.category} dispatchEnabled={state.dispatchEnabled} setDispatchEnabled={state.setDispatchEnabled}
-        dispatchTime={state.dispatchTime} setDispatchTime={state.setDispatchTime} dispatchClinicEmail={state.dispatchClinicEmail}
-        setDispatchClinicEmail={state.setDispatchClinicEmail} email={state.email} sendToClinic={state.sendToClinic}
-        setSendToClinic={state.setSendToClinic} sendToDoctors={state.sendToDoctors} setSendToDoctors={state.setSendToDoctors}
-        dispatchingTest={state.dispatchingTest} testDispatch={state.testDispatch} dispatchNotice={state.dispatchNotice}
-      />
+      <div className={settingsTab === "channels" ? "grid gap-5" : "hidden"}>
+        {channelsSlot}
+        <IntegrationsPanel
+          category={state.category} calendarConnections={calendarConnections} organizationId={state.organizationId}
+        />
+      </div>
 
-      <EmailSenderEditor
-        orgName={state.name}
-        primaryEmail={state.email}
-        emailSenderMode={state.emailSenderMode}
-        setEmailSenderMode={state.setEmailSenderMode}
-        emailSenderName={state.emailSenderName}
-        setEmailSenderName={state.setEmailSenderName}
-        emailReplyTo={state.emailReplyTo}
-        setEmailReplyTo={state.setEmailReplyTo}
-        emailCustomFrom={state.emailCustomFrom}
-        setEmailCustomFrom={state.setEmailCustomFrom}
-        emailCustomVerified={state.emailCustomVerified}
-        setEmailCustomVerified={state.setEmailCustomVerified}
-      />
+      <div className={settingsTab === "dispatch" ? "grid gap-5" : "hidden"}>
+        <RosterDispatchEditor
+          category={state.category} dispatchEnabled={state.dispatchEnabled} setDispatchEnabled={state.setDispatchEnabled}
+          dispatchTime={state.dispatchTime} setDispatchTime={state.setDispatchTime} dispatchClinicEmail={state.dispatchClinicEmail}
+          setDispatchClinicEmail={state.setDispatchClinicEmail} email={state.email} sendToClinic={state.sendToClinic}
+          setSendToClinic={state.setSendToClinic} sendToDoctors={state.sendToDoctors} setSendToDoctors={state.setSendToDoctors}
+          dispatchingTest={state.dispatchingTest} testDispatch={state.testDispatch} dispatchNotice={state.dispatchNotice}
+        />
+
+        <EmailSenderEditor
+          orgName={state.name}
+          primaryEmail={state.email}
+          emailSenderMode={state.emailSenderMode}
+          setEmailSenderMode={state.setEmailSenderMode}
+          emailSenderName={state.emailSenderName}
+          setEmailSenderName={state.setEmailSenderName}
+          emailReplyTo={state.emailReplyTo}
+          setEmailReplyTo={state.setEmailReplyTo}
+          emailCustomFrom={state.emailCustomFrom}
+          setEmailCustomFrom={state.setEmailCustomFrom}
+          emailCustomVerified={state.emailCustomVerified}
+          setEmailCustomVerified={state.setEmailCustomVerified}
+        />
+      </div>
 
       <div className="save-bar">
         <div>

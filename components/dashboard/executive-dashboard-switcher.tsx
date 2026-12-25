@@ -77,7 +77,8 @@ export function ExecutiveDashboardSwitcher({
     try {
       const saved = window.localStorage.getItem("synthycon_dashboard_view_mode");
       if (saved === "crm" || saved === "executive") {
-        setViewMode(saved);
+        const id = window.setTimeout(() => setViewMode(saved), 0);
+        return () => window.clearTimeout(id);
       }
     } catch {
       // ignore
@@ -179,10 +180,10 @@ export function ExecutiveDashboardSwitcher({
               className="group aspect-square rounded-3xl border border-slate-200 bg-gradient-to-br from-[#071426] via-[#0B2A4A] to-[#0E3A5D] p-4 sm:p-6 text-left text-white shadow-lg transition-all duration-300 hover:-translate-y-1 hover:shadow-xl flex flex-col justify-between"
             >
               <div className="flex items-center justify-between w-full">
-                <span className="text-xs sm:text-xs font-extrabold uppercase tracking-wider text-[#0F766E]">
+                <span className="text-xs sm:text-xs font-extrabold uppercase tracking-wider text-[#5eead4]">
                   Bookings Today
                 </span>
-                <span className="size-8 sm:size-9 rounded-xl bg-white/10 text-[#0F766E] grid place-items-center">
+                <span className="size-8 sm:size-9 rounded-xl bg-white/10 text-[#5eead4] grid place-items-center">
                   <CalendarDays className="size-4 sm:size-5" />
                 </span>
               </div>
@@ -203,7 +204,7 @@ export function ExecutiveDashboardSwitcher({
                 </div>
               </div>
 
-              <div className="flex items-center justify-between w-full pt-2 border-t border-white/10 text-xs sm:text-xs font-bold text-[#0F766E]">
+              <div className="flex items-center justify-between w-full pt-2 border-t border-white/10 text-xs sm:text-xs font-bold text-[#5eead4]">
                 <span>Flip for OPD Summary</span>
                 <RotateCw className="size-3.5 group-hover:rotate-90 transition-transform" />
               </div>
@@ -566,7 +567,7 @@ export function ExecutiveDashboardSwitcher({
                     <div className="text-xs text-amber-800 mt-1">Front-desk collected</div>
                   </div>
                   <div className="rounded-2xl bg-[#071426] text-white p-4">
-                    <div className="text-xs font-bold text-[#0F766E] uppercase">Gross Today</div>
+                    <div className="text-xs font-bold text-[#5eead4] uppercase">Gross Today</div>
                     <div className="text-2xl font-black text-white mt-1">
                       {formatInr(data.totalRevenueTodayInr)}
                     </div>
@@ -747,7 +748,7 @@ export function ExecutiveDashboardSwitcher({
                     </div>
                   </div>
                   <div className="rounded-2xl bg-[#071426] text-white p-4">
-                    <div className="text-xs font-bold uppercase text-[#0F766E]">Delivery Success Rate</div>
+                    <div className="text-xs font-bold uppercase text-[#5eead4]">Delivery Success Rate</div>
                     <div className="text-2xl font-black text-white mt-1">
                       {data.whatsappMonth.successRatePct !== null
                         ? `${data.whatsappMonth.successRatePct}%`
@@ -830,7 +831,7 @@ export function ExecutiveDashboardSwitcher({
                     </div>
                   </div>
                   <div className="rounded-2xl bg-[#071426] text-white p-4">
-                    <div className="text-xs font-bold uppercase text-[#0F766E]">Call Success Rate</div>
+                    <div className="text-xs font-bold uppercase text-[#5eead4]">Call Success Rate</div>
                     <div className="text-2xl font-black text-white mt-1">
                       {data.voiceMonth.successRatePct !== null
                         ? `${data.voiceMonth.successRatePct}%`

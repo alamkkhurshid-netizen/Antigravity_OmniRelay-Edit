@@ -7,14 +7,14 @@ import type { ServiceControls } from "@/lib/service-controls";
 export function ServiceKillSwitchCard({ initialControls }: { initialControls: ServiceControls }) {
   const [controls, setControls] = useState<ServiceControls>(initialControls);
   const [savingKey, setSavingKey] = useState<keyof ServiceControls | null>(null);
-  const [statusMsg, setStatusMsg] = useState("");
+  const [statusMsg, setStatusMsg] = useState<{ text: string; isError: boolean } | null>(null);
 
   async function toggleControl(key: keyof ServiceControls) {
     const nextValue = !controls[key];
     const next = { ...controls, [key]: nextValue };
     setControls(next);
     setSavingKey(key);
-    setStatusMsg("");
+    setStatusMsg(null);
     try {
       const res = await fetch("/api/settings/service-controls", {
         method: "POST",
@@ -23,13 +23,13 @@ export function ServiceKillSwitchCard({ initialControls }: { initialControls: Se
       });
       if (!res.ok) {
         setControls(controls);
-        setStatusMsg("Could not update service control.");
+        setStatusMsg({ text: "Could not update service control.", isError: true });
       } else {
-        setStatusMsg("Service kill switch updated.");
+        setStatusMsg({ text: "Service kill switch updated.", isError: false });
       }
     } catch {
       setControls(controls);
-      setStatusMsg("Network error updating service control.");
+      setStatusMsg({ text: "Network error updating service control.", isError: true });
     } finally {
       setSavingKey(null);
     }
@@ -78,8 +78,14 @@ export function ServiceKillSwitchCard({ initialControls }: { initialControls: Se
           </div>
         </div>
         {statusMsg && (
-          <span className="text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-lg">
-            {statusMsg}
+          <span
+            className={`text-xs font-semibold px-2.5 py-1 rounded-lg border ${
+              statusMsg.isError
+                ? "text-rose-700 bg-rose-50 border-rose-200"
+                : "text-emerald-700 bg-emerald-50 border-emerald-200"
+            }`}
+          >
+            {statusMsg.text}
           </span>
         )}
       </div>

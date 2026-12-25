@@ -122,7 +122,7 @@ export function VoiceDashboard({
         <div>
           <div className="flex items-center gap-2.5">
             <h2 className="text-2xl font-bold tracking-tight">Synthycon Dual Voice AI Cluster</h2>
-            <Badge className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20">
+            <Badge className="bg-emerald-500/10 text-emerald-700 border-emerald-500/20">
               {config?.business_vertical === "retail" ? "🛍️ Retail & E-Commerce" : config?.business_vertical === "hospitality" ? "🏨 Hospitality" : "🏥 Healthcare"}
             </Badge>
             <Badge variant="outline" className="text-xs">
@@ -161,7 +161,7 @@ export function VoiceDashboard({
                 <div>
                   <CardTitle className="text-base font-bold flex items-center gap-2">
                     {config?.bot_name || "Maya"}
-                    <Badge className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20 text-xs py-0">
+                    <Badge className="bg-emerald-500/10 text-emerald-700 border-emerald-500/20 text-xs py-0">
                       Inbound Receptionist
                     </Badge>
                   </CardTitle>
@@ -251,7 +251,7 @@ export function VoiceDashboard({
                 <div>
                   <CardTitle className="text-base font-bold flex items-center gap-2">
                     {config?.sales_agent_name || "Rohan"}
-                    <Badge className="bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20 text-xs py-0">
+                    <Badge className="bg-blue-500/10 text-blue-700 border-blue-500/20 text-xs py-0">
                       Sales &amp; Growth Advisor
                     </Badge>
                   </CardTitle>
@@ -296,7 +296,7 @@ export function VoiceDashboard({
                   <IndianRupee className="h-3.5 w-3.5 text-emerald-500" />
                   Featured Package:
                 </span>
-                <span className="font-medium text-emerald-600 dark:text-emerald-400 font-mono">
+                <span className="font-medium text-emerald-700 font-mono">
                   ₹{config?.sales_packages?.[0]?.price_inr || 999} ({config?.sales_packages?.[0]?.name || "Featured Offer"})
                 </span>
               </div>
@@ -339,17 +339,17 @@ export function VoiceDashboard({
           </span>
         </div>
         <div className="flex flex-wrap items-center gap-3 text-muted-foreground">
-          <span className={`flex items-center gap-1 font-medium ${dpdpVerified ? "text-emerald-600 dark:text-emerald-400" : "text-amber-500"}`}>
+          <span className={`flex items-center gap-1 font-medium ${dpdpVerified ? "text-emerald-700" : "text-amber-700"}`}>
             {dpdpVerified ? <CheckCircle2 className="h-3.5 w-3.5" /> : <AlertCircle className="h-3.5 w-3.5" />}
             {dpdpVerified ? "DPDP 2023 Call Disclosure Verified" : "DPDP Disclosure: Unverified"}
           </span>
           <span>•</span>
-          <span className={`flex items-center gap-1 font-medium ${prescriptionGuardrailActive ? "text-emerald-600 dark:text-emerald-400" : "text-muted-foreground"}`}>
+          <span className={`flex items-center gap-1 font-medium ${prescriptionGuardrailActive ? "text-emerald-700" : "text-muted-foreground"}`}>
             {prescriptionGuardrailActive ? <CheckCircle2 className="h-3.5 w-3.5" /> : <AlertCircle className="h-3.5 w-3.5" />}
             {isHealthcare ? (prescriptionGuardrailActive ? "Prescription Guardrail Active" : "Prescription Guardrail: Disabled") : "Prescription Guardrail: N/A"}
           </span>
           <span>•</span>
-          <span className={`flex items-center gap-1 font-medium ${staffAlertingActive ? "text-emerald-600 dark:text-emerald-400" : "text-amber-500"}`}>
+          <span className={`flex items-center gap-1 font-medium ${staffAlertingActive ? "text-emerald-700" : "text-amber-700"}`}>
             {staffAlertingActive ? <CheckCircle2 className="h-3.5 w-3.5" /> : <AlertCircle className="h-3.5 w-3.5" />}
             {staffAlertingActive ? "WhatsApp Staff Alerting Configured" : "Staff Alerting: Phone Missing / Off"}
           </span>
@@ -375,7 +375,7 @@ export function VoiceDashboard({
             <CheckCircle2 className="h-4 w-4 text-emerald-500" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-emerald-600 dark:text-emerald-400">
+            <div className="text-2xl font-bold text-emerald-700">
               {callLogs.filter(l => l.outcome === 'appointment_booked' || l.outcome === 'inquiry_resolved').length}
             </div>
             <p className="text-xs text-muted-foreground mt-1">
@@ -390,7 +390,7 @@ export function VoiceDashboard({
             <PhoneForwarded className="h-4 w-4 text-amber-500" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-amber-600 dark:text-amber-400">
+            <div className="text-2xl font-bold text-amber-700">
               {callLogs.filter(l => l.outcome === 'transferred_to_human' || l.outcome === 'transferred').length}
             </div>
             <p className="text-xs text-muted-foreground mt-1">Transferred with WhatsApp alert</p>
@@ -403,7 +403,7 @@ export function VoiceDashboard({
             <Activity className="h-4 w-4 text-rose-500" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-rose-600 dark:text-rose-400">
+            <div className="text-2xl font-bold text-rose-700">
               {callLogs.filter(l => l.emergency_flag || l.outcome === 'emergency_escalated').length}
             </div>
             <p className="text-xs text-muted-foreground mt-1">108 emergency interventions</p>
@@ -415,7 +415,7 @@ export function VoiceDashboard({
       <Card className="bg-card/60 border shadow-xs">
         <CardHeader className="py-3 px-4 flex flex-row items-center justify-between border-b bg-muted/15">
           <div className="flex items-center gap-2">
-            <Clock className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+            <Clock className="h-4 w-4 text-emerald-700" />
             <span className="font-semibold text-sm">Telephony Call Minutes &amp; Usage</span>
           </div>
           <span className="text-xs text-muted-foreground">
@@ -452,7 +452,7 @@ export function VoiceDashboard({
           <CardHeader className="pb-3">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <div className="p-1.5 rounded-full bg-amber-500/20 text-amber-600 dark:text-amber-400">
+                <div className="p-1.5 rounded-full bg-amber-500/20 text-amber-700">
                   <PhoneForwarded className="h-4 w-4" />
                 </div>
                 <div>

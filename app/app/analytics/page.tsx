@@ -43,18 +43,18 @@ export default async function AnalyticsPage() {
   ] = await Promise.all([
     supabase
       .from("appointments")
-      .select("id,patient_id,location_id,resource_id,starts_at,status,service_id,payment:appointment_payments(payment_mode,amount_paise,status)")
+      .select("id,patient_id,location_id,resource_id,starts_at,status,service_id,payment:booking_payments(payment_mode,amount_paise,status)")
       .eq("organization_id", organization.id)
       .gte("starts_at", ninetyDaysAgo)
       .order("starts_at", { ascending: false })
       .limit(1500),
     supabase
-      .from("patient_queue")
-      .select("appointment_id,token_number,queue_status,arrived_at,called_at,completed_at")
+      .from("appointment_queue_entries")
+      .select("appointment_id,token_number,queue_status,created_at,updated_at")
       .eq("organization_id", organization.id)
       .limit(1000),
     supabase
-      .from("appointment_reminders")
+      .from("reminder_events")
       .select("id,appointment_id,status,scheduled_for,sent_at")
       .eq("organization_id", organization.id)
       .gte("scheduled_for", ninetyDaysAgo)
@@ -65,7 +65,7 @@ export default async function AnalyticsPage() {
       .eq("organization_id", organization.id)
       .limit(1000),
     supabase
-      .from("resources")
+      .from("booking_resources")
       .select("id,name,location_id")
       .eq("organization_id", organization.id),
     supabase
@@ -108,9 +108,9 @@ export default async function AnalyticsPage() {
     appointment_id: q.appointment_id,
     token_number: q.token_number,
     queue_status: q.queue_status,
-    arrived_at: q.arrived_at,
-    called_at: q.called_at,
-    completed_at: q.completed_at,
+    arrived_at: q.created_at ?? null,
+    called_at: q.queue_status !== "waiting" ? q.updated_at ?? null : null,
+    completed_at: q.queue_status === "served" ? q.updated_at ?? null : null,
   }));
 
   const rawReminders: RawReminderRecord[] = (reminders || []).map((r: any) => ({

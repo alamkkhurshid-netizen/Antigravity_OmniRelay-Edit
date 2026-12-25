@@ -18,42 +18,42 @@ export function ClinicOperationsWorkspace({ today }: { today: string }) {
         title={<>{state.dayInfo.isToday ? "Today" : state.dayInfo.weekdayName}, {state.dayInfo.formatted}</>}
         subtitle="Manage your rosters, bookings, and clinic resources across all branches."
         action={
-          <div className="flex flex-wrap items-center gap-3 z-10">
-            <div className="flex items-center rounded-lg border border-white/10 bg-white/5 p-1 shadow-sm backdrop-blur-md">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div className="flex items-center rounded-xl border border-slate-200 bg-slate-50 p-1">
               <button
                 type="button"
                 onClick={() => state.changeDay(-1)}
-                className="rounded-md px-3 py-1.5 text-xs font-medium text-slate-300 hover:bg-white/10 hover:text-white transition-colors"
+                className="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-white hover:shadow-2xs transition-colors cursor-pointer"
               >
                 Previous
               </button>
-              <div className="w-px h-4 bg-white/10 mx-1" />
+              <div className="w-px h-4 bg-slate-200 mx-0.5" />
               <button
                 type="button"
                 onClick={() => state.setDate(today)}
-                className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
                   state.date === today
-                    ? "bg-teal-500/20 text-teal-300 font-semibold"
-                    : "text-slate-300 hover:bg-white/10 hover:text-white"
+                    ? "bg-[#2E37A4] text-white shadow-2xs"
+                    : "text-slate-700 hover:bg-white"
                 }`}
               >
                 Today
               </button>
-              <div className="w-px h-4 bg-white/10 mx-1" />
+              <div className="w-px h-4 bg-slate-200 mx-0.5" />
               <button
                 type="button"
                 onClick={() => state.changeDay(1)}
-                className="rounded-md px-3 py-1.5 text-xs font-medium text-slate-300 hover:bg-white/10 hover:text-white transition-colors"
+                className="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-white hover:shadow-2xs transition-colors cursor-pointer"
               >
                 Next
               </button>
-              <div className="w-px h-4 bg-white/10 mx-1" />
-              <div className="flex items-center px-2">
+              <div className="w-px h-4 bg-slate-200 mx-0.5" />
+              <div className="flex items-center px-1.5">
                 <input
                   type="date"
                   value={state.date}
                   onChange={(event) => state.setDate(event.target.value)}
-                  className="text-xs font-medium text-slate-300 bg-transparent outline-none cursor-pointer [color-scheme:dark]"
+                  className="text-xs font-semibold text-slate-800 bg-transparent outline-none cursor-pointer"
                 />
               </div>
             </div>
@@ -61,24 +61,24 @@ export function ClinicOperationsWorkspace({ today }: { today: string }) {
             <select
               value={state.departmentFilter}
               onChange={(event) => state.setDepartmentFilter(event.target.value)}
-              className="rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm font-medium text-slate-300 shadow-sm outline-none focus:ring-2 focus:ring-teal-500/50 transition-all cursor-pointer backdrop-blur-md"
+              className="h-9 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 shadow-2xs outline-none focus:border-[#2E37A4] cursor-pointer"
             >
-              <option value="" className="bg-slate-900">All departments</option>
+              <option value="">All departments</option>
               {state.departments.map((item) => (
-                <option key={item} className="bg-slate-900">{item}</option>
+                <option key={item}>{item}</option>
               ))}
             </select>
             
             <button
               type="button"
-              className="rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm font-medium text-slate-300 shadow-sm hover:bg-white/10 transition-colors backdrop-blur-md"
+              className="h-9 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 transition-colors cursor-pointer"
               onClick={state.runPreDispatchCheck}
             >
               Run pre-dispatch check
             </button>
 
             <DoctorRosterImportModal
-              triggerClassName="inline-flex items-center justify-center rounded-lg bg-teal-500/20 text-teal-300 border border-teal-500/30 px-4 py-2 text-sm font-bold shadow-sm hover:bg-teal-500/30 transition-all focus:ring-2 focus:ring-teal-500/50 focus:ring-offset-1 focus:ring-offset-slate-900"
+              triggerClassName="inline-flex h-9 items-center justify-center rounded-xl bg-[#2E37A4] px-3.5 text-xs font-semibold text-white shadow-xs hover:bg-[#232a82] transition-colors cursor-pointer"
               triggerLabel="Upload Roster"
               onSuccess={() => state.loadRoster()}
             />

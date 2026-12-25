@@ -118,24 +118,29 @@ export function useClinicOperations(today: string) {
   const loadRoster = useCallback(
     async (selected = date) => {
       setLoading(true);
-      const response = await fetch(
-        `/api/clinic-operations/roster?date=${selected}`,
-        { cache: "no-store" },
-      );
-      const data = await response.json();
-      if (response.ok) {
-        setRoster(data.rows);
-        setDepartments(data.departments ?? []);
-        setAlerts(data.alerts ?? []);
-        setUpdated(data.updatedAt);
-        if (data.consultants) {
-          setConsultants(data.consultants);
+      try {
+        const response = await fetch(
+          `/api/clinic-operations/roster?date=${selected}`,
+          { cache: "no-store" },
+        );
+        const data = await response.json().catch(() => ({}));
+        if (response.ok) {
+          setRoster(data.rows ?? []);
+          setDepartments(data.departments ?? []);
+          setAlerts(data.alerts ?? []);
+          setUpdated(data.updatedAt ?? "");
+          if (data.consultants) {
+            setConsultants(data.consultants);
+          }
+          if (data.locations) {
+            setLocations(data.locations);
+          }
         }
-        if (data.locations) {
-          setLocations(data.locations);
-        }
+      } catch {
+        setMessage("Unable to load daily clinic roster.");
+      } finally {
+        setLoading(false);
       }
-      setLoading(false);
     },
     [date],
   );
@@ -175,26 +180,30 @@ export function useClinicOperations(today: string) {
   async function validate(commit = false) {
     setBusy(true);
     setMessage("");
-    const response = await fetch("/api/clinic-operations/import", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ rows, commit, sourceFormat: "csv" }),
-    });
-    const data = await response.json();
-    if (!response.ok) {
-      setMessage(data.error ?? "Import could not be checked.");
+    try {
+      const response = await fetch("/api/clinic-operations/import", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ rows, commit, sourceFormat: "csv" }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        setMessage(data.error ?? "Import could not be checked.");
+        return;
+      }
+      setPreview(data);
+      if (data.committed) {
+        setMessage(
+          `${data.imported_count} doctors and schedules imported successfully.`,
+        );
+        setRows([]);
+        await loadRoster();
+      }
+    } catch {
+      setMessage("Network error while validating import.");
+    } finally {
       setBusy(false);
-      return;
     }
-    setPreview(data);
-    if (data.committed) {
-      setMessage(
-        `${data.imported_count} doctors and schedules imported successfully.`,
-      );
-      setRows([]);
-      await loadRoster();
-    }
-    setBusy(false);
   }
 
   function download() {
@@ -209,47 +218,57 @@ export function useClinicOperations(today: string) {
   async function setQueue(row: RosterRow, enabled: boolean, acknowledged = false) {
     setQueueBusy(row.resourceId);
     setQueueMessage("");
-    const response = await fetch("/api/clinic-operations/doctor-queue", {
-      method: "PATCH",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        resourceId: row.resourceId,
-        enabled,
-        acknowledged,
-      }),
-    });
-    const data = await response.json();
-    setQueueMessage(
-      response.ok
-        ? enabled
-          ? `${row.doctor} queue notifications enabled with consent evidence recorded.`
-          : `${row.doctor} queue notifications disabled; withdrawal evidence recorded.`
-        : queueErrorMessage(response.status, data.error),
-    );
-    if (response.ok) {
-      setConsentRow(null);
-      setConsentChecked(false);
-      await loadRoster();
+    try {
+      const response = await fetch("/api/clinic-operations/doctor-queue", {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          resourceId: row.resourceId,
+          enabled,
+          acknowledged,
+        }),
+      });
+      const data = await response.json().catch(() => ({}));
+      setQueueMessage(
+        response.ok
+          ? enabled
+            ? `${row.doctor} queue notifications enabled with consent evidence recorded.`
+            : `${row.doctor} queue notifications disabled; withdrawal evidence recorded.`
+          : queueErrorMessage(response.status, data.error),
+      );
+      if (response.ok) {
+        setConsentRow(null);
+        setConsentChecked(false);
+        await loadRoster();
+      }
+    } catch {
+      setQueueMessage("Network error while updating queue consent.");
+    } finally {
+      setQueueBusy("");
     }
-    setQueueBusy("");
   }
 
   async function sendQueue(row: RosterRow) {
     setQueueBusy(row.id);
     setQueueMessage("");
-    const response = await fetch("/api/clinic-operations/doctor-queue", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ ruleId: row.id, shiftDate: date }),
-    });
-    const data = await response.json();
-    setQueueMessage(
-      response.ok
-        ? `${row.doctor} queue notification scheduled safely.`
-        : queueErrorMessage(response.status, data.error),
-    );
-    if (response.ok) await loadRoster();
-    setQueueBusy("");
+    try {
+      const response = await fetch("/api/clinic-operations/doctor-queue", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ ruleId: row.id, shiftDate: date }),
+      });
+      const data = await response.json().catch(() => ({}));
+      setQueueMessage(
+        response.ok
+          ? `${row.doctor} queue notification scheduled safely.`
+          : queueErrorMessage(response.status, data.error),
+      );
+      if (response.ok) await loadRoster();
+    } catch {
+      setQueueMessage("Network error while scheduling doctor queue alert.");
+    } finally {
+      setQueueBusy("");
+    }
   }
 
   function runPreDispatchCheck() {
@@ -278,14 +297,14 @@ export function useClinicOperations(today: string) {
 
   function jumpToShiftDay(targetWeekday: number) {
     const [y, m, d] = date.split("-").map(Number);
-    const current = new Date(y, m - 1, d);
-    const currentDay = current.getDay();
+    const current = new Date(Date.UTC(y, m - 1, d));
+    const currentDay = current.getUTCDay();
     let diff = targetWeekday - currentDay;
-    if (diff <= 0) diff += 7;
-    current.setDate(current.getDate() + diff);
-    const nextY = current.getFullYear();
-    const nextM = String(current.getMonth() + 1).padStart(2, "0");
-    const nextD = String(current.getDate()).padStart(2, "0");
+    if (diff < 0) diff += 7;
+    current.setUTCDate(current.getUTCDate() + diff);
+    const nextY = current.getUTCFullYear();
+    const nextM = String(current.getUTCMonth() + 1).padStart(2, "0");
+    const nextD = String(current.getUTCDate()).padStart(2, "0");
     setDate(`${nextY}-${nextM}-${nextD}`);
     setActiveTab("roster");
   }
@@ -312,7 +331,6 @@ export function useClinicOperations(today: string) {
         return data;
       } catch (err: any) {
         setMessage(err.message || "Failed to remove doctor.");
-        alert(err.message || "Failed to remove doctor.");
       } finally {
         setBusy(false);
       }

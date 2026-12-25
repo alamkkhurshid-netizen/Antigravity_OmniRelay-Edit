@@ -29,29 +29,29 @@ export function ActionCentreWorkspace({
   });
 
   const tourSteps: Step[] = [
-    { target: '.sandbox-step-intro', content: 'Welcome to your Synthycon Sandbox! Let\'s see how your AI Employee manages your daily workflow.' },
-    { target: '.sandbox-step-queue', content: 'This is the Priority Review Queue. Hermes has prepared 3 actions for you based on the mock data.' },
-    { target: '.sandbox-step-discuss', content: 'This is where the magic happens. Click "Discuss / Refine" to talk to the AI. Give it feedback (e.g. "make the discount 20%") and watch it rewrite the draft instantly!' }
+    { target: '.sandbox-step-intro', content: 'Welcome to your Synthycon Action Centre! Manage approvals, escalations, and clinic tasks cleanly.' },
+    { target: '.sandbox-step-queue', content: 'This is your Priority Review Queue containing live operational items waiting for team review.' },
+    { target: '.sandbox-step-discuss', content: 'Review details and take safe action directly from this queue.' }
   ];
 
   const buttonBase = "inline-flex h-8 items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 shadow-2xs";
 
   return (
-    <main className="or-type-page sandbox-step-intro mx-auto grid max-w-7xl gap-3.5 pb-12 pt-1">
+    <div className="sandbox-step-intro mx-auto grid max-w-7xl gap-3.5 pb-12 pt-1">
       <Joyride steps={tourSteps} run={state.runTour} continuous />
 
-      {/* 1. GLOWING BLACK AI HERO BANNER (Brand Continuity) */}
+      {/* 1. CLEAN LIGHT PRECLINIC HEADER */}
       <WorkspaceHero
         tag="WORKSPACE / ACTION CENTRE"
         title="One review. Routine work moves safely."
         subtitle="Synthycon separates safe operational actions from cases that need a person—without patient-by-patient checking."
         action={
-          <aside className="flex min-w-48 flex-col justify-center rounded-xl border border-white/10 bg-white/5 p-3 shadow-sm backdrop-blur-md z-10">
+          <aside className="flex min-w-48 flex-col justify-center rounded-xl border border-slate-200 bg-slate-50 p-3 shadow-2xs">
             <div className="flex items-baseline gap-2">
-              <b className="or-type-stat text-2xl font-bold tracking-tight text-white">{state.deployable + state.automaticCare.length + state.automaticAppointments.length}</b>
-              <span className="text-xs font-medium text-slate-300">routine actions due</span>
+              <b className="or-type-stat text-2xl font-bold tracking-tight text-slate-900">{state.deployable + state.automaticCare.length + state.automaticAppointments.length}</b>
+              <span className="text-xs font-medium text-slate-600">routine actions due</span>
             </div>
-            <div className="mt-1.5 flex items-center gap-1.5 text-xs font-semibold text-amber-400">
+            <div className="mt-1.5 flex items-center gap-1.5 text-xs font-semibold text-amber-700">
               <ShieldAlert size={14} />
               <span>{state.exceptions.length} held for review</span>
             </div>
@@ -187,6 +187,6 @@ export function ActionCentreWorkspace({
 
       {/* 7. RECENT DEPLOYMENTS AUDIT TRAIL */}
       <AuditTrail deployments={deployments} />
-    </main>
+    </div>
   );
 }

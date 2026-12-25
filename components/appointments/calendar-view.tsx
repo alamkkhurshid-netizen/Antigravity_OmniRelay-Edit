@@ -94,8 +94,8 @@ export function CalendarView({
             return (
               <section className={key === today ? "calendar-day today" : "calendar-day"} key={key}>
                 <header>
-                  <span>{new Intl.DateTimeFormat("en-IN", { weekday: "short" }).format(new Date(`${key}T00:00:00+05:30`))}</span>
-                  <b>{new Date(`${key}T00:00:00+05:30`).getDate()}</b>
+                  <span>{new Intl.DateTimeFormat("en-IN", { weekday: "short", timeZone: "Asia/Kolkata" }).format(new Date(`${key}T00:00:00+05:30`))}</span>
+                  <b>{Number(key.slice(8, 10))}</b>
                 </header>
                 <div>
                   {dayItems.map((item) => (
@@ -114,14 +114,14 @@ export function CalendarView({
         </div>
       ) : (
         <div className="appointment-list">
-          {appointments.length === 0 ? (
+          {filteredAppointments.length === 0 ? (
             <div className="appointment-empty">
-              <b>No appointments yet</b>
-              <span>Create the first manual booking to verify the calendar flow.</span>
+              <b>No matching appointments</b>
+              <span>Adjust your chamber, provider or status filter, or create a manual booking.</span>
             </div>
           ) : (
-            appointments.map((item) => (
-              <article className={`appointment-item status-${item.status}`} key={item.id} onClick={() => { setActiveAppointment(item); setRescheduleDate(dateKey(new Date(item.starts_at))); setRescheduling(false); }}>
+            filteredAppointments.map((item) => (
+              <article className={`appointment-item status-${item.status}`} key={item.id} onClick={() => { setActiveAppointment(item); setRescheduleDate(dateKey(new Date(item.starts_at))); setRescheduleSlot(""); setRescheduling(false); }}>
                 <div className="appointment-time">
                   <b>{new Intl.DateTimeFormat("en-IN", { day: "2-digit", month: "short" }).format(new Date(item.starts_at))}</b>
                   <span>{timeLabel(new Date(item.starts_at))}</span>

@@ -32,19 +32,19 @@ export function AgentsClientView({
           <button
             type="button"
             onClick={() => setActiveTab("voice")}
-            className={`inline-flex items-center gap-2.5 rounded-xl px-4 py-2.5 text-sm font-bold transition-all ${
+            className={`inline-flex items-center gap-2.5 rounded-xl px-4 py-2 text-sm font-semibold transition-all cursor-pointer ${
               activeTab === "voice"
-                ? "bg-slate-900 text-white shadow-md dark:bg-slate-100 dark:text-slate-900"
-                : "bg-background text-muted-foreground hover:bg-muted hover:text-foreground border"
+                ? "bg-[#2E37A4] text-white shadow-xs"
+                : "bg-white text-slate-700 hover:bg-slate-50 border border-slate-200"
             }`}
           >
-            <PhoneCall className={`h-4 w-4 ${activeTab === "voice" ? "text-emerald-400 dark:text-emerald-600" : "text-muted-foreground"}`} />
+            <PhoneCall className={`h-4 w-4 ${activeTab === "voice" ? "text-teal-300" : "text-slate-500"}`} />
             <span>Voice AI Telephony</span>
             <span
-              className={`rounded-full px-2 py-0.5 text-xs font-extrabold ${
+              className={`rounded-full px-2 py-0.5 text-xs font-bold ${
                 activeTab === "voice"
-                  ? "bg-emerald-500/20 text-emerald-400 dark:bg-emerald-500/30 dark:text-emerald-700"
-                  : "bg-muted text-muted-foreground"
+                  ? "bg-white/15 text-white"
+                  : "bg-slate-100 text-slate-600"
               }`}
             >
               2 Agents (Maya &amp; Rohan)
@@ -55,19 +55,19 @@ export function AgentsClientView({
           <button
             type="button"
             onClick={() => setActiveTab("executive")}
-            className={`inline-flex items-center gap-2.5 rounded-xl px-4 py-2.5 text-sm font-bold transition-all ${
+            className={`inline-flex items-center gap-2.5 rounded-xl px-4 py-2 text-sm font-semibold transition-all cursor-pointer ${
               activeTab === "executive"
-                ? "bg-slate-900 text-white shadow-md dark:bg-slate-100 dark:text-slate-900"
-                : "bg-background text-muted-foreground hover:bg-muted hover:text-foreground border"
+                ? "bg-[#2E37A4] text-white shadow-xs"
+                : "bg-white text-slate-700 hover:bg-slate-50 border border-slate-200"
             }`}
           >
-            <Bot className={`h-4 w-4 ${activeTab === "executive" ? "text-blue-400 dark:text-blue-600" : "text-muted-foreground"}`} />
+            <Bot className={`h-4 w-4 ${activeTab === "executive" ? "text-teal-300" : "text-slate-500"}`} />
             <span>Autonomous Executive Suite</span>
             <span
-              className={`rounded-full px-2 py-0.5 text-xs font-extrabold ${
+              className={`rounded-full px-2 py-0.5 text-xs font-bold ${
                 activeTab === "executive"
-                  ? "bg-blue-500/20 text-blue-400 dark:bg-blue-500/30 dark:text-blue-700"
-                  : "bg-muted text-muted-foreground"
+                  ? "bg-white/15 text-white"
+                  : "bg-slate-100 text-slate-600"
               }`}
             >
               4 Agents (CTO, Growth, Support, Admin)
@@ -78,19 +78,19 @@ export function AgentsClientView({
           <button
             type="button"
             onClick={() => setActiveTab("knowledge")}
-            className={`inline-flex items-center gap-2.5 rounded-xl px-4 py-2.5 text-sm font-bold transition-all ${
+            className={`inline-flex items-center gap-2.5 rounded-xl px-4 py-2 text-sm font-semibold transition-all cursor-pointer ${
               activeTab === "knowledge"
-                ? "bg-slate-900 text-white shadow-md dark:bg-slate-100 dark:text-slate-900"
-                : "bg-background text-muted-foreground hover:bg-muted hover:text-foreground border"
+                ? "bg-[#2E37A4] text-white shadow-xs"
+                : "bg-white text-slate-700 hover:bg-slate-50 border border-slate-200"
             }`}
           >
-            <BookOpen className={`h-4 w-4 ${activeTab === "knowledge" ? "text-amber-400 dark:text-amber-600" : "text-muted-foreground"}`} />
+            <BookOpen className={`h-4 w-4 ${activeTab === "knowledge" ? "text-teal-300" : "text-slate-500"}`} />
             <span>RAG Knowledge Base</span>
             <span
-              className={`rounded-full px-2 py-0.5 text-xs font-extrabold ${
+              className={`rounded-full px-2 py-0.5 text-xs font-bold ${
                 activeTab === "knowledge"
-                  ? "bg-amber-500/20 text-amber-400 dark:bg-amber-500/30 dark:text-amber-700"
-                  : "bg-muted text-muted-foreground"
+                  ? "bg-white/15 text-white"
+                  : "bg-slate-100 text-slate-600"
               }`}
             >
               {documents?.length || 0} Sources

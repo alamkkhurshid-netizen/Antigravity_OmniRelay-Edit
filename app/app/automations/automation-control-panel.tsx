@@ -57,8 +57,9 @@ export function AutomationControlPanel({ workflows, runs, rolloutReadiness, nowI
   const now = new Date(nowIso).getTime();
   const stalled = runRows.filter((item) => item.status === "processing" && item.started_at && now - new Date(item.started_at).getTime() > 15 * 60_000);
   const delayed = runRows.filter((item) => ["queued", "retrying"].includes(item.status) && item.next_attempt_at && now - new Date(item.next_attempt_at).getTime() > 5 * 60_000);
+  const queuedRuns = runRows.filter((item) => ["queued", "retrying", "processing"].includes(item.status));
   const attentionRuns = runRows.filter((item) => stalled.some((run) => run.id === item.id) || delayed.some((run) => run.id === item.id));
-  const visibleRuns = runView === "attention" ? attentionRuns : runRows;
+  const visibleRuns = runView === "attention" ? (attentionRuns.length ? attentionRuns : queuedRuns) : runRows;
   const pilots = workflowRows.filter((item) => item.status === "active" && item.configuration?.execution_mode === "observe");
 
   function openAttentionRuns() {

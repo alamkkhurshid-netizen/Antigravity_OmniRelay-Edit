@@ -270,7 +270,17 @@ export function EmailSenderEditor({
           >
             {testing ? "Sending Test…" : "Send Test Email"}
           </button>
-          {statusNotice && <span style={{ fontSize: "13px", color: "#0f766e", fontWeight: 500 }}>{statusNotice}</span>}
+          {statusNotice && (
+            <span
+              style={{
+                fontSize: "13px",
+                color: statusNotice.toLowerCase().includes("fail") || statusNotice.toLowerCase().includes("error") || statusNotice.toLowerCase().includes("invalid") ? "#be123c" : "#0f766e",
+                fontWeight: 600,
+              }}
+            >
+              {statusNotice}
+            </span>
+          )}
         </div>
       </div>
     </section>

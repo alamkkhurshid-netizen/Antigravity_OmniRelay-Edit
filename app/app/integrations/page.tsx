@@ -112,13 +112,13 @@ export default async function IntegrationsPage() {
         title="Turn every booking event into a reliable patient message."
         subtitle="Synthycon owns the appointment state, reminder schedule and retry history. Meta Cloud API delivers approved templates without exposing privileged credentials to the browser."
         action={
-          <aside className="flex min-w-52 flex-col justify-center rounded-xl border border-white/10 bg-white/5 p-3.5 shadow-sm backdrop-blur-md z-10">
-            <span className="text-xs font-medium text-slate-300">
+          <aside className="flex min-w-52 flex-col justify-center rounded-xl border border-slate-200 bg-slate-50 p-3.5 shadow-2xs">
+            <span className="text-xs font-medium text-slate-600">
               {isLive ? "Active Live Connection" : isConnected ? "Connected (Acceptance Testing)" : connection?.status === "pending_registration" ? "Action Required: Registration" : "Test Mode / Pending"}
             </span>
             <div className="mt-1 flex items-center gap-2">
-              <span className={`size-2 rounded-full ${isLive ? "bg-teal-400" : isConnected ? "bg-emerald-400" : "bg-amber-400"}`} />
-              <b className={`text-sm font-bold tracking-tight ${isLive ? "text-teal-400" : isConnected ? "text-emerald-400" : "text-amber-400"}`}>
+              <span className={`size-2 rounded-full ${isLive ? "bg-[#0F766E]" : isConnected ? "bg-emerald-600" : "bg-amber-600"}`} />
+              <b className={`text-sm font-bold tracking-tight ${isLive ? "text-[#0F766E]" : isConnected ? "text-emerald-700" : "text-amber-700"}`}>
                 {connection?.status ? connection.status.toUpperCase() : "READY TO CONNECT"}
               </b>
             </div>

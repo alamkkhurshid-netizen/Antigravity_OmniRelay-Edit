@@ -40,18 +40,23 @@ export default function CalendarPage() {
   }
 
   return (
-    <main className="mx-auto max-w-7xl p-6 pb-24">
+    <div className="mx-auto max-w-7xl p-6 pb-24">
       <header className="mb-8">
         <Link href="/app/retail" className="inline-flex items-center gap-2 text-sm font-medium text-slate-500 hover:text-slate-900 mb-4 transition-colors">
           <ArrowLeft size={16} /> Back to Retail
         </Link>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <div className="grid size-12 place-items-center rounded-2xl bg-indigo-100 text-indigo-600">
             <CalendarDays size={24} />
           </div>
           <div>
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900">Organic Content Calendar</h1>
-            <p className="text-slate-500">The guided strategy to grow your profile faster.</p>
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-2xl font-bold tracking-tight text-slate-900">Organic Content Calendar</h1>
+              <span className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-800">
+                Preview Mode · Strategy Planner
+              </span>
+            </div>
+            <p className="text-slate-500">The guided strategy to plan social posts; connect Meta Graph API for live publishing.</p>
           </div>
         </div>
       </header>
@@ -98,15 +103,15 @@ export default function CalendarPage() {
                   </div>
                 ) : scheduled[item.day] ? (
                   <div className="flex gap-2">
-                    <button className="flex-1 rounded-xl border border-border bg-white py-2.5 text-sm font-bold text-slate-700 transition hover:bg-slate-50">
-                      View Asset
-                    </button>
+                    <Link href="/app/retail/creative" className="flex-1 text-center rounded-xl border border-border bg-white py-2.5 text-sm font-bold text-slate-700 transition hover:bg-slate-50">
+                      Open Creative
+                    </Link>
                     <button 
                       className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-indigo-600 py-2.5 text-sm font-bold text-white transition hover:bg-indigo-700 disabled:opacity-50"
                       onClick={() => handleDeploy(item.day)}
                       disabled={busy === `deploy_${item.day}`}
                     >
-                      {busy === `deploy_${item.day}` ? "Deploying..." : <><Rocket size={16} /> Deploy</>}
+                      {busy === `deploy_${item.day}` ? "Simulating..." : <><Rocket size={16} /> Preview Publish</>}
                     </button>
                   </div>
                 ) : (
@@ -128,6 +133,6 @@ export default function CalendarPage() {
           </article>
         ))}
       </div>
-    </main>
+    </div>
   );
 }

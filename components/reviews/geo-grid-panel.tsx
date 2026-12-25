@@ -51,11 +51,13 @@ export function GeoGridPanel({ locationId, locationName }: Props) {
   const [running, setRunning] = useState<boolean>(false);
   const [error, setError] = useState<string>("");
 
-  const [keyword, setKeyword] = useState("dental clinic near me");
+  const [keyword, setKeyword] = useState(() =>
+    locationName ? `${locationName} near me` : "clinic near me"
+  );
   const [gridSize, setGridSize] = useState<3 | 5 | 7>(3);
   const [radiusKm, setRadiusKm] = useState<number>(2);
-  const [centerLat, setCenterLat] = useState<string>("12.9716");
-  const [centerLng, setCenterLng] = useState<string>("77.5946");
+  const [centerLat, setCenterLat] = useState<string>("");
+  const [centerLng, setCenterLng] = useState<string>("");
 
   const loadScans = useCallback(async () => {
     if (!locationId) return;
@@ -79,7 +81,8 @@ export function GeoGridPanel({ locationId, locationName }: Props) {
   }, [locationId]);
 
   useEffect(() => {
-    void loadScans();
+    const id = window.setTimeout(() => void loadScans(), 0);
+    return () => window.clearTimeout(id);
   }, [loadScans]);
 
   function useBrowserGps() {
@@ -103,6 +106,10 @@ export function GeoGridPanel({ locationId, locationName }: Props) {
     e.preventDefault();
     if (!locationId) {
       setError("Select a business location above first.");
+      return;
+    }
+    if (!centerLat.trim() || !centerLng.trim() || Number.isNaN(Number(centerLat)) || Number.isNaN(Number(centerLng))) {
+      setError("Click the GPS compass button or enter valid branch latitude and longitude first.");
       return;
     }
     setRunning(true);
@@ -169,7 +176,7 @@ export function GeoGridPanel({ locationId, locationName }: Props) {
             type="text"
             value={keyword}
             onChange={(e) => setKeyword(e.target.value)}
-            placeholder="e.g. dental clinic near me"
+            placeholder="e.g. multi-specialty clinic near me"
             className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-teal-500 focus:outline-none"
             required
           />

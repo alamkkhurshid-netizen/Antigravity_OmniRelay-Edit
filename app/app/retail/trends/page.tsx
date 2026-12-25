@@ -1,27 +1,18 @@
-import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import { Radar, Search, Activity, FileJson, TrendingUp } from "lucide-react";
+import { getWorkspace } from "@/lib/workspace";
 import { triggerTrendScrape } from "./actions";
 
 export default async function TrendRadarPage() {
-  const supabase = await createClient();
+  const { supabase, organization } = await getWorkspace();
+  if (!organization) redirect("/onboarding");
+  const businessCategory = (organization.extra as Record<string, unknown>)?.business_category;
+  if (businessCategory !== "Retail & e-commerce") redirect("/app");
 
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) redirect("/login");
-
-  const { data: profile } = await supabase
-    .from("onboarding_profiles")
-    .select("organization_id")
-    .eq("id", user.id)
-    .single();
-
-  if (!profile?.organization_id) redirect("/onboarding");
-
-  // Fetch previous reports
   const { data: reports } = await supabase
     .from("trend_intelligence_reports")
     .select("*")
-    .eq("organization_id", profile.organization_id)
+    .eq("organization_id", organization.id)
     .order("created_at", { ascending: false });
 
   return (
@@ -33,8 +24,13 @@ export default async function TrendRadarPage() {
               <Radar className="size-6" />
             </div>
             <div>
-              <h1 className="text-2xl font-bold text-slate-900">Trend Radar</h1>
-              <p className="text-slate-500">ScrapeGraphAI Competitor & Trend Intelligence</p>
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="text-2xl font-bold text-slate-900">Trend Radar</h1>
+                <span className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-800">
+                  Preview Mode · ScrapeGraphAI
+                </span>
+              </div>
+              <p className="text-slate-500">ScrapeGraphAI Competitor &amp; Trend Intelligence</p>
             </div>
           </div>
         </header>

@@ -239,7 +239,7 @@ test("deposit dispatcher keeps internal evidence outside the Meta template paylo
 test("controlled deposit uses one opaque WhatsApp URL parameter",()=>{
   const depositPreparation=readFileSync(new URL("../app/api/readiness/deposit-test/route.ts",import.meta.url),"utf8");
   const opaqueCheckout=readFileSync(new URL("../app/pay/[token]/page.tsx",import.meta.url),"utf8");
-  assert.match(depositPreparation,/checkoutUrl=`https:\/\/omnirelay-light[^`]+\/pay\/\$\{encodeURIComponent\(token\)\}`/i);
+  assert.match(depositPreparation,/checkoutUrl=`\$\{appOrigin\}\/pay\/\$\{encodeURIComponent\(token\)\}`/i);
   assert.doesNotMatch(depositPreparation,/checkoutUrl=.*fixture=/i);
   assert.match(depositDispatchFunction,/buttonSuffix=checkout\.pathname\.split/i);
   assert.match(depositDispatchFunction,/at\(-2\)!=="pay"/i);

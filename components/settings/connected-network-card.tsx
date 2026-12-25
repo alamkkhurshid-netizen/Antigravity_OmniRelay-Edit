@@ -68,7 +68,8 @@ export function ConnectedNetworkCard() {
   }, []);
 
   useEffect(() => {
-    void loadNetwork();
+    const id = window.setTimeout(() => void loadNetwork(), 0);
+    return () => window.clearTimeout(id);
   }, [loadNetwork]);
 
   async function postNetwork(payload: Record<string, unknown>) {
@@ -138,7 +139,7 @@ export function ConnectedNetworkCard() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {orgInfo?.cln_code && (
-            <span className="px-3 py-1 rounded-lg bg-[#071426] text-[#0F766E] text-xs font-mono font-extrabold">
+            <span className="px-3 py-1 rounded-lg bg-[#071426] text-[#5eead4] text-xs font-mono font-extrabold">
               {orgInfo.cln_code}
             </span>
           )}

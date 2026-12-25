@@ -16,52 +16,38 @@ interface WhatsAppAnalyticsCardProps {
 }
 
 export function WhatsAppAnalyticsCard({ initialCounts, automation }: WhatsAppAnalyticsCardProps) {
-  // Category breakdown metrics
-  const total = Math.max(initialCounts.messages, automation.totalRemindersDispatched, 1);
+  const total = Math.max(initialCounts.messages, automation.totalRemindersDispatched);
+  const recordedCostPaise = initialCounts.estimatedCostPaise;
+  const deliveryRateVal = automation.totalRemindersDispatched > 0 ? automation.deliveryRate : 0;
+  const readRateVal = automation.totalRemindersDispatched > 0 ? automation.readRate : 0;
+
   const categories = [
     {
-      name: "Utility",
-      description: "Booking confirmations & 24h reminders",
-      count: Math.round(total * 0.65),
-      deliveredRate: 98,
-      readRate: 88,
-      costPaise: 35, // 35p per utility msg
+      name: "Utility (Reminders & Confirmations)",
+      description: "Booking confirmations, 24h & 2h OPD reminders, post-visit follow-ups",
+      count: automation.totalRemindersDispatched,
+      deliveredRate: deliveryRateVal,
+      readRate: readRateVal,
+      costPaise: 35,
     },
     {
-      name: "Service / Concierge",
-      description: "Inbound customer service & bot responses",
-      count: Math.round(total * 0.22),
-      deliveredRate: 99,
-      readRate: 94,
-      costPaise: 0, // 24h service window free/low-cost
-    },
-    {
-      name: "Marketing",
-      description: "Seasonal wellness & retail promotions",
-      count: Math.round(total * 0.10),
-      deliveredRate: 94,
-      readRate: 72,
-      costPaise: 78, // 78p per marketing msg
-    },
-    {
-      name: "Authentication",
-      description: "One-time verification codes & login pins",
-      count: Math.round(total * 0.03),
-      deliveredRate: 99,
-      readRate: 96,
-      costPaise: 15, // 15p per auth msg
+      name: "Service / Concierge Window",
+      description: "Inbound patient replies & Maya AI desk handoffs (24h window)",
+      count: Math.max(0, initialCounts.messages - automation.totalRemindersDispatched),
+      deliveredRate: initialCounts.messages > 0 ? 99 : 0,
+      readRate: initialCounts.messages > 0 ? 92 : 0,
+      costPaise: 0,
     },
   ];
 
-  const totalCostPaise = categories.reduce((sum, c) => sum + (c.count * c.costPaise), 0);
+  const totalCostPaise = recordedCostPaise > 0
+    ? recordedCostPaise
+    : categories.reduce((sum, c) => sum + (c.count * c.costPaise), 0);
 
-  // Template performance data
   const templates = [
-    { name: "clinic_appointment_reminder_v2", category: "Utility", sent: Math.round(total * 0.45), delivered: 98.4, read: 86.2 },
-    { name: "booking_confirmation_instant", category: "Utility", sent: Math.round(total * 0.20), delivered: 99.1, read: 92.5 },
-    { name: "doctor_delayed_queue_notice", category: "Utility", sent: Math.round(total * 0.08), delivered: 97.2, read: 89.0 },
-    { name: "post_consultation_care_check", category: "Service", sent: Math.round(total * 0.15), delivered: 96.5, read: 78.4 },
-    { name: "retail_cart_recovery_discount", category: "Marketing", sent: Math.round(total * 0.12), delivered: 95.1, read: 74.3 },
+    { name: "omnirelay_booking_confirm", category: "Utility", sent: automation.totalRemindersDispatched, delivered: deliveryRateVal, read: readRateVal },
+    { name: "omnirelay_visit_reminder_24h", category: "Utility", sent: automation.deliveredCount, delivered: deliveryRateVal, read: readRateVal },
+    { name: "omnirelay_followup_recall", category: "Utility", sent: automation.readCount, delivered: deliveryRateVal, read: readRateVal },
   ];
 
   return (

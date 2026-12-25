@@ -370,28 +370,28 @@ export default async function DashboardPage() {
         }
         subtitle={
           <>
-            <span className="text-slate-200 font-semibold">{organization.name}</span>
-            <span className="text-slate-600">•</span>
-            <span>{businessCategory}</span>
-            <span className="text-slate-600">•</span>
-            <span>{doctorCount ?? 0} doctors</span>
+            <span className="text-slate-900 font-semibold">{organization.name}</span>
+            <span className="text-slate-400">•</span>
+            <span className="text-slate-600">{businessCategory}</span>
+            <span className="text-slate-400">•</span>
+            <span className="text-slate-600">{doctorCount ?? 0} doctors</span>
           </>
         }
         action={
           <>
             <Link
-              className="group flex w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-white/5 hover:bg-white/10 px-4 py-2.5 text-[13px] font-semibold text-white backdrop-blur-md border border-white/10 transition-all duration-300 hover:scale-[1.02] hover:shadow-[0_0_20px_rgba(255,255,255,0.05)]"
+              className="flex w-full sm:w-auto items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-2xs transition-colors"
               href="/app/analytics"
             >
-              <Sparkles className="size-4 text-teal-400 group-hover:text-teal-300 transition-colors" />
+              <Sparkles className="size-3.5 text-[#2E37A4]" />
               <span>Deep Analytics</span>
-              <ArrowRight className="size-3.5 opacity-40 group-hover:opacity-100 group-hover:translate-x-1 transition-all" />
+              <ArrowRight className="size-3.5 text-slate-400" />
             </Link>
             <Link
-              className="group flex w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-teal-400 to-blue-500 hover:from-teal-300 hover:to-blue-400 px-4 py-2.5 text-[13px] font-bold text-slate-950 transition-all duration-300 hover:scale-[1.02] shadow-[0_0_20px_rgba(45,212,191,0.25)] hover:shadow-[0_0_30px_rgba(45,212,191,0.4)]"
+              className="flex w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-[#2E37A4] hover:bg-[#232a82] px-4 py-2 text-xs font-semibold text-white shadow-xs transition-colors"
               href="/app/appointments"
             >
-              <CalendarDays className="size-4" />
+              <CalendarDays className="size-3.5" />
               <span>New appointment</span>
             </Link>
           </>
@@ -415,7 +415,7 @@ export default async function DashboardPage() {
             </div>
           </div>
           <div className="mt-3">
-            <span className="text-2xl font-bold tracking-tight text-slate-900">0</span>
+            <span className="text-2xl font-bold tracking-tight text-slate-900">{todayAppts.length}</span>
             <p className="mt-0.5 text-xs text-slate-500">Scheduled for today</p>
           </div>
         </Link>

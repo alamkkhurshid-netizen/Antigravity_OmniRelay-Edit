@@ -9,6 +9,7 @@ import {
   shouldSendDoctorOnboardingNudge,
 } from "@/lib/daily-roster";
 import { queueDoctorWhatsAppMessage } from "@/lib/network/doctor-whatsapp";
+import { stripDoctorHonorific } from "@/lib/format-doctor-name";
 
 export const dynamic = "force-dynamic";
 
@@ -196,18 +197,19 @@ export async function GET(request: Request) {
       if (last10 && alreadySentPhones.has(last10)) continue;
 
       if (waPhone) {
+        const cleanDocName = stripDoctorHonorific(doc.doctorName);
         const docLine = netDoc?.docCode ? `Doctor ID: ${netDoc.docCode}` : "";
-        const fallbackText = `Hello Dr. ${doc.doctorName}, Sir\n\nYour upcoming schedule at ${org.name}:\n\nShift: ${localDate}, ${firstShift} · ${doc.chamberName}\nTotal appointments: ${doc.totalBookings}${docLine ? `\n${docLine}` : ""}${nudgeUrl ? `\nSync all clinics on Synthycon: ${nudgeUrl}` : ""}`;
+        const fallbackText = `Hello Dr. ${cleanDocName},\n\nYour upcoming schedule at ${org.name}:\n\nShift: ${localDate}, ${firstShift} · ${doc.chamberName}\nTotal appointments: ${doc.totalBookings}${docLine ? `\n${docLine}` : ""}${nudgeUrl ? `\nSync all clinics on Synthycon: ${nudgeUrl}` : ""}`;
 
         if (approvedSummaryTpl?.id) {
           await queueDoctorWhatsAppMessage({
             admin,
             organizationId: org.id,
-            doctorName: doc.doctorName,
+            doctorName: cleanDocName,
             doctorPhone: waPhone,
             eventType: "doctor_daily_roster_summary",
             bodyParams: [
-              doc.doctorName,
+              cleanDocName,
               localDate,
               org.name,
               String(doc.totalBookings),
@@ -223,11 +225,11 @@ export async function GET(request: Request) {
           await queueDoctorWhatsAppMessage({
             admin,
             organizationId: org.id,
-            doctorName: doc.doctorName,
+            doctorName: cleanDocName,
             doctorPhone: waPhone,
             eventType: "doctor_queue" as any,
             bodyParams: [
-              doc.doctorName,
+              cleanDocName,
               org.name,
               `${localDate}, ${firstShift} · ${doc.chamberName}`,
               countWithDoc,

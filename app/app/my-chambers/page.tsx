@@ -38,8 +38,9 @@ export default async function MyChambersPage() {
     );
   }
 
-  const nowIso = new Date(Date.now() - 2 * 3600 * 1000).toISOString();
-  const weekAheadIso = new Date(Date.now() + 7 * 24 * 3600 * 1000).toISOString();
+  const baseTime = new Date();
+  const nowIso = new Date(baseTime.getTime() - 2 * 3600 * 1000).toISOString();
+  const weekAheadIso = new Date(baseTime.getTime() + 7 * 24 * 3600 * 1000).toISOString();
 
   const [{ data: links }, { data: appointments }] = await Promise.all([
     admin
@@ -101,7 +102,7 @@ export default async function MyChambersPage() {
           </Link>
           <Link
             href="/app/settings"
-            className="inline-flex items-center gap-1.5 rounded-xl bg-white/10 px-3 py-2 text-xs font-bold text-white"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 transition-colors"
           >
             Network Settings
           </Link>

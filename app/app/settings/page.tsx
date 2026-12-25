@@ -26,10 +26,26 @@ export default async function BusinessSetupPage() {
   ]);
 
   return (
-    <>
-      <ServiceKillSwitchCard initialControls={parseServiceControls(organization.extra)} />
-      <ConnectedNetworkCard />
-      <WorkspaceForm organization={organization} profile={profile} locations={locations ?? []} services={services ?? []} resources={resources ?? []} providerProfiles={providerProfiles ?? []} assignments={assignments ?? []} assignmentServices={assignmentServices ?? []} chamberRules={chamberRules ?? []} paymentGateway={paymentGateway} departments={departments??[]} providerDepartments={providerDepartments??[]} calendarConnections={calendarConnections??[]} />
-    </>
+    <WorkspaceForm
+      organization={organization}
+      profile={profile}
+      locations={locations ?? []}
+      services={services ?? []}
+      resources={resources ?? []}
+      providerProfiles={providerProfiles ?? []}
+      assignments={assignments ?? []}
+      assignmentServices={assignmentServices ?? []}
+      chamberRules={chamberRules ?? []}
+      paymentGateway={paymentGateway}
+      departments={departments??[]}
+      providerDepartments={providerDepartments??[]}
+      calendarConnections={calendarConnections??[]}
+      channelsSlot={
+        <div className="space-y-5">
+          <ServiceKillSwitchCard initialControls={parseServiceControls(organization.extra)} />
+          <ConnectedNetworkCard />
+        </div>
+      }
+    />
   );
 }

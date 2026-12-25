@@ -39,7 +39,14 @@ export function whatsappFailure(status: DeliveryStatus): WhatsAppFailure | null 
     "200": { category: "authentication", title: "WhatsApp permission is missing", detail: "Meta rejected this action because the connected account lacks access.", action: "Check the system user's WhatsApp assets and permissions." },
     "100": { category: "configuration", title: "WhatsApp request configuration is invalid", detail: "Meta rejected one or more recipient or template fields.", action: "Verify the recipient, approved template, language, and variables before retrying." },
   };
-  return { code, ...(mapped[code] ?? { category: "provider" as const, title: "WhatsApp provider rejected this message", detail: "Meta returned a delivery error that needs staff review.", action: "Check the connected account and approved template, then retry only after resolving the cause." }) };
+  const rawDetail = String(error.details ?? record(error.error_data).details ?? error.message ?? "").trim();
+  const fallback = {
+    category: "provider" as const,
+    title: "WhatsApp provider rejected this message",
+    detail: rawDetail || "Meta returned a delivery error that needs staff review.",
+    action: "Check the connected account and approved template, then retry only after resolving the cause.",
+  };
+  return { code, ...(mapped[code] ?? fallback) };
 }
 
 export function failureCategoryLabel(category: WhatsAppFailure["category"]) {

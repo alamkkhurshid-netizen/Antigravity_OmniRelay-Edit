@@ -77,7 +77,12 @@ export default async function BillingPage({
     />
     
     <div className="my-8">
-      <ActiveWallet wallet={wallet ?? null} tier={tier ?? null} organizationId={organization.id} />
+      <ActiveWallet
+        wallet={wallet ?? null}
+        tier={tier ?? null}
+        organizationId={organization.id}
+        isTest={(process.env.RAZORPAY_KEY_ID ?? "").startsWith("rzp_test_")}
+      />
     </div>
 
     <OperationalWallet business={organization.name} usage={usage??[]} rates={rates??[]}/>

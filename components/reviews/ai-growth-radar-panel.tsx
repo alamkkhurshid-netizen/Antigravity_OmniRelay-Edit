@@ -39,7 +39,13 @@ interface GbpReviewRow {
   review_created_at: string;
 }
 
-export function AiGrowthRadarPanel({ locationId }: { locationId: string }) {
+export function AiGrowthRadarPanel({
+  locationId,
+  section = "all",
+}: {
+  locationId: string;
+  section?: "all" | "radar" | "gbp";
+}) {
   const [loading, setLoading] = useState(true);
   const [entitySlug, setEntitySlug] = useState<string | null>(null);
   const [readiness, setReadiness] = useState<{ score: number; checks: Array<{ label: string; passed: boolean; detail: string }> } | null>(null);
@@ -214,15 +220,30 @@ export function AiGrowthRadarPanel({ locationId }: { locationId: string }) {
     }
   }
 
-  if (loading) return null;
+  if (loading) {
+    return (
+      <div className="rounded-2xl border border-slate-200 bg-white p-6 space-y-3 animate-pulse">
+        <div className="h-4 w-48 rounded bg-slate-200" />
+        <div className="h-6 w-80 rounded bg-slate-100" />
+        <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 pt-2">
+          <div className="h-20 rounded-xl bg-slate-100" />
+          <div className="h-20 rounded-xl bg-slate-100" />
+          <div className="h-20 rounded-xl bg-slate-100" />
+          <div className="h-20 rounded-xl bg-slate-100" />
+        </div>
+      </div>
+    );
+  }
 
   const latest = audits[0] ?? null;
   const totalAttrBookings = Object.values(attribution).reduce((s, v) => s + v.bookings, 0);
+  const showRadar = section === "all" || section === "radar";
+  const showGbp = section === "all" || section === "gbp";
 
   return (
     <div className="space-y-6">
       {/* Module 1 + Module 3: AI Visibility Radar & Entity Layer */}
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 space-y-4">
+      {showRadar && <section className="rounded-2xl border border-slate-200 bg-white p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <span className="inline-flex items-center gap-1 text-xs font-bold uppercase tracking-wider text-teal-700">
@@ -331,10 +352,10 @@ export function AiGrowthRadarPanel({ locationId }: { locationId: string }) {
             </div>
           </div>
         )}
-      </section>
+      </section>}
 
       {/* Module 2: GBP Zero-PHI AI Reply Inbox & Local Posts */}
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 space-y-4">
+      {showGbp && <section className="rounded-2xl border border-slate-200 bg-white p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <span className="inline-flex items-center gap-1 text-xs font-bold uppercase tracking-wider text-teal-700">
@@ -437,7 +458,7 @@ export function AiGrowthRadarPanel({ locationId }: { locationId: string }) {
             </button>
           </div>
         </form>
-      </section>
+      </section>}
     </div>
   );
 }

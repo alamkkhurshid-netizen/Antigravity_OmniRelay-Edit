@@ -1,16 +1,19 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { ArrowLeft, Megaphone, CheckCircle2, Clock } from "lucide-react";
 import { getWorkspace } from "@/lib/workspace";
 import { BroadcastForm } from "./broadcast-form";
 
 export default async function BroadcastsPage() {
   const { supabase, organization } = await getWorkspace();
-  if (!organization) return null;
-  
-  // Fetch existing broadcasts
+  if (!organization) redirect("/onboarding");
+  const businessCategory = (organization.extra as Record<string, unknown>)?.business_category;
+  if (businessCategory !== "Retail & e-commerce") redirect("/app");
+
   const { data: broadcasts } = await supabase
     .from("retail_broadcasts")
     .select("*")
+    .eq("organization_id", organization.id)
     .order("created_at", { ascending: false });
 
   const safeBroadcasts = broadcasts || [];
@@ -22,14 +25,17 @@ export default async function BroadcastsPage() {
           <Link href="/app/retail" className="mb-3 inline-flex items-center gap-2 text-sm font-semibold text-slate-500 hover:text-slate-900 transition-colors">
             <ArrowLeft className="size-4" /> Back to Dashboard
           </Link>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <div className="flex size-8 items-center justify-center rounded-lg bg-rose-100 text-rose-600">
               <Megaphone className="size-5" />
             </div>
             <h1 className="text-2xl font-bold tracking-tight text-slate-900">Broadcast Manager</h1>
+            <span className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-800">
+              Preview Mode · Template Queue
+            </span>
           </div>
           <p className="mt-1 text-sm text-slate-500">
-            Send WhatsApp marketing campaigns to your past customers to drive repeat sales.
+            Draft WhatsApp marketing campaigns for past customers. Live dispatch uses Meta-approved templates in Integrations.
           </p>
         </div>
         

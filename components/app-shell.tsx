@@ -18,6 +18,8 @@ import {
   ClipboardList,
   ContactRound,
   CreditCard,
+  FileBarChart2,
+  Globe,
   HeartPulse,
   House,
   LineChart,
@@ -51,6 +53,7 @@ import { PwaRegistration } from "./pwa-registration";
 import { SynthyconGuide } from "./omni-relay-guide";
 import { ProductTour } from "./product-tour";
 import { WhatsAppCostCalculator } from "./whatsapp-cost-calculator";
+import { CommandPalette } from "./app-shell/command-palette";
 
 type NavItem = readonly [
   label: string,
@@ -64,6 +67,7 @@ const navGroups: ReadonlyArray<{ label: string; items: readonly NavItem[] }> = [
     items: [
       ["Overview", "/app", House],
       ["Analytics & Insights", "/app/analytics", LineChart],
+      ["Reports & Updates", "/app/reports", FileBarChart2],
       ["Action centre", "/app/action-centre", CircleAlert],
     ],
   },
@@ -84,7 +88,8 @@ const navGroups: ReadonlyArray<{ label: string; items: readonly NavItem[] }> = [
     items: [
       ["Care reminders", "/app/automations", BellRing],
       ["Campaigns", "/app/campaigns", Megaphone],
-      ["Google Reviews", "/app/reviews", Star],
+      ["Reviews, GEO & AEO", "/app/reviews", Star],
+      ["GEO & AEO Radar", "/app/reviews?tab=geo", Globe],
       ["Knowledge base", "/app/knowledge", BookOpen],
       ["Integrations", "/app/integrations", PlugZap],
       ["AI agents", "/app/agents", Bot],
@@ -120,6 +125,7 @@ const retailNavGroups: ReadonlyArray<{ label: string; items: readonly NavItem[] 
       ["Store Hub", "/app/retail", Store],
       ["Order Pipeline", "/app/retail/orders", Package],
       ["Digital Catalog", "/app/retail/catalog", ShoppingBag],
+      ["Offers & Loyalty", "/app/retail/offers", Sparkles],
       ["Revenue Analytics", "/app/retail/analytics", TrendingUp],
     ],
   },
@@ -162,6 +168,7 @@ const retailNavGroups: ReadonlyArray<{ label: string; items: readonly NavItem[] 
 const titles: Record<string, string> = {
   "/app": "Overview",
   "/app/analytics": "Analytics & Insights",
+  "/app/reports": "Reports & Updates",
   "/app/action-centre": "Action centre",
   "/app/conversations": "Conversations",
   "/app/contacts": "Contacts",
@@ -175,7 +182,7 @@ const titles: Record<string, string> = {
   "/app/agents": "AI agents",
   "/app/automations": "Medication & follow-up reminders",
   "/app/campaigns": "Campaigns",
-  "/app/reviews": "Google Reviews & Local Growth",
+  "/app/reviews": "Reviews, GEO & AEO",
   "/app/knowledge": "Knowledge base",
   "/app/operations": "Operations centre",
   "/app/readiness": "Clinic go-live readiness",
@@ -277,6 +284,7 @@ export function AppShell({
   const [accountOpen, setAccountOpen] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
 
   const toggleSidebarCollapsed = () => {
@@ -537,6 +545,20 @@ export function AppShell({
           </b>
           <ChevronDown className={`size-4 shrink-0 text-slate-400 ${sidebarCollapsed ? "block lg:hidden" : "block"}`} aria-hidden="true" />
         </Link>
+        <button
+          type="button"
+          onClick={() => setPaletteOpen(true)}
+          className={`mt-2.5 flex items-center justify-between rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-600 transition hover:border-[#2E37A4]/30 hover:text-[#2E37A4] cursor-pointer ${
+            sidebarCollapsed ? "lg:hidden flex" : "flex"
+          }`}
+          title="Quick jump to any feature (Ctrl+K)"
+        >
+          <span className="flex items-center gap-2">
+            <Search className="size-3.5 text-slate-400" />
+            Quick find features...
+          </span>
+          <kbd className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-xs text-slate-500">⌘K</kbd>
+        </button>
         <nav className="mt-4 flex flex-col gap-1.5" aria-label="Workspace navigation">
           {activeNav.map((group) => {
             const containsCurrent = group.items.some(([, href]) => href === pathname);
@@ -545,7 +567,7 @@ export function AppShell({
               <section className="flex flex-col gap-0.5" key={group.label}>
                 <button
                   type="button"
-                  className={`flex min-h-9 items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-xs font-bold uppercase tracking-wider text-slate-400 hover:text-[#2E37A4] cursor-pointer ${
+                  className={`flex min-h-9 items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-xs font-bold uppercase tracking-wider text-slate-500 hover:text-[#2E37A4] cursor-pointer ${
                     sidebarCollapsed ? "lg:hidden" : "flex"
                   }`}
                   aria-expanded={open}
@@ -624,69 +646,60 @@ export function AppShell({
 
       {/* Main Content Area */}
       <main className="app-main min-w-0 flex-1 px-4 pb-24 sm:px-6 lg:px-8 lg:pb-12">
-        <header className="sticky top-0 z-20 -mx-4 mb-5 flex min-h-16 items-center justify-between gap-3 border-b border-slate-200/80 bg-white/95 px-4 backdrop-blur-sm sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
+        <header className="sticky top-0 z-20 -mx-4 mb-4 flex h-14 items-center justify-between gap-3 border-b border-slate-200/80 bg-white/95 px-4 backdrop-blur-sm sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
           <div className="flex min-w-0 items-center gap-3">
             <button
               type="button"
-              className="grid size-10 shrink-0 place-items-center rounded-xl border border-slate-200 bg-white text-slate-600 lg:hidden cursor-pointer"
+              className="or-compact-control grid size-9 shrink-0 place-items-center rounded-lg border border-slate-200 bg-white text-slate-600 lg:hidden cursor-pointer"
               aria-label="Open navigation"
               aria-controls="workspace-navigation"
               aria-expanded={mobileNavOpen}
               onClick={() => setMobileNavOpen(true)}
             >
-              <Menu className="size-5" />
+              <Menu className="size-4" />
             </button>
             <Brand compact className="lg:hidden shrink-0" />
-            <div className="min-w-0">
-              <small className="text-xs font-bold uppercase tracking-wider text-[#2E37A4]">WORKSPACE</small>
-              <h1 className="truncate text-lg sm:text-xl font-bold tracking-tight text-slate-900">{title}</h1>
+            <div className="min-w-0 flex items-baseline gap-2.5">
+              <small className="hidden sm:inline text-xs font-bold uppercase tracking-wider text-[#2E37A4]">WORKSPACE</small>
+              <span className="hidden sm:inline text-slate-300">/</span>
+              <h1 className="truncate text-base sm:text-lg font-bold tracking-tight text-slate-900">{title}</h1>
             </div>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2">
             {browserAlertState === "default" && (
               <button
-                className="hidden min-h-11 items-center gap-2 rounded-xl border border-slate-200/60 bg-white/60 px-4 py-2 text-sm font-bold text-slate-700 shadow-sm backdrop-blur-md transition-all hover:bg-white hover:shadow-md hover:ring-1 hover:ring-slate-200 md:flex cursor-pointer"
+                className="or-compact-control hidden h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 md:flex cursor-pointer"
                 onClick={enableBrowserAlerts}
               >
-                <BellRing className="size-4 text-teal-600" />
+                <BellRing className="size-3.5 text-[#0F766E]" />
                 Enable alerts
               </button>
             )}
             {browserAlertState === "denied" && (
-              <span className="hidden text-sm text-[#8b3b3b] md:inline" title="Allow notifications for this site in your browser settings.">
+              <span className="hidden text-xs text-rose-700 md:inline" title="Allow notifications for this site in your browser settings.">
                 Alerts off
               </span>
             )}
             {!isVisitingDoctorOnly && <WhatsAppCostCalculator rates={whatsappRates} variant="header" />}
             {!isVisitingDoctorOnly && (
-            <button
-              className="hidden min-h-11 items-center gap-2 rounded-xl border border-slate-200/60 bg-white/60 px-4 py-2 text-sm font-bold text-slate-700 shadow-sm backdrop-blur-md transition-all hover:bg-white hover:shadow-md hover:ring-1 hover:ring-slate-200 sm:flex cursor-pointer"
-              type="button"
-              onClick={() => window.dispatchEvent(new Event("omnirelay:start-tour"))}
-            >
-              <Sparkles className="size-4 text-indigo-500" />
-              Take a tour
-            </button>
-            )}
-            {!isVisitingDoctorOnly && (
-            <Link className="grid size-11 place-items-center rounded-xl border border-[#d7e3ec] bg-white text-[#30516b] shadow-[0_8px_20px_#0d4d7d0d]" aria-label="Search contacts" href="/app/contacts">
-              <Search className="size-[1.1rem]" />
+            <Link className="or-compact-control grid size-9 place-items-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-[#2E37A4] transition-colors" aria-label="Search patients & directory" href="/app/contacts">
+              <Search className="size-4" />
             </Link>
             )}
             <div className="relative">
               <button
                 type="button"
-                className={`relative grid size-11 place-items-center rounded-xl border bg-white text-[#30516b] shadow-[0_8px_20px_#0d4d7d0d] cursor-pointer ${
-                  critical.length ? "border-[#e66464] bg-[#fff2f2] text-[#a72e2e]" : "border-[#d7e3ec]"
+                className={`or-compact-control relative grid size-9 place-items-center rounded-lg border bg-white cursor-pointer transition-colors ${
+                  critical.length ? "border-rose-300 bg-rose-50 text-rose-700" : "border-slate-200 text-slate-600 hover:bg-slate-50"
                 }`}
                 aria-label={`${unread} unread notifications`}
                 aria-expanded={notificationsOpen}
                 aria-haspopup="dialog"
                 onClick={() => setNotificationsOpen((open) => !open)}
               >
-                <Bell className="size-[1.1rem]" />
+                <Bell className="size-4" />
                 {unread > 0 && (
-                  <i className="absolute -right-1 -top-1 grid min-w-5 place-items-center rounded-full bg-[#ef5252] px-1.5 py-0.5 text-xs not-italic text-white">
+                  <i className="absolute -right-1 -top-1 grid min-w-4 place-items-center rounded-full bg-[#ef5252] px-1 py-0.5 text-xs leading-none not-italic text-white">
                     {Math.min(unread, 99)}
                   </i>
                 )}
@@ -777,17 +790,30 @@ export function AppShell({
               )}
             </div>
             <div className="relative">
-              <button className="grid size-10 place-items-center rounded-xl bg-gradient-to-br from-[#2E37A4] to-[#0F766E] text-sm font-bold text-white shadow-xs cursor-pointer" aria-label="Open account menu" aria-expanded={accountOpen} onClick={() => setAccountOpen(!accountOpen)}>
+              <button className="or-compact-control grid size-9 place-items-center rounded-lg bg-gradient-to-br from-[#2E37A4] to-[#0F766E] text-sm font-bold text-white shadow-xs cursor-pointer" aria-label="Open account menu" aria-expanded={accountOpen} onClick={() => setAccountOpen(!accountOpen)}>
                 {email.slice(0, 1).toUpperCase()}
               </button>
               {accountOpen && (
-                <div className="absolute right-0 top-12 z-50 flex w-60 flex-col gap-2 rounded-2xl border border-slate-200 bg-white p-4 text-sm shadow-2xl">
-                  <span className="text-slate-500">Signed in as</span>
-                  <b className="truncate text-slate-900">{email}</b>
-                  <Link className="mt-1 min-h-10 rounded-lg px-2 py-2.5 font-semibold text-[#2E37A4] hover:bg-[#EEF0FA]" href="/app/settings" onClick={() => setAccountOpen(false)}>
+                <div className="absolute right-0 top-11 z-50 flex w-60 flex-col gap-1.5 rounded-2xl border border-slate-200 bg-white p-4 text-sm shadow-2xl">
+                  <span className="text-xs text-slate-500">Signed in as</span>
+                  <b className="truncate text-slate-900 mb-1">{email}</b>
+                  <Link className="rounded-lg px-2.5 py-2 font-semibold text-[#2E37A4] hover:bg-[#EEF0FA]" href="/app/settings" onClick={() => setAccountOpen(false)}>
                     Business setup
                   </Link>
-                  <button className="min-h-10 rounded-lg px-2 py-2.5 text-left font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-60 cursor-pointer" onClick={signOut} disabled={signingOut}>
+                  {!isVisitingDoctorOnly && (
+                    <button
+                      type="button"
+                      className="rounded-lg px-2.5 py-2 text-left font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer flex items-center gap-2"
+                      onClick={() => {
+                        setAccountOpen(false);
+                        window.dispatchEvent(new Event("omnirelay:start-tour"));
+                      }}
+                    >
+                      <Sparkles className="size-3.5 text-[#2E37A4]" />
+                      Take a tour
+                    </button>
+                  )}
+                  <button className="rounded-lg px-2.5 py-2 text-left font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-60 cursor-pointer" onClick={signOut} disabled={signingOut}>
                     {signingOut ? "Signing out…" : "Sign out"}
                   </button>
                 </div>
@@ -821,6 +847,23 @@ export function AppShell({
         {children}
         <div data-tour="guide"><SynthyconGuide /></div>
         <ProductTour />
+        <CommandPalette
+          open={paletteOpen}
+          onOpenChange={setPaletteOpen}
+          items={activeNav.flatMap((group) =>
+            group.items.map(([label, href]) => ({
+              label,
+              href,
+              group: group.label,
+              keywords:
+                href.includes("reviews")
+                  ? "geo aeo chatgpt gemini perplexity google maps reviews"
+                  : href.includes("reports")
+                    ? "weekly monthly quarterly executive brief pdf"
+                    : "",
+            }))
+          )}
+        />
       </main>
 
       {/* Mobile Bottom Navigation Bar: Thumb-reach ergonomics for phone screens */}

@@ -85,7 +85,7 @@ export function BillingWorkspace({
 
       // --- BRANCH 0: CASHFREE RECURRING SUBSCRIPTION (AUTOPAY) ---
       if (order.gateway === "cashfree_subscription" && order.auth_link) {
-        window.location.href = order.auth_link;
+        window.location.assign(order.auth_link);
         return;
       }
 
@@ -182,16 +182,16 @@ export function BillingWorkspace({
           onClick={() => setBillingMode("autopay")}
           className={`flex flex-col items-start p-4 text-left rounded-xl border-2 transition-all cursor-pointer ${
             billingMode === "autopay"
-              ? "border-[#0F766E] bg-[#0F766E]/10 shadow-sm"
-              : "border-slate-200 bg-white hover:border-slate-300 dark:border-slate-800 dark:bg-slate-900"
+              ? "border-[#0F766E] bg-teal-50/70 shadow-sm"
+              : "border-slate-200 bg-white hover:border-slate-300"
           }`}
         >
           <div className="flex w-full items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-[#0F766E]">⚡ Auto-Debit Renewal</span>
-            <span className="text-xs font-bold bg-[#0F766E]/20 text-[#0f8b76] dark:text-[#32e0c2] rounded px-1.5 py-0.5">Recommended</span>
+            <span className="text-xs font-bold uppercase tracking-wider text-[#0F766E]">Auto-Debit Renewal</span>
+            <span className="text-xs font-bold bg-teal-100 text-[#0F766E] rounded px-2 py-0.5">Recommended</span>
           </div>
-          <h4 className="mt-1 font-bold text-slate-900 dark:text-white">UPI Autopay & Card Mandate</h4>
-          <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
+          <h4 className="mt-1.5 font-bold text-slate-900">UPI Autopay &amp; Card Mandate</h4>
+          <p className="mt-1 text-xs text-slate-600">
             Hassle-free 30-day recurring debit. Zero service interruption for active patient calls.
           </p>
         </button>
@@ -201,16 +201,16 @@ export function BillingWorkspace({
           onClick={() => setBillingMode("monthly")}
           className={`flex flex-col items-start p-4 text-left rounded-xl border-2 transition-all cursor-pointer ${
             billingMode === "monthly"
-              ? "border-[#0F766E] bg-[#0F766E]/10 shadow-sm"
-              : "border-slate-200 bg-white hover:border-slate-300 dark:border-slate-800 dark:bg-slate-900"
+              ? "border-[#2E37A4] bg-indigo-50/60 shadow-sm"
+              : "border-slate-200 bg-white hover:border-slate-300"
           }`}
         >
           <div className="flex w-full items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">📄 B2B Accounts</span>
-            <span className="text-xs font-bold bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 rounded px-1.5 py-0.5">3-Day Grace</span>
+            <span className="text-xs font-bold uppercase tracking-wider text-slate-500">B2B Accounts</span>
+            <span className="text-xs font-bold bg-slate-100 text-slate-700 rounded px-2 py-0.5">3-Day Grace</span>
           </div>
-          <h4 className="mt-1 font-bold text-slate-900 dark:text-white">Pay Monthly (Tax Invoice)</h4>
-          <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
+          <h4 className="mt-1.5 font-bold text-slate-900">Pay Monthly (Tax Invoice)</h4>
+          <p className="mt-1 text-xs text-slate-600">
             Monthly GST invoice with 3-day grace period. Pay manually via UPI, Cards, Netbanking.
           </p>
         </button>
@@ -219,34 +219,34 @@ export function BillingWorkspace({
       {message && <div className="billing-message" role="status">{message}</div>}
 
       {/* Modular AI Search (GEO/AEO) Bundle Add-On Toggle & Multi-Branch Stepper */}
-      <div className="mb-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-xl border border-indigo-200/80 bg-indigo-50/40 p-4 dark:border-indigo-900/60 dark:bg-indigo-950/20">
+      <div className="mb-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-xl border border-indigo-200 bg-indigo-50/60 p-4">
         <label className="flex items-start sm:items-center gap-3 cursor-pointer">
           <input
             type="checkbox"
             checked={includeGeoAddon}
             onChange={(e) => setIncludeGeoAddon(e.target.checked)}
-            className="mt-0.5 sm:mt-0 h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+            className="mt-0.5 sm:mt-0 h-4 w-4 rounded border-slate-300 text-[#2E37A4] focus:ring-[#2E37A4]"
           />
           <div>
-            <div className="flex flex-wrap items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
+            <div className="flex flex-wrap items-center gap-2 text-sm font-bold text-slate-900">
               <span>Add AI Search (GEO/AEO) &amp; Google Maps Autopilot</span>
-              <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-bold text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-200">
+              <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-bold text-emerald-800">
                 Save ₹1,000–₹1,500/mo vs ₹4,999 Standalone
               </span>
             </div>
-            <p className="text-xs text-slate-600 dark:text-slate-400">
+            <p className="text-xs text-slate-600 mt-0.5">
               Bundled at +₹3,499/mo (Pro) or +₹3,999/mo (CRM/Voice/Hospital): unlocks Weekly ChatGPT/Gemini AI Radar, Zero-PHI GBP Replies &amp; Attribution.
             </p>
           </div>
         </label>
 
         <div className="flex items-center gap-2.5 shrink-0">
-          <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">Branches:</span>
+          <span className="text-xs font-semibold text-slate-700">Branches:</span>
           <select
             aria-label="Number of clinic branches"
             value={branchCount}
             onChange={(e) => setBranchCount(Number(e.target.value))}
-            className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+            className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-900"
           >
             {[1, 2, 3, 4, 5, 8, 10, 15, 25].map((n) => (
               <option key={n} value={n}>
@@ -273,7 +273,7 @@ export function BillingWorkspace({
             <h3>{plan.name}</h3>
             <b>₹{(quote.totalBasePaise / 100).toLocaleString("en-IN")}<small>/month</small></b>
             {quote.geoAddonPaise > 0 && (
-              <div className="text-xs font-semibold text-indigo-600 dark:text-indigo-300">
+              <div className="text-xs font-semibold text-[#2E37A4]">
                 Base ₹{(quote.planBasePaise / 100).toLocaleString("en-IN")} + GEO ₹{(quote.geoAddonPaise / 100).toLocaleString("en-IN")}
                 {quote.extraBranchPaise > 0 ? ` + ${quote.extraBranchCount} extra br` : ""}
               </div>
@@ -287,7 +287,7 @@ export function BillingWorkspace({
                   : "Voice AI not included"}
               </li>
               {Boolean(plan.features?.google_reviews_enabled) && <li>Google Reviews QR &amp; Geo-Grid SEO</li>}
-              {hasGeoFeature && <li className="font-semibold text-indigo-700 dark:text-indigo-300">AI Search (GEO/AEO) + GBP Autopilot</li>}
+              {hasGeoFeature && <li className="font-semibold text-[#2E37A4]">AI Search (GEO/AEO) + GBP Autopilot</li>}
               {Boolean(plan.features?.email_campaigns_enabled) && <li>Branded Email &amp; Roster Dispatch</li>}
             </ul>
             <button disabled={busy !== null} onClick={() => choose(plan)}>

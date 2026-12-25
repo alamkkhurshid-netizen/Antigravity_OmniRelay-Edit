@@ -55,13 +55,16 @@ export function useConversationWorkspace(
       return cPhone === cleanTarget;
     });
 
-    if (matched) {
-      setActiveId(matched.id);
-      setMobilePanel("thread");
-    } else {
-      setTemplateTarget({ phone: phoneParam, name: nameParam || "" });
-      setNewConversationOpen(true);
-    }
+    const id = window.setTimeout(() => {
+      if (matched) {
+        setActiveId(matched.id);
+        setMobilePanel("thread");
+      } else {
+        setTemplateTarget({ phone: phoneParam, name: nameParam || "" });
+        setNewConversationOpen(true);
+      }
+    }, 0);
+    return () => window.clearTimeout(id);
   }, [phoneParam, nameParam, conversations]);
 
   useEffect(() => {
@@ -109,6 +112,7 @@ export function useConversationWorkspace(
 
   function openTemplateComposer(useActiveContact = false) {
     setError("");
+    setSelectedTemplateId("");
     setTemplateTarget(useActiveContact && active?.contact_address
       ? { phone: active.contact_address, name: activeName }
       : null);
@@ -150,41 +154,50 @@ export function useConversationWorkspace(
     if (!active || (!draft.trim() && !attachment) || sending || uploadingAttachment) return;
     setSending(true);
     setError("");
-    const response = await fetch("/api/conversations/reply", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        conversationId: active.id,
-        text: draft.trim(),
-        mediaUrl: attachment?.url,
-        mediaType: attachment?.mediaType,
-        fileName: attachment?.fileName,
-      }),
-    });
-    const result = await response.json().catch(() => ({})) as { message?: Message; error?: string; code?: string };
-    if (!response.ok || !result.message) {
-      setError(result.error ?? "Message could not be sent.");
-      if (result.code === "WHATSAPP_SERVICE_WINDOW_CLOSED") setClock(() => Date.now());
-    } else {
-      setMessages((current) => [...current.filter((item) => item.id !== result.message!.id), result.message!]);
-      setConversations((current) => current.map((item) => item.id === active.id ? { ...item, ai_paused: true, updated_at: new Date().toISOString() } : item));
-      setDraft("");
-      setAttachment(null);
+    try {
+      const response = await fetch("/api/conversations/reply", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          conversationId: active.id,
+          text: draft.trim(),
+          mediaUrl: attachment?.url,
+          mediaType: attachment?.mediaType,
+          fileName: attachment?.fileName,
+        }),
+      });
+      const result = await response.json().catch(() => ({})) as { message?: Message; error?: string; code?: string };
+      if (!response.ok || !result.message) {
+        setError(result.error ?? "Message could not be sent.");
+        if (result.code === "WHATSAPP_SERVICE_WINDOW_CLOSED") setClock(() => Date.now());
+      } else {
+        setMessages((current) => [...current.filter((item) => item.id !== result.message!.id), result.message!]);
+        setConversations((current) => current.map((item) => item.id === active.id ? { ...item, ai_paused: true, updated_at: new Date().toISOString() } : item));
+        setDraft("");
+        setAttachment(null);
+      }
+    } catch {
+      setError("Network error while sending message.");
+    } finally {
+      setSending(false);
     }
-    setSending(false);
   }
 
   async function updateConversation(update: { assignedAgentId?: string | null; aiPaused?: boolean }) {
     if (!active) return;
     setError("");
-    const response = await fetch("/api/conversations/state", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ conversationId: active.id, ...update }),
-    });
-    const result = await response.json().catch(() => ({})) as { conversation?: Conversation; error?: string };
-    if (!response.ok || !result.conversation) return setError(result.error ?? "Conversation could not be updated.");
-    setConversations((current) => current.map((item) => item.id === result.conversation!.id ? result.conversation! : item));
+    try {
+      const response = await fetch("/api/conversations/state", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ conversationId: active.id, ...update }),
+      });
+      const result = await response.json().catch(() => ({})) as { conversation?: Conversation; error?: string };
+      if (!response.ok || !result.conversation) return setError(result.error ?? "Conversation could not be updated.");
+      setConversations((current) => current.map((item) => item.id === result.conversation!.id ? result.conversation! : item));
+    } catch {
+      setError("Network error while updating conversation.");
+    }
   }
 
   async function suggestReply() {
@@ -198,15 +211,20 @@ export function useConversationWorkspace(
     setSuggesting(true);
     setAiSuggestion(null);
     setError("");
-    const response = await fetch("/api/agents/preview", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ question: patientQuestion }),
-    });
-    const result = await response.json().catch(() => ({})) as AiSuggestion & { error?: string };
-    if (!response.ok || !result.answer) setError(result.error ?? "The concierge could not prepare a safe draft.");
-    else setAiSuggestion(result);
-    setSuggesting(false);
+    try {
+      const response = await fetch("/api/agents/preview", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ question: patientQuestion }),
+      });
+      const result = await response.json().catch(() => ({})) as AiSuggestion & { error?: string };
+      if (!response.ok || !result.answer) setError(result.error ?? "The concierge could not prepare a safe draft.");
+      else setAiSuggestion(result);
+    } catch {
+      setError("Network error while preparing suggested reply.");
+    } finally {
+      setSuggesting(false);
+    }
   }
 
   async function saveContact(event: FormEvent<HTMLFormElement>) {
@@ -214,32 +232,37 @@ export function useConversationWorkspace(
     if (!active?.contact_address || savingContact) return;
     setSavingContact(true);
     setError("");
-    const data = new FormData(event.currentTarget);
-    const response = await fetch("/api/contacts/profile", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        patientId: object(linked?.contact?.extra).patient_id,
-        contactAddress: active.contact_address,
-        fullName: data.get("fullName"),
-        email: data.get("email"),
-        age: data.get("age") ? Number(data.get("age")) : null,
-        locality: data.get("locality"),
-        pincode: data.get("pincode"),
-        healthConcern: data.get("healthConcern"),
-        careConsent: data.get("careConsent") === "on",
-        marketingConsent: data.get("marketingConsent") === "on",
-      }),
-    });
-    const result = await response.json().catch(() => ({})) as { contact?: Contact; address?: ContactAddress; error?: string };
-    if (!response.ok || !result.contact || !result.address) {
-      setError(result.error ?? "Contact could not be saved.");
-    } else {
-      setContactRows((current) => [...current.filter((item) => item.id !== result.contact!.id), result.contact!]);
-      setAddressRows((current) => [...current.filter((item) => item.address !== result.address!.address), result.address!]);
-      setContactEditorOpen(false);
+    try {
+      const data = new FormData(event.currentTarget);
+      const response = await fetch("/api/contacts/profile", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          patientId: object(linked?.contact?.extra).patient_id,
+          contactAddress: active.contact_address,
+          fullName: data.get("fullName"),
+          email: data.get("email"),
+          age: data.get("age") ? Number(data.get("age")) : null,
+          locality: data.get("locality"),
+          pincode: data.get("pincode"),
+          healthConcern: data.get("healthConcern"),
+          careConsent: data.get("careConsent") === "on",
+          marketingConsent: data.get("marketingConsent") === "on",
+        }),
+      });
+      const result = await response.json().catch(() => ({})) as { contact?: Contact; address?: ContactAddress; error?: string };
+      if (!response.ok || !result.contact || !result.address) {
+        setError(result.error ?? "Contact could not be saved.");
+      } else {
+        setContactRows((current) => [...current.filter((item) => item.id !== result.contact!.id), result.contact!]);
+        setAddressRows((current) => [...current.filter((item) => item.address !== result.address!.address), result.address!]);
+        setContactEditorOpen(false);
+      }
+    } catch {
+      setError("Network error while saving contact.");
+    } finally {
+      setSavingContact(false);
     }
-    setSavingContact(false);
   }
 
   async function startConversation(event: FormEvent<HTMLFormElement>) {
@@ -247,35 +270,41 @@ export function useConversationWorkspace(
     if (startingConversation) return;
     setStartingConversation(true);
     setError("");
-    const data = new FormData(event.currentTarget);
-    const response = await fetch("/api/conversations/start", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        phone: data.get("phone"),
-        name: data.get("name"),
-        templateId: data.get("templateId"),
-        templateVariables: Object.fromEntries([...data.entries()]
-          .filter(([key]) => key.startsWith("variable:"))
-          .map(([key, value]) => [key.slice(9), String(value)])),
-        consentSource: data.get("consentSource"),
-        consentConfirmed: data.get("consentConfirmed") === "on",
-      }),
-    });
-    const result = await response.json().catch(() => ({})) as {
-      conversation?: Conversation; message?: Message; contact?: Contact; address?: ContactAddress; error?: string;
-    };
-    if (!response.ok || !result.conversation || !result.message || !result.contact || !result.address) {
-      setError(result.error ?? "Conversation could not be started.");
-    } else {
-      setConversations((current) => [result.conversation!, ...current.filter((item) => item.id !== result.conversation!.id)]);
-      setMessages((current) => [...current.filter((item) => item.id !== result.message!.id), result.message!]);
-      setContactRows((current) => [...current.filter((item) => item.id !== result.contact!.id), result.contact!]);
-      setAddressRows((current) => [...current.filter((item) => item.address !== result.address!.address), result.address!]);
-      selectConversation(result.conversation.id);
-      setNewConversationOpen(false);
+    try {
+      const data = new FormData(event.currentTarget);
+      const response = await fetch("/api/conversations/start", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          phone: data.get("phone"),
+          name: data.get("name"),
+          templateId: data.get("templateId"),
+          templateVariables: Object.fromEntries([...data.entries()]
+            .filter(([key]) => key.startsWith("variable:"))
+            .map(([key, value]) => [key.slice(9), String(value)])),
+          consentSource: data.get("consentSource"),
+          consentConfirmed: data.get("consentConfirmed") === "on",
+        }),
+      });
+      const result = await response.json().catch(() => ({})) as {
+        conversation?: Conversation; message?: Message; contact?: Contact; address?: ContactAddress; error?: string;
+      };
+      if (!response.ok || !result.conversation || !result.message || !result.contact || !result.address) {
+        setError(result.error ?? "Conversation could not be started.");
+      } else {
+        setConversations((current) => [result.conversation!, ...current.filter((item) => item.id !== result.conversation!.id)]);
+        setMessages((current) => [...current.filter((item) => item.id !== result.message!.id), result.message!]);
+        setContactRows((current) => [...current.filter((item) => item.id !== result.contact!.id), result.contact!]);
+        setAddressRows((current) => [...current.filter((item) => item.address !== result.address!.address), result.address!]);
+        selectConversation(result.conversation.id);
+        setSelectedTemplateId("");
+        setNewConversationOpen(false);
+      }
+    } catch {
+      setError("Network error while starting conversation.");
+    } finally {
+      setStartingConversation(false);
     }
-    setStartingConversation(false);
   }
 
   return {

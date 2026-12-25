@@ -28,7 +28,7 @@ test("action centre visibly separates routine actions from exceptions", async ()
   assert.match(ui, /AUDIT TRAIL/);
   assert.match(ui, /Review & retry/);
   assert.match(ui, /updateTask\(item,"completed"\)/);
-  assert.match(ui, /or-type-page/);
+  assert.match(ui, /WorkspaceHero/);
   assert.match(ui, /or-type-section/);
   assert.match(ui, /or-type-stat/);
   assert.match(ui, /<h2 className="or-type-section mt-2">Approvals, waitlists and exceptions<\/h2>/);

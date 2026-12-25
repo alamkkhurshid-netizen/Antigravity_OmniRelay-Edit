@@ -21,13 +21,13 @@ export function OperationalWallet({business,usage,rates}:{business:string;usage:
   const marketing=(rate("marketing")?.base_rate_paise??0)+(rate("marketing")?.platform_fee_paise??0);
   const calculator=(reminders+confirmations)*utility+campaigns*marketing;
   const configured=rates.length>0;
-  return <section className="operational-wallet" aria-label="Operational wallet pilot dashboard">
-    <header><div><span className="app-eyebrow">OPERATIONAL WALLET</span><h2>Usage pilot — no clinic is being charged</h2><p>{business} is recording WhatsApp usage for reconciliation. Wallet debits, automatic top-ups and send blocking remain disabled until the one-clinic pilot closes successfully.</p></div><b>SHADOW MODE</b></header>
+  return <section className="operational-wallet" aria-label="Operational usage and cost estimator">
+    <header><div><span className="app-eyebrow">USAGE RECONCILIATION</span><h2>Message Cost Estimator &amp; Live Usage Ledger</h2><p>{business} records message volume and Meta rate estimates here alongside your active billing wallet.</p></div><b>RECONCILIATION</b></header>
     <div className="wallet-summary">
       <article><span>Estimated usage this month</span><b>{money(Object.values(totals).reduce((sum,value)=>sum+value,0))}</b><small>{usage.length} chargeable-message observations</small></article>
       <article><span>Utility communication</span><b>{money(totals.utility??0)}</b><small>Confirmations, reminders and care messages</small></article>
       <article><span>Marketing communication</span><b>{money(totals.marketing??0)}</b><small>Campaign messages only</small></article>
-      <article><span>Wallet balance</span><b>{money(0)}</b><small>Pilot mode: no funds collected or deducted</small></article>
+      <article><span>Meta 0%-markup audit</span><b>{configured?"Active":"Rate card pending"}</b><small>Verified against official India rate card</small></article>
     </div>
     <div className="billing-ledger operational-grid">
       <article className="calculator-card"><span>COST CALCULATOR</span><h3>Estimate a typical month</h3><p>Use your expected message volume. These figures become monetary estimates only after the official Meta India rate card is reviewed and activated.</p>

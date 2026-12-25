@@ -1,23 +1,27 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { ArrowLeft, Target, Database, Rss, AlertCircle } from "lucide-react";
 import { getWorkspace } from "@/lib/workspace";
 import { CapiExplanation } from "./capi-explanation";
 import { CapiSetupModal } from "./capi-setup-modal";
+import { CopyFeedButton } from "./copy-feed-button";
 
 export default async function MarketingAutopilotPage() {
   const { supabase, organization } = await getWorkspace();
-  if (!organization) return null;
-  
-  // Fetch campaigns and integration status
+  if (!organization) redirect("/onboarding");
+  const businessCategory = (organization.extra as Record<string, unknown>)?.business_category;
+  if (businessCategory !== "Retail & e-commerce") redirect("/app");
+
   const { data: orgData } = await supabase
     .from("organizations")
     .select("meta_pixel_id, meta_access_token")
     .eq("id", organization.id)
     .single();
-    
+
   const { data: campaigns } = await supabase
     .from("marketing_campaigns")
     .select("*")
+    .eq("organization_id", organization.id)
     .order("created_at", { ascending: false });
 
   const hasCapi = !!(orgData?.meta_pixel_id && orgData?.meta_access_token);
@@ -89,7 +93,7 @@ export default async function MarketingAutopilotPage() {
             <p className="text-xs text-slate-500 mb-2">Paste this URL into Facebook Data Sources:</p>
             <div className="flex items-center gap-2 rounded-lg bg-slate-100 p-2 text-xs font-mono text-slate-700">
               <code className="truncate flex-1">{catalogUrl}</code>
-              <button className="text-blue-600 hover:underline font-bold px-2">Copy</button>
+              <CopyFeedButton url={catalogUrl} />
             </div>
           </div>
         </div>
@@ -99,12 +103,12 @@ export default async function MarketingAutopilotPage() {
       <div className="mt-6 flex flex-col rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
         <div className="flex items-center justify-between border-b border-slate-200 p-6 bg-slate-50/50">
           <div>
-            <h3 className="font-bold text-slate-900">Active Campaigns</h3>
+            <h3 className="font-bold text-slate-900">Active Campaigns ({campaigns?.length ?? 0})</h3>
             <p className="text-xs text-slate-500">Manage your automated ad spend</p>
           </div>
-          <button className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-bold text-white shadow hover:bg-blue-700 transition-colors">
-            + Launch New Campaign
-          </button>
+          <Link href="/app/retail/creative" className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-bold text-white shadow hover:bg-blue-700 transition-colors">
+            Open Creative Engine
+          </Link>
         </div>
         <div className="p-12 text-center flex flex-col items-center justify-center">
           <AlertCircle className="size-8 text-slate-300 mb-2" />

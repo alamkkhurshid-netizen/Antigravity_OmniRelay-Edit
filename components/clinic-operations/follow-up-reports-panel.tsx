@@ -43,7 +43,7 @@ export function FollowUpReportsPanel() {
   const [msgPatientId, setMsgPatientId] = useState("");
   const [msgText, setMsgText] = useState("");
   const [sendingMsg, setSendingMsg] = useState(false);
-  const [statusBanner, setStatusBanner] = useState("");
+  const [statusBanner, setStatusBanner] = useState<{ text: string; isError: boolean } | null>(null);
 
   const loadReports = useCallback(async () => {
     setLoading(true);
@@ -72,25 +72,30 @@ export function FollowUpReportsPanel() {
     if (!remark) return;
     const targetReport = reports.find((r) => r.id === reportId);
     setSavingId(reportId);
-    setStatusBanner("");
-    const res = await fetch("/api/clinic-operations/patient-reports", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        action: "review_report",
-        document_id: reportId,
-        doctor_remark: remark,
-        doctor_name: targetReport?.doctor_name || undefined,
-        push_message: true,
-      }),
-    });
-    setSavingId(null);
-    if (res.ok) {
-      setStatusBanner("Doctor remark saved and pushed to patient portal.");
-      await loadReports();
-    } else {
-      const err = await res.json().catch(() => ({}));
-      setStatusBanner(`Error: ${String(err.error || "Unable to save remark.")}`);
+    setStatusBanner(null);
+    try {
+      const res = await fetch("/api/clinic-operations/patient-reports", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "review_report",
+          document_id: reportId,
+          doctor_remark: remark,
+          doctor_name: targetReport?.doctor_name || undefined,
+          push_message: true,
+        }),
+      });
+      if (res.ok) {
+        setStatusBanner({ text: "Doctor remark saved and pushed to patient portal.", isError: false });
+        await loadReports();
+      } else {
+        const err = await res.json().catch(() => ({}));
+        setStatusBanner({ text: String(err.error || "Unable to save remark."), isError: true });
+      }
+    } catch {
+      setStatusBanner({ text: "Network error while saving doctor remark.", isError: true });
+    } finally {
+      setSavingId(null);
     }
   }
 
@@ -98,24 +103,29 @@ export function FollowUpReportsPanel() {
     e.preventDefault();
     if (!msgPatientId || !msgText.trim() || sendingMsg) return;
     setSendingMsg(true);
-    setStatusBanner("");
-    const res = await fetch("/api/clinic-operations/patient-reports", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        action: "push_message",
-        patient_id: msgPatientId,
-        message: msgText.trim(),
-      }),
-    });
-    setSendingMsg(false);
-    if (res.ok) {
-      setMsgText("");
-      setStatusBanner("Message pushed directly to patient Care Pass.");
-      await loadReports();
-    } else {
-      const err = await res.json().catch(() => ({}));
-      setStatusBanner(`Error: ${String(err.error || "Unable to push message.")}`);
+    setStatusBanner(null);
+    try {
+      const res = await fetch("/api/clinic-operations/patient-reports", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "push_message",
+          patient_id: msgPatientId,
+          message: msgText.trim(),
+        }),
+      });
+      if (res.ok) {
+        setMsgText("");
+        setStatusBanner({ text: "Message pushed directly to patient Care Pass.", isError: false });
+        await loadReports();
+      } else {
+        const err = await res.json().catch(() => ({}));
+        setStatusBanner({ text: String(err.error || "Unable to push message."), isError: true });
+      }
+    } catch {
+      setStatusBanner({ text: "Network error while pushing message.", isError: true });
+    } finally {
+      setSendingMsg(false);
     }
   }
 
@@ -163,8 +173,14 @@ export function FollowUpReportsPanel() {
       </div>
 
       {statusBanner && (
-        <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2 text-xs font-semibold text-emerald-800">
-          ✓ {statusBanner}
+        <div
+          className={`rounded-xl border px-3 py-2 text-xs font-semibold ${
+            statusBanner.isError
+              ? "bg-rose-50 border-rose-200 text-rose-800"
+              : "bg-emerald-50 border-emerald-200 text-emerald-800"
+          }`}
+        >
+          {statusBanner.isError ? statusBanner.text : `✓ ${statusBanner.text}`}
         </div>
       )}
 

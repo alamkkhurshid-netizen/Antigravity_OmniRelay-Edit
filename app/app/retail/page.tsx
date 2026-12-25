@@ -1,17 +1,16 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { ArrowRight, Package, Smartphone, Store, Sparkles, Building2, Users, TrendingUp, Megaphone, Workflow, Target, CalendarDays, Tag } from "lucide-react";
-import { createClient } from "@/lib/supabase/server";
+import { getWorkspace } from "@/lib/workspace";
 
 export default async function RetailDashboard() {
-  const supabase = await createClient();
-  const { data: organizations } = await supabase
-    .from("organizations")
-    .select("name,created_at,extra")
-    .order("created_at", { ascending: false })
-    .limit(1);
-
-  const organization = organizations?.[0];
-  const businessName = organization?.name ?? "Your Store";
+  const { organization } = await getWorkspace();
+  if (!organization) redirect("/onboarding");
+  const businessCategory = (organization.extra as Record<string, unknown>)?.business_category;
+  if (businessCategory !== "Retail & e-commerce") {
+    redirect("/app");
+  }
+  const businessName = organization.name ?? "Your Store";
 
   return (
     <div className="grid gap-6 pb-12">
@@ -40,7 +39,7 @@ export default async function RetailDashboard() {
       </section>
 
       {/* Quick Action Navigation */}
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4 md:grid-cols-8">
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-3">
         <Link href="/app/retail/catalog" className="group flex flex-col items-center gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition-all hover:-translate-y-1 hover:border-teal-300 hover:shadow-md">
           <div className="flex size-12 items-center justify-center rounded-xl bg-teal-50 text-teal-600 transition-colors group-hover:bg-teal-100">
             <Store className="size-6" />

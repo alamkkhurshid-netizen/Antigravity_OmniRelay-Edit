@@ -29,7 +29,8 @@ export async function POST() {
   const orderResponse=await fetch("https://api.razorpay.com/v1/orders",{method:"POST",headers:{"Content-Type":"application/json",Authorization:`Basic ${btoa(`${keyId}:${keySecret}`)}`},body:JSON.stringify({amount:100,currency:"INR",receipt:`OA-${fixture.id.slice(0,20)}`,notes:{source:"Synthycon acceptance",fixture_id:fixture.id}})});
   const order=await orderResponse.json().catch(()=>null) as {id?:string;error?:{description?:string}}|null;
   if(!orderResponse.ok||!order?.id){await admin.from("whatsapp_acceptance_payments").update({status:"failed",updated_at:new Date().toISOString()}).eq("id",fixture.id);return NextResponse.json({error:order?.error?.description??"Razorpay test order could not be created."},{status:400});}
-  const checkoutUrl=`https://omnirelay-light.alam-kkhurshid.chatgpt.site/pay/${encodeURIComponent(token)}`;
+  const appOrigin = (process.env.NEXT_PUBLIC_SITE_URL || "https://care.synthycon.com").replace(/\/+$/, "");
+  const checkoutUrl=`${appOrigin}/pay/${encodeURIComponent(token)}`;
   await Promise.all([admin.from("whatsapp_acceptance_payments").update({provider_order_id:order.id,updated_at:new Date().toISOString()}).eq("id",fixture.id),admin.from("whatsapp_acceptance_test_runs").update({subject_acceptance_payment_id:fixture.id,checkout_url:checkoutUrl,updated_at:new Date().toISOString()}).eq("id",data.id).eq("organization_id",organization.id)]);
   await recordTeamAudit({organizationId:organization.id,actorUserId:user.id,eventType:"deposit_acceptance_prepared",summary:"Controlled ₹1 deposit acceptance test prepared",metadata:{scenario_key:"deposit_payment",max_messages:1,fixture_id:fixture.id}});
   return NextResponse.json({run:{scenario_key:data.scenario_key,status:data.status,recipient_last4:data.recipient_last4,max_messages:data.max_messages,message_count:data.message_count,expires_at:data.expires_at}},{headers:{"Cache-Control":"no-store"}});

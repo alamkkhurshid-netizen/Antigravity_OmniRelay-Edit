@@ -47,8 +47,8 @@ export function useRealtimeMessages(
           .from("messages")
           .select("id,conversation_id,external_id,direction,content,status,timestamp,agent_id")
           .eq("organization_id", organizationId)
-          .order("timestamp", { ascending: true })
-          .limit(1000),
+          .order("timestamp", { ascending: false })
+          .limit(400),
         supabase
           .from("conversations")
           .select("id,service,organization_address,contact_address,name,status,ai_paused,paused_at,assigned_agent_id,extra,created_at,updated_at")
@@ -57,7 +57,16 @@ export function useRealtimeMessages(
           .limit(100),
       ]);
       if (cancelled) return;
-      if (messagesResult.data) setMessages(messagesResult.data);
+      if (messagesResult.data) {
+        const fetched = [...messagesResult.data].reverse();
+        setMessages((current) => {
+          const voiceCalls = current.filter((m) => m.id.startsWith("voice_"));
+          if (voiceCalls.length === 0) return fetched;
+          const merged = [...fetched, ...voiceCalls.filter((v) => !fetched.some((f) => f.id === v.id))];
+          merged.sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());
+          return merged;
+        });
+      }
       if (conversationsResult.data) {
         setConversations(conversationsResult.data);
       }

@@ -10,6 +10,7 @@ import {
 } from "@/lib/daily-roster";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { queueDoctorWhatsAppMessage } from "@/lib/network/doctor-whatsapp";
+import { formatDoctorName, stripDoctorHonorific } from "@/lib/format-doctor-name";
 
 const datePattern = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -282,7 +283,7 @@ export async function POST(request: Request) {
           doctorName: doc.doctorName,
           status: "skipped_no_email",
           subject: "",
-          error: `No contact email configured for Dr. ${doc.doctorName}`,
+          error: `No contact email configured for ${formatDoctorName(doc.doctorName)}`,
         });
       }
 
@@ -307,7 +308,7 @@ export async function POST(request: Request) {
           doctorPhone: waPhone,
           eventType: "doctor_daily_roster_summary",
           bodyParams: [
-            doc.doctorName,
+            stripDoctorHonorific(doc.doctorName),
             rosterData.date,
             rosterData.organizationName,
             String(doc.totalBookings),

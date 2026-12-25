@@ -21,13 +21,13 @@ export function CareReminderWorkspace({
   });
 
   return (
-    <main className="mx-auto grid max-w-7xl gap-5 pb-12">
+    <div className="mx-auto grid max-w-7xl gap-5 pb-12">
       <WorkspaceHero
         tag="PATIENT LIFECYCLE"
         title="Care that continues after the consultation."
         subtitle="Turn doctor-entered prescriptions and revisit dates into controlled reminder schedules. Nothing is sent without recorded care consent."
         action={
-          <button className="inline-flex min-h-10 items-center justify-center rounded-xl bg-gradient-to-r from-teal-400 to-blue-500 px-4 text-[13px] font-bold text-slate-950 shadow-[0_0_20px_rgba(45,212,191,0.25)] transition-all hover:from-teal-300 hover:to-blue-400 hover:scale-[1.02]" onClick={() => state.setOpen(true)}>
+          <button className="inline-flex min-h-10 items-center justify-center rounded-xl bg-[#2E37A4] px-4 text-sm font-semibold text-white shadow-2xs transition-colors hover:bg-[#232a82] cursor-pointer" onClick={() => state.setOpen(true)}>
             ＋ New care reminder
           </button>
         }
@@ -95,6 +95,6 @@ export function CareReminderWorkspace({
         saving={state.saving}
         createReminder={state.createReminder}
       />
-    </main>
+    </div>
   );
 }

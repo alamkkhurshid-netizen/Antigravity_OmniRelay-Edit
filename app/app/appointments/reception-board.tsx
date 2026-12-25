@@ -61,10 +61,10 @@ export function ReceptionBoard({organizationId,appointments,resources,locations,
     const failed=results.find(item=>item.error);setBusy("");setSelected([]);setNotice(failed?.error?.message??`${ids.length} patient${ids.length===1?"":"s"} marked arrived.`);if(!failed)router.refresh();
   }
   async function followUp(appointment:Appointment,days:number){setBusy(appointment.id);setNotice("");const {error}=await createClient().rpc("set_appointment_follow_up",{p_organization_id:organizationId,p_appointment_id:appointment.id,p_follow_up_at:toIso(addDays(date,days)),p_note:`Follow-up planned ${days} days after visit.`});setBusy("");setNotice(error?.message??`${appointment.customer_name}: follow-up planned.`);if(!error)router.refresh();}
-  async function assignToken(appointment:Appointment){setBusy(appointment.id);setNotice("");const {data,error}=await createClient().rpc("assign_appointment_queue_token",{p_organization_id:organizationId,p_appointment_id:appointment.id});setBusy("");setNotice(error?.message??`${appointment.customer_name}: token #${data.token_number} assigned.`);if(!error)router.refresh();}
+  async function assignToken(appointment:Appointment){setBusy(appointment.id);setNotice("");const {data,error}=await createClient().rpc("assign_appointment_queue_token",{p_organization_id:organizationId,p_appointment_id:appointment.id});setBusy("");setNotice(error?.message??`${appointment.customer_name}: ${data?.token_number!=null?`token #${data.token_number} assigned.`:"token assigned."}`);if(!error)router.refresh();}
   async function setServing(entry:QueueEntry){setBusy(entry.appointment_id);setNotice("");const {error}=await createClient().rpc("set_queue_now_serving",{p_organization_id:organizationId,p_resource_id:entry.resource_id,p_location_id:entry.location_id,p_queue_date:entry.queue_date,p_token_number:entry.token_number});setBusy("");setNotice(error?.message??`Now serving token #${entry.token_number}. Patient WhatsApp queue alerts remain off until the dedicated Meta template is approved.`);if(!error)router.refresh();}
-  return <section className="reception-board" id="reception-board">
-    <section className="flex flex-col gap-4 rounded-2xl border border-slate-200/90 bg-white px-6 py-5 shadow-2xs sm:flex-row sm:items-center sm:justify-between mb-4">
+  return <section className="space-y-4" id="reception-board">
+    <section className="flex flex-col gap-4 rounded-2xl border border-slate-200/90 bg-white px-6 py-5 shadow-2xs sm:flex-row sm:items-center sm:justify-between">
       <div className="max-w-2xl">
         <span className="inline-flex items-center gap-2 rounded-full border border-[#2E37A4]/15 bg-[#EEF0FA] px-2.5 py-0.5 text-xs font-semibold tracking-wide text-[#2E37A4] uppercase">
           <span className="h-1.5 w-1.5 rounded-full bg-[#0F766E]" />
@@ -80,34 +80,77 @@ export function ReceptionBoard({organizationId,appointments,resources,locations,
       
       <div className="flex flex-wrap items-center gap-3 shrink-0">
         <button type="button" className="inline-flex min-h-10 items-center justify-center rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 shadow-2xs transition-colors hover:bg-slate-50 cursor-pointer" onClick={downloadRoster} title="Download Doctor-wise Booking Story as Excel/CSV">
-          📥 Download Sheet (CSV)
+          Download Sheet (CSV)
         </button>
         <button type="button" className="inline-flex min-h-10 items-center justify-center rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 shadow-2xs transition-colors hover:bg-slate-50 cursor-pointer" disabled={busy!==""} onClick={triggerEmailDispatch} title="Send Daily Summary Email to Clinic & Doctors">
-          {busy==="dispatch" ? "Dispatching..." : "✉️ Dispatch Email"}
+          {busy==="dispatch" ? "Dispatching..." : "Dispatch Email"}
         </button>
         <span className="inline-flex items-center justify-center rounded-xl bg-[#2E37A4] px-4 py-2 text-sm font-semibold text-white shadow-xs">
           {rows.length} active visit{rows.length===1?"":"s"}
         </span>
       </div>
     </section>
-    <div className="reception-filters">
-      <label>
+    <div className="grid grid-cols-1 gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs md:grid-cols-2 xl:grid-cols-[1.4fr_1fr_1fr_auto] xl:items-end">
+      <label className="block text-xs font-semibold uppercase tracking-wide text-slate-500">
         Date
-        <div style={{display:"flex",gap:"6px",alignItems:"center"}}>
-          <input type="date" value={date} onChange={event=>{setDate(event.target.value);setSelected([])}}/>
-          <button type="button" style={{padding:"6px 10px",fontSize:"12px",borderRadius:"8px",border:"1px solid #cbd5e1",background:date===todayDate?"#eef0fa":"#fff",color:date===todayDate?"#2E37A4":"#334155",fontWeight:date===todayDate?700:500,cursor:"pointer"}} onClick={()=>{setDate(todayDate);setSelected([])}}>Today</button>
-          <button type="button" style={{padding:"6px 10px",fontSize:"12px",borderRadius:"8px",border:"1px solid #cbd5e1",background:date===tomorrowDate?"#eef0fa":"#fff",color:date===tomorrowDate?"#2E37A4":"#334155",fontWeight:date===tomorrowDate?700:500,cursor:"pointer"}} onClick={()=>{setDate(tomorrowDate);setSelected([])}}>Tomorrow</button>
+        <div className="mt-1 flex flex-wrap items-center gap-1.5">
+          <input type="date" className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-sm font-medium text-slate-900" value={date} onChange={event=>{setDate(event.target.value);setSelected([])}}/>
+          <button type="button" className={`rounded-lg border px-2.5 py-1.5 text-xs font-semibold cursor-pointer ${date===todayDate?"border-[#2E37A4]/30 bg-[#EEF0FA] text-[#2E37A4]":"border-slate-200 bg-white text-slate-700 hover:bg-slate-50"}`} onClick={()=>{setDate(todayDate);setSelected([])}}>Today</button>
+          <button type="button" className={`rounded-lg border px-2.5 py-1.5 text-xs font-semibold cursor-pointer ${date===tomorrowDate?"border-[#2E37A4]/30 bg-[#EEF0FA] text-[#2E37A4]":"border-slate-200 bg-white text-slate-700 hover:bg-slate-50"}`} onClick={()=>{setDate(tomorrowDate);setSelected([])}}>Tomorrow</button>
         </div>
       </label>
-      <label>Doctor<select value={resourceId} onChange={event=>{setResourceId(event.target.value);setSelected([])}}><option value="">All doctors</option>{resources.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
-      <label>Chamber<select value={locationId} onChange={event=>{setLocationId(event.target.value);setSelected([])}}><option value="">All chambers</option>{locations.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
-      <button type="button" className="secondary-button" style={{background:"#0f172a", color:"#fff", borderColor:"#0f172a", fontWeight:600}} disabled={!selected.length||busy!==""} onClick={()=>markArrived(selected.filter(id=>rows.find(row=>row.id===id)?.status==="confirmed"))}>{busy==="arrived" ? "Processing..." : "Mark selected arrived"}</button>
+      <label className="block text-xs font-semibold uppercase tracking-wide text-slate-500">
+        Doctor
+        <select className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-900" value={resourceId} onChange={event=>{setResourceId(event.target.value);setSelected([])}}>
+          <option value="">All doctors</option>
+          {resources.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}
+        </select>
+      </label>
+      <label className="block text-xs font-semibold uppercase tracking-wide text-slate-500">
+        Chamber
+        <select className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-900" value={locationId} onChange={event=>{setLocationId(event.target.value);setSelected([])}}>
+          <option value="">All chambers</option>
+          {locations.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}
+        </select>
+      </label>
+      <button type="button" className="min-h-10 rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white shadow-2xs transition hover:bg-slate-800 disabled:opacity-40 cursor-pointer" disabled={!selected.length||busy!==""} onClick={()=>markArrived(selected.filter(id=>rows.find(row=>row.id===id)?.status==="confirmed"))}>{busy==="arrived" ? "Processing..." : "Mark selected arrived"}</button>
     </div>
-    <div className="reception-queue-note">
-      <b>Patient queue & daily booking story</b>
-      <span>Download the complete doctor-wise patient roster as a spreadsheet or dispatch the evening briefing to clinic staff and doctors with a single click.</span>
+    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs text-slate-600">
+      <span><strong className="font-semibold text-slate-900">Patient queue &amp; daily booking story:</strong> Download the complete doctor-wise patient roster or dispatch the evening briefing with one click.</span>
+      {eligible.length > 0 && <span className="font-semibold text-[#0F766E]">{eligible.length} eligible for check-in</span>}
     </div>
-    {rows.length===0?<p className="provider-note">No active appointments match this date and filter.</p>:<div className="reception-list">{rows.map(appointment=>{const entry=queueMap.get(appointment.id);return <article key={appointment.id}><label className="reception-select"><input type="checkbox" checked={selected.includes(appointment.id)} disabled={appointment.status!=="confirmed"} onChange={event=>setSelected(current=>event.target.checked?[...current,appointment.id]:current.filter(id=>id!==appointment.id))}/></label><div className="reception-patient"><div className="reception-patient-title"><b>{label(appointment.starts_at)} · {appointment.customer_name}</b><span className={`status-badge ${appointment.status}`}>{appointment.status.replaceAll("_"," ")}</span>{entry && <span className="status-badge" style={{background:"#f8fafc", color:"#475569", border:"1px solid #cbd5e1"}}>Token #{entry.token_number}</span>}</div><div className="reception-patient-meta"><span><Stethoscope size={14}/> {resources.find(item=>item.id===appointment.resource_id)?.name??"Doctor"}</span><span><MapPin size={14}/> {locations.find(item=>item.id===appointment.location_id)?.name??"Chamber"}</span>{appointment.follow_up_at && <span><Clock size={14}/> Follow-up {dayKey(appointment.follow_up_at)}</span>}{entry && <span style={{textTransform:"capitalize"}}>({entry.queue_status})</span>}</div></div><div className="reception-actions">{appointment.status==="confirmed"&&<button type="button" className="primary-action" disabled={busy!==""} onClick={()=>markArrived([appointment.id])}>{busy===appointment.id ? "..." : "Arrived"}</button>}{["confirmed","arrived","in_consultation"].includes(appointment.status)&&!entry&&<button type="button" disabled={busy!==""} onClick={()=>assignToken(appointment)}>Assign token</button>}{entry&&<button type="button" className={entry.queue_status!=="called" ? "primary-action" : ""} disabled={busy!==""||entry.queue_status==="called"} onClick={()=>setServing(entry)}>{entry.queue_status==="called"?"Now serving":"Set serving"}</button>}{["confirmed","arrived","in_consultation"].includes(appointment.status)&&<><button type="button" disabled={busy!==""} onClick={()=>followUp(appointment,10)}>10D</button><button type="button" disabled={busy!==""} onClick={()=>followUp(appointment,30)}>30D</button></>}</div></article>})}</div>}
-    {notice&&<p className="form-message" role="status">{notice}</p>}
+    {rows.length===0?(
+      <p className="rounded-2xl border border-dashed border-slate-200 bg-white p-6 text-center text-sm text-slate-500">No active appointments match this date and filter.</p>
+    ):(
+      <div className="space-y-2.5">{rows.map(appointment=>{const entry=queueMap.get(appointment.id);return (
+        <article className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs" key={appointment.id}>
+          <div className="flex items-start gap-3 min-w-0">
+            <label className="pt-1 flex items-center cursor-pointer">
+              <input type="checkbox" className="h-4 w-4 rounded border-slate-300 text-[#2E37A4]" checked={selected.includes(appointment.id)} disabled={appointment.status!=="confirmed"} onChange={event=>setSelected(current=>event.target.checked?[...current,appointment.id]:current.filter(id=>id!==appointment.id))}/>
+            </label>
+            <div className="min-w-0 space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <b className="text-sm font-bold text-slate-900">{label(appointment.starts_at)} · {appointment.customer_name}</b>
+                <span className="rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold capitalize text-[#2E37A4]">{appointment.status.replaceAll("_"," ")}</span>
+                {entry && <span className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-xs font-semibold text-slate-700">Token #{entry.token_number}</span>}
+              </div>
+              <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500">
+                <span className="inline-flex items-center gap-1"><Stethoscope size={14}/> {resources.find(item=>item.id===appointment.resource_id)?.name??"Doctor"}</span>
+                <span className="inline-flex items-center gap-1"><MapPin size={14}/> {locations.find(item=>item.id===appointment.location_id)?.name??"Chamber"}</span>
+                {appointment.follow_up_at && <span className="inline-flex items-center gap-1"><Clock size={14}/> Follow-up {dayKey(appointment.follow_up_at)}</span>}
+                {entry && <span className="capitalize">({entry.queue_status})</span>}
+              </div>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {appointment.status==="confirmed"&&<button type="button" className="rounded-lg bg-[#2E37A4] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#232a82] cursor-pointer disabled:opacity-50" disabled={busy!==""} onClick={()=>markArrived([appointment.id])}>{busy===appointment.id ? "..." : "Arrived"}</button>}
+            {["confirmed","arrived","in_consultation"].includes(appointment.status)&&!entry&&<button type="button" className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer disabled:opacity-50" disabled={busy!==""} onClick={()=>assignToken(appointment)}>Assign token</button>}
+            {entry&&<button type="button" className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold cursor-pointer disabled:opacity-50 ${entry.queue_status!=="called" ? "bg-[#0F766E] text-white hover:opacity-90" : "border border-slate-200 bg-slate-50 text-slate-600"}`} disabled={busy!==""||entry.queue_status==="called"} onClick={()=>setServing(entry)}>{entry.queue_status==="called"?"Now serving":"Set serving"}</button>}
+            {["confirmed","arrived","in_consultation"].includes(appointment.status)&&<><button type="button" className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer disabled:opacity-50" disabled={busy!==""} onClick={()=>followUp(appointment,10)}>10D</button><button type="button" className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer disabled:opacity-50" disabled={busy!==""} onClick={()=>followUp(appointment,30)}>30D</button></>}
+          </div>
+        </article>
+      );})}</div>
+    )}
+    {notice&&<p className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs font-semibold text-slate-800" role="status">{notice}</p>}
   </section>;
 }

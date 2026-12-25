@@ -1,6 +1,6 @@
 "use client";
 
-import { ChangeEvent, FormEvent, RefObject, useRef } from "react";
+import { ChangeEvent, FormEvent, RefObject, useEffect, useRef } from "react";
 import { Info, Paperclip, Phone, PhoneCall, PhoneIncoming, PhoneOutgoing, SendHorizontal, Smile, Video, X } from "lucide-react";
 import { Agent, AiSuggestion, Conversation, Message } from "@/app/app/conversations/types";
 import { ActiveAttachment } from "@/app/app/conversations/use-conversation-workspace";
@@ -32,6 +32,7 @@ interface ThreadViewProps {
   uploadAttachment?: (file: File) => void;
   serviceWindowEndsAt: number;
   openTemplateComposer: (useActiveContact: boolean) => void;
+  onOpenInfo?: () => void;
 }
 
 export function ThreadView({
@@ -39,9 +40,13 @@ export function ThreadView({
   thread, endRef, send, error, suggesting, suggestReply, serviceWindowOpen,
   aiSuggestion, setAiSuggestion, draft, setDraft, sending,
   attachment, setAttachment, uploadingAttachment, uploadAttachment,
-  serviceWindowEndsAt, openTemplateComposer
+  serviceWindowEndsAt, openTemplateComposer, onOpenInfo
 }: ThreadViewProps) {
   const attachmentInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+  }, [active?.id, thread.length, endRef]);
 
   function handleFileChange(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -81,9 +86,9 @@ export function ThreadView({
           </span>
         </div>
         <div className="flex items-center gap-1">
-          <button type="button" className="rounded-md p-1.5 text-muted-foreground hover:bg-muted" aria-label="Call patient" title="Calling is not enabled"><Phone className="h-3.5 w-3.5" /></button>
-          <button type="button" className="rounded-md p-1.5 text-muted-foreground hover:bg-muted" aria-label="Video call" title="Video calling is not enabled"><Video className="h-3.5 w-3.5" /></button>
-          <button type="button" className="rounded-md p-1.5 text-muted-foreground hover:bg-muted" aria-label="Patient information"><Info className="h-3.5 w-3.5" /></button>
+          <button type="button" disabled className="rounded-md p-1.5 text-slate-400 opacity-50 cursor-not-allowed" aria-label="Call patient" title="Direct voice dialing from inbox is disabled"><Phone className="h-3.5 w-3.5" /></button>
+          <button type="button" disabled className="rounded-md p-1.5 text-slate-400 opacity-50 cursor-not-allowed" aria-label="Video call" title="Video calling is not enabled"><Video className="h-3.5 w-3.5" /></button>
+          <button type="button" onClick={onOpenInfo} className="rounded-md p-1.5 text-slate-600 hover:bg-slate-100 lg:hidden" aria-label="Patient information" title="View patient details"><Info className="h-3.5 w-3.5" /></button>
           <select className="hidden rounded-md border border-input bg-panel px-2 py-1 text-xs outline-none sm:block" aria-label="Assign conversation" value={active.assigned_agent_id ?? ""} onChange={(event) => void updateConversation({ assignedAgentId: event.target.value || null })}>
             <option value="">Unassigned</option>
             {agents.filter((agent) => !agent.ai).map((agent) => <option value={agent.id} key={agent.id}>{agent.name}</option>)}
@@ -114,7 +119,7 @@ export function ThreadView({
               const summaryText = typeof val.summary === "string" && val.summary ? val.summary : "Voice call interaction recorded.";
 
               return (
-                <div key={message.id} className="my-3 mx-auto max-w-md rounded-2xl border border-sky-400/40 bg-gradient-to-r from-sky-50/90 via-slate-50/90 to-emerald-50/90 p-3.5 shadow-xs text-slate-800 dark:from-sky-950/40 dark:via-slate-900/40 dark:to-emerald-950/40 dark:text-slate-100">
+                <div key={message.id} className="my-3 mx-auto max-w-md rounded-2xl border border-sky-200 bg-gradient-to-r from-sky-50 via-slate-50 to-emerald-50 p-3.5 shadow-xs text-slate-800">
                   <div className="flex items-center justify-between pb-2 border-b border-sky-200/50 dark:border-sky-800/50">
                     <div className="flex items-center gap-2">
                       <div className="size-7 rounded-lg bg-sky-500/15 text-sky-700 dark:text-sky-300 flex items-center justify-center border border-sky-400/30">
@@ -136,10 +141,10 @@ export function ThreadView({
                       </span>
                     </div>
                   </div>
-                  <p className="mt-2 text-xs text-slate-700 dark:text-slate-200 leading-relaxed font-medium">
+                  <p className="mt-2 text-xs text-slate-700 leading-relaxed font-medium">
                     {summaryText}
                   </p>
-                  <div className="mt-2.5 flex items-center justify-between text-xs text-slate-400 pt-1.5 border-t border-slate-200/60 dark:border-slate-800/60">
+                  <div className="mt-2.5 flex items-center justify-between text-xs text-slate-600 pt-1.5 border-t border-slate-200/80">
                     <span>Carrier: Exotel SIP Telephony</span>
                     <time>{timeLabel(message.timestamp)}</time>
                   </div>
@@ -186,10 +191,22 @@ export function ThreadView({
                     {outgoing && <span title={delivery.label} aria-label={`Message ${delivery.label.toLowerCase()}`}>{delivery.icon} {delivery.label}</span>}
                   </footer>
                   {failure && (
-                    <aside className="mt-2 rounded-md border border-destructive/30 bg-destructive/10 p-2 text-xs text-foreground">
-                      <b>{failure.title}</b>
-                      <p className="mt-0.5 text-xs">{failure.action}</p>
-                      <a className="mt-1 inline-block text-xs font-semibold text-primary" href="/app/operations">Review operations →</a>
+                    <aside className="mt-2 rounded-md border border-rose-200 bg-rose-50 p-2.5 text-xs text-rose-950 shadow-xs">
+                      <div className="flex items-center justify-between gap-2">
+                        <b className="font-semibold text-rose-900">{failure.title}</b>
+                        {failure.code && (
+                          <span className="rounded bg-rose-100 px-1.5 py-0.5 font-mono text-xs font-semibold text-rose-800">
+                            {failure.code}
+                          </span>
+                        )}
+                      </div>
+                      <p className="mt-1 text-xs text-rose-900">{failure.action}</p>
+                      {failure.detail && failure.detail !== failure.action && (
+                        <p className="mt-1 break-words rounded bg-white/80 px-2 py-1 font-mono text-xs text-rose-800 border border-rose-200/80">
+                          {failure.detail}
+                        </p>
+                      )}
+                      <a className="mt-1.5 inline-block text-xs font-semibold text-rose-800 underline underline-offset-2 hover:text-rose-950" href="/app/operations">Review operations →</a>
                     </aside>
                   )}
                 </div>

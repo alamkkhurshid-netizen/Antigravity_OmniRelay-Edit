@@ -37,13 +37,13 @@ export function AppointmentManager({
           <div className="flex flex-wrap items-center gap-3">
             {bookingSlug && (
               <>
-                <a className="inline-flex min-h-10 items-center justify-center rounded-xl border border-white/10 bg-white/5 px-4 text-[13px] font-bold text-white shadow-sm transition-all hover:bg-white/10" href={`/book/${bookingSlug}`} target="_blank" rel="noreferrer">Open booking page</a>
+                <a className="inline-flex h-9 items-center justify-center rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-700 shadow-2xs transition-colors hover:bg-slate-50" href={`/book/${bookingSlug}`} target="_blank" rel="noreferrer">Open booking page</a>
                 <BookingShare slug={bookingSlug} whatsappNumber={whatsappNumber} businessName={organizationName} businessCategory={businessCategory} />
               </>
             )}
-            <button className="inline-flex min-h-10 items-center justify-center rounded-xl border border-white/10 bg-white/5 px-4 text-[13px] font-bold text-white shadow-sm transition-all hover:bg-white/10" onClick={() => state.setDisruptionOpen(!state.disruptionOpen)}>Emergency change</button>
-            <button className="inline-flex min-h-10 items-center justify-center rounded-xl border border-white/10 bg-white/5 px-4 text-[13px] font-bold text-white shadow-sm transition-all hover:bg-white/10" onClick={() => state.setAvailabilityOpen(!state.availabilityOpen)}>Availability</button>
-            <button className="inline-flex min-h-10 items-center justify-center rounded-xl bg-teal-500 px-4 text-[13px] font-bold text-white shadow-sm transition-all hover:bg-teal-400 disabled:opacity-50" onClick={() => state.setOpen(!state.open)} disabled={!ready}>{state.open ? "Close" : "+ New appointment"}</button>
+            <button className="inline-flex h-9 items-center justify-center rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-700 shadow-2xs transition-colors hover:bg-slate-50 cursor-pointer" onClick={() => state.setDisruptionOpen(!state.disruptionOpen)}>Emergency change</button>
+            <button className="inline-flex h-9 items-center justify-center rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-700 shadow-2xs transition-colors hover:bg-slate-50 cursor-pointer" onClick={() => state.setAvailabilityOpen(!state.availabilityOpen)}>Availability</button>
+            <button className="inline-flex h-9 items-center justify-center rounded-xl bg-[#2E37A4] px-4 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#232a82] disabled:opacity-50 cursor-pointer" onClick={() => state.setOpen(!state.open)} disabled={!ready}>{state.open ? "Close" : "+ New appointment"}</button>
           </div>
         }
       />

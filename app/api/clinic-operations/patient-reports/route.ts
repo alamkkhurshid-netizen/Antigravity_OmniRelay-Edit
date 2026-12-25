@@ -105,7 +105,7 @@ export async function POST(request: Request) {
   const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
   const action = String(body.action ?? "");
   const cleanUserLabel = user.email?.split("@")[0] ?? "Attending Doctor";
-  const requestedDoc = String(body.doctor_name ?? "").trim().replace(/^Dr\.\s*/i, "");
+  const requestedDoc = String(body.doctor_name ?? "").trim().replace(/^(?:dr\.?\s+)+/i, "").trim();
   const doctorName = requestedDoc ? `Dr. ${requestedDoc}` : cleanUserLabel;
 
   if (action === "review_report") {
