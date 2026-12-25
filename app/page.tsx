@@ -120,7 +120,7 @@ const homeGraph = graph([
         availableLanguage: ["English", "Hindi", "Bengali"],
       },
     ],
-    sameAs: [SITE, "https://care.synthycon.com", "https://omnirelay.app"],
+    sameAs: [SITE, "https://care.synthycon.com"],
   },
   {
     "@type": "Person",
@@ -145,7 +145,7 @@ const homeGraph = graph([
       target: `${SITE}/clinics?q={search_term_string}`,
       "query-input": "required name=search_term_string",
     },
-    sameAs: ["https://care.synthycon.com", "https://omnirelay.app"],
+    sameAs: ["https://care.synthycon.com"],
   },
   {
     "@type": "WebPage",
@@ -202,7 +202,7 @@ const homeGraph = graph([
         name: "Which languages does Synthycon's AI Voice Agent support?",
         acceptedAnswer: {
           "@type": "Answer",
-          text: "Maya speaks natural Indian English, Hindi, and Bengali out of the box—and supports Tamil, Telugu, Marathi, Kannada, Arabic, and 25+ configurable regional and global language packs mid-call.",
+          text: "Maya speaks natural Indian English, Hindi/Hinglish, and Bengali/Banglish live out of the box—and additional regional Indian or international language packs can be configured per clinic on request.",
         },
       },
       {

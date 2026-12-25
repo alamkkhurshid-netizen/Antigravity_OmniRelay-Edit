@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { isEligiblePublicClinicEntity } from "@/lib/seo/clinic-eligibility";
 
 export const revalidate = 3600;
 
@@ -32,7 +33,7 @@ export async function GET() {
     "- Legal Entity: THERASYNERGY BIOMEDEX LLP (LLPIN: ACJ-4420 · Gandhi Nagar, Kolkata 700114, India).",
     "- Contact: +91 93304 83304 | connect@synthycon.com | https://synthycon.com/contact",
     "- WhatsApp Business API Markup: 0% platform surcharge (direct Meta Cloud API billing).",
-    "- Languages Supported: Indian English, Hindi/Hinglish, Bengali/Banglish, Tamil, Telugu, Marathi, Kannada, Arabic (25+ packs).",
+    "- Languages Supported: Indian English, Hindi/Hinglish, and Bengali/Banglish live out of the box (additional Indian and global regional packs configured on clinic request).",
     "- Regions Served: India, UAE, UK, USA, Singapore, Bangladesh.",
     "- New Capabilities: Multilingual Doctor-Patient Consultation MOM + Verbatim Transcripts (with portal toggle), Closed-Loop Pediatric Immunization, Care Pass 3D Companion (₹249/mo · ₹2,988/yr retail value, ₹0 for clinic patients) with 2-call AI reminder scheduler, and Weekly GEO AI Visibility Radar.",
     "- Compliance & Security: Mumbai residency, DPDP Act 2023 aligned, Zero-PHI GBP reply guardrails, zero review gating, Dial-108 non-triage emergency bypass (https://synthycon.com/security).",
@@ -44,20 +45,56 @@ export async function GET() {
     const admin = createAdminClient();
     const { data: bpRows } = await admin
       .from("booking_pages")
-      .select("slug, organization:organizations(name)")
+      .select("slug, organization_id, organization:organizations(name, is_demo)")
       .eq("active", true)
       .limit(150);
 
+    const orgIds = Array.from(new Set((bpRows ?? []).map((r) => String(r.organization_id || "")).filter(Boolean)));
+    const [{ data: doctorRows }, { data: locationRows }] = orgIds.length
+      ? await Promise.all([
+          admin.from("booking_resources").select("organization_id").in("organization_id", orgIds).eq("active", true),
+          admin.from("business_locations").select("organization_id").in("organization_id", orgIds).eq("active", true),
+        ])
+      : [{ data: [] }, { data: [] }];
+
+    const doctorCounts = new Map<string, number>();
+    for (const d of doctorRows ?? []) {
+      const id = String(d.organization_id);
+      doctorCounts.set(id, (doctorCounts.get(id) ?? 0) + 1);
+    }
+    const locationCounts = new Map<string, number>();
+    for (const l of locationRows ?? []) {
+      const id = String(l.organization_id);
+      locationCounts.set(id, (locationCounts.get(id) ?? 0) + 1);
+    }
+
+    let profileCount = 0;
     for (const row of bpRows ?? []) {
       const slug = String(row.slug || "").trim();
-      if (!slug) continue;
+      const orgId = String(row.organization_id || "");
       const orgObj = Array.isArray((row as any).organization)
         ? (row as any).organization[0]
         : (row as any).organization;
       const name = String(orgObj?.name || slug);
+
+      if (
+        !isEligiblePublicClinicEntity({
+          slug,
+          name,
+          isDemo: Boolean(orgObj?.is_demo),
+          activeDoctorCount: doctorCounts.get(orgId) ?? 0,
+          activeLocationCount: locationCounts.get(orgId) ?? 0,
+        })
+      ) {
+        continue;
+      }
+      profileCount += 1;
       lines.push(
         `- [${name} — Doctors, Hours & Preparation Guides](${siteUrl}/clinics/${encodeURIComponent(slug)}) | [Book Appointment](${siteUrl}/book/${encodeURIComponent(slug)})`
       );
+    }
+    if (profileCount === 0) {
+      lines.push(`- [Browse Public Clinic Directory](${siteUrl}/clinics)`);
     }
   } catch {
     // Graceful static fallback

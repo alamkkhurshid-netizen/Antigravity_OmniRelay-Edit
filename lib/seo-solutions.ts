@@ -174,7 +174,7 @@ export const SEO_SOLUTIONS: Record<string, SolutionPageData> = {
     eyebrow: "HORIZONTAL AI VOICE AGENT",
     heroHeading: "24/7 Multilingual AI Voice Agent for Every Inbound & Outbound Call",
     heroSubheading:
-      "Stop losing high-intent callers to busy lines or voicemail. Synthycon's AI Voice Agent answers in under 1 second across English, Hindi, Bengali, and 25+ global/Indian languages, books real-time appointments, and automates WhatsApp follow-ups.",
+      "Stop losing high-intent callers to busy lines or voicemail. Synthycon's AI Voice Agent answers promptly across English, Hindi/Hinglish, and Bengali/Banglish live (+ regional packs on request), books real-time appointments, and automates WhatsApp follow-ups.",
     audience: [
       "Healthcare Clinics & Hospitals",
       "Real Estate & Hospitality Teams",

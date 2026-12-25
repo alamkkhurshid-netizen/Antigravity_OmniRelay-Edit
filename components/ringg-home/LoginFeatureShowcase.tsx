@@ -24,8 +24,8 @@ const TOP_FEATURES: FeatureHighlight[] = [
     tag: "01 · Synthycon Voice",
     title: "24/7 Multilingual Call Pickup",
     benefit:
-      "Answers inbound and missed calls in under 600ms across English, Hindi & Bengali — recovering 20–35% of calls lost to hold queues.",
-    metric: "< 600ms Pickup",
+      "Answers inbound and missed calls across English, Hindi & Bengali — recovering calls lost to busy front desks and hold queues.",
+    metric: "EN · HI · BN Live",
     icon: PhoneCall,
   },
   {

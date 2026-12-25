@@ -14,7 +14,7 @@ const LANGUAGE_SHOWCASE = [
   { word: "English", accentIdx: 1 },
   { word: "नमस्ते", accentIdx: 0 },
   { word: "নমস্কার", accentIdx: 2 },
-  { word: "25+ languages", accentIdx: 0 },
+  { word: "EN · HI · BN", accentIdx: 0 },
   { word: "தமிழ்", accentIdx: 1 },
   { word: "হ্যালো", accentIdx: 2 },
   { word: "Bonjour", accentIdx: 1 },
@@ -157,7 +157,7 @@ export function TechStackSection() {
             Natural patient conversations, built for India &amp; global clinics.
           </h2>
           <p className="text-sm sm:text-base text-gray-600 leading-relaxed">
-            Patients speak naturally in Hindi, Bengali, Tamil, English, or 25+ configurable languages—Maya detects the language mid-sentence and books verified doctor slots with zero “Press 1” phone menus.
+            Patients speak naturally in English, Hindi/Hinglish, or Bengali/Banglish live—Maya detects the language mid-sentence and books verified doctor slots with zero “Press 1” phone menus.
           </p>
         </div>
 
@@ -169,7 +169,7 @@ export function TechStackSection() {
                 Native Indian &amp; Global Multilingual Fluency
               </h3>
               <p className="text-sm text-gray-600">
-                Out of the box in English, Hindi &amp; Bengali—plus Tamil, Arabic, and 25+ regional &amp; international packs.
+                Live out of the box in English, Hindi &amp; Bengali—with additional Indian &amp; international packs configured on clinic request.
               </p>
             </div>
 
@@ -206,7 +206,7 @@ export function TechStackSection() {
                   Sub-Second Slot Confirmation
                 </h3>
                 <span className="rounded-full bg-teal-50 border border-teal-200 px-2.5 py-0.5 text-xs font-mono font-semibold text-teal-800 shrink-0">
-                  &lt; 600ms Response
+                  Live Check
                 </span>
               </div>
               <p className="text-sm text-gray-600">

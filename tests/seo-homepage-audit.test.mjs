@@ -8,6 +8,8 @@ const ROOT = process.cwd();
 test("SEO & GEO foundations enforce www->apex 301 redirect, AI Voice Agent H1, FAQPage JSON-LD, solution spokes, and >=12px mobile fonts", () => {
   const mw = fs.readFileSync(path.join(ROOT, "middleware.ts"), "utf8");
   assert.match(mw, /www\.synthycon\.com/);
+  assert.match(mw, /omnirelay\.app/);
+  assert.match(mw, /omnirelay\.in/);
   assert.match(mw, /NextResponse\.redirect\(url,\s*301\)/);
 
   const pageSrc = fs.readFileSync(path.join(ROOT, "app/page.tsx"), "utf8");
@@ -51,8 +53,22 @@ test("SEO & GEO foundations enforce www->apex 301 redirect, AI Voice Agent H1, F
 
   const llmsSrc = fs.readFileSync(path.join(ROOT, "app/llms.txt/route.ts"), "utf8");
   assert.doesNotMatch(llmsSrc, /\/patient\)/);
+  assert.doesNotMatch(llmsSrc, /25\+ packs/);
+  assert.match(llmsSrc, /isEligiblePublicClinicEntity/);
   assert.match(llmsSrc, /ivf-fertility-automation/);
   assert.match(llmsSrc, /ai-voice-agent/);
+
+  assert.match(sitemapSrc, /isEligiblePublicClinicEntity/);
+  assert.doesNotMatch(pageSrc, /"https:\/\/omnirelay\.app"/);
+
+  for (const rel of [
+    "components/ringg-home/TechStackSection.tsx",
+    "components/ringg-home/LoginFeatureShowcase.tsx",
+    "app/login/page.tsx",
+  ]) {
+    const src = fs.readFileSync(path.join(ROOT, rel), "utf8");
+    assert.doesNotMatch(src, /600ms/i, `Remove unsubstantiated 600ms claim in ${rel}`);
+  }
 
   const sub12Files = fs
     .readdirSync(path.join(ROOT, "components/ringg-home"))

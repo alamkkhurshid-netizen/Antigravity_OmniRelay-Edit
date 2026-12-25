@@ -2,13 +2,22 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { supabaseUrl, supabasePublishableKey } from "./lib/supabase/config";
 
+const CANONICAL_REDIRECT_HOSTS = new Set([
+  "www.synthycon.com",
+  "omnirelay.app",
+  "www.omnirelay.app",
+  "omnirelay.in",
+  "www.omnirelay.in",
+]);
+
 export async function middleware(request: NextRequest) {
   const url = request.nextUrl.clone();
-  const host = (request.headers.get("host") ?? "").toLowerCase();
+  const host = (request.headers.get("host") ?? "").toLowerCase().split(":")[0];
 
-  // Canonical www -> apex 301 redirect for search engines and direct traffic
+  // Canonical 301 redirect from legacy/www hostnames to apex https://synthycon.com
   if (
-    host === "www.synthycon.com" &&
+    CANONICAL_REDIRECT_HOSTS.has(host) &&
+    !url.pathname.startsWith("/api/") &&
     (request.method === "GET" || request.method === "HEAD")
   ) {
     url.host = "synthycon.com";

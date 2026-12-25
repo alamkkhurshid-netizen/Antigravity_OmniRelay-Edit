@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { buildClinicEntityJsonLd } from "@/lib/geo/schema-builder";
 import { JsonLd } from "@/lib/seo/jsonld";
+import { isEligiblePublicClinicEntity } from "@/lib/seo/clinic-eligibility";
 import { Calendar, CheckCircle2, MapPin, Phone, Stethoscope } from "lucide-react";
 
 export const revalidate = 1800;
@@ -18,13 +19,31 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const admin = createAdminClient();
   const { data: pub } = await admin.rpc("get_public_booking_page", { p_slug: slug });
   if (!pub?.business) {
-    return { title: "Clinic Profile | Synthycon" };
+    return { title: "Clinic Profile | Synthycon", robots: { index: false, follow: false } };
   }
+  const orgId = String(pub.business.id || pub.organization_id || "");
   const name = String(pub.business.name || slug);
+  const resources = Array.isArray(pub.resources) ? pub.resources : [];
+  const [{ count: locCount }, { data: orgRow }] = orgId
+    ? await Promise.all([
+        admin.from("business_locations").select("id", { count: "exact", head: true }).eq("organization_id", orgId).eq("active", true),
+        admin.from("organizations").select("is_demo").eq("id", orgId).maybeSingle(),
+      ])
+    : [{ count: 0 }, { data: null }];
+
+  const eligible = isEligiblePublicClinicEntity({
+    slug,
+    name,
+    isDemo: Boolean(orgRow?.is_demo),
+    activeDoctorCount: resources.length,
+    activeLocationCount: locCount ?? 0,
+  });
+
   return {
     title: `${name} — Doctors, Timings, Prep Guides & Online Booking`,
     description: `Verified specialists, branch locations, consultation & diagnostic procedures, patient FAQs, and instant live slot booking at ${name}.`,
     alternates: { canonical: `/clinics/${encodeURIComponent(slug)}` },
+    ...(eligible ? {} : { robots: { index: false, follow: false } }),
   };
 }
 

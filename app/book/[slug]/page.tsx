@@ -1,9 +1,40 @@
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { isEligiblePublicClinicEntity } from "@/lib/seo/clinic-eligibility";
 import { BookingConcierge } from "./booking-concierge";
 
-export const metadata = { title: "Book an appointment" };
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = await params;
+  const admin = createAdminClient();
+  const { data: pub } = await admin.rpc("get_public_booking_page", { p_slug: slug });
+  if (!pub?.business) {
+    return { title: "Book an appointment", robots: { index: false, follow: false } };
+  }
+  const orgId = String(pub.business.id || pub.organization_id || "");
+  const name = String(pub.business.name || slug);
+  const resources = Array.isArray(pub.resources) ? pub.resources : [];
+  const [{ count: locCount }, { data: orgRow }] = orgId
+    ? await Promise.all([
+        admin.from("business_locations").select("id", { count: "exact", head: true }).eq("organization_id", orgId).eq("active", true),
+        admin.from("organizations").select("is_demo").eq("id", orgId).maybeSingle(),
+      ])
+    : [{ count: 0 }, { data: null }];
+
+  const eligible = isEligiblePublicClinicEntity({
+    slug,
+    name,
+    isDemo: Boolean(orgRow?.is_demo),
+    activeDoctorCount: resources.length,
+    activeLocationCount: locCount ?? 0,
+  });
+
+  return {
+    title: `Book Appointment — ${name}`,
+    alternates: { canonical: `/book/${encodeURIComponent(slug)}` },
+    ...(eligible ? {} : { robots: { index: false, follow: false } }),
+  };
+}
 
 type BookingSearchParams = Promise<Record<string, string | string[] | undefined>>;
 

@@ -428,7 +428,7 @@ export const SEO_ALTERNATIVES: Record<string, AlternativeComparison> = {
     ],
     competitorPriceNote: "Horizontal conversational voice orchestration billed on enterprise usage commitments.",
     summary:
-      "Ringg AI offers multilingual voice agent orchestration across enterprises. Synthycon pairs 25+ language voice pickup with built-in 0%-markup WhatsApp workflows, policy-safe Google reviews, Consultation MOMs, and the Care Pass portal.",
+      "Ringg AI offers multilingual voice agent orchestration across enterprises. Synthycon pairs English, Hindi & Bengali live voice pickup (+ regional packs on request) with built-in 0%-markup WhatsApp workflows, policy-safe Google reviews, Consultation MOMs, and the Care Pass portal.",
     rows: [
       {
         feature: "WhatsApp Cloud API Pricing",
@@ -467,7 +467,7 @@ export const SEO_ALTERNATIVES: Record<string, AlternativeComparison> = {
       {
         question: "Can Synthycon scale globally beyond India?",
         answer:
-          "Yes. Synthycon routes voice and WhatsApp across APAC, MEA, Europe, and USA in 25+ languages.",
+          "Yes. Synthycon routes voice and WhatsApp across India, APAC, MEA, Europe, and USA in English, Hindi/Hinglish, and Bengali/Banglish live—with extra regional packs configured per clinic.",
       },
       {
         question: "Does Synthycon lock us into third-party WhatsApp markups?",
@@ -482,7 +482,7 @@ export const SEO_ALTERNATIVES: Record<string, AlternativeComparison> = {
     title: "Synthycon vs Retell AI: Built-In WhatsApp, Indian Telephony & Clinic OS (2026)",
     metaTitle: "Synthycon vs Retell AI — Turnkey Revenue Engine for Global & Indian Teams",
     metaDescription:
-      "Compare Synthycon vs Retell AI: native Indian & 25+ global languages, built-in 0%-markup WhatsApp, no-show recovery & Care Pass vs US-centric developer voice API.",
+      "Compare Synthycon vs Retell AI: English, Hindi & Bengali live voice (+ regional packs on request), built-in 0%-markup WhatsApp, no-show recovery & Care Pass vs US-centric developer voice API.",
     keywords: [
       "Synthycon vs Retell AI",
       "Retell AI alternative India",
@@ -490,12 +490,12 @@ export const SEO_ALTERNATIVES: Record<string, AlternativeComparison> = {
     ],
     competitorPriceNote: "USD per-minute developer voice API requiring separate STT/LLM/CRM/WhatsApp orchestration.",
     summary:
-      "Retell AI is a strong developer voice API for US engineering teams. Synthycon delivers full-stack voice reception in 25+ Indian & global languages plus native 0%-markup WhatsApp, live calendars, and zero-code launch.",
+      "Retell AI is a strong developer voice API for US engineering teams. Synthycon delivers full-stack voice reception in English, Hindi & Bengali live (+ regional packs on request) plus native 0%-markup WhatsApp, live calendars, and zero-code launch.",
     rows: [
       {
         feature: "Indian Vernacular & Accent Fluency",
         competitorValue: "US-first English/Spanish focus",
-        synthyconValue: "25+ languages with natural EN/HI/BN/TA mid-call switch",
+        synthyconValue: "English, Hindi/Hinglish & Bengali/Banglish live (+ regional packs on request)",
       },
       {
         feature: "WhatsApp & Digital Rx Loop",

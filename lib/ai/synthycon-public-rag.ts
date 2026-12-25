@@ -59,8 +59,8 @@ export const PUBLIC_SYNTHYCON_CORPUS: PublicRagChunk[] = [
       "vpc",
     ],
     content:
-      "Myna is Synthycon's own language model supporting 25+ languages including Indian English, Hindi, Hinglish, Bengali, Tamil, Telugu, Kannada, Malayalam, Marathi, Gujarati, and Punjabi. It runs in Mumbai Core cloud or privately on-premise in your hospital VPC with Myna speech-to-text and text-to-speech hosted in-house.",
-    actionLabel: "Hear Myna in 10 Languages",
+      "Myna is Synthycon's voice orchestration stack (powering Maya) supporting Indian English, Hindi, Hinglish, and Bengali/Banglish live out of the box, with additional Indian regional packs configurable on clinic request. It runs in Mumbai Core cloud or private hospital deployments.",
+    actionLabel: "Try Maya Voice",
     actionHref: "/#hero-try",
   },
   {

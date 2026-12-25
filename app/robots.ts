@@ -37,12 +37,16 @@ export default function robots(): MetadataRoute.Robots {
   return {
     rules: [
       {
-        userAgent: ["*", "Googlebot", "Google-Extended", "OAI-SearchBot", "ChatGPT-User", "PerplexityBot", "bingbot"],
+        userAgent: "*",
+        allow: ALLOW_PATHS,
+        disallow: DISALLOW_PATHS,
+      },
+      {
+        userAgent: ["Googlebot", "Google-Extended", "OAI-SearchBot", "ChatGPT-User", "PerplexityBot", "bingbot"],
         allow: ALLOW_PATHS,
         disallow: DISALLOW_PATHS,
       },
     ],
     sitemap: `${siteUrl}/sitemap.xml`,
-    host: siteUrl,
   };
 }

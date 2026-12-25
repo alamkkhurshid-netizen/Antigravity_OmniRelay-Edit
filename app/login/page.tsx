@@ -92,8 +92,8 @@ export default function LoginPage() {
         <div className="relative z-10 space-y-2.5 max-w-lg">
           <div className="grid grid-cols-3 gap-2.5 text-left">
             <div className="rounded-xl border border-white/10 bg-slate-950/60 p-2.5">
-              <div className="text-[10px] uppercase tracking-wider text-slate-400">Pickup</div>
-              <div className="text-base font-bold text-white mt-0.5">&lt; 600ms</div>
+              <div className="text-[10px] uppercase tracking-wider text-slate-400">Languages</div>
+              <div className="text-base font-bold text-white mt-0.5">EN · HI · BN</div>
             </div>
             <div className="rounded-xl border border-white/10 bg-slate-950/60 p-2.5">
               <div className="text-[10px] uppercase tracking-wider text-slate-400">WhatsApp</div>

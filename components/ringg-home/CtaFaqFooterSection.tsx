@@ -12,7 +12,7 @@ const FAQS = [
   },
   {
     q: "Which languages does Synthycon's AI Voice Agent support?",
-    a: "Maya speaks natural Indian English, Hindi, and Bengali out of the box—and supports Tamil, Telugu, Marathi, Kannada, Arabic, and 25+ configurable regional and global language packs mid-call.",
+    a: "Maya speaks natural Indian English, Hindi/Hinglish, and Bengali/Banglish live out of the box—and additional regional Indian or international language packs can be configured per clinic on request.",
   },
   {
     q: "Do you charge any markup on WhatsApp Business API messages?",
