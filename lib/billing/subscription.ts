@@ -575,14 +575,10 @@ export async function checkFeatureEntitlement(
         allowed: false,
         status: "expired",
         planId: ent.plan_id || "trial",
-        reason: "Trial period expired. Please select a subscription plan to continue.",
+        reason: "Your 7-day free trial expired. Please activate a subscription plan in Billing to continue.",
       };
     }
-    return {
-      allowed: true,
-      status: "trialing",
-      planId: ent.plan_id || "trial",
-    };
+    // Enforce the actual mapped trial plan's feature set (prevents Pro/Enterprise feature leaks on Clinic Core trials)
   }
 
   const planKey = normalizePlanId(ent.plan_id);
@@ -648,12 +644,9 @@ export async function consumeMonthlyFeatureQuota(params: {
   usageBucketKey: string;
 }): Promise<{ allowed: boolean; status: string; planId: string; current?: number; limit?: number | null; reason?: string }> {
   const fullCheck = await checkFeatureEntitlement(params.organizationId, params.fullFeatureKey);
-  if (fullCheck.allowed) {
-    return { allowed: true, status: fullCheck.status, planId: fullCheck.planId, limit: null };
-  }
+  const cappedCheck = fullCheck.allowed ? fullCheck : await checkFeatureEntitlement(params.organizationId, params.cappedFeatureKey);
 
-  const cappedCheck = await checkFeatureEntitlement(params.organizationId, params.cappedFeatureKey);
-  if (!cappedCheck.allowed) {
+  if (!fullCheck.allowed && !cappedCheck.allowed) {
     return {
       allowed: false,
       status: fullCheck.status,
@@ -662,12 +655,24 @@ export async function consumeMonthlyFeatureQuota(params: {
     };
   }
 
+  // Enforce safe anti-abuse cap (20/trial) when workspace is on 7-day free trial
+  const effectiveLimit =
+    fullCheck.status === "trialing"
+      ? 20
+      : fullCheck.allowed
+        ? null
+        : params.cappedMonthlyLimit;
+
+  if (effectiveLimit === null) {
+    return { allowed: true, status: fullCheck.status, planId: fullCheck.planId, limit: null };
+  }
+
   const { createAdminClient } = await import("../supabase/admin");
   const admin = createAdminClient();
   const { data, error } = await admin.rpc("consume_monthly_feature_quota", {
     p_organization_id: params.organizationId,
     p_feature_key: params.usageBucketKey,
-    p_limit: params.cappedMonthlyLimit,
+    p_limit: effectiveLimit,
   });
 
   if (error) {
@@ -685,9 +690,12 @@ export async function consumeMonthlyFeatureQuota(params: {
       allowed: false,
       status: cappedCheck.status,
       planId: cappedCheck.planId,
-      current: res?.current ?? params.cappedMonthlyLimit,
-      limit: params.cappedMonthlyLimit,
-      reason: `Monthly limit reached (${res?.current ?? params.cappedMonthlyLimit}/${params.cappedMonthlyLimit}) on Voice Starter. Upgrade to Pro Growth Suite for unlimited priority usage.`,
+      current: res?.current ?? effectiveLimit,
+      limit: effectiveLimit,
+      reason:
+        cappedCheck.status === "trialing"
+          ? `7-day trial preview limit reached (${res?.current ?? effectiveLimit}/${effectiveLimit}). Activate your plan in Billing for full usage.`
+          : `Monthly limit reached (${res?.current ?? effectiveLimit}/${effectiveLimit}) on Voice Starter. Upgrade to Pro Growth Suite for unlimited priority usage.`,
     };
   }
 
@@ -696,8 +704,43 @@ export async function consumeMonthlyFeatureQuota(params: {
     status: cappedCheck.status,
     planId: cappedCheck.planId,
     current: res?.current,
-    limit: params.cappedMonthlyLimit,
+    limit: effectiveLimit,
   };
+}
+
+export function buildTrialBanner(params: {
+  status?: string | null;
+  trialEndsAt?: string | null;
+  planId: string;
+  planLabel: string;
+}): { level: "trial" | "expired"; title: string; detail: string; href: string } | null {
+  if (params.status === "trialing" && params.trialEndsAt) {
+    const msLeft = new Date(params.trialEndsAt).getTime() - Date.now();
+    const daysLeft = Math.max(0, Math.ceil(msLeft / 86_400_000));
+    if (msLeft <= 0) {
+      return {
+        level: "expired",
+        title: `7-Day Free Trial Ended (${params.planLabel})`,
+        detail: "Choose a plan in Billing to keep patient bookings, WhatsApp reminders & Voice AI running.",
+        href: `/app/billing?plan=${encodeURIComponent(params.planId)}`,
+      };
+    }
+    return {
+      level: "trial",
+      title: `7-Day Free Trial Active · ${daysLeft} day${daysLeft === 1 ? "" : "s"} left (${params.planLabel})`,
+      detail: "Trial safeguards active: up to 100 WhatsApp chats, 15 Voice AI test mins, 20 Scribe/OCR runs & 2 branches.",
+      href: `/app/billing?plan=${encodeURIComponent(params.planId)}`,
+    };
+  }
+  if (params.status === "expired" || params.status === "suspended") {
+    return {
+      level: "expired",
+      title: `Subscription ${params.status === "suspended" ? "Suspended" : "Expired"} (${params.planLabel})`,
+      detail: "Renew or select a monthly plan in Billing to restore full automations.",
+      href: `/app/billing?plan=${encodeURIComponent(params.planId)}`,
+    };
+  }
+  return null;
 }
 
 export interface OrganizationQuotaCheckResult {
@@ -747,7 +790,7 @@ export async function checkOrganizationQuota(
       const status = String((row.extra as Record<string, unknown> | null)?.status ?? "active").toLowerCase();
       return status !== "disabled" && status !== "inactive" && status !== "revoked";
     }).length;
-    if (ent.status !== "trialing" && current >= limit) {
+    if (current >= limit) {
       return {
         allowed: false,
         current,
@@ -760,33 +803,38 @@ export async function checkOrganizationQuota(
   }
 
   if (quotaType === "locations") {
-    const limit = ent.max_workspaces ?? planDef.maxLocations;
+    const baseLimit = ent.max_workspaces ?? planDef.maxLocations;
+    const limit = ent.status === "trialing" ? Math.min(2, baseLimit) : baseLimit;
     const { count } = await admin
       .from("business_locations")
       .select("*", { count: "exact", head: true })
       .eq("organization_id", organizationId);
     const current = count ?? 0;
-    if (ent.status !== "trialing" && current >= limit) {
+    if (current >= limit) {
       return {
         allowed: false,
         current,
         limit,
         planId: planDef.id,
-        reason: `Branch limit reached (${current}/${limit} locations on ${planDef.name}). Upgrade or add branches in Billing.`,
+        reason:
+          ent.status === "trialing"
+            ? `7-day trial allows up to ${limit} clinic branches (${current}/${limit}). Activate your plan in Billing to add more.`
+            : `Branch limit reached (${current}/${limit} locations on ${planDef.name}). Upgrade or add branches in Billing.`,
       };
     }
     return { allowed: true, current, limit, planId: planDef.id };
   }
 
-  // Monthly WhatsApp conversation usage check
-  const limit = ent.conversations_quota ?? 500;
+  // Monthly WhatsApp conversation usage check (100/mo trial safety cap during trialing)
+  const baseLimit = ent.conversations_quota ?? 500;
+  const limit = ent.status === "trialing" ? Math.min(100, Math.max(50, baseLimit)) : baseLimit;
   if (limit <= 0 && planKey === "geo_standalone") {
     return {
       allowed: false,
       current: 0,
       limit: 0,
       planId: planDef.id,
-      reason: `WhatsApp campaigns are not included in ${planDef.name}. Add Clinic CRM or Pro Growth to enable WhatsApp.`,
+      reason: `WhatsApp campaigns are not included in ${planDef.name}. Add Clinic Core or Pro Growth to enable WhatsApp.`,
     };
   }
   const monthStart = new Date();
@@ -798,13 +846,16 @@ export async function checkOrganizationQuota(
     .eq("organization_id", organizationId)
     .gte("occurred_at", monthStart.toISOString());
   const current = count ?? 0;
-  if (ent.status !== "trialing" && limit > 0 && current >= limit) {
+  if (limit > 0 && current >= limit) {
     return {
       allowed: false,
       current,
       limit,
       planId: planDef.id,
-      reason: `Monthly WhatsApp conversation quota reached (${current}/${limit} on ${planDef.name}). Upgrade your plan in Billing.`,
+      reason:
+        ent.status === "trialing"
+          ? `7-day trial WhatsApp limit reached (${current}/${limit}). Activate your plan in Billing to continue.`
+          : `Monthly WhatsApp conversation quota reached (${current}/${limit} on ${planDef.name}). Upgrade your plan in Billing.`,
     };
   }
   return { allowed: true, current, limit, planId: planDef.id };

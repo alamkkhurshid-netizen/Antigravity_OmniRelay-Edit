@@ -84,18 +84,30 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Authentication required." }, { status: 401, headers: NO_STORE_HEADERS });
   }
 
-  const ocrQuota = await consumeMonthlyFeatureQuota({
-    organizationId: String(doc.organization_id),
-    fullFeatureKey: "report_ocr",
-    cappedFeatureKey: "report_ocr_capped",
-    cappedMonthlyLimit: 100,
-    usageBucketKey: "report_ocr",
-  });
-  if (!ocrQuota.allowed) {
-    return NextResponse.json(
-      { error: ocrQuota.reason || "Report OCR requires Voice Starter or Pro Growth Suite.", code: "UPGRADE_REQUIRED" },
-      { status: 402, headers: NO_STORE_HEADERS }
-    );
+  // Only consume capped staff OCR quota on explicit staff trigger or when full Pro+ report_ocr is active
+  if (!isClinicStaff) {
+    const { checkFeatureEntitlement } = await import("@/lib/billing/subscription");
+    const fullOcr = await checkFeatureEntitlement(String(doc.organization_id), "report_ocr");
+    if (!fullOcr.allowed) {
+      return NextResponse.json(
+        { ok: false, skipped: "patient_auto_ocr_requires_pro", error: "Staff OCR analysis available on clinic desk." },
+        { status: 402, headers: NO_STORE_HEADERS }
+      );
+    }
+  } else {
+    const ocrQuota = await consumeMonthlyFeatureQuota({
+      organizationId: String(doc.organization_id),
+      fullFeatureKey: "report_ocr",
+      cappedFeatureKey: "report_ocr_capped",
+      cappedMonthlyLimit: 100,
+      usageBucketKey: "report_ocr",
+    });
+    if (!ocrQuota.allowed) {
+      return NextResponse.json(
+        { error: ocrQuota.reason || "Report OCR requires Voice Starter or Pro Growth Suite.", code: "UPGRADE_REQUIRED" },
+        { status: 402, headers: NO_STORE_HEADERS }
+      );
+    }
   }
 
   // Only permit inlineBase64 overrides from authenticated clinic staff on unstored documents

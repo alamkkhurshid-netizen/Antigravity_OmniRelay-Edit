@@ -519,6 +519,13 @@ async function handleReminderDispatch(request: Request) {
     console.error("[Agent Morning Scan Cron] Error:", agentCronErr);
   }
 
+  try {
+    const { runTrialLifecycleSweep } = await import("@/app/api/cron/trial-lifecycle/route");
+    await runTrialLifecycleSweep(admin);
+  } catch (trialErr) {
+    console.error("[Trial Lifecycle Sweep] Error:", trialErr);
+  }
+
   return NextResponse.json({
     success: true,
     timestamp: new Date().toISOString(),

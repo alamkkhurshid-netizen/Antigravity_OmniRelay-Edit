@@ -74,7 +74,16 @@ export function LabSummaryCard({
               ? "Summarizing..."
               : "AI Summarize & Flag Values"}
         </button>
-        {error && <span className="text-[10px] font-medium text-rose-600">{error}</span>}
+        {error && (
+          <span className="inline-flex items-center gap-2 text-[10px] font-medium text-rose-600">
+            <span>{error}</span>
+            {/upgrade|limit|voice starter|pro growth/i.test(error) && (
+              <a href="/app/billing?plan=voice_starter" className="font-bold text-[#2E37A4] underline">
+                Upgrade Plan →
+              </a>
+            )}
+          </span>
+        )}
       </div>
     );
   }

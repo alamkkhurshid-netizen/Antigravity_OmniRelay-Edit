@@ -146,16 +146,23 @@ export function OnboardingForm({
       return;
     }
 
+    const chosenPlan = initialPlan.trim();
+    if (chosenPlan) {
+      await fetch("/api/onboarding/trial-plan", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ planId: chosenPlan }),
+      }).catch(() => {});
+    }
+
     try {
       localStorage.removeItem("omnirelay_onboarding_draft");
     } catch {}
 
-    const chosenPlan = initialPlan.trim();
-    if (chosenPlan && chosenPlan !== "free") {
+    if (chosenPlan && chosenPlan !== "free" && initialTrial !== "7d") {
       const billingParams = new URLSearchParams({ plan: chosenPlan });
       if (initialGeo) billingParams.set("geo", initialGeo);
       if (initialBranches) billingParams.set("branches", initialBranches);
-      if (initialTrial) billingParams.set("trial", initialTrial);
       window.location.assign(`/app/billing?${billingParams.toString()}`);
       return;
     }

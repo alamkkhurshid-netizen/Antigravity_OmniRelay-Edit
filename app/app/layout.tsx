@@ -4,6 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { getWorkspace } from "@/lib/workspace";
 import { refreshSystemNotifications, shouldRunOrgSync } from "@/lib/system-notifications";
 import { AppShell } from "@/components/app-shell";
+import { buildTrialBanner } from "@/lib/billing/subscription";
 import "../appointments-refresh.css";
 import "../clinic-operations-refresh.css";
 import "../conversations-refresh.css";
@@ -64,7 +65,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
       ? supabase.from("onboarding_profiles").select("business_category").eq("organization_id", organization.id).maybeSingle()
       : Promise.resolve({ data: null }),
     organization?.id
-      ? supabase.from("entitlements").select("plan_id,status,voice_minutes_used,voice_minutes_quota_override").eq("organization_id", organization.id).maybeSingle()
+      ? supabase.from("entitlements").select("plan_id,status,trial_ends_at,voice_minutes_used,voice_minutes_quota_override").eq("organization_id", organization.id).maybeSingle()
       : Promise.resolve({ data: null }),
     supabase.from("saas_plans").select("id,name,voice_minutes_quota,overage_rate_paise,features").eq("active", true),
     organization?.id
@@ -116,6 +117,16 @@ export default async function DashboardLayout({ children }: { children: React.Re
   };
   const workspacePlanLabel = matchedPlanName || planLabels[planId] || "Free Plan";
 
+  const trialBanner =
+    !isVisitingDoctorOnly && organization?.id && entitlement
+      ? buildTrialBanner({
+          status: entitlement.status,
+          trialEndsAt: entitlement.trial_ends_at,
+          planId,
+          planLabel: workspacePlanLabel,
+        })
+      : null;
+
   let voiceAlertBanner: { level: "warning" | "critical"; title: string; detail: string; href: string } | null = null;
   if (!isVisitingDoctorOnly && organization?.id && entitlement) {
     const planFeat = (matchedPlan?.features || {}) as Record<string, unknown>;
@@ -158,6 +169,10 @@ export default async function DashboardLayout({ children }: { children: React.Re
       workspaceName={workspaceName}
       workspaceLogoUrl={workspaceLogoUrl}
       workspacePlanLabel={workspacePlanLabel}
+      copilotAllowed={
+        Boolean((matchedPlan?.features as Record<string, unknown> | undefined)?.clinic_copilot)
+      }
+      trialBanner={trialBanner}
       voiceAlertBanner={voiceAlertBanner}
       unreadNotifications={unreadNotifications ?? 0}
       criticalNotifications={criticalNotifications ?? []}

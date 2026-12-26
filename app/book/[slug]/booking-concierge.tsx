@@ -15,7 +15,7 @@ type Assignment={id:string;resource_id:string;location_id:string;effective_from:
 type BookingPage = { slug:string; headline:string; description:string; accent_color:string; clinic_mode?:"solo_practitioner"|"multi_doctor_clinic"|"diagnostic_centre"; departments?:Department[]; provider_departments?:ProviderDepartment[]; business:{name:string;category:string;phone:string;email:string;timezone:string}; services:Service[]; locations:Location[]; resources:Resource[]; assignments:Assignment[] };
 type Slot = { starts_at:string; label:string; resource_id?:string };
 type Confirmation = { booking_reference:string; manage_token:string; starts_at:string; ends_at:string };
-type CheckoutOrder={key_id:string;order_id:string;amount:number;currency:string;booking_reference:string;manage_token:string;expires_at:string;starts_at:string;ends_at:string};
+type CheckoutOrder={gateway?:"razorpay"|"cashfree"|"upi_direct";key_id?:string;order_id:string;payment_session_id?:string;mode?:string;upi_uri?:string;upi_vpa?:string;upi_merchant_name?:string;amount:number;currency:string;booking_reference:string;manage_token:string;expires_at:string;starts_at:string;ends_at:string};
 type RazorpayResult={razorpay_order_id:string;razorpay_payment_id:string;razorpay_signature:string};
 type PatientRelationship="self"|"child"|"parent"|"spouse"|"relative"|"other";
 type BookingDetails={name:string;phone:string;email:string;notes:string;age:string;healthConcern:string;locality:string;pincode:string;summary:string;careConsent:boolean;marketingConsent:boolean;contactName:string;contactPhone:string;relationship:PatientRelationship;dateOfBirth:string};
@@ -120,6 +120,10 @@ export function BookingConcierge({ page, initialSelection }: { page: BookingPage
     const result=await response.json() as {ok?:boolean;error?:string};if(!response.ok||!result.ok)throw new Error(result.error||"Unable to attach phone verification");
   }
 
+  const [upiOrder, setUpiOrder] = useState<CheckoutOrder | null>(null);
+  const [upiUtr, setUpiUtr] = useState("");
+  const [upiBusy, setUpiBusy] = useState(false);
+
   async function loadRazorpay() {
     if((window as any).Razorpay)return;
     await new Promise<void>((resolve,reject)=>{
@@ -128,6 +132,40 @@ export function BookingConcierge({ page, initialSelection }: { page: BookingPage
       const script=document.createElement("script");script.src="https://checkout.razorpay.com/v1/checkout.js";script.async=true;script.dataset.omnirelayRazorpay="true";
       script.onload=()=>resolve();script.onerror=()=>reject(new Error("Unable to load secure checkout"));document.head.appendChild(script);
     });
+  }
+  async function loadCashfree() {
+    if((window as any).Cashfree)return;
+    await new Promise<void>((resolve,reject)=>{
+      const existing=document.querySelector<HTMLScriptElement>('script[data-omnirelay-cashfree]');
+      if(existing){existing.addEventListener("load",()=>resolve(),{once:true});existing.addEventListener("error",()=>reject(new Error("Unable to load Cashfree checkout")),{once:true});return}
+      const script=document.createElement("script");script.src="https://sdk.cashfree.com/js/v3/cashfree.js";script.async=true;script.dataset.omnirelayCashfree="true";
+      script.onload=()=>resolve();script.onerror=()=>reject(new Error("Unable to load Cashfree checkout"));document.head.appendChild(script);
+    });
+  }
+  async function submitDirectUpiUtr() {
+    if (!upiOrder) return;
+    setUpiBusy(true);
+    setMessage("");
+    try {
+      const verifyResponse = await fetch("/api/payments/verify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          gateway: "upi_direct",
+          upi_utr: upiUtr.trim(),
+          booking_reference: upiOrder.booking_reference,
+          manage_token: upiOrder.manage_token,
+        }),
+      });
+      const verified = (await verifyResponse.json()) as Confirmation & { error?: string };
+      if (!verifyResponse.ok) throw new Error(verified.error || "Unable to submit UPI reference");
+      setConfirmation({ ...verified, booking_reference: upiOrder.booking_reference, manage_token: upiOrder.manage_token, starts_at: upiOrder.starts_at, ends_at: upiOrder.ends_at });
+      setUpiOrder(null);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "UPI verification failed");
+    } finally {
+      setUpiBusy(false);
+    }
   }
   async function attachIdentity(reference:string,token:string,details:BookingDetails) {
     const response=await fetch("/api/public-booking/manage",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"identity",reference,token,booking_contact_name:details.contactName,booking_contact_phone:details.contactPhone,patient_relationship:details.relationship,patient_date_of_birth:details.dateOfBirth||null})});
@@ -146,6 +184,48 @@ export function BookingConcierge({ page, initialSelection }: { page: BookingPage
     const order=await orderResponse.json() as CheckoutOrder&{error?:string};
     if(!orderResponse.ok)throw new Error(order.error||"Unable to reserve the appointment");
     if(!initialSelection?.handoffToken){await attachIdentity(order.booking_reference,order.manage_token,details);await consumeOtp(order.booking_reference,order.manage_token);}
+
+    if (order.gateway === "upi_direct") {
+      setUpiOrder(order);
+      setBusy(false);
+      return;
+    }
+
+    if (order.gateway === "cashfree" && order.payment_session_id) {
+      await loadCashfree();
+      const CashfreeInit = (window as any).Cashfree as ((opts: { mode: string }) => { checkout: (opts: Record<string, unknown>) => Promise<{ error?: unknown; paymentDetails?: unknown }> }) | undefined;
+      if (!CashfreeInit) throw new Error("Cashfree checkout is unavailable");
+      const cf = CashfreeInit({ mode: order.mode === "sandbox" ? "sandbox" : "production" });
+      const res = await cf.checkout({ paymentSessionId: order.payment_session_id, redirectTarget: "_modal" });
+      if (res?.error) {
+        setBusy(false);
+        setMessage("Payment not completed before session close.");
+        return;
+      }
+      const verifyResponse = await fetch("/api/payments/verify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          gateway: "cashfree",
+          order_id: order.order_id,
+          booking_reference: order.booking_reference,
+          manage_token: order.manage_token,
+        }),
+      });
+      const verified = (await verifyResponse.json()) as Confirmation & { error?: string };
+      if (!verifyResponse.ok) throw new Error(verified.error || "Cashfree payment verification failed");
+      if (initialSelection?.handoffToken) {
+        await fetch("/api/public-booking/whatsapp-handoff", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "complete", handoff_token: initialSelection.handoffToken, booking_reference: order.booking_reference, manage_token: order.manage_token }),
+        });
+      }
+      setConfirmation({ ...verified, booking_reference: order.booking_reference, manage_token: order.manage_token, starts_at: order.starts_at, ends_at: order.ends_at });
+      setBusy(false);
+      return;
+    }
+
     await loadRazorpay();
     if(!(window as any).Razorpay)throw new Error("Secure checkout is unavailable");
     const checkout=new (window as any).Razorpay({
@@ -252,7 +332,40 @@ export function BookingConcierge({ page, initialSelection }: { page: BookingPage
         {allowedPaymentModes.includes("deposit_online")&&<button type="button" className={activePaymentMode==="deposit_online"?"selected":""} onClick={()=>setSelectedPaymentMode("deposit_online")}><b>Pay deposit online</b><span>Pay ₹{((selectedService?.deposit_paise??0)/100).toLocaleString("en-IN")} now</span><small>₹{(((selectedService?.price_paise??0)-(selectedService?.deposit_paise??0))/100).toLocaleString("en-IN")} balance at clinic</small></button>}
         {allowedPaymentModes.includes("pay_at_location")&&<button type="button" className={activePaymentMode==="pay_at_location"?"selected":""} onClick={()=>setSelectedPaymentMode("pay_at_location")}><b>Pay at clinic</b><span>₹{((selectedService?.price_paise??0)/100).toLocaleString("en-IN")} due after visit</span><small>No online payment now</small></button>}
       </div></section>
-      <div className="public-confirm"><div><span>Selected appointment</span><b>{slot?appointmentLabel(slot,location?.timezone??page.business.timezone):"Choose an available time"}</b><small>{service?.name} · {location?.name}{activePaymentMode==="pay_at_location"?" · Pay at clinic":activePaymentMode==="deposit_online"?` · ₹${((selectedService?.deposit_paise??0)/100).toLocaleString("en-IN")} deposit now`:` · ₹${((selectedService?.price_paise??0)/100).toLocaleString("en-IN")} online`}</small></div><button disabled={!slot||busy}>{busy?"Securing your time…":activePaymentMode==="pay_at_location"?"Confirm — pay at clinic":activePaymentMode==="deposit_online"?`Pay ₹${((selectedService?.deposit_paise??0)/100).toLocaleString("en-IN")} deposit & confirm`:`Pay ₹${((selectedService?.price_paise??0)/100).toLocaleString("en-IN")} & confirm`}</button></div>{message&&<p className="booking-error" role="status">{message}</p>}
+      <div className="public-confirm"><div><span>Selected appointment</span><b>{slot?appointmentLabel(slot,location?.timezone??page.business.timezone):"Choose an available time"}</b><small>{service?.name} · {location?.name}{activePaymentMode==="pay_at_location"?" · Pay at clinic":activePaymentMode==="deposit_online"?` · ₹${((selectedService?.deposit_paise??0)/100).toLocaleString("en-IN")} deposit now`:` · ₹${((selectedService?.price_paise??0)/100).toLocaleString("en-IN")} online`}</small></div><button disabled={!slot||busy}>{busy?"Securing your time…":activePaymentMode==="pay_at_location"?"Confirm — pay at clinic":activePaymentMode==="deposit_online"?`Pay ₹${((selectedService?.deposit_paise??0)/100).toLocaleString("en-IN")} deposit & confirm`:`Pay ₹${((selectedService?.price_paise??0)/100).toLocaleString("en-IN")} & confirm`}</button></div>
+      {upiOrder && (
+        <section className="rounded-2xl border border-teal-200 bg-teal-50/70 p-4 space-y-3" role="region" aria-label="Direct Clinic UPI Payment">
+          <b className="block text-sm font-bold text-slate-900">
+            Pay ₹{(upiOrder.amount / 100).toLocaleString("en-IN")} directly to {upiOrder.upi_merchant_name || page.business.name}
+          </b>
+          <p className="text-xs text-slate-700">
+            UPI ID: <code className="rounded bg-white px-2 py-0.5 font-mono font-bold text-teal-900">{upiOrder.upi_vpa}</code>
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            {upiOrder.upi_uri && (
+              <a href={upiOrder.upi_uri} className="rounded-xl bg-[#0F766E] px-4 py-2 text-xs font-bold text-white">
+                Open UPI App to Pay
+              </a>
+            )}
+            <input
+              type="text"
+              value={upiUtr}
+              onChange={(e) => setUpiUtr(e.target.value)}
+              placeholder="Enter 12-digit UPI UTR / Ref #"
+              className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-mono text-slate-900"
+            />
+            <button
+              type="button"
+              disabled={upiBusy || upiUtr.trim().length < 8}
+              onClick={() => void submitDirectUpiUtr()}
+              className="rounded-xl bg-[#2E37A4] px-4 py-2 text-xs font-bold text-white disabled:opacity-50"
+            >
+              {upiBusy ? "Confirming…" : "Confirm Slot with UTR"}
+            </button>
+          </div>
+        </section>
+      )}
+      {message&&<p className="booking-error" role="status">{message}</p>}
     </form>
     <footer><b>{page.business.name}</b><span>{page.business.phone} · {page.business.email}</span><small>Availability is confirmed in real time. Your information is used only to manage this booking.</small></footer>
   </main>;

@@ -89,6 +89,7 @@ export function ReviewsDashboardClient() {
   const [inviteEmail, setInviteEmail] = useState("");
   const [sending, setSending] = useState(false);
   const [notice, setNotice] = useState("");
+  const [upgradeReason, setUpgradeReason] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<"geo" | "grid" | "reviews" | "gbp" | "feedback">("reviews");
 
   useEffect(() => {
@@ -110,8 +111,17 @@ export function ReviewsDashboardClient() {
     setLoading(true);
     try {
       const res = await fetch("/api/reviews");
-      if (!res.ok) throw new Error("Failed to load reviews dashboard");
-      const json = (await res.json()) as DashboardPayload;
+      const json = (await res.json().catch(() => ({}))) as DashboardPayload & { error?: string; code?: string };
+      if (!res.ok) {
+        if (res.status === 402 || json.code === "UPGRADE_REQUIRED") {
+          setUpgradeReason(
+            json.error || "5-Star Google Review Engine & GEO Visibility requires Pro Growth Suite or GEO/AEO Add-On."
+          );
+          return;
+        }
+        throw new Error(json.error || "Failed to load reviews dashboard");
+      }
+      setUpgradeReason(null);
       setData(json);
       if (!selectedLocId && json.locations.length > 0) {
         setSelectedLocId(json.locations[0].id);
@@ -191,6 +201,32 @@ export function ReviewsDashboardClient() {
 
   if (loading && !data) {
     return <div className="p-6 text-sm text-slate-500">Loading Google Reviews &amp; Local Growth...</div>;
+  }
+
+  if (upgradeReason && !data) {
+    return (
+      <div className="mx-auto max-w-2xl rounded-2xl border border-indigo-200 bg-indigo-50/60 p-6 space-y-4">
+        <span className="inline-flex rounded-full bg-indigo-600 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-white">
+          Pro Growth / GEO Add-On
+        </span>
+        <h2 className="text-xl font-bold text-slate-900">Unlock 5-Star Google Reviews &amp; AI Visibility Radar</h2>
+        <p className="text-sm text-slate-700 leading-relaxed">{upgradeReason}</p>
+        <div className="flex flex-wrap gap-3">
+          <Link
+            href="/app/billing?plan=pro_growth"
+            className="rounded-xl bg-[#2E37A4] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#232a82]"
+          >
+            Upgrade to Pro Growth Suite
+          </Link>
+          <Link
+            href="/app/billing?plan=geo_standalone"
+            className="rounded-xl border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-slate-800 hover:bg-slate-50"
+          >
+            Add Standalone GEO/AEO
+          </Link>
+        </div>
+      </div>
+    );
   }
 
   const locations = data?.locations || [];

@@ -584,11 +584,21 @@ export function QuickActionsWorkspace({
       )}
 
       {errorMsg && !activeAction && (
-        <div className="flex items-center justify-between rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
           <span>{errorMsg}</span>
-          <button type="button" onClick={() => setErrorMsg(null)} className="text-xs font-semibold underline">
-            Dismiss
-          </button>
+          <div className="flex items-center gap-3">
+            {/upgrade|plan|pro growth|clinic core/i.test(errorMsg) && (
+              <a
+                href="/app/billing"
+                className="rounded-lg bg-[#2E37A4] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#232a82]"
+              >
+                Upgrade Plan
+              </a>
+            )}
+            <button type="button" onClick={() => setErrorMsg(null)} className="text-xs font-semibold underline">
+              Dismiss
+            </button>
+          </div>
         </div>
       )}
 

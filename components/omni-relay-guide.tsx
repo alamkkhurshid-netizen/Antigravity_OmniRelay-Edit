@@ -87,13 +87,13 @@ function extractGuideActions(rawText: string): { cleanText: string; actions: Gui
   return { cleanText: withoutTags, actions: actions.slice(0, 2) };
 }
 
-export function SynthyconGuide() {
+export function SynthyconGuide({ copilotAllowed = true }: { copilotAllowed?: boolean }) {
   const pathname = usePathname();
   const context = guideContextForPath(pathname);
   const supportHref = `mailto:${guideSupport.email}?subject=${encodeURIComponent(`Synthycon Guide support — ${context.title}`)}`;
 
   const [open, setOpen] = useState(false);
-  const [mode, setMode] = useState<"copilot" | "guide">("copilot");
+  const [mode, setMode] = useState<"copilot" | "guide">(copilotAllowed ? "copilot" : "guide");
   const [voiceSpeak, setVoiceSpeak] = useState(false);
 
   const [question, setQuestion] = useState("");
@@ -954,9 +954,18 @@ export function SynthyconGuide() {
               </form>
 
               {error && (
-                <p className="text-xs font-medium text-rose-500" role="status">
-                  {error}
-                </p>
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-medium text-rose-500" role="status">
+                  <span>{error}</span>
+                  {/upgrade|voice starter|pro growth/i.test(error) && (
+                    <Link
+                      href="/app/billing?plan=voice_starter"
+                      onClick={() => setOpen(false)}
+                      className="rounded-md bg-[#2E37A4] px-2 py-0.5 text-[11px] font-bold text-white hover:bg-[#232a82]"
+                    >
+                      Upgrade Plan →
+                    </Link>
+                  )}
+                </div>
               )}
 
               <div className="flex items-center justify-between pt-1">

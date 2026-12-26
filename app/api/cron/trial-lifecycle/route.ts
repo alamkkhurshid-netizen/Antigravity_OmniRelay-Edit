@@ -1,0 +1,122 @@
+import { NextResponse } from "next/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { timingSafeTokenEqual } from "@/lib/voice/security";
+import { sendEmail } from "@/lib/email";
+
+export const dynamic = "force-dynamic";
+
+export async function runTrialLifecycleSweep(admin = createAdminClient()) {
+  let lifecycle: unknown = null;
+  try {
+    const rpcRes = await admin.rpc("run_trial_and_billing_lifecycle");
+    lifecycle = rpcRes.data ?? null;
+  } catch {
+    lifecycle = null;
+  }
+
+  const nowIso = new Date().toISOString();
+  const { data: pendingNotices } = await admin
+    .from("billing_notice_events")
+    .select("id, organization_id, notice_type, metadata, scheduled_for")
+    .in("notice_type", ["trial_3_days", "trial_1_day", "trial_expired", "renewal_due"])
+    .eq("status", "pending")
+    .lte("scheduled_for", nowIso)
+    .order("scheduled_for", { ascending: true })
+    .limit(40);
+
+  let dispatched = 0;
+  for (const notice of pendingNotices ?? []) {
+    try {
+      const orgId = String(notice.organization_id);
+      const [{ data: org }, { data: profile }, { data: admins }] = await Promise.all([
+        admin.from("organizations").select("name, extra").eq("id", orgId).maybeSingle(),
+        admin.from("onboarding_profiles").select("email").eq("organization_id", orgId).maybeSingle(),
+        admin
+          .from("agents")
+          .select("user_id, extra")
+          .eq("organization_id", orgId)
+          .eq("ai", false)
+          .not("user_id", "is", null),
+      ]);
+
+      const orgName = String(org?.name || "Synthycon Clinic");
+      const extra = (org?.extra || {}) as Record<string, Record<string, unknown>>;
+      const billingEmail = String(extra?.billing?.email || profile?.email || "");
+      const appUrl = process.env.NEXT_PUBLIC_APP_URL || "https://care.synthycon.com";
+
+      const titleMap: Record<string, string> = {
+        trial_3_days: "3 Days Left in Your 7-Day Free Trial",
+        trial_1_day: "Final 24 Hours of Your 7-Day Free Trial",
+        trial_expired: "Your 7-Day Free Trial Has Ended",
+        renewal_due: "Subscription Renewal Due Soon",
+      };
+      const title = titleMap[notice.notice_type] || "Synthycon Billing Update";
+      const isUrgent = notice.notice_type === "trial_1_day" || notice.notice_type === "trial_expired";
+      const message =
+        notice.notice_type === "trial_expired"
+          ? `${orgName}'s 7-day trial has ended. Choose a monthly plan in Billing to keep patient bookings, WhatsApp reminders & AI workflows running.`
+          : notice.notice_type === "trial_1_day"
+            ? `Your 7-day free trial for ${orgName} ends in 24 hours. Activate your plan now to prevent any service pause.`
+            : `3 days remaining in ${orgName}'s 7-day free trial. Review your plan & top up your wallet anytime in Billing.`;
+
+      if (billingEmail.includes("@")) {
+        await sendEmail({
+          to: billingEmail,
+          subject: `[Synthycon] ${title}`,
+          html: `<p>Hello ${orgName} Team,</p><p>${message}</p><p><a href="${appUrl}/app/billing">Open Billing &amp; Plans</a></p>`,
+          text: `${message} Manage plan at ${appUrl}/app/billing`,
+          organizationId: orgId,
+          templateId: "low_wallet_alert",
+        }).catch(() => {});
+      }
+
+      const recipients = (admins ?? [])
+        .filter((a) => {
+          const ex = (a.extra || {}) as Record<string, unknown>;
+          return ["owner", "admin"].includes(String(ex.role ?? "member").toLowerCase());
+        })
+        .map((a) => a.user_id)
+        .filter((id): id is string => Boolean(id));
+
+      if (recipients.length > 0) {
+        await admin.from("app_notifications").insert(
+          recipients.map((userId) => ({
+            organization_id: orgId,
+            recipient_user_id: userId,
+            notification_type: isUrgent ? "serious_action" : "system",
+            title,
+            body: message,
+            href: "/app/billing",
+            entity_type: `billing_notice_${notice.notice_type}`,
+            entity_id: notice.id,
+            priority: isUrgent ? "high" : "normal",
+            escalation_level: isUrgent ? 2 : 0,
+          }))
+        );
+      }
+
+      await admin
+        .from("billing_notice_events")
+        .update({ status: "sent", sent_at: new Date().toISOString() })
+        .eq("id", notice.id);
+      dispatched += 1;
+    } catch {
+      await admin
+        .from("billing_notice_events")
+        .update({ status: "failed" })
+        .eq("id", notice.id);
+    }
+  }
+
+  return { lifecycle, notices_dispatched: dispatched };
+}
+
+export async function GET(request: Request) {
+  const cronSecret = process.env.CRON_SECRET;
+  const token = (request.headers.get("authorization") || "").replace(/^Bearer\s+/i, "").trim();
+  if (!cronSecret || !timingSafeTokenEqual(token, cronSecret)) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  const summary = await runTrialLifecycleSweep();
+  return NextResponse.json({ ok: true, ...summary });
+}

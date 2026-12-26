@@ -177,7 +177,21 @@ test("Pricing simulator models 4x core + MoM + Growth lifecycle & PAYG plan reso
     ["app/api/voice/test-call/route.ts", /getVoiceQuotaStatus/],
     ["app/api/agents/admin/scan/route.ts", /admin_watchdog_agent/],
     ["app/api/agents/growth/scan/route.ts", /growth_officer_agent/],
+    ["app/api/settings/payment-account/route.ts", /upsert_clinic_payment_account/],
+    ["app/api/payments/order/route.ts", /get_clinic_payment_runtime_config/],
+    ["app/api/payments/verify/route.ts", /confirm_public_upi_payment/],
+    ["app/api/cron/trial-lifecycle/route.ts", /run_trial_and_billing_lifecycle/],
+    ["app/api/onboarding/trial-plan/route.ts", /set_initial_trial_plan/],
   ]) {
     assert.match(readRel(rel), pattern, `${rel} must enforce plan gate`);
   }
+
+  const trialPaySql = readRel("supabase/migrations/20261227010000_trial_and_direct_payments.sql");
+  assert.match(trialPaySql, /set_initial_trial_plan/);
+  assert.match(trialPaySql, /run_trial_and_billing_lifecycle/);
+  assert.match(trialPaySql, /upsert_clinic_payment_account/);
+  assert.match(trialPaySql, /get_clinic_payment_runtime_config/);
+  assert.match(trialPaySql, /upi_direct/);
+  assert.match(trialPaySql, /direct_byo/);
+  assert.match(trialPaySql, /platform_split/);
 });

@@ -34,14 +34,14 @@ export function TierSelectionStep({
       </div>
       
       <h2 className="text-3xl font-semibold tracking-tight text-slate-900">
-        Select your automation tier
+        Confirm your 7-Day Free Trial workspace
       </h2>
       <p className="mt-2 text-sm leading-6 text-slate-500">
-        How do you want to handle incoming messages and routing? You can upgrade later.
+        Launch with full 7-day trial safeguards (up to 100 WhatsApp chats, 15 Voice AI test mins, 20 Scribe/OCR runs &amp; 2 branches). You can activate billing or switch plans anytime.
       </p>
 
       <div className="mt-10 grid gap-6 sm:grid-cols-2">
-        {/* Standard Tier */}
+        {/* Standard Clinic OS Trial */}
         <button
           type="button"
           onClick={() => onSelectTier("standard")}
@@ -52,20 +52,20 @@ export function TierSelectionStep({
             <div className="flex items-center justify-center size-10 rounded-xl bg-slate-100 text-slate-600 transition-colors group-hover:bg-slate-200 group-hover:text-slate-800">
               <CheckCircle2 className="size-5" />
             </div>
-            <h3 className="font-semibold text-slate-900 text-xl">Standard</h3>
+            <h3 className="font-semibold text-slate-900 text-xl">Clinic Core + Queue</h3>
           </div>
-          <p className="text-sm text-slate-500 mb-6 h-10 leading-relaxed">Regular WhatsApp Flow and rule-based manual routing.</p>
+          <p className="text-sm text-slate-500 mb-6 h-10 leading-relaxed">OPD scheduling, Quick Actions, Digital Rx &amp; 0% WhatsApp CRM.</p>
           <ul className="text-xs text-slate-600 space-y-3 mb-8 flex-1">
-            <li className="flex items-start gap-2"><CheckCircle2 className="size-4 text-slate-400 shrink-0 group-hover:text-emerald-500 transition-colors" /> Unified Action Centre</li>
-            <li className="flex items-start gap-2"><CheckCircle2 className="size-4 text-slate-400 shrink-0 group-hover:text-emerald-500 transition-colors" /> Standard Broadcasts</li>
-            <li className="flex items-start gap-2"><CheckCircle2 className="size-4 text-slate-400 shrink-0 group-hover:text-emerald-500 transition-colors" /> Manual Escalation</li>
+            <li className="flex items-start gap-2"><CheckCircle2 className="size-4 text-slate-400 shrink-0 group-hover:text-emerald-500 transition-colors" /> Live Queue &amp; Walk-In Tokens</li>
+            <li className="flex items-start gap-2"><CheckCircle2 className="size-4 text-slate-400 shrink-0 group-hover:text-emerald-500 transition-colors" /> T-24h / T-2h WhatsApp Reminders</li>
+            <li className="flex items-start gap-2"><CheckCircle2 className="size-4 text-slate-400 shrink-0 group-hover:text-emerald-500 transition-colors" /> Free Patient Care Pass Portal</li>
           </ul>
-          <div className="mt-auto pt-4 border-t border-slate-100 w-full font-semibold text-center text-slate-500 group-hover:text-slate-800 transition-colors">
-            {busy && tier === "standard" ? "Provisioning..." : "Select Standard"}
+          <div className="mt-auto pt-4 border-t border-slate-100 w-full font-semibold text-center text-slate-600 group-hover:text-slate-900 transition-colors">
+            {busy && tier === "standard" ? "Provisioning..." : "Start 7-Day Trial (Clinic Core)"}
           </div>
         </button>
 
-        {/* Premium Tier */}
+        {/* AI Voice & Growth Trial */}
         <button
           type="button"
           onClick={() => onSelectTier("premium")}
@@ -79,16 +79,16 @@ export function TierSelectionStep({
             <div className="flex items-center justify-center size-10 rounded-xl bg-gradient-to-br from-[#087fb9] to-[#18bfc5] text-white shadow-md">
               <Sparkles className="size-5" />
             </div>
-            <h3 className="font-semibold text-slate-900 text-xl group-hover:text-[#087fb9] transition-colors">Premium AI</h3>
+            <h3 className="font-semibold text-slate-900 text-xl group-hover:text-[#087fb9] transition-colors">AI Voice &amp; Pro Suite</h3>
           </div>
-          <p className="text-sm text-slate-600 mb-6 h-10 leading-relaxed">RAG AI Concierge & XYFlow Visual Builder.</p>
+          <p className="text-sm text-slate-600 mb-6 h-10 leading-relaxed">Maya Voice AI, Visit Notes Scribe, Lab OCR &amp; Clinic Copilot.</p>
           <ul className="text-xs text-slate-700 space-y-3 mb-8 flex-1">
-            <li className="flex items-start gap-2"><CheckCircle2 className="size-4 text-[#18bfc5] shrink-0" /> Semantic RAG Bot</li>
-            <li className="flex items-start gap-2"><CheckCircle2 className="size-4 text-[#18bfc5] shrink-0" /> Upload Custom Documents</li>
-            <li className="flex items-start gap-2"><CheckCircle2 className="size-4 text-[#18bfc5] shrink-0" /> XYFlow Drag & Drop Builder</li>
+            <li className="flex items-start gap-2"><CheckCircle2 className="size-4 text-[#18bfc5] shrink-0" /> 15 Voice AI Trial Minutes + Calls</li>
+            <li className="flex items-start gap-2"><CheckCircle2 className="size-4 text-[#18bfc5] shrink-0" /> 20 Trial Visit Notes Scribe &amp; OCR</li>
+            <li className="flex items-start gap-2"><CheckCircle2 className="size-4 text-[#18bfc5] shrink-0" /> Admin Watchdog &amp; Growth Officer</li>
           </ul>
           <div className="mt-auto pt-4 border-t border-[#18bfc5]/20 w-full font-semibold text-center text-[#087fb9]">
-            {busy && tier === "premium" ? "Provisioning..." : "Select Premium"}
+            {busy && tier === "premium" ? "Provisioning..." : "Start 7-Day Trial (Full AI Suite)"}
           </div>
         </button>
       </div>
