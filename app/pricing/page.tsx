@@ -21,14 +21,14 @@ import {
 export const metadata: Metadata = {
   title: "Pricing — Outcome-Led Plans for Hospitals & Clinics",
   description:
-    "Transparent INR & USD plans engineered to recover missed calls and empty slots from day one. Start free as a visiting doctor (₹0) or launch Clinic CRM from ₹399/month (+18% GST) with 0% WhatsApp API markup.",
+    "Transparent INR & USD plans engineered to recover missed calls and empty slots from day one. Start free as a visiting doctor (₹0) or launch Clinic Core from ₹999/month (+18% GST) with 0% WhatsApp API markup.",
   alternates: {
     canonical: "/pricing",
   },
   openGraph: {
     title: "Synthycon Pricing — Outcome-Led Hospital & Clinic Plans",
     description:
-      "₹0 Visiting Doctor, ₹399 Clinic CRM, ₹2,499 Voice Starter, ₹3,499 Pro Growth, ₹7,499 Hospital OS & Enterprise — with 0% WhatsApp API markup.",
+      "₹0 Visiting Doctor, ₹999 Clinic Core, ₹1,499 Voice Flex, ₹2,999 Voice Starter, ₹4,999 Pro Growth, ₹14,999 Hospital OS & Enterprise — with 0% WhatsApp API markup.",
     url: "/pricing",
     type: "website",
   },
@@ -36,11 +36,11 @@ export const metadata: Metadata = {
 
 const ALL_OFFER_PLANS = [
   { name: "Visiting Doctor DOC-ID", price: "0" },
-  { name: "Clinic CRM", price: "399" },
-  { name: "CRM + WhatsApp + Voice Pay-As-You-Go", price: "999" },
-  { name: "Voice Starter", price: "2499" },
-  { name: "Pro Growth", price: "3499" },
-  { name: "Hospital & Chain", price: "7499" },
+  { name: "Clinic Core", price: "999" },
+  { name: "Voice Flex (PAYG)", price: "1499" },
+  { name: "Voice Starter", price: "2999" },
+  { name: "Pro Growth Suite", price: "4999" },
+  { name: "Hospital & Multi-Branch", price: "14999" },
 ];
 
 const pricingGraph = graph([
@@ -67,7 +67,7 @@ const pricingGraph = graph([
       "@id": `${SITE}/pricing#aggregateoffer`,
       priceCurrency: "INR",
       lowPrice: "0",
-      highPrice: "7499",
+      highPrice: "14999",
       offerCount: ALL_OFFER_PLANS.length,
       availability: "https://schema.org/InStock",
       eligibleRegion: { "@type": "Country", name: "India" },
@@ -82,7 +82,7 @@ const pricingGraph = graph([
     operatingSystem: "Web, Android, iOS",
     url: `${SITE}/pricing`,
     publisher: { "@id": ORG_ID },
-    offers: inrOffer("399", "Clinic CRM"),
+    offers: inrOffer("999", "Clinic Core"),
   },
 ]);
 
@@ -145,7 +145,7 @@ export default function PricingPage() {
             <DemoContactForm
               source="pricing_page"
               heading="Contact Information"
-              subheading="Need help choosing between our 4 bundles, Enterprise, or ₹999 Pay-As-You-Go? Schedule a call or share your details."
+              subheading="Need help choosing between our 4 bundles, Enterprise, or ₹1,499 Voice Flex (Pay-As-You-Go)? Schedule a call or share your details."
             />
           </div>
         </section>

@@ -248,7 +248,7 @@ const COMPACT_PLATFORM_MAP = `COMPLETE SYNTHYCON FEATURE & ROUTE MAP:
 - /app/reviews (Reviews, GEO & AEO): Google review sync, Zero-PHI draft replies, Weekly GEO/AEO Radar checks.
 - /app/reports & /app/analytics: Weekly/Monthly/Quarterly executive summaries + WhatsApp copy, conversion & no-show analytics.
 - /app/knowledge & /app/integrations & /app/settings & /app/readiness & /app/operations & /app/activity & /app/team: Clinic FAQ RAG training, Meta Embedded Signup / Coexistence / Template Sync, Google Maps links & shifts, Go-Live HOLD/GO gate, dead-letter retries, audit logs.
-- /app/billing & /pricing: 7-day trial; Clinic CRM ₹399/mo ($5), Voice Starter ₹2,499/mo ($29, 250m), Pro Growth ₹3,499/mo ($42, 500m), Hospital & Chain ₹7,499/mo ($89, 1500m), PAYG ₹999/mo ($12 + ₹6.49->₹4.35/m), 0% Meta API markup, WABA Calc.`;
+- /app/billing & /pricing: 7-day trial; Clinic Core ₹999/mo ($12), Voice Flex PAYG ₹1,499/mo ($18 + ₹6.50->₹5.49/m), Voice Starter ₹2,999/mo ($35, 150m), Pro Growth ₹4,999/mo ($59, 300m, Full Scribe + Admin/Growth Agents + Reviews), Hospital OS ₹14,999/mo ($179, 1000m), 0% Meta API markup, WABA Calc.`;
 
 function articlePrompt(label: string, article: GuideContext) {
   const parts = [

@@ -383,7 +383,7 @@ export const PATIENT_JOURNEY_STEPS = [
 export const CLINIC_COMPARISON_ROWS = [
   {
     feature: "Flat Pricing (Unlimited Doctors)",
-    synthycon: "₹399 – ₹7,499/mo",
+    synthycon: "₹999 – ₹14,999/mo",
     practo: "₹1,499 – ₹5,000+/mo + commissions",
     whatsappOnly: "₹1,500 – ₹2,799/mo",
   },

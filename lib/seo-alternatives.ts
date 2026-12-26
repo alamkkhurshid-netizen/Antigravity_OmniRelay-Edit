@@ -33,7 +33,7 @@ export const SEO_ALTERNATIVES: Record<string, AlternativeComparison> = {
     title: "Best Wati Alternative for Indian Clinics & Hospitals (2026)",
     metaTitle: "Best Wati Alternative for Clinics & Hospitals in India (2026)",
     metaDescription:
-      "Compare Wati vs Synthycon for Indian clinics: ₹399/mo INR pricing vs EUR billing, native DOC-ID/CLN-ID slot locking, built-in multilingual AI Voice Receptionist, and Care Pass PWA.",
+      "Compare Wati vs Synthycon for Indian clinics: ₹999/mo INR pricing vs EUR billing, native DOC-ID/CLN-ID slot locking, built-in multilingual AI Voice Receptionist, and Care Pass PWA.",
     keywords: [
       "Wati alternative for clinics India",
       "Wati vs Synthycon",
@@ -47,7 +47,7 @@ export const SEO_ALTERNATIVES: Record<string, AlternativeComparison> = {
       {
         feature: "Starting Price (Clinic CRM)",
         competitorValue: "EUR-billed plans (€64+/mo) for generic inbox",
-        synthyconValue: "₹399/mo + GST (₹0/mo for Visiting Doctors)",
+        synthyconValue: "₹999/mo + GST (₹0/mo for Visiting Doctors)",
       },
       {
         feature: "OPD Slot Locking Across Chambers",
@@ -106,7 +106,7 @@ export const SEO_ALTERNATIVES: Record<string, AlternativeComparison> = {
       {
         question: "What if our clinic also needs voice call handling, not just WhatsApp?",
         answer:
-          "Synthycon Voice Starter (₹2,499/mo + GST) includes Maya, our 24/7 multilingual AI Voice Receptionist synced with the exact same doctor calendar.",
+          "Synthycon Voice Starter (₹2,999/mo + GST) includes Maya, our 24/7 multilingual AI Voice Receptionist synced with the exact same doctor calendar.",
       },
     ],
     deepGuide: [
@@ -114,7 +114,7 @@ export const SEO_ALTERNATIVES: Record<string, AlternativeComparison> = {
         heading: "1. Monthly Cost Comparison in INR: Generic EUR Tiers + Markups vs 0% Meta Pass-Through",
         paragraphs: [
           "Most clinics first discover Wati when looking for an official WhatsApp team inbox. However, generic e-commerce BSPs commonly price subscriptions in EUR (approximately €64–€315/month on published international tiers as of 2026) and layer platform markups on top of Meta's underlying India conversation fees. When a growing polyclinic sends 1,500–3,000 monthly appointment confirmations, T-24h reminders, consultation summaries, and recall nudges, those per-message markups quietly compound faster than the seat license itself.",
-          "Synthycon separates platform software pricing (starting at ₹399/month + 18% GST for Clinic CRM, ₹2,499/month + GST for Voice AI, and ₹7,499/month + GST for Growth Suites) from WhatsApp conversation costs. You link your own Meta WhatsApp Business Account via Embedded Signup and pay Meta's published India Cloud API rates (Oct 2026 India baseline: ₹0.12 Utility, ₹0.12 Authentication, ₹0.29 Service, ₹0.78 Marketing) with 0% Synthycon surcharge and automated GST ledger invoices inside /app/billing.",
+          "Synthycon separates platform software pricing (starting at ₹999/month + 18% GST for Clinic Core, ₹1,499/mo + PAYG or ₹2,999/mo for Voice AI, ₹4,999/month + GST for Pro Growth Suite, and ₹14,999/month + GST for Hospital OS) from WhatsApp conversation costs. You link your own Meta WhatsApp Business Account via Embedded Signup and pay Meta's published India Cloud API rates (Oct 2026 India baseline: ₹0.12 Utility, ₹0.12 Authentication, ₹0.29 Service, ₹0.78 Marketing) with 0% Synthycon surcharge and automated GST ledger invoices inside /app/billing.",
         ],
       },
       {
@@ -153,7 +153,7 @@ export const SEO_ALTERNATIVES: Record<string, AlternativeComparison> = {
     title: "Best Gallabox Alternative for Healthcare & Polyclinics (2026)",
     metaTitle: "Gallabox Alternative for Healthcare, Clinics & Doctors in India",
     metaDescription:
-      "Why Indian clinics choose Synthycon over Gallabox: native OPD calendar & DOC-ID/CLN-ID sync, 24/7 AI voice receptionist, Care Pass patient portal, and ₹399/mo Clinic CRM.",
+      "Why Indian clinics choose Synthycon over Gallabox: native OPD calendar & DOC-ID/CLN-ID sync, 24/7 AI voice receptionist, Care Pass patient portal, and ₹999/mo Clinic Core.",
     keywords: [
       "Gallabox alternative healthcare",
       "Gallabox vs Synthycon",
@@ -192,7 +192,7 @@ export const SEO_ALTERNATIVES: Record<string, AlternativeComparison> = {
       {
         feature: "Starting Clinic Plan",
         competitorValue: "Higher horizontal SaaS tiers",
-        synthyconValue: "₹399/mo + GST (Visiting Doctors ₹0)",
+        synthyconValue: "₹999/mo + GST (Visiting Doctors ₹0)",
       },
     ],
     whereGenericBreaks: [
@@ -270,7 +270,7 @@ export const SEO_ALTERNATIVES: Record<string, AlternativeComparison> = {
       {
         feature: "Starting Price",
         competitorValue: "Broadcast plans + conversation markup",
-        synthyconValue: "₹399/mo + GST Clinic CRM",
+        synthyconValue: "₹999/mo + GST Clinic Core",
       },
     ],
     whereGenericBreaks: [
@@ -323,7 +323,7 @@ export const SEO_ALTERNATIVES: Record<string, AlternativeComparison> = {
       {
         feature: "Pricing Currency",
         competitorValue: "USD-quoted plans ($12–$69+/mo)",
-        synthyconValue: "INR-native (₹399/mo + GST; Visiting Doctors ₹0)",
+        synthyconValue: "INR-native (₹999/mo + GST; Visiting Doctors ₹0)",
       },
       {
         feature: "Target Vertical",

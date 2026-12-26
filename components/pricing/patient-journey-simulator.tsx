@@ -29,53 +29,53 @@ type TierDef = {
 const TIERS: TierDef[] = [
   {
     id: "starter",
-    name: "Clinic CRM",
-    monthlyInr: 399,
+    name: "Clinic Core",
+    monthlyInr: 999,
     includedMins: 0,
     overagePerMin: 0,
     includesReviews: false,
     includesVoice: false,
-    summary: "Unlimited doctors, WhatsApp booking CRM & Digital Rx",
+    summary: "Unlimited doctors, Quick Actions, Live Queue, Digital Rx, Vaccines, Care Pass & 0% WABA CRM",
   },
   {
     id: "payg",
-    name: "CRM + WhatsApp + Voice PAYG",
-    monthlyInr: 999,
+    name: "Voice Flex (PAYG)",
+    monthlyInr: 1499,
     includedMins: 0,
-    overagePerMin: 6.49,
+    overagePerMin: 6.5,
     includesReviews: false,
     includesVoice: true,
-    summary: "CRM & WhatsApp included + progressive Voice PAYG (₹6.49 / ₹5.35 / ₹4.35 per min)",
+    summary: "Everything in Clinic Core + 24/7 Voice AI & Missed-Call Recovery via PAYG slabs (₹6.50 / ₹5.99 / ₹5.49 per min)",
   },
   {
     id: "voice_starter",
     name: "Voice Starter",
-    monthlyInr: 2499,
-    includedMins: 250,
+    monthlyInr: 2999,
+    includedMins: 150,
     overagePerMin: 6,
     includesReviews: false,
     includesVoice: true,
-    summary: "250 Voice AI mins/mo + WhatsApp CRM & 24h/2h reminders",
+    summary: "150 Voice AI mins/mo + Day-Before Follow-Ups, 8 AM Brief, Capped Copilot/Scribe & 0% WABA",
   },
   {
     id: "pro_growth",
     name: "Pro Growth Suite",
-    monthlyInr: 3499,
-    includedMins: 500,
-    overagePerMin: 5,
+    monthlyInr: 4999,
+    includedMins: 300,
+    overagePerMin: 6,
     includesReviews: true,
     includesVoice: true,
-    summary: "500 Voice AI mins/mo + Digital Rx + Care Pass + 5★ Google Review Engine",
+    summary: "300 Voice AI mins/mo + Full 13-Lang Scribe, Admin & Growth Agents, 5★ Google Review Engine & Broadcasts",
   },
   {
     id: "hospital",
     name: "Hospital & Multi-Branch",
-    monthlyInr: 7499,
-    includedMins: 1500,
-    overagePerMin: 4,
+    monthlyInr: 14999,
+    includedMins: 1000,
+    overagePerMin: 5.5,
     includesReviews: true,
     includesVoice: true,
-    summary: "1,500 Voice AI mins/mo + Multi-location OPD & Dedicated Onboarding",
+    summary: "1,000 Voice AI mins/mo + Up to 25 Branches, 50+ Rosters, Executive Rollups & Dedicated Onboarding",
   },
 ];
 
@@ -126,11 +126,11 @@ export function PatientJourneySimulator({
       let synthyconMonthlyInr = t.monthlyInr;
       let overageMins = 0;
       if (t.id === "payg") {
-        // Cumulative progressive PAYG voice slabs on top of ₹999/mo CRM + WhatsApp base
+        // Cumulative progressive PAYG voice slabs on top of ₹1,499/mo Voice Flex base
         overageMins = totalVoiceMins;
-        const tier1 = Math.min(totalVoiceMins, 250) * 6.49;
-        const tier2 = Math.min(Math.max(0, totalVoiceMins - 250), 250) * 5.35;
-        const tier3 = Math.max(0, totalVoiceMins - 500) * 4.35;
+        const tier1 = Math.min(totalVoiceMins, 250) * 6.5;
+        const tier2 = Math.min(Math.max(0, totalVoiceMins - 250), 250) * 5.99;
+        const tier3 = Math.max(0, totalVoiceMins - 500) * 5.49;
         synthyconMonthlyInr = Math.round(t.monthlyInr + tier1 + tier2 + tier3);
       } else {
         overageMins = t.includesVoice ? Math.max(0, totalVoiceMins - t.includedMins) : 0;

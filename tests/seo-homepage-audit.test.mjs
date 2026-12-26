@@ -96,7 +96,7 @@ test("SEO & GEO foundations enforce www->apex 301 redirect, AI Voice Agent H1, F
     assert.doesNotMatch(text, /Sentiment-Gated|Feedback Guard|Review Protection|Review Guard|108 emergency guidance|GIST lock/i);
   }
   assert.doesNotMatch(clinicsEd, /₹8,000/);
-  assert.match(clinicsEd, /₹7,499/);
+  assert.match(clinicsEd, /₹14,999/);
   assert.match(clinicsEd, /Illustrative — sample data/);
   assert.match(pricingMat, /₹249\/month \(₹2,988\/year\)/);
 

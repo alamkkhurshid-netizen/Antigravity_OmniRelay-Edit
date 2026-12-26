@@ -131,7 +131,25 @@ test("Pricing simulator models 4x core + MoM + Growth lifecycle & PAYG plan reso
 
   const { normalizePlanId, SAAS_PLANS } = await import("../lib/billing/subscription.ts");
   assert.equal(normalizePlanId("payg"), "payg");
-  assert.equal(SAAS_PLANS.payg.monthlyPriceInr, 999);
+  assert.equal(SAAS_PLANS.starter.monthlyPriceInr, 999);
+  assert.equal(SAAS_PLANS.payg.monthlyPriceInr, 1499);
+  assert.equal(SAAS_PLANS.voice_starter.monthlyPriceInr, 2999);
+  assert.equal(SAAS_PLANS.pro_growth.monthlyPriceInr, 4999);
+  assert.equal(SAAS_PLANS.hospital.monthlyPriceInr, 14999);
   assert.ok(SAAS_PLANS.payg.features.includes("voice_ai_agent"));
+  assert.ok(SAAS_PLANS.starter.features.includes("quick_actions"));
+  assert.ok(SAAS_PLANS.voice_starter.features.includes("clinic_copilot"));
+  assert.ok(SAAS_PLANS.voice_starter.features.includes("visit_notes_scribe_capped"));
+  assert.ok(SAAS_PLANS.pro_growth.features.includes("visit_notes_scribe"));
+  assert.ok(SAAS_PLANS.pro_growth.features.includes("admin_watchdog_agent"));
+  assert.ok(SAAS_PLANS.pro_growth.features.includes("growth_officer_agent"));
   assert.equal(normalizePlanId("launch"), "starter");
+
+  const matrixSrc = readRel("components/pricing/PricingPlansMatrix.tsx");
+  assert.match(matrixSrc, /PLAN_DELIVERABLES_MATRIX/);
+  assert.match(matrixSrc, /0% Markup Direct Meta WABA/);
+
+  const pricingSql = readRel("supabase/migrations/20261226230000_phase1_revised_pricing.sql");
+  assert.match(pricingSql, /'starter'[\s\S]*99900/);
+  assert.match(pricingSql, /'pro_growth'[\s\S]*499900/);
 });

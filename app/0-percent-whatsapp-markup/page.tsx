@@ -79,7 +79,7 @@ export default function ZeroPercentWhatsappMarkupPage() {
           name: "How does Synthycon offer 0% markup on Meta WhatsApp API messages?",
           acceptedAnswer: {
             "@type": "Answer",
-            text: "Synthycon earns revenue from flat monthly software plans (starting at ₹399/mo + GST). Clinics connect their own Meta WhatsApp Business Account via Embedded Signup and pay Meta's published India conversation rates with zero per-message surcharge.",
+            text: "Synthycon earns revenue from flat monthly software plans (starting at ₹999/mo + GST). Clinics connect their own Meta WhatsApp Business Account via Embedded Signup and pay Meta's published India conversation rates with zero per-message surcharge.",
           },
         },
         {
@@ -162,7 +162,7 @@ export default function ZeroPercentWhatsappMarkupPage() {
               <ShieldCheck className="h-5 w-5 text-teal-700" /> Full GST Invoicing Inside CRM
             </h2>
             <p className="text-sm text-slate-600 leading-relaxed">
-              All subscription plans (from ₹399/mo + 18% GST) and wallet top-ups issue downloadable GST tax invoices automatically inside <code>/app/billing</code>.
+              All subscription plans (from ₹999/mo + 18% GST) and wallet top-ups issue downloadable GST tax invoices automatically inside <code>/app/billing</code>.
             </p>
           </div>
         </div>

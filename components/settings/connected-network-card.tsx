@@ -146,7 +146,7 @@ export function ConnectedNetworkCard() {
           {myDoctor?.doc_code ? (
             <div className="flex items-center gap-1.5">
               <span className="px-3 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-mono font-extrabold">
-                {myDoctor.doc_code} ({myDoctor.personal_bot_active ? "₹399+ Bot" : "₹0 Visiting"})
+                {myDoctor.doc_code} ({myDoctor.personal_bot_active ? "₹999+ Core" : "₹0 Visiting"})
               </span>
               <a
                 href="/app/my-chambers"

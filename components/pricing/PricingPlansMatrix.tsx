@@ -45,24 +45,25 @@ const CORE_PLANS: CorePlanDef[] = [
   {
     id: "starter",
     group: "clinic",
-    name: "Clinic CRM",
-    badge: "Starter OS",
-    priceInr: 399,
-    priceUsd: 5,
+    name: "Clinic Core",
+    badge: "OPD & WhatsApp OS",
+    priceInr: 999,
+    priceUsd: 12,
     billingNote: {
-      INR: "Billed monthly · + 18% GST",
+      INR: "Billed monthly · +18% GST (2 mos free on annual)",
       USD: "Billed monthly · Global USD",
     },
     description:
-      "OPD queue, 0% markup WhatsApp booking flow, Care Pass, and patient 360 records.",
-    includedLead: "Core Clinic OS:",
+      "Unlimited doctors, Live Queue, Quick Actions, Digital Rx, Vaccines & 0% markup WhatsApp CRM.",
+    includedLead: "Included in Clinic Core:",
     highlights: [
-      "Unlimited reception & doctor logins",
-      "WhatsApp confirmations & 24h/2h reminders",
-      "2-Page Digital Rx & Patient Care Pass",
-      "UPI/cash counter & GST billing audit",
+      "Unlimited doctors, reception logins & custom tariffs",
+      "0% markup Meta WhatsApp booking, T-24h/2h & delay alerts",
+      "Quick Actions: Walk-in tokens, OPD delay & Live Queue",
+      "2-Page Digital Rx, IAP/UIP Vaccines & Free Care Pass",
+      "UPI/cash counter, GST audit & Docs Assistant (no Voice)",
     ],
-    ctaLabel: "Start Clinic CRM",
+    ctaLabel: "Start Clinic Core",
     ctaHref: "/login?mode=signup&plan=starter",
     featured: false,
     headerTint: "bg-sky-50/70",
@@ -73,23 +74,25 @@ const CORE_PLANS: CorePlanDef[] = [
     id: "voice_starter",
     group: "clinic",
     name: "Voice Starter",
-    badge: "24/7 Reception",
-    priceInr: 2499,
-    priceUsd: 29,
+    badge: "Solo Clinic AI",
+    priceInr: 2999,
+    priceUsd: 35,
     billingNote: {
-      INR: "Billed monthly · + 18% GST",
+      INR: "Billed monthly · +18% GST (2 mos free on annual)",
       USD: "Billed monthly · Global USD",
     },
     description:
-      "Everything in Clinic CRM plus Synthycon Voice — answering calls and booking slots in <1s.",
-    includedLead: "Everything in Clinic CRM, plus:",
+      "Everything in Clinic Core plus 150 Voice AI mins, Day-Before follow-ups, Morning Brief & Assistant.",
+    includedLead: "Everything in Clinic Core, plus:",
     highlights: [
-      "250 included Voice AI mins/mo (EN/HI/BN)",
-      "Live doctor roster & tariff booking on call",
-      "Emergency triage & warm desk escalation",
-      "Recordings, transcripts & DPDP auto-purge",
+      "150 included Voice AI mins/mo (EN/HI/BN) · ₹6/min extra",
+      "24/7 AI Receptionist + Pre-connect missed-call recovery",
+      "Day-Before Voice Follow-Up & Lab-Prep Calls (shared pool)",
+      "8:00 AM Daily Owner WhatsApp Morning Brief",
+      "Clinic AI Assistant (Copilot) & Visit Notes Scribe (150/mo)",
+      "Clinical Report OCR Watchlist (100/mo) & 30-day recordings",
     ],
-    ctaLabel: "Launch Voice AI",
+    ctaLabel: "Launch Voice Starter",
     ctaHref: "/login?mode=signup&plan=voice_starter",
     featured: false,
     headerTint: "bg-teal-50/70",
@@ -99,22 +102,24 @@ const CORE_PLANS: CorePlanDef[] = [
   {
     id: "pro_growth",
     group: "clinic",
-    name: "Pro Growth",
+    name: "Pro Growth Suite",
     badge: "Popular",
-    priceInr: 3499,
-    priceUsd: 42,
+    priceInr: 4999,
+    priceUsd: 59,
     billingNote: {
-      INR: "Billed monthly · + 18% GST",
+      INR: "Billed monthly · +18% GST (2 mos free on annual)",
       USD: "Billed monthly · Global USD",
     },
     description:
-      "Full revenue recovery: inbound pickup, automated recalls, and 5★ Google review growth.",
+      "Complete Autonomous Clinic Growth OS: 300 Voice mins, Full 13-Lang Scribe, Admin & Growth Agents.",
     includedLead: "Everything in Voice Starter, plus:",
     highlights: [
-      "500 included Voice AI mins/mo + recall calls",
-      "Post-visit check-in & one-tap Google reviews",
-      "30/60/90-day overdue follow-up recovery",
-      "Consent-safe WhatsApp & CSV voice campaigns",
+      "300 included Voice AI mins/mo · ₹6/min (₹600 / 100m pack)",
+      "Full 13-Language Visit Notes Scribe & Priority Report OCR",
+      "Autonomous Admin Watchdog (leave collisions, nudges, labs)",
+      "Growth Officer AI (Day 14/30/90/180 check-ins & 90d lab recall)",
+      "Zero-PHI Google Review & QR Engine + Branded Email",
+      "Health Camp Broadcasts + Meta CAPI walk-in attribution",
     ],
     ctaLabel: "Scale Clinic Growth",
     ctaHref: "/login?mode=signup&plan=pro_growth",
@@ -126,22 +131,23 @@ const CORE_PLANS: CorePlanDef[] = [
   {
     id: "hospital",
     group: "hospital",
-    name: "Hospital & Chain",
-    badge: "Multi-Branch OS",
-    priceInr: 7499,
-    priceUsd: 89,
+    name: "Hospital & Multi-Branch",
+    badge: "Up to 25 Branches",
+    priceInr: 14999,
+    priceUsd: 179,
     billingNote: {
-      INR: "Billed monthly · + 18% GST",
+      INR: "Billed monthly · +18% GST (₹5.50/min extra)",
       USD: "Billed monthly · Global USD",
     },
     description:
-      "Multi-department hospitals, 50+ doctors, central queues, and multi-branch orchestration.",
+      "Multi-department hospitals, 50+ synced doctors, multi-branch rollups & dedicated onboarding.",
     includedLead: "Everything in Pro Growth, plus:",
     highlights: [
-      "1,500 Voice AI mins/mo + multi-branch desks",
-      "50+ visiting & resident doctor rosters synced",
-      "Bulk CSV onboarding & shift dispatch alerts",
-      "Dedicated setup engineer & private VPC option",
+      "1,000 included Voice AI mins/mo · ₹5.50/min overage",
+      "Up to 25 synced branches & multi-chamber rosters",
+      "50+ visiting/resident DOC-ID schedules & bulk CSV import",
+      "Multi-branch executive analytics & shift dispatch alerts",
+      "Dedicated setup engineer & private VPC deployment option",
     ],
     ctaLabel: "Launch Hospital OS",
     ctaHref: "/login?mode=signup&plan=hospital",
@@ -158,17 +164,17 @@ const CHAIN_PLANS: CorePlanDef[] = [
     group: "hospital",
     name: "Hospital & Chain Core",
     badge: "2 Branches GEO",
-    priceInr: 11498,
-    priceUsd: 135,
+    priceInr: 18498,
+    priceUsd: 219,
     billingNote: {
       INR: "Includes 2 GEO branches · +₹2,499/extra branch",
       USD: "Includes 2 GEO branches · +$29/extra branch",
     },
     description:
-      "Hospital OS (₹7,499) + 2-Branch AI Search & Maps Autopilot (₹3,999 bundle) for multi-doctor clinics.",
-    includedLead: "Includes Core OS + 2 Branches GEO:",
+      "Hospital OS (₹14,999, 1,000 Voice mins) + 2-Branch AI Search & Maps Autopilot (₹3,499 bundle).",
+    includedLead: "Includes Hospital OS + 2 Branches GEO:",
     highlights: [
-      "1,500 Voice AI mins/mo + 50+ doctor rosters synced",
+      "1,000 Voice AI mins/mo + 50+ doctor rosters synced",
       "Full Schema.org JSON-LD, /llms.txt & Bing IndexNow",
       "Zero-PHI Google Review Inbox & Weekly AI Radar",
       "Add extra branches anytime at +₹2,499/br",
@@ -185,8 +191,8 @@ const CHAIN_PLANS: CorePlanDef[] = [
     group: "hospital",
     name: "Specialty Flagship",
     badge: "Flagship · 3 Br",
-    priceInr: 19999,
-    priceUsd: 239,
+    priceInr: 21999,
+    priceUsd: 259,
     billingNote: {
       INR: "Includes 3 GEO branches · +₹2,499/extra branch",
       USD: "Includes 3 GEO branches · +$29/extra branch",
@@ -195,9 +201,9 @@ const CHAIN_PLANS: CorePlanDef[] = [
       "For IVF centres, dental implant clinics, eye & ortho hospitals competing across metros & cross-border corridors.",
     includedLead: "Everything in Chain Core, plus:",
     highlights: [
-      "2,000 Voice AI mins/mo + 3 full GEO/AEO branches",
-      "Bilingual (EN/HI/BN) & Dhaka cross-border AI prompts",
-      "Custom subdomain care.clinic.com + Patient Attribution",
+      "1,500 Voice AI mins/mo + 3 full GEO/AEO branches",
+      "Full 13-Language Visit Notes Scribe & Growth Officer AI",
+      "Custom subdomain care.clinic.com + Meta CAPI Attribution",
       "₹0 setup fee on Quarterly / Annual billing",
     ],
     ctaLabel: "Choose Flagship",
@@ -212,8 +218,8 @@ const CHAIN_PLANS: CorePlanDef[] = [
     group: "hospital",
     name: "Diagnostic & Network",
     badge: "10 Branches",
-    priceInr: 39999,
-    priceUsd: 479,
+    priceInr: 44999,
+    priceUsd: 539,
     billingNote: {
       INR: "Includes 10 GEO branches · +₹2,499/extra branch",
       USD: "Includes 10 GEO branches · +$29/extra branch",
@@ -222,7 +228,7 @@ const CHAIN_PLANS: CorePlanDef[] = [
       "Citywide diagnostic labs and multi-specialty hospital networks uniting central queues with AI Search dominance.",
     includedLead: "Everything in Flagship, plus:",
     highlights: [
-      "4,000 Voice AI mins/mo + 10 GEO/AEO branches included",
+      "3,500 Voice AI mins/mo + 10 GEO/AEO branches included",
       "Executive OEM multi-branch AI Visibility Rollup",
       "Deep competitor benchmark sweeps per locality",
       "Dedicated solutions architect & priority desk",
@@ -239,8 +245,8 @@ const CHAIN_PLANS: CorePlanDef[] = [
     group: "hospital",
     name: "Enterprise Group",
     badge: "15–50+ Branches",
-    priceInr: 59999,
-    priceUsd: 719,
+    priceInr: 64999,
+    priceUsd: 779,
     billingNote: {
       INR: "Starting price · Custom VPC & HIS SLA",
       USD: "Starting price · Custom VPC & HIS SLA",
@@ -263,6 +269,116 @@ const CHAIN_PLANS: CorePlanDef[] = [
   },
 ];
 
+const PLAN_DELIVERABLES_MATRIX: Array<{
+  category: string;
+  deliverable: string;
+  starter: string;
+  payg: string;
+  voiceStarter: string;
+  proGrowth: string;
+  hospital: string;
+}> = [
+  {
+    category: "Clinic OS & Queue",
+    deliverable: "Doctors & Reception Staff Logins",
+    starter: "Unlimited",
+    payg: "Unlimited",
+    voiceStarter: "Unlimited",
+    proGrowth: "Unlimited",
+    hospital: "Unlimited",
+  },
+  {
+    category: "Clinic OS & Queue",
+    deliverable: "Quick Actions (OPD Delay, Walk-In Token, Live Queue Alerts)",
+    starter: "Included",
+    payg: "Included",
+    voiceStarter: "Included",
+    proGrowth: "Included",
+    hospital: "Multi-Branch",
+  },
+  {
+    category: "WhatsApp (0% Markup)",
+    deliverable: "0% Markup Direct Meta WABA + Booking + T-24h / T-2h Reminders",
+    starter: "Included (0% Markup)",
+    payg: "Included (0% Markup)",
+    voiceStarter: "Included (0% Markup)",
+    proGrowth: "Included (0% Markup)",
+    hospital: "Included (0% Markup)",
+  },
+  {
+    category: "Digital Rx & Patient",
+    deliverable: "2-Page Printable Digital Rx, Pediatric IAP Vaccines & Free Care Pass",
+    starter: "Included",
+    payg: "Included",
+    voiceStarter: "Included",
+    proGrowth: "Included",
+    hospital: "Included",
+  },
+  {
+    category: "AI Voice Receptionist",
+    deliverable: "24/7 Multilingual Voice AI (EN/HI/BN) + Pre-Connect Missed-Call Recovery",
+    starter: "Upgrade anytime",
+    payg: "PAYG (₹6.50→₹5.49/m)",
+    voiceStarter: "150 mins/mo (₹6/m)",
+    proGrowth: "300 mins/mo (₹6/m)",
+    hospital: "1,000 mins/mo (₹5.50/m)",
+  },
+  {
+    category: "Follow-Up Voice",
+    deliverable: "Day-Before Automated Follow-Up & Lab-Prep Voice Calls",
+    starter: "WhatsApp only",
+    payg: "WhatsApp + Wallet Voice",
+    voiceStarter: "Shared 150m pool",
+    proGrowth: "Shared 300m pool",
+    hospital: "Shared 1,000m pool",
+  },
+  {
+    category: "Doctor AI Suite",
+    deliverable: "Clinic AI Assistant (Copilot Text/Voice) + 8 AM Owner Morning Brief",
+    starter: "Docs Bot only",
+    payg: "Docs Bot only",
+    voiceStarter: "Included (Capped)",
+    proGrowth: "Full Suite",
+    hospital: "Full + Multi-Branch",
+  },
+  {
+    category: "Clinical Scribe & OCR",
+    deliverable: "13-Language Visit Notes Scribe + Gemini Lab Report OCR Watchlist",
+    starter: "Preview only",
+    payg: "Preview only",
+    voiceStarter: "150 Scribe / 100 OCR",
+    proGrowth: "Full Clinic Priority",
+    hospital: "Full Hospital Priority",
+  },
+  {
+    category: "Autonomous Agents",
+    deliverable: "Admin Watchdog (Leave Collisions, Backlog) & Growth Officer (14/30/90/180d)",
+    starter: "—",
+    payg: "—",
+    voiceStarter: "—",
+    proGrowth: "Full ADM + GRW",
+    hospital: "Multi-Branch Rollup",
+  },
+  {
+    category: "Reviews & Campaigns",
+    deliverable: "Zero-PHI Google Review & QR Engine, Broadcasts, Branded Email & Meta CAPI",
+    starter: "—",
+    payg: "—",
+    voiceStarter: "—",
+    proGrowth: "Included",
+    hospital: "Included",
+  },
+  {
+    category: "Multi-Branch Scale",
+    deliverable: "Locations Included + Bulk CSV Roster + Dedicated Engineer / VPC",
+    starter: "1 Location",
+    payg: "1 Location",
+    voiceStarter: "2 Locations",
+    proGrowth: "5 Locations",
+    hospital: "Up to 25 + VPC",
+  },
+];
+
 const ENTERPRISE_FEATURES = [
   "Enterprise-ready scale (unlimited branches & 500+ DOC-IDs)",
   "On-premise or private VPC Synthycon Voice deployment",
@@ -282,18 +398,18 @@ export function PricingPlansMatrix() {
   const periodLabel = currency === "INR" ? "/ mo + GST" : "/ mo";
 
   const paygMonthly =
-    (currency === "INR" ? 999 : 12) + (includeGeoAddon ? (currency === "INR" ? 3999 : 45) : 0);
+    (currency === "INR" ? 1499 : 18) + (includeGeoAddon ? (currency === "INR" ? 3999 : 45) : 0);
   const slabs =
     currency === "INR"
       ? [
-          { range: "0 – 250 mins / mo", rate: "₹6.49", note: "Starter PAYG slab" },
-          { range: "251 – 500 mins / mo", rate: "₹5.35", note: "Drops automatically" },
-          { range: "501 – 1,500+ mins / mo", rate: "₹4.35", note: "High-volume slab" },
+          { range: "0 – 250 mins / mo", rate: "₹6.50", note: "Voice Flex PAYG slab" },
+          { range: "251 – 500 mins / mo", rate: "₹5.99", note: "Drops automatically" },
+          { range: "501 – 1,500+ mins / mo", rate: "₹5.49", note: "High-volume slab" },
         ]
       : [
-          { range: "0 – 250 mins / mo", rate: "$0.08", note: "Starter PAYG slab" },
+          { range: "0 – 250 mins / mo", rate: "$0.08", note: "Voice Flex PAYG slab" },
           { range: "251 – 500 mins / mo", rate: "$0.07", note: "Drops automatically" },
-          { range: "501 – 1,500+ mins / mo", rate: "$0.05", note: "High-volume slab" },
+          { range: "501 – 1,500+ mins / mo", rate: "$0.06", note: "High-volume slab" },
         ];
 
   const activePlans = segment === "single" ? CORE_PLANS : CHAIN_PLANS;
@@ -660,7 +776,55 @@ export function PricingPlansMatrix() {
           </div>
         </div>
 
-        {/* Pay-As-You-Go Model: ₹999 + GST (or $12 / mo) with Progressive Voice Slabs (Directly after 4 Plans) */}
+        {/* Deliverables Comparison Table — What You Get Against Every Plan */}
+        <div className="rounded-3xl border border-gray-200/95 bg-white shadow-xs overflow-hidden">
+          <div className="border-b border-gray-200 bg-slate-50/80 px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h3 className="text-lg font-semibold text-gray-950">
+                Complete Plan Deliverables Breakdown
+              </h3>
+              <p className="text-xs text-gray-600 mt-0.5">
+                Exact capabilities included in every Phase 1 plan — zero hidden add-ons for doctors or reminders.
+              </p>
+            </div>
+            <span className="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-[11px] font-semibold text-emerald-800 self-start sm:self-auto">
+              Annual Billing: 2 Months Free (16.7% Off)
+            </span>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse text-xs sm:text-[13px]">
+              <thead>
+                <tr className="border-b border-gray-200 bg-white text-gray-950">
+                  <th className="py-3.5 px-4 font-semibold min-w-[230px]">Included Deliverable</th>
+                  <th className="py-3.5 px-3 font-semibold text-center whitespace-nowrap">Clinic Core<br /><span className="text-[11px] font-bold text-[#0F766E]">₹999 / $12</span></th>
+                  <th className="py-3.5 px-3 font-semibold text-center whitespace-nowrap">Voice Flex (PAYG)<br /><span className="text-[11px] font-bold text-[#0F766E]">₹1,499 / $18</span></th>
+                  <th className="py-3.5 px-3 font-semibold text-center whitespace-nowrap">Voice Starter<br /><span className="text-[11px] font-bold text-[#0F766E]">₹2,999 / $35</span></th>
+                  <th className="py-3.5 px-3 font-semibold text-center whitespace-nowrap bg-indigo-50/70 text-[#4F46E5]">Pro Growth Suite<br /><span className="text-[11px] font-bold">₹4,999 / $59</span></th>
+                  <th className="py-3.5 px-3 font-semibold text-center whitespace-nowrap">Hospital OS<br /><span className="text-[11px] font-bold text-[#0F766E]">₹14,999 / $179</span></th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-100">
+                {PLAN_DELIVERABLES_MATRIX.map((row) => (
+                  <tr key={row.deliverable} className="hover:bg-slate-50/70 transition-colors">
+                    <td className="py-3 px-4 font-medium text-gray-900">
+                      <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                        {row.category}
+                      </span>
+                      {row.deliverable}
+                    </td>
+                    <td className="py-3 px-3 text-center text-gray-700">{row.starter}</td>
+                    <td className="py-3 px-3 text-center text-gray-700">{row.payg}</td>
+                    <td className="py-3 px-3 text-center text-gray-700 font-medium">{row.voiceStarter}</td>
+                    <td className="py-3 px-3 text-center bg-indigo-50/40 font-semibold text-[#4F46E5]">{row.proGrowth}</td>
+                    <td className="py-3 px-3 text-center text-gray-800 font-medium">{row.hospital}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        {/* Pay-As-You-Go Model: ₹1,499 + GST (or $18 / mo) with Progressive Voice Slabs (Directly after 4 Plans) */}
         <MagicCard
           spotlightColor="rgba(79, 70, 229, 0.12)"
           className="relative overflow-hidden rounded-3xl border border-indigo-200/90 bg-gradient-to-br from-indigo-50/60 via-white to-teal-50/50 p-6 sm:p-8 shadow-xs"
@@ -685,12 +849,12 @@ export function PricingPlansMatrix() {
               </div>
 
               <h3 className="text-2xl font-semibold tracking-tight text-gray-950">
-                {currency === "INR" ? "₹999 + GST" : "$12 / mo"} · CRM &amp; WhatsApp Suite + Voice Agent Pay-As-You-Go
+                {currency === "INR" ? "₹1,499 + GST" : "$18 / mo"} · Voice Flex: Clinic Core + Voice AI Pay-As-You-Go
               </h3>
 
               <p className="text-sm text-gray-600 leading-relaxed max-w-2xl">
-                Get full Clinic CRM, 0% Meta markup WhatsApp automation, Digital Rx, and Care Pass for{" "}
-                <strong>{currency === "INR" ? "₹999/mo + GST" : "$12/mo"}</strong>, and pay for Voice AI strictly as calls run via progressive usage slabs:
+                Get everything in Clinic Core (unlimited doctors, 0% markup WhatsApp, Quick Actions, Digital Rx &amp; Care Pass) for{" "}
+                <strong>{currency === "INR" ? "₹1,499/mo + GST" : "$18/mo"}</strong>, plus 24/7 AI Voice Receptionist &amp; missed-call recovery via progressive wallet slabs:
               </p>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -736,10 +900,10 @@ export function PricingPlansMatrix() {
               <p className="text-[11.5px] text-gray-500">
                 Cumulative progressive billing:{" "}
                 {currency === "INR"
-                  ? "first 250 mins at ₹6.49/min, next 250 mins at ₹5.35/min, and 501+ mins at ₹4.35/min"
-                  : "first 250 mins at $0.08/min, next 250 mins at $0.07/min, and 501+ mins at $0.05/min"}{" "}
-                from prepaid wallet. Fixed bundles (
-                {currency === "INR" ? "₹2,499 / ₹3,499 / ₹7,499" : "$29 / $42 / $89"}) include monthly quotas plus 5★ Review Engine &amp; Recall Campaigns.
+                  ? "first 250 mins at ₹6.50/min, next 250 mins at ₹5.99/min, and 501+ mins at ₹5.49/min"
+                  : "first 250 mins at $0.08/min, next 250 mins at $0.07/min, and 501+ mins at $0.06/min"}{" "}
+                from prepaid wallet. Bundled Voice tiers (
+                {currency === "INR" ? "₹2,999 / ₹4,999 / ₹14,999" : "$35 / $59 / $179"}) include monthly voice minutes, Visit Notes Scribe, Morning Brief &amp; AI Agents.
               </p>
             </div>
 
@@ -759,8 +923,8 @@ export function PricingPlansMatrix() {
                 <div className="text-xs font-semibold text-[#4F46E5] mt-0.5">
                   + Voice PAYG (
                   {currency === "INR"
-                    ? "₹6.49 → ₹5.35 → ₹4.35 / min"
-                    : "$0.08 → $0.07 → $0.05 / min"}
+                    ? "₹6.50 → ₹5.99 → ₹5.49 / min"
+                    : "$0.08 → $0.07 → $0.06 / min"}
                   )
                 </div>
               </div>

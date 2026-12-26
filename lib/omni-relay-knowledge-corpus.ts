@@ -815,22 +815,22 @@ export const OMNIRELAY_MASTER_KNOWLEDGE: KnowledgeCard[] = [
     category: "Billing",
     paths: ["/app/billing", "/pricing"],
     keywords: [
-      "price", "pricing", "plan", "plans", "399", "2499", "3499", "7499", "999",
+      "price", "pricing", "plan", "plans", "999", "1499", "2999", "4999", "14999",
       "payg", "pay as you go", "usd", "inr", "trial", "0% markup", "zero markup", "wati", "gallabox"
     ],
     aliases: ["how much does synthycon cost", "subscription fee", "meta markup", "voice minute pricing"],
-    what: "Every Synthycon plan starts with a 7-day free trial in INR or USD (+ GST in India): Clinic CRM (`₹399/mo`, `$5/mo`), Voice Starter (`₹2,499/mo`, `$29/mo`, 250 Voice mins), Pro Growth Popular (`₹3,499/mo`, `$42/mo`, 500 Voice mins + Google review engine), Hospital & Chain (`₹7,499/mo`, `$89/mo`, 1,500 Voice mins + 50+ synced doctors), and Pay-As-You-Go (`₹999/mo`, `$12/mo` + voice drops from `₹6.49` to `₹4.35/min`). Meta WhatsApp Cloud API carries strictly `0%` markup.",
-    why: "Clarity on SaaS subscription vs direct-to-Meta conversation billing lets clinics budget transparently without hidden per-message markups.",
+    what: "Every Synthycon plan starts with a 7-day free trial in INR or USD (+ GST in India): Clinic Core (`₹999/mo`, `$12/mo`, Quick Actions/Queue/Rx/Care Pass/0% WABA), Voice Flex PAYG (`₹1,499/mo`, `$18/mo`, 24/7 Voice AI at `₹6.50→₹5.49/min`), Voice Starter (`₹2,999/mo`, `$35/mo`, 150 Voice mins + Day-Before Follow-Ups + Morning Brief + Capped Copilot/Scribe), Pro Growth Popular (`₹4,999/mo`, `$59/mo`, 300 Voice mins + Full 13-Lang Scribe + Admin & Growth Agents + Google Review Engine), and Hospital & Multi-Branch (`₹14,999/mo`, `$179/mo`, 1,000 Voice mins + up to 25 branches & 50+ synced doctors). Meta WhatsApp Cloud API carries strictly `0%` markup.",
+    why: "Clarity on included voice minutes, AI tools, and direct-to-Meta conversation billing lets clinics budget transparently without surprise overcharges.",
     how: [
-      "Open Plans & Billing (/app/billing) to compare tiers or initiate secure checkout.",
+      "Open Plans & Billing (/app/billing) to compare deliverables per tier or initiate secure checkout.",
       "Connect your Meta WABA directly in Integrations so Meta bills official Utility/Marketing conversation fees directly at 0% Synthycon markup.",
-      "Optional Patient Care Pass Voice Adherence Packs start from `₹3.99` down to `₹2.85/min` (billed in 30-second pulses, `₹0` when unanswered)."
+      "Optional extra Voice minute top-up packs start cleanly at ₹6.00/min (`₹600 / 100 mins`) on Starter/Pro Growth and ₹5.50/min on Hospital."
     ],
     watchOut: [
       "WABA Calc planning estimates and shadow pilot ledgers are decision aids—not live invoices—until wallet activation is explicitly authorized."
     ],
     examples: [
-      "A 2-doctor clinic picks Pro Growth (₹3,499/mo + GST) for 500 Voice minutes + automated WhatsApp booking/reminders with 0% Meta markup."
+      "A polyclinic picks Pro Growth (₹4,999/mo + GST) for 300 Voice minutes, Full 13-Lang Scribe, Admin & Growth Agents, Google Reviews, and 0% Meta markup."
     ],
     quickAction: { label: "View Plans & Billing", href: "/app/billing" },
     faqs: [

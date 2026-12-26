@@ -297,15 +297,23 @@ export function BillingWorkspace({
               )}
               <ul className="mt-4 space-y-2 border-t border-slate-100 pt-4 text-xs text-slate-600">
                 <li>• {Math.max(plan.max_locations, quote.branchCount)} locations · Unlimited doctors</li>
-                <li>• {plan.conversations_quota.toLocaleString("en-IN")} WhatsApp conversations</li>
+                <li>• {plan.conversations_quota.toLocaleString("en-IN")} WhatsApp convs (0% Meta markup)</li>
                 <li>
                   • {(plan.voice_minutes_quota ?? 0) > 0
-                    ? `${plan.voice_minutes_quota} Voice AI mins/mo${plan.overage_rate_paise ? ` (₹${(plan.overage_rate_paise / 100).toFixed(0)}/min overage)` : ""}`
-                    : "Voice AI not included"}
+                    ? `${plan.voice_minutes_quota} Voice AI mins/mo${plan.overage_rate_paise ? ` (₹${(plan.overage_rate_paise / 100).toFixed(2).replace(/\.00$/, "")}/min extra)` : ""}`
+                    : plan.id === "payg"
+                      ? `24/7 Voice AI PAYG (₹${plan.overage_rate_paise ? (plan.overage_rate_paise / 100).toFixed(2) : "6.50"}/min slab)`
+                      : "WhatsApp CRM, Quick Actions & Live Queue"}
                 </li>
-                {Boolean(plan.features?.google_reviews_enabled) && <li>• Google Reviews QR &amp; Geo-Grid SEO</li>}
+                <li>• Digital Rx, IAP Vaccines &amp; Complimentary Care Pass</li>
+                {Boolean(plan.features?.outbound_voice_recall) && <li>• Day-Before Voice Follow-Ups &amp; 8 AM Morning Brief</li>}
+                {Boolean(plan.features?.clinic_copilot) && <li>• Clinic AI Assistant (Copilot) &amp; 13-Lang Visit Notes Scribe</li>}
+                {Boolean(plan.features?.admin_watchdog_agent || plan.features?.growth_officer_agent) && (
+                  <li>• Admin Watchdog + Growth Officer (14/30/90/180d recalls)</li>
+                )}
+                {Boolean(plan.features?.google_reviews_enabled) && <li>• Zero-PHI Google Review Engine &amp; QR</li>}
                 {hasGeoFeature && <li className="font-semibold text-[#2E37A4]">• AI Search (GEO/AEO) + GBP Autopilot</li>}
-                {Boolean(plan.features?.email_campaigns_enabled) && <li>• Branded Email &amp; Roster Dispatch</li>}
+                {Boolean(plan.features?.email_campaigns_enabled) && <li>• Broadcasts, Meta CAPI &amp; Branded Email</li>}
               </ul>
             </div>
             <button

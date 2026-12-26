@@ -16,7 +16,7 @@ export async function GET() {
     `- [AI Voice Agent (Horizontal Inbound & Outbound)](${siteUrl}/solutions/ai-voice-agent)`,
     `- [0% Markup WhatsApp Business Automation](${siteUrl}/solutions/whatsapp-business-automation)`,
     `- [0% WhatsApp API Markup Breakdown (Meta Direct Pass-Through)](${siteUrl}/0-percent-whatsapp-markup)`,
-    `- [Pricing & ROI Calculator (Starting ₹399/mo)](${siteUrl}/pricing)`,
+    `- [Pricing & ROI Calculator (Starting ₹999/mo)](${siteUrl}/pricing)`,
     `- [Platform Comparisons vs Wati, Bolna, Ringg AI, Vapi, Retell, Sarvam](${siteUrl}/alternatives)`,
     "",
     "## Healthcare, Regional Pages, Tools & Guides",

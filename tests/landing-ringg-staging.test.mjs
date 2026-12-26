@@ -94,7 +94,7 @@ test("Ringg-style Synthycon staging homepage renders all sections using Synthyco
   assert.match(pricingMatrix, /xl:grid-cols-4/);
   assert.match(pricingMatrix, /INR \(India\)/);
   assert.match(pricingMatrix, /USD \(Global\)/);
-  assert.match(pricingMatrix, /7499/);
+  assert.match(pricingMatrix, /14999/);
   assert.doesNotMatch(pricingMatrix + pricingPage, /8,?000/);
   assert.match(pricingMatrix, /Enterprise/);
   assert.match(pricingMatrix, /Talk to us/);
@@ -140,9 +140,9 @@ test("Ringg-style Synthycon staging homepage renders all sections using Synthyco
   assert.match(hero, /\/showcase\/calls-live\.webp/);
   assert.match(hero, /\/showcase\/care-pass\.webp/);
   assert.match(hero, /\/showcase\/whatsapp-rx\.webp/);
-  assert.match(pricingMatrix, /6\.49/);
-  assert.match(pricingMatrix, /5\.35/);
-  assert.match(pricingMatrix, /4\.35/);
+  assert.match(pricingMatrix, /6\.50/);
+  assert.match(pricingMatrix, /5\.99/);
+  assert.match(pricingMatrix, /5\.49/);
   assert.match(pricingPage, /DemoContactForm/);
   assert.match(demoPage, /DemoContactForm/);
   assert.match(demoForm, /Schedule a Call/);
@@ -245,7 +245,7 @@ test("Ringg-style Synthycon staging homepage renders all sections using Synthyco
   assert.match(alternatives, /sarvam:/);
   assert.match(techStack, /Unified Cross-Channel Context/);
   assert.match(techStack, /ORCHESTRATION_STEPS/);
-  assert.match(techStack, /25\+ languages/);
+  assert.match(techStack, /English, Hindi &amp; Bengali/);
   assert.doesNotMatch(techStack, /Zero Missed Peak/);
   assert.doesNotMatch(
     hero + integrations + workflow + healthcare + revenueReality + continuum + techStack + security,
