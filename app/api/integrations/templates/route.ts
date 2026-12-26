@@ -300,6 +300,40 @@ export const STANDARD_TEMPLATES = [
     },
     body_text: "Urgent Care App message from {{1}} at {{2}}: \"{{3}}\". Swipe-Reply to this message to answer directly into their Care App (your personal number remains private).",
     sample_values: ["Rahul Sharma", "Aurelia Medicity", "Mild fever since morning, should I continue evening dose?"]
+  },
+  {
+    event_type: "opd_delay_notice",
+    provider_template_name: "omnirelay_opd_delay_notice",
+    language_code: "en",
+    group_key: "quick-actions",
+    category: "UTILITY",
+    variable_map: {
+      "1": "patient_name",
+      "2": "doctor_name",
+      "3": "clinic_name",
+      "4": "delay_duration",
+      "5": "reason",
+      "6": "revised_time"
+    },
+    body_text: "Hello {{1}}, your appointment today with Dr. {{2}} at {{3}} has been delayed by {{4}} due to {{5}}. Your revised expected consultation time is {{6}}. Please reply if you need to reschedule.",
+    sample_values: ["Rahul Sharma", "Aarav Sengupta", "Neoclinic", "45 minutes", "an urgent procedure", "6:15 PM"]
+  },
+  {
+    event_type: "queue_turn_alert",
+    provider_template_name: "omnirelay_queue_turn_alert",
+    language_code: "en",
+    group_key: "quick-actions",
+    category: "UTILITY",
+    variable_map: {
+      "1": "patient_name",
+      "2": "clinic_name",
+      "3": "doctor_name",
+      "4": "now_serving_token",
+      "5": "patient_token",
+      "6": "estimated_wait"
+    },
+    body_text: "Hello {{1}}, live queue update from {{2}} for Dr. {{3}}: currently serving Token #{{4}}. Your Token #{{5}} is expected in about {{6}}. Please be ready near the waiting area.",
+    sample_values: ["Rahul Sharma", "Neoclinic", "Aarav Sengupta", "8", "11", "15 minutes"]
   }
 ];
 
@@ -367,6 +401,8 @@ export async function POST(request: Request) {
         "doctor_daily_roster_summary",
         "doctor_patient_message_alert",
         "booking_resume",
+        "opd_delay_notice",
+        "queue_turn_alert",
       ]);
 
       const rowsToUpsert = targetSpecs
@@ -387,9 +423,11 @@ export async function POST(request: Request) {
         .upsert(rowsToUpsert, { onConflict: "organization_id,channel,event_type,language_code" })
         .select();
 
-      // Graceful fallback if booking_resume migration hasn't been applied to the active database yet
+      // Graceful fallback if latest event_type migration hasn't been applied to the active database yet
       if (upErr && upErr.message?.includes("channel_message_templates_event_type_check")) {
-        const compatibleRows = rowsToUpsert.filter((r) => r.event_type !== "booking_resume");
+        const compatibleRows = rowsToUpsert.filter(
+          (r) => !["booking_resume", "opd_delay_notice", "queue_turn_alert"].includes(r.event_type)
+        );
         const retry = await supabase
           .from("channel_message_templates")
           .upsert(compatibleRows, { onConflict: "organization_id,channel,event_type,language_code" })

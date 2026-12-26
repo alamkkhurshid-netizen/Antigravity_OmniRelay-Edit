@@ -33,6 +33,7 @@ import {
   Users,
   UsersRound,
   Workflow,
+  Zap,
 } from "lucide-react";
 
 export type NavItem = readonly [
@@ -51,6 +52,7 @@ export const navGroups: ReadonlyArray<NavGroup> = [
     label: "Workspace",
     items: [
       ["Overview", "/app", House],
+      ["Quick actions", "/app/quick-actions", Zap],
       ["Analytics & Insights", "/app/analytics", LineChart],
       ["Reports & Updates", "/app/reports", FileBarChart2],
       ["Action centre", "/app/action-centre", CircleAlert],
@@ -142,6 +144,7 @@ export const retailNavGroups: ReadonlyArray<NavGroup> = [
 
 export const titles: Record<string, string> = {
   "/app": "Overview",
+  "/app/quick-actions": "Quick actions",
   "/app/analytics": "Analytics & Insights",
   "/app/reports": "Reports & Updates",
   "/app/action-centre": "Action centre",
@@ -184,6 +187,7 @@ export const doctorNavGroups: ReadonlyArray<NavGroup> = [
   {
     label: "Doctor Chambers",
     items: [
+      ["Quick actions", "/app/quick-actions", Zap],
       ["My Chambers", "/app/my-chambers", Stethoscope],
       ["Vaccines & Camps", "/app/vaccines", Syringe],
     ],

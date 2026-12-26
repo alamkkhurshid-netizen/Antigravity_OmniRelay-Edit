@@ -223,6 +223,110 @@ export async function sendApprovedWhatsAppTemplate(params: {
   }
 }
 
+/**
+ * Checks whether a patient phone has an active incoming WhatsApp message within 24 hours.
+ */
+export async function hasActive24hWhatsappWindow(
+  admin: SupabaseClient,
+  organizationId: string,
+  recipientPhone: string
+): Promise<boolean> {
+  const digits = String(recipientPhone ?? "").replace(/\D/g, "").slice(-10);
+  if (digits.length < 10) return false;
+  const sinceIso = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
+  const { data } = await admin
+    .from("messages")
+    .select("id")
+    .eq("organization_id", organizationId)
+    .eq("direction", "incoming")
+    .ilike("contact_address", `%${digits}`)
+    .gte("timestamp", sinceIso)
+    .limit(1);
+  return Boolean(data && data.length > 0);
+}
+
+/**
+ * Sends a zero-markup free-form WhatsApp text when inside an open 24h Meta session window.
+ */
+export async function sendSessionTextWhatsApp(params: {
+  admin: SupabaseClient;
+  organizationId: string;
+  recipientPhone: string;
+  messageText: string;
+}): Promise<{ success: boolean; wamid?: string; error?: string }> {
+  const normalizedPhone = normalizeIndianWhatsAppPhone(params.recipientPhone);
+  if (normalizedPhone.length < 10) {
+    return { success: false, error: "Invalid patient mobile number" };
+  }
+
+  try {
+    const { canSendMessage } = await import("@/lib/billing/deduction-engine");
+    const preflight = await canSendMessage(params.organizationId, "utility");
+    if (!preflight.allowed) {
+      return { success: false, error: `Wallet preflight blocked: ${preflight.reason}` };
+    }
+  } catch {
+    // Non-blocking fallback
+  }
+
+  const { data: connection } = await params.admin
+    .from("channel_connections")
+    .select("external_phone_number_id, status")
+    .eq("organization_id", params.organizationId)
+    .eq("channel", "whatsapp")
+    .in("status", ["live", "test"])
+    .maybeSingle();
+
+  let phoneId = process.env.WHATSAPP_PHONE_ID || "";
+  let accessToken = process.env.WHATSAPP_SYSTEM_TOKEN || process.env.META_SYSTEM_USER_ACCESS_TOKEN || "";
+
+  if (connection?.external_phone_number_id) {
+    const { data: addressRow } = await params.admin
+      .from("organizations_addresses")
+      .select("extra")
+      .eq("organization_id", params.organizationId)
+      .eq("address", connection.external_phone_number_id)
+      .eq("service", "whatsapp")
+      .maybeSingle();
+    const extra = addressRow?.extra as { access_token?: string } | null;
+    if (extra?.access_token) {
+      phoneId = connection.external_phone_number_id;
+      accessToken = extra.access_token;
+    }
+  }
+
+  if (!phoneId || !accessToken) {
+    return { success: false, error: "WhatsApp Cloud API credentials are not configured" };
+  }
+
+  try {
+    const res = await fetch(`https://graph.facebook.com/v21.0/${phoneId}/messages`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        messaging_product: "whatsapp",
+        recipient_type: "individual",
+        to: normalizedPhone,
+        type: "text",
+        text: { body: String(params.messageText || "").trim().slice(0, 1000) },
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data?.messages?.[0]?.id) {
+      return {
+        success: false,
+        error: data?.error?.message ? `#${data.error.code ?? ""} ${data.error.message}`.trim() : JSON.stringify(data),
+      };
+    }
+    return { success: true, wamid: String(data.messages[0].id) };
+  } catch (err) {
+    return { success: false, error: err instanceof Error ? err.message : String(err) };
+  }
+}
+
 export function istDateKey(date = new Date()): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(date);
 }

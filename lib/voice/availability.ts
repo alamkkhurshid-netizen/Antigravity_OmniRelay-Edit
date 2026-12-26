@@ -85,13 +85,21 @@ export function filterAvailableSlots(
 export function buildVoiceAvailabilitySpeech(
   doctorName: string,
   dateStr: string,
-  availableSlots: VoiceSlot[]
+  availableSlots: VoiceSlot[],
+  liveNotice?: { delayMinutes?: number; delayReason?: string | null; blockedReason?: string | null }
 ): string {
   const free = availableSlots.filter((s) => s.available);
   if (free.length === 0) {
+    if (liveNotice?.blockedReason) {
+      return `Dr. ${doctorName} is unavailable on ${dateStr} due to ${liveNotice.blockedReason}. Would you like me to check the next available day?`;
+    }
     return `I apologize, but Dr. ${doctorName} has no available slots left on ${dateStr}. Would you like me to check the next available day?`;
   }
 
   const sample = free.slice(0, 3).map((s) => s.display_time).join(", ");
-  return `Dr. ${doctorName} has openings on ${dateStr}. Available times include ${sample}. Which time works best for you?`;
+  const delaySuffix =
+    liveNotice?.delayMinutes && liveNotice.delayMinutes > 0
+      ? ` Note that the clinic is currently running about ${liveNotice.delayMinutes} minutes behind schedule today${liveNotice.delayReason ? ` due to ${liveNotice.delayReason}` : ""}.`
+      : "";
+  return `Dr. ${doctorName} has openings on ${dateStr}. Available times include ${sample}.${delaySuffix} Which time works best for you?`;
 }

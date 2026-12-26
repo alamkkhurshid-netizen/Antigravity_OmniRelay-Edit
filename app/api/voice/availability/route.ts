@@ -71,7 +71,10 @@ export async function GET(req: NextRequest) {
 
     const activeDoctor = doctors[0];
 
-    // 2. Fetch booked appointments for this doctor on this date (fail-closed on error - F-06)
+    // 2. Fetch booked appointments, active schedule exceptions & live delay state for this date (fail-closed on booking error - F-06)
+    const dayStartIso = new Date(`${dateQuery}T00:00:00+05:30`).toISOString();
+    const dayEndIso = new Date(`${dateQuery}T23:59:59+05:30`).toISOString();
+
     let bookedQuery = admin
       .from("voice_appointments_readonly")
       .select("starts_at, ends_at, doctor_id")
@@ -82,7 +85,26 @@ export async function GET(req: NextRequest) {
       bookedQuery = bookedQuery.eq("doctor_id", activeDoctor.id);
     }
 
-    const { data: booked, error: apptError } = await bookedQuery;
+    const [{ data: booked, error: apptError }, { data: exceptions }, liveQueueRes] = await Promise.all([
+      bookedQuery,
+      admin
+        .from("schedule_exceptions")
+        .select("starts_at, ends_at, reason, resource_id")
+        .eq("organization_id", orgId)
+        .eq("status", "active")
+        .lt("starts_at", dayEndIso)
+        .gt("ends_at", dayStartIso)
+        .or(`resource_id.is.null,resource_id.eq.${activeDoctor.id}`),
+      admin
+        .from("live_queue_state")
+        .select("delay_minutes, delay_reason, now_serving_token, manual_walkin_ahead, pace_note")
+        .eq("organization_id", orgId)
+        .eq("resource_id", activeDoctor.id)
+        .eq("queue_date", dateQuery)
+        .order("updated_at", { ascending: false })
+        .limit(1)
+        .maybeSingle(),
+    ]);
 
     if (apptError) {
       console.error("[Voice Availability] View query failure, refusing to invent fake slots:", apptError.message);
@@ -92,16 +114,29 @@ export async function GET(req: NextRequest) {
       );
     }
 
-    // 3. Compute slots
+    // 3. Compute slots subtracting both booked appointments & active schedule exceptions
     const daySlots = generateDaySlots(dateQuery, 10, 19, 30);
+    const blockedRanges = [
+      ...(booked || []),
+      ...((exceptions || []).map((ex: any) => ({ starts_at: ex.starts_at, ends_at: ex.ends_at }))),
+    ];
     const slots = filterAvailableSlots(
       daySlots,
-      booked || [],
+      blockedRanges,
       activeDoctor.id,
       activeDoctor.name
     );
 
-    const speechSummary = buildVoiceAvailabilitySpeech(activeDoctor.name, dateQuery, slots);
+    const liveQueue = liveQueueRes?.error ? null : liveQueueRes?.data ?? null;
+    const blockedReason = (exceptions && exceptions.length > 0 && slots.every((s) => !s.available))
+      ? String(exceptions[0]?.reason || "a schedule update")
+      : null;
+
+    const speechSummary = buildVoiceAvailabilitySpeech(activeDoctor.name, dateQuery, slots, {
+      delayMinutes: Number(liveQueue?.delay_minutes ?? 0),
+      delayReason: liveQueue?.delay_reason ?? null,
+      blockedReason,
+    });
 
     return NextResponse.json({
       organization_id: orgId,
@@ -109,6 +144,7 @@ export async function GET(req: NextRequest) {
       doctor: activeDoctor,
       slots,
       available_count: slots.filter((s) => s.available).length,
+      live_queue: liveQueue,
       speech_summary: speechSummary,
     });
   } catch (err: unknown) {
