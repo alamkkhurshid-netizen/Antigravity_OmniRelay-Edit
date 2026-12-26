@@ -43,9 +43,11 @@ export async function POST(request: Request) {
   }
 
   const groqKey = cleanEnvValue(process.env.GROQ_API_KEY, "GROQ_API_KEY");
-  if (!groqKey) {
+  const openaiKey = cleanEnvValue(process.env.OPENAI_API_KEY, "OPENAI_API_KEY");
+  const geminiKey = cleanEnvValue(process.env.GEMINI_API_KEY, "GEMINI_API_KEY");
+  if (!groqKey && !openaiKey && !geminiKey) {
     return NextResponse.json(
-      { error: "Voice transcription service is not configured (GROQ_API_KEY missing)." },
+      { error: "Voice transcription service is not configured." },
       { status: 503, headers: NO_STORE_HEADERS },
     );
   }
@@ -73,6 +75,7 @@ export async function POST(request: Request) {
   const promptText = buildWhisperClinicalPrompt(languageCode);
 
   async function callGroq(model: "whisper-large-v3-turbo" | "whisper-large-v3") {
+    if (!groqKey) return null;
     const fd = new FormData();
     fd.append("file", audioEntry as Blob, filenameForMime(mime));
     fd.append("model", model);
@@ -89,31 +92,109 @@ export async function POST(request: Request) {
     }).catch(() => null);
   }
 
-  // Raw audio stays ephemeral for this single request and is discarded immediately upon return.
-  let modelUsed = preferredModel;
-  let groqRes = await callGroq(preferredModel);
-  if ((!groqRes || !groqRes.ok) && preferredModel === "whisper-large-v3") {
-    // Graceful fallback to turbo if large-v3 encounters temporary capacity limits
-    modelUsed = "whisper-large-v3-turbo";
-    groqRes = await callGroq("whisper-large-v3-turbo");
+  async function callOpenAiWhisper() {
+    if (!openaiKey) return null;
+    const fd = new FormData();
+    fd.append("file", audioEntry as Blob, filenameForMime(mime));
+    fd.append("model", "whisper-1");
+    fd.append("temperature", "0");
+    fd.append("response_format", "json");
+    fd.append("prompt", promptText);
+    if (languageCode) {
+      fd.append("language", languageCode);
+    }
+    return fetch("https://api.openai.com/v1/audio/transcriptions", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${openaiKey}` },
+      body: fd,
+    }).catch(() => null);
   }
 
-  if (!groqRes) {
+  async function callGeminiAudio(): Promise<{ text: string; modelUsed: string } | null> {
+    if (!geminiKey) return null;
+    try {
+      const arrayBuf = await (audioEntry as Blob).arrayBuffer();
+      const base64Audio = Buffer.from(arrayBuf).toString("base64");
+      const cleanMime = mime.split(";")[0].trim() || "audio/webm";
+      const model = cleanEnvValue(process.env.GEMINI_MODEL, "GEMINI_MODEL") || "gemini-flash-lite-latest";
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(geminiKey)}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [
+              {
+                role: "user",
+                parts: [
+                  {
+                    text: `Transcribe this speech verbatim as plain text${languageCode ? ` (primary language hint: ${languageCode})` : ""}. Clinical context: ${promptText}. Output only the transcribed text with no prefixes or commentary.`,
+                  },
+                  {
+                    inlineData: {
+                      mimeType: cleanMime,
+                      data: base64Audio,
+                    },
+                  },
+                ],
+              },
+            ],
+            generationConfig: { temperature: 0, maxOutputTokens: 512 },
+          }),
+        },
+      );
+      if (!res.ok) return null;
+      const json = (await res.json().catch(() => null)) as {
+        candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+      } | null;
+      const text = json?.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("").trim() || "";
+      return text ? { text, modelUsed: model } : null;
+    } catch {
+      return null;
+    }
+  }
+
+  // Raw audio stays ephemeral for this single request and is discarded immediately upon return.
+  let modelUsed: string = preferredModel;
+  let sttRes = await callGroq(preferredModel);
+  if ((!sttRes || !sttRes.ok) && preferredModel === "whisper-large-v3" && groqKey) {
+    // Graceful fallback to turbo if large-v3 encounters temporary capacity limits
+    modelUsed = "whisper-large-v3-turbo";
+    sttRes = await callGroq("whisper-large-v3-turbo");
+  }
+
+  if ((!sttRes || !sttRes.ok) && openaiKey) {
+    modelUsed = "openai-whisper-1";
+    sttRes = await callOpenAiWhisper();
+  }
+
+  if (!sttRes || !sttRes.ok) {
+    const geminiResult = await callGeminiAudio();
+    if (geminiResult) {
+      const cleaned = geminiResult.text.replace(/\s+/g, " ").trim();
+      return NextResponse.json(
+        { text: cleaned, modelUsed: geminiResult.modelUsed, languageCode: languageCode || "auto" },
+        { headers: NO_STORE_HEADERS },
+      );
+    }
+  }
+
+  if (!sttRes) {
     return NextResponse.json(
       { error: "Unable to reach speech transcription provider." },
       { status: 502, headers: NO_STORE_HEADERS },
     );
   }
 
-  if (!groqRes.ok) {
-    const errBody = await groqRes.text().catch(() => "");
+  if (!sttRes.ok) {
+    const errBody = await sttRes.text().catch(() => "");
     return NextResponse.json(
-      { error: `Transcription failed (${groqRes.status}): ${errBody.slice(0, 180) || "provider error"}` },
+      { error: `Transcription failed (${sttRes.status}): ${errBody.slice(0, 180) || "provider error"}` },
       { status: 502, headers: NO_STORE_HEADERS },
     );
   }
 
-  const parsed = (await groqRes.json().catch(() => ({}))) as { text?: string };
+  const parsed = (await sttRes.json().catch(() => ({}))) as { text?: string };
   const text = String(parsed.text ?? "").replace(/\s+/g, " ").trim();
 
   return NextResponse.json({ text, modelUsed, languageCode: languageCode || "auto" }, { headers: NO_STORE_HEADERS });

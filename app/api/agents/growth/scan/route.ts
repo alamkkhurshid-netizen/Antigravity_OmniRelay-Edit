@@ -2,19 +2,23 @@ import { NextResponse } from "next/server";
 import { requireClinicMember } from "@/lib/workspace";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { runGrowthScanForOrg } from "@/lib/agents/growth-scanner";
+import { checkFeatureEntitlement } from "@/lib/billing/subscription";
 
 export async function POST() {
   try {
     const gate = await requireClinicMember("admin");
     if (!gate.ok) return NextResponse.json({ error: gate.error }, { status: gate.status });
 
-    const { data: orgFlags } = await gate.supabase
-      .from("organizations")
-      .select("premium_growth_agent_active")
-      .eq("id", gate.organization.id)
-      .maybeSingle();
+    const [{ data: orgFlags }, ent] = await Promise.all([
+      gate.supabase
+        .from("organizations")
+        .select("premium_growth_agent_active")
+        .eq("id", gate.organization.id)
+        .maybeSingle(),
+      checkFeatureEntitlement(gate.organization.id, "whatsapp_reminders").catch(() => null),
+    ]);
 
-    if (orgFlags?.premium_growth_agent_active === false) {
+    if (orgFlags?.premium_growth_agent_active !== true && !ent?.allowed) {
       return NextResponse.json(
         { error: "PRO Tier Required: The Growth Officer Agent is only available on active plans." },
         { status: 403 }

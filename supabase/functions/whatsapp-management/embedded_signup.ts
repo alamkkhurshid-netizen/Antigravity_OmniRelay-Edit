@@ -610,7 +610,21 @@ export async function deleteSignup(
     });
   }
 
-  await deregisterPhoneNumber(extra.access_token || "", phone_number_id);
+  let token = extra.access_token || "";
+  if (!token) {
+    try {
+      const { data: vaultToken } = await client.rpc("get_whatsapp_access_token", {
+        p_organization_id: organization_id,
+        p_phone_number_id: phone_number_id,
+      });
+      if (typeof vaultToken === "string" && vaultToken.trim()) {
+        token = vaultToken.trim();
+      }
+    } catch {
+      // fall through
+    }
+  }
+  await deregisterPhoneNumber(token, phone_number_id);
 
   const { data } = await client
     .from("organizations_addresses")

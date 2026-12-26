@@ -35,7 +35,7 @@ const lifecycleSpecs: LifecycleGroupSpec[] = [
     events: ["confirmation"],
     defaultTemplateName: "omnirelay_booking_confirmation",
     category: "UTILITY",
-    bodyText: "Hello {{1}}, your appointment with Dr {{2}} is confirmed.\nClinic: {{3}}\nService: {{4}}\nDate: {{5}}\nTime: {{6}}\nChamber: {{7}}\nBooking reference: {{8}}\nThanks for Your booking with us",
+    bodyText: "Hello {{1}}, your appointment with Dr {{2}} is confirmed.\nClinic: {{3}}\nService: {{4}}\nDate: {{5}}\nTime: {{6}}\nChamber: {{7}}\nConsultation Fee: {{8}} (Payable at clinic)\nBooking reference: {{9}}\nThanks for Your booking with us",
     variables: {
       "1": "patient_name",
       "2": "doctor_name",
@@ -44,7 +44,8 @@ const lifecycleSpecs: LifecycleGroupSpec[] = [
       "5": "appointment_date",
       "6": "appointment_time",
       "7": "chamber_name",
-      "8": "booking_reference"
+      "8": "consultation_fee",
+      "9": "booking_reference"
     },
     sampleValues: {
       "1": "Rahul Sharma",
@@ -54,7 +55,8 @@ const lifecycleSpecs: LifecycleGroupSpec[] = [
       "5": "18 August 2026",
       "6": "5:30 PM",
       "7": "Chamber 1",
-      "8": "OR-28491"
+      "8": "900",
+      "9": "OR-28491"
     }
   },
   {
@@ -196,7 +198,7 @@ const lifecycleSpecs: LifecycleGroupSpec[] = [
     title: "Emergency service notice",
     description: "Broadcast to scheduled patients if doctor is unavailable or clinic is closed.",
     events: ["emergency_notice"],
-    defaultTemplateName: "omnirelay_emergency_notic",
+    defaultTemplateName: "omnirelay_emergency_notice",
     category: "UTILITY",
     bodyText: "Hello {{1}}, this is an important service update from {{2}} regarding your scheduled care: {{3}} will remain closed on {{4}}. Our team will contact you to reschedule. Please reply if you need assistance.",
     variables: {

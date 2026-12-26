@@ -2,7 +2,10 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.54";
 
 const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
 const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-const defaultAccessToken = Deno.env.get("META_SYSTEM_USER_ACCESS_TOKEN") ?? "";
+const defaultAccessToken =
+  Deno.env.get("WHATSAPP_SYSTEM_TOKEN") ||
+  Deno.env.get("META_SYSTEM_USER_ACCESS_TOKEN") ||
+  "";
 const db = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false } });
 
 type MetaTemplate = {
@@ -31,7 +34,7 @@ Deno.serve(async (request) => {
   }
 
   const { data: address } = await db.from("organizations_addresses")
-    .select("extra")
+    .select("address, extra")
     .eq("organization_id", organizationId)
     .eq("service", "whatsapp")
     .eq("status", "connected")
@@ -40,7 +43,23 @@ Deno.serve(async (request) => {
     .maybeSingle();
   const extra = (address?.extra ?? {}) as Record<string, unknown>;
   const wabaId = typeof extra.waba_id === "string" ? extra.waba_id : "";
-  const accessToken = typeof extra.access_token === "string" ? extra.access_token : defaultAccessToken;
+  let accessToken = "";
+  if (address?.address) {
+    try {
+      const { data: vaultToken } = await db.rpc("get_whatsapp_access_token", {
+        p_organization_id: organizationId,
+        p_phone_number_id: address.address,
+      });
+      if (typeof vaultToken === "string" && vaultToken.trim()) {
+        accessToken = vaultToken.trim();
+      }
+    } catch {
+      // fallback below
+    }
+  }
+  if (!accessToken) {
+    accessToken = typeof extra.access_token === "string" ? extra.access_token : defaultAccessToken;
+  }
   if (!wabaId || !accessToken) {
     return Response.json({ error: "Connected WhatsApp template access is unavailable." }, { status: 409 });
   }

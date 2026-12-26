@@ -280,12 +280,15 @@ export function useWorkspaceSettings(
       const resourceFailure = resourceResults.find((result) => result.error);
       if (resourceFailure?.error) throw resourceFailure.error;
 
+      const cleanOwnerPhone = phone.trim().replace(/[\s()-]/g, "") || null;
       const coreResults = await Promise.all([
         supabase.from("organizations").update({
           name,
+          ...(cleanOwnerPhone ? { owner_whatsapp_phone: cleanOwnerPhone, morning_brief_enabled: true } : {}),
           extra: {
             ...extra,
             business_category: category,
+            ...(cleanOwnerPhone ? { phone: cleanOwnerPhone } : {}),
             logo_url: logoUrl.trim() || null,
             email_sender: {
               mode: emailSenderMode,

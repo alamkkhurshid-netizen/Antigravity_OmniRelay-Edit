@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { resolveClinicWhatsAppCredentials } from "@/lib/whatsapp/meta-template-sync";
 
 export async function sendCarePassInvite({
   admin,
@@ -17,8 +18,10 @@ export async function sendCarePassInvite({
   siteUrl: string;
   existingPortalToken?: string | null;
 }): Promise<boolean> {
-  const phoneId = process.env.WHATSAPP_PHONE_ID;
-  const waToken = process.env.WHATSAPP_SYSTEM_TOKEN;
+  const clinicCreds = await resolveClinicWhatsAppCredentials(admin, organizationId).catch(() => null);
+  const phoneId = clinicCreds?.phoneNumberId || process.env.WHATSAPP_PHONE_ID;
+  const waToken = clinicCreds?.accessToken || process.env.WHATSAPP_SYSTEM_TOKEN;
+  const graphVersion = clinicCreds?.graphVersion || "v21.0";
   if (!phoneId || !waToken || !organizationId || !phone) return false;
 
   let cleanPhone = phone.replace(/\D/g, "");
@@ -39,7 +42,7 @@ export async function sendCarePassInvite({
     }
 
     const cleanName = patientName.trim() || "there";
-    const endpoint = `https://graph.facebook.com/v21.0/${phoneId}/messages`;
+    const endpoint = `https://graph.facebook.com/${graphVersion}/${phoneId}/messages`;
     const headers = {
       Authorization: `Bearer ${waToken}`,
       "Content-Type": "application/json",

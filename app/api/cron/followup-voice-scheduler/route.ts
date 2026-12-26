@@ -60,7 +60,7 @@ export async function GET(request: Request) {
   const queryRes = await admin
     .from("patient_followups")
     .select(
-      "id,organization_id,patient_id,patient_name,patient_phone,doctor_name,followup_type,reason,due_at,status,ai_call_enabled,ai_call_status,ai_call_attempts,preferred_language,recommended_tests,last_called_at",
+      "id,organization_id,patient_id,patient_name,patient_phone,doctor_name,followup_type,reason,priority,due_at,status,ai_call_enabled,ai_call_status,ai_call_attempts,preferred_language,recommended_tests,last_called_at",
     )
     .eq("ai_call_enabled", true)
     .in("status", ["pending", "notified"])
@@ -187,7 +187,7 @@ export async function GET(request: Request) {
         admin
           .from("voice_agent_configs")
           .select("virtual_number")
-          .eq("organization_id", orgId)
+          .eq("org_id", orgId)
           .maybeSingle(),
         checkFeatureEntitlement(orgId, "voice_ai_agent"),
       ]);

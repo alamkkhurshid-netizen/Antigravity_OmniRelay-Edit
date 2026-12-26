@@ -1,4 +1,5 @@
 import type { Database, TemplateData } from "../_shared/supabase.ts";
+import { createUnsecureClient } from "../_shared/supabase.ts";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import * as log from "../_shared/logger.ts";
 import { HTTPException } from "jsr:@hono/hono/http-exception";
@@ -13,7 +14,7 @@ async function getBusinessCredentials(
 ): Promise<{ waba_id: string; access_token: string }> {
   const { data, error } = await client
     .from("organizations_addresses")
-    .select("extra->>waba_id, extra->>access_token")
+    .select("extra")
     .eq("organization_id", organization_id)
     .eq("address", organization_address)
     .single();
@@ -26,7 +27,39 @@ async function getBusinessCredentials(
     });
   }
 
-  return data;
+  const extra = (data.extra ?? {}) as Record<string, unknown>;
+  const waba_id = typeof extra.waba_id === "string" ? extra.waba_id : "";
+  let access_token = typeof extra.access_token === "string" ? extra.access_token : "";
+
+  if (!access_token) {
+    try {
+      const adminClient = createUnsecureClient();
+      const { data: vaultToken } = await adminClient.rpc("get_whatsapp_access_token", {
+        p_organization_id: organization_id,
+        p_phone_number_id: organization_address,
+      });
+      if (typeof vaultToken === "string" && vaultToken.trim()) {
+        access_token = vaultToken.trim();
+      }
+    } catch (rpcErr) {
+      log.warn("Vault token lookup failed in templates.ts", { error: String(rpcErr) });
+    }
+  }
+
+  if (!access_token) {
+    access_token =
+      Deno.env.get("WHATSAPP_SYSTEM_TOKEN") ||
+      Deno.env.get("META_SYSTEM_USER_ACCESS_TOKEN") ||
+      "";
+  }
+
+  if (!waba_id || !access_token) {
+    throw new HTTPException(403, {
+      message: "Could not resolve WhatsApp WABA ID or access token",
+    });
+  }
+
+  return { waba_id, access_token };
 }
 
 export async function listTemplates(

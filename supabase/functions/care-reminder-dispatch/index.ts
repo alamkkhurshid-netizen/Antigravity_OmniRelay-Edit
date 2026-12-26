@@ -15,6 +15,7 @@ type Run = {
     title: string;
     instructions: string | null;
     reminder_type: string;
+    created_at?: string | null;
   };
   patient: { full_name: string; phone: string | null; care_communications_consent: boolean };
 };
@@ -70,7 +71,7 @@ Deno.serve(async (request) => {
     const claimedRun = raw as unknown as Omit<Run, "reminder" | "patient">;
     const { data: details } = await client
       .from("care_reminder_runs")
-      .select("id,organization_id,patient_id,reminder_id,attempt_count,max_attempts,reminder:care_reminders(title,instructions,reminder_type),patient:patient_profiles(full_name,phone,care_communications_consent)")
+      .select("id,organization_id,patient_id,reminder_id,attempt_count,max_attempts,reminder:care_reminders(title,instructions,reminder_type,created_at),patient:patient_profiles(full_name,phone,care_communications_consent)")
       .eq("id", claimedRun.id)
       .single();
     if (!details) {
@@ -198,6 +199,29 @@ Deno.serve(async (request) => {
       continue;
     }
 
+    const summaryText = [run.reminder.title, run.reminder.instructions]
+      .map((s) => (s || "").trim())
+      .filter(Boolean)
+      .join(" — ")
+      .slice(0, 900) || "Scheduled reminder";
+
+    const visitDateStr = run.reminder.created_at
+      ? new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" }).format(new Date(run.reminder.created_at))
+      : "recent visit";
+
+    const bodyParameters = run.reminder.reminder_type === "follow_up"
+      ? [
+          { type: "text", text: patient.full_name },
+          { type: "text", text: organization?.name || "Your care team" },
+          { type: "text", text: visitDateStr },
+          { type: "text", text: summaryText },
+        ]
+      : [
+          { type: "text", text: patient.full_name },
+          { type: "text", text: organization?.name || "Your clinic" },
+          { type: "text", text: summaryText },
+        ];
+
     const { data: message, error: messageError } = await client.from("messages").insert({
       organization_id: run.organization_id,
       conversation_id: conversation.id,
@@ -214,18 +238,7 @@ Deno.serve(async (request) => {
           language: { code: template.language_code || "en" },
           components: [{
             type: "body",
-            parameters: [
-              { type: "text", text: patient.full_name },
-              { type: "text", text: organization?.name || "Your clinic" },
-              {
-                type: "text",
-                text: [run.reminder.title, run.reminder.instructions]
-                  .map((s) => (s || "").trim())
-                  .filter(Boolean)
-                  .join(" — ")
-                  .slice(0, 900) || "Scheduled reminder",
-              },
-            ],
+            parameters: bodyParameters,
           }],
         },
       },

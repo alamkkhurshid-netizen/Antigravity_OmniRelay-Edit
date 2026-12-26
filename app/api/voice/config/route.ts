@@ -37,7 +37,7 @@ export async function GET() {
       bot_name: "Maya",
       agent_persona: "receptionist",
       voice_id: "sonic-english-indian-1",
-      virtual_number: "08047291019",
+      virtual_number: "",
       receptionist_phone: "",
       greeting_message: `Hello! Thank you for calling ${organization.name || "our clinic"}. How can I assist you with your appointment today?`,
       primary_language: "en-IN",
@@ -97,8 +97,8 @@ export async function GET() {
       }
     }
 
-    if (!effectiveConfig.virtual_number || effectiveConfig.virtual_number === "08047283676") {
-      effectiveConfig.virtual_number = "08047291019";
+    if (effectiveConfig.virtual_number === "08047283676") {
+      effectiveConfig.virtual_number = "";
     }
 
     return NextResponse.json({
@@ -185,7 +185,7 @@ export async function POST(request: Request) {
       bot_name: body.bot_name?.trim() || (businessVertical === "retail" ? "Priya" : businessVertical === "hospitality" ? "Aria" : "Maya"),
       agent_persona: body.agent_persona || "receptionist",
       voice_id: body.voice_id || "sonic-english-indian-1",
-      virtual_number: (!body.virtual_number || body.virtual_number === "08047283676") ? "08047291019" : body.virtual_number,
+      virtual_number: (!body.virtual_number || body.virtual_number === "08047283676") ? "" : String(body.virtual_number).trim(),
       receptionist_phone: body.receptionist_phone.trim(),
       greeting_message: body.greeting_message?.trim() || `Hello! Thank you for calling ${businessName}. How can I help you today?`,
       primary_language: body.primary_language || "en-IN",

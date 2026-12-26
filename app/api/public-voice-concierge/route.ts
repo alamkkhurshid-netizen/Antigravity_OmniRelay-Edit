@@ -84,23 +84,85 @@ function normalizeQuestionKey(text: string): string {
 
 async function transcribeWithGroqWhisper(audioFile: Blob): Promise<string | null> {
   const groqKey = cleanEnvValue(process.env.GROQ_API_KEY, "GROQ_API_KEY");
-  if (!groqKey) return null;
-  try {
-    const fd = new FormData();
-    fd.append("file", audioFile, "voice.webm");
-    fd.append("model", "whisper-large-v3-turbo");
-    fd.append("response_format", "json");
-    const res = await fetch("https://api.groq.com/openai/v1/audio/transcriptions", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${groqKey}` },
-      body: fd,
-    });
-    if (!res.ok) return null;
-    const data = (await res.json()) as { text?: string };
-    return data.text ? data.text.trim() : null;
-  } catch {
-    return null;
+  if (groqKey) {
+    try {
+      const fd = new FormData();
+      fd.append("file", audioFile, "voice.webm");
+      fd.append("model", "whisper-large-v3-turbo");
+      fd.append("response_format", "json");
+      const res = await fetch("https://api.groq.com/openai/v1/audio/transcriptions", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${groqKey}` },
+        body: fd,
+      });
+      if (res.ok) {
+        const data = (await res.json()) as { text?: string };
+        if (data.text?.trim()) return data.text.trim();
+      }
+    } catch {
+      // fall through to OpenAI / Gemini
+    }
   }
+
+  const openaiKey = cleanEnvValue(process.env.OPENAI_API_KEY, "OPENAI_API_KEY");
+  if (openaiKey) {
+    try {
+      const fd = new FormData();
+      fd.append("file", audioFile, "voice.webm");
+      fd.append("model", "whisper-1");
+      fd.append("response_format", "json");
+      const res = await fetch("https://api.openai.com/v1/audio/transcriptions", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${openaiKey}` },
+        body: fd,
+      });
+      if (res.ok) {
+        const data = (await res.json()) as { text?: string };
+        if (data.text?.trim()) return data.text.trim();
+      }
+    } catch {
+      // fall through to Gemini
+    }
+  }
+
+  const geminiKey = cleanEnvValue(process.env.GEMINI_API_KEY, "GEMINI_API_KEY");
+  if (geminiKey) {
+    try {
+      const base64Audio = Buffer.from(await audioFile.arrayBuffer()).toString("base64");
+      const mimeType = (audioFile.type || "audio/webm").split(";")[0].trim() || "audio/webm";
+      const model = cleanEnvValue(process.env.GEMINI_MODEL, "GEMINI_MODEL") || "gemini-flash-lite-latest";
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(geminiKey)}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [
+              {
+                role: "user",
+                parts: [
+                  { text: "Transcribe this speech verbatim as plain text. Output only the spoken words." },
+                  { inlineData: { mimeType, data: base64Audio } },
+                ],
+              },
+            ],
+            generationConfig: { temperature: 0, maxOutputTokens: 256 },
+          }),
+        },
+      );
+      if (res.ok) {
+        const json = (await res.json().catch(() => null)) as {
+          candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+        } | null;
+        const text = json?.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("").trim() || "";
+        if (text) return text;
+      }
+    } catch {
+      // exhausted fallbacks
+    }
+  }
+
+  return null;
 }
 
 async function generateRagReply({

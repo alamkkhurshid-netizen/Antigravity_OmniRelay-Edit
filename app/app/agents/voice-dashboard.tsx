@@ -50,15 +50,15 @@ export function VoiceDashboard({
     return {
       ...initialConfig,
       virtual_number:
-        !initialConfig.virtual_number || initialConfig.virtual_number === "08047283676"
-          ? "08047291019"
-          : initialConfig.virtual_number,
+        initialConfig.virtual_number === "08047283676"
+          ? ""
+          : initialConfig.virtual_number || "",
     };
   });
   const [isWizardOpen, setIsWizardOpen] = useState(!initialConfig?.onboarding_completed);
   const [expandedLogId, setExpandedLogId] = useState<string | null>(null);
 
-  const virtualNumber = (!config?.virtual_number || config?.virtual_number === "08047283676") ? "08047291019" : config.virtual_number;
+  const virtualNumber = config?.virtual_number === "08047283676" ? "" : config?.virtual_number || "";
 
   const totalMinutes = callLogs.reduce((acc, log) => acc + (log.duration_seconds || 0), 0) / 60;
   const totalCost = callLogs.reduce((acc, log) => acc + (log.cost_inr || 0), 0);

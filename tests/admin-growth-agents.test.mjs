@@ -79,7 +79,8 @@ test("Admin Agent & Growth Officer migration, scanners, atomic executors, and RA
   const remindersCron = readFileSync(new URL("../app/api/cron/reminders/route.ts", import.meta.url), "utf8");
   assert.match(remindersCron, /runAdminScanForOrg/);
   assert.match(remindersCron, /runGrowthScanForOrg/);
-  assert.match(remindersCron, /premium_admin_agent_active\.eq\.true/);
+  assert.match(remindersCron, /premium_admin_agent_active/);
+  assert.match(remindersCron, /checkFeatureEntitlement/);
 
   const { OMNIRELAY_MASTER_KNOWLEDGE, searchMasterKnowledge } = await import(
     "../lib/omni-relay-knowledge-corpus.ts"

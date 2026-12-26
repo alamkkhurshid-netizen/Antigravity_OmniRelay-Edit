@@ -5,6 +5,8 @@ import { TemplateReadiness } from "./template-readiness";
 import { WorkspaceHero } from "@/components/workspace-hero";
 import { CheckCircle2, Clock3, FileCheck2, PlugZap } from "lucide-react";
 import { STANDARD_TEMPLATES } from "@/app/api/integrations/templates/route";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { syncClinicStandardTemplates } from "@/lib/whatsapp/meta-template-sync";
 
 export default async function IntegrationsPage() {
   const {supabase,organization,isVisitingDoctorOnly}=await getWorkspace();
@@ -22,32 +24,27 @@ export default async function IntegrationsPage() {
   ]);
 
   let templateList = templates ?? [];
-  const needsSync = STANDARD_TEMPLATES.some((spec) => {
-    const existing = templateList.find((t) => t.event_type === spec.event_type);
-    return !existing || existing.provider_template_name !== spec.provider_template_name || existing.status !== "approved";
-  });
+  const isWhatsAppConnectedNow =
+    connection?.status === "live" ||
+    connection?.status === "connected" ||
+    connection?.status === "acceptance_testing" ||
+    connection?.status === "test";
 
-  if (needsSync) {
-    const seedRows = STANDARD_TEMPLATES.map((s) => ({
-      organization_id: organization.id,
-      channel: "whatsapp",
-      event_type: s.event_type,
-      provider_template_name: s.provider_template_name,
-      language_code: s.language_code,
-      status: "approved",
-      variable_map: s.variable_map,
-    }));
-    const { error: seedErr } = await supabase
+  const hasMissingTemplates = STANDARD_TEMPLATES.some((spec) => {
+    const existing = templateList.find((t) => t.event_type === spec.event_type);
+    return !existing || existing.provider_template_name !== spec.provider_template_name;
+  });
+  const hasPendingTemplates = templateList.some((t) => t.status === "submitted" || t.status === "draft");
+
+  if (hasMissingTemplates || (isWhatsAppConnectedNow && hasPendingTemplates)) {
+    const admin = createAdminClient();
+    await syncClinicStandardTemplates(admin, organization.id).catch(() => null);
+    const { data: refreshed } = await supabase
       .from("channel_message_templates")
-      .upsert(seedRows, { onConflict: "organization_id,channel,event_type,language_code" });
-    if (seedErr && seedErr.message?.includes("channel_message_templates_event_type_check")) {
-      await supabase
-        .from("channel_message_templates")
-        .upsert(seedRows.filter((r) => r.event_type !== "booking_resume"), {
-          onConflict: "organization_id,channel,event_type,language_code",
-        });
-    }
-    const { data: refreshed } = await supabase.from("channel_message_templates").select("id,event_type,provider_template_name,language_code,status,variable_map").eq("organization_id", organization.id).eq("channel", "whatsapp").order("event_type");
+      .select("id,event_type,provider_template_name,language_code,status,variable_map")
+      .eq("organization_id", organization.id)
+      .eq("channel", "whatsapp")
+      .order("event_type");
     if (refreshed && refreshed.length > 0) {
       templateList = refreshed;
     }

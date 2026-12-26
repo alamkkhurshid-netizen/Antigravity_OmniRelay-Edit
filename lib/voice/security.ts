@@ -119,7 +119,15 @@ export async function resolveAuthorizedCallerId(
   organizationId: string,
   requestedCallerId?: string | null
 ): Promise<{ callerId: string; authorized: boolean }> {
-  const defaultSystemDids = new Set(["08047291019", "08047283676", "918031008500", "+918031008500"]);
+  const defaultSystemDids = new Set(
+    [
+      process.env.SANDBOX_CALLER_ID,
+      process.env.PLIVO_CALLER_ID,
+      process.env.DEFAULT_VOICE_DID,
+    ]
+      .filter((v): v is string => Boolean(v && v.trim()))
+      .map((v) => v.trim())
+  );
   const cleanReq = (requestedCallerId || "").trim();
 
   const { data: cfg } = await supabase
@@ -135,7 +143,7 @@ export async function resolveAuthorizedCallerId(
 
   if (!cleanReq) {
     return {
-      callerId: cfg?.vmn_number || cfg?.virtual_number || "08047291019",
+      callerId: cfg?.vmn_number || cfg?.virtual_number || cfg?.forwarding_phone_number || process.env.PLIVO_CALLER_ID || "",
       authorized: true,
     };
   }

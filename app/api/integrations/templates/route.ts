@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { getWorkspace } from "@/lib/workspace";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { syncClinicStandardTemplates } from "@/lib/whatsapp/meta-template-sync";
 
 export const STANDARD_TEMPLATES = [
   {
@@ -379,66 +381,9 @@ export async function POST(request: Request) {
       targetSpecs = STANDARD_TEMPLATES.filter((s) => s.group_key === groupKey);
     }
 
-    if (action === "activate_all" || action === "activate_group") {
-      const DB_ALLOWED_EVENTS = new Set([
-        "confirmation",
-        "reminder_24h",
-        "reminder_2h",
-        "follow_up",
-        "cancellation",
-        "reschedule",
-        "care_campaign",
-        "marketing_campaign",
-        "emergency_notice",
-        "booking_otp",
-        "doctor_queue",
-        "care_reminder",
-        "payment_action",
-        "payment_confirmation",
-        "care_pass_invite",
-        "express_followup_reminder",
-        "doctor_doc_id_welcome",
-        "doctor_daily_roster_summary",
-        "doctor_patient_message_alert",
-        "booking_resume",
-        "opd_delay_notice",
-        "queue_turn_alert",
-      ]);
-
-      const rowsToUpsert = targetSpecs
-        .filter((item) => DB_ALLOWED_EVENTS.has(item.event_type))
-        .map((item) => ({
-          organization_id: organization.id,
-          channel: "whatsapp",
-          event_type: item.event_type,
-          provider_template_name: item.provider_template_name,
-          language_code: item.language_code,
-          status: "approved",
-          variable_map: item.variable_map,
-          updated_at: nowIso,
-        }));
-
-      let { data: upserted, error: upErr } = await supabase
-        .from("channel_message_templates")
-        .upsert(rowsToUpsert, { onConflict: "organization_id,channel,event_type,language_code" })
-        .select();
-
-      // Graceful fallback if latest event_type migration hasn't been applied to the active database yet
-      if (upErr && upErr.message?.includes("channel_message_templates_event_type_check")) {
-        const compatibleRows = rowsToUpsert.filter(
-          (r) => !["booking_resume", "opd_delay_notice", "queue_turn_alert"].includes(r.event_type)
-        );
-        const retry = await supabase
-          .from("channel_message_templates")
-          .upsert(compatibleRows, { onConflict: "organization_id,channel,event_type,language_code" })
-          .select();
-        upserted = retry.data;
-        upErr = retry.error;
-      }
-
-      if (upErr) {
-        return NextResponse.json({ error: upErr.message }, { status: 400 });
-      }
+    if (action === "activate_all" || action === "activate_group" || action === "sync_status") {
+      const admin = createAdminClient();
+      const syncResult = await syncClinicStandardTemplates(admin, organization.id, targetSpecs);
 
       // Also ensure whatsapp_booking_settings exists and is enabled
       const { data: existingSettings } = await supabase
@@ -488,11 +433,20 @@ export async function POST(request: Request) {
         });
       }
 
+      const { data: refreshed } = await supabase
+        .from("channel_message_templates")
+        .select("*")
+        .eq("organization_id", organization.id)
+        .eq("channel", "whatsapp");
+
       return NextResponse.json({
         success: true,
         action,
-        count: upserted?.length ?? rowsToUpsert.length,
-        message: `Activated ${rowsToUpsert.length} templates in Synthycon and enabled WhatsApp Booking Concierge.`,
+        count: refreshed?.length ?? targetSpecs.length,
+        sync: syncResult,
+        message: syncResult.metaConnected
+          ? `Synced ${refreshed?.length ?? targetSpecs.length} templates with Meta (${syncResult.approvedCount} approved, ${syncResult.pendingCount} pending review).`
+          : `Prepared ${refreshed?.length ?? targetSpecs.length} draft templates. Connect WhatsApp to auto-submit to Meta.`,
       });
     }
 

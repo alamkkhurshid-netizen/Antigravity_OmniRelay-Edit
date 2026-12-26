@@ -344,7 +344,7 @@ export function calculateGeoBundleQuote(params: {
 
 export interface EntitlementCheckResult {
   allowed: boolean;
-  status: "active" | "trialing" | "past_due" | "suspended" | "cancelled";
+  status: "active" | "trialing" | "past_due" | "suspended" | "cancelled" | "expired";
   planId: string;
   reason?: string;
 }
@@ -377,13 +377,13 @@ export async function checkFeatureEntitlement(
 
   const status = (ent.status as EntitlementCheckResult["status"]) || "trialing";
 
-  // Hard stop on suspended tenants
-  if (status === "suspended") {
+  // Hard stop on suspended, cancelled, or expired tenants
+  if (status === "suspended" || status === "cancelled" || status === "expired") {
     return {
       allowed: false,
-      status: "suspended",
+      status,
       planId: ent.plan_id || "none",
-      reason: "Workspace is suspended due to administrative hold or unpaid subscription.",
+      reason: "Workspace subscription is inactive or expired. Please renew your plan to continue.",
     };
   }
 
@@ -473,7 +473,7 @@ export async function checkOrganizationQuota(
 
   const planKey = normalizePlanId(ent?.plan_id);
   const planDef = SAAS_PLANS[planKey];
-  if (!ent || ent.status === "suspended") {
+  if (!ent || ent.status === "suspended" || ent.status === "cancelled" || ent.status === "expired") {
     return {
       allowed: false,
       current: 0,

@@ -129,24 +129,38 @@ export async function sendApprovedWhatsAppTemplate(params: {
     .select("external_phone_number_id, status")
     .eq("organization_id", params.organizationId)
     .eq("channel", "whatsapp")
-    .in("status", ["live", "test"])
+    .in("status", ["live", "connected", "test"])
     .maybeSingle();
 
   let phoneId = process.env.WHATSAPP_PHONE_ID || "";
   let accessToken = process.env.WHATSAPP_SYSTEM_TOKEN || process.env.META_SYSTEM_USER_ACCESS_TOKEN || "";
 
   if (connection?.external_phone_number_id) {
-    const { data: addressRow } = await params.admin
-      .from("organizations_addresses")
-      .select("extra")
-      .eq("organization_id", params.organizationId)
-      .eq("address", connection.external_phone_number_id)
-      .eq("service", "whatsapp")
-      .maybeSingle();
-    const extra = addressRow?.extra as { access_token?: string } | null;
-    if (extra?.access_token) {
-      phoneId = connection.external_phone_number_id;
-      accessToken = extra.access_token;
+    phoneId = connection.external_phone_number_id;
+    try {
+      const { data: vaultToken } = await params.admin.rpc("get_whatsapp_access_token", {
+        p_organization_id: params.organizationId,
+        p_phone_number_id: connection.external_phone_number_id,
+      });
+      if (typeof vaultToken === "string" && vaultToken.trim()) {
+        accessToken = vaultToken.trim();
+      }
+    } catch {
+      // fallback below
+    }
+
+    if (!accessToken || accessToken === (process.env.WHATSAPP_SYSTEM_TOKEN || process.env.META_SYSTEM_USER_ACCESS_TOKEN || "")) {
+      const { data: addressRow } = await params.admin
+        .from("organizations_addresses")
+        .select("extra")
+        .eq("organization_id", params.organizationId)
+        .eq("address", connection.external_phone_number_id)
+        .eq("service", "whatsapp")
+        .maybeSingle();
+      const extra = addressRow?.extra as { access_token?: string } | null;
+      if (extra?.access_token) {
+        accessToken = extra.access_token;
+      }
     }
   }
 
@@ -274,24 +288,38 @@ export async function sendSessionTextWhatsApp(params: {
     .select("external_phone_number_id, status")
     .eq("organization_id", params.organizationId)
     .eq("channel", "whatsapp")
-    .in("status", ["live", "test"])
+    .in("status", ["live", "connected", "test"])
     .maybeSingle();
 
   let phoneId = process.env.WHATSAPP_PHONE_ID || "";
   let accessToken = process.env.WHATSAPP_SYSTEM_TOKEN || process.env.META_SYSTEM_USER_ACCESS_TOKEN || "";
 
   if (connection?.external_phone_number_id) {
-    const { data: addressRow } = await params.admin
-      .from("organizations_addresses")
-      .select("extra")
-      .eq("organization_id", params.organizationId)
-      .eq("address", connection.external_phone_number_id)
-      .eq("service", "whatsapp")
-      .maybeSingle();
-    const extra = addressRow?.extra as { access_token?: string } | null;
-    if (extra?.access_token) {
-      phoneId = connection.external_phone_number_id;
-      accessToken = extra.access_token;
+    phoneId = connection.external_phone_number_id;
+    try {
+      const { data: vaultToken } = await params.admin.rpc("get_whatsapp_access_token", {
+        p_organization_id: params.organizationId,
+        p_phone_number_id: connection.external_phone_number_id,
+      });
+      if (typeof vaultToken === "string" && vaultToken.trim()) {
+        accessToken = vaultToken.trim();
+      }
+    } catch {
+      // fallback below
+    }
+
+    if (!accessToken || accessToken === (process.env.WHATSAPP_SYSTEM_TOKEN || process.env.META_SYSTEM_USER_ACCESS_TOKEN || "")) {
+      const { data: addressRow } = await params.admin
+        .from("organizations_addresses")
+        .select("extra")
+        .eq("organization_id", params.organizationId)
+        .eq("address", connection.external_phone_number_id)
+        .eq("service", "whatsapp")
+        .maybeSingle();
+      const extra = addressRow?.extra as { access_token?: string } | null;
+      if (extra?.access_token) {
+        accessToken = extra.access_token;
+      }
     }
   }
 

@@ -22,6 +22,10 @@ import {
   performEmbeddedSignup,
   SignupPayload,
 } from "./embedded_signup.ts";
+import {
+  seedDefaultBookingConcierge,
+  syncStandardTemplatesForWaba,
+} from "./standard_templates.ts";
 import { type User } from "@supabase/supabase-js";
 
 type TemplatePayload = {
@@ -317,6 +321,17 @@ api.post("/signup", requireRoles(["owner"]), async (c) => {
   try {
     const address = await performEmbeddedSignup(unsecureClient, payload);
 
+    await seedDefaultBookingConcierge(unsecureClient, payload.organization_id).catch(
+      (seedErr) => log.warn("Auto concierge seed failed (non-fatal)", { error: String(seedErr) }),
+    );
+    await syncStandardTemplatesForWaba(unsecureClient, {
+      organization_id: payload.organization_id,
+      organization_address: address.address,
+      waba_id: payload.waba_id,
+    }).catch((tplErr) =>
+      log.warn("Auto template submission failed (non-fatal)", { error: String(tplErr) })
+    );
+
     log.info("Signup completed", {
       organization_id: payload.organization_id,
       address: address.address,
@@ -486,6 +501,17 @@ api.post("/onboard", async (c) => {
   // token stays active on failure, so the customer can retry.
   try {
     const address = await performEmbeddedSignup(client, payload);
+
+    await seedDefaultBookingConcierge(client, tokenData.organization_id).catch(
+      (seedErr) => log.warn("Onboard concierge seed failed (non-fatal)", { error: String(seedErr) }),
+    );
+    await syncStandardTemplatesForWaba(client, {
+      organization_id: tokenData.organization_id,
+      organization_address: address.address,
+      waba_id: payload.waba_id,
+    }).catch((tplErr) =>
+      log.warn("Onboard template submission failed (non-fatal)", { error: String(tplErr) })
+    );
 
     // Connected — mark the link used. This is the function's authoritative
     // status write, derived from the actual onboarding outcome. The status guard

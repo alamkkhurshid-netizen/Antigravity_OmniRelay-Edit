@@ -3,6 +3,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { timingSafeTokenEqual } from "@/lib/voice/security";
 import { checkFeatureEntitlement } from "@/lib/billing/subscription";
 import { dispatchPatientVaultWhatsapp } from "@/lib/patient/send-rx-whatsapp";
+import { resolveClinicWhatsAppCredentials } from "@/lib/whatsapp/meta-template-sync";
 import { GET as runDoctorShiftAlerts } from "../doctor-shift-alerts/route";
 import { runAdminScanForOrg } from "@/lib/agents/admin-scanner";
 import { runGrowthScanForOrg } from "@/lib/agents/growth-scanner";
@@ -43,7 +44,12 @@ interface ClaimedDoctorQueue {
   booking_count: number;
 }
 
-async function sendMetaTemplate(phone: string, template: Record<string, unknown>): Promise<{ success: boolean; wamid?: string; error?: string }> {
+async function sendMetaTemplate(
+  admin: ReturnType<typeof createAdminClient>,
+  organizationId: string,
+  phone: string,
+  template: Record<string, unknown>,
+): Promise<{ success: boolean; wamid?: string; error?: string }> {
   const cleanPhone = phone.replace(/\D/g, "");
   const normalizedPhone = cleanPhone.startsWith("91") && cleanPhone.length === 12
     ? cleanPhone
@@ -51,12 +57,21 @@ async function sendMetaTemplate(phone: string, template: Record<string, unknown>
       ? `91${cleanPhone}`
       : cleanPhone;
 
-  const url = `https://graph.facebook.com/v21.0/${WHATSAPP_PHONE_ID}/messages`;
+  const clinicCreds = await resolveClinicWhatsAppCredentials(admin, organizationId).catch(() => null);
+  const phoneId = clinicCreds?.phoneNumberId || WHATSAPP_PHONE_ID;
+  const token = clinicCreds?.accessToken || WHATSAPP_SYSTEM_TOKEN;
+  const graphVersion = clinicCreds?.graphVersion || "v21.0";
+
+  if (!phoneId || !token) {
+    return { success: false, error: "WhatsApp Cloud API credentials are not configured." };
+  }
+
+  const url = `https://graph.facebook.com/${graphVersion}/${phoneId}/messages`;
   try {
     const res = await fetch(url, {
       method: "POST",
       headers: {
-        Authorization: `Bearer ${WHATSAPP_SYSTEM_TOKEN}`,
+        Authorization: `Bearer ${token}`,
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
@@ -91,9 +106,6 @@ async function handleReminderDispatch(request: Request) {
   const token = (request.headers.get("authorization") || "").replace(/^Bearer\s+/i, "").trim();
   if (!cronSecret || !timingSafeTokenEqual(token, cronSecret)) {
     return NextResponse.json({ error: "Unauthorized cron invocation" }, { status: 401 });
-  }
-  if (!WHATSAPP_PHONE_ID || !WHATSAPP_SYSTEM_TOKEN) {
-    return NextResponse.json({ error: "WhatsApp cron credentials are not configured." }, { status: 500 });
   }
 
   let admin;
@@ -174,10 +186,10 @@ async function handleReminderDispatch(request: Request) {
           }
 
           const patientName = appt.customer_name || "Patient";
-          const rawDocName = appt.resource?.name || "Khurshid Alam";
+          const rawDocName = appt.resource?.name || "Clinic Doctor";
           const cleanDoc = rawDocName.replace(/^Dr\.?\s+/i, "");
-          const clinicName = appt.organization?.name || "Dr Alam Clinic";
-          const chamberName = appt.location?.name || "Ranikuthi Chamber";
+          const clinicName = appt.organization?.name || "Your Clinic";
+          const chamberName = appt.location?.name || "Main Chamber";
           const serviceName = appt.service?.name || "OPD Consultation";
           const feeLabel = appt.service?.price_paise ? `₹${Math.round(appt.service.price_paise / 100)}` : "Standard OPD";
           const ref = `OR-${appt.id.replace(/-/g, "").slice(0, 6).toUpperCase()}`;
@@ -223,7 +235,6 @@ async function handleReminderDispatch(request: Request) {
                   { type: "text", text: dateStr },
                   { type: "text", text: timeStr },
                   { type: "text", text: chamberName },
-                  { type: "text", text: feeLabel },
                   { type: "text", text: ref }
                 ]
               }]
@@ -239,7 +250,7 @@ async function handleReminderDispatch(request: Request) {
           }
 
           const recipientPhone = item.recipient || appt.customer_phone || "";
-          const metaResult = await sendMetaTemplate(recipientPhone, templatePayload);
+          const metaResult = await sendMetaTemplate(admin, item.organization_id, recipientPhone, templatePayload);
 
           if (metaResult.success && metaResult.wamid) {
             await admin
@@ -325,8 +336,8 @@ async function handleReminderDispatch(request: Request) {
           const exactCount = liveAppointmentCount ?? item.booking_count ?? 0;
 
           const docName = resource.name.replace(/^Dr\.?\s+/i, "");
-          const clinicName = organization?.name || "Dr Alam Clinic";
-          const chamberName = (rule as { location?: { name?: string } }).location?.name || "Ranikuthi Chamber";
+          const clinicName = organization?.name || "Your Clinic";
+          const chamberName = (rule as { location?: { name?: string } }).location?.name || "Main Chamber";
           const shiftDateFormatted = new Intl.DateTimeFormat("en-IN", {
             day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Asia/Kolkata"
           }).format(new Date(item.shift_starts_at));
@@ -348,7 +359,7 @@ async function handleReminderDispatch(request: Request) {
           };
 
           const doctorPhone = item.recipient_phone || profile.contact_phone || "";
-          const metaResult = await sendMetaTemplate(doctorPhone, templatePayload);
+          const metaResult = await sendMetaTemplate(admin, item.organization_id, doctorPhone, templatePayload);
 
           if (metaResult.success && metaResult.wamid) {
             await admin
@@ -464,23 +475,27 @@ async function handleReminderDispatch(request: Request) {
     const { data: agentOrgs } = await admin
       .from("organizations")
       .select("id, premium_admin_agent_active, premium_growth_agent_active, last_admin_scan_at, last_growth_scan_at")
-      .or("premium_admin_agent_active.eq.true,premium_growth_agent_active.eq.true")
       .or(`last_admin_scan_at.is.null,last_admin_scan_at.lt.${scanCooldown},last_growth_scan_at.is.null,last_growth_scan_at.lt.${scanCooldown}`)
       .order("last_admin_scan_at", { ascending: true, nullsFirst: true })
       .limit(20);
 
     for (const aOrg of agentOrgs ?? []) {
+      const orgId = String(aOrg.id);
+      const ent = await checkFeatureEntitlement(orgId, "whatsapp_reminders").catch(() => null);
+      const adminAllowed = aOrg.premium_admin_agent_active === true || Boolean(ent?.allowed);
+      const growthAllowed = aOrg.premium_growth_agent_active === true || Boolean(ent?.allowed);
+
       const adminDue = !aOrg.last_admin_scan_at || aOrg.last_admin_scan_at < scanCooldown;
-      if (aOrg.premium_admin_agent_active === true && adminDue) {
-        await runAdminScanForOrg(admin, String(aOrg.id), {
+      if (adminAllowed && adminDue) {
+        await runAdminScanForOrg(admin, orgId, {
           runSilentMaintenance: true,
           sendMorningBrief: true,
         }).catch(() => null);
         results.admin_scans_completed++;
       }
       const growthDue = !aOrg.last_growth_scan_at || aOrg.last_growth_scan_at < scanCooldown;
-      if (aOrg.premium_growth_agent_active === true && growthDue) {
-        await runGrowthScanForOrg(admin, String(aOrg.id)).catch(() => null);
+      if (growthAllowed && growthDue) {
+        await runGrowthScanForOrg(admin, orgId).catch(() => null);
         results.growth_scans_completed++;
       }
     }

@@ -27,8 +27,27 @@ function statusOf(value?: string) {
 
 async function reconcile(connection: Connection, address?: Address) {
   const phoneNumberId = connection.external_phone_number_id;
-  const token = address?.extra?.access_token;
-  if (!phoneNumberId || !token) return { checked: false, changed: false };
+  if (!phoneNumberId) return { checked: false, changed: false };
+  let token = "";
+  try {
+    const { data: vaultToken } = await db.rpc("get_whatsapp_access_token", {
+      p_organization_id: connection.organization_id,
+      p_phone_number_id: phoneNumberId,
+    });
+    if (typeof vaultToken === "string" && vaultToken.trim()) {
+      token = vaultToken.trim();
+    }
+  } catch {
+    // fallback below
+  }
+  if (!token) {
+    token =
+      address?.extra?.access_token ||
+      Deno.env.get("WHATSAPP_SYSTEM_TOKEN") ||
+      Deno.env.get("META_SYSTEM_USER_ACCESS_TOKEN") ||
+      "";
+  }
+  if (!token) return { checked: false, changed: false };
 
   const response = await fetch(
     `https://graph.facebook.com/${graphVersion}/${encodeURIComponent(phoneNumberId)}?fields=id,display_phone_number,verified_name,quality_rating,code_verification_status`,
