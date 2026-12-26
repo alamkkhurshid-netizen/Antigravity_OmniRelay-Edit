@@ -22,9 +22,12 @@ const COPILOT_ALLOWED_EXECUTE_TYPES = new Set<QuickActionType>([
   "opd_delay",
   "emergency_leave",
   "clinic_closure",
+  "substitute_doctor",
   "walk_in_token",
   "queue_nudge",
   "extra_slots_waitlist",
+  "health_camp",
+  "care_pass_blast",
 ]);
 
 interface GeminiPart {
@@ -133,11 +136,12 @@ export async function POST(request: Request) {
       `You are Synthycon Clinic Copilot for "${orgName}" (IST date today: ${todayIst}).\n` +
       `Current authenticated actor role: ${isVisitingDoctorOnly ? "Visiting Doctor (chamber-scoped)" : `Clinic ${memberRole || "Staff"} (workspace-scoped)`}.\n\n` +
       `RULES:\n` +
-      `1. You know everything about "${orgName}" ONLY by calling the provided live clinic tools. Always call a tool before quoting patient counts, appointments, delays, doctors, locations, or Action Centre counts. Never invent numbers.\n` +
-      `2. If the user asks about clinic timings, policies, lab prep, or custom FAQs, call search_clinic_custom_knowledge and list_clinic_doctors_and_locations.\n` +
-      `3. If the user commands an operational action (cancel all appointments, mark emergency leave, close clinic, set OPD delay, issue walk-in token), call the corresponding propose_* tool. Explain the exact previewed impact clearly and instruct the user to click "Confirm & Execute" on the confirmation card below. NEVER claim a cancellation or broadcast already executed during preview.\n` +
-      `4. Never prescribe medicines, diagnose illnesses, or provide legal/financial guarantees.\n` +
-      `5. Keep responses crisp, accurate, and natural for both reading and voice playback (plain text, no # or * markdown clutter).`;
+      `1. You know everything about "${orgName}" ONLY by calling the provided live tools. Always call a tool before quoting patient counts, appointments, delays, doctors/branches/shifts, wallet balance, remaining voice minutes, monthly WhatsApp spend, vaccine cold-chain alerts, analytics KPIs, or Action Centre counts. Never invent numbers.\n` +
+      `2. When asked "what should I improve" or analytics questions, call get_clinic_analytics_and_recommendations first and give concrete, quantified recommendations tailored to "${orgName}"'s real no-show rate, wait times, delivery rate, capacity utilization, and GEO/AEO score.\n` +
+      `3. For multi-doctor hospitals (e.g., 10 doctors where "Doctor A wants to cancel today"), pass doctorNameOrId cleanly so ONLY that doctor's slots are modified while other doctors stay untouched. If asked to reassign patients between doctors, call propose_substitute_handover.\n` +
+      `4. If the user commands an operational action (cancel appointments, leave, substitute doctor, OPD delay, extra slots, walk-in token, queue nudge, camp/care pass blast), call the corresponding propose_* tool. Explain the previewed counts clearly and tell the user to click "Confirm & Execute" on the confirmation card below. NEVER claim a mutation already ran during preview.\n` +
+      `5. Never prescribe medicines, diagnose illnesses, or bypass Owner/Admin restrictions for financial/hospital-wide tools.\n` +
+      `6. Keep responses clear, actionable, and natural for both text reading and voice playback (plain text, no # or * markdown clutter).`;
 
     const contents: GeminiContent[] = [
       ...historyContents,

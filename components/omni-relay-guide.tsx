@@ -61,10 +61,10 @@ type GuideNavAction = { label: string; href: string };
 const SAFE_INTERNAL_ROUTE = /^\/(app|book|pricing|patient)(\/[^\s\]|]*)?(\?[^\s\]|]*)?$/;
 
 const COPILOT_STARTER_PROMPTS = [
-  "How many patients do we have today?",
-  "Any missed calls or pending Action Centre items?",
-  "Delay today's OPD by 30 minutes and preview impact",
-  "Cancel all today's appointments and notify patients",
+  "How many patients do we have today across all doctors?",
+  "What is my wallet balance, voice minutes left & monthly WA cost?",
+  "Analyze this month's clinic data & what I should improve first",
+  "Cancel Doctor A's or today's clinic appointments cleanly",
 ];
 
 function extractGuideActions(rawText: string): { cleanText: string; actions: GuideNavAction[] } {
