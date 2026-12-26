@@ -8,7 +8,7 @@ export type Appointment = {
   id: string; patient_id: string | null; resource_id: string; location_id: string; service_id: string;
   customer_name: string; customer_phone: string | null; customer_email: string | null;
   starts_at: string; ends_at: string; status: string; source: string; notes: string | null; payment_status:string;
-  follow_up_at:string|null;follow_up_note:string|null;payment:Array<{payment_mode:string;amount_paise:number;status:string}>|null;
+  follow_up_at:string|null;follow_up_note:string|null;payment:Array<{payment_mode:string;amount_paise:number;status:string;provider?:string|null;settlement_mode?:string|null;upi_utr?:string|null}>|null;
   resource: { name: string } | null; location: { name: string } | null;
   service: { name: string; duration_minutes: number } | null;
 };

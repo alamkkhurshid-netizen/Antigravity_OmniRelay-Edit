@@ -454,6 +454,33 @@ export function AppointmentDrawer({
                 </dd>
               </div>
               <div><dt>Source</dt><dd>{activeAppointment.source}</dd></div>
+              {(() => {
+                const latestPayment = Array.isArray(activeAppointment.payment) ? activeAppointment.payment[0] : null;
+                const modeLabel =
+                  latestPayment?.settlement_mode === "direct_upi"
+                    ? "Direct Clinic UPI"
+                    : latestPayment?.settlement_mode === "direct_byo"
+                      ? `Direct Clinic (${latestPayment.provider ?? "Gateway"})`
+                      : latestPayment?.settlement_mode === "platform_split"
+                        ? `Synthycon Split (${latestPayment.provider ?? "Gateway"})`
+                        : latestPayment?.provider ?? activeAppointment.payment_status;
+                if (!latestPayment && activeAppointment.payment_status === "unpaid") return null;
+                return (
+                  <div>
+                    <dt>Payment</dt>
+                    <dd className="space-y-0.5">
+                      <div>
+                        <span className="font-semibold capitalize">{activeAppointment.payment_status}</span>
+                        {latestPayment?.amount_paise ? ` · ₹${Math.round(latestPayment.amount_paise / 100)}` : ""}
+                        {modeLabel ? ` · ${modeLabel}` : ""}
+                      </div>
+                      {latestPayment?.upi_utr && (
+                        <div className="font-mono text-xs text-slate-600">UTR: {latestPayment.upi_utr}</div>
+                      )}
+                    </dd>
+                  </div>
+                );
+              })()}
               {activeAppointment.notes && <div><dt>Notes</dt><dd>{activeAppointment.notes}</dd></div>}
             </dl>
 

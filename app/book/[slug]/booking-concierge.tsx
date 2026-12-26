@@ -159,6 +159,22 @@ export function BookingConcierge({ page, initialSelection }: { page: BookingPage
       });
       const verified = (await verifyResponse.json()) as Confirmation & { error?: string };
       if (!verifyResponse.ok) throw new Error(verified.error || "Unable to submit UPI reference");
+      if (initialSelection?.handoffToken) {
+        const handoffResponse = await fetch("/api/public-booking/whatsapp-handoff", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "complete",
+            handoff_token: initialSelection.handoffToken,
+            booking_reference: upiOrder.booking_reference,
+            manage_token: upiOrder.manage_token,
+          }),
+        });
+        if (!handoffResponse.ok) {
+          const handoffError = (await handoffResponse.json().catch(() => ({}))) as { error?: string };
+          throw new Error(handoffError.error || "UPI UTR saved, but WhatsApp confirmation could not finalize.");
+        }
+      }
       setConfirmation({ ...verified, booking_reference: upiOrder.booking_reference, manage_token: upiOrder.manage_token, starts_at: upiOrder.starts_at, ends_at: upiOrder.ends_at });
       setUpiOrder(null);
     } catch (error) {
@@ -328,7 +344,7 @@ export function BookingConcierge({ page, initialSelection }: { page: BookingPage
         <label><input name="marketing_consent" type="checkbox"/><span><b>Optional health updates</b>I would like to receive relevant clinic news and educational updates. I can opt out later.</span></label>
       </div></section>
       <section><header><i>6</i><div><b>Payment and review</b><span>Choose one of the payment options enabled by the clinic.</span></div></header><div className="payment-choice-grid">
-        {allowedPaymentModes.includes("full_online")&&<button type="button" className={activePaymentMode==="full_online"?"selected":""} onClick={()=>setSelectedPaymentMode("full_online")}><b>Pay full online</b><span>Pay ₹{((selectedService?.price_paise??0)/100).toLocaleString("en-IN")} now</span><small>UPI, card or netbanking via Razorpay</small></button>}
+        {allowedPaymentModes.includes("full_online")&&<button type="button" className={activePaymentMode==="full_online"?"selected":""} onClick={()=>setSelectedPaymentMode("full_online")}><b>Pay full online</b><span>Pay ₹{((selectedService?.price_paise??0)/100).toLocaleString("en-IN")} now</span><small>Direct UPI, card or netbanking</small></button>}
         {allowedPaymentModes.includes("deposit_online")&&<button type="button" className={activePaymentMode==="deposit_online"?"selected":""} onClick={()=>setSelectedPaymentMode("deposit_online")}><b>Pay deposit online</b><span>Pay ₹{((selectedService?.deposit_paise??0)/100).toLocaleString("en-IN")} now</span><small>₹{(((selectedService?.price_paise??0)-(selectedService?.deposit_paise??0))/100).toLocaleString("en-IN")} balance at clinic</small></button>}
         {allowedPaymentModes.includes("pay_at_location")&&<button type="button" className={activePaymentMode==="pay_at_location"?"selected":""} onClick={()=>setSelectedPaymentMode("pay_at_location")}><b>Pay at clinic</b><span>₹{((selectedService?.price_paise??0)/100).toLocaleString("en-IN")} due after visit</span><small>No online payment now</small></button>}
       </div></section>

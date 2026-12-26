@@ -147,13 +147,12 @@ export function OnboardingForm({
     }
 
     const chosenPlan = initialPlan.trim();
-    if (chosenPlan) {
-      await fetch("/api/onboarding/trial-plan", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ planId: chosenPlan }),
-      }).catch(() => {});
-    }
+    const targetTrialPlan = chosenPlan || (selectedTier === "premium" ? "pro_growth" : "starter");
+    await fetch("/api/onboarding/trial-plan", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ planId: targetTrialPlan }),
+    }).catch(() => {});
 
     try {
       localStorage.removeItem("omnirelay_onboarding_draft");

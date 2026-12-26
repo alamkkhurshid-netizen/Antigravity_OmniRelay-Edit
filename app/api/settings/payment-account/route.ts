@@ -164,6 +164,21 @@ export async function POST(request: Request) {
           { status: 503 }
         );
       }
+      // Verify the linked account ID exists on Razorpay Route before saving
+      try {
+        const accRes = await fetch(`https://api.razorpay.com/v2/accounts/${encodeURIComponent(cleanSplitAcc)}`, {
+          headers: { Authorization: `Basic ${btoa(`${platKey}:${platSecret}`)}` },
+        });
+        if (!accRes.ok) {
+          const accErr = (await accRes.json().catch(() => null)) as { error?: { description?: string } } | null;
+          return NextResponse.json(
+            { error: accErr?.error?.description || `Razorpay Route account '${cleanSplitAcc}' was not found or is inactive.` },
+            { status: 400 }
+          );
+        }
+      } catch {
+        return NextResponse.json({ error: "Unable to verify Razorpay Route account right now." }, { status: 503 });
+      }
       status = platKey.startsWith("rzp_test_") ? "test" : "live";
       cleanPublicKey = platKey;
     } else if (provider === "cashfree") {
