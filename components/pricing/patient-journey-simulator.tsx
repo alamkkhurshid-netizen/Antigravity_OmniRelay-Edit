@@ -90,23 +90,30 @@ export function PatientJourneySimulator({
 }) {
   const [monthlyWalkins, setMonthlyWalkins] = useState(450);
   const [enableInboundVoice, setEnableInboundVoice] = useState(true);
-  const [enableReminderCalls, setEnableReminderCalls] = useState(true);
+  const [enableFollowUpVoice, setEnableFollowUpVoice] = useState(true);
   const [enableWhatsAppRxCarePass, setEnableWhatsAppRxCarePass] = useState(true);
-  const [enableReviewCalls, setEnableReviewCalls] = useState(true);
+  const [enableReviewsGrowth, setEnableReviewsGrowth] = useState(true);
   const [enableRecallBroadcast, setEnableRecallBroadcast] = useState(false);
 
   const calc = useMemo(() => {
-    // Per-patient voice & Meta activity breakdown
+    // Per-patient voice & Meta activity breakdown aligned with shipped automations:
+    // - Inbound AI receptionist: ~35% of monthly OPD flow @ ~1.15 min/call
+    // - MoM follow-up, lab-prep & vaccine recall AI calls + missed-call recovery: ~40% of visits @ ~1.15 min/call
     const inboundMins = enableInboundVoice ? Math.round(monthlyWalkins * 0.35 * 1.15) : 0;
-    const reminderMins = enableReminderCalls ? Math.round(monthlyWalkins * 0.65 * 0.75) : 0;
-    const reviewMins = enableReviewCalls ? Math.round(monthlyWalkins * 0.55 * 0.65) : 0;
-    const totalVoiceMins = inboundMins + reminderMins + reviewMins;
+    const followUpVoiceMins = enableFollowUpVoice ? Math.round(monthlyWalkins * 0.4 * 1.15) : 0;
+    const totalVoiceMins = inboundMins + followUpVoiceMins;
 
-    // Meta pass-through WhatsApp messages (2 utility templates for booking+reminder + Rx/Care Pass link, plus optional review & recall)
-    const utilityTemplatesCount =
-      (enableWhatsAppRxCarePass ? monthlyWalkins * 2 : 0) +
-      (enableReviewCalls ? Math.round(monthlyWalkins * 0.6) : 0);
-    const marketingTemplatesCount = enableRecallBroadcast ? Math.round(monthlyWalkins * 0.25) : 0;
+    // Meta pass-through WhatsApp utility templates (0% Synthycon markup):
+    // - Core booking + Rx loop: Confirmation (1x) + T-24h (1x) + T-2h (1x) + Digital Rx / Care Pass (1x) = 4x/visit
+    // - MoM follow-up & queue/delay nudges: ~0.4x/visit when follow-up automation is active
+    // - Admin & Growth lifecycle (ADM-2/3 drop-off recovery, GRW-2 win-back, GRW-5/6 lab/vitals recall): ~0.55x/visit
+    const coreBookingWaCount = enableWhatsAppRxCarePass ? monthlyWalkins * 4 : 0;
+    const followUpWaCount = enableFollowUpVoice ? Math.round(monthlyWalkins * 0.4) : 0;
+    const growthAdminWaCount = enableReviewsGrowth ? Math.round(monthlyWalkins * 0.55) : 0;
+    const utilityTemplatesCount = coreBookingWaCount + followUpWaCount + growthAdminWaCount;
+
+    // Longitudinal Day 14/30/90/180 check-ins (GRW-1) & consented wellness camp broadcasts
+    const marketingTemplatesCount = enableRecallBroadcast ? Math.round(monthlyWalkins * 0.35) : 0;
 
     const directMetaInr =
       utilityTemplatesCount * META_UTILITY_INR + marketingTemplatesCount * META_MARKETING_INR;
@@ -114,7 +121,6 @@ export function PatientJourneySimulator({
     // Pick lowest total monthly cost Synthycon tier matching required capabilities & voice mins
     const candidateTiers = TIERS.filter((t) => {
       if (totalVoiceMins > 0 && !t.includesVoice) return false;
-      if (enableReviewCalls && !t.includesReviews && totalVoiceMins > 0) return true; // allow starter with note, or evaluate total cost
       return true;
     }).map((t) => {
       let synthyconMonthlyInr = t.monthlyInr;
@@ -133,11 +139,11 @@ export function PatientJourneySimulator({
       return { tier: t, overageMins, synthyconMonthlyInr };
     });
 
-    // Prefer Pro Growth+ automatically if Review Calls are enabled unless Hospital is cheaper due to volume
+    // Enforce Pro Growth+ when Admin/Growth Agents & 5-Star Google Review Engine are selected
     const preferredPool =
-      totalVoiceMins === 0
+      totalVoiceMins === 0 && !enableReviewsGrowth
         ? candidateTiers.filter((c) => c.tier.id === "starter")
-        : enableReviewCalls
+        : enableReviewsGrowth
         ? candidateTiers.filter((c) => c.tier.includesReviews)
         : candidateTiers.filter((c) => c.tier.includesVoice);
 
@@ -152,9 +158,11 @@ export function PatientJourneySimulator({
 
     return {
       inboundMins,
-      reminderMins,
-      reviewMins,
+      followUpVoiceMins,
       totalVoiceMins,
+      coreBookingWaCount,
+      followUpWaCount,
+      growthAdminWaCount,
       utilityTemplatesCount,
       marketingTemplatesCount,
       directMetaInr,
@@ -166,9 +174,9 @@ export function PatientJourneySimulator({
   }, [
     monthlyWalkins,
     enableInboundVoice,
-    enableReminderCalls,
+    enableFollowUpVoice,
     enableWhatsAppRxCarePass,
-    enableReviewCalls,
+    enableReviewsGrowth,
     enableRecallBroadcast,
   ]);
 
@@ -275,34 +283,34 @@ export function PatientJourneySimulator({
                   onChange: setEnableInboundVoice,
                   icon: PhoneCall,
                   title: "24/7 AI Inbound Receptionist",
-                  sub: `~${calc.inboundMins} voice mins/mo (answers 35% of booking/fee inquiries)`,
+                  sub: `~${calc.inboundMins} voice mins/mo (EN/HI/BN booking, reschedule & fee inquiries)`,
                 },
                 {
-                  checked: enableReminderCalls,
-                  onChange: setEnableReminderCalls,
+                  checked: enableFollowUpVoice,
+                  onChange: setEnableFollowUpVoice,
                   icon: Sparkles,
-                  title: "24h & 2h Outbound Reminder Calls",
-                  sub: `~${calc.reminderMins} voice mins/mo (reduces OPD no-shows automatically)`,
+                  title: "MoM Follow-Up AI Calls & Queue Alerts",
+                  sub: `~${calc.followUpVoiceMins} voice mins/mo + ${calc.followUpWaCount.toLocaleString("en-IN")} Day N-1 / lab / live-queue msgs`,
                 },
                 {
                   checked: enableWhatsAppRxCarePass,
                   onChange: setEnableWhatsAppRxCarePass,
                   icon: FileText,
-                  title: "WhatsApp Booking + Digital Rx + Care Pass",
-                  sub: `~${enableWhatsAppRxCarePass ? (monthlyWalkins * 2).toLocaleString("en-IN") : 0} utility templates @ ₹0.12 Meta rate`,
+                  title: "Booking + T-24h/2h Reminders + Rx & Care Pass",
+                  sub: `${calc.coreBookingWaCount.toLocaleString("en-IN")} utility templates (4×/visit) @ ₹0.12 Meta rate`,
                 },
                 {
-                  checked: enableReviewCalls,
-                  onChange: setEnableReviewCalls,
+                  checked: enableReviewsGrowth,
+                  onChange: setEnableReviewsGrowth,
                   icon: Star,
-                  title: "Day-After Feedback & 5★ Review Engine",
-                  sub: `~${calc.reviewMins} voice mins/mo + service recovery & one-tap Google review link`,
+                  title: "Admin/Growth Agents & 5★ Google Reviews",
+                  sub: `${calc.growthAdminWaCount.toLocaleString("en-IN")} recovery/recall msgs + zero-PHI GBP review replies`,
                 },
                 {
                   checked: enableRecallBroadcast,
                   onChange: setEnableRecallBroadcast,
                   icon: MessageCircle,
-                  title: "Monthly Camp / Follow-up Broadcasts",
+                  title: "Longitudinal Day 14/30/90 & Camp Broadcasts",
                   sub: `${calc.marketingTemplatesCount.toLocaleString("en-IN")} opted-in recalls @ ₹0.78 Meta rate`,
                 },
               ].map((mod) => {
@@ -404,7 +412,7 @@ export function PatientJourneySimulator({
               <div className="text-xl font-black text-white mt-0.5">
                 ₹{Math.round(calc.totalCombinedInr).toLocaleString("en-IN")}
               </div>
-              <div className="text-[10px] text-slate-400">SaaS + Voice + Meta actuals</div>
+              <div className="text-[10px] text-slate-400">SaaS + Voice + Meta actuals (excl. 18% GST)</div>
             </div>
             <div className="rounded-xl bg-[#18bfc5]/10 border border-[#18bfc5]/30 p-3.5">
               <div className="text-[11px] text-[#18bfc5] font-semibold">Cost Per Patient</div>

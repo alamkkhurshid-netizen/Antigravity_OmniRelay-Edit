@@ -1,5 +1,6 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { dispatchThresholdAlertIfNeeded, dispatchVoiceQuotaAlertIfNeeded } from "./alerts";
+import { normalizePlanId, SAAS_PLANS } from "./subscription";
 
 export interface VoiceAllowanceInput {
   aiVoiceEnabled: boolean;
@@ -96,6 +97,7 @@ export async function getVoiceQuotaStatus(organizationId: string): Promise<Voice
   ]);
 
   const planId = ent?.plan_id || "free";
+  const normalizedPlan = SAAS_PLANS[normalizePlanId(planId)];
   const { data: plan } = await admin
     .from("saas_plans")
     .select("id, voice_minutes_quota, overage_rate_paise, features")
@@ -103,10 +105,13 @@ export async function getVoiceQuotaStatus(organizationId: string): Promise<Voice
     .maybeSingle();
 
   const features = (plan?.features as Record<string, unknown> | null) || {};
-  const quotaMinutes = ent?.voice_minutes_quota_override ?? plan?.voice_minutes_quota ?? 0;
+  const quotaMinutes = ent?.voice_minutes_quota_override ?? plan?.voice_minutes_quota ?? normalizedPlan.voiceMinutesQuota ?? 0;
   const minutesUsed = ent?.voice_minutes_used ?? 0;
-  const overageRatePaise = plan?.overage_rate_paise ?? 500;
-  const aiVoiceEnabled = Boolean(features.ai_voice_enabled) || quotaMinutes > 0;
+  const overageRatePaise = plan?.overage_rate_paise ?? normalizedPlan.overageRatePaise ?? 500;
+  const aiVoiceEnabled =
+    Boolean(features.ai_voice_enabled) ||
+    normalizedPlan.features.includes("voice_ai_agent") ||
+    quotaMinutes > 0;
   const walletBalancePaise = wallet?.balance_paise ?? 0;
 
   return {

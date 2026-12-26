@@ -1,6 +1,7 @@
 export type SubscriptionPlanId =
   | "free"
   | "starter"
+  | "payg"
   | "voice_starter"
   | "pro_growth"
   | "geo_standalone"
@@ -62,6 +63,36 @@ export const SAAS_PLANS: Record<SubscriptionPlanId, PlanDefinition> = {
       "google_calendar_sync",
       "multi_doctor_queue",
       "rag_knowledge",
+    ],
+    maxProviders: -1,
+    maxLocations: 1,
+    includedGeoBranches: 1,
+    extraBranchRatePaise: 299900,
+  },
+  payg: {
+    id: "payg",
+    name: "CRM + WhatsApp + Voice PAYG",
+    monthlyPriceInr: 999,
+    monthlyPricePaise: 99900,
+    voiceMinutesQuota: 0,
+    overageRatePaise: 649,
+    features: [
+      "basic_booking",
+      "network_ids",
+      "holiday_cascade",
+      "whatsapp_concierge",
+      "whatsapp_reminders",
+      "standard_templates",
+      "patient_inbox",
+      "patient_portal",
+      "care_pass",
+      "doctor_roster",
+      "reminders_24h_2h",
+      "google_calendar_sync",
+      "multi_doctor_queue",
+      "rag_knowledge",
+      "voice_ai_agent",
+      "outbound_voice_recall",
     ],
     maxProviders: -1,
     maxLocations: 1,
@@ -269,7 +300,8 @@ export function normalizePlanId(rawPlanId?: string | null): SubscriptionPlanId {
   if (key === "hospital" || key === "plan_pro" || key === "pro") return "hospital";
   if (key === "pro_growth" || key === "plan_growth" || key === "growth") return "pro_growth";
   if (key === "voice_starter") return "voice_starter";
-  if (key === "starter" || key === "payg" || key === "clinic_crm" || key === "plan_launchpad" || key === "launchpad" || key === "launch") {
+  if (key === "payg") return "payg";
+  if (key === "starter" || key === "clinic_crm" || key === "plan_launchpad" || key === "launchpad" || key === "launch") {
     return "starter";
   }
   return "free";

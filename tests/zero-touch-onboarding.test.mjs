@@ -121,3 +121,17 @@ test("Expired trial and plan entitlements gate consistently across CRM and AI ag
   assert.match(migration, /morning_brief_enabled SET DEFAULT true/);
   assert.match(migration, /is_organization_member\(organization_id, 'member'::text\)/);
 });
+
+test("Pricing simulator models 4x core + MoM + Growth lifecycle & PAYG plan resolves with voice entitlement", async () => {
+  const sim = readRel("components/pricing/patient-journey-simulator.tsx");
+  assert.match(sim, /monthlyWalkins \* 4/);
+  assert.match(sim, /MoM Follow-Up AI Calls/);
+  assert.match(sim, /Admin\/Growth Agents/);
+  assert.doesNotMatch(sim, /24h & 2h Outbound Reminder Calls/);
+
+  const { normalizePlanId, SAAS_PLANS } = await import("../lib/billing/subscription.ts");
+  assert.equal(normalizePlanId("payg"), "payg");
+  assert.equal(SAAS_PLANS.payg.monthlyPriceInr, 999);
+  assert.ok(SAAS_PLANS.payg.features.includes("voice_ai_agent"));
+  assert.equal(normalizePlanId("launch"), "starter");
+});
