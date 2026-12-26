@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireClinicMember } from "@/lib/workspace";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { checkFeatureEntitlement } from "@/lib/billing/subscription";
 import { generateReviewShortCode, resolveGoogleReviewUrl } from "@/lib/reviews/links";
 import { dispatchDueReviewRequests, type ReviewDispatchSummary } from "@/lib/reviews/dispatcher";
 
@@ -10,6 +11,14 @@ export async function GET() {
     return NextResponse.json({ error: gate.error }, { status: gate.status });
   }
   const { organization } = gate;
+
+  const revEnt = await checkFeatureEntitlement(organization.id, "google_reviews_enabled");
+  if (!revEnt.allowed) {
+    return NextResponse.json(
+      { error: revEnt.reason || "5-Star Google Review Engine requires Pro Growth Suite or GEO/AEO Add-On.", code: "UPGRADE_REQUIRED" },
+      { status: 402 }
+    );
+  }
 
   const admin = createAdminClient();
   const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
@@ -76,6 +85,14 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: gate.error }, { status: gate.status });
   }
   const { organization } = gate;
+
+  const revEnt = await checkFeatureEntitlement(organization.id, "google_reviews_enabled");
+  if (!revEnt.allowed) {
+    return NextResponse.json(
+      { error: revEnt.reason || "5-Star Google Review Engine requires Pro Growth Suite or GEO/AEO Add-On.", code: "UPGRADE_REQUIRED" },
+      { status: 402 }
+    );
+  }
 
   try {
     const body = (await request.json()) as {
@@ -145,6 +162,14 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: gate.error }, { status: gate.status });
   }
   const { organization } = gate;
+
+  const revEnt = await checkFeatureEntitlement(organization.id, "google_reviews_enabled");
+  if (!revEnt.allowed) {
+    return NextResponse.json(
+      { error: revEnt.reason || "5-Star Google Review Engine requires Pro Growth Suite or GEO/AEO Add-On.", code: "UPGRADE_REQUIRED" },
+      { status: 402 }
+    );
+  }
 
   try {
     const body = (await request.json()) as { feedbackId?: string; resolved?: boolean };

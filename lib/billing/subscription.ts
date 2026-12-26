@@ -61,8 +61,11 @@ export const SAAS_PLANS: Record<SubscriptionPlanId, PlanDefinition> = {
       "doctor_roster",
       "reminders_24h_2h",
       "google_calendar_sync",
+      "live_queue",
       "multi_doctor_queue",
       "quick_actions",
+      "digital_rx",
+      "vaccines",
       "rag_knowledge",
     ],
     maxProviders: -1,
@@ -90,11 +93,16 @@ export const SAAS_PLANS: Record<SubscriptionPlanId, PlanDefinition> = {
       "doctor_roster",
       "reminders_24h_2h",
       "google_calendar_sync",
+      "live_queue",
       "multi_doctor_queue",
       "quick_actions",
+      "digital_rx",
+      "vaccines",
       "rag_knowledge",
       "voice_ai_agent",
+      "ai_voice_enabled",
       "missed_call_recovery",
+      "outbound_voice_recall",
     ],
     maxProviders: -1,
     maxLocations: 1,
@@ -121,14 +129,19 @@ export const SAAS_PLANS: Record<SubscriptionPlanId, PlanDefinition> = {
       "doctor_roster",
       "reminders_24h_2h",
       "google_calendar_sync",
+      "live_queue",
       "multi_doctor_queue",
       "quick_actions",
+      "digital_rx",
+      "vaccines",
       "rag_knowledge",
       "voice_ai_agent",
+      "ai_voice_enabled",
       "missed_call_recovery",
       "outbound_voice_recall",
       "clinic_copilot",
       "visit_notes_scribe_capped",
+      "report_ocr_capped",
       "morning_brief",
     ],
     maxProviders: -1,
@@ -156,14 +169,21 @@ export const SAAS_PLANS: Record<SubscriptionPlanId, PlanDefinition> = {
       "doctor_roster",
       "reminders_24h_2h",
       "google_calendar_sync",
+      "live_queue",
       "multi_doctor_queue",
       "quick_actions",
+      "digital_rx",
+      "vaccines",
       "rag_knowledge",
       "voice_ai_agent",
+      "ai_voice_enabled",
       "missed_call_recovery",
       "outbound_voice_recall",
       "clinic_copilot",
       "visit_notes_scribe",
+      "visit_notes_scribe_capped",
+      "report_ocr",
+      "report_ocr_capped",
       "morning_brief",
       "admin_watchdog_agent",
       "growth_officer_agent",
@@ -214,14 +234,21 @@ export const SAAS_PLANS: Record<SubscriptionPlanId, PlanDefinition> = {
       "doctor_roster",
       "reminders_24h_2h",
       "google_calendar_sync",
+      "live_queue",
       "multi_doctor_queue",
       "quick_actions",
+      "digital_rx",
+      "vaccines",
       "rag_knowledge",
       "voice_ai_agent",
+      "ai_voice_enabled",
       "missed_call_recovery",
       "outbound_voice_recall",
       "clinic_copilot",
       "visit_notes_scribe",
+      "visit_notes_scribe_capped",
+      "report_ocr",
+      "report_ocr_capped",
       "morning_brief",
       "admin_watchdog_agent",
       "growth_officer_agent",
@@ -257,14 +284,21 @@ export const SAAS_PLANS: Record<SubscriptionPlanId, PlanDefinition> = {
       "doctor_roster",
       "reminders_24h_2h",
       "google_calendar_sync",
+      "live_queue",
       "multi_doctor_queue",
       "quick_actions",
+      "digital_rx",
+      "vaccines",
       "rag_knowledge",
       "voice_ai_agent",
+      "ai_voice_enabled",
       "missed_call_recovery",
       "outbound_voice_recall",
       "clinic_copilot",
       "visit_notes_scribe",
+      "visit_notes_scribe_capped",
+      "report_ocr",
+      "report_ocr_capped",
       "morning_brief",
       "admin_watchdog_agent",
       "growth_officer_agent",
@@ -301,10 +335,24 @@ export const SAAS_PLANS: Record<SubscriptionPlanId, PlanDefinition> = {
       "doctor_roster",
       "reminders_24h_2h",
       "google_calendar_sync",
+      "live_queue",
       "multi_doctor_queue",
+      "quick_actions",
+      "digital_rx",
+      "vaccines",
       "rag_knowledge",
       "voice_ai_agent",
+      "ai_voice_enabled",
+      "missed_call_recovery",
       "outbound_voice_recall",
+      "clinic_copilot",
+      "visit_notes_scribe",
+      "visit_notes_scribe_capped",
+      "report_ocr",
+      "report_ocr_capped",
+      "morning_brief",
+      "admin_watchdog_agent",
+      "growth_officer_agent",
       "google_reviews_enabled",
       "geo_ai_growth",
       "email_campaigns_enabled",
@@ -380,8 +428,10 @@ export function calculateGeoBundleQuote(params: {
     }
   }
 
-  const branchCount = Math.max(1, Math.min(50, Math.floor(Number(params.branchCount ?? 1))));
   const includedBranches = def.includedGeoBranches;
+  const branchCount = includeGeoAddon
+    ? Math.max(1, Math.min(50, Math.floor(Number(params.branchCount ?? def.maxLocations))))
+    : def.maxLocations;
   const extraBranchCount = includeGeoAddon ? Math.max(0, branchCount - includedBranches) : 0;
   const extraBranchPaise = extraBranchCount * def.extraBranchRatePaise;
   const totalBasePaise = planBasePaise + geoAddonPaise + extraBranchPaise;
@@ -409,9 +459,73 @@ export interface EntitlementCheckResult {
   reason?: string;
 }
 
+export interface OrganizationEntitlementSummary {
+  status: "active" | "trialing" | "past_due" | "suspended" | "cancelled" | "expired";
+  planId: SubscriptionPlanId;
+  planDef: PlanDefinition;
+  maxWorkspaces: number;
+  maxSeats: number;
+  conversationsQuota: number;
+  isTrialing: boolean;
+  graceEndsAt: string | null;
+  features: Record<string, boolean>;
+}
+
+export async function getOrganizationEntitlements(
+  organizationId: string
+): Promise<OrganizationEntitlementSummary | null> {
+  const { createAdminClient } = await import("../supabase/admin");
+  const admin = createAdminClient();
+  const { data: ent } = await admin
+    .from("entitlements")
+    .select("plan_id, status, trial_ends_at, grace_ends_at, max_workspaces, max_seats, conversations_quota, features")
+    .eq("organization_id", organizationId)
+    .maybeSingle();
+
+  if (!ent) return null;
+
+  const planKey = normalizePlanId(ent.plan_id);
+  const planDef = SAAS_PLANS[planKey];
+  const { data: dbPlan } = await admin
+    .from("saas_plans")
+    .select("features, max_locations, max_seats, conversations_quota")
+    .eq("id", planKey)
+    .maybeSingle();
+
+  const merged: Record<string, boolean> = {};
+  for (const key of planDef.features) merged[key] = true;
+
+  const dbFeatures = dbPlan?.features && !Array.isArray(dbPlan.features) ? (dbPlan.features as Record<string, unknown>) : null;
+  if (dbFeatures) {
+    for (const [k, v] of Object.entries(dbFeatures)) {
+      if (typeof v === "boolean") merged[k] = v;
+    }
+  }
+
+  const entFeatures = ent.features && !Array.isArray(ent.features) ? (ent.features as Record<string, unknown>) : null;
+  if (entFeatures) {
+    for (const [k, v] of Object.entries(entFeatures)) {
+      if (typeof v === "boolean") merged[k] = v;
+    }
+  }
+
+  const status = (ent.status as OrganizationEntitlementSummary["status"]) || "trialing";
+  return {
+    status,
+    planId: planKey,
+    planDef,
+    maxWorkspaces: ent.max_workspaces ?? dbPlan?.max_locations ?? planDef.maxLocations,
+    maxSeats: ent.max_seats ?? dbPlan?.max_seats ?? (planKey === "free" ? 2 : 9999),
+    conversationsQuota: ent.conversations_quota ?? dbPlan?.conversations_quota ?? 500,
+    isTrialing: status === "trialing" && (!ent.trial_ends_at || new Date(ent.trial_ends_at).getTime() >= Date.now()),
+    graceEndsAt: ent.grace_ends_at ?? null,
+    features: merged,
+  };
+}
+
 /**
  * Enforces feature gating based on the tenant's current subscription plan and entitlement status.
- * Suspended workspaces are strictly restricted to read-only views.
+ * Suspended, expired, or overdue workspaces are strictly restricted.
  */
 export async function checkFeatureEntitlement(
   organizationId: string,
@@ -422,7 +536,7 @@ export async function checkFeatureEntitlement(
 
   const { data: ent, error } = await admin
     .from("entitlements")
-    .select("plan_id, status, trial_ends_at, current_period_end, features")
+    .select("plan_id, status, trial_ends_at, current_period_end, grace_ends_at, features")
     .eq("organization_id", organizationId)
     .maybeSingle();
 
@@ -437,7 +551,6 @@ export async function checkFeatureEntitlement(
 
   const status = (ent.status as EntitlementCheckResult["status"]) || "trialing";
 
-  // Hard stop on suspended, cancelled, or expired tenants
   if (status === "suspended" || status === "cancelled" || status === "expired") {
     return {
       allowed: false,
@@ -447,17 +560,24 @@ export async function checkFeatureEntitlement(
     };
   }
 
-  // Active trial check
+  if (status === "past_due" && ent.grace_ends_at && new Date(ent.grace_ends_at).getTime() < Date.now()) {
+    return {
+      allowed: false,
+      status: "expired",
+      planId: ent.plan_id || "none",
+      reason: "Grace period ended for overdue invoice. Please renew in Billing to restore access.",
+    };
+  }
+
   if (status === "trialing") {
     if (ent.trial_ends_at && new Date(ent.trial_ends_at).getTime() < Date.now()) {
       return {
         allowed: false,
-        status: "suspended",
+        status: "expired",
         planId: ent.plan_id || "trial",
         reason: "Trial period expired. Please select a subscription plan to continue.",
       };
     }
-    // During valid trial, allow all core features
     return {
       allowed: true,
       status: "trialing",
@@ -465,15 +585,22 @@ export async function checkFeatureEntitlement(
     };
   }
 
-  // Map database plan_id to normalized Synthycon plan definition
   const planKey = normalizePlanId(ent.plan_id);
   const planDef = SAAS_PLANS[planKey];
 
-  const entFeatures = (ent.features as Record<string, unknown> | null) || null;
+  const entFeatures = ent.features && !Array.isArray(ent.features)
+    ? (ent.features as Record<string, unknown>)
+    : null;
   if (entFeatures && typeof entFeatures[requiredFeature] === "boolean") {
-    if (Boolean(entFeatures[requiredFeature])) {
-      return { allowed: true, status, planId: planDef.id };
-    }
+    const allowed = Boolean(entFeatures[requiredFeature]);
+    return allowed
+      ? { allowed: true, status, planId: planDef.id }
+      : {
+          allowed: false,
+          status,
+          planId: planDef.id,
+          reason: `Feature '${requiredFeature}' requires an upgrade from ${planDef.name}.`,
+        };
   }
 
   let dbFeatureOverride: boolean | undefined;
@@ -482,7 +609,9 @@ export async function checkFeatureEntitlement(
     .select("features")
     .eq("id", planKey)
     .maybeSingle();
-  const dbFeatures = (dbPlan?.features as Record<string, unknown> | null) || null;
+  const dbFeatures = dbPlan?.features && !Array.isArray(dbPlan.features)
+    ? (dbPlan.features as Record<string, unknown>)
+    : null;
   if (dbFeatures && typeof dbFeatures[requiredFeature] === "boolean") {
     dbFeatureOverride = Boolean(dbFeatures[requiredFeature]);
   }
@@ -504,6 +633,70 @@ export async function checkFeatureEntitlement(
     allowed: true,
     status,
     planId: planDef.id,
+  };
+}
+
+/**
+ * Checks whether an organization has full vs capped access to a deliverable
+ * (e.g. Visit Notes Scribe 150/mo, Report OCR 100/mo on Voice Starter) and atomically increments its monthly counter.
+ */
+export async function consumeMonthlyFeatureQuota(params: {
+  organizationId: string;
+  fullFeatureKey: string;
+  cappedFeatureKey: string;
+  cappedMonthlyLimit: number;
+  usageBucketKey: string;
+}): Promise<{ allowed: boolean; status: string; planId: string; current?: number; limit?: number | null; reason?: string }> {
+  const fullCheck = await checkFeatureEntitlement(params.organizationId, params.fullFeatureKey);
+  if (fullCheck.allowed) {
+    return { allowed: true, status: fullCheck.status, planId: fullCheck.planId, limit: null };
+  }
+
+  const cappedCheck = await checkFeatureEntitlement(params.organizationId, params.cappedFeatureKey);
+  if (!cappedCheck.allowed) {
+    return {
+      allowed: false,
+      status: fullCheck.status,
+      planId: fullCheck.planId,
+      reason: fullCheck.reason || `Upgrade to Voice Starter or Pro Growth Suite to unlock ${params.usageBucketKey}.`,
+    };
+  }
+
+  const { createAdminClient } = await import("../supabase/admin");
+  const admin = createAdminClient();
+  const { data, error } = await admin.rpc("consume_monthly_feature_quota", {
+    p_organization_id: params.organizationId,
+    p_feature_key: params.usageBucketKey,
+    p_limit: params.cappedMonthlyLimit,
+  });
+
+  if (error) {
+    return {
+      allowed: false,
+      status: cappedCheck.status,
+      planId: cappedCheck.planId,
+      reason: "Unable to verify monthly feature quota right now.",
+    };
+  }
+
+  const res = (typeof data === "string" ? JSON.parse(data) : data) as { allowed?: boolean; current?: number; limit?: number };
+  if (!res?.allowed) {
+    return {
+      allowed: false,
+      status: cappedCheck.status,
+      planId: cappedCheck.planId,
+      current: res?.current ?? params.cappedMonthlyLimit,
+      limit: params.cappedMonthlyLimit,
+      reason: `Monthly limit reached (${res?.current ?? params.cappedMonthlyLimit}/${params.cappedMonthlyLimit}) on Voice Starter. Upgrade to Pro Growth Suite for unlimited priority usage.`,
+    };
+  }
+
+  return {
+    allowed: true,
+    status: cappedCheck.status,
+    planId: cappedCheck.planId,
+    current: res?.current,
+    limit: params.cappedMonthlyLimit,
   };
 }
 
@@ -544,13 +737,16 @@ export async function checkOrganizationQuota(
   }
 
   if (quotaType === "seats") {
-    const limit = ent.max_seats ?? (planKey === "network_chain" ? 100 : planKey === "specialty_flagship" ? 35 : planKey === "hospital" ? 50 : planKey === "pro_growth" ? 15 : planKey === "free" ? 2 : 5);
-    const { count } = await admin
+    const limit = ent.max_seats ?? (planKey === "free" ? 2 : 9999);
+    const { data: staffRows } = await admin
       .from("agents")
-      .select("*", { count: "exact", head: true })
+      .select("id, extra")
       .eq("organization_id", organizationId)
       .eq("ai", false);
-    const current = count ?? 0;
+    const current = (staffRows ?? []).filter((row) => {
+      const status = String((row.extra as Record<string, unknown> | null)?.status ?? "active").toLowerCase();
+      return status !== "disabled" && status !== "inactive" && status !== "revoked";
+    }).length;
     if (ent.status !== "trialing" && current >= limit) {
       return {
         allowed: false,
@@ -645,13 +841,17 @@ export async function handleSubscriptionTransition(
   const now = new Date();
 
   if (event === "payment_succeeded") {
-    // Reset dunning state, renew period for 30 days
+    // Reset dunning state & start fresh monthly voice quota cycle
     const nextPeriodEnd = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000).toISOString();
     await admin
       .from("entitlements")
       .update({
         status: "active",
+        trial_ends_at: null,
         current_period_end: nextPeriodEnd,
+        grace_ends_at: new Date(now.getTime() + 33 * 24 * 60 * 60 * 1000).toISOString(),
+        voice_minutes_used: 0,
+        voice_cycle_started_at: now.toISOString(),
         extra: {
           ...extra,
           dunning: { retryCount: 0, gracePeriodEndsAt: null, lastSuccessAt: now.toISOString() },

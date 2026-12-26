@@ -30,7 +30,19 @@ function getDraftField(field: "name" | "primaryDoctorName" | "locations" | "clin
   }
 }
 
-export function OnboardingForm({ initialDocCode = "" }: { initialDocCode?: string }) {
+export function OnboardingForm({
+  initialDocCode = "",
+  initialPlan = "",
+  initialGeo = "",
+  initialBranches = "",
+  initialTrial = "",
+}: {
+  initialDocCode?: string;
+  initialPlan?: string;
+  initialGeo?: string;
+  initialBranches?: string;
+  initialTrial?: string;
+}) {
   const [mode, setMode] = useState<"clinic" | "claim_doc">(initialDocCode ? "claim_doc" : "clinic");
   const [step, setStep] = useState(1);
   const [tier, setTier] = useState<"standard" | "premium">("standard");
@@ -137,6 +149,16 @@ export function OnboardingForm({ initialDocCode = "" }: { initialDocCode?: strin
     try {
       localStorage.removeItem("omnirelay_onboarding_draft");
     } catch {}
+
+    const chosenPlan = initialPlan.trim();
+    if (chosenPlan && chosenPlan !== "free") {
+      const billingParams = new URLSearchParams({ plan: chosenPlan });
+      if (initialGeo) billingParams.set("geo", initialGeo);
+      if (initialBranches) billingParams.set("branches", initialBranches);
+      if (initialTrial) billingParams.set("trial", initialTrial);
+      window.location.assign(`/app/billing?${billingParams.toString()}`);
+      return;
+    }
 
     window.location.assign("/app");
   }

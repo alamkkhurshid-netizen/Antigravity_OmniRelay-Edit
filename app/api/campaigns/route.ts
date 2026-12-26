@@ -220,8 +220,9 @@ export async function PATCH(request:Request){
    if (walletCheck && walletCheck.allowed === false) {
     return NextResponse.json({error:walletCheck.reason || "Insufficient wallet balance for WhatsApp campaigns. Top up in Billing."},{status:402});
    }
-  } catch {
-   // Allow if wallet RPC is not provisioned
+  } catch (walletErr) {
+   console.error("[Campaigns] Wallet check failed closed:", walletErr);
+   return NextResponse.json({error:"Unable to verify operational wallet balance right now. Please retry shortly."},{status:503});
   }
   const pauseCheck=await isWorkerPaused("campaign_dispatch",organization.id);
   if(pauseCheck.paused){

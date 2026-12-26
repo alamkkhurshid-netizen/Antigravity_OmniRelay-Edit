@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { checkFeatureEntitlement } from "@/lib/billing/subscription";
 import { renderReviewRequestEmail, resolveEmailSender, sendEmail, type EmailVertical } from "@/lib/email";
 import { buildTopicPromptedReviewMessage } from "@/lib/geo/zero-phi-reply";
 import { buildReviewLandingUrl, generateReviewShortCode, resolveGoogleReviewUrl } from "./links";
@@ -134,10 +135,19 @@ export async function sweepCompletedAppointmentsForReviews(
     .in("appointment_id", apptIds);
 
   const alreadyQueued = new Set((existingRows || []).map((r) => r.appointment_id));
+  const reviewOrgAllowedCache = new Map<string, boolean>();
 
   for (const appt of recentAppts) {
     if (alreadyQueued.has(appt.id)) continue;
     if (!appt.customer_phone && !appt.customer_email) continue;
+
+    let orgAllowed = reviewOrgAllowedCache.get(appt.organization_id);
+    if (orgAllowed === undefined) {
+      const ent = await checkFeatureEntitlement(appt.organization_id, "google_reviews_enabled").catch(() => null);
+      orgAllowed = Boolean(ent?.allowed);
+      reviewOrgAllowedCache.set(appt.organization_id, orgAllowed);
+    }
+    if (!orgAllowed) continue;
 
     const loc = locationMap.get(appt.location_id);
     if (!loc) continue;
@@ -208,7 +218,23 @@ export async function dispatchDueReviewRequests(
 
   if (!dueRequests?.length) return;
 
+  const dispatchAllowedCache = new Map<string, boolean>();
+
   for (const req of dueRequests) {
+    let orgAllowed = dispatchAllowedCache.get(req.organization_id);
+    if (orgAllowed === undefined) {
+      const ent = await checkFeatureEntitlement(req.organization_id, "google_reviews_enabled").catch(() => null);
+      orgAllowed = Boolean(ent?.allowed);
+      dispatchAllowedCache.set(req.organization_id, orgAllowed);
+    }
+    if (!orgAllowed) {
+      await admin
+        .from("review_requests")
+        .update({ status: "failed", failure_reason: "Google Review automation requires Pro Growth Suite or GEO Add-On" })
+        .eq("id", req.id);
+      continue;
+    }
+
     const org = (Array.isArray(req.organization) ? req.organization[0] : req.organization) as
       | { name?: string; vertical?: string; extra?: Record<string, unknown> | null }
       | null;

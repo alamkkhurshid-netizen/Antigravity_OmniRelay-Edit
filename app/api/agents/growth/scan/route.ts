@@ -15,12 +15,18 @@ export async function POST() {
         .select("premium_growth_agent_active")
         .eq("id", gate.organization.id)
         .maybeSingle(),
-      checkFeatureEntitlement(gate.organization.id, "whatsapp_reminders").catch(() => null),
+      checkFeatureEntitlement(gate.organization.id, "growth_officer_agent").catch(() => null),
     ]);
 
-    if (orgFlags?.premium_growth_agent_active !== true && !ent?.allowed) {
+    if (!ent?.allowed) {
       return NextResponse.json(
-        { error: "PRO Tier Required: The Growth Officer Agent is only available on active plans." },
+        { error: ent?.reason || "Pro Growth Suite Required: The Growth Officer Agent requires Pro Growth Suite or higher.", code: "UPGRADE_REQUIRED" },
+        { status: 402 }
+      );
+    }
+    if (orgFlags?.premium_growth_agent_active === false && ent.status !== "trialing") {
+      return NextResponse.json(
+        { error: "Growth Officer Agent is paused in organization settings." },
         { status: 403 }
       );
     }

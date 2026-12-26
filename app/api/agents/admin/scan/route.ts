@@ -15,12 +15,18 @@ export async function POST(req: Request) {
         .select("premium_admin_agent_active")
         .eq("id", gate.organization.id)
         .maybeSingle(),
-      checkFeatureEntitlement(gate.organization.id, "whatsapp_reminders").catch(() => null),
+      checkFeatureEntitlement(gate.organization.id, "admin_watchdog_agent").catch(() => null),
     ]);
 
-    if (orgFlags?.premium_admin_agent_active !== true && !ent?.allowed) {
+    if (!ent?.allowed) {
       return NextResponse.json(
-        { error: "PRO Tier Required: The Admin Agent is only available on active plans." },
+        { error: ent?.reason || "Pro Growth Suite Required: The Admin Watchdog Agent requires Pro Growth Suite or higher.", code: "UPGRADE_REQUIRED" },
+        { status: 402 }
+      );
+    }
+    if (orgFlags?.premium_admin_agent_active === false && ent.status !== "trialing") {
+      return NextResponse.json(
+        { error: "Admin Watchdog Agent is paused in organization settings." },
         { status: 403 }
       );
     }

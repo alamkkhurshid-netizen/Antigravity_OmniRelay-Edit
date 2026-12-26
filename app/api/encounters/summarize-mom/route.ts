@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireClinicMember } from "@/lib/workspace";
+import { consumeMonthlyFeatureQuota } from "@/lib/billing/subscription";
 import { NO_STORE_HEADERS } from "@/lib/patient/security";
 import { generateConsultationMom } from "@/lib/encounters/mom-scribe";
 
@@ -16,6 +17,20 @@ export async function POST(request: Request) {
   const gate = await requireClinicMember("member");
   if (!gate.ok) {
     return NextResponse.json({ error: gate.error }, { status: gate.status, headers: NO_STORE_HEADERS });
+  }
+
+  const quota = await consumeMonthlyFeatureQuota({
+    organizationId: gate.organization.id,
+    fullFeatureKey: "visit_notes_scribe",
+    cappedFeatureKey: "visit_notes_scribe_capped",
+    cappedMonthlyLimit: 150,
+    usageBucketKey: "visit_notes_scribe",
+  });
+  if (!quota.allowed) {
+    return NextResponse.json(
+      { error: quota.reason || "Visit Notes Scribe requires Voice Starter or Pro Growth Suite.", code: "UPGRADE_REQUIRED" },
+      { status: 402, headers: NO_STORE_HEADERS },
+    );
   }
 
   const body = (await request.json().catch(() => ({}))) as SummarizePayload;

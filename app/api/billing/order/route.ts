@@ -45,17 +45,14 @@ export async function POST(request: Request) {
     branchCount: Number(input.branch_count ?? 1),
   });
 
-  // Free Hook Tier (₹0/mo — only when no GEO add-on selected)
+  // Free Hook Tier (₹0/mo — clears paid/GEO flags atomically via RPC)
   if (quote.totalBasePaise === 0) {
-    await admin
-      .from("entitlements")
-      .update({
-        plan_id: plan.id,
-        status: "active",
-        conversations_quota: plan.conversations_quota,
-        updated_at: new Date().toISOString(),
-      })
-      .eq("organization_id", organization.id);
+    const { error: freeErr } = await admin.rpc("activate_free_saas_plan", {
+      p_organization_id: organization.id,
+    });
+    if (freeErr) {
+      return NextResponse.json({ error: freeErr.message }, { status: 400 });
+    }
     return NextResponse.json({ free_activated: true, plan_id: plan.id });
   }
 
@@ -70,6 +67,7 @@ export async function POST(request: Request) {
   const { data: billingOrder, error: insertError } = await admin.from("saas_billing_orders").insert({
     organization_id: organization.id,
     plan_id: plan.id,
+    provider: gateway === "cashfree" ? "cashfree" : "razorpay",
     created_by: user.id,
     amount_paise: totalAmountPaise,
     base_amount_paise: baseAmountPaise,

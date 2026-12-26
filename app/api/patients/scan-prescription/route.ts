@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireClinicMember } from "@/lib/workspace";
+import { consumeMonthlyFeatureQuota } from "@/lib/billing/subscription";
 import { NO_STORE_HEADERS, UUID_RE } from "@/lib/patient/security";
 import { matchIndianMedicines } from "@/lib/ocr/indian-drug-matcher";
 import { getClinicalOcrProvider } from "@/lib/ocr/provider";
@@ -16,6 +17,20 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: gate.error }, { status: gate.status, headers: NO_STORE_HEADERS });
   }
   const { organization } = gate;
+
+  const ocrQuota = await consumeMonthlyFeatureQuota({
+    organizationId: organization.id,
+    fullFeatureKey: "report_ocr",
+    cappedFeatureKey: "report_ocr_capped",
+    cappedMonthlyLimit: 100,
+    usageBucketKey: "report_ocr",
+  });
+  if (!ocrQuota.allowed) {
+    return NextResponse.json(
+      { error: ocrQuota.reason || "Prescription OCR requires Voice Starter or Pro Growth Suite.", code: "UPGRADE_REQUIRED" },
+      { status: 402, headers: NO_STORE_HEADERS }
+    );
+  }
 
   const body = (await request.json().catch(() => ({}))) as {
     image_base64?: string;

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireClinicMember } from "@/lib/workspace";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { checkFeatureEntitlement } from "@/lib/billing/subscription";
 import {
   extractEmailAddress,
   extractEmailDomain,
@@ -19,6 +20,14 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: gate.error }, { status: gate.status });
     }
     const { organization, user } = gate;
+
+    const emailEnt = await checkFeatureEntitlement(organization.id, "email_campaigns_enabled");
+    if (!emailEnt.allowed) {
+      return NextResponse.json(
+        { error: emailEnt.reason || "Custom email domains require Pro Growth Suite or higher.", code: "UPGRADE_REQUIRED" },
+        { status: 402 }
+      );
+    }
 
     const body = (await request.json().catch(() => ({}))) as {
       action?: "verify_domain" | "test_send";

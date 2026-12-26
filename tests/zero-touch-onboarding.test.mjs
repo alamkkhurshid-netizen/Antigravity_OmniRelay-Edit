@@ -152,4 +152,32 @@ test("Pricing simulator models 4x core + MoM + Growth lifecycle & PAYG plan reso
   const pricingSql = readRel("supabase/migrations/20261226230000_phase1_revised_pricing.sql");
   assert.match(pricingSql, /'starter'[\s\S]*99900/);
   assert.match(pricingSql, /'pro_growth'[\s\S]*499900/);
+
+  const { calculateGeoBundleQuote } = await import("../lib/billing/subscription.ts");
+  const starterTamper = calculateGeoBundleQuote({ planId: "starter", includeGeoAddon: false, branchCount: 50 });
+  assert.equal(starterTamper.branchCount, 1);
+  assert.equal(starterTamper.totalBasePaise, 99900);
+
+  const hardeningSql = readRel("supabase/migrations/20261227000000_entitlement_quota_hardening.sql");
+  assert.match(hardeningSql, /consume_monthly_feature_quota/);
+  assert.match(hardeningSql, /activate_free_saas_plan/);
+  assert.match(hardeningSql, /premium_admin_agent_active SET DEFAULT false/);
+  assert.match(hardeningSql, /voice_minutes_used = 0/);
+
+  const voiceWebhook = readRel("app/api/webhooks/voice/route.ts");
+  assert.match(voiceWebhook, /consumeVoiceMinutes/);
+  assert.doesNotMatch(voiceWebhook, /recordAndDeduct/);
+
+  for (const [rel, pattern] of [
+    ["app/api/clinic-copilot/route.ts", /clinic_copilot/],
+    ["app/api/encounters/summarize-mom/route.ts", /consumeMonthlyFeatureQuota/],
+    ["app/api/ocr/analyze-document/route.ts", /consumeMonthlyFeatureQuota/],
+    ["app/api/patients/scan-prescription/route.ts", /consumeMonthlyFeatureQuota/],
+    ["app/api/quick-actions/route.ts", /quick_actions/],
+    ["app/api/voice/test-call/route.ts", /getVoiceQuotaStatus/],
+    ["app/api/agents/admin/scan/route.ts", /admin_watchdog_agent/],
+    ["app/api/agents/growth/scan/route.ts", /growth_officer_agent/],
+  ]) {
+    assert.match(readRel(rel), pattern, `${rel} must enforce plan gate`);
+  }
 });

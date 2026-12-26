@@ -262,6 +262,7 @@ export function AppShell({
   workspaceName = "Synthycon Workspace",
   workspaceLogoUrl = null,
   workspacePlanLabel = "Free Plan",
+  voiceAlertBanner = null,
   unreadNotifications,
   criticalNotifications,
   recentNotifications,
@@ -277,6 +278,7 @@ export function AppShell({
   workspaceName?: string;
   workspaceLogoUrl?: string | null;
   workspacePlanLabel?: string;
+  voiceAlertBanner?: { level: "warning" | "critical"; title: string; detail: string; href: string } | null;
   unreadNotifications: number;
   criticalNotifications: NotificationItem[];
   recentNotifications: NotificationItem[];
@@ -837,6 +839,43 @@ export function AppShell({
             </div>
           </div>
         </header>
+
+        {voiceAlertBanner && (
+          <section
+            className={`mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-4 py-3.5 shadow-xs ${
+              voiceAlertBanner.level === "critical"
+                ? "border-rose-200 bg-rose-50/95 text-rose-950"
+                : "border-amber-200 bg-amber-50/95 text-amber-950"
+            }`}
+            role="status"
+          >
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-2">
+                <span
+                  className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider ${
+                    voiceAlertBanner.level === "critical"
+                      ? "bg-rose-600 text-white"
+                      : "bg-amber-600 text-white"
+                  }`}
+                >
+                  {voiceAlertBanner.level === "critical" ? "Voice Paused" : "Low Quota Alert"}
+                </span>
+                <b className="text-sm font-bold">{voiceAlertBanner.title}</b>
+              </div>
+              <p className="mt-1 text-xs leading-relaxed opacity-90">{voiceAlertBanner.detail}</p>
+            </div>
+            <Link
+              href={voiceAlertBanner.href}
+              className={`shrink-0 rounded-xl px-4 py-2 text-xs font-bold text-white shadow-xs transition ${
+                voiceAlertBanner.level === "critical"
+                  ? "bg-rose-600 hover:bg-rose-700"
+                  : "bg-amber-600 hover:bg-amber-700"
+              }`}
+            >
+              Recharge Wallet
+            </Link>
+          </section>
+        )}
 
         {critical.length > 0 && dismissedCriticalId !== critical[0].id && (
           <section className="sticky top-2 z-30 mb-5 grid grid-cols-[2.4rem_minmax(0,1fr)_auto_auto] items-center gap-3 rounded-2xl border border-[#efb2ac] bg-[linear-gradient(100deg,#fff8f6,#fff1ef)] p-4 shadow-[0_15px_32px_rgba(145,48,37,.12)] max-sm:grid-cols-[2.2rem_minmax(0,1fr)_auto]" role="alert" aria-live="assertive">

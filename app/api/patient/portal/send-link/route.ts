@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireClinicMember } from "@/lib/workspace";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { checkFeatureEntitlement } from "@/lib/billing/subscription";
 import { dispatchPatientVaultWhatsapp } from "@/lib/patient/send-rx-whatsapp";
 import { NO_STORE_HEADERS, UUID_RE } from "@/lib/patient/security";
 
@@ -13,6 +14,14 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: auth.error }, { status: auth.status, headers: NO_STORE_HEADERS });
     }
     const { organization } = auth;
+
+    const ent = await checkFeatureEntitlement(organization.id, "care_pass");
+    if (!ent.allowed) {
+      return NextResponse.json(
+        { error: ent.reason || "Care Pass invites require Clinic Core or higher.", code: "UPGRADE_REQUIRED" },
+        { status: 402, headers: NO_STORE_HEADERS }
+      );
+    }
 
     const payload = (await request.json().catch(() => ({}))) as {
       patientId?: string;

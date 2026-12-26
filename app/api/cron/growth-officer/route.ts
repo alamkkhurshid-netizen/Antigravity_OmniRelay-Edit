@@ -4,6 +4,7 @@ import { isWorkerPaused, recordWorkerPauseAudit } from "@/lib/runtime-controls";
 import { timingSafeTokenEqual } from "@/lib/voice/security";
 import { runAiVisibilityAudit } from "@/lib/geo/audit-engine";
 import { runGrowthScanForOrg } from "@/lib/agents/growth-scanner";
+import { checkFeatureEntitlement } from "@/lib/billing/subscription";
 
 export async function GET(req: Request) {
   try {
@@ -64,6 +65,9 @@ export async function GET(req: Request) {
         .limit(25);
 
       for (const gOrg of geoOrgs ?? []) {
+        const geoEnt = await checkFeatureEntitlement(String(gOrg.id), "geo_ai_growth").catch(() => null);
+        if (!geoEnt?.allowed) continue;
+
         const { count: recentCount } = await supabase
           .from("ai_visibility_audits")
           .select("*", { count: "exact", head: true })

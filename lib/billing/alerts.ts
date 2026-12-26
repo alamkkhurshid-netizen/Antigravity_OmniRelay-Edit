@@ -9,6 +9,53 @@ export interface ThresholdAlertResult {
   reason?: string;
 }
 
+async function createBillingAppNotification(params: {
+  admin: ReturnType<typeof createAdminClient>;
+  organizationId: string;
+  entityType: string;
+  title: string;
+  body: string;
+  priority: "high" | "normal";
+}) {
+  try {
+    const { data: admins } = await params.admin
+      .from("agents")
+      .select("user_id, extra")
+      .eq("organization_id", params.organizationId)
+      .eq("ai", false)
+      .not("user_id", "is", null);
+
+    const recipients = (admins ?? [])
+      .filter((a) => {
+        const extra = (a.extra || {}) as Record<string, unknown>;
+        const role = String(extra.role ?? "member").toLowerCase();
+        const st = String(extra.status ?? "active").toLowerCase();
+        return ["owner", "admin"].includes(role) && st !== "disabled" && st !== "inactive";
+      })
+      .map((a) => a.user_id)
+      .filter((id): id is string => Boolean(id));
+
+    if (recipients.length === 0) return;
+
+    await params.admin.from("app_notifications").insert(
+      recipients.map((userId) => ({
+        organization_id: params.organizationId,
+        recipient_user_id: userId,
+        notification_type: params.priority === "high" ? "serious_action" : "system",
+        title: params.title.slice(0, 150),
+        body: params.body,
+        href: "/app/billing",
+        entity_type: params.entityType,
+        entity_id: params.organizationId,
+        priority: params.priority,
+        escalation_level: params.priority === "high" ? 2 : 0,
+      }))
+    );
+  } catch {
+    // Non-blocking notification insert
+  }
+}
+
 /**
  * Dispatches balance threshold crossing notifications (deduplicated per 24 hours).
  * Prevents alert storms by checking operational_events for recent alerts.
@@ -62,6 +109,21 @@ export async function dispatchThresholdAlertIfNeeded(
       alert_type: alertType,
       dispatched_at: new Date().toISOString(),
     },
+  });
+
+  await createBillingAppNotification({
+    admin,
+    organizationId,
+    entityType: alertType === "critical" ? "low_wallet_critical" : "low_wallet_warning",
+    title:
+      alertType === "critical"
+        ? `Critical: Wallet Balance Low (₹${balanceInr.toFixed(0)})`
+        : `Low Wallet Warning (₹${balanceInr.toFixed(0)})`,
+    body:
+      alertType === "critical"
+        ? `Your prepaid wallet balance is ₹${balanceInr.toFixed(2)}. Voice overage & WhatsApp automations may pause — top up now in Billing.`
+        : `Your prepaid wallet balance is ₹${balanceInr.toFixed(2)}. Please recharge soon to keep Voice AI and WhatsApp uninterrupted.`,
+    priority: alertType === "critical" ? "high" : "normal",
   });
 
   // Non-blocking email alert to workspace billing contact
@@ -132,6 +194,18 @@ export async function dispatchVoiceQuotaAlertIfNeeded(
     error_code: errorCode,
     safe_message: message,
     metadata: details,
+  });
+
+  await createBillingAppNotification({
+    admin,
+    organizationId,
+    entityType: alertKind === "QUOTA_100" ? "voice_quota_100" : "voice_quota_80",
+    title:
+      alertKind === "QUOTA_100"
+        ? "100% Plan Voice Minutes Used"
+        : "80% Plan Voice Minutes Used",
+    body: message,
+    priority: alertKind === "QUOTA_100" ? "high" : "normal",
   });
 
   // Email + WhatsApp notification to clinic contact

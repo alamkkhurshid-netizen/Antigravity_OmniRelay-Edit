@@ -164,10 +164,17 @@ export async function POST(request: Request) {
         phone: defaultPhone,
       }));
 
-      const { data: insertedLocations } = await supabase
+      const { data: insertedLocations, error: locInsertError } = await supabase
         .from("business_locations")
         .insert(toInsert)
         .select("id, name");
+
+      if (locInsertError) {
+        return NextResponse.json(
+          { error: locInsertError.message || "Location plan limit reached. Upgrade in Billing or add branches before importing more chambers." },
+          { status: 402 }
+        );
+      }
 
       (insertedLocations || []).forEach((loc) => {
         locationMap.set(loc.name.trim().toLowerCase(), loc.id);

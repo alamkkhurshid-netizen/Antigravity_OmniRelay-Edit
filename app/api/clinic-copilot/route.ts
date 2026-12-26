@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { resolveAgentDraft } from "@/app/app/action-centre/actions";
+import { checkFeatureEntitlement } from "@/lib/billing/subscription";
 import { cleanEnvValue, fetchWithGeminiFallback } from "@/lib/ai/model-resolver";
 import { normalizeMomSummary } from "@/lib/encounters/mom-types";
 import { scheduleFollowUpAutomationFromEncounter } from "@/lib/encounters/followup-automation";
@@ -110,6 +111,19 @@ export async function POST(request: Request) {
     const admin = createAdminClient();
     const orgId = String(organization.id);
     const orgName = String(organization.name || "Clinic");
+
+    const copilotEnt = await checkFeatureEntitlement(orgId, "clinic_copilot");
+    if (!copilotEnt.allowed) {
+      return NextResponse.json(
+        {
+          error:
+            copilotEnt.reason ||
+            "Clinic AI Assistant requires Voice Starter or Pro Growth Suite (Clinic Core includes Product Guide only).",
+          code: "UPGRADE_REQUIRED",
+        },
+        { status: 402 }
+      );
+    }
     const isOwnerOrAdmin =
       !isVisitingDoctorOnly && ["owner", "admin"].includes(String(memberRole ?? "").toLowerCase());
 

@@ -18,10 +18,10 @@ export async function GET() {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const ent = await checkFeatureEntitlement(organization.id, "voice_ai_agent");
+    const ent = await checkFeatureEntitlement(organization.id, "outbound_voice_recall");
     if (!ent.allowed) {
       return NextResponse.json(
-        { error: ent.reason || "Outbound Voice AI requires Voice Starter or higher.", code: "UPGRADE_REQUIRED", required_plan: "voice_starter" },
+        { error: ent.reason || "Outbound Voice Recall requires Voice Flex PAYG, Voice Starter, or higher.", code: "UPGRADE_REQUIRED", required_plan: "payg" },
         { status: 402 }
       );
     }
@@ -76,10 +76,10 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const ent = await checkFeatureEntitlement(organization.id, "voice_ai_agent");
+    const ent = await checkFeatureEntitlement(organization.id, "outbound_voice_recall");
     if (!ent.allowed) {
       return NextResponse.json(
-        { error: ent.reason || "Outbound Voice AI requires Voice Starter or higher.", code: "UPGRADE_REQUIRED", required_plan: "voice_starter" },
+        { error: ent.reason || "Outbound Voice Recall requires Voice Flex PAYG, Voice Starter, or higher.", code: "UPGRADE_REQUIRED", required_plan: "payg" },
         { status: 402 }
       );
     }
@@ -118,14 +118,23 @@ export async function POST(request: Request) {
     if (!body?.dry_run) {
       try {
         const quota = await getVoiceQuotaStatus(organization.id);
-        if (!quota.allowed && quota.reason === "QUOTA_AND_WALLET_EXHAUSTED") {
+        if (!quota.allowed) {
           return NextResponse.json(
-            { error: "Voice quota and wallet balance exhausted. Please top up before launching a campaign." },
+            {
+              error:
+                quota.reason === "PLAN_VOICE_DISABLED"
+                  ? "Voice AI is not included in your current plan. Please upgrade first."
+                  : "Voice quota and wallet balance exhausted. Please top up before launching a campaign.",
+            },
             { status: 402 }
           );
         }
       } catch (qErr) {
-        console.warn("[VOICE_CAMPAIGN_POST] Non-fatal quota check skip:", qErr);
+        console.error("[VOICE_CAMPAIGN_POST] Quota check failed closed:", qErr);
+        return NextResponse.json(
+          { error: "Unable to verify voice quota/wallet balance. Please retry shortly." },
+          { status: 503 }
+        );
       }
     }
 

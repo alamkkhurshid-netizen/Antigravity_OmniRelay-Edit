@@ -11,11 +11,23 @@ export default async function OnboardingPage({
 }) {
   const params = (await searchParams) ?? {};
   const rawDoc = typeof params.doc === "string" ? params.doc.trim().toUpperCase() : "";
+  const rawPlan = typeof params.plan === "string" ? params.plan.trim() : "";
+  const rawGeo = typeof params.geo === "string" ? params.geo.trim() : "";
+  const rawBranches = typeof params.branches === "string" ? params.branches.trim() : "";
+  const rawTrial = typeof params.trial === "string" ? params.trial.trim() : "";
+
+  const nextParams = new URLSearchParams();
+  if (rawDoc) nextParams.set("doc", rawDoc);
+  if (rawPlan) nextParams.set("plan", rawPlan);
+  if (rawGeo) nextParams.set("geo", rawGeo);
+  if (rawBranches) nextParams.set("branches", rawBranches);
+  if (rawTrial) nextParams.set("trial", rawTrial);
+  const onboardingNext = nextParams.toString() ? `/onboarding?${nextParams.toString()}` : "/onboarding";
 
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) {
-    redirect(rawDoc ? `/login?next=${encodeURIComponent(`/onboarding?doc=${rawDoc}`)}` : "/login");
+    redirect(nextParams.toString() ? `/login?next=${encodeURIComponent(onboardingNext)}` : "/login");
   }
 
   // A user email is permanently locked to their single clinic profile unless claiming a DOC-ID
@@ -78,7 +90,13 @@ export default async function OnboardingPage({
         </div>
         
         <div className="lg:mt-4">
-          <OnboardingForm initialDocCode={rawDoc} />
+          <OnboardingForm
+            initialDocCode={rawDoc}
+            initialPlan={rawPlan}
+            initialGeo={rawGeo}
+            initialBranches={rawBranches}
+            initialTrial={rawTrial}
+          />
         </div>
       </section>
     </main>

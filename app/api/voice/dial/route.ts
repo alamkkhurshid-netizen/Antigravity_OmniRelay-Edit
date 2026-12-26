@@ -90,6 +90,7 @@ export async function POST(request: Request) {
         user_id: user.id,
         initiated_by: user.email,
         appointment_id: appointmentId,
+        max_duration_seconds: quota.maxAllowedCallSeconds,
       },
     };
 

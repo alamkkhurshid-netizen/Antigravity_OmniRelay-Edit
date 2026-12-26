@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getWorkspace } from "@/lib/workspace";
+import { checkFeatureEntitlement } from "@/lib/billing/subscription";
 import { sanitizeGoogleReviewUrl } from "@/lib/voice/security";
 
 export const dynamic = "force-dynamic";
@@ -124,6 +125,14 @@ export async function POST(request: Request) {
 
     if (!organization) {
       return NextResponse.json({ error: "Workspace organization not found." }, { status: 404 });
+    }
+
+    const voiceEnt = await checkFeatureEntitlement(organization.id, "voice_ai_agent");
+    if (!voiceEnt.allowed) {
+      return NextResponse.json(
+        { error: voiceEnt.reason || "Voice AI configuration requires Voice Flex PAYG, Voice Starter, or higher.", code: "UPGRADE_REQUIRED" },
+        { status: 402 }
+      );
     }
 
     const body = await request.json();

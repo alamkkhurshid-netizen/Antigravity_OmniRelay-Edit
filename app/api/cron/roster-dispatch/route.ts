@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { checkFeatureEntitlement } from "@/lib/billing/subscription";
 import { queueDoctorWhatsAppMessage } from "@/lib/network/doctor-whatsapp";
 import { stripDoctorHonorific } from "@/lib/format-doctor-name";
 import { isWorkerPaused, recordWorkerPauseAudit } from "@/lib/runtime-controls";
@@ -75,6 +76,11 @@ export async function GET(request: Request) {
     // Check if configured hour matches current hour (e.g. "20:00" -> "20")
     const configuredHour = (dispatchConfig.dispatch_time || "20:00").split(":")[0];
     if (configuredHour !== currentHourIST) {
+      continue;
+    }
+
+    const rosterEnt = await checkFeatureEntitlement(org.id, "doctor_roster").catch(() => null);
+    if (!rosterEnt?.allowed) {
       continue;
     }
 

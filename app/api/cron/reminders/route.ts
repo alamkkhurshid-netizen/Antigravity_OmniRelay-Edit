@@ -319,6 +319,15 @@ async function handleReminderDispatch(request: Request) {
             continue;
           }
 
+          const qEnt = await checkFeatureEntitlement(item.organization_id, "whatsapp_reminders");
+          if (!qEnt.allowed) {
+            await admin
+              .from("doctor_queue_dispatches")
+              .update({ status: "cancelled", failure_reason: qEnt.reason || "Plan inactive for doctor queue alerts", updated_at: new Date().toISOString() })
+              .eq("id", item.id);
+            continue;
+          }
+
           // DYNAMIC RECOUNT: Calculate EXACT active appointments booked for this doctor's shift
           const shiftStart = item.shift_starts_at;
           const shiftDate = item.shift_date;
@@ -438,6 +447,8 @@ async function handleReminderDispatch(request: Request) {
 
       for (const fu of dueVax as any[]) {
         if (!fu.patient_phone) continue;
+        const vaxEnt = await checkFeatureEntitlement(String(fu.organization_id), "whatsapp_reminders").catch(() => null);
+        if (!vaxEnt?.allowed) continue;
         const orgObj = Array.isArray(fu.organization) ? fu.organization[0] : fu.organization;
         const clinicName = orgObj?.name || "Your Clinic";
         const slug = slugByOrg.get(String(fu.organization_id));
@@ -481,15 +492,20 @@ async function handleReminderDispatch(request: Request) {
 
     for (const aOrg of agentOrgs ?? []) {
       const orgId = String(aOrg.id);
-      const ent = await checkFeatureEntitlement(orgId, "whatsapp_reminders").catch(() => null);
-      const adminAllowed = aOrg.premium_admin_agent_active === true || Boolean(ent?.allowed);
-      const growthAllowed = aOrg.premium_growth_agent_active === true || Boolean(ent?.allowed);
+      const [adminEnt, growthEnt, briefEnt] = await Promise.all([
+        checkFeatureEntitlement(orgId, "admin_watchdog_agent").catch(() => null),
+        checkFeatureEntitlement(orgId, "growth_officer_agent").catch(() => null),
+        checkFeatureEntitlement(orgId, "morning_brief").catch(() => null),
+      ]);
+      const adminAllowed = Boolean(adminEnt?.allowed) && (adminEnt?.status === "trialing" || aOrg.premium_admin_agent_active === true);
+      const growthAllowed = Boolean(growthEnt?.allowed) && (growthEnt?.status === "trialing" || aOrg.premium_growth_agent_active === true);
+      const morningBriefAllowed = Boolean(briefEnt?.allowed);
 
       const adminDue = !aOrg.last_admin_scan_at || aOrg.last_admin_scan_at < scanCooldown;
-      if (adminAllowed && adminDue) {
+      if ((adminAllowed || morningBriefAllowed) && adminDue) {
         await runAdminScanForOrg(admin, orgId, {
-          runSilentMaintenance: true,
-          sendMorningBrief: true,
+          runSilentMaintenance: adminAllowed,
+          sendMorningBrief: morningBriefAllowed,
         }).catch(() => null);
         results.admin_scans_completed++;
       }

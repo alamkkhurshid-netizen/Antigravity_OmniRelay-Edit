@@ -3,6 +3,7 @@ import crypto from "crypto";
 import { creditWallet } from "@/lib/billing/wallet";
 import { verifyCashfreeWebhookSignature } from "@/lib/billing/cashfree";
 import { sendGstInvoiceEmailIfNeeded } from "@/lib/billing/alerts";
+import { handleSubscriptionTransition } from "@/lib/billing/subscription";
 
 export async function POST(request: Request) {
   try {
@@ -50,7 +51,49 @@ export async function POST(request: Request) {
 
     // --- CASE A: CASHFREE WEBHOOK ---
     if (isCashfree) {
-      const type = payload.type || payload.event;
+      const type = String(payload.type || payload.event || "");
+
+      // Subscription lifecycle & mandate renewal events
+      if (type.startsWith("SUBSCRIPTION_")) {
+        const subId = String(payload.data?.subscription_id || payload.data?.subscriptionDetails?.subscription_id || "");
+        const subOrder = subId
+          ? await adminSupabase
+              .from("saas_billing_orders")
+              .select("id, organization_id, plan_id")
+              .eq("provider_order_id", subId)
+              .maybeSingle()
+          : { data: null };
+
+        const orgIdForSub = subOrder.data?.organization_id;
+        if (orgIdForSub) {
+          if (type === "SUBSCRIPTION_PAYMENT_SUCCESS") {
+            const cfPayId = String(payload.data?.payment_id || payload.data?.cf_payment_id || `${subId}_${Date.now()}`);
+            const { error: renewErr } = await adminSupabase.rpc("activate_saas_subscription", {
+              p_provider_order_id: subId,
+              p_provider_payment_id: cfPayId,
+            });
+            if (renewErr) {
+              await handleSubscriptionTransition(orgIdForSub, "payment_succeeded");
+            }
+            return NextResponse.json({ success: true, event: type, organization_id: orgIdForSub });
+          }
+          if (type === "SUBSCRIPTION_PAYMENT_FAILED") {
+            const dunning = await handleSubscriptionTransition(orgIdForSub, "payment_failed", {
+              failureReason: String(payload.data?.failure_details?.failure_reason || "Cashfree recurring charge failed"),
+            });
+            return NextResponse.json({ success: true, event: type, dunning });
+          }
+          if (type === "SUBSCRIPTION_CANCELLED" || type === "SUBSCRIPTION_STATUS_CHANGED") {
+            const st = String(payload.data?.subscription_status || "").toUpperCase();
+            if (["CANCELLED", "EXPIRED", "PAUSED"].includes(st) || type === "SUBSCRIPTION_CANCELLED") {
+              const dunning = await handleSubscriptionTransition(orgIdForSub, "cancelled");
+              return NextResponse.json({ success: true, event: type, dunning });
+            }
+          }
+        }
+        return NextResponse.json({ received: true, event: type });
+      }
+
       if (type !== "PAYMENT_SUCCESS_WEBHOOK" && type !== "payment.success") {
         return NextResponse.json({ received: true, ignored_type: type });
       }
@@ -70,8 +113,21 @@ export async function POST(request: Request) {
 
     // --- CASE B: RAZORPAY WEBHOOK ---
     if (isRazorpay) {
-      if (payload.event !== "payment.captured") {
-        return NextResponse.json({ received: true, ignored_event: payload.event });
+      const rzpEvent = String(payload.event || "");
+      if (rzpEvent === "payment.failed" || rzpEvent === "subscription.halted" || rzpEvent === "subscription.cancelled") {
+        const entity = payload.payload?.payment?.entity || payload.payload?.subscription?.entity || {};
+        const rzpOrgId = entity.notes?.organization_id;
+        if (rzpOrgId) {
+          const transition = rzpEvent === "subscription.cancelled" ? "cancelled" : "payment_failed";
+          const dunning = await handleSubscriptionTransition(String(rzpOrgId), transition, {
+            failureReason: String(entity.error_description || rzpEvent),
+          });
+          return NextResponse.json({ success: true, event: rzpEvent, dunning });
+        }
+        return NextResponse.json({ received: true, ignored_event: rzpEvent });
+      }
+      if (rzpEvent !== "payment.captured") {
+        return NextResponse.json({ received: true, ignored_event: rzpEvent });
       }
       const payment = payload.payload?.payment?.entity;
       if (!payment) return NextResponse.json({ error: "Missing payment entity" }, { status: 400 });

@@ -1,7 +1,3 @@
-import { createAdminClient } from "@/lib/supabase/admin";
-import { dispatchThresholdAlertIfNeeded, dispatchVoiceQuotaAlertIfNeeded } from "./alerts";
-import { normalizePlanId, SAAS_PLANS } from "./subscription";
-
 export interface VoiceAllowanceInput {
   aiVoiceEnabled: boolean;
   quotaMinutes: number;
@@ -16,6 +12,8 @@ export interface VoiceAllowanceStatus {
   quotaMinutes: number;
   minutesUsed: number;
   remainingIncludedMinutes: number;
+  affordableWalletMinutes: number;
+  maxAllowedCallSeconds: number;
   walletBalancePaise: number;
   walletBalanceInr: number;
   overageRatePaise: number;
@@ -63,12 +61,20 @@ export function evaluateVoiceAllowance(input: VoiceAllowanceInput): VoiceAllowan
     reason = "WALLET_OVERAGE";
   }
 
+  const affordableWalletMinutes =
+    allowed && overageRatePaise > 0
+      ? Math.floor(Math.max(0, walletBalancePaise) / overageRatePaise)
+      : 0;
+  const totalAvailableMinutes = allowed ? remainingIncludedMinutes + affordableWalletMinutes : 0;
+
   return {
     allowed,
     reason,
     quotaMinutes: input.quotaMinutes,
     minutesUsed: input.minutesUsed,
     remainingIncludedMinutes,
+    affordableWalletMinutes,
+    maxAllowedCallSeconds: totalAvailableMinutes * 60,
     walletBalancePaise,
     walletBalanceInr: walletBalancePaise / 100,
     overageRatePaise,
@@ -76,16 +82,25 @@ export function evaluateVoiceAllowance(input: VoiceAllowanceInput): VoiceAllowan
   };
 }
 
+export function getPaygSlabRatePaise(minutesUsedSoFar: number): number {
+  const nextMin = Math.max(1, Math.floor(minutesUsedSoFar) + 1);
+  if (nextMin <= 250) return 650;
+  if (nextMin <= 500) return 599;
+  return 549;
+}
+
 /**
  * Dynamically resolves a clinic's voice calling allowance from saas_plans + entitlements + tenant_wallets.
  * Zero hardcoded plan limits.
  */
 export async function getVoiceQuotaStatus(organizationId: string): Promise<VoiceAllowanceStatus & { planId: string }> {
+  const { createAdminClient } = await import("../supabase/admin");
+  const { normalizePlanId, SAAS_PLANS } = await import("./subscription");
   const admin = createAdminClient();
   const [{ data: ent }, { data: wallet }] = await Promise.all([
     admin
       .from("entitlements")
-      .select("plan_id, status, voice_minutes_used, voice_minutes_quota_override")
+      .select("plan_id, status, trial_ends_at, grace_ends_at, voice_minutes_used, voice_minutes_quota_override")
       .eq("organization_id", organizationId)
       .maybeSingle(),
     admin
@@ -96,22 +111,34 @@ export async function getVoiceQuotaStatus(organizationId: string): Promise<Voice
       .maybeSingle(),
   ]);
 
+  const rawStatus = String(ent?.status || "trialing").toLowerCase();
+  const trialExpired = rawStatus === "trialing" && Boolean(ent?.trial_ends_at) && new Date(String(ent?.trial_ends_at)).getTime() < Date.now();
+  const graceExpired = rawStatus === "past_due" && Boolean(ent?.grace_ends_at) && new Date(String(ent?.grace_ends_at)).getTime() < Date.now();
+  const subscriptionInactive =
+    !ent || ["suspended", "cancelled", "expired"].includes(rawStatus) || trialExpired || graceExpired;
+
   const planId = ent?.plan_id || "free";
-  const normalizedPlan = SAAS_PLANS[normalizePlanId(planId)];
+  const normalizedKey = normalizePlanId(planId);
+  const normalizedPlan = SAAS_PLANS[normalizedKey];
   const { data: plan } = await admin
     .from("saas_plans")
     .select("id, voice_minutes_quota, overage_rate_paise, features")
-    .eq("id", planId)
+    .eq("id", normalizedKey)
     .maybeSingle();
 
   const features = (plan?.features as Record<string, unknown> | null) || {};
   const quotaMinutes = ent?.voice_minutes_quota_override ?? plan?.voice_minutes_quota ?? normalizedPlan.voiceMinutesQuota ?? 0;
   const minutesUsed = ent?.voice_minutes_used ?? 0;
-  const overageRatePaise = plan?.overage_rate_paise ?? normalizedPlan.overageRatePaise ?? 500;
+  const overageRatePaise =
+    normalizedKey === "payg"
+      ? getPaygSlabRatePaise(minutesUsed)
+      : (plan?.overage_rate_paise ?? normalizedPlan.overageRatePaise ?? 0);
   const aiVoiceEnabled =
-    Boolean(features.ai_voice_enabled) ||
-    normalizedPlan.features.includes("voice_ai_agent") ||
-    quotaMinutes > 0;
+    !subscriptionInactive &&
+    (Boolean(features.ai_voice_enabled) ||
+      Boolean(features.voice_ai_agent) ||
+      normalizedPlan.features.includes("voice_ai_agent") ||
+      quotaMinutes > 0);
   const walletBalancePaise = wallet?.balance_paise ?? 0;
 
   return {
@@ -124,6 +151,52 @@ export async function getVoiceQuotaStatus(organizationId: string): Promise<Voice
       overageRatePaise,
     }),
   };
+}
+
+/**
+ * Evaluates current quota/wallet state after live VPS calls and dispatches any missing alerts (24h deduped).
+ */
+export async function checkAndDispatchVoiceAlertsFromState(organizationId: string): Promise<void> {
+  const { createAdminClient } = await import("../supabase/admin");
+  const { dispatchThresholdAlertIfNeeded, dispatchVoiceQuotaAlertIfNeeded } = await import("./alerts");
+  const admin = createAdminClient();
+  const [{ data: wallet }, status] = await Promise.all([
+    admin
+      .schema("billing")
+      .from("tenant_wallets")
+      .select("balance_paise, warning_threshold_paise, critical_threshold_paise")
+      .eq("organization_id", organizationId)
+      .maybeSingle(),
+    getVoiceQuotaStatus(organizationId),
+  ]);
+
+  if (status.quotaMinutes > 0) {
+    if (status.minutesUsed >= status.quotaMinutes) {
+      await dispatchVoiceQuotaAlertIfNeeded(organizationId, "QUOTA_100", {
+        quotaMinutes: status.quotaMinutes,
+        minutesUsed: status.minutesUsed,
+        balanceInr: status.walletBalanceInr,
+      });
+    } else if (status.minutesUsed >= Math.ceil(status.quotaMinutes * 0.8)) {
+      await dispatchVoiceQuotaAlertIfNeeded(organizationId, "QUOTA_80", {
+        quotaMinutes: status.quotaMinutes,
+        minutesUsed: status.minutesUsed,
+        balanceInr: status.walletBalanceInr,
+      });
+    }
+  }
+
+  if (wallet) {
+    const warn = Number(wallet.warning_threshold_paise ?? 50000);
+    const crit = Number(wallet.critical_threshold_paise ?? 20000);
+    const bal = Number(wallet.balance_paise ?? 0);
+    const overageActive = status.quotaMinutes === 0 || status.remainingIncludedMinutes === 0;
+    if (overageActive && bal < crit) {
+      await dispatchThresholdAlertIfNeeded(organizationId, bal, true, true);
+    } else if (overageActive && bal < warn) {
+      await dispatchThresholdAlertIfNeeded(organizationId, bal, true, false);
+    }
+  }
 }
 
 /**
@@ -154,6 +227,8 @@ export async function consumeVoiceMinutes(
     };
   }
 
+  const { createAdminClient } = await import("../supabase/admin");
+  const { dispatchThresholdAlertIfNeeded, dispatchVoiceQuotaAlertIfNeeded } = await import("./alerts");
   const admin = createAdminClient();
   const { data, error } = await admin.schema("billing").rpc("consume_voice_minutes", {
     p_organization_id: organizationId,

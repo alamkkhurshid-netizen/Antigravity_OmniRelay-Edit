@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireClinicMember } from "@/lib/workspace";
+import { consumeMonthlyFeatureQuota } from "@/lib/billing/subscription";
 import {
   NO_STORE_HEADERS,
   UUID_RE,
@@ -81,6 +82,20 @@ export async function POST(request: Request) {
 
   if (!authorized) {
     return NextResponse.json({ error: "Authentication required." }, { status: 401, headers: NO_STORE_HEADERS });
+  }
+
+  const ocrQuota = await consumeMonthlyFeatureQuota({
+    organizationId: String(doc.organization_id),
+    fullFeatureKey: "report_ocr",
+    cappedFeatureKey: "report_ocr_capped",
+    cappedMonthlyLimit: 100,
+    usageBucketKey: "report_ocr",
+  });
+  if (!ocrQuota.allowed) {
+    return NextResponse.json(
+      { error: ocrQuota.reason || "Report OCR requires Voice Starter or Pro Growth Suite.", code: "UPGRADE_REQUIRED" },
+      { status: 402, headers: NO_STORE_HEADERS }
+    );
   }
 
   // Only permit inlineBase64 overrides from authenticated clinic staff on unstored documents

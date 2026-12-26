@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { checkFeatureEntitlement } from "@/lib/billing/subscription";
 import { timingSafeTokenEqual } from "@/lib/voice/security";
 import { draftZeroPhiReviewReply } from "@/lib/geo/zero-phi-reply";
 
@@ -40,6 +41,14 @@ export async function POST(request: Request) {
 
   if (!conn) {
     return NextResponse.json({ ok: true, unmatched: true });
+  }
+
+  const geoEnt = await checkFeatureEntitlement(String(conn.organization_id), "geo_ai_growth").catch(() => null);
+  const revEnt = geoEnt?.allowed
+    ? geoEnt
+    : await checkFeatureEntitlement(String(conn.organization_id), "google_reviews_enabled").catch(() => null);
+  if (!revEnt?.allowed) {
+    return NextResponse.json({ ok: true, skipped: "plan_inactive_for_gbp" });
   }
 
   const orgObj = Array.isArray((conn as any).organization) ? (conn as any).organization[0] : (conn as any).organization;

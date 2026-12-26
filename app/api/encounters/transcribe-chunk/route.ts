@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getWorkspace } from "@/lib/workspace";
+import { checkFeatureEntitlement } from "@/lib/billing/subscription";
 import { cleanEnvValue } from "@/lib/ai/model-resolver";
 import { NO_STORE_HEADERS } from "@/lib/patient/security";
 import {
@@ -39,6 +40,17 @@ export async function POST(request: Request) {
     return NextResponse.json(
       { error: "Active clinic staff or doctor access is required." },
       { status: 403, headers: NO_STORE_HEADERS },
+    );
+  }
+
+  const [scribeFull, scribeCap] = await Promise.all([
+    checkFeatureEntitlement(String(organization.id), "visit_notes_scribe"),
+    checkFeatureEntitlement(String(organization.id), "visit_notes_scribe_capped"),
+  ]);
+  if (!scribeFull.allowed && !scribeCap.allowed) {
+    return NextResponse.json(
+      { error: scribeFull.reason || "Visit Notes Scribe transcription requires Voice Starter or Pro Growth Suite.", code: "UPGRADE_REQUIRED" },
+      { status: 402, headers: NO_STORE_HEADERS },
     );
   }
 

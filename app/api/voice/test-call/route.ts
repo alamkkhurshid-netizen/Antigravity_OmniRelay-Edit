@@ -1,5 +1,8 @@
 import { NextResponse } from "next/server";
 import { getWorkspace } from "@/lib/workspace";
+import { checkFeatureEntitlement } from "@/lib/billing/subscription";
+import { getVoiceQuotaStatus } from "@/lib/billing/voice-quota";
+import { parseServiceControls } from "@/lib/service-controls";
 import { resolveAuthorizedCallerId } from "@/lib/voice/security";
 
 export const dynamic = "force-dynamic";
@@ -33,6 +36,27 @@ export async function POST(request: Request) {
 
     if (!organization) {
       return NextResponse.json({ error: "Workspace organization not found." }, { status: 404 });
+    }
+
+    const controls = parseServiceControls(organization.extra);
+    if (!controls.outbound_voice_enabled) {
+      return NextResponse.json({ error: "Outbound Voice AI is disabled in clinic controls." }, { status: 403 });
+    }
+
+    const ent = await checkFeatureEntitlement(organization.id, "voice_ai_agent");
+    if (!ent.allowed) {
+      return NextResponse.json(
+        { error: ent.reason || "Voice AI test calls require Voice Flex PAYG, Voice Starter, or higher.", code: "UPGRADE_REQUIRED" },
+        { status: 402 }
+      );
+    }
+
+    const quota = await getVoiceQuotaStatus(organization.id);
+    if (!quota.allowed) {
+      return NextResponse.json(
+        { error: "Voice AI minutes quota and wallet buffer are exhausted. Recharge your wallet in Billing to place test calls.", code: "QUOTA_EXHAUSTED" },
+        { status: 402 }
+      );
     }
 
     const body = await request.json();

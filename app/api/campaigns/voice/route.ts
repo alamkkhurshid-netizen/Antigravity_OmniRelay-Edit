@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { getWorkspace } from "@/lib/workspace";
 import { checkFeatureEntitlement } from "@/lib/billing/subscription";
+import { getVoiceQuotaStatus } from "@/lib/billing/voice-quota";
+import { parseServiceControls } from "@/lib/service-controls";
 import { resolveAuthorizedCallerId } from "@/lib/voice/security";
 import { normalizePhoneNumber } from "@/lib/campaign-csv";
 
@@ -28,10 +30,26 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Authentication required." }, { status: 401 });
     }
 
-    const ent = await checkFeatureEntitlement(organization.id, "voice_ai_agent");
+    const ent = await checkFeatureEntitlement(organization.id, "outbound_voice_recall");
     if (!ent.allowed) {
       return NextResponse.json(
-        { error: ent.reason || "Voice Broadcast Campaigns require Voice Starter or higher.", code: "UPGRADE_REQUIRED", required_plan: "voice_starter" },
+        { error: ent.reason || "Voice Broadcast Campaigns require Voice Flex PAYG, Voice Starter, or higher.", code: "UPGRADE_REQUIRED", required_plan: "payg" },
+        { status: 402 }
+      );
+    }
+
+    const controls = parseServiceControls(organization.extra);
+    if (!controls.outbound_voice_enabled) {
+      return NextResponse.json(
+        { error: "Outbound Voice AI is currently OFF in Settings Kill Switch." },
+        { status: 403 }
+      );
+    }
+
+    const quota = await getVoiceQuotaStatus(organization.id);
+    if (!quota.allowed) {
+      return NextResponse.json(
+        { error: "Voice AI minutes quota and wallet buffer are exhausted. Top up your wallet in Billing to run campaigns.", code: "QUOTA_EXHAUSTED" },
         { status: 402 }
       );
     }
@@ -51,7 +69,7 @@ export async function POST(request: Request) {
       .eq("organization_id", organization.id);
     const optedOutDigits = new Set((optOuts ?? []).map((o) => String(o.address || "").replace(/\D/g, "")));
 
-    let contacts: Array<{ phone: string; name: string }> = [];
+    const contacts: Array<{ phone: string; name: string }> = [];
 
     if (audienceMode === "csv") {
       const rawCsv = Array.isArray(body.csvContacts) ? body.csvContacts : [];

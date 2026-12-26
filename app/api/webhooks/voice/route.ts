@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import crypto from "crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { recordAndDeduct } from "@/lib/billing/deduction-engine";
+import { consumeVoiceMinutes, checkAndDispatchVoiceAlertsFromState } from "@/lib/billing/voice-quota";
 import {
   getClinicBookingUrl,
   istDateKey,
@@ -471,18 +471,27 @@ export async function POST(req: NextRequest) {
           break;
         }
 
-        // Metering deduction trigger (B2B clinic calls)
+        // Metering deduction trigger (B2B clinic calls): use unified consumeVoiceMinutes (idempotent with voice_<call_sid>)
         const callLogId = data?.call_log_id || data?.id;
+        const callSid = data?.exotel_call_sid || data?.call_sid || callLogId;
 
-        if (orgId && callLogId && durationSec > 0) {
-          const billableMinutes = Math.max(1, Math.ceil(durationSec / 60));
+        if (orgId && callSid && durationSec > 0) {
           try {
-            await recordAndDeduct(orgId, `call_${callLogId}`, "voice", "voice", "IN", billableMinutes);
-            await supabaseAdmin
-              .from("voice_call_logs")
-              .update({ billing_deducted: true, updated_at: new Date().toISOString() })
-              .eq("id", callLogId)
-              .eq("org_id", orgId);
+            const deduction = await consumeVoiceMinutes(orgId, String(callSid), durationSec);
+            if (deduction.alreadyDeducted) {
+              await checkAndDispatchVoiceAlertsFromState(orgId).catch(() => {});
+            }
+            if (callLogId) {
+              await supabaseAdmin
+                .from("voice_call_logs")
+                .update({
+                  ...(deduction.alreadyDeducted ? {} : { cost_inr: deduction.overageInr }),
+                  billing_deducted: true,
+                  updated_at: new Date().toISOString(),
+                })
+                .eq("id", callLogId)
+                .eq("org_id", orgId);
+            }
           } catch (billingErr) {
             console.error("[Voice Webhook] Automatic post-call metering failed:", billingErr);
           }

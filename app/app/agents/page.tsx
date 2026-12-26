@@ -15,21 +15,23 @@ export default async function AgentsPage() {
     { data: orgInfo },
     { data: voiceLogs },
     { data: voiceConfig },
-    ent
+    adminEnt,
+    growthEnt,
   ] = await Promise.all([
     supabase.from("rag_knowledge_items").select("*").eq("organization_id", organization.id).order("updated_at", { ascending: false }),
     supabase.from("ai_agent_profiles").select("*").eq("organization_id", organization.id).order("created_at"),
     supabase.from("organizations").select("premium_support_agent_active, premium_cto_agent_active, premium_growth_agent_active, premium_admin_agent_active").eq("id", organization.id).single(),
     supabase.from("voice_call_logs").select("*").eq("org_id", organization.id).order("created_at", { ascending: false }).limit(50),
     supabase.from("voice_agent_configs").select("*").eq("org_id", organization.id).maybeSingle(),
-    checkFeatureEntitlement(organization.id, "whatsapp_reminders").catch(() => null),
+    checkFeatureEntitlement(organization.id, "admin_watchdog_agent").catch(() => null),
+    checkFeatureEntitlement(organization.id, "growth_officer_agent").catch(() => null),
   ]);
 
   const effectiveOrgInfo = orgInfo
     ? {
         ...orgInfo,
-        premium_admin_agent_active: Boolean(orgInfo.premium_admin_agent_active) || Boolean(ent?.allowed),
-        premium_growth_agent_active: Boolean(orgInfo.premium_growth_agent_active) || Boolean(ent?.allowed),
+        premium_admin_agent_active: Boolean(adminEnt?.allowed),
+        premium_growth_agent_active: Boolean(growthEnt?.allowed),
       }
     : null;
 

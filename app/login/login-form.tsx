@@ -30,10 +30,12 @@ function LoginFormInner() {
   const planParam = searchParams.get("plan");
   const geoParam = searchParams.get("geo");
   const branchesParam = searchParams.get("branches");
+  const trialParam = searchParams.get("trial");
   const onboardingParams = new URLSearchParams();
   if (planParam) onboardingParams.set("plan", planParam);
   if (geoParam) onboardingParams.set("geo", geoParam);
   if (branchesParam) onboardingParams.set("branches", branchesParam);
+  if (trialParam) onboardingParams.set("trial", trialParam);
   const onboardingQuery = onboardingParams.toString();
   const onboardingUrl = onboardingQuery ? `/onboarding?${onboardingQuery}` : "/onboarding";
 

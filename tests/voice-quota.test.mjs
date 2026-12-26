@@ -85,3 +85,34 @@ test("Clinic CRM / Free plans block AI voice cleanly", () => {
   assert.equal(res.allowed, false);
   assert.equal(res.reason, "PLAN_VOICE_DISABLED");
 });
+
+test("Real evaluateVoiceAllowance + getPaygSlabRatePaise enforce strict 250-min cutoff & progressive slabs", async () => {
+  const { evaluateVoiceAllowance: realEval, getPaygSlabRatePaise } = await import("../lib/billing/voice-quota.ts");
+
+  const at249 = realEval({
+    aiVoiceEnabled: true,
+    quotaMinutes: 250,
+    minutesUsed: 249,
+    walletBalancePaise: 0,
+    overageRatePaise: 600,
+  });
+  assert.equal(at249.allowed, true);
+  assert.equal(at249.remainingIncludedMinutes, 1);
+  assert.equal(at249.maxAllowedCallSeconds, 60);
+
+  const at250 = realEval({
+    aiVoiceEnabled: true,
+    quotaMinutes: 250,
+    minutesUsed: 250,
+    walletBalancePaise: 0,
+    overageRatePaise: 600,
+  });
+  assert.equal(at250.allowed, false);
+  assert.equal(at250.reason, "QUOTA_AND_WALLET_EXHAUSTED");
+  assert.equal(at250.maxAllowedCallSeconds, 0);
+
+  assert.equal(getPaygSlabRatePaise(0), 650);
+  assert.equal(getPaygSlabRatePaise(249), 650);
+  assert.equal(getPaygSlabRatePaise(250), 599);
+  assert.equal(getPaygSlabRatePaise(500), 549);
+});
