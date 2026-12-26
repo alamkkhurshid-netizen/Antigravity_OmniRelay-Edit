@@ -14,7 +14,8 @@ import {
 
 export const dynamic = "force-dynamic";
 
-const RETRY_COOLDOWN_MS = 4 * 60 * 60 * 1000;
+const RETRY_COOLDOWN_MS = 3 * 60 * 60 * 1000; // 3h cushion: 2:30 PM IST -> 6:30 PM IST retry
+const WA_HEADSTART_MS = 2 * 60 * 60 * 1000; // Wait >=2h after Day N-1 morning WhatsApp before dialing non-critical calls
 
 function getVoiceEngineKey(): string {
   return (
@@ -112,6 +113,25 @@ export async function GET(request: Request) {
       skipped++;
       results.push({ id, action: "skipped_retry_cooldown" });
       continue;
+    }
+
+    // Wait >=2h after an active Day N-1 morning WhatsApp reminder so patients can self-book before AI calls
+    if (patientId && priorAttempts === 0 && String(row.priority || "") !== "critical") {
+      const { data: recentWa } = await admin
+        .from("care_reminders")
+        .select("scheduled_for")
+        .eq("organization_id", orgId)
+        .eq("patient_id", patientId)
+        .eq("reminder_type", "follow_up")
+        .eq("status", "active")
+        .gte("scheduled_for", new Date(now.getTime() - WA_HEADSTART_MS).toISOString())
+        .lte("scheduled_for", now.toISOString())
+        .limit(1);
+      if (recentWa && recentWa.length > 0) {
+        skipped++;
+        results.push({ id, action: "skipped_waiting_whatsapp_window" });
+        continue;
+      }
     }
 
     // 1. Fail-closed Care Communications consent check scoped to org

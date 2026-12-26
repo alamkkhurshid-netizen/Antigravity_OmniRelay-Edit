@@ -250,11 +250,10 @@ export function normalizeMomSummary(
 export function deriveDayBeforeVoiceCallAt(followUpAtIso: string): string {
   const target = new Date(followUpAtIso);
   if (Number.isNaN(target.getTime())) return new Date(Date.now() + 24 * 60 * 60_000).toISOString();
-  // Schedule 24h before target visit (Day N-1) clamped into IST daytime morning 10:30 IST (05:00 UTC)
+  // Schedule Day N-1 morning WhatsApp nudge at 09:30 AM IST (04:00 UTC), ~5h before Afternoon AI Voice Call
   const dayBefore = new Date(target.getTime() - 24 * 60 * 60_000);
-  dayBefore.setUTCHours(5, 0, 0, 0);
+  dayBefore.setUTCHours(4, 0, 0, 0);
   if (dayBefore.getTime() <= Date.now() + 15 * 60_000) {
-    // If N=1 or already passed today, schedule for tomorrow 10:30 IST unless target is earlier
     const soon = new Date(Math.max(Date.now() + 30 * 60_000, target.getTime() - 4 * 60 * 60_000));
     return soon.toISOString();
   }
