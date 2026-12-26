@@ -16,10 +16,11 @@ export const STANDARD_TEMPLATES = [
       "5": "appointment_date",
       "6": "appointment_time",
       "7": "chamber_name",
-      "8": "booking_reference"
+      "8": "consultation_fee",
+      "9": "booking_reference"
     },
-    body_text: "Hello {{1}}, your appointment with Dr {{2}} is confirmed.\nClinic: {{3}}\nService: {{4}}\nDate: {{5}}\nTime: {{6}}\nChamber: {{7}}\nBooking reference: {{8}}\nThanks for Your booking with us",
-    sample_values: ["Rahul Sharma", "Ananya Sen", "Neoclinic", "General Consultation", "18 August 2026", "5:30 PM", "Chamber 1", "OR-28491"]
+    body_text: "Hello {{1}}, your appointment with Dr {{2}} is confirmed.\nClinic: {{3}}\nService: {{4}}\nDate: {{5}}\nTime: {{6}}\nChamber: {{7}}\nConsultation Fee: {{8}} (Payable at clinic)\nBooking reference: {{9}}\nThanks for Your booking with us",
+    sample_values: ["Rahul Sharma", "Ananya Sen", "Neoclinic", "General Consultation", "18 August 2026", "5:30 PM", "Chamber 1", "900", "OR-28491"]
   },
   {
     event_type: "reminder_24h",
@@ -134,7 +135,7 @@ export const STANDARD_TEMPLATES = [
   },
   {
     event_type: "emergency_notice",
-    provider_template_name: "omnirelay_emergency_notic",
+    provider_template_name: "omnirelay_emergency_notice",
     language_code: "en",
     group_key: "emergency-notice",
     category: "UTILITY",
@@ -206,7 +207,7 @@ export const STANDARD_TEMPLATES = [
       "2": "clinic_name",
       "3": "campaign_message"
     },
-    body_text: "Hello {{1}}, {{2}}:\n{{3}}\n\nReply STOP anytime to unsubscribe.",
+    body_text: "Hello {{1}}, here is an important patient wellness and clinic update from {{2}}:\n{{3}}\n\nReply to this message to book a slot or reply STOP anytime to unsubscribe from future wellness updates.",
     sample_values: ["Rahul Sharma", "Neoclinic", "Free Eye & Vision Screening Camp this Sunday from 10 AM to 2 PM. Consult our expert ophthalmologists."]
   },
   {
@@ -283,8 +284,22 @@ export const STANDARD_TEMPLATES = [
       "6": "doc_code",
       "7": "action_url"
     },
-    body_text: "Hello Dr. {{1}}, your OPD summary for {{2}} at {{3}}: {{4}} patient(s) scheduled ({{5}} confirmed). Your Synthycon Doctor ID: {{6}}. View/Manage: {{7}}",
+    body_text: "Hello Dr. {{1}}, your OPD summary for {{2}} at {{3}}: {{4}} patient(s) scheduled ({{5}} confirmed). Your Synthycon Doctor ID: {{6}}. Manage your schedule at {{7}} or contact the clinic desk for updates.",
     sample_values: ["Khurshid Alam", "08 Dec 2026", "Neoclinic", "10", "9", "DOC-1042", "https://care.synthycon.com/onboarding?doc=DOC-1042"]
+  },
+  {
+    event_type: "doctor_patient_message_alert",
+    provider_template_name: "doctor_patient_message_alert",
+    language_code: "en",
+    group_key: "network-doctor",
+    category: "UTILITY",
+    variable_map: {
+      "1": "patient_name",
+      "2": "clinic_name",
+      "3": "message_body"
+    },
+    body_text: "Urgent Care App message from {{1}} at {{2}}: \"{{3}}\". Swipe-Reply to this message to answer directly into their Care App (your personal number remains private).",
+    sample_values: ["Rahul Sharma", "Aurelia Medicity", "Mild fever since morning, should I continue evening dose?"]
   }
 ];
 

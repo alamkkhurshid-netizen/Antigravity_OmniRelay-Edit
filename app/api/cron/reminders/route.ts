@@ -20,7 +20,7 @@ interface AppointmentRow {
   resource?: { name: string } | null;
   location?: { name: string; address?: unknown } | null;
   organization?: { name: string } | null;
-  service?: { name: string } | null;
+  service?: { name: string; price_paise?: number | null } | null;
 }
 
 interface ClaimedReminder {
@@ -139,7 +139,7 @@ async function handleReminderDispatch(request: Request) {
               resource:booking_resources(name),
               location:business_locations(name, address),
               organization:organizations(name),
-              service:organization_services(name)
+              service:organization_services(name, price_paise)
             `)
             .eq("id", item.appointment_id)
             .maybeSingle();
@@ -179,6 +179,7 @@ async function handleReminderDispatch(request: Request) {
           const clinicName = appt.organization?.name || "Dr Alam Clinic";
           const chamberName = appt.location?.name || "Ranikuthi Chamber";
           const serviceName = appt.service?.name || "OPD Consultation";
+          const feeLabel = appt.service?.price_paise ? `₹${Math.round(appt.service.price_paise / 100)}` : "Standard OPD";
           const ref = `OR-${appt.id.replace(/-/g, "").slice(0, 6).toUpperCase()}`;
 
           const apptDate = new Date(appt.starts_at);
@@ -205,6 +206,7 @@ async function handleReminderDispatch(request: Request) {
                   { type: "text", text: dateStr },
                   { type: "text", text: timeStr },
                   { type: "text", text: chamberName },
+                  { type: "text", text: feeLabel },
                   { type: "text", text: ref }
                 ]
               }]
@@ -221,6 +223,7 @@ async function handleReminderDispatch(request: Request) {
                   { type: "text", text: dateStr },
                   { type: "text", text: timeStr },
                   { type: "text", text: chamberName },
+                  { type: "text", text: feeLabel },
                   { type: "text", text: ref }
                 ]
               }]

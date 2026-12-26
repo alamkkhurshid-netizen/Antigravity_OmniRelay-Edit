@@ -282,7 +282,7 @@ export async function resolveAgentDraft(
           admin,
           organizationId: draft.organization_id,
           recipientPhone: String(item.patient_phone),
-          templateName: "omnirelay_emergency_notic",
+          templateName: "omnirelay_emergency_notice",
           bodyParams: [
             String(item.patient_name || "Patient"),
             clinicName,

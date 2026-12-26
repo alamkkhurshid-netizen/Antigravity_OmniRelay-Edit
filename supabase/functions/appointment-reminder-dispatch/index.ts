@@ -29,7 +29,7 @@ type Appointment = {
   organization: { name: string };
   location: { name: string; address: string | null } | null;
   resource: { name: string } | null;
-  service: { name: string } | null;
+  service: { name: string; price_paise?: number | null } | null;
 };
 
 const digits = (value: string) => value.replace(/\D/g, "");
@@ -43,6 +43,7 @@ function parameters(eventType: string, appointment: Appointment, scheduledFor?: 
   const location = appointment.location?.name || appointment.location?.address || "the clinic";
   const doctor = (appointment.resource?.name || "your doctor").replace(/^dr\.?\s+/i, "");
   const service = appointment.service?.name || "Consultation";
+  const feeLabel = appointment.service?.price_paise ? `₹${Math.round(appointment.service.price_paise / 100)}` : "Standard OPD";
   const date = new Intl.DateTimeFormat("en-IN", {
     day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Kolkata",
   }).format(new Date(appointment.starts_at));
@@ -54,7 +55,7 @@ function parameters(eventType: string, appointment: Appointment, scheduledFor?: 
   }).format(new Date(scheduledFor || appointment.starts_at));
   const reference = appointmentReference(appointment.id);
   const values: Record<string, string[]> = {
-    confirmation: [appointment.customer_name, doctor, appointment.organization.name, service, date, time, location, reference],
+    confirmation: [appointment.customer_name, doctor, appointment.organization.name, service, date, time, location, feeLabel, reference],
     reminder_24h: [appointment.customer_name, doctor, date, time, location, reference],
     reminder_2h: [appointment.customer_name, doctor, date, time, location, reference],
     cancellation: [appointment.customer_name, doctor, date, time, reference],
@@ -115,7 +116,7 @@ Deno.serve(async (request) => {
   for (const raw of claimed || []) {
     const reminder = raw as Reminder;
     const { data: appointment } = await client.from("appointments")
-      .select("id,customer_name,customer_phone,starts_at,status,follow_up_note,care_communications_consent,organization:organizations!inner(name),location:business_locations(name,address),resource:booking_resources(name),service:organization_services(name)")
+      .select("id,customer_name,customer_phone,starts_at,status,follow_up_note,care_communications_consent,organization:organizations!inner(name),location:business_locations(name,address),resource:booking_resources(name),service:organization_services(name,price_paise)")
       .eq("id", reminder.appointment_id).single();
 
     if (!appointment) { await release(reminder, "Appointment no longer exists.", false); failed++; continue; }

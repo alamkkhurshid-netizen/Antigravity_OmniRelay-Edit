@@ -167,7 +167,7 @@ export async function runAdminScanForOrg(
           count: collidedPatients.length,
           category: "admin",
           headline: `${collidedPatients.length} patients collide with doctor block`,
-          templateName: "omnirelay_emergency_notic",
+          templateName: "omnirelay_emergency_notice",
           highlights: collidedPatients.slice(0, 3).map((p) => `${p.patient_name} (${formatIstShort(p.starts_at)})`),
         },
       });
