@@ -1,0 +1,122 @@
+import crypto from "node:crypto";
+
+export type CopilotExecutableAction =
+  | "opd_delay"
+  | "emergency_leave"
+  | "clinic_closure"
+  | "substitute_doctor"
+  | "walk_in_token"
+  | "queue_nudge"
+  | "extra_slots_waitlist"
+  | "health_camp"
+  | "care_pass_blast"
+  | "single_appointment_cancel"
+  | "single_appointment_reschedule"
+  | "approve_agent_draft"
+  | "reject_agent_draft"
+  | "dispatch_doctor_roster";
+
+export interface SignedCopilotProposalData {
+  organizationId: string;
+  userId: string;
+  actionType: CopilotExecutableAction;
+  payload: Record<string, unknown>;
+  idempotencyKey: string;
+  issuedAt: number;
+  expiresAt: number;
+}
+
+const PROPOSAL_TTL_MS = 15 * 60 * 1000;
+const consumedKeys = new Map<string, number>();
+
+function getSigningSecret(): string {
+  const candidates = [
+    process.env.COPILOT_PROPOSAL_SECRET,
+    process.env.SUPABASE_SERVICE_ROLE_KEY,
+    process.env.WHATSAPP_APP_SECRET,
+  ];
+  for (const cand of candidates) {
+    const clean = String(cand ?? "").trim();
+    if (clean.length >= 16) return clean;
+  }
+  throw new Error("Server signing secret is not configured for Copilot action confirmation.");
+}
+
+export function signCopilotProposal(input: {
+  organizationId: string;
+  userId: string;
+  actionType: CopilotExecutableAction;
+  payload: Record<string, unknown>;
+  idempotencyKey: string;
+  ttlMs?: number;
+}): string {
+  const now = Date.now();
+  const data: SignedCopilotProposalData = {
+    organizationId: input.organizationId,
+    userId: input.userId,
+    actionType: input.actionType,
+    payload: input.payload,
+    idempotencyKey: input.idempotencyKey,
+    issuedAt: now,
+    expiresAt: now + (input.ttlMs ?? PROPOSAL_TTL_MS),
+  };
+  const bodyB64 = Buffer.from(JSON.stringify(data), "utf8").toString("base64url");
+  const sig = crypto.createHmac("sha256", getSigningSecret()).update(bodyB64).digest("base64url");
+  return `${bodyB64}.${sig}`;
+}
+
+export function verifyCopilotProposal(params: {
+  token: string;
+  expectedOrganizationId: string;
+  expectedUserId: string;
+}): { ok: true; data: SignedCopilotProposalData } | { ok: false; error: string } {
+  const raw = String(params.token ?? "").trim();
+  const dotIdx = raw.indexOf(".");
+  if (dotIdx <= 0 || dotIdx === raw.length - 1) {
+    return { ok: false, error: "Invalid action confirmation token." };
+  }
+  const bodyB64 = raw.slice(0, dotIdx);
+  const sigB64 = raw.slice(dotIdx + 1);
+
+  let expectedSig: string;
+  try {
+    expectedSig = crypto.createHmac("sha256", getSigningSecret()).update(bodyB64).digest("base64url");
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : "Signing unavailable." };
+  }
+
+  const sigBuf = Buffer.from(sigB64);
+  const expBuf = Buffer.from(expectedSig);
+  if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
+    return { ok: false, error: "Action confirmation signature mismatch (tampered or invalid token)." };
+  }
+
+  let parsed: SignedCopilotProposalData;
+  try {
+    parsed = JSON.parse(Buffer.from(bodyB64, "base64url").toString("utf8")) as SignedCopilotProposalData;
+  } catch {
+    return { ok: false, error: "Malformed confirmation payload." };
+  }
+
+  if (parsed.organizationId !== params.expectedOrganizationId || parsed.userId !== params.expectedUserId) {
+    return { ok: false, error: "Confirmation token belongs to a different workspace or user." };
+  }
+  if (!Number.isFinite(parsed.expiresAt) || Date.now() > parsed.expiresAt) {
+    return { ok: false, error: "Confirmation card expired after 15 minutes. Ask Copilot again to refresh preview." };
+  }
+
+  const now = Date.now();
+  for (const [k, exp] of consumedKeys.entries()) {
+    if (exp < now) consumedKeys.delete(k);
+  }
+  const replayKey = `${parsed.organizationId}:${parsed.idempotencyKey}`;
+  if (consumedKeys.has(replayKey)) {
+    return { ok: false, error: "This confirmation card was already executed." };
+  }
+
+  return { ok: true, data: parsed };
+}
+
+export function markCopilotProposalConsumed(organizationId: string, idempotencyKey: string) {
+  consumedKeys.set(`${organizationId}:${idempotencyKey}`, Date.now() + PROPOSAL_TTL_MS);
+}

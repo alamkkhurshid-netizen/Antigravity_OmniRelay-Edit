@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireClinicMember } from "@/lib/workspace";
+import { getWorkspace } from "@/lib/workspace";
 import { cleanEnvValue } from "@/lib/ai/model-resolver";
 import { NO_STORE_HEADERS } from "@/lib/patient/security";
 import {
@@ -31,9 +31,15 @@ function filenameForMime(mime: string): string {
 }
 
 export async function POST(request: Request) {
-  const gate = await requireClinicMember("member");
-  if (!gate.ok) {
-    return NextResponse.json({ error: gate.error }, { status: gate.status, headers: NO_STORE_HEADERS });
+  const { user, organization, memberRole, isVisitingDoctorOnly } = await getWorkspace();
+  if (!user) {
+    return NextResponse.json({ error: "Authentication required." }, { status: 401, headers: NO_STORE_HEADERS });
+  }
+  if (!organization?.id || (!memberRole && !isVisitingDoctorOnly)) {
+    return NextResponse.json(
+      { error: "Active clinic staff or doctor access is required." },
+      { status: 403, headers: NO_STORE_HEADERS },
+    );
   }
 
   const groqKey = cleanEnvValue(process.env.GROQ_API_KEY, "GROQ_API_KEY");

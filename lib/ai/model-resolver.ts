@@ -98,12 +98,14 @@ async function discoverLiveGeminiModels(apiKey: string): Promise<string[]> {
 export async function fetchWithGeminiFallback({
   apiKey,
   preferredModel,
+  pinPreferredModel = false,
   buildUrl,
   body,
   useQueryKey = false,
 }: {
   apiKey: string;
   preferredModel?: string;
+  pinPreferredModel?: boolean;
   buildUrl: (model: string) => string;
   body: Record<string, unknown>;
   useQueryKey?: boolean;
@@ -114,15 +116,22 @@ export async function fetchWithGeminiFallback({
   }
 
   const now = Date.now();
-  const initialCandidates = uniqueModels([
-    geminiCache && geminiCache.expiresAt > now ? geminiCache.model : null,
-    cleanEnvValue(process.env.GEMINI_MODEL),
-    preferredModel,
-    "gemini-flash-lite-latest",
-    "gemini-flash-latest",
-    "gemini-3.5-flash-lite",
-    "gemini-3.8-flash",
-  ]);
+  const initialCandidates = pinPreferredModel
+    ? uniqueModels([
+        preferredModel,
+        cleanEnvValue(process.env.GEMINI_MODEL),
+        "gemini-flash-latest",
+        "gemini-flash-lite-latest",
+      ])
+    : uniqueModels([
+        geminiCache && geminiCache.expiresAt > now ? geminiCache.model : null,
+        cleanEnvValue(process.env.GEMINI_MODEL),
+        preferredModel,
+        "gemini-flash-lite-latest",
+        "gemini-flash-latest",
+        "gemini-3.5-flash-lite",
+        "gemini-3.8-flash",
+      ]);
 
   let lastResponse: Response | null = null;
   let lastStatus = 0;

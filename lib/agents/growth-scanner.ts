@@ -26,7 +26,7 @@ export async function runGrowthScanForOrg(
 
   const { data: org } = await admin
     .from("organizations")
-    .select("id, name, category")
+    .select("id, name")
     .eq("id", organizationId)
     .maybeSingle();
 

@@ -4,14 +4,13 @@ import { getClinicBookingUrl } from "@/lib/agents/draft-helpers";
 import { runGrowthScanForOrg } from "@/lib/agents/growth-scanner";
 import { generateStructuredAiInsights } from "@/lib/analytics/ai-insights";
 import { getVoiceQuotaStatus } from "@/lib/billing/voice-quota";
-import { getWalletBalance } from "@/lib/billing/wallet";
+import { getWalletBalance, isBillingActive } from "@/lib/billing/wallet";
+import { signCopilotProposal, type CopilotExecutableAction } from "@/lib/copilot/proposal-token";
 import { searchMasterKnowledge } from "@/lib/omni-relay-knowledge-corpus";
 import {
-  getQuickActionsContext,
   runQuickAction,
   todayIstDateKey,
   type QuickActionPreviewResult,
-  type QuickActionType,
 } from "@/lib/quick-actions/engine";
 import { createKnowledgeEmbedding, vectorLiteral } from "@/lib/rag-embeddings";
 import { fetchPeriodSummary, type ReportGranularity } from "@/lib/reports/period-summary";
@@ -28,10 +27,11 @@ export interface CopilotActorContext {
 
 export interface CopilotPendingProposal {
   id: string;
-  actionType: QuickActionType;
+  actionType: CopilotExecutableAction;
   title: string;
   payload: Record<string, unknown>;
   idempotencyKey: string;
+  proposalToken: string;
   preview: QuickActionPreviewResult;
 }
 
@@ -50,6 +50,31 @@ function formatIstTime(iso: string): string {
   }
 }
 
+function maskPhone(phone?: string | null): string | null {
+  const raw = String(phone ?? "").trim();
+  if (!raw) return null;
+  const digits = raw.replace(/\D/g, "");
+  if (digits.length < 6) return "***";
+  return `******${digits.slice(-4)}`;
+}
+
+function formatLocationAddress(addr: unknown): string | null {
+  if (!addr) return null;
+  if (typeof addr === "string") return addr.trim() || null;
+  if (typeof addr === "object") {
+    const obj = addr as Record<string, unknown>;
+    const parts = [obj.line1, obj.line2, obj.street, obj.locality, obj.city, obj.state, obj.postal_code, obj.pincode]
+      .map((p) => String(p ?? "").trim())
+      .filter(Boolean);
+    return parts.length > 0 ? parts.join(", ") : JSON.stringify(obj);
+  }
+  return String(addr);
+}
+
+function sanitizePostgrestFilterText(raw: string): string {
+  return raw.replace(/[%_,().*'"\\]/g, " ").trim().slice(0, 80);
+}
+
 function resolveDateKey(raw?: unknown): string {
   const s = String(raw ?? "").trim();
   if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
@@ -58,116 +83,242 @@ function resolveDateKey(raw?: unknown): string {
 
 function istMonthStartIso(): string {
   const today = todayIstDateKey();
-  const ym = today.slice(0, 7);
-  return new Date(`${ym}-01T00:00:00+05:30`).toISOString();
+  return new Date(`${today.slice(0, 7)}-01T00:00:00+05:30`).toISOString();
 }
 
 function isOwnerOrAdmin(ctx: CopilotActorContext): boolean {
   return !ctx.isVisitingDoctorOnly && ["owner", "admin"].includes(String(ctx.memberRole ?? "").toLowerCase());
 }
 
-function matchDoctorId(
+function matchDoctorStrict(
   doctors: Array<{ id: string; name: string }>,
   doctorQuery?: unknown
-): { id: string; name: string } | null {
-  const q = String(doctorQuery ?? "").trim().toLowerCase();
-  if (!q) return null;
-  const cleanQ = q.replace(/^dr\.?\s+/i, "");
-  return (
-    doctors.find((d) => d.id === doctorQuery) ||
-    doctors.find((d) => d.name.toLowerCase().includes(cleanQ)) ||
-    null
-  );
+): {
+  matched: { id: string; name: string } | null;
+  ambiguous?: Array<{ id: string; name: string }>;
+  emptyQueryError?: boolean;
+} {
+  if (doctorQuery === undefined || doctorQuery === null || String(doctorQuery).trim() === "") {
+    return { matched: null };
+  }
+  const q = String(doctorQuery).trim().toLowerCase();
+  const exactId = doctors.find((d) => d.id === String(doctorQuery).trim());
+  if (exactId) return { matched: exactId };
+
+  const cleanQ = q.replace(/^dr\.?\s*/i, "").trim();
+  if (cleanQ.length < 1) {
+    return { matched: null, emptyQueryError: true };
+  }
+
+  const exactName = doctors.find((d) => d.name.replace(/^dr\.?\s*/i, "").trim().toLowerCase() === cleanQ);
+  if (exactName) return { matched: exactName };
+
+  const partial = doctors.filter((d) => d.name.toLowerCase().includes(cleanQ));
+  if (partial.length === 1) return { matched: partial[0] };
+  if (partial.length > 1) return { matched: null, ambiguous: partial };
+  return { matched: null };
 }
 
-/**
- * Gemini function declarations exposed to the authenticated Clinic/Hospital Copilot.
- * All read tools enforce server-side tenant & RBAC isolation.
- * All mutating tools ONLY stage a Preview Confirmation Card for explicit 1-tap approval.
- */
+function resolveLocationSelection(
+  locations: Array<{ id: string; name: string }>,
+  locationQuery: unknown,
+  allowAllBranches: boolean
+): {
+  locationId: string | null;
+  locationLabel: string;
+  needsBranchClarification?: Array<{ id: string; name: string }>;
+  notFound?: boolean;
+} {
+  const raw = String(locationQuery ?? "").trim();
+  if (raw.toLowerCase() === "all" && allowAllBranches) {
+    return { locationId: null, locationLabel: "All Hospital Branches" };
+  }
+  if (raw) {
+    const byId = locations.find((l) => l.id === raw);
+    if (byId) return { locationId: byId.id, locationLabel: byId.name };
+    const partial = locations.filter((l) => l.name.toLowerCase().includes(raw.toLowerCase()));
+    if (partial.length === 1) return { locationId: partial[0].id, locationLabel: partial[0].name };
+    if (partial.length > 1) {
+      return { locationId: null, locationLabel: raw, needsBranchClarification: partial };
+    }
+    return { locationId: null, locationLabel: raw, notFound: true };
+  }
+
+  if (locations.length <= 1) {
+    return {
+      locationId: locations[0]?.id ?? null,
+      locationLabel: locations[0]?.name ?? "Primary Clinic",
+    };
+  }
+  if (allowAllBranches) {
+    return { locationId: null, locationLabel: `All ${locations.length} Branches` };
+  }
+  return {
+    locationId: locations[0]?.id ?? null,
+    locationLabel: locations[0]?.name ?? "Branch 1",
+    needsBranchClarification: locations,
+  };
+}
+
+async function resolveScopedClinicEntities(ctx: CopilotActorContext) {
+  const [docsRes, locsRes, linkRes] = await Promise.all([
+    ctx.admin
+      .from("booking_resources")
+      .select("id, name, active")
+      .eq("organization_id", ctx.organizationId)
+      .eq("active", true)
+      .order("name", { ascending: true }),
+    ctx.admin
+      .from("business_locations")
+      .select("id, name, address, phone, google_maps_url, active")
+      .eq("organization_id", ctx.organizationId)
+      .eq("active", true)
+      .order("name", { ascending: true }),
+    ctx.isVisitingDoctorOnly && ctx.doctorProfileId
+      ? ctx.admin
+          .from("doctor_clinic_links")
+          .select("resource_id")
+          .eq("organization_id", ctx.organizationId)
+          .eq("doctor_id", ctx.doctorProfileId)
+          .eq("status", "active")
+          .maybeSingle()
+      : Promise.resolve({ data: null, error: null }),
+  ]);
+
+  if (docsRes.error) throw new Error(`Failed to fetch active doctors: ${docsRes.error.message}`);
+  if (locsRes.error) throw new Error(`Failed to fetch clinic locations: ${locsRes.error.message}`);
+
+  const allDoctors = (docsRes.data ?? []).map((d) => ({
+    id: String(d.id),
+    name: String(d.name || "Doctor"),
+  }));
+  const scopedResourceId = linkRes?.data?.resource_id ? String(linkRes.data.resource_id) : null;
+
+  // Fail-closed: unlinked visiting doctor sees zero doctors
+  const doctors = ctx.isVisitingDoctorOnly
+    ? scopedResourceId
+      ? allDoctors.filter((d) => d.id === scopedResourceId)
+      : []
+    : allDoctors;
+
+  const locations = (locsRes.data ?? []).map((l) => ({
+    id: String(l.id),
+    name: String(l.name || "Clinic Branch"),
+    address: formatLocationAddress(l.address),
+    phone: l.phone ? String(l.phone) : null,
+    googleMapsUrl: l.google_maps_url ? String(l.google_maps_url) : null,
+  }));
+
+  return {
+    allDoctors,
+    doctors,
+    locations,
+    scopedResourceId,
+    clinicMode: allDoctors.length <= 1 ? ("single_owner" as const) : ("multi_specialty" as const),
+  };
+}
+
+function buildProposal(
+  ctx: CopilotActorContext,
+  actionType: CopilotExecutableAction,
+  title: string,
+  payload: Record<string, unknown>,
+  idempotencyKey: string,
+  preview: QuickActionPreviewResult
+): CopilotPendingProposal {
+  const proposalToken = signCopilotProposal({
+    organizationId: ctx.organizationId,
+    userId: ctx.userId,
+    actionType,
+    payload,
+    idempotencyKey,
+  });
+  return {
+    id: idempotencyKey,
+    actionType,
+    title,
+    payload,
+    idempotencyKey,
+    proposalToken,
+    preview,
+  };
+}
+
 export const COPILOT_TOOL_DECLARATIONS = [
   // ---- READ & ANALYZE TOOLS ----
   {
     name: "get_clinic_day_snapshot",
     description:
-      "Get live appointment counts (confirmed, arrived, waiting, completed, no_show, cancelled, rescheduling_required), per-doctor breakdown (for multi-doctor hospitals), walk-in queue count, active delays, and schedule blocks on a YYYY-MM-DD date (defaults to today IST).",
+      "Get live appointment counts (confirmed, arrived, in_consultation, completed, no_show, cancelled, rescheduling_required), per-doctor breakdown for multi-doctor hospitals, waitlist count, schedule blocks, and queue delays for YYYY-MM-DD (defaults to today IST).",
     parameters: {
       type: "OBJECT",
       properties: {
-        date: { type: "STRING", description: "YYYY-MM-DD date in IST (defaults to today)." },
-        doctorNameOrId: {
-          type: "STRING",
-          description: "Optional doctor name or ID (e.g., 'Doctor A' or 'Dr. Sen') to filter snapshot.",
-        },
+        date: { type: "STRING", description: "YYYY-MM-DD date in IST (default today)." },
+        doctorNameOrId: { type: "STRING", description: "Optional doctor name/ID (e.g. 'Doctor A')." },
+        locationNameOrId: { type: "STRING", description: "Optional branch name/ID." },
       },
     },
   },
   {
     name: "get_hospital_deep_profile",
     description:
-      "Get full clinic/hospital details: organization profile, all branches/locations (with Google Maps URLs), all doctors and their weekly shift schedules (days + hours), services, tariffs, and booking URL.",
-    parameters: {
-      type: "OBJECT",
-      properties: {},
-    },
+      "Get clinic/hospital branches (address, phone, Google Maps link), named doctors & active weekly shifts, services with INR prices/durations, and booking URL.",
+    parameters: { type: "OBJECT", properties: {} },
   },
   {
     name: "get_wallet_and_voice_balance",
     description:
-      "Get prepaid wallet balance (INR & paise), low-balance alert thresholds, active SaaS plan, Voice AI included minutes used vs remaining, and overage rate (Owner/Admin only).",
-    parameters: {
-      type: "OBJECT",
-      properties: {},
-    },
+      "Get prepaid wallet balance (INR & paise), low-balance thresholds, active SaaS plan, Voice AI included minutes vs used/remaining, and overage rate (Owner/Admin only).",
+    parameters: { type: "OBJECT", properties: {} },
   },
   {
     name: "get_monthly_whatsapp_cost",
     description:
-      "Get month-to-date WhatsApp messaging spend (INR) and message count broken down by Utility vs Marketing vs Free 24h Service window, plus current billing mode (Owner/Admin only).",
-    parameters: {
-      type: "OBJECT",
-      properties: {},
-    },
+      "Get month-to-date WhatsApp messaging count & cost (INR) broken down by Utility, Marketing, Free 24h Window, and unconfigured-rate items, plus live vs shadow billing status (Owner/Admin only).",
+    parameters: { type: "OBJECT", properties: {} },
   },
   {
     name: "get_clinic_analytics_and_recommendations",
     description:
-      "Get weekly, monthly, or quarterly clinic performance metrics (completion rate, no-show rate, avg wait time, reminder delivery rate, booking revenue, GEO/AEO AI visibility) plus data-backed recommendations on what to improve.",
+      "Get weekly, monthly, or quarterly clinic performance metrics (completion %, no-show %, queue wait, delivery rate, revenue split, GEO/AEO visibility) plus quantified recommendations on what to improve.",
     parameters: {
       type: "OBJECT",
       properties: {
-        granularity: {
-          type: "STRING",
-          description: "One of: weekly, monthly, quarterly (defaults to monthly).",
-        },
+        granularity: { type: "STRING", description: "weekly, monthly, or quarterly (default monthly)." },
       },
     },
   },
   {
     name: "get_action_centre_and_ops_summary",
     description:
-      "Get Action Centre pending items: AI drafts waiting approval, WhatsApp booking requests, open care tasks, waitlist count, and unresolved missed/dropped call recovery alerts.",
-    parameters: {
-      type: "OBJECT",
-      properties: {},
-    },
+      "Inspect pending Action Centre items: AI drafts (with IDs/headlines), WhatsApp booking requests, open/overdue care tasks, missed-call logs & caller details, and failed reminders.",
+    parameters: { type: "OBJECT", properties: {} },
+  },
+  {
+    name: "get_reviews_and_geo_details",
+    description:
+      "Inspect synced Google Business Profile reviews (ratings & comments), GBP connection status, private patient feedback, and latest GEO/AEO AI Search visibility audit scores (Owner/Admin only).",
+    parameters: { type: "OBJECT", properties: {} },
+  },
+  {
+    name: "get_campaigns_and_waitlist_summary",
+    description:
+      "Inspect recent WhatsApp/Marketing campaigns (status, sent/delivered/failed counts), active Care Plans count, and waiting patients on the appointment waitlist.",
+    parameters: { type: "OBJECT", properties: {} },
   },
   {
     name: "get_vaccine_and_coldchain_alerts",
     description:
-      "Check cold-chain vaccine lots (expiring within 30 days or low doses <= 5), active vaccination drives, and pending immunization schedule records.",
-    parameters: {
-      type: "OBJECT",
-      properties: {},
-    },
+      "Check active cold-chain vaccine lots (expiring <=30d or low doses_remaining <=5), recent vaccination drives, and due/scheduled/overdue immunization records.",
+    parameters: { type: "OBJECT", properties: {} },
   },
   {
     name: "lookup_patient_appointments",
-    description: "Search appointments in this clinic/hospital by patient name or mobile digits.",
+    description: "Search appointments by patient name or mobile number digits (returns masked phone for safety + appointment ID).",
     parameters: {
       type: "OBJECT",
       properties: {
-        searchQuery: { type: "STRING", description: "Patient name or phone number." },
+        searchQuery: { type: "STRING", description: "Patient full/partial name or mobile digits." },
       },
       required: ["searchQuery"],
     },
@@ -175,20 +326,20 @@ export const COPILOT_TOOL_DECLARATIONS = [
   {
     name: "search_clinic_custom_knowledge",
     description:
-      "Search this clinic/hospital's custom uploaded Knowledge Base documents (/app/knowledge FAQs, hours, test prep, policies) and Synthycon platform capabilities.",
+      "Search this clinic/hospital's approved custom Knowledge Base items (/app/knowledge) and Synthycon platform capabilities.",
     parameters: {
       type: "OBJECT",
       properties: {
-        query: { type: "STRING", description: "Topic or question to search." },
+        query: { type: "STRING", description: "Topic or question." },
       },
       required: ["query"],
     },
   },
-  // ---- AGENT SCANNER TRIGGERS (SAFE QUEUEING TO ACTION CENTRE) ----
+  // ---- EXECUTIVE SCAN TRIGGERS ----
   {
     name: "run_copilot_executive_scan",
     description:
-      "Run the Admin Agent watchdog (checks collisions, unconfirmed visits, missed calls, waitlist openings, unreviewed lab reports >24h) or Growth Officer scan (Day 14/30/90/180 recalls, Zero-PHI Google review replies, repeat labs) and queue drafts into Action Centre (Owner/Admin only).",
+      "Run Admin Agent watchdog or Growth Officer scan to surface prioritized action drafts in Action Centre without mutating reminders automatically (Owner/Admin only).",
     parameters: {
       type: "OBJECT",
       properties: {
@@ -197,37 +348,46 @@ export const COPILOT_TOOL_DECLARATIONS = [
       required: ["agent"],
     },
   },
-  // ---- MUTATION PREVIEW TOOLS (ALWAYS STAGE 2-STEP CONFIRMATION CARD) ----
+  // ---- MUTATION PREVIEW TOOLS (ALL REQUIRE SIGNED CONFIRM CARD) ----
   {
     name: "propose_cancel_all_appointments",
     description:
-      "Stage a PREVIEW card to cancel/mark-reschedule active appointments for a specific doctor in a multi-doctor hospital (e.g. Doctor A wants to cancel today) OR close the whole clinic/day/shift. Blocks Voice AI and calculates WhatsApp + phone callback counts.",
+      "Stage a signed PREVIEW card to block & reschedule/cancel bookings for a single doctor (e.g. Doctor A wants to cancel today) OR close the clinic/branch. Checks multi-doctor & multi-branch ambiguity before creating preview.",
     parameters: {
       type: "OBJECT",
       properties: {
         date: { type: "STRING", description: "YYYY-MM-DD in IST (default today)." },
         shift: { type: "STRING", description: "full_day, morning, or evening (default full_day)." },
-        scope: {
-          type: "STRING",
-          description: "single_doctor (when cancelling for a named doctor like Doctor A) or clinic_closure (whole clinic/hospital).",
-        },
-        doctorNameOrId: {
-          type: "STRING",
-          description: "Exact or partial doctor name/ID (e.g. 'Doctor A', 'Dr. Sen').",
-        },
-        reason: { type: "STRING", description: "Short patient-safe notice reason." },
+        scope: { type: "STRING", description: "single_doctor or clinic_closure." },
+        doctorNameOrId: { type: "STRING", description: "Doctor name/ID (e.g. 'Doctor A')." },
+        locationNameOrId: { type: "STRING", description: "Branch name/ID or 'ALL' for all branches." },
+        reason: { type: "STRING", description: "Patient-safe notice reason." },
       },
     },
   },
   {
-    name: "propose_substitute_handover",
+    name: "propose_single_appointment_action",
     description:
-      "Stage a PREVIEW card to reassign a doctor's appointments on a date/shift to another covering doctor in a multi-doctor hospital (Owner/Admin only).",
+      "Stage a signed PREVIEW card to cancel or reschedule ONE specific patient's appointment by appointmentId (look up via lookup_patient_appointments first).",
     parameters: {
       type: "OBJECT",
       properties: {
-        fromDoctorNameOrId: { type: "STRING", description: "Doctor stepping away (e.g. Doctor A)." },
-        toDoctorNameOrId: { type: "STRING", description: "Covering substitute doctor (e.g. Doctor B)." },
+        appointmentId: { type: "STRING", description: "Exact appointment UUID." },
+        operation: { type: "STRING", description: "cancel or reschedule." },
+        newStartsAtIso: { type: "STRING", description: "New ISO start timestamp when rescheduling." },
+        reason: { type: "STRING", description: "Short reason." },
+      },
+      required: ["appointmentId", "operation"],
+    },
+  },
+  {
+    name: "propose_substitute_handover",
+    description: "Stage a signed PREVIEW card to move appointments from one doctor to a covering doctor (Owner/Admin only).",
+    parameters: {
+      type: "OBJECT",
+      properties: {
+        fromDoctorNameOrId: { type: "STRING", description: "Doctor stepping away." },
+        toDoctorNameOrId: { type: "STRING", description: "Covering substitute doctor." },
         date: { type: "STRING", description: "YYYY-MM-DD in IST (default today)." },
         shift: { type: "STRING", description: "full_day, morning, or evening (default full_day)." },
       },
@@ -236,77 +396,100 @@ export const COPILOT_TOOL_DECLARATIONS = [
   },
   {
     name: "propose_opd_delay",
-    description:
-      "Stage a PREVIEW card to announce OPD delay (+10 to +180 minutes) for a doctor/clinic, notify upcoming patients, and warn incoming Voice AI callers.",
+    description: "Stage a signed PREVIEW card for OPD delay (+10..240 mins), Voice AI warning, and patient alerts.",
     parameters: {
       type: "OBJECT",
       properties: {
-        delayMinutes: { type: "INTEGER", description: "Delay in minutes, e.g. 30." },
-        reason: { type: "STRING", description: "Short reason, e.g. emergency case." },
-        manualWalkinAhead: { type: "INTEGER", description: "Unlogged manual walk-ins ahead." },
-        doctorNameOrId: { type: "STRING", description: "Target doctor name or ID in multi-doctor clinics." },
+        delayMinutes: { type: "INTEGER", description: "Delay minutes." },
+        reason: { type: "STRING", description: "Short reason." },
+        manualWalkinAhead: { type: "INTEGER", description: "Manual walk-ins ahead." },
+        doctorNameOrId: { type: "STRING", description: "Target doctor name/ID." },
+        locationNameOrId: { type: "STRING", description: "Target branch name/ID." },
       },
       required: ["delayMinutes"],
     },
   },
   {
     name: "propose_open_extra_slots",
-    description:
-      "Stage a PREVIEW card to open extra consultation slots for a doctor and ping waiting-list patients automatically.",
+    description: "Stage a signed PREVIEW card to open extra doctor hours and ping waiting-list patients.",
     parameters: {
       type: "OBJECT",
       properties: {
-        doctorNameOrId: { type: "STRING", description: "Target doctor name or ID." },
-        date: { type: "STRING", description: "YYYY-MM-DD in IST (default today)." },
-        startTime: { type: "STRING", description: "HH:mm 24h IST start time, e.g. 17:00." },
-        endTime: { type: "STRING", description: "HH:mm 24h IST end time, e.g. 19:00." },
-        slotIntervalMinutes: { type: "INTEGER", description: "Minutes per slot (default 15)." },
-        notifyWaitlist: { type: "BOOLEAN", description: "Notify matching waitlist patients (default true)." },
+        doctorNameOrId: { type: "STRING", description: "Doctor name/ID." },
+        locationNameOrId: { type: "STRING", description: "Branch name/ID." },
+        date: { type: "STRING", description: "YYYY-MM-DD IST." },
+        startTime: { type: "STRING", description: "HH:mm 24h IST." },
+        endTime: { type: "STRING", description: "HH:mm 24h IST." },
+        slotIntervalMinutes: { type: "INTEGER", description: "Slot length in minutes." },
+        notifyWaitlist: { type: "BOOLEAN", description: "Ping waiting list (default true)." },
       },
       required: ["startTime", "endTime"],
     },
   },
   {
     name: "propose_walk_in_token",
-    description: "Stage a confirmation card to register a walk-in patient and issue a conflict-free queue token.",
+    description: "Stage a signed confirmation card to create a conflict-free walk-in patient queue token.",
     parameters: {
       type: "OBJECT",
       properties: {
         patientName: { type: "STRING", description: "Walk-in patient full name." },
-        patientPhone: { type: "STRING", description: "Optional 10-digit mobile." },
-        doctorNameOrId: { type: "STRING", description: "Target doctor name or ID." },
+        patientPhone: { type: "STRING", description: "Optional mobile digits." },
+        doctorNameOrId: { type: "STRING", description: "Doctor name/ID." },
+        locationNameOrId: { type: "STRING", description: "Branch name/ID." },
       },
       required: ["patientName"],
     },
   },
   {
     name: "propose_queue_nudge",
-    description: "Stage a PREVIEW card to update 'Now Serving #Token' and alert the next waiting patients.",
+    description: "Stage a signed PREVIEW card to update 'Now Serving #' and alert next waiting patients.",
     parameters: {
       type: "OBJECT",
       properties: {
-        nowServingToken: { type: "INTEGER", description: "Token currently inside chamber." },
-        manualWalkinAhead: { type: "INTEGER", description: "Unlogged manual walk-ins ahead." },
-        notifyCount: { type: "INTEGER", description: "Number of upcoming patients to alert (1-8, default 3)." },
-        doctorNameOrId: { type: "STRING", description: "Target doctor name or ID." },
+        nowServingToken: { type: "INTEGER", description: "Current token being served." },
+        manualWalkinAhead: { type: "INTEGER", description: "Manual walk-ins ahead." },
+        notifyCount: { type: "INTEGER", description: "How many next patients to notify (1-8)." },
+        doctorNameOrId: { type: "STRING", description: "Doctor name/ID." },
       },
       required: ["nowServingToken"],
     },
   },
   {
     name: "propose_health_camp_or_care_pass",
-    description:
-      "Stage a PREVIEW card either for a preventive Health Camp broadcast (Admin only) or End-of-Day Care Pass catch-up blast to today's visitors.",
+    description: "Stage a signed PREVIEW card for Health Camp broadcast (Owner/Admin) or End-of-Day Care Pass catch-up.",
     parameters: {
       type: "OBJECT",
       properties: {
         kind: { type: "STRING", description: "health_camp or care_pass_blast." },
-        title: { type: "STRING", description: "Camp title if health_camp." },
-        date: { type: "STRING", description: "Camp YYYY-MM-DD date if health_camp." },
-        segment: { type: "STRING", description: "all_consented or recent_90d." },
-        message: { type: "STRING", description: "Short camp announcement text." },
+        title: { type: "STRING", description: "Camp title." },
+        date: { type: "STRING", description: "Camp YYYY-MM-DD date." },
+        segment: { type: "STRING", description: "all_consented, recent_90d, or chronic." },
+        message: { type: "STRING", description: "Custom camp details." },
       },
       required: ["kind"],
+    },
+  },
+  {
+    name: "propose_approve_or_reject_draft",
+    description: "Stage a signed confirmation card to approve or reject a specific pending AI Agent draft by draftId (Owner/Admin only).",
+    parameters: {
+      type: "OBJECT",
+      properties: {
+        draftId: { type: "STRING", description: "Exact ai_agent_drafts UUID." },
+        decision: { type: "STRING", description: "approve or reject." },
+        reason: { type: "STRING", description: "Optional feedback note." },
+      },
+      required: ["draftId", "decision"],
+    },
+  },
+  {
+    name: "propose_roster_dispatch",
+    description: "Stage a signed confirmation card to preview & send daily schedule rosters to opted-in doctors (Owner/Admin only).",
+    parameters: {
+      type: "OBJECT",
+      properties: {
+        date: { type: "STRING", description: "YYYY-MM-DD IST (default today)." },
+      },
     },
   },
 ];
@@ -316,29 +499,56 @@ export async function executeCopilotTool(
   toolName: string,
   args: Record<string, unknown>
 ): Promise<{ output: unknown; pendingProposal?: CopilotPendingProposal }> {
-  const quickCtx = await getQuickActionsContext({
-    admin: ctx.admin,
-    organizationId: ctx.organizationId,
-    organizationName: ctx.organizationName,
-    isVisitingDoctorOnly: ctx.isVisitingDoctorOnly,
-    doctorProfileId: ctx.doctorProfileId,
-  });
+  // Fail-closed guard for unlinked Visiting Doctors across ALL Copilot tools
+  const entities = await resolveScopedClinicEntities(ctx);
+  if (ctx.isVisitingDoctorOnly && !entities.scopedResourceId) {
+    return {
+      output: {
+        denied: true,
+        reason:
+          "Your Visiting Doctor profile does not have an active chamber link in doctor_clinic_links. Contact Clinic Admin.",
+      },
+    };
+  }
 
   // =========================================================================
-  // 1. LIVE CLINIC / HOSPITAL DAY SNAPSHOT (+ Per-Doctor Breakdown)
+  // 1. LIVE CLINIC / HOSPITAL DAY SNAPSHOT
   // =========================================================================
   if (toolName === "get_clinic_day_snapshot") {
     const dateKey = resolveDateKey(args.date);
     const startIso = new Date(`${dateKey}T00:00:00+05:30`).toISOString();
     const endIso = new Date(`${dateKey}T23:59:59+05:30`).toISOString();
-    const requestedDoc = matchDoctorId(quickCtx.doctors, args.doctorNameOrId);
 
-    if (args.doctorNameOrId && !requestedDoc) {
+    const docMatch = matchDoctorStrict(entities.doctors, args.doctorNameOrId);
+    if (docMatch.emptyQueryError) {
+      return { output: { error: "Provide a specific doctor name.", availableDoctors: entities.doctors.map((d) => d.name) } };
+    }
+    if (docMatch.ambiguous) {
+      return {
+        output: {
+          ambiguousDoctor: true,
+          message: "Multiple doctors matched. Ask the user to clarify which doctor.",
+          candidates: docMatch.ambiguous.map((d) => d.name),
+        },
+      };
+    }
+    if (args.doctorNameOrId && !docMatch.matched) {
       return {
         output: {
           notFound: true,
-          message: `No active doctor matching "${String(args.doctorNameOrId)}" found in ${ctx.organizationName}.`,
-          availableDoctors: quickCtx.doctors.map((d) => d.name),
+          message: `No active doctor matching "${String(args.doctorNameOrId)}" in ${ctx.organizationName}.`,
+          availableDoctors: entities.doctors.map((d) => d.name),
+        },
+      };
+    }
+
+    const locChoice = resolveLocationSelection(entities.locations, args.locationNameOrId, true);
+    if (locChoice.notFound) {
+      return {
+        output: {
+          notFound: true,
+          message: `No branch matching "${locChoice.locationLabel}" found.`,
+          availableLocations: entities.locations.map((l) => l.name),
         },
       };
     }
@@ -346,25 +556,37 @@ export async function executeCopilotTool(
     let apptQ = ctx.admin
       .from("appointments")
       .select(
-        "id, resource_id, customer_name, customer_phone, starts_at, status, source, resource:booking_resources(name), service:organization_services(name)"
+        "id, resource_id, location_id, customer_name, starts_at, status, source, resource:booking_resources(name), service:organization_services(name)"
       )
       .eq("organization_id", ctx.organizationId)
       .gte("starts_at", startIso)
       .lte("starts_at", endIso)
       .order("starts_at", { ascending: true })
-      .limit(300);
+      .limit(500);
 
-    if (ctx.isVisitingDoctorOnly && quickCtx.scopedResourceId) {
-      apptQ = apptQ.eq("resource_id", quickCtx.scopedResourceId);
-    } else if (requestedDoc) {
-      apptQ = apptQ.eq("resource_id", requestedDoc.id);
+    if (ctx.isVisitingDoctorOnly && entities.scopedResourceId) {
+      apptQ = apptQ.eq("resource_id", entities.scopedResourceId);
+    } else if (docMatch.matched) {
+      apptQ = apptQ.eq("resource_id", docMatch.matched.id);
+    }
+    if (locChoice.locationId) {
+      apptQ = apptQ.eq("location_id", locChoice.locationId);
     }
 
-    const [{ data: appts }, { data: exceptions }, { data: liveStates }] = await Promise.all([
+    let waitQ = ctx.admin
+      .from("appointment_waitlist")
+      .select("id", { count: "exact", head: true })
+      .eq("organization_id", ctx.organizationId)
+      .eq("status", "waiting");
+    if (ctx.isVisitingDoctorOnly && entities.scopedResourceId) {
+      waitQ = waitQ.eq("resource_id", entities.scopedResourceId);
+    }
+
+    const [apptRes, excRes, liveRes, waitRes] = await Promise.all([
       apptQ,
       ctx.admin
         .from("schedule_exceptions")
-        .select("id, exception_type, reason, starts_at, ends_at, resource_id")
+        .select("id, exception_type, reason, starts_at, ends_at, resource_id, location_id")
         .eq("organization_id", ctx.organizationId)
         .eq("status", "active")
         .lt("starts_at", endIso)
@@ -374,9 +596,12 @@ export async function executeCopilotTool(
         .select("resource_id, now_serving_token, delay_minutes, delay_reason, manual_walkin_ahead")
         .eq("organization_id", ctx.organizationId)
         .eq("queue_date", dateKey),
+      waitQ,
     ]);
 
-    const rows = (appts ?? []) as Array<Record<string, unknown>>;
+    if (apptRes.error) throw new Error(`Failed reading appointments snapshot: ${apptRes.error.message}`);
+
+    const rows = (apptRes.data ?? []) as Array<Record<string, unknown>>;
     const statusCounts: Record<string, number> = {
       confirmed: 0,
       pending: 0,
@@ -423,21 +648,24 @@ export async function executeCopilotTool(
     return {
       output: {
         clinicName: ctx.organizationName,
-        clinicMode: quickCtx.clinicMode,
+        clinicMode: entities.clinicMode,
         date: dateKey,
-        filteredDoctor: requestedDoc?.name ?? (ctx.isVisitingDoctorOnly ? quickCtx.doctors[0]?.name : "All Doctors"),
+        branchFilter: locChoice.locationLabel,
+        filteredDoctor: docMatch.matched?.name ?? (ctx.isVisitingDoctorOnly ? entities.doctors[0]?.name : "All Doctors"),
         totalRows: rows.length,
+        truncatedAt500: rows.length >= 500,
         activeAndCompletedPatients: activeAndCompleted,
         statusBreakdown: statusCounts,
         perDoctorBreakdown: Object.values(byDoctor),
-        waitlistWaitingCount: quickCtx.waitingCount,
-        activeBlocks: exceptions ?? [],
-        liveQueueDelays: liveStates ?? [],
+        waitlistWaitingCount: waitRes.count ?? 0,
+        activeBlocks: excRes.data ?? [],
+        liveQueueDelays: liveRes.data ?? [],
         appointmentsPreview: rows.slice(0, 15).map((r) => {
           const resObj = Array.isArray(r.resource) ? r.resource[0] : (r.resource as { name?: string } | null);
           const svcObj = Array.isArray(r.service) ? r.service[0] : (r.service as { name?: string } | null);
           return {
-            name: r.customer_name || "Patient",
+            appointmentId: r.id,
+            patientName: r.customer_name || "Patient",
             time: formatIstTime(String(r.starts_at)),
             doctor: resObj?.name || "Doctor",
             service: svcObj?.name || "Consultation",
@@ -449,27 +677,42 @@ export async function executeCopilotTool(
   }
 
   // =========================================================================
-  // 2. HOSPITAL DEEP PROFILE (Locations, All Doctors, Weekly Shifts, Services)
+  // 2. HOSPITAL DEEP PROFILE (Fixed schema: google_maps_url, price_paise, active rules)
   // =========================================================================
   if (toolName === "get_hospital_deep_profile") {
-    const [orgRes, locsRes, rulesRes, bookingUrl] = await Promise.all([
-      ctx.admin.from("organizations").select("id, name, vertical, category, extra").eq("id", ctx.organizationId).maybeSingle(),
+    const today = todayIstDateKey();
+    let rulesQ = ctx.admin
+      .from("availability_rules")
+      .select("resource_id, location_id, weekday, start_time, end_time, effective_from, effective_to")
+      .eq("organization_id", ctx.organizationId)
+      .eq("active", true)
+      .order("weekday")
+      .order("start_time");
+
+    if (ctx.isVisitingDoctorOnly && entities.scopedResourceId) {
+      rulesQ = rulesQ.eq("resource_id", entities.scopedResourceId);
+    }
+
+    const [orgRes, rulesRes, svcRes, bookingUrl] = await Promise.all([
+      ctx.admin.from("organizations").select("id, name, extra").eq("id", ctx.organizationId).maybeSingle(),
+      rulesQ,
       ctx.admin
-        .from("business_locations")
-        .select("id, name, address, phone, extra")
+        .from("organization_services")
+        .select("id, name, duration_minutes, price_paise")
         .eq("organization_id", ctx.organizationId)
-        .eq("active", true),
-      ctx.admin
-        .from("availability_rules")
-        .select("resource_id, location_id, weekday, start_time, end_time")
-        .eq("organization_id", ctx.organizationId)
-        .order("weekday")
-        .order("start_time"),
+        .eq("active", true)
+        .eq("booking_enabled", true)
+        .limit(50),
       getClinicBookingUrl(ctx.admin, ctx.organizationId),
     ]);
 
+    if (orgRes.error) throw new Error(`Failed loading organization profile: ${orgRes.error.message}`);
+    if (rulesRes.error) throw new Error(`Failed loading doctor schedules: ${rulesRes.error.message}`);
+
     const rulesByDoc = new Map<string, string[]>();
     for (const r of (rulesRes.data ?? []) as Array<Record<string, unknown>>) {
+      const effTo = r.effective_to ? String(r.effective_to) : null;
+      if (effTo && effTo < today) continue;
       const rId = String(r.resource_id ?? "");
       const wd = WEEKDAY_NAMES[Number(r.weekday ?? 0)] ?? `Day ${r.weekday}`;
       const slot = `${wd} ${String(r.start_time ?? "").slice(0, 5)}-${String(r.end_time ?? "").slice(0, 5)}`;
@@ -482,39 +725,34 @@ export async function executeCopilotTool(
       output: {
         organization: {
           name: orgRes.data?.name ?? ctx.organizationName,
-          category: orgRes.data?.category ?? orgRes.data?.vertical ?? "healthcare",
         },
-        clinicMode: quickCtx.clinicMode,
-        totalActiveDoctors: quickCtx.doctors.length,
+        clinicMode: entities.clinicMode,
+        totalActiveDoctors: entities.doctors.length,
         bookingUrl,
-        doctors: quickCtx.doctors.map((d) => ({
+        doctors: entities.doctors.map((d) => ({
           id: d.id,
           name: d.name,
           weeklyShifts: rulesByDoc.get(d.id) ?? [],
         })),
-        locations: (locsRes.data ?? []).map((l: Record<string, unknown>) => ({
-          name: l.name,
-          address: l.address,
-          phone: l.phone,
-          googleMapsUrl: (l.extra as Record<string, unknown> | null)?.google_maps_url ?? null,
-        })),
-        services: quickCtx.services.map((s) => ({
+        locations: entities.locations,
+        services: (svcRes.data ?? []).map((s) => ({
           name: s.name,
-          durationMinutes: s.durationMinutes,
+          durationMinutes: Number(s.duration_minutes ?? 15),
+          priceInr: Number(((Number(s.price_paise ?? 0) || 0) / 100).toFixed(2)),
         })),
       },
     };
   }
 
   // =========================================================================
-  // 3. WALLET BALANCE & VOICE AI REMAINING QUOTA (Owner/Admin Only)
+  // 3. WALLET BALANCE & VOICE QUOTA (Owner/Admin Only)
   // =========================================================================
   if (toolName === "get_wallet_and_voice_balance") {
     if (!isOwnerOrAdmin(ctx)) {
       return {
         output: {
           denied: true,
-          reason: "Prepaid wallet balance and Voice AI billing quotas are visible to Clinic Owners and Admins only.",
+          reason: "Prepaid wallet balance and Voice AI billing quotas require Clinic Owner or Admin access.",
         },
       };
     }
@@ -548,7 +786,7 @@ export async function executeCopilotTool(
         },
         voice: {
           planId: voiceQuota.planId,
-          aiVoiceEnabled: voiceQuota.aiVoiceEnabled,
+          aiVoiceEnabled: voiceQuota.reason !== "PLAN_VOICE_DISABLED",
           includedQuotaMinutes: voiceQuota.quotaMinutes,
           minutesUsed: voiceQuota.minutesUsed,
           remainingIncludedMinutes: voiceQuota.remainingIncludedMinutes,
@@ -556,10 +794,12 @@ export async function executeCopilotTool(
           statusReason: voiceQuota.reason,
         },
         subscription: {
-          status: entRes.data?.status ?? "trial",
+          planId: entRes.data?.plan_id ?? voiceQuota.planId,
+          status: entRes.data?.status ?? "trialing",
           trialEndsAt: entRes.data?.trial_ends_at ?? null,
           currentPeriodEnd: entRes.data?.current_period_end ?? null,
           conversationsQuota: entRes.data?.conversations_quota ?? null,
+          pricingTier: tierRes.data?.tier_name ?? "standard",
           metaApiMarkupPercentage: tierRes.data?.markup_percentage ?? 0,
         },
       },
@@ -567,83 +807,91 @@ export async function executeCopilotTool(
   }
 
   // =========================================================================
-  // 4. MONTHLY WHATSAPP COST BREAKDOWN (Owner/Admin Only)
+  // 4. MONTHLY WHATSAPP COST (Accurate Billing Mode & Zero-Rate Separation)
   // =========================================================================
   if (toolName === "get_monthly_whatsapp_cost") {
     if (!isOwnerOrAdmin(ctx)) {
       return {
         output: {
           denied: true,
-          reason: "Monthly WhatsApp billing costs are visible to Clinic Owners and Admins only.",
+          reason: "Monthly WhatsApp billing costs require Clinic Owner or Admin access.",
         },
       };
     }
 
     const monthStart = istMonthStartIso();
-    const [{ data: usageRows }, { data: orgBilling }] = await Promise.all([
+    const [usageRes, activeBilling] = await Promise.all([
       ctx.admin
         .from("operational_usage_events")
         .select("message_category, delivery_status, estimated_total_paise, source_type, occurred_at")
         .eq("organization_id", ctx.organizationId)
         .gte("occurred_at", monthStart)
-        .limit(1000),
-      ctx.admin
-        .from("organizations")
-        .select("extra")
-        .eq("id", ctx.organizationId)
-        .maybeSingle(),
+        .limit(5000),
+      isBillingActive(ctx.organizationId),
     ]);
 
-    const rows = (usageRows ?? []) as Array<Record<string, unknown>>;
+    if (usageRes.error) {
+      throw new Error(`Failed reading WhatsApp usage ledger: ${usageRes.error.message}`);
+    }
+
+    const rows = (usageRes.data ?? []) as Array<Record<string, unknown>>;
     let totalPaise = 0;
     let utilityPaise = 0;
     let marketingPaise = 0;
     let utilityCount = 0;
     let marketingCount = 0;
     let serviceFreeCount = 0;
-    let deliveredCount = 0;
+    let unconfiguredRateCount = 0;
+    let deliveredOrSentCount = 0;
     let failedCount = 0;
 
     for (const r of rows) {
       const cat = String(r.message_category ?? "utility").toLowerCase();
       const paise = Number(r.estimated_total_paise ?? 0) || 0;
       const status = String(r.delivery_status ?? "").toLowerCase();
+      if (status === "failed") {
+        failedCount++;
+        continue;
+      }
+      if (status === "delivered" || status === "read" || status === "sent") {
+        deliveredOrSentCount++;
+      }
       totalPaise += paise;
-      if (status === "delivered" || status === "read" || status === "sent") deliveredCount++;
-      else if (status === "failed") failedCount++;
-
-      if (cat === "marketing") {
+      if (cat === "service") {
+        serviceFreeCount++;
+      } else if (cat === "marketing") {
         marketingCount++;
         marketingPaise += paise;
-      } else if (cat === "service" || paise === 0) {
-        serviceFreeCount++;
+        if (paise === 0) unconfiguredRateCount++;
       } else {
         utilityCount++;
         utilityPaise += paise;
+        if (paise === 0) unconfiguredRateCount++;
       }
     }
 
-    const extra = (orgBilling?.extra as Record<string, unknown> | null) ?? {};
     return {
       output: {
         clinicName: ctx.organizationName,
         monthStartIst: monthStart.slice(0, 10),
-        totalMessagesTracked: rows.length,
-        deliveredOrSentCount: deliveredCount,
+        totalEventsTracked: rows.length,
+        truncatedAt5000: rows.length >= 5000,
+        deliveredOrSentCount,
         failedCount,
         totalEstimatedCostInr: Number((totalPaise / 100).toFixed(2)),
         breakdown: {
           utility: { count: utilityCount, costInr: Number((utilityPaise / 100).toFixed(2)) },
           marketing: { count: marketingCount, costInr: Number((marketingPaise / 100).toFixed(2)) },
           service24hWindowFree: { count: serviceFreeCount, costInr: 0 },
+          unconfiguredRateCardMessages: unconfiguredRateCount,
         },
-        billingMode: Boolean(extra.operational_billing_enabled) ? "Live Operational Wallet" : "Shadow Pilot Mode (Evidence Tracking)",
+        billingMode: activeBilling ? "Live Operational Wallet Active" : "Shadow Pilot Mode (Evidence Tracking)",
       },
     };
   }
 
   // =========================================================================
-  // 5. CLINIC ANALYTICS, FUNNEL & DATA-BACKED "WHAT TO IMPROVE" ADVISOR
+  // 5. CLINIC ANALYTICS & RECOMMENDATIONS (Fixed params object + Real Metrics)
   // =========================================================================
   if (toolName === "get_clinic_analytics_and_recommendations") {
     const rawGran = String(args.granularity ?? "monthly").toLowerCase();
@@ -652,13 +900,13 @@ export async function executeCopilotTool(
 
     if (ctx.isVisitingDoctorOnly) {
       const startIso = istMonthStartIso();
-      let q = ctx.admin
+      const { data, error } = await ctx.admin
         .from("appointments")
         .select("status")
         .eq("organization_id", ctx.organizationId)
+        .eq("resource_id", entities.scopedResourceId!)
         .gte("starts_at", startIso);
-      if (quickCtx.scopedResourceId) q = q.eq("resource_id", quickCtx.scopedResourceId);
-      const { data } = await q;
+      if (error) throw new Error(`Failed reading chamber analytics: ${error.message}`);
       const list = data ?? [];
       const completed = list.filter((a) => a.status === "completed").length;
       const noShow = list.filter((a) => a.status === "no_show").length;
@@ -671,14 +919,24 @@ export async function executeCopilotTool(
           noShowRatePct: list.length > 0 ? Math.round((noShow / list.length) * 100) : 0,
           tip:
             noShow > 0
-              ? "Your chamber has missed visits this month — ask clinic admin to verify 2h WhatsApp reminders are enabled."
-              : "Keep marking arrivals and completions cleanly on My Chambers for accurate tracking.",
+              ? "Your chamber has missed visits this month — ask Clinic Admin to verify 2h interactive WhatsApp reminders are enabled."
+              : "Mark patient arrivals and completions on My Chambers consistently for accurate trends.",
         },
       };
     }
 
-    const report = await fetchPeriodSummary(ctx.admin, ctx.organizationId, granularity);
+    const report = await fetchPeriodSummary({
+      supabase: ctx.admin,
+      organizationId: ctx.organizationId,
+      organizationName: ctx.organizationName,
+      granularity,
+    });
     const m = report.metrics;
+    const realReadRate =
+      m.automation.dispatched > 0
+        ? Math.round((m.automation.read / m.automation.dispatched) * 100)
+        : 0;
+
     const insights = generateStructuredAiInsights({
       funnel: {
         booked: m.funnel.booked,
@@ -694,11 +952,11 @@ export async function executeCopilotTool(
       queue: {
         avgWaitTimeMinutes: m.operations.avgWaitMinutes ?? 0,
         maxWaitTimeMinutes: m.operations.maxWaitMinutes ?? 0,
-        longWaitCount: (m.operations.avgWaitMinutes ?? 0) > 20 ? 3 : 0,
+        longWaitCount: 0,
       },
       automation: {
         deliveryRate: m.automation.deliveryRate,
-        readRate: m.automation.dispatched > 0 ? Math.round((m.automation.delivered / m.automation.dispatched) * 100) : 100,
+        readRate: realReadRate,
         staffHoursSaved: m.automation.staffHoursSaved,
       },
       doctorUtilizationRate: m.operations.doctorUtilizationRate,
@@ -729,59 +987,223 @@ export async function executeCopilotTool(
   }
 
   // =========================================================================
-  // 6. ACTION CENTRE & OPS SUMMARY
+  // 6. ACTION CENTRE, DRAFTS & MISSED CALLS (Stage 2 Detailed Inspection)
   // =========================================================================
   if (toolName === "get_action_centre_and_ops_summary") {
-    const [{ count: draftsCount }, { count: bookingReqCount }, { count: tasksCount }, { count: missedCallCount }] =
-      await Promise.all([
-        ctx.admin
-          .from("ai_agent_drafts")
-          .select("id", { count: "exact", head: true })
-          .eq("organization_id", ctx.organizationId)
-          .eq("status", "pending_approval"),
-        ctx.admin
-          .from("whatsapp_booking_requests")
-          .select("id", { count: "exact", head: true })
-          .eq("organization_id", ctx.organizationId)
-          .eq("status", "pending_approval"),
-        ctx.admin
-          .from("patient_care_tasks")
-          .select("id", { count: "exact", head: true })
-          .eq("organization_id", ctx.organizationId)
-          .in("status", ["open", "in_progress"]),
-        ctx.admin
-          .from("operational_events")
-          .select("id", { count: "exact", head: true })
-          .eq("organization_id", ctx.organizationId)
-          .eq("event_source", "voice_carrier_recovery")
-          .is("resolved_at", null),
-      ]);
+    if (ctx.isVisitingDoctorOnly) {
+      const { count } = await ctx.admin
+        .from("appointments")
+        .select("id", { count: "exact", head: true })
+        .eq("organization_id", ctx.organizationId)
+        .eq("resource_id", entities.scopedResourceId!)
+        .eq("status", "rescheduling_required");
+      return {
+        output: {
+          scope: "Visiting Doctor Action Items",
+          reschedulingRequiredCount: count ?? 0,
+          note: "Hospital-wide Action Centre drafts and missed-call queues are restricted to Clinic Staff/Admins.",
+        },
+      };
+    }
+
+    const [draftsRes, bookingReqRes, tasksRes, missedEventsRes, voiceLogsRes, failedRemRes] = await Promise.all([
+      ctx.admin
+        .from("ai_agent_drafts")
+        .select("id, agent_role, proposed_action, impact_summary, created_at")
+        .eq("organization_id", ctx.organizationId)
+        .eq("status", "pending_approval")
+        .order("created_at", { ascending: false })
+        .limit(10),
+      ctx.admin
+        .from("whatsapp_booking_requests")
+        .select("id, patient_name, starts_at, created_at")
+        .eq("organization_id", ctx.organizationId)
+        .eq("status", "pending_approval")
+        .order("created_at", { ascending: false })
+        .limit(10),
+      ctx.admin
+        .from("patient_care_tasks")
+        .select("id, title, priority, due_at, status")
+        .eq("organization_id", ctx.organizationId)
+        .in("status", ["open", "in_progress"])
+        .order("due_at", { ascending: true })
+        .limit(10),
+      ctx.admin
+        .from("operational_events")
+        .select("id, safe_message, severity, error_code, created_at")
+        .eq("organization_id", ctx.organizationId)
+        .eq("event_source", "voice_carrier_recovery")
+        .is("resolved_at", null)
+        .order("created_at", { ascending: false })
+        .limit(10),
+      ctx.admin
+        .from("voice_call_logs")
+        .select("id, contact_phone, outcome, duration_seconds, summary, created_at")
+        .eq("org_id", ctx.organizationId)
+        .order("created_at", { ascending: false })
+        .limit(8),
+      ctx.admin
+        .from("reminder_events")
+        .select("id", { count: "exact", head: true })
+        .eq("organization_id", ctx.organizationId)
+        .eq("status", "failed"),
+    ]);
+
+    if (draftsRes.error) console.error("[Copilot drafts error]:", draftsRes.error.message);
+    if (bookingReqRes.error) console.error("[Copilot bookingReq error]:", bookingReqRes.error.message);
+    if (voiceLogsRes.error) console.error("[Copilot voiceLogs error]:", voiceLogsRes.error.message);
 
     return {
       output: {
         clinicName: ctx.organizationName,
-        pendingAgentDrafts: draftsCount ?? 0,
-        pendingWhatsappBookings: bookingReqCount ?? 0,
-        openCareTasks: tasksCount ?? 0,
-        unresolvedMissedCalls: missedCallCount ?? 0,
-        waitlistWaiting: quickCtx.waitingCount,
+        pendingAiDrafts: (draftsRes.data ?? []).map((d) => ({
+          draftId: d.id,
+          role: d.agent_role,
+          action: d.proposed_action,
+          headline: (d.impact_summary as Record<string, unknown> | null)?.headline ?? d.proposed_action,
+        })),
+        pendingWhatsappBookings: (bookingReqRes.data ?? []).map((b) => ({
+          id: b.id,
+          patientName: b.patient_name,
+          requestedSlot: b.starts_at,
+        })),
+        openCareTasks: tasksRes.data ?? [],
+        unresolvedMissedCallEvents: missedEventsRes.data ?? [],
+        recentVoiceCalls: (voiceLogsRes.data ?? []).map((v) => ({
+          id: v.id,
+          caller: maskPhone(v.contact_phone ? String(v.contact_phone) : null),
+          outcome: v.outcome,
+          durationSec: v.duration_seconds,
+          summary: v.summary ? String(v.summary).slice(0, 140) : null,
+        })),
+        failedRemindersCount: failedRemRes.count ?? 0,
       },
     };
   }
 
   // =========================================================================
-  // 7. VACCINES & COLD-CHAIN STOCK ALERTS
+  // 7. REVIEWS & GEO DETAILS (Stage 2)
+  // =========================================================================
+  if (toolName === "get_reviews_and_geo_details") {
+    if (!isOwnerOrAdmin(ctx)) {
+      return {
+        output: {
+          denied: true,
+          reason: "Google Business Profile reviews and GEO visibility audits are Admin/Owner views.",
+        },
+      };
+    }
+
+    const [gbpConnRes, gbpRevRes, auditsRes, privRes] = await Promise.all([
+      ctx.admin
+        .from("gbp_connections")
+        .select("gbp_location_name, api_status, last_synced_at")
+        .eq("organization_id", ctx.organizationId),
+      ctx.admin
+        .from("gbp_reviews")
+        .select("id, reviewer_name, rating, review_text, reply_text, created_at")
+        .eq("organization_id", ctx.organizationId)
+        .order("created_at", { ascending: false })
+        .limit(8),
+      ctx.admin
+        .from("ai_visibility_audits")
+        .select("overall_mention_rate, gemini_score, openai_score, perplexity_score, readiness_score, summary_text, created_at")
+        .eq("organization_id", ctx.organizationId)
+        .order("created_at", { ascending: false })
+        .limit(3),
+      ctx.admin
+        .from("private_feedback")
+        .select("id, rating, comment, resolved, created_at")
+        .eq("organization_id", ctx.organizationId)
+        .eq("resolved", false)
+        .limit(5),
+    ]);
+
+    if (gbpRevRes.error) console.error("[Copilot gbp_reviews error]:", gbpRevRes.error.message);
+    if (auditsRes.error) console.error("[Copilot ai_visibility_audits error]:", auditsRes.error.message);
+
+    return {
+      output: {
+        gbpConnections: gbpConnRes.data ?? [],
+        recentGoogleReviews: gbpRevRes.data ?? [],
+        unresolvedPrivateFeedback: privRes.data ?? [],
+        latestGeoAudits: auditsRes.data ?? [],
+      },
+    };
+  }
+
+  // =========================================================================
+  // 8. CAMPAIGNS, CARE PLANS & WAITLIST SUMMARY (Stage 2)
+  // =========================================================================
+  if (toolName === "get_campaigns_and_waitlist_summary") {
+    if (ctx.isVisitingDoctorOnly) {
+      const { data: docWait } = await ctx.admin
+        .from("appointment_waitlist")
+        .select("id, patient_name, preferred_date, status")
+        .eq("organization_id", ctx.organizationId)
+        .eq("resource_id", entities.scopedResourceId!)
+        .eq("status", "waiting")
+        .limit(20);
+      return { output: { chamberWaitlist: docWait ?? [] } };
+    }
+
+    const [campRes, mktCampRes, waitRes, carePlansRes] = await Promise.all([
+      ctx.admin
+        .from("campaigns")
+        .select("id, name, campaign_type, status, sent_count, delivered_count, failed_count, created_at")
+        .eq("organization_id", ctx.organizationId)
+        .order("created_at", { ascending: false })
+        .limit(6),
+      ctx.admin
+        .from("marketing_campaigns")
+        .select("id, campaign_name, status, created_at")
+        .eq("organization_id", ctx.organizationId)
+        .order("created_at", { ascending: false })
+        .limit(5),
+      ctx.admin
+        .from("appointment_waitlist")
+        .select("id, patient_name, preferred_date, status, resource:booking_resources(name)")
+        .eq("organization_id", ctx.organizationId)
+        .eq("status", "waiting")
+        .limit(20),
+      ctx.admin
+        .from("patient_care_plans")
+        .select("id", { count: "exact", head: true })
+        .eq("organization_id", ctx.organizationId)
+        .eq("status", "active"),
+    ]);
+
+    if (campRes.error) console.error("[Copilot campaigns error]:", campRes.error.message);
+    if (mktCampRes.error) console.error("[Copilot marketing_campaigns error]:", mktCampRes.error.message);
+
+    return {
+      output: {
+        recentCampaigns: campRes.data ?? [],
+        marketingCampaigns: mktCampRes.data ?? [],
+        activeCarePlansCount: carePlansRes.count ?? 0,
+        waitingList: (waitRes.data ?? []).map((w) => ({
+          id: w.id,
+          patientName: w.patient_name,
+          preferredDate: w.preferred_date,
+          doctor: Array.isArray(w.resource) ? w.resource[0]?.name : (w.resource as { name?: string } | null)?.name,
+        })),
+      },
+    };
+  }
+
+  // =========================================================================
+  // 9. VACCINES & COLD-CHAIN STOCK ALERTS (Fixed columns: batch_lot_number, doses_remaining, status)
   // =========================================================================
   if (toolName === "get_vaccine_and_coldchain_alerts") {
     const in30Days = new Date(Date.now() + 30 * 86400_000).toISOString().slice(0, 10);
-    const [{ data: lots }, { data: drives }, { count: pendingDoses }] = await Promise.all([
+    const [lotsRes, drivesRes, pendingRes] = await Promise.all([
       ctx.admin
         .from("vaccine_inventory_lots")
-        .select("id, vaccine_name, lot_number, expiry_date, remaining_doses")
+        .select("id, vaccine_name, batch_lot_number, expiry_date, doses_remaining")
         .eq("organization_id", ctx.organizationId)
         .eq("active", true)
         .order("expiry_date", { ascending: true })
-        .limit(50),
+        .limit(80),
       ctx.admin
         .from("vaccine_drives")
         .select("id, title, drive_date, status")
@@ -792,53 +1214,59 @@ export async function executeCopilotTool(
         .from("immunization_records")
         .select("id", { count: "exact", head: true })
         .eq("organization_id", ctx.organizationId)
-        .eq("status", "pending"),
+        .in("status", ["due", "scheduled", "overdue"]),
     ]);
 
-    const lotRows = (lots ?? []) as Array<Record<string, unknown>>;
+    if (lotsRes.error) throw new Error(`Failed reading vaccine lots: ${lotsRes.error.message}`);
+
+    const lotRows = (lotsRes.data ?? []) as Array<Record<string, unknown>>;
     const expiringOrLow = lotRows.filter(
-      (l) => String(l.expiry_date ?? "") <= in30Days || Number(l.remaining_doses ?? 0) <= 5
+      (l) => String(l.expiry_date ?? "") <= in30Days || Number(l.doses_remaining ?? 0) <= 5
     );
 
     return {
       output: {
         activeLotsCount: lotRows.length,
         expiringWithin30dOrLowStock: expiringOrLow,
-        recentDrives: drives ?? [],
-        pendingScheduledDoses: pendingDoses ?? 0,
+        recentDrives: drivesRes.data ?? [],
+        pendingDueOrOverdueDoses: pendingRes.count ?? 0,
       },
     };
   }
 
   // =========================================================================
-  // 8. PATIENT APPOINTMENT LOOKUP
+  // 10. PATIENT APPOINTMENT LOOKUP (Filter-injection safe + Phone masked)
   // =========================================================================
   if (toolName === "lookup_patient_appointments") {
-    const raw = String(args.searchQuery ?? "").trim().slice(0, 80);
-    if (!raw) return { output: { matches: [], note: "Empty search query." } };
-    const safeLike = `%${raw.replace(/[%_]/g, "")}%`;
+    const clean = sanitizePostgrestFilterText(String(args.searchQuery ?? ""));
+    if (!clean) return { output: { matches: [], note: "Provide a valid patient name or phone digits." } };
+    const safeLike = `%${clean}%`;
 
     let q = ctx.admin
       .from("appointments")
-      .select("id, customer_name, customer_phone, starts_at, status, resource_id, resource:booking_resources(name)")
+      .select("id, customer_name, customer_phone, starts_at, ends_at, status, resource_id, resource:booking_resources(name)")
       .eq("organization_id", ctx.organizationId)
       .or(`customer_name.ilike.${safeLike},customer_phone.ilike.${safeLike}`)
       .order("starts_at", { ascending: false })
-      .limit(10);
+      .limit(12);
 
-    if (ctx.isVisitingDoctorOnly && quickCtx.scopedResourceId) {
-      q = q.eq("resource_id", quickCtx.scopedResourceId);
+    if (ctx.isVisitingDoctorOnly && entities.scopedResourceId) {
+      q = q.eq("resource_id", entities.scopedResourceId);
     }
 
-    const { data } = await q;
+    const { data, error } = await q;
+    if (error) throw new Error(`Failed looking up appointments: ${error.message}`);
+
     return {
       output: {
         matches: (data ?? []).map((m: Record<string, unknown>) => {
           const resObj = Array.isArray(m.resource) ? m.resource[0] : (m.resource as { name?: string } | null);
           return {
-            name: m.customer_name,
-            phone: m.customer_phone,
-            startsAtIst: `${String(m.starts_at).slice(0, 10)} ${formatIstTime(String(m.starts_at))}`,
+            appointmentId: m.id,
+            patientName: m.customer_name,
+            phoneMasked: maskPhone(m.customer_phone ? String(m.customer_phone) : null),
+            dateIst: String(m.starts_at).slice(0, 10),
+            timeIst: formatIstTime(String(m.starts_at)),
             doctor: resObj?.name || "Doctor",
             status: m.status,
           };
@@ -848,7 +1276,7 @@ export async function executeCopilotTool(
   }
 
   // =========================================================================
-  // 9. CLINIC CUSTOM KNOWLEDGE RAG + SYNTHYCON FEATURE DOCS
+  // 11. CLINIC KNOWLEDGE RAG (Fixed table: rag_knowledge_items + status='approved')
   // =========================================================================
   if (toolName === "search_clinic_custom_knowledge") {
     const q = String(args.query ?? "").trim();
@@ -857,28 +1285,36 @@ export async function executeCopilotTool(
     if (q) {
       try {
         const embedding = await createKnowledgeEmbedding(q, "QUESTION_ANSWERING");
-        const { data: matchedDocs } = await ctx.admin.rpc("match_rag_knowledge_chunks", {
+        const { data: matchedDocs, error: rpcErr } = await ctx.admin.rpc("match_rag_knowledge_chunks", {
           query_embedding: vectorLiteral(embedding),
           match_threshold: 0.52,
           match_count: 4,
           p_organization_id: ctx.organizationId,
         });
-        for (const d of matchedDocs ?? []) {
-          tenantDocs.push({
-            title: String(d.title || "Clinic Document"),
-            content: String(d.content || "").slice(0, 700),
-          });
+        if (!rpcErr && Array.isArray(matchedDocs)) {
+          for (const d of matchedDocs) {
+            tenantDocs.push({
+              title: String(d.title || "Clinic FAQ"),
+              content: String(d.content || "").slice(0, 700),
+            });
+          }
         }
       } catch {
-        // Non-blocking fallback
+        // Fallback below
       }
 
       if (tenantDocs.length === 0) {
-        const { data: rawDocs } = await ctx.admin
-          .from("rag_knowledge_sources")
+        const safeQ = sanitizePostgrestFilterText(q);
+        let fallbackQ = ctx.admin
+          .from("rag_knowledge_items")
           .select("title, content")
           .eq("organization_id", ctx.organizationId)
+          .eq("status", "approved")
           .limit(5);
+        if (safeQ) {
+          fallbackQ = fallbackQ.or(`title.ilike.%${safeQ}%,content.ilike.%${safeQ}%`);
+        }
+        const { data: rawDocs } = await fallbackQ;
         for (const d of rawDocs ?? []) {
           tenantDocs.push({
             title: String(d.title || "Clinic FAQ"),
@@ -903,14 +1339,14 @@ export async function executeCopilotTool(
   }
 
   // =========================================================================
-  // 10. EXECUTIVE AGENT SCANS (Admin Watchdog & Growth Officer)
+  // 12. EXECUTIVE SCANS (No silent side-effects: queues drafts only)
   // =========================================================================
   if (toolName === "run_copilot_executive_scan") {
     if (!isOwnerOrAdmin(ctx)) {
       return {
         output: {
           denied: true,
-          reason: "Running Admin Agent or Growth Officer clinic-wide scans requires Clinic Owner or Admin access.",
+          reason: "Running clinic-wide Admin Agent or Growth Officer scans requires Clinic Owner or Admin access.",
         },
       };
     }
@@ -922,43 +1358,54 @@ export async function executeCopilotTool(
           agent: "Growth Officer",
           draftsQueuedInActionCentre: res.draftsQueued,
           scenariosDetected: res.scenarios,
-          nextStep: "Open /app/action-centre to review and approve drafted recalls or review replies.",
+          nextStep: "Ask Copilot to list Action Centre drafts or open /app/action-centre to approve.",
         },
       };
     }
     const res = await runAdminScanForOrg(ctx.admin, ctx.organizationId, {
-      runSilentMaintenance: true,
+      runSilentMaintenance: false,
       sendMorningBrief: false,
     });
     return {
       output: {
         agent: "Admin Agent Watchdog",
-        silentRetriedReminders: res.silentRetriedReminders,
         draftsQueuedInActionCentre: res.draftsQueued,
         scenariosDetected: res.scenarios,
-        nextStep: "Open /app/action-centre to review and click Approve on queued drafts.",
+        nextStep: "Ask Copilot to list Action Centre drafts or open /app/action-centre to approve.",
       },
     };
   }
 
   // =========================================================================
-  // MUTATION STAGE 1: CANCEL APPOINTMENTS (Single Doctor A..J OR Whole Clinic)
+  // MUTATION PREVIEW 1: CANCEL / CLOSURE / DOCTOR LEAVE
   // =========================================================================
   if (toolName === "propose_cancel_all_appointments") {
-    if (ctx.memberRole === "viewer") {
-      return { output: { denied: true, reason: "Viewer role cannot cancel clinic appointments." } };
+    if (ctx.isVisitingDoctorOnly && !entities.scopedResourceId) {
+      return { output: { denied: true, reason: "Chamber link missing." } };
     }
 
     const dateKey = resolveDateKey(args.date);
     const shift = ["morning", "evening", "full_day"].includes(String(args.shift))
       ? String(args.shift)
       : "full_day";
-    const doctor = matchDoctorId(quickCtx.doctors, args.doctorNameOrId);
 
-    if (args.doctorNameOrId && !doctor) {
+    const docMatch = matchDoctorStrict(entities.doctors, args.doctorNameOrId);
+    if (docMatch.emptyQueryError) {
+      return { output: { error: "Provide a complete doctor name.", availableDoctors: entities.doctors.map((d) => d.name) } };
+    }
+    if (docMatch.ambiguous) {
       return {
         output: {
-          error: `Could not match doctor "${String(args.doctorNameOrId)}". Available doctors: ${quickCtx.doctors.map((d) => d.name).join(", ")}.`,
+          ambiguousDoctor: true,
+          message: "Multiple doctors matched. Clarify which exact doctor before cancelling appointments:",
+          candidates: docMatch.ambiguous.map((d) => d.name),
+        },
+      };
+    }
+    if (args.doctorNameOrId && !docMatch.matched) {
+      return {
+        output: {
+          error: `No active doctor matching "${String(args.doctorNameOrId)}". Available: ${entities.doctors.map((d) => d.name).join(", ")}.`,
         },
       };
     }
@@ -966,21 +1413,42 @@ export async function executeCopilotTool(
     const wantsSingleDoctor =
       ctx.isVisitingDoctorOnly ||
       String(args.scope ?? "") === "single_doctor" ||
-      (Boolean(doctor) && quickCtx.clinicMode === "multi_specialty");
+      (Boolean(docMatch.matched) && entities.clinicMode === "multi_specialty");
 
-    const actionType: QuickActionType = wantsSingleDoctor ? "emergency_leave" : "clinic_closure";
+    const actionType = wantsSingleDoctor ? "emergency_leave" : "clinic_closure";
 
-    if (ctx.isVisitingDoctorOnly && String(args.scope ?? "") === "clinic_closure" && quickCtx.clinicMode === "multi_specialty") {
+    if (actionType === "clinic_closure" && !isOwnerOrAdmin(ctx)) {
       return {
         output: {
           denied: true,
-          reason:
-            "As a Visiting Doctor, you can cancel/block only your own chamber appointments—whole-hospital closures require Clinic Admin access.",
+          reason: "Clinic-wide closure requires Clinic Owner or Admin role. Specify your own doctor chamber if cancelling your appointments.",
         },
       };
     }
 
-    const targetDoctor = doctor ?? quickCtx.doctors[0];
+    const locChoice = resolveLocationSelection(
+      entities.locations,
+      args.locationNameOrId,
+      actionType === "clinic_closure"
+    );
+    if (locChoice.notFound) {
+      return {
+        output: {
+          error: `No branch matching "${locChoice.locationLabel}". Branches: ${entities.locations.map((l) => l.name).join(", ")}.`,
+        },
+      };
+    }
+    if (locChoice.needsBranchClarification && actionType !== "clinic_closure") {
+      return {
+        output: {
+          ambiguousLocation: true,
+          message: "Multiple clinic branches exist. Clarify which branch:",
+          candidates: locChoice.needsBranchClarification.map((l) => l.name),
+        },
+      };
+    }
+
+    const targetDoctor = docMatch.matched ?? entities.doctors[0];
     const reason =
       String(args.reason ?? "").trim() ||
       (actionType === "clinic_closure"
@@ -992,7 +1460,7 @@ export async function executeCopilotTool(
       shift,
       reason,
       resourceId: targetDoctor?.id ?? "",
-      locationId: quickCtx.locations[0]?.id ?? "",
+      locationId: locChoice.locationId,
     };
 
     const preview = await runQuickAction({
@@ -1010,49 +1478,118 @@ export async function executeCopilotTool(
     const idempotencyKey = `copilot_${actionType}_${dateKey}_${shift}_${Date.now()}`;
     return {
       output: { previewReady: true, preview },
-      pendingProposal: {
-        id: idempotencyKey,
+      pendingProposal: buildProposal(
+        ctx,
         actionType,
-        title:
-          actionType === "clinic_closure"
-            ? `Confirm Whole-Clinic Closure (${dateKey})`
-            : `Confirm Cancellation/Leave for ${targetDoctor?.name || "Doctor"} (${dateKey})`,
+        actionType === "clinic_closure"
+          ? `Confirm Clinic Closure (${locChoice.locationLabel} · ${dateKey})`
+          : `Confirm Leave & Reschedule for ${targetDoctor?.name || "Doctor"} (${dateKey})`,
         payload,
         idempotencyKey,
-        preview,
-      },
+        preview
+      ),
     };
   }
 
   // =========================================================================
-  // MUTATION STAGE 2: SUBSTITUTE DOCTOR HANDOVER (Hospital Multi-Doctor)
+  // MUTATION PREVIEW 2: SINGLE PATIENT CANCEL / RESCHEDULE (Stage 2)
+  // =========================================================================
+  if (toolName === "propose_single_appointment_action") {
+    const apptId = String(args.appointmentId ?? "").trim();
+    const op = String(args.operation ?? "") === "reschedule" ? "reschedule" : "cancel";
+    if (!apptId) return { output: { error: "appointmentId is required. Call lookup_patient_appointments first." } };
+
+    let q = ctx.admin
+      .from("appointments")
+      .select("id, resource_id, customer_name, starts_at, ends_at, status, resource:booking_resources(name)")
+      .eq("organization_id", ctx.organizationId)
+      .eq("id", apptId);
+    if (ctx.isVisitingDoctorOnly && entities.scopedResourceId) {
+      q = q.eq("resource_id", entities.scopedResourceId);
+    }
+    const { data: appt, error } = await q.maybeSingle();
+    if (error || !appt) {
+      return { output: { error: "Appointment not found in your allowed workspace scope." } };
+    }
+
+    const resObj = Array.isArray(appt.resource) ? appt.resource[0] : (appt.resource as { name?: string } | null);
+    const docName = String(resObj?.name || "Doctor");
+    const newIso = String(args.newStartsAtIso ?? "").trim();
+    if (op === "reschedule" && Number.isNaN(Date.parse(newIso))) {
+      return { output: { error: "Provide a valid ISO timestamp in newStartsAtIso to reschedule." } };
+    }
+
+    const actionType: CopilotExecutableAction =
+      op === "reschedule" ? "single_appointment_reschedule" : "single_appointment_cancel";
+    const idempotencyKey = `copilot_${actionType}_${apptId}_${Date.now()}`;
+    const payload: Record<string, unknown> = {
+      appointmentId: appt.id,
+      newStartsAtIso: op === "reschedule" ? newIso : undefined,
+      reason: String(args.reason ?? `Updated via Clinic Copilot`).trim(),
+    };
+
+    const preview: QuickActionPreviewResult = {
+      actionType: "emergency_leave",
+      clinicMode: entities.clinicMode,
+      scopeSummary: `${op === "reschedule" ? "Reschedule" : "Cancel"} ${appt.customer_name} (${docName} · ${formatIstTime(String(appt.starts_at))})`,
+      totalAffected: 1,
+      whatsappReady: 1,
+      sessionFreeCount: 1,
+      templateRequiredCount: 0,
+      templateApproved: true,
+      templateName: null,
+      callbackNeededCount: 0,
+      callbacks: [],
+      warnings: op === "cancel" ? ["Patient's pending automated reminders for this slot will be cancelled."] : [],
+      estimatedCostLabel: "Single Booking Update",
+    };
+
+    return {
+      output: { previewReady: true, preview },
+      pendingProposal: buildProposal(
+        ctx,
+        actionType,
+        `${op === "reschedule" ? "Reschedule" : "Cancel"} Appointment — ${appt.customer_name}`,
+        payload,
+        idempotencyKey,
+        preview
+      ),
+    };
+  }
+
+  // =========================================================================
+  // MUTATION PREVIEW 3: SUBSTITUTE HANDOVER
   // =========================================================================
   if (toolName === "propose_substitute_handover") {
     if (!isOwnerOrAdmin(ctx)) {
+      return { output: { denied: true, reason: "Substitute doctor handover requires Owner or Admin access." } };
+    }
+    const fromMatch = matchDoctorStrict(entities.doctors, args.fromDoctorNameOrId);
+    const toMatch = matchDoctorStrict(entities.allDoctors, args.toDoctorNameOrId);
+    if (fromMatch.ambiguous || toMatch.ambiguous) {
       return {
         output: {
-          denied: true,
-          reason: "Reassigning patients between hospital doctors requires Clinic Owner or Admin access.",
+          ambiguousDoctor: true,
+          fromCandidates: fromMatch.ambiguous?.map((d) => d.name),
+          toCandidates: toMatch.ambiguous?.map((d) => d.name),
         },
       };
     }
-    const fromDoc = matchDoctorId(quickCtx.doctors, args.fromDoctorNameOrId);
-    const toDoc = matchDoctorId(quickCtx.allDoctors, args.toDoctorNameOrId);
-    if (!fromDoc || !toDoc || fromDoc.id === toDoc.id) {
+    if (!fromMatch.matched || !toMatch.matched || fromMatch.matched.id === toMatch.matched.id) {
       return {
         output: {
-          error: `Please provide two distinct active doctors. Available doctors: ${quickCtx.allDoctors.map((d) => d.name).join(", ")}.`,
+          error: `Specify two distinct active doctors. Available: ${entities.allDoctors.map((d) => d.name).join(", ")}.`,
         },
       };
     }
+
     const dateKey = resolveDateKey(args.date);
     const shift = ["morning", "evening", "full_day"].includes(String(args.shift))
       ? String(args.shift)
       : "full_day";
-
     const payload: Record<string, unknown> = {
-      resourceId: fromDoc.id,
-      substituteResourceId: toDoc.id,
+      resourceId: fromMatch.matched.id,
+      substituteResourceId: toMatch.matched.id,
       date: dateKey,
       shift,
     };
@@ -1069,32 +1606,48 @@ export async function executeCopilotTool(
       payload,
     });
 
-    const idempotencyKey = `copilot_sub_${fromDoc.id}_${toDoc.id}_${dateKey}_${Date.now()}`;
+    const idempotencyKey = `copilot_sub_${fromMatch.matched.id}_${toMatch.matched.id}_${dateKey}_${Date.now()}`;
     return {
       output: { previewReady: true, preview },
-      pendingProposal: {
-        id: idempotencyKey,
-        actionType: "substitute_doctor",
-        title: `Reassign ${fromDoc.name} -> ${toDoc.name} (${dateKey})`,
+      pendingProposal: buildProposal(
+        ctx,
+        "substitute_doctor",
+        `Reassign ${fromMatch.matched.name} -> ${toMatch.matched.name} (${dateKey})`,
         payload,
         idempotencyKey,
-        preview,
-      },
+        preview
+      ),
     };
   }
 
   // =========================================================================
-  // MUTATION STAGE 3: OPD DELAY
+  // MUTATION PREVIEW 4: OPD DELAY
   // =========================================================================
   if (toolName === "propose_opd_delay") {
-    if (ctx.memberRole === "viewer") {
-      return { output: { denied: true, reason: "Viewer role cannot modify clinic schedule." } };
+    const docMatch = matchDoctorStrict(entities.doctors, args.doctorNameOrId);
+    if (docMatch.ambiguous) {
+      return { output: { ambiguousDoctor: true, candidates: docMatch.ambiguous.map((d) => d.name) } };
+    }
+    const targetDoc = docMatch.matched ?? entities.doctors[0];
+    if (!targetDoc) return { output: { error: "No active doctor found." } };
+
+    const locChoice = resolveLocationSelection(entities.locations, args.locationNameOrId, false);
+    if (locChoice.notFound) {
+      return { output: { error: `No branch matching "${locChoice.locationLabel}" found.`, availableLocations: entities.locations.map((l) => l.name) } };
+    }
+    if (locChoice.needsBranchClarification) {
+      return {
+        output: {
+          ambiguousLocation: true,
+          message: "Multiple clinic branches exist. Clarify which branch:",
+          candidates: locChoice.needsBranchClarification.map((l) => l.name),
+        },
+      };
     }
     const delayMinutes = Math.max(10, Math.min(240, Number(args.delayMinutes ?? 30) || 30));
-    const doctor = matchDoctorId(quickCtx.doctors, args.doctorNameOrId) ?? quickCtx.doctors[0];
     const payload: Record<string, unknown> = {
-      resourceId: doctor?.id ?? "",
-      locationId: quickCtx.locations[0]?.id ?? "",
+      resourceId: targetDoc.id,
+      locationId: locChoice.locationId ?? entities.locations[0]?.id ?? "",
       delayMinutes,
       manualWalkinAhead: Number(args.manualWalkinAhead ?? 0) || 0,
       reason: String(args.reason ?? "ongoing clinical session").trim(),
@@ -1112,34 +1665,48 @@ export async function executeCopilotTool(
       payload,
     });
 
-    const idempotencyKey = `copilot_delay_${delayMinutes}_${Date.now()}`;
+    const idempotencyKey = `copilot_delay_${targetDoc.id}_${delayMinutes}_${Date.now()}`;
     return {
       output: { previewReady: true, preview },
-      pendingProposal: {
-        id: idempotencyKey,
-        actionType: "opd_delay",
-        title: `Confirm +${delayMinutes}m OPD Delay (${doctor?.name || "Clinic"})`,
+      pendingProposal: buildProposal(
+        ctx,
+        "opd_delay",
+        `Confirm +${delayMinutes}m OPD Delay (${targetDoc.name})`,
         payload,
         idempotencyKey,
-        preview,
-      },
+        preview
+      ),
     };
   }
 
   // =========================================================================
-  // MUTATION STAGE 4: OPEN EXTRA SLOTS + WAITLIST BACKFILL
+  // MUTATION PREVIEW 5: EXTRA SLOTS + WAITLIST BACKFILL
   // =========================================================================
   if (toolName === "propose_open_extra_slots") {
-    if (ctx.memberRole === "viewer") {
-      return { output: { denied: true, reason: "Viewer role cannot open slots." } };
+    const docMatch = matchDoctorStrict(entities.doctors, args.doctorNameOrId);
+    if (docMatch.ambiguous) {
+      return { output: { ambiguousDoctor: true, candidates: docMatch.ambiguous.map((d) => d.name) } };
     }
-    const doctor = matchDoctorId(quickCtx.doctors, args.doctorNameOrId) ?? quickCtx.doctors[0];
+    const targetDoc = docMatch.matched ?? entities.doctors[0];
+    if (!targetDoc) return { output: { error: "No active doctor found." } };
+
+    const locChoice = resolveLocationSelection(entities.locations, args.locationNameOrId, false);
+    if (locChoice.needsBranchClarification) {
+      return {
+        output: {
+          ambiguousLocation: true,
+          message: "Multiple clinic branches exist. Clarify which branch to open extra hours at:",
+          candidates: locChoice.needsBranchClarification.map((l) => l.name),
+        },
+      };
+    }
+
     const dateKey = resolveDateKey(args.date);
     const startTime = /^\d{2}:\d{2}$/.test(String(args.startTime ?? "")) ? String(args.startTime) : "17:00";
     const endTime = /^\d{2}:\d{2}$/.test(String(args.endTime ?? "")) ? String(args.endTime) : "19:00";
     const payload: Record<string, unknown> = {
-      resourceId: doctor?.id ?? "",
-      locationId: quickCtx.locations[0]?.id ?? "",
+      resourceId: targetDoc.id,
+      locationId: locChoice.locationId ?? entities.locations[0]?.id ?? "",
       date: dateKey,
       startTime,
       endTime,
@@ -1159,35 +1726,51 @@ export async function executeCopilotTool(
       payload,
     });
 
-    const idempotencyKey = `copilot_extra_${dateKey}_${startTime}_${Date.now()}`;
+    const idempotencyKey = `copilot_extra_${targetDoc.id}_${dateKey}_${startTime}_${Date.now()}`;
     return {
       output: { previewReady: true, preview },
-      pendingProposal: {
-        id: idempotencyKey,
-        actionType: "extra_slots_waitlist",
-        title: `Open Extra Slots (${doctor?.name || "Doctor"} · ${startTime}-${endTime})`,
+      pendingProposal: buildProposal(
+        ctx,
+        "extra_slots_waitlist",
+        `Open Extra Slots (${targetDoc.name} · ${startTime}-${endTime})`,
         payload,
         idempotencyKey,
-        preview,
-      },
+        preview
+      ),
     };
   }
 
   // =========================================================================
-  // MUTATION STAGE 5: WALK-IN TOKEN
+  // MUTATION PREVIEW 6: WALK-IN TOKEN
   // =========================================================================
   if (toolName === "propose_walk_in_token") {
-    if (ctx.memberRole === "viewer") {
-      return { output: { denied: true, reason: "Viewer role cannot issue walk-in tokens." } };
-    }
     const patientName = String(args.patientName ?? "").trim();
-    if (!patientName) return { output: { error: "Patient name is required." } };
-    const doctor = matchDoctorId(quickCtx.doctors, args.doctorNameOrId) ?? quickCtx.doctors[0];
+    if (patientName.length < 2) return { output: { error: "Walk-in patient name is required." } };
+    const docMatch = matchDoctorStrict(entities.doctors, args.doctorNameOrId);
+    if (docMatch.ambiguous) {
+      return { output: { ambiguousDoctor: true, candidates: docMatch.ambiguous.map((d) => d.name) } };
+    }
+    const targetDoc = docMatch.matched ?? entities.doctors[0];
+    if (!targetDoc) return { output: { error: "No active doctor found." } };
+
+    const locChoice = resolveLocationSelection(entities.locations, args.locationNameOrId, false);
+    if (locChoice.notFound) {
+      return { output: { error: `No branch matching "${locChoice.locationLabel}" found.`, availableLocations: entities.locations.map((l) => l.name) } };
+    }
+    if (locChoice.needsBranchClarification) {
+      return {
+        output: {
+          ambiguousLocation: true,
+          message: "Multiple clinic branches exist. Clarify which branch:",
+          candidates: locChoice.needsBranchClarification.map((l) => l.name),
+        },
+      };
+    }
     const payload: Record<string, unknown> = {
       patientName,
       patientPhone: String(args.patientPhone ?? "").trim(),
-      resourceId: doctor?.id ?? "",
-      locationId: quickCtx.locations[0]?.id ?? "",
+      resourceId: targetDoc.id,
+      locationId: locChoice.locationId ?? entities.locations[0]?.id ?? "",
     };
 
     const preview = await runQuickAction({
@@ -1202,32 +1785,48 @@ export async function executeCopilotTool(
       payload,
     });
 
-    const idempotencyKey = `copilot_walkin_${patientName}_${Date.now()}`;
+    const idempotencyKey = `copilot_walkin_${targetDoc.id}_${Date.now()}`;
     return {
       output: { previewReady: true, preview },
-      pendingProposal: {
-        id: idempotencyKey,
-        actionType: "walk_in_token",
-        title: `Issue Walk-In Token for ${patientName} (${doctor?.name || "OPD"})`,
+      pendingProposal: buildProposal(
+        ctx,
+        "walk_in_token",
+        `Issue Walk-In Token for ${patientName} (${targetDoc.name})`,
         payload,
         idempotencyKey,
-        preview,
-      },
+        preview
+      ),
     };
   }
 
   // =========================================================================
-  // MUTATION STAGE 6: LIVE QUEUE NUDGE
+  // MUTATION PREVIEW 7: QUEUE NUDGE
   // =========================================================================
   if (toolName === "propose_queue_nudge") {
-    if (ctx.memberRole === "viewer") {
-      return { output: { denied: true, reason: "Viewer role cannot update live queue." } };
+    const docMatch = matchDoctorStrict(entities.doctors, args.doctorNameOrId);
+    if (docMatch.ambiguous) {
+      return { output: { ambiguousDoctor: true, candidates: docMatch.ambiguous.map((d) => d.name) } };
+    }
+    const targetDoc = docMatch.matched ?? entities.doctors[0];
+    if (!targetDoc) return { output: { error: "No active doctor found." } };
+
+    const locChoice = resolveLocationSelection(entities.locations, args.locationNameOrId, false);
+    if (locChoice.notFound) {
+      return { output: { error: `No branch matching "${locChoice.locationLabel}" found.`, availableLocations: entities.locations.map((l) => l.name) } };
+    }
+    if (locChoice.needsBranchClarification) {
+      return {
+        output: {
+          ambiguousLocation: true,
+          message: "Multiple clinic branches exist. Clarify which branch:",
+          candidates: locChoice.needsBranchClarification.map((l) => l.name),
+        },
+      };
     }
     const nowServingToken = Math.max(1, Number(args.nowServingToken ?? 1) || 1);
-    const doctor = matchDoctorId(quickCtx.doctors, args.doctorNameOrId) ?? quickCtx.doctors[0];
     const payload: Record<string, unknown> = {
-      resourceId: doctor?.id ?? "",
-      locationId: quickCtx.locations[0]?.id ?? "",
+      resourceId: targetDoc.id,
+      locationId: locChoice.locationId ?? entities.locations[0]?.id ?? "",
       nowServingToken,
       manualWalkinAhead: Number(args.manualWalkinAhead ?? 0) || 0,
       notifyCount: Math.max(1, Math.min(8, Number(args.notifyCount ?? 3) || 3)),
@@ -1245,32 +1844,27 @@ export async function executeCopilotTool(
       payload,
     });
 
-    const idempotencyKey = `copilot_nudge_${nowServingToken}_${Date.now()}`;
+    const idempotencyKey = `copilot_nudge_${targetDoc.id}_${nowServingToken}_${Date.now()}`;
     return {
       output: { previewReady: true, preview },
-      pendingProposal: {
-        id: idempotencyKey,
-        actionType: "queue_nudge",
-        title: `Update Now Serving #${nowServingToken} & Nudge (${doctor?.name || "OPD"})`,
+      pendingProposal: buildProposal(
+        ctx,
+        "queue_nudge",
+        `Update Now Serving #${nowServingToken} & Nudge (${targetDoc.name})`,
         payload,
         idempotencyKey,
-        preview,
-      },
+        preview
+      ),
     };
   }
 
   // =========================================================================
-  // MUTATION STAGE 7: HEALTH CAMP / CARE PASS CATCH-UP
+  // MUTATION PREVIEW 8: HEALTH CAMP / CARE PASS CATCH-UP
   // =========================================================================
   if (toolName === "propose_health_camp_or_care_pass") {
     const kind = String(args.kind ?? "") === "health_camp" ? "health_camp" : "care_pass_blast";
     if (kind === "health_camp" && !isOwnerOrAdmin(ctx)) {
-      return {
-        output: {
-          denied: true,
-          reason: "Health camp broadcasts require Clinic Owner or Admin access.",
-        },
-      };
+      return { output: { denied: true, reason: "Health camp broadcasts require Owner or Admin access." } };
     }
     const dateKey = resolveDateKey(args.date);
     const payload: Record<string, unknown> =
@@ -1298,17 +1892,112 @@ export async function executeCopilotTool(
     const idempotencyKey = `copilot_${kind}_${Date.now()}`;
     return {
       output: { previewReady: true, preview },
-      pendingProposal: {
-        id: idempotencyKey,
-        actionType: kind,
-        title:
-          kind === "health_camp"
-            ? `Confirm Health Camp Broadcast (${String(payload.title)})`
-            : "Confirm Care Pass Catch-Up Blast (Today's Visitors)",
+      pendingProposal: buildProposal(
+        ctx,
+        kind,
+        kind === "health_camp"
+          ? `Confirm Health Camp Broadcast (${String(payload.title)})`
+          : "Confirm Care Pass Catch-Up Blast (Today's Visitors)",
         payload,
         idempotencyKey,
-        preview,
-      },
+        preview
+      ),
+    };
+  }
+
+  // =========================================================================
+  // MUTATION PREVIEW 9: APPROVE / REJECT AI AGENT DRAFT (Stage 2)
+  // =========================================================================
+  if (toolName === "propose_approve_or_reject_draft") {
+    if (!isOwnerOrAdmin(ctx)) {
+      return { output: { denied: true, reason: "Approving or rejecting Action Centre AI drafts requires Owner or Admin access." } };
+    }
+    const draftId = String(args.draftId ?? "").trim();
+    const decision = String(args.decision ?? "approve") === "reject" ? "reject" : "approve";
+    if (!draftId) return { output: { error: "draftId is required. Inspect Action Centre first." } };
+
+    const { data: draft } = await ctx.admin
+      .from("ai_agent_drafts")
+      .select("id, agent_role, proposed_action, impact_summary, status")
+      .eq("organization_id", ctx.organizationId)
+      .eq("id", draftId)
+      .eq("status", "pending_approval")
+      .maybeSingle();
+
+    if (!draft) {
+      return { output: { error: "Pending AI draft not found or already resolved." } };
+    }
+
+    const headline = String((draft.impact_summary as Record<string, unknown> | null)?.headline || draft.proposed_action);
+    const affectedCount = Number((draft.impact_summary as Record<string, unknown> | null)?.count ?? 1) || 1;
+    const actionType: CopilotExecutableAction =
+      decision === "reject" ? "reject_agent_draft" : "approve_agent_draft";
+    const idempotencyKey = `copilot_${actionType}_${draftId}_${Date.now()}`;
+
+    const preview: QuickActionPreviewResult = {
+      actionType: "care_pass_blast",
+      clinicMode: entities.clinicMode,
+      scopeSummary: `${decision === "approve" ? "Approve" : "Reject"} ${draft.agent_role} Draft: ${headline}`,
+      totalAffected: affectedCount,
+      whatsappReady: decision === "approve" ? affectedCount : 0,
+      sessionFreeCount: 0,
+      templateRequiredCount: decision === "approve" ? affectedCount : 0,
+      templateApproved: true,
+      templateName: null,
+      callbackNeededCount: 0,
+      callbacks: [],
+      warnings: [],
+      estimatedCostLabel: decision === "approve" ? `Dispatch ${affectedCount} draft item(s)` : "Dismiss Draft",
+    };
+
+    return {
+      output: { previewReady: true, preview },
+      pendingProposal: buildProposal(
+        ctx,
+        actionType,
+        `${decision === "approve" ? "Approve" : "Reject"} Action Centre Draft`,
+        { draftId, feedback: String(args.reason ?? "").trim() },
+        idempotencyKey,
+        preview
+      ),
+    };
+  }
+
+  // =========================================================================
+  // MUTATION PREVIEW 10: DAILY DOCTOR ROSTER DISPATCH (Stage 2)
+  // =========================================================================
+  if (toolName === "propose_roster_dispatch") {
+    if (!isOwnerOrAdmin(ctx)) {
+      return { output: { denied: true, reason: "Dispatching hospital-wide doctor rosters requires Owner or Admin access." } };
+    }
+    const dateKey = resolveDateKey(args.date);
+    const idempotencyKey = `copilot_roster_${dateKey}_${Date.now()}`;
+    const preview: QuickActionPreviewResult = {
+      actionType: "queue_nudge",
+      clinicMode: entities.clinicMode,
+      scopeSummary: `Daily Doctor Roster Summary (${entities.doctors.length} Active Doctors · ${dateKey})`,
+      totalAffected: entities.doctors.length,
+      whatsappReady: entities.doctors.length,
+      sessionFreeCount: 0,
+      templateRequiredCount: entities.doctors.length,
+      templateApproved: true,
+      templateName: "doctor_daily_roster_summary",
+      callbackNeededCount: 0,
+      callbacks: [],
+      warnings: [],
+      estimatedCostLabel: `${entities.doctors.length} Doctor Roster Msg(s)`,
+    };
+
+    return {
+      output: { previewReady: true, preview },
+      pendingProposal: buildProposal(
+        ctx,
+        "dispatch_doctor_roster",
+        `Dispatch Doctor Daily Rosters (${dateKey})`,
+        { date: dateKey },
+        idempotencyKey,
+        preview
+      ),
     };
   }
 

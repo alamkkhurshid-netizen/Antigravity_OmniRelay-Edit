@@ -176,7 +176,7 @@ export async function getQuickActionsContext(params: {
       .select("resource_id, department_id")
       .eq("organization_id", organizationId),
     admin
-      .from("departments")
+      .from("clinic_departments")
       .select("id, name")
       .eq("organization_id", organizationId),
     admin
@@ -234,10 +234,11 @@ export async function getQuickActionsContext(params: {
   }));
   const clinicMode: ClinicOperationalMode = allDoctors.length <= 1 ? "single_owner" : "multi_specialty";
   const scopedResourceId = doctorLinkRes?.data?.resource_id ? String(doctorLinkRes.data.resource_id) : null;
-  const doctors =
-    isVisitingDoctorOnly && scopedResourceId
+  const doctors = isVisitingDoctorOnly
+    ? scopedResourceId
       ? allDoctors.filter((d) => d.id === scopedResourceId)
-      : allDoctors;
+      : []
+    : allDoctors;
 
   const tplMap: Record<string, { name: string; approved: boolean }> = {};
   for (const t of tplRes.data ?? []) {
@@ -270,16 +271,19 @@ export async function getQuickActionsContext(params: {
       id: String(s.id),
       name: String(s.name),
       durationMinutes: Number(s.duration_minutes ?? 15),
+      pricePaise: Number(s.price_paise ?? 0),
     })),
     departments: (deptsRes.data ?? []).map((d: any) => ({ id: String(d.id), name: String(d.name) })),
     providerDepartments: deptLinksRes.data ?? [],
-    todayAppointments: (todayApptsRes.data ?? []).filter(
-      (a: any) => !isVisitingDoctorOnly || !scopedResourceId || String(a.resource_id) === scopedResourceId
+    todayAppointments: (todayApptsRes.data ?? []).filter((a: any) =>
+      isVisitingDoctorOnly ? Boolean(scopedResourceId && String(a.resource_id) === scopedResourceId) : true
     ),
-    queueEntries: (queueRes.data ?? []).filter(
-      (q: any) => !isVisitingDoctorOnly || !scopedResourceId || String(q.resource_id) === scopedResourceId
+    queueEntries: (queueRes.data ?? []).filter((q: any) =>
+      isVisitingDoctorOnly ? Boolean(scopedResourceId && String(q.resource_id) === scopedResourceId) : true
     ),
-    waitingCount: (waitlistRes.data ?? []).length,
+    waitingCount: isVisitingDoctorOnly
+      ? (waitlistRes.data ?? []).filter((w: any) => Boolean(scopedResourceId && String(w.resource_id) === scopedResourceId)).length
+      : (waitlistRes.data ?? []).length,
     liveQueueStates: liveQueueRes.error ? [] : (liveQueueRes.data ?? []),
     recentRuns: runsRes.error ? [] : (runsRes.data ?? []),
     templates: tplMap,
@@ -363,6 +367,10 @@ export async function runQuickAction(params: {
     throw new Error("Only clinic administrators can run facility-wide or doctor-reassignment actions.");
   }
 
+  if (isVisitingDoctorOnly && !ctx.scopedResourceId) {
+    throw new Error("Visiting doctor chamber link is missing; cannot execute Quick Actions safely.");
+  }
+
   const todayIst = ctx.todayIst;
   const bookingUrl = ctx.bookingUrl;
   const defaultDoc = ctx.doctors[0];
@@ -384,7 +392,10 @@ export async function runQuickAction(params: {
     ctx.allDoctors.find((d) => d.id === targetResourceId) ||
     defaultDoc || { id: "", name: "Clinic Doctor" };
 
-  const targetLocationId = String(payload.locationId ?? defaultLoc?.id ?? "").trim();
+  const hasExplicitLocationKey = Object.prototype.hasOwnProperty.call(payload, "locationId");
+  const targetLocationId = hasExplicitLocationKey
+    ? String(payload.locationId ?? "").trim()
+    : String(defaultLoc?.id ?? "").trim();
   const targetDate = /^\d{4}-\d{2}-\d{2}$/.test(String(payload.date ?? ""))
     ? String(payload.date)
     : todayIst;
@@ -686,10 +697,10 @@ export async function runQuickAction(params: {
       };
     });
 
-    const { ready24h, readyTpl, callbacks } = await classifyContacts(mapped, optOuts, tpl.approved, false);
+    const { ready24h, readyTpl, callbacks } = await classifyContacts(mapped, optOuts, tpl.approved, true);
     const warnings: string[] = [];
     if (!tpl.approved) {
-      warnings.push("Meta template 'omnirelay_emergency_notice' is not synced as approved for this clinic; calendar will still block slots cleanly.");
+      warnings.push("Meta template 'omnirelay_emergency_notice' is not synced as approved; only 24h open-chat patients will get automatic WhatsApp notices while others appear on the callback list.");
     }
 
     const preview: QuickActionPreviewResult = {
@@ -711,7 +722,10 @@ export async function runQuickAction(params: {
     if (mode === "preview") return preview;
 
     const exResourceId = isWholeClinic && ctx.clinicMode === "multi_specialty" ? null : targetDoctor.id || null;
-    const exLocationId = targetLocationId || defaultLoc?.id || null;
+    const exLocationId =
+      actionType === "clinic_closure"
+        ? targetLocationId || null
+        : targetLocationId || defaultLoc?.id || null;
     let calendarUpdated = false;
     if (exResourceId || exLocationId) {
       const { error: exErr } = await admin.from("schedule_exceptions").insert({
@@ -726,11 +740,28 @@ export async function runQuickAction(params: {
         created_by: userId,
       });
       calendarUpdated = !exErr;
+    } else if (actionType === "clinic_closure") {
+      // Multi-branch closure with no single branch: insert one holiday exception per active branch
+      const exRows = ctx.locations.map((loc) => ({
+        organization_id: organizationId,
+        resource_id: null,
+        location_id: loc.id,
+        starts_at: startsAt,
+        ends_at: endsAt,
+        exception_type: "holiday",
+        reason,
+        status: "active",
+        created_by: userId,
+      }));
+      if (exRows.length > 0) {
+        const { error: exErr } = await admin.from("schedule_exceptions").insert(exRows);
+        calendarUpdated = !exErr;
+      }
     }
 
     const affectedIds = mapped.map((m) => m.id);
     if (affectedIds.length > 0) {
-      await Promise.all([
+      const [{ error: updErr }] = await Promise.all([
         admin
           .from("appointments")
           .update({ status: "rescheduling_required", updated_at: new Date().toISOString() })
@@ -741,10 +772,25 @@ export async function runQuickAction(params: {
           .in("appointment_id", affectedIds)
           .eq("status", "scheduled"),
       ]);
+      if (updErr) {
+        throw new Error(`Failed to update affected appointments: ${updErr.message}`);
+      }
     }
 
     let waSent = 0;
     let waFailed = 0;
+    for (const r of ready24h) {
+      const item = mapped.find((m) => m.id === r.id);
+      const msg = `Important update from ${organizationName}: ${item?.doctorName || targetDoctor.name} schedule on ${r.timeLabel} needs rescheduling (${reason}). Rebook conveniently: ${bookingUrl}`;
+      const res = await sendSessionTextWhatsApp({
+        admin,
+        organizationId,
+        recipientPhone: String(r.phone),
+        messageText: msg,
+      });
+      if (res.success) waSent++;
+      else waFailed++;
+    }
     for (const r of readyTpl) {
       const item = mapped.find((m) => m.id === r.id);
       const res = await sendApprovedWhatsAppTemplate({
@@ -842,7 +888,10 @@ export async function runQuickAction(params: {
         effective_to: targetDate,
         active: true,
       });
-      calendarUpdated = !ruleErr;
+      if (ruleErr) {
+        throw new Error(`Could not save extra schedule hours (${ruleErr.message}); waitlist patients were not messaged.`);
+      }
+      calendarUpdated = true;
     }
 
     const bookingSlug = bookingUrl.includes("/book/")
@@ -931,7 +980,7 @@ export async function runQuickAction(params: {
         .select("id, customer_name, customer_phone, starts_at, care_communications_consent, location:business_locations(name)")
         .eq("organization_id", organizationId)
         .eq("resource_id", targetDoctor.id)
-        .in("status", ["pending", "confirmed", "arrived", "rescheduling_required"])
+        .in("status", ["pending", "payment_pending", "confirmed", "arrived", "rescheduling_required"])
         .lt("starts_at", endsAt)
         .gt("ends_at", startsAt)
         .order("starts_at", { ascending: true }),
@@ -1056,17 +1105,23 @@ export async function runQuickAction(params: {
     const [{ data: patients }, optOuts, tpl] = await Promise.all([
       admin
         .from("patient_profiles")
-        .select("id, full_name, phone, care_communications_consent, marketing_consent, health_concern")
+        .select("id, full_name, phone, care_communications_consent, marketing_consent, health_concern, updated_at, created_at")
         .eq("organization_id", organizationId)
-        .limit(120),
+        .eq("marketing_consent", true)
+        .limit(200),
       resolveOptedOutDigits(admin, organizationId, "marketing"),
       checkTemplateApproved(admin, organizationId, "marketing_campaign"),
     ]);
 
+    const cutoff90Iso = new Date(Date.now() - 90 * 86400_000).toISOString();
     const filtered = (patients ?? []).filter((p: any) => {
       if (!p.phone || !p.marketing_consent) return false;
       if (segment === "chronic") {
         return /bp|hyper|diabet|sugar|thyroid|cardiac|asthma/i.test(String(p.health_concern ?? ""));
+      }
+      if (segment === "recent_90d") {
+        const lastTouch = String(p.updated_at || p.created_at || "");
+        return lastTouch >= cutoff90Iso;
       }
       return true;
     });
@@ -1203,17 +1258,29 @@ export async function runQuickAction(params: {
       .limit(1)
       .maybeSingle();
 
-    const nextToken = Number(maxRow?.token_number ?? 0) + 1;
-    await admin.from("appointment_queue_entries").insert({
-      organization_id: organizationId,
-      appointment_id: appt.id,
-      resource_id: targetDoctor.id,
-      location_id: targetLocationId || defaultLoc.id,
-      queue_date: todayIst,
-      token_number: nextToken,
-      queue_status: "waiting",
-      created_by: userId,
-    });
+    let nextToken = Number(maxRow?.token_number ?? 0) + 1;
+    let queueErr = null as { message?: string } | null;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const { error } = await admin.from("appointment_queue_entries").insert({
+        organization_id: organizationId,
+        appointment_id: appt.id,
+        resource_id: targetDoctor.id,
+        location_id: targetLocationId || defaultLoc.id,
+        queue_date: todayIst,
+        token_number: nextToken,
+        queue_status: "waiting",
+        created_by: userId,
+      });
+      if (!error) {
+        queueErr = null;
+        break;
+      }
+      queueErr = error;
+      nextToken++;
+    }
+    if (queueErr) {
+      throw new Error(queueErr.message || "Could not insert walk-in token into live queue.");
+    }
 
     let waSent = 0;
     if (normalizePhone10(patientPhone)) {
@@ -1410,6 +1477,9 @@ export async function runQuickAction(params: {
   };
 
   if (mode === "preview") return carePreview;
+  if (!tplCarePass.approved) {
+    throw new Error("Care Pass invite template 'synthycon_care_pass_invite' must be approved by Meta first.");
+  }
 
   let waSent = 0;
   let waFailed = 0;

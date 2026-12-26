@@ -66,6 +66,15 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Unsupported Quick Action type." }, { status: 400 });
   }
 
+  const ADMIN_ONLY_ACTIONS = new Set<QuickActionType>(["substitute_doctor", "clinic_closure", "health_camp"]);
+  const isOwnerOrAdmin = !isVisitingDoctorOnly && ["owner", "admin"].includes(String(memberRole ?? "").toLowerCase());
+  if (ADMIN_ONLY_ACTIONS.has(actionType) && !isOwnerOrAdmin) {
+    return NextResponse.json(
+      { error: "Clinic Owner or Admin role is required for hospital closures, doctor handovers, or health camps." },
+      { status: 403 }
+    );
+  }
+
   try {
     const admin = createAdminClient();
     const result = await runQuickAction({

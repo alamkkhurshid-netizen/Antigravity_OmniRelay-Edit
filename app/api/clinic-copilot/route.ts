@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
+import { resolveAgentDraft } from "@/app/app/action-centre/actions";
 import { cleanEnvValue, fetchWithGeminiFallback } from "@/lib/ai/model-resolver";
 import {
   COPILOT_TOOL_DECLARATIONS,
@@ -6,9 +8,22 @@ import {
   type CopilotPendingProposal,
 } from "@/lib/copilot/clinic-tools";
 import {
+  markCopilotProposalConsumed,
+  verifyCopilotProposal,
+  type CopilotExecutableAction,
+} from "@/lib/copilot/proposal-token";
+import {
+  buildDailyRosterData,
+  buildDoctorWhatsAppRosterText,
+  shouldSendDoctorOnboardingNudge,
+} from "@/lib/daily-roster";
+import { stripDoctorHonorific } from "@/lib/format-doctor-name";
+import { queueDoctorWhatsAppMessage } from "@/lib/network/doctor-whatsapp";
+import {
   DOCTOR_ALLOWED_ACTIONS,
   runQuickAction,
   todayIstDateKey,
+  type QuickActionExecuteResult,
   type QuickActionType,
 } from "@/lib/quick-actions/engine";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -18,7 +33,16 @@ export const dynamic = "force-dynamic";
 
 type ChatHistoryItem = { role?: string; text?: string };
 
-const COPILOT_ALLOWED_EXECUTE_TYPES = new Set<QuickActionType>([
+const ADMIN_ONLY_COPILOT_ACTIONS = new Set<CopilotExecutableAction>([
+  "clinic_closure",
+  "substitute_doctor",
+  "health_camp",
+  "approve_agent_draft",
+  "reject_agent_draft",
+  "dispatch_doctor_roster",
+]);
+
+const QUICK_ACTION_TYPES = new Set<string>([
   "opd_delay",
   "emergency_leave",
   "clinic_closure",
@@ -30,8 +54,29 @@ const COPILOT_ALLOWED_EXECUTE_TYPES = new Set<QuickActionType>([
   "care_pass_blast",
 ]);
 
+// Simple bounded per-user burst limiter (25 requests per 60s window)
+const userRateBuckets = new Map<string, { count: number; resetAt: number }>();
+
+function checkUserRateLimit(userId: string): boolean {
+  const now = Date.now();
+  if (userRateBuckets.size > 500) {
+    for (const [k, v] of userRateBuckets.entries()) {
+      if (v.resetAt < now) userRateBuckets.delete(k);
+    }
+  }
+  const entry = userRateBuckets.get(userId);
+  if (!entry || entry.resetAt < now) {
+    userRateBuckets.set(userId, { count: 1, resetAt: now + 60_000 });
+    return true;
+  }
+  if (entry.count >= 25) return false;
+  entry.count++;
+  return true;
+}
+
 interface GeminiPart {
   text?: string;
+  thought?: boolean;
   functionCall?: { name?: string; args?: Record<string, unknown> };
   functionResponse?: { name: string; response: { result: unknown } };
 }
@@ -50,79 +95,340 @@ export async function POST(request: Request) {
     if (!organization?.id) {
       return NextResponse.json({ error: "Clinic workspace not found." }, { status: 409 });
     }
+    if (!isVisitingDoctorOnly && !memberRole) {
+      return NextResponse.json({ error: "Workspace access denied." }, { status: 403 });
+    }
+    if (!checkUserRateLimit(user.id)) {
+      return NextResponse.json(
+        { error: "Too many Copilot requests in a minute. Please pause briefly and try again." },
+        { status: 429 }
+      );
+    }
 
     const admin = createAdminClient();
     const orgId = String(organization.id);
     const orgName = String(organization.name || "Clinic");
+    const isOwnerOrAdmin =
+      !isVisitingDoctorOnly && ["owner", "admin"].includes(String(memberRole ?? "").toLowerCase());
+
     const body = (await request.json().catch(() => ({}))) as {
       action?: "chat" | "confirm_execute";
       question?: string;
       history?: ChatHistoryItem[];
-      proposal?: {
-        actionType?: string;
-        payload?: Record<string, unknown>;
-        idempotencyKey?: string;
-      };
+      proposalToken?: string;
     };
 
     // =========================================================================
-    // BRANCH A: EXPLICIT USER CONFIRMATION TO EXECUTE STAGED ACTION
+    // BRANCH A: SIGNED HMAC-VERIFIED CONFIRMATION EXECUTION
     // =========================================================================
     if (body.action === "confirm_execute") {
-      if (memberRole === "viewer") {
-        return NextResponse.json({ error: "Viewer role cannot execute clinic actions." }, { status: 403 });
+      const verification = verifyCopilotProposal({
+        token: String(body.proposalToken ?? ""),
+        expectedOrganizationId: orgId,
+        expectedUserId: user.id,
+      });
+
+      if (!verification.ok) {
+        return NextResponse.json({ error: verification.error }, { status: 400 });
       }
-      const actionType = String(body.proposal?.actionType ?? "") as QuickActionType;
-      if (!COPILOT_ALLOWED_EXECUTE_TYPES.has(actionType)) {
-        return NextResponse.json({ error: "Unsupported Copilot execution action." }, { status: 400 });
-      }
-      if (isVisitingDoctorOnly && !DOCTOR_ALLOWED_ACTIONS.has(actionType)) {
+
+      const { actionType, payload, idempotencyKey } = verification.data;
+      if (ADMIN_ONLY_COPILOT_ACTIONS.has(actionType) && !isOwnerOrAdmin) {
         return NextResponse.json(
-          { error: "Visiting doctors cannot run clinic-wide closures or admin broadcasts." },
+          { error: "Clinic Owner or Admin permission is required for this action." },
           { status: 403 }
         );
       }
 
-      const payload = {
-        ...(body.proposal?.payload ?? {}),
-        idempotencyKey:
-          String(body.proposal?.idempotencyKey ?? "").trim() || `copilot_exec_${actionType}_${Date.now()}`,
-      };
+      let doctorScopedId: string | null = null;
+      if (isVisitingDoctorOnly) {
+        if (!doctorProfile?.id) {
+          return NextResponse.json({ error: "Visiting doctor profile missing." }, { status: 403 });
+        }
+        const { data: link } = await admin
+          .from("doctor_clinic_links")
+          .select("resource_id")
+          .eq("organization_id", orgId)
+          .eq("doctor_id", doctorProfile.id)
+          .eq("status", "active")
+          .maybeSingle();
+        doctorScopedId = link?.resource_id ? String(link.resource_id) : null;
+        if (!doctorScopedId) {
+          return NextResponse.json({ error: "Visiting doctor chamber link missing." }, { status: 403 });
+        }
+      }
 
-      const executed = await runQuickAction({
-        admin,
-        organizationId: orgId,
-        organizationName: orgName,
-        userId: user.id,
-        isVisitingDoctorOnly,
-        doctorProfileId: doctorProfile?.id ? String(doctorProfile.id) : null,
-        actionType,
-        mode: "execute",
-        payload,
-      });
+      // 1. Standard Quick Actions Execution
+      if (QUICK_ACTION_TYPES.has(actionType)) {
+        const qaType = actionType as QuickActionType;
+        if (isVisitingDoctorOnly && !DOCTOR_ALLOWED_ACTIONS.has(qaType)) {
+          return NextResponse.json(
+            { error: "Visiting doctors cannot run facility-wide or handover actions." },
+            { status: 403 }
+          );
+        }
+        const executed = (await runQuickAction({
+          admin,
+          organizationId: orgId,
+          organizationName: orgName,
+          userId: user.id,
+          isVisitingDoctorOnly,
+          doctorProfileId: doctorProfile?.id ? String(doctorProfile.id) : null,
+          actionType: qaType,
+          mode: "execute",
+          payload: { ...payload, idempotencyKey },
+        })) as QuickActionExecuteResult;
+        markCopilotProposalConsumed(orgId, idempotencyKey);
+        return NextResponse.json({ ok: executed.ok, result: executed });
+      }
 
-      return NextResponse.json({ ok: executed.ok, result: executed });
+      // 2. Single Appointment Cancel / Reschedule
+      if (actionType === "single_appointment_cancel" || actionType === "single_appointment_reschedule") {
+        const apptId = String(payload.appointmentId ?? "");
+        let apptQ = admin
+          .from("appointments")
+          .select("id, starts_at, ends_at, customer_name, resource_id")
+          .eq("organization_id", orgId)
+          .eq("id", apptId);
+        if (isVisitingDoctorOnly && doctorScopedId) {
+          apptQ = apptQ.eq("resource_id", doctorScopedId);
+        }
+        const { data: appt, error: apptErr } = await apptQ.maybeSingle();
+        if (apptErr || !appt) {
+          return NextResponse.json({ error: "Appointment not found in allowed scope." }, { status: 404 });
+        }
+
+        const nowIso = new Date().toISOString();
+        if (actionType === "single_appointment_cancel") {
+          const { data: cancelledRow, error: updErr } = await admin
+            .from("appointments")
+            .update({ status: "cancelled", updated_at: nowIso })
+            .eq("organization_id", orgId)
+            .eq("id", apptId)
+            .neq("status", "cancelled")
+            .select("id")
+            .maybeSingle();
+          if (updErr) {
+            return NextResponse.json({ error: "Could not cancel appointment." }, { status: 400 });
+          }
+          if (!cancelledRow) {
+            return NextResponse.json({ error: "Appointment was already cancelled." }, { status: 409 });
+          }
+          await admin
+            .from("reminder_events")
+            .update({ status: "cancelled", updated_at: nowIso })
+            .eq("appointment_id", apptId)
+            .eq("status", "scheduled");
+
+          markCopilotProposalConsumed(orgId, idempotencyKey);
+          return NextResponse.json({
+            ok: true,
+            result: {
+              ok: true,
+              waSent: 0,
+              callbackNeededCount: 0,
+              calendarUpdated: true,
+              summaryText: `Cancelled appointment for ${appt.customer_name} and stopped scheduled reminders.`,
+            },
+          });
+        }
+
+        const newStartsAtIso = String(payload.newStartsAtIso ?? "");
+        const durationMs = Math.max(
+          10 * 60_000,
+          new Date(String(appt.ends_at)).getTime() - new Date(String(appt.starts_at)).getTime()
+        );
+        const newEndsAtIso = new Date(new Date(newStartsAtIso).getTime() + durationMs).toISOString();
+        const { error: reschErr } = await admin
+          .from("appointments")
+          .update({
+            starts_at: newStartsAtIso,
+            ends_at: newEndsAtIso,
+            status: "confirmed",
+            updated_at: nowIso,
+          })
+          .eq("organization_id", orgId)
+          .eq("id", apptId);
+        if (reschErr) {
+          return NextResponse.json(
+            { error: "Could not reschedule slot due to an overlapping appointment or invalid time." },
+            { status: 409 }
+          );
+        }
+        markCopilotProposalConsumed(orgId, idempotencyKey);
+        return NextResponse.json({
+          ok: true,
+          result: {
+            ok: true,
+            waSent: 0,
+            callbackNeededCount: 0,
+            calendarUpdated: true,
+            summaryText: `Rescheduled ${appt.customer_name}'s appointment to ${newStartsAtIso.slice(0, 16)}.`,
+          },
+        });
+      }
+
+      // 3. Action Centre Draft Approval / Rejection
+      if (actionType === "approve_agent_draft" || actionType === "reject_agent_draft") {
+        const draftId = String(payload.draftId ?? "");
+        const feedback = String(payload.feedback ?? "");
+        const decision = actionType === "reject_agent_draft" ? "reject" : "approve";
+        const res = await resolveAgentDraft(draftId, decision, feedback || undefined);
+        if (!res.success) {
+          return NextResponse.json({ error: res.error || "Failed to process draft." }, { status: 400 });
+        }
+        markCopilotProposalConsumed(orgId, idempotencyKey);
+        return NextResponse.json({
+          ok: true,
+          result: {
+            ok: true,
+            waSent: 0,
+            callbackNeededCount: 0,
+            calendarUpdated: false,
+            summaryText: res.message || `Draft ${decision}d cleanly via Action Centre.`,
+          },
+        });
+      }
+
+      // 4. Doctor Daily Roster Dispatch (Real WhatsApp queue execution)
+      if (actionType === "dispatch_doctor_roster") {
+        const requestedDate = String(payload.date ?? todayIstDateKey());
+        const dayStart = new Date(`${requestedDate}T00:00:00+05:30`).toISOString();
+        const dayEnd = new Date(new Date(`${requestedDate}T00:00:00+05:30`).getTime() + 86_400_000).toISOString();
+
+        const [{ data: appts }, { data: resources }, { data: locs }, { data: queueEntries }, { data: provProfiles }, { data: netLinks }] =
+          await Promise.all([
+            admin
+              .from("appointments")
+              .select(
+                "id,patient_id,resource_id,location_id,service_id,customer_name,customer_phone,customer_email,starts_at,ends_at,status,source,notes,payment_status,follow_up_at,follow_up_note,resource:booking_resources(name),location:business_locations(name),service:organization_services(name,duration_minutes),payment:booking_payments(payment_mode,amount_paise,status)"
+              )
+              .eq("organization_id", orgId)
+              .gte("starts_at", dayStart)
+              .lt("starts_at", dayEnd)
+              .order("starts_at"),
+            admin
+              .from("booking_resources")
+              .select("id,name,resource_type,location_id,timezone")
+              .eq("organization_id", orgId)
+              .eq("active", true),
+            admin
+              .from("business_locations")
+              .select("id,name,location_type,address,phone")
+              .eq("organization_id", orgId),
+            admin
+              .from("appointment_queue_entries")
+              .select("appointment_id,resource_id,location_id,queue_date,token_number,queue_status")
+              .eq("organization_id", orgId)
+              .eq("queue_date", requestedDate),
+            admin
+              .from("provider_profiles")
+              .select("resource_id,contact_email,contact_phone,specialization")
+              .eq("organization_id", orgId),
+            admin
+              .from("doctor_clinic_links")
+              .select("resource_id, doctor:network_doctors(doc_code, claim_status, last_active_at, phone_e164)")
+              .eq("organization_id", orgId)
+              .eq("status", "active"),
+          ]);
+
+        const rosterData = buildDailyRosterData({
+          organizationName: orgName,
+          date: requestedDate,
+          appointments: (appts as never[]) || [],
+          resources: resources || [],
+          locations: locs || [],
+          queueEntries: queueEntries || [],
+          providerProfiles: provProfiles || [],
+        });
+
+        const netByResource = new Map<
+          string,
+          { docCode: string; claimStatus?: string; lastActiveAt?: string | null; phoneE164?: string | null }
+        >();
+        for (const l of (netLinks ?? []) as Array<Record<string, unknown>>) {
+          const docObj = Array.isArray(l.doctor) ? l.doctor[0] : (l.doctor as Record<string, unknown> | null);
+          if (l.resource_id && docObj?.doc_code) {
+            netByResource.set(String(l.resource_id), {
+              docCode: String(docObj.doc_code),
+              claimStatus: String(docObj.claim_status ?? "claimed"),
+              lastActiveAt: docObj.last_active_at ? String(docObj.last_active_at) : null,
+              phoneE164: docObj.phone_e164 ? String(docObj.phone_e164) : null,
+            });
+          }
+        }
+
+        const appUrl = (process.env.NEXT_PUBLIC_APP_URL || "https://care.synthycon.com").replace(/\/+$/, "");
+        let waDispatched = 0;
+        for (const doc of rosterData.doctorSummaries) {
+          const netDoc = netByResource.get(doc.resourceId);
+          const waPhone = netDoc?.phoneE164 || doc.contactPhone;
+          if (!waPhone) continue;
+          const waText = buildDoctorWhatsAppRosterText(rosterData, doc, {
+            docCode: netDoc?.docCode,
+            claimStatus: netDoc?.claimStatus,
+            lastActiveAt: netDoc?.lastActiveAt,
+            appUrl,
+          });
+          const sendNudge = shouldSendDoctorOnboardingNudge(netDoc?.claimStatus, netDoc?.lastActiveAt);
+          const actionUrl =
+            netDoc?.docCode && sendNudge
+              ? `${appUrl}/onboarding?doc=${encodeURIComponent(netDoc.docCode)}`
+              : "Active on Synthycon App";
+          const sent = await queueDoctorWhatsAppMessage({
+            admin,
+            organizationId: orgId,
+            doctorName: doc.doctorName,
+            doctorPhone: waPhone,
+            eventType: "doctor_daily_roster_summary",
+            bodyParams: [
+              stripDoctorHonorific(doc.doctorName),
+              rosterData.date,
+              rosterData.organizationName,
+              String(doc.totalBookings),
+              String(doc.confirmedCount),
+              netDoc?.docCode || "N/A",
+              actionUrl,
+            ],
+            fallbackText: waText,
+            source: "doctor_daily_roster",
+          });
+          if (sent) waDispatched++;
+        }
+
+        revalidatePath("/app/clinic-operations");
+        markCopilotProposalConsumed(orgId, idempotencyKey);
+        return NextResponse.json({
+          ok: true,
+          result: {
+            ok: true,
+            waSent: waDispatched,
+            callbackNeededCount: Math.max(0, rosterData.doctorSummaries.length - waDispatched),
+            calendarUpdated: false,
+            summaryText: `Dispatched daily WhatsApp roster summary for ${requestedDate} to ${waDispatched} doctor(s).`,
+          },
+        });
+      }
+
+      return NextResponse.json({ error: "Unsupported confirmed action type." }, { status: 400 });
     }
 
     // =========================================================================
-    // BRANCH B: NATURAL LANGUAGE TEXT / VOICE COMMAND CHAT + TOOL CALLING
+    // BRANCH B: NATURAL LANGUAGE CHAT + BOUNDED TOOL CALLING
     // =========================================================================
     const question = String(body.question ?? "").trim();
-    if (question.length < 2 || question.length > 1000) {
-      return NextResponse.json({ error: "Ask a question between 2 and 1000 characters." }, { status: 400 });
+    if (question.length < 2 || question.length > 800) {
+      return NextResponse.json({ error: "Ask a question between 2 and 800 characters." }, { status: 400 });
     }
 
     const apiKey = cleanEnvValue(process.env.GEMINI_API_KEY, "GEMINI_API_KEY");
     if (!apiKey) {
-      return NextResponse.json(
-        { error: "Clinic Copilot requires GEMINI_API_KEY configuration." },
-        { status: 503 }
-      );
+      return NextResponse.json({ error: "Clinic Copilot requires GEMINI_API_KEY configuration." }, { status: 503 });
     }
 
     const historyContents: GeminiContent[] = (Array.isArray(body.history) ? body.history.slice(-6) : [])
       .map((item) => {
-        const text = String(item.text ?? "").trim().slice(0, 800);
+        const text = String(item.text ?? "").trim().slice(0, 700);
         if (!text) return null;
         return {
           role: item.role === "model" ? ("model" as const) : ("user" as const),
@@ -133,21 +439,17 @@ export async function POST(request: Request) {
 
     const todayIst = todayIstDateKey();
     const systemPrompt =
-      `You are Synthycon Clinic Copilot for "${orgName}" (IST date today: ${todayIst}).\n` +
-      `Current authenticated actor role: ${isVisitingDoctorOnly ? "Visiting Doctor (chamber-scoped)" : `Clinic ${memberRole || "Staff"} (workspace-scoped)`}.\n\n` +
+      `You are Synthycon Clinic Copilot for "${orgName}" (IST today: ${todayIst}).\n` +
+      `Authenticated actor: ${isVisitingDoctorOnly ? "Visiting Doctor (chamber-scoped)" : isOwnerOrAdmin ? `Clinic ${memberRole} (full clinic/hospital admin)` : "Clinic Reception Staff (non-financial ops)"}.\n\n` +
       `RULES:\n` +
-      `1. You know everything about "${orgName}" ONLY by calling the provided live tools. Always call a tool before quoting patient counts, appointments, delays, doctors/branches/shifts, wallet balance, remaining voice minutes, monthly WhatsApp spend, vaccine cold-chain alerts, analytics KPIs, or Action Centre counts. Never invent numbers.\n` +
-      `2. When asked "what should I improve" or analytics questions, call get_clinic_analytics_and_recommendations first and give concrete, quantified recommendations tailored to "${orgName}"'s real no-show rate, wait times, delivery rate, capacity utilization, and GEO/AEO score.\n` +
-      `3. For multi-doctor hospitals (e.g., 10 doctors where "Doctor A wants to cancel today"), pass doctorNameOrId cleanly so ONLY that doctor's slots are modified while other doctors stay untouched. If asked to reassign patients between doctors, call propose_substitute_handover.\n` +
-      `4. If the user commands an operational action (cancel appointments, leave, substitute doctor, OPD delay, extra slots, walk-in token, queue nudge, camp/care pass blast), call the corresponding propose_* tool. Explain the previewed counts clearly and tell the user to click "Confirm & Execute" on the confirmation card below. NEVER claim a mutation already ran during preview.\n` +
-      `5. Never prescribe medicines, diagnose illnesses, or bypass Owner/Admin restrictions for financial/hospital-wide tools.\n` +
-      `6. Keep responses clear, actionable, and natural for both text reading and voice playback (plain text, no # or * markdown clutter).`;
+      `1. Know everything about "${orgName}" ONLY by calling your live tools. Always query before quoting counts, doctor shifts, wallet balance, voice minutes, WhatsApp spend, cold-chain vaccines, reviews/GEO scores, campaigns, Action Centre items, or patient details. Never guess numbers.\n` +
+      `2. If asked "what should I improve" or analytics questions, call get_clinic_analytics_and_recommendations first and deliver quantified recommendations grounded in "${orgName}"'s real funnel, wait times, delivery rates, and GEO visibility.\n` +
+      `3. For multi-doctor hospitals (e.g. Doctor A wants to cancel today), pass doctorNameOrId cleanly so ONLY Doctor A is impacted. If a tool returns ambiguousDoctor or ambiguousLocation, immediately ask the user to pick from candidates.\n` +
+      `4. When the user requests any mutation (cancellations, single appointment cancel/reschedule, doctor leave, substitute handover, OPD delay, extra slots, walk-in token, queue nudge, health camp, Care Pass blast, or approving an AI draft), call the matching propose_* tool. Explain the preview counts clearly and tell them to click "Confirm & Execute" on the card below.\n` +
+      `5. Never diagnose, prescribe medicines, or bypass role permissions.\n` +
+      `6. Keep replies crisp, accurate, and easy to read or hear via voice (plain text, no # or * markdown clutter).`;
 
-    const contents: GeminiContent[] = [
-      ...historyContents,
-      { role: "user", parts: [{ text: question }] },
-    ];
-
+    const contents: GeminiContent[] = [...historyContents, { role: "user", parts: [{ text: question }] }];
     const actorCtx = {
       admin,
       organizationId: orgId,
@@ -158,7 +460,7 @@ export async function POST(request: Request) {
       doctorProfileId: doctorProfile?.id ? String(doctorProfile.id) : null,
     };
 
-    let pendingProposal: CopilotPendingProposal | undefined;
+    const pendingProposals: CopilotPendingProposal[] = [];
     const consultedTools: string[] = [];
     let finalText = "";
 
@@ -166,33 +468,33 @@ export async function POST(request: Request) {
       const { response: llmRes } = await fetchWithGeminiFallback({
         apiKey,
         preferredModel: "gemini-2.5-flash",
+        pinPreferredModel: true,
         buildUrl: (m) =>
           `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`,
         body: {
           systemInstruction: { parts: [{ text: systemPrompt }] },
           contents,
           tools: [{ functionDeclarations: COPILOT_TOOL_DECLARATIONS }],
-          generationConfig: { temperature: 0.15, maxOutputTokens: 700 },
+          generationConfig: {
+            temperature: 0.15,
+            maxOutputTokens: 900,
+            thinkingConfig: { thinkingBudget: 0 },
+          },
         },
       });
 
       if (!llmRes?.ok) {
-        const errBody = await llmRes?.text().catch(() => "");
-        console.error("[Clinic Copilot] Gemini error:", llmRes?.status, errBody?.slice(0, 200));
-        return NextResponse.json(
-          { error: "Clinic Copilot is temporarily unavailable. Please try again." },
-          { status: 503 }
-        );
+        console.error("[Clinic Copilot] Gemini upstream error:", llmRes?.status);
+        return NextResponse.json({ error: "Clinic Copilot is temporarily unavailable. Please try again." }, { status: 503 });
       }
 
       const json = (await llmRes.json()) as {
-        candidates?: Array<{
-          content?: { parts?: GeminiPart[] };
-        }>;
+        candidates?: Array<{ content?: { parts?: GeminiPart[] } }>;
       };
       const parts = json.candidates?.[0]?.content?.parts ?? [];
       const fnCalls = parts.filter((p) => Boolean(p.functionCall?.name));
       const textChunk = parts
+        .filter((p) => !p.thought && typeof p.text === "string")
         .map((p) => p.text ?? "")
         .join("")
         .trim();
@@ -212,7 +514,7 @@ export async function POST(request: Request) {
 
         const toolRes = await executeCopilotTool(actorCtx, fnName, fnArgs);
         if (toolRes.pendingProposal) {
-          pendingProposal = toolRes.pendingProposal;
+          pendingProposals.push(toolRes.pendingProposal);
         }
         responseParts.push({
           functionResponse: {
@@ -224,20 +526,53 @@ export async function POST(request: Request) {
       contents.push({ role: "function", parts: responseParts });
     }
 
-    if (!finalText && pendingProposal) {
-      finalText = `Prepared preview for "${pendingProposal.title}": ${pendingProposal.preview.totalAffected} booking(s) impacted (${pendingProposal.preview.whatsappReady} WhatsApp ready, ${pendingProposal.preview.callbackNeededCount} phone callback). Review and click Confirm & Execute below.`;
+    // Final synthesis turn if round 3 executed tools cleanly without text output
+    if (!finalText && consultedTools.length > 0 && pendingProposals.length === 0) {
+      const { response: summaryRes } = await fetchWithGeminiFallback({
+        apiKey,
+        preferredModel: "gemini-2.5-flash",
+        pinPreferredModel: true,
+        buildUrl: (m) =>
+          `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`,
+        body: {
+          systemInstruction: { parts: [{ text: systemPrompt }] },
+          contents,
+          generationConfig: {
+            temperature: 0.15,
+            maxOutputTokens: 900,
+            thinkingConfig: { thinkingBudget: 0 },
+          },
+        },
+      });
+      if (summaryRes?.ok) {
+        const sJson = (await summaryRes.json()) as {
+          candidates?: Array<{ content?: { parts?: GeminiPart[] } }>;
+        };
+        finalText = (sJson.candidates?.[0]?.content?.parts ?? [])
+          .filter((p) => !p.thought && typeof p.text === "string")
+          .map((p) => p.text ?? "")
+          .join("")
+          .trim();
+      }
+    }
+
+    if (!finalText && pendingProposals.length > 0) {
+      finalText = pendingProposals
+        .map(
+          (p) =>
+            `Prepared preview for "${p.title}": ${p.preview.totalAffected} affected (${p.preview.whatsappReady} WhatsApp ready, ${p.preview.callbackNeededCount} phone callback). Click Confirm & Execute below.`
+        )
+        .join("\n");
     }
 
     return NextResponse.json({
-      replyText: finalText || "Done inspecting clinic records.",
-      pendingProposal: pendingProposal ?? null,
+      replyText: finalText || "No matching clinic records found for that query.",
+      pendingProposals,
+      pendingProposal: pendingProposals[0] ?? null,
       consultedTools,
     });
   } catch (error) {
     console.error("[Clinic Copilot] Unhandled error:", error);
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Failed to run Clinic Copilot." },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: "Failed to run Clinic Copilot. Please try again." }, { status: 500 });
   }
 }

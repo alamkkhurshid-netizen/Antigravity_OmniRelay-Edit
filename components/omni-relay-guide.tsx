@@ -10,6 +10,7 @@ import {
   LifeBuoy,
   Loader2,
   Mic,
+  PhoneCall,
   Send,
   ShieldCheck,
   Sparkles,
@@ -28,6 +29,7 @@ interface PendingProposal {
   title: string;
   payload: Record<string, unknown>;
   idempotencyKey: string;
+  proposalToken: string;
   preview: {
     scopeSummary: string;
     totalAffected: number;
@@ -35,6 +37,7 @@ interface PendingProposal {
     sessionFreeCount: number;
     templateRequiredCount: number;
     callbackNeededCount: number;
+    callbacks?: Array<{ name: string; phone: string | null; timeLabel: string; reason: string }>;
     warnings: string[];
     estimatedCostLabel: string;
   };
@@ -51,9 +54,9 @@ interface ExecutedProposalSummary {
 type Message = {
   role: "user" | "model";
   text: string;
-  proposal?: PendingProposal | null;
-  executed?: ExecutedProposalSummary | null;
-  dismissed?: boolean;
+  proposals?: PendingProposal[];
+  executedMap?: Record<string, ExecutedProposalSummary>;
+  dismissedMap?: Record<string, boolean>;
 };
 
 type GuideNavAction = { label: string; href: string };
@@ -80,7 +83,6 @@ function extractGuideActions(rawText: string): { cleanText: string; actions: Gui
     }
     return "";
   });
-  // Hide incomplete trailing [[GO:... tag while token stream is mid-tag
   withoutTags = withoutTags.replace(/\[\[GO:[^\]]*$/, "").trim();
   return { cleanText: withoutTags, actions: actions.slice(0, 2) };
 }
@@ -95,18 +97,20 @@ export function SynthyconGuide() {
   const [voiceSpeak, setVoiceSpeak] = useState(false);
 
   const [question, setQuestion] = useState("");
-  const [messages, setMessages] = useState<Message[]>([]);
+  const [copilotMessages, setCopilotMessages] = useState<Message[]>([]);
+  const [guideMessages, setGuideMessages] = useState<Message[]>([]);
   const [busy, setBusy] = useState(false);
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
   const [error, setError] = useState("");
   const threadRef = useRef<HTMLDivElement>(null);
+  const unmountedRef = useRef(false);
 
-  // Voice recording state (uses existing Groq Whisper multilingual endpoint)
   const [recording, setRecording] = useState(false);
   const [transcribing, setTranscribing] = useState(false);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const chunksRef = useRef<Blob[]>([]);
+  const autoStopTimerRef = useRef<number | null>(null);
 
   // Support Ticket Escalation State
   const [ticketOpen, setTicketOpen] = useState(false);
@@ -121,10 +125,12 @@ export function SynthyconGuide() {
     ticketNumber?: string;
   } | null>(null);
 
+  const messages = mode === "copilot" ? copilotMessages : guideMessages;
+
+  // Reset only Read-Only Product Guide thread on route change so Clinic Copilot & pending confirmation cards stay intact!
   useEffect(() => {
     const reset = window.setTimeout(() => {
-      setMessages([]);
-      setQuestion("");
+      setGuideMessages([]);
       setError("");
     }, 0);
     return () => window.clearTimeout(reset);
@@ -132,10 +138,20 @@ export function SynthyconGuide() {
 
   useEffect(() => {
     threadRef.current?.scrollTo({ top: threadRef.current.scrollHeight, behavior: "smooth" });
-  }, [messages, busy, transcribing]);
+  }, [copilotMessages, guideMessages, mode, busy, transcribing]);
 
   useEffect(() => {
+    unmountedRef.current = false;
     return () => {
+      unmountedRef.current = true;
+      if (autoStopTimerRef.current) window.clearTimeout(autoStopTimerRef.current);
+      if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
+        try {
+          mediaRecorderRef.current.stop();
+        } catch {
+          // Ignore stop errors on teardown
+        }
+      }
       if (streamRef.current) {
         for (const t of streamRef.current.getTracks()) t.stop();
       }
@@ -148,26 +164,26 @@ export function SynthyconGuide() {
   function speakText(text: string) {
     if (typeof window === "undefined" || !("speechSynthesis" in window) || !text.trim()) return;
     window.speechSynthesis.cancel();
-    const utter = new SpeechSynthesisUtterance(text.slice(0, 500));
+    const utter = new SpeechSynthesisUtterance(text.slice(0, 1200));
     utter.lang = "en-IN";
     utter.rate = 1.03;
     window.speechSynthesis.speak(utter);
   }
 
-  async function ask(value = question, spokenReply = voiceSpeak) {
+  async function ask(value = question, spokenReply = voiceSpeak, targetMode = mode) {
     const prompt = value.trim();
     if (prompt.length < 2 || busy) return;
-    const previous = messages.slice(-6).map((m) => ({ role: m.role, text: m.text }));
+
+    const currentList = targetMode === "copilot" ? copilotMessages : guideMessages;
+    const previous = currentList.slice(-6).map((m) => ({ role: m.role, text: m.text }));
+    const setList = targetMode === "copilot" ? setCopilotMessages : setGuideMessages;
+
     setQuestion("");
     setError("");
     setBusy(true);
 
-    if (mode === "copilot") {
-      setMessages((current) => [
-        ...current,
-        { role: "user", text: prompt },
-        { role: "model", text: "" },
-      ]);
+    if (targetMode === "copilot") {
+      setList((current) => [...current, { role: "user", text: prompt }, { role: "model", text: "" }]);
       try {
         const response = await fetch("/api/clinic-copilot", {
           method: "POST",
@@ -177,36 +193,38 @@ export function SynthyconGuide() {
         const data = (await response.json().catch(() => ({}))) as {
           error?: string;
           replyText?: string;
+          pendingProposals?: PendingProposal[];
           pendingProposal?: PendingProposal | null;
         };
+        if (unmountedRef.current) return;
         if (!response.ok) {
           throw new Error(data.error ?? "Clinic Copilot could not process that request.");
         }
         const reply = data.replyText || "Done.";
-        setMessages((current) =>
+        const proposals =
+          Array.isArray(data.pendingProposals) && data.pendingProposals.length > 0
+            ? data.pendingProposals
+            : data.pendingProposal
+              ? [data.pendingProposal]
+              : [];
+        setList((current) =>
           current.map((item, idx) =>
-            idx === current.length - 1
-              ? { role: "model", text: reply, proposal: data.pendingProposal ?? null }
-              : item
+            idx === current.length - 1 ? { role: "model", text: reply, proposals } : item
           )
         );
         if (spokenReply) speakText(reply);
       } catch (caught) {
-        setMessages((current) => current.slice(0, -1));
+        if (unmountedRef.current) return;
+        setList((current) => current.slice(0, -1));
         setError(caught instanceof Error ? caught.message : "Clinic Copilot could not respond right now.");
       } finally {
-        setBusy(false);
+        if (!unmountedRef.current) setBusy(false);
       }
       return;
     }
 
-    // Product Guide Read-Only SSE stream
-    setMessages((current) => [
-      ...current,
-      { role: "user", text: prompt },
-      { role: "model", text: "" },
-    ]);
-
+    // Read-Only Product Guide SSE Stream
+    setList((current) => [...current, { role: "user", text: prompt }, { role: "model", text: "" }]);
     try {
       const response = await fetch("/api/omni-relay-guide", {
         method: "POST",
@@ -222,25 +240,36 @@ export function SynthyconGuide() {
       let fullReply = "";
       while (true) {
         const { done, value: chunkBytes } = await reader.read();
-        if (done) break;
+        if (done || unmountedRef.current) break;
         const chunk = decoder.decode(chunkBytes, { stream: true });
         fullReply += chunk;
-        setMessages((current) =>
+        setList((current) =>
           current.map((item, index) =>
             index === current.length - 1 ? { ...item, text: item.text + chunk } : item
           )
         );
       }
-      if (spokenReply) speakText(fullReply.replace(/\[\[GO:[^\]]+\]\]/g, ""));
+      if (!unmountedRef.current && spokenReply) {
+        speakText(fullReply.replace(/\[\[GO:[^\]]+\]\]/g, ""));
+      }
     } catch (caught) {
-      setMessages((current) => current.slice(0, -1));
+      if (unmountedRef.current) return;
+      setList((current) => current.slice(0, -1));
       setError(caught instanceof Error ? caught.message : "Synthycon Guide could not answer right now.");
     } finally {
-      setBusy(false);
+      if (!unmountedRef.current) setBusy(false);
     }
   }
 
+  const askRef = useRef(ask);
+  const modeRef = useRef(mode);
+  useEffect(() => {
+    askRef.current = ask;
+    modeRef.current = mode;
+  });
+
   async function handleConfirmProposal(msgIndex: number, proposal: PendingProposal) {
+    if (confirmingId) return;
     setConfirmingId(proposal.id);
     setError("");
     try {
@@ -249,11 +278,7 @@ export function SynthyconGuide() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           action: "confirm_execute",
-          proposal: {
-            actionType: proposal.actionType,
-            payload: proposal.payload,
-            idempotencyKey: proposal.idempotencyKey,
-          },
+          proposalToken: proposal.proposalToken,
         }),
       });
       const json = (await res.json().catch(() => ({}))) as {
@@ -261,12 +286,17 @@ export function SynthyconGuide() {
         ok?: boolean;
         result?: ExecutedProposalSummary;
       };
-      if (!res.ok || !json.result) {
+      if (!res.ok || json.ok === false || !json.result) {
         throw new Error(json.error ?? "Failed to apply confirmed action.");
       }
-      setMessages((current) =>
+      setCopilotMessages((current) =>
         current.map((item, idx) =>
-          idx === msgIndex ? { ...item, executed: json.result } : item
+          idx === msgIndex
+            ? {
+                ...item,
+                executedMap: { ...(item.executedMap ?? {}), [proposal.id]: json.result! },
+              }
+            : item
         )
       );
       if (voiceSpeak && json.result.summaryText) {
@@ -279,29 +309,44 @@ export function SynthyconGuide() {
     }
   }
 
-  function handleDismissProposal(msgIndex: number) {
-    setMessages((current) =>
-      current.map((item, idx) => (idx === msgIndex ? { ...item, dismissed: true } : item))
+  function handleDismissProposal(msgIndex: number, proposalId: string) {
+    setCopilotMessages((current) =>
+      current.map((item, idx) =>
+        idx === msgIndex
+          ? {
+              ...item,
+              dismissedMap: { ...(item.dismissedMap ?? {}), [proposalId]: true },
+            }
+          : item
+      )
     );
   }
 
   async function toggleMicRecording() {
     if (recording) {
+      if (autoStopTimerRef.current) {
+        window.clearTimeout(autoStopTimerRef.current);
+        autoStopTimerRef.current = null;
+      }
       mediaRecorderRef.current?.stop();
       return;
     }
 
     if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
-      setError("Voice recording requires a modern browser microphone permission.");
+      setError("Voice recording requires browser microphone permission.");
       return;
     }
 
     setError("");
+    let stream: MediaStream | null = null;
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       streamRef.current = stream;
       chunksRef.current = [];
-      const recorder = new MediaRecorder(stream);
+      const recorderOptions: MediaRecorderOptions = { audioBitsPerSecond: 32000 };
+      const recorder = MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
+        ? new MediaRecorder(stream, { ...recorderOptions, mimeType: "audio/webm;codecs=opus" })
+        : new MediaRecorder(stream, recorderOptions);
       mediaRecorderRef.current = recorder;
 
       recorder.ondataavailable = (ev) => {
@@ -309,9 +354,16 @@ export function SynthyconGuide() {
       };
 
       recorder.onstop = async () => {
+        if (autoStopTimerRef.current) {
+          window.clearTimeout(autoStopTimerRef.current);
+          autoStopTimerRef.current = null;
+        }
+        if (streamRef.current) {
+          for (const t of streamRef.current.getTracks()) t.stop();
+          streamRef.current = null;
+        }
+        if (unmountedRef.current) return;
         setRecording(false);
-        for (const t of stream.getTracks()) t.stop();
-        streamRef.current = null;
 
         const blob = new Blob(chunksRef.current, { type: recorder.mimeType || "audio/webm" });
         if (blob.size < 400) return;
@@ -320,29 +372,41 @@ export function SynthyconGuide() {
         try {
           const form = new FormData();
           form.append("audio", blob, "voice-command.webm");
-          form.append("language", "en-IN");
+          form.append("language", "en");
           const res = await fetch("/api/encounters/transcribe-chunk", {
             method: "POST",
             body: form,
           });
-          const data = (await res.json().catch(() => ({}))) as { text?: string; transcript?: string; error?: string };
-          const text = String(data.text || data.transcript || "").trim();
+          const data = (await res.json().catch(() => ({}))) as { text?: string; error?: string };
+          if (unmountedRef.current) return;
+          const text = String(data.text || "").trim();
           if (!res.ok || !text) {
             throw new Error(data.error || "Could not transcribe audio command cleanly.");
           }
-          // Speak back automatically when the user asked via voice mic
-          await ask(text, true);
+          await askRef.current(text, true, modeRef.current);
         } catch (err) {
-          setError(err instanceof Error ? err.message : "Voice transcription failed.");
+          if (!unmountedRef.current) {
+            setError(err instanceof Error ? err.message : "Voice transcription failed.");
+          }
         } finally {
-          setTranscribing(false);
+          if (!unmountedRef.current) setTranscribing(false);
         }
       };
 
       recorder.start();
       setRecording(true);
+      autoStopTimerRef.current = window.setTimeout(() => {
+        if (mediaRecorderRef.current && mediaRecorderRef.current.state === "recording") {
+          mediaRecorderRef.current.stop();
+        }
+      }, 60_000);
     } catch {
-      setError("Microphone access denied. Allow mic access or type your request below.");
+      if (stream) {
+        for (const t of stream.getTracks()) t.stop();
+      }
+      streamRef.current = null;
+      setRecording(false);
+      setError("Microphone access denied or unsupported. Allow mic access or type below.");
     }
   }
 
@@ -402,7 +466,7 @@ export function SynthyconGuide() {
 
       {open && (
         <aside
-          className="fixed bottom-4 right-4 z-50 flex h-[min(620px,calc(100vh-2rem))] w-[min(410px,calc(100vw-2rem))] flex-col overflow-hidden rounded-[24px] border border-slate-200/80 bg-white/98 text-slate-900 shadow-2xl backdrop-blur-xl"
+          className="fixed bottom-4 right-4 z-50 flex h-[min(640px,calc(100vh-2rem))] w-[min(420px,calc(100vw-2rem))] flex-col overflow-hidden rounded-[24px] border border-slate-200/80 bg-white/98 text-slate-900 shadow-2xl backdrop-blur-xl"
           aria-label="Synthycon Guide"
         >
           {/* Header */}
@@ -449,7 +513,7 @@ export function SynthyconGuide() {
                   {mode === "copilot" ? "Clinic AI Copilot (Voice + Text)" : "Synthycon Guide"}
                 </span>
                 <h2 className="text-base font-bold leading-tight text-slate-900">
-                  {mode === "copilot" ? "Ask clinic counts or issue commands." : "Practical help, in context."}
+                  {mode === "copilot" ? "Ask clinic data, balances or run actions." : "Practical help, in context."}
                 </h2>
               </div>
             </div>
@@ -460,7 +524,6 @@ export function SynthyconGuide() {
                 type="button"
                 onClick={() => {
                   setMode("copilot");
-                  setMessages([]);
                   setError("");
                 }}
                 className={`rounded-lg py-1.5 text-xs font-semibold transition cursor-pointer ${
@@ -475,7 +538,6 @@ export function SynthyconGuide() {
                 type="button"
                 onClick={() => {
                   setMode("guide");
-                  setMessages([]);
                   setError("");
                 }}
                 className={`rounded-lg py-1.5 text-xs font-semibold transition cursor-pointer ${
@@ -490,9 +552,7 @@ export function SynthyconGuide() {
 
             <p className="text-xs leading-relaxed text-slate-500">
               {mode === "copilot" ? (
-                <>
-                  Reads your authenticated clinic schedule, RAG FAQs &amp; queues. Cancellations always preview first.
-                </>
+                <>Reads your clinic metrics, balances &amp; RAG docs. Signed previews protect every action.</>
               ) : (
                 <>
                   Verified product help for <b className="text-slate-700">{context.title}</b>. It never reads workspace or patient data.
@@ -627,11 +687,11 @@ export function SynthyconGuide() {
                   </span>
                   <div>
                     <b className="mb-1 block text-sm font-bold text-indigo-900">
-                      {mode === "copilot" ? "Your live Clinic X assistant" : "Get unstuck quickly"}
+                      {mode === "copilot" ? "Your live Clinic/Hospital Gemini" : "Get unstuck quickly"}
                     </b>
                     <p className="text-xs leading-relaxed text-indigo-700/80">
                       {mode === "copilot"
-                        ? "Type or tap the mic to check today's bookings, look up a patient, search clinic FAQs, delay OPD, or cancel today's appointments safely."
+                        ? "Ask live patient counts per doctor, wallet/voice balances, monthly WhatsApp cost, analytics tips, vaccines, or speak/type commands."
                         : "Ask what this page does, why it matters, or how any Synthycon function works."}
                     </p>
                   </div>
@@ -653,8 +713,7 @@ export function SynthyconGuide() {
                 const isUnverified = cleanText.includes("I don't have verified Synthycon guidance for that");
                 const priorUserPrompt =
                   index > 0 && messages[index - 1]?.role === "user" ? messages[index - 1].text : "";
-                const proposal = message.proposal;
-                const executed = message.executed;
+                const proposals = message.proposals ?? [];
 
                 return (
                   <article className="flex w-full justify-start" key={`model-${index}`}>
@@ -664,72 +723,117 @@ export function SynthyconGuide() {
                           (busy ? (
                             <span className="flex items-center gap-2 text-slate-400">
                               <Loader2 className="size-3.5 animate-spin" />
-                              {mode === "copilot" ? "Checking clinic records…" : "Analyzing knowledge base…"}
+                              {mode === "copilot" ? "Checking live clinic records…" : "Analyzing knowledge base…"}
                             </span>
                           ) : (
                             ""
                           ))}
                       </div>
 
-                      {/* Staged 2-Step Confirmation Card for Copilot Mutations */}
-                      {proposal && !message.dismissed && !executed && (
-                        <div className="space-y-2 rounded-xl border border-amber-200 bg-amber-50/70 p-3 text-xs">
-                          <div className="flex items-start gap-2 font-bold text-amber-950">
-                            <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-600" />
-                            <span>{proposal.title}</span>
-                          </div>
-                          <p className="text-amber-900">{proposal.preview.scopeSummary}</p>
-                          <div className="grid grid-cols-3 gap-1.5 text-center">
-                            <div className="rounded-lg border border-amber-200 bg-white p-1.5">
-                              <div className="font-bold text-slate-900">{proposal.preview.totalAffected}</div>
-                              <div className="text-slate-500">Affected</div>
-                            </div>
-                            <div className="rounded-lg border border-emerald-200 bg-white p-1.5">
-                              <div className="font-bold text-emerald-700">{proposal.preview.whatsappReady}</div>
-                              <div className="text-slate-500">WhatsApp</div>
-                            </div>
-                            <div className="rounded-lg border border-amber-200 bg-white p-1.5">
-                              <div className="font-bold text-amber-700">{proposal.preview.callbackNeededCount}</div>
-                              <div className="text-slate-500">Callbacks</div>
-                            </div>
-                          </div>
-                          {proposal.preview.warnings.length > 0 && (
-                            <p className="text-amber-800">{proposal.preview.warnings[0]}</p>
-                          )}
-                          <div className="flex items-center gap-2 pt-1">
-                            <button
-                              type="button"
-                              disabled={confirmingId === proposal.id}
-                              onClick={() => void handleConfirmProposal(index, proposal)}
-                              className="flex-1 rounded-lg bg-[#2E37A4] py-1.5 font-semibold text-white hover:bg-[#232b85] disabled:opacity-50 cursor-pointer"
-                            >
-                              {confirmingId === proposal.id ? "Applying…" : "Confirm & Execute"}
-                            </button>
-                            <button
-                              type="button"
-                              disabled={confirmingId === proposal.id}
-                              onClick={() => handleDismissProposal(index)}
-                              className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
-                            >
-                              Cancel
-                            </button>
-                          </div>
-                        </div>
-                      )}
+                      {/* Render ALL Signed Confirmation Cards cleanly */}
+                      {proposals.map((proposal) => {
+                        const executed = message.executedMap?.[proposal.id];
+                        const dismissed = message.dismissedMap?.[proposal.id];
 
-                      {executed && (
-                        <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-950">
-                          <div className="flex items-center gap-1.5 font-bold text-emerald-800">
-                            <CheckCircle2 className="size-4 shrink-0" />
-                            <span>Action Executed</span>
-                          </div>
-                          <p className="mt-1">{executed.summaryText}</p>
-                        </div>
-                      )}
+                        if (executed) {
+                          return (
+                            <div
+                              key={proposal.id}
+                              className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-950"
+                            >
+                              <div className="flex items-center gap-1.5 font-bold text-emerald-800">
+                                <CheckCircle2 className="size-4 shrink-0" />
+                                <span>Action Executed</span>
+                              </div>
+                              <p className="mt-1">{executed.summaryText}</p>
+                            </div>
+                          );
+                        }
 
-                      {message.dismissed && !executed && (
-                        <p className="italic text-slate-500">Action cancelled before execution.</p>
-                      )}
+                        if (dismissed) {
+                          return (
+                            <p key={proposal.id} className="italic text-slate-500">
+                              Cancelled: {proposal.title}
+                            </p>
+                          );
+                        }
+
+                        return (
+                          <div
+                            key={proposal.id}
+                            className="space-y-2 rounded-xl border border-amber-200 bg-amber-50/70 p-3 text-xs"
+                          >
+                            <div className="flex items-start justify-between gap-2 font-bold text-amber-950">
+                              <div className="flex items-start gap-2">
+                                <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-600" />
+                                <span>{proposal.title}</span>
+                              </div>
+                              <span className="shrink-0 rounded-full border border-amber-200 bg-white px-2 py-0.5 text-slate-700 font-semibold">
+                                {proposal.preview.estimatedCostLabel}
+                              </span>
+                            </div>
+
+                            <p className="text-amber-900">{proposal.preview.scopeSummary}</p>
+
+                            <div className="grid grid-cols-3 gap-1.5 text-center">
+                              <div className="rounded-lg border border-amber-200 bg-white p-1.5">
+                                <div className="font-bold text-slate-900">{proposal.preview.totalAffected}</div>
+                                <div className="text-slate-500">Affected</div>
+                              </div>
+                              <div className="rounded-lg border border-emerald-200 bg-white p-1.5">
+                                <div className="font-bold text-emerald-700">{proposal.preview.whatsappReady}</div>
+                                <div className="text-slate-500">WhatsApp</div>
+                              </div>
+                              <div className="rounded-lg border border-amber-200 bg-white p-1.5">
+                                <div className="font-bold text-amber-700">{proposal.preview.callbackNeededCount}</div>
+                                <div className="text-slate-500">Callbacks</div>
+                              </div>
+                            </div>
+
+                            {proposal.preview.warnings.length > 0 && (
+                              <div className="space-y-1 text-amber-800">
+                                {proposal.preview.warnings.map((w, wIdx) => (
+                                  <p key={wIdx}>• {w}</p>
+                                ))}
+                              </div>
+                            )}
+
+                            {proposal.preview.callbacks && proposal.preview.callbacks.length > 0 && (
+                              <div className="max-h-24 space-y-1 overflow-y-auto rounded-lg border border-amber-200 bg-white p-2">
+                                <div className="flex items-center gap-1 font-semibold text-slate-700">
+                                  <PhoneCall className="size-3 text-amber-600" />
+                                  <span>Manual Callback List:</span>
+                                </div>
+                                {proposal.preview.callbacks.slice(0, 8).map((cb, cIdx) => (
+                                  <div key={cIdx} className="flex justify-between gap-2 text-slate-600">
+                                    <span className="truncate">{cb.name}</span>
+                                    <span className="font-semibold text-[#2E37A4]">{cb.phone || "No phone"}</span>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+
+                            <div className="flex items-center gap-2 pt-1">
+                              <button
+                                type="button"
+                                disabled={confirmingId !== null}
+                                onClick={() => void handleConfirmProposal(index, proposal)}
+                                className="flex-1 rounded-lg bg-[#2E37A4] py-1.5 font-semibold text-white hover:bg-[#232b85] disabled:opacity-50 cursor-pointer"
+                              >
+                                {confirmingId === proposal.id ? "Applying…" : "Confirm & Execute"}
+                              </button>
+                              <button
+                                type="button"
+                                disabled={confirmingId !== null}
+                                onClick={() => handleDismissProposal(index, proposal.id)}
+                                className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                              >
+                                Cancel
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
 
                       {actions.length > 0 && (
                         <div className="flex flex-wrap gap-1.5 border-t border-slate-100 pt-2">
@@ -811,7 +915,7 @@ export function SynthyconGuide() {
                   onChange={(event) => setQuestion(event.target.value)}
                   placeholder={
                     mode === "copilot"
-                      ? "Ask clinic status or speak a command…"
+                      ? "Ask clinic status, billing or speak a command…"
                       : `Ask anything about ${context.title}…`
                   }
                   maxLength={800}
@@ -880,7 +984,7 @@ export function SynthyconGuide() {
 
           <footer className="shrink-0 bg-slate-50 py-2 text-center text-xs font-medium uppercase tracking-wider text-slate-400 border-t border-slate-100">
             {mode === "copilot"
-              ? "Tenant-scoped Clinic Copilot · Cancellations always require preview approval."
+              ? "Signed Clinic Copilot · Mutations require explicit preview confirmation."
               : "Informational only · Do not enter patient, customer, payment or secret data."}
           </footer>
         </aside>
