@@ -101,6 +101,7 @@ export async function sendApprovedWhatsAppTemplate(params: {
   templateName: string;
   languageCode?: string;
   bodyParams: string[];
+  buttonUrlParam?: string;
   category?: "utility" | "marketing";
 }): Promise<{ success: boolean; wamid?: string; error?: string }> {
   const normalizedPhone = normalizeIndianWhatsAppPhone(params.recipientPhone);
@@ -158,6 +159,26 @@ export async function sendApprovedWhatsAppTemplate(params: {
     return clean.length > 0 ? clean.slice(0, 900) : "-";
   });
 
+  const cleanButtonParam = params.buttonUrlParam
+    ? String(params.buttonUrlParam).replace(/\s+/g, "").trim().slice(0, 200)
+    : "";
+
+  const components: Array<Record<string, unknown>> = [];
+  if (sanitizedParams.length > 0) {
+    components.push({
+      type: "body",
+      parameters: sanitizedParams.map((text) => ({ type: "text", text })),
+    });
+  }
+  if (cleanButtonParam) {
+    components.push({
+      type: "button",
+      sub_type: "url",
+      index: "0",
+      parameters: [{ type: "text", text: cleanButtonParam }],
+    });
+  }
+
   const payload = {
     messaging_product: "whatsapp",
     recipient_type: "individual",
@@ -166,16 +187,7 @@ export async function sendApprovedWhatsAppTemplate(params: {
     template: {
       name: params.templateName,
       language: { code: params.languageCode || "en" },
-      ...(sanitizedParams.length > 0
-        ? {
-            components: [
-              {
-                type: "body",
-                parameters: sanitizedParams.map((text) => ({ type: "text", text })),
-              },
-            ],
-          }
-        : {}),
+      ...(components.length > 0 ? { components } : {}),
     },
   };
 

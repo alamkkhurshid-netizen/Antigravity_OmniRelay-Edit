@@ -384,6 +384,10 @@ export async function resolveAgentDraft(
     // -----------------------------------------------------------------------
     else if (draft.proposed_action === "admin_waitlist_fill") {
       const matches = Array.isArray(payload.matches) ? payload.matches : [];
+      const bookingUrlStr = String(payload.booking_url || "");
+      const bookingSlug = bookingUrlStr.includes("/book/")
+        ? bookingUrlStr.split("/book/")[1]?.split(/[?#]/)[0]?.trim() || ""
+        : "";
       let offered = 0;
       for (const m of matches) {
         if (!m?.patient_phone) continue;
@@ -400,6 +404,7 @@ export async function resolveAgentDraft(
             String(m.doctor_name || "Doctor"),
             dueDate,
           ],
+          buttonUrlParam: bookingSlug || undefined,
           category: "utility",
         });
         if (r.success) {
