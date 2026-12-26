@@ -15,10 +15,18 @@ ALTER TABLE public.patient_followups
   ADD COLUMN IF NOT EXISTS last_call_sid text NULL,
   ADD COLUMN IF NOT EXISTS recommended_tests jsonb NOT NULL DEFAULT '[]'::jsonb,
   ADD COLUMN IF NOT EXISTS sos_condition text NULL,
-  ADD COLUMN IF NOT EXISTS booked_appointment_id uuid NULL REFERENCES public.appointments(id) ON DELETE SET NULL;
+  ADD COLUMN IF NOT EXISTS booked_appointment_id uuid NULL;
 
 DO $$
 BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint WHERE conname = 'fk_patient_followups_booked_appointment_id'
+  ) THEN
+    ALTER TABLE public.patient_followups
+      ADD CONSTRAINT fk_patient_followups_booked_appointment_id
+      FOREIGN KEY (booked_appointment_id) REFERENCES public.appointments(id) ON DELETE SET NULL;
+  END IF;
+
   IF NOT EXISTS (
     SELECT 1 FROM pg_constraint WHERE conname = 'chk_patient_followups_ai_call_status'
   ) THEN
