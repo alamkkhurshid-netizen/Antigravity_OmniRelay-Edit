@@ -17,12 +17,12 @@ test("OmniRelay Guide keeps CTO-style page help separate from tenant data", asyn
   assert.match(knowledge, /therasynergybiomedex@gmail\.com/);
   assert.match(route, /GEMINI_API_KEY/);
   assert.match(route, /streamGenerateContent\?alt=sse/);
-  assert.match(route, /x-goog-api-key/);
+  assert.match(route, /fetchWithGeminiFallback/);
   assert.match(route, /split\(\/\\r\?\\n\\r\?\\n\/\)/);
   assert.match(route, /emitEvents\(controller, true\)/);
   assert.match(route, /guideContextForConversation/);
   assert.match(route, /slice\(-6\)/);
-  assert.match(route, /maxOutputTokens: 420/);
+  assert.match(route, /maxOutputTokens: 900/);
   assert.match(knowledge, /CONCRETE SYNTHYCON EXAMPLES/);
   assert.match(knowledge, /planned pilot start date/i);
   assert.match(knowledge, /Verified Synthycon product catalogue/);

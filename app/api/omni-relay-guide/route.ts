@@ -29,7 +29,7 @@ export async function POST(request: Request) {
     body: {
       systemInstruction: { parts: [{ text: guideSystemPrompt(guide.primary, guide.related) }] },
       contents,
-      generationConfig: { temperature: 0.1, maxOutputTokens: 420 },
+      generationConfig: { temperature: 0.1, maxOutputTokens: 900 },
     },
   });
   if (!upstream?.ok || !upstream.body) return NextResponse.json({ error: "Synthycon Guide is temporarily unavailable. Please try again." }, { status: 503 });

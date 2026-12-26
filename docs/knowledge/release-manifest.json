@@ -1,7 +1,30 @@
 {
   "schema_version": 1,
-  "latest_release": "2026-12-25-admin-growth-closed-loop",
+  "latest_release": "2026-12-26-ai-guide-product-mastery",
   "releases": [
+    {
+      "id": "2026-12-26-ai-guide-product-mastery",
+      "record": "docs/knowledge/releases/2026-12-26-ai-guide-product-mastery.md",
+      "guide_reviewed_on": "2026-12-26",
+      "product_areas": [
+        "Synthycon AI Guide Corpus Unification",
+        "Quick Actions & Live Queue Guidance",
+        "Vaccines & Cold-Chain Documentation",
+        "GEO/AEO Radar & Reports Documentation",
+        "Hybrid Alias & Troubleshooting Retriever",
+        "Zero-Drift Nav Route Coverage Gate"
+      ],
+      "guide_articles": [
+        "quick-actions-command-bar",
+        "vaccines-immunization-cold-chain",
+        "reviews-geo-aeo-radar",
+        "reports-and-analytics-hub",
+        "missed-call-recovery-pipeline",
+        "pricing-plans-myna-voice"
+      ],
+      "rag_impact": "guide_only",
+      "verified_by": ["ESLint gate", "omni-relay-guide test", "guide-coverage route parity test", "support-tickets-and-corpus test"]
+    },
     {
       "id": "2026-12-25-admin-growth-closed-loop",
       "record": "docs/knowledge/releases/2026-12-25-admin-growth-closed-loop.md",

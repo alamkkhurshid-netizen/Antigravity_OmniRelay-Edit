@@ -1,11 +1,33 @@
 "use client";
 
+import Link from "next/link";
 import { ArrowUpRight, BookOpenCheck, Send, ShieldCheck, Sparkles, X, Loader2, LifeBuoy, CheckCircle2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { guideContextForPath, guideSupport } from "@/lib/omni-relay-guide";
 
 type Message = { role: "user" | "model"; text: string };
+type GuideNavAction = { label: string; href: string };
+
+const SAFE_INTERNAL_ROUTE = /^\/(app|book|pricing|patient)(\/[^\s\]|]*)?(\?[^\s\]|]*)?$/;
+
+function extractGuideActions(rawText: string): { cleanText: string; actions: GuideNavAction[] } {
+  const actions: GuideNavAction[] = [];
+  const seen = new Set<string>();
+  const completeTagRegex = /\[\[GO:([^|\]]+)\|([^\]]+)\]\]/g;
+  let withoutTags = rawText.replace(completeTagRegex, (_match, label: string, href: string) => {
+    const cleanHref = href.trim();
+    const cleanLabel = label.trim();
+    if (cleanLabel && SAFE_INTERNAL_ROUTE.test(cleanHref) && !seen.has(cleanHref)) {
+      seen.add(cleanHref);
+      actions.push({ label: cleanLabel, href: cleanHref });
+    }
+    return "";
+  });
+  // Hide incomplete trailing [[GO:... tag while token stream is mid-tag
+  withoutTags = withoutTags.replace(/\[\[GO:[^\]]*$/, "").trim();
+  return { cleanText: withoutTags, actions: actions.slice(0, 2) };
+}
 
 export function SynthyconGuide() {
   const pathname = usePathname();
@@ -273,20 +295,64 @@ export function SynthyconGuide() {
                 </div>
               )}
               
-              {messages.map((message, index) => (
-                <article 
-                  className={`flex w-full ${message.role === "user" ? "justify-end" : "justify-start"}`} 
-                  key={`${message.role}-${index}`}
-                >
-                  <div className={`max-w-[88%] rounded-2xl px-4 py-3 text-xs leading-relaxed whitespace-pre-wrap ${
-                    message.role === "user" 
-                      ? "bg-[#2E37A4] text-white rounded-br-sm shadow-sm" 
-                      : "bg-white text-slate-800 border border-slate-200/90 rounded-bl-sm shadow-sm"
-                  }`}>
-                    {message.text || (busy ? <span className="flex items-center gap-2 text-slate-400"><Loader2 className="size-3.5 animate-spin" /> Analyzing knowledge base…</span> : "")}
-                  </div>
-                </article>
-              ))}
+              {messages.map((message, index) => {
+                if (message.role === "user") {
+                  return (
+                    <article className="flex w-full justify-end" key={`user-${index}`}>
+                      <div className="max-w-[88%] rounded-2xl rounded-br-sm bg-[#2E37A4] px-4 py-3 text-xs leading-relaxed whitespace-pre-wrap text-white shadow-sm">
+                        {message.text}
+                      </div>
+                    </article>
+                  );
+                }
+
+                const { cleanText, actions } = extractGuideActions(message.text);
+                const isUnverified = cleanText.includes("I don't have verified Synthycon guidance for that");
+                const priorUserPrompt = index > 0 && messages[index - 1]?.role === "user" ? messages[index - 1].text : "";
+
+                return (
+                  <article className="flex w-full justify-start" key={`model-${index}`}>
+                    <div className="max-w-[90%] space-y-2.5 rounded-2xl rounded-bl-sm border border-slate-200/90 bg-white px-4 py-3 text-xs leading-relaxed text-slate-800 shadow-sm">
+                      <div className="whitespace-pre-wrap">
+                        {cleanText || (busy ? <span className="flex items-center gap-2 text-slate-400"><Loader2 className="size-3.5 animate-spin" /> Analyzing knowledge base…</span> : "")}
+                      </div>
+
+                      {actions.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5 border-t border-slate-100 pt-2">
+                          {actions.map((act) => (
+                            <Link
+                              key={act.href}
+                              href={act.href}
+                              onClick={() => setOpen(false)}
+                              className="inline-flex items-center gap-1 rounded-lg border border-[#2E37A4]/25 bg-indigo-50/70 px-2.5 py-1 text-xs font-semibold text-[#2E37A4] transition hover:bg-indigo-100"
+                            >
+                              <span>{act.label}</span>
+                              <ArrowUpRight className="size-3" />
+                            </Link>
+                          ))}
+                        </div>
+                      )}
+
+                      {isUnverified && !busy && (
+                        <div className="border-t border-slate-100 pt-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setTicketSubject(`Guide coverage request — ${context.title}`);
+                              setTicketMessage(priorUserPrompt ? `Question asked: ${priorUserPrompt}` : "");
+                              setTicketOpen(true);
+                            }}
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:border-[#2E37A4] hover:text-[#2E37A4]"
+                          >
+                            <LifeBuoy className="size-3" />
+                            <span>Request Guide Coverage / Support</span>
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  </article>
+                );
+              })}
             </div>
           )}
 
