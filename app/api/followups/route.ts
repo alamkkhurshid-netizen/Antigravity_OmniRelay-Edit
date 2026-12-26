@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { getWorkspace } from "@/lib/workspace";
+import { requireClinicMember } from "@/lib/workspace";
+import { normalizeIndianPhoneOrNull } from "@/lib/encounters/mom-types";
 
 const VALID_TYPES = new Set([
   "critical_followup",
@@ -14,13 +15,11 @@ const VALID_PRIORITIES = new Set(["normal", "high", "critical"]);
 const VALID_STATUSES = new Set(["pending", "notified", "booked", "completed", "cancelled"]);
 
 export async function GET(request: Request) {
-  const { supabase, organization } = await getWorkspace();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user || !organization) {
-    return NextResponse.json({ error: "Authentication required." }, { status: 401 });
+  const gate = await requireClinicMember("member");
+  if (!gate.ok) {
+    return NextResponse.json({ error: gate.error }, { status: gate.status });
   }
+  const { supabase, organization } = gate;
 
   const { searchParams } = new URL(request.url);
   const patientId = searchParams.get("patientId");
@@ -44,23 +43,23 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const { supabase, organization } = await getWorkspace();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user || !organization) {
-    return NextResponse.json({ error: "Authentication required." }, { status: 401 });
+  const gate = await requireClinicMember("member");
+  if (!gate.ok) {
+    return NextResponse.json({ error: gate.error }, { status: gate.status });
   }
+  const { supabase, organization } = gate;
 
   const body = await request.json().catch(() => ({}));
+  const patientId = body.patientId ? String(body.patientId).trim() : null;
   const patientName = String(body.patientName ?? "").trim();
-  const patientPhone = String(body.patientPhone ?? "").trim();
+  const rawPhone = String(body.patientPhone ?? "").trim();
+  const normalizedPhone = normalizeIndianPhoneOrNull(rawPhone);
   const followupType = String(body.followupType ?? "routine_followup").trim();
   const priority = VALID_PRIORITIES.has(String(body.priority)) ? String(body.priority) : "high";
   const dueAt = String(body.dueAt ?? "").trim();
 
-  if (!patientName || !patientPhone) {
-    return NextResponse.json({ error: "Patient name and phone are required." }, { status: 400 });
+  if (!patientName || !normalizedPhone) {
+    return NextResponse.json({ error: "Patient name and valid 10-digit mobile are required." }, { status: 400 });
   }
   if (!VALID_TYPES.has(followupType)) {
     return NextResponse.json({ error: "Invalid follow-up case type." }, { status: 400 });
@@ -68,15 +67,26 @@ export async function POST(request: Request) {
   if (!dueAt || Number.isNaN(new Date(dueAt).getTime())) {
     return NextResponse.json({ error: "Valid due date/time is required." }, { status: 400 });
   }
+  if (patientId) {
+    const { data: ownedPatient } = await supabase
+      .from("patient_profiles")
+      .select("id")
+      .eq("id", patientId)
+      .eq("organization_id", organization.id)
+      .maybeSingle();
+    if (!ownedPatient) {
+      return NextResponse.json({ error: "Patient not found in this organization." }, { status: 404 });
+    }
+  }
 
   const { data, error } = await supabase
     .from("patient_followups")
     .insert({
       organization_id: organization.id,
-      patient_id: body.patientId || null,
-      patient_name: patientName,
-      patient_phone: patientPhone,
-      doctor_name: body.doctorName ? String(body.doctorName).trim() : null,
+      patient_id: patientId,
+      patient_name: patientName.slice(0, 120),
+      patient_phone: normalizedPhone,
+      doctor_name: body.doctorName ? String(body.doctorName).trim().slice(0, 120) : null,
       followup_type: followupType,
       vaccine_name: body.vaccineName ? String(body.vaccineName).trim() : null,
       dose_number: body.doseNumber ? String(body.doseNumber).trim() : null,
@@ -97,13 +107,11 @@ export async function POST(request: Request) {
 }
 
 export async function PATCH(request: Request) {
-  const { supabase, organization } = await getWorkspace();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user || !organization) {
-    return NextResponse.json({ error: "Authentication required." }, { status: 401 });
+  const gate = await requireClinicMember("member");
+  if (!gate.ok) {
+    return NextResponse.json({ error: gate.error }, { status: gate.status });
   }
+  const { supabase, organization } = gate;
 
   const body = await request.json().catch(() => ({}));
   const id = String(body.id ?? "").trim();

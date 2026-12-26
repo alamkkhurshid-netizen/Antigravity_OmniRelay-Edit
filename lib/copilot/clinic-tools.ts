@@ -2034,33 +2034,64 @@ export async function executeCopilotTool(
   // 11. PATIENT MOM + SCHEDULED FOLLOW-UPS READ & PROPOSAL
   // =========================================================================
   if (toolName === "get_patient_mom_and_followups") {
-    const rawQ = String(args.searchQuery ?? "").trim();
-    if (rawQ.length < 2) {
-      return { output: { error: "Provide patient name or at least 4 mobile digits." } };
-    }
+    const rawQ = sanitizePostgrestFilterText(String(args.searchQuery ?? ""));
     const digits = rawQ.replace(/\D/g, "");
+    if (digits.length > 0 && digits.length < 10) {
+      return { output: { error: "Provide full 10-digit mobile number or at least 3 characters of the patient name." } };
+    }
+    if (digits.length === 0 && rawQ.length < 3) {
+      return { output: { error: "Provide at least 3 characters of the patient name or full 10-digit mobile number." } };
+    }
+
     let pQuery = ctx.admin
       .from("patient_profiles")
       .select("id,full_name,phone,care_communications_consent")
       .eq("organization_id", ctx.organizationId)
       .limit(5);
 
-    if (digits.length >= 4) {
+    if (digits.length >= 10) {
       pQuery = pQuery.ilike("phone", `%${digits.slice(-10)}%`);
     } else {
       pQuery = pQuery.ilike("full_name", `%${rawQ}%`);
     }
 
     const { data: patients } = await pQuery;
-    const rows = patients ?? [];
+    let rows = patients ?? [];
     if (rows.length === 0) {
       return { output: { patientsFound: 0, matches: [] } };
     }
 
-    const patientIds = rows.map((p) => String(p.id));
-    const phones = rows.map((p) => String(p.phone ?? "")).filter(Boolean);
+    // Chamber-scoped Visiting Doctor check: restrict matches to patients who have an appointment with scopedResourceId
+    if (ctx.isVisitingDoctorOnly && entities.scopedResourceId) {
+      const candidateIds = rows.map((p) => String(p.id));
+      const { data: ownAppts } = await ctx.admin
+        .from("appointments")
+        .select("patient_id")
+        .eq("organization_id", ctx.organizationId)
+        .eq("resource_id", entities.scopedResourceId)
+        .in("patient_id", candidateIds);
+      const allowedSet = new Set((ownAppts ?? []).map((a) => String(a.patient_id ?? "")));
+      rows = rows.filter((p) => allowedSet.has(String(p.id)));
+      if (rows.length === 0) {
+        return {
+          output: {
+            denied: true,
+            reason: "No linked consultations found under your chamber for this patient query.",
+          },
+        };
+      }
+    }
 
-    const [{ data: encounters }, { data: followups }] = await Promise.all([
+    const patientIds = rows.map((p) => String(p.id));
+    const last10List = Array.from(
+      new Set(
+        rows
+          .map((p) => String(p.phone ?? "").replace(/\D/g, "").slice(-10))
+          .filter((d) => d.length >= 10),
+      ),
+    );
+
+    const [{ data: encounters }, { data: followupsById }, { data: followupsByPhone }] = await Promise.all([
       ctx.admin
         .from("patient_encounters")
         .select("id,patient_id,occurred_at,diagnosis,follow_up_at,follow_up_status,mom_summary")
@@ -2068,16 +2099,28 @@ export async function executeCopilotTool(
         .in("patient_id", patientIds)
         .order("occurred_at", { ascending: false })
         .limit(8),
-      phones.length > 0
+      ctx.admin
+        .from("patient_followups")
+        .select("id,patient_id,patient_name,patient_phone,doctor_name,followup_type,reason,due_at,status,preferred_language,ai_call_enabled,ai_call_status")
+        .eq("organization_id", ctx.organizationId)
+        .in("patient_id", patientIds)
+        .order("due_at", { ascending: true })
+        .limit(8),
+      last10List.length > 0
         ? ctx.admin
             .from("patient_followups")
-            .select("id,patient_name,patient_phone,doctor_name,followup_type,reason,due_at,status,preferred_language,ai_call_enabled,ai_call_status")
+            .select("id,patient_id,patient_name,patient_phone,doctor_name,followup_type,reason,due_at,status,preferred_language,ai_call_enabled,ai_call_status")
             .eq("organization_id", ctx.organizationId)
-            .in("patient_phone", phones)
+            .or(last10List.map((d) => `patient_phone.ilike.%${d}%`).join(","))
             .order("due_at", { ascending: true })
             .limit(8)
         : Promise.resolve({ data: [] as Record<string, unknown>[] }),
     ]);
+
+    const mergedFollowupsMap = new Map<string, Record<string, unknown>>();
+    for (const f of [...(followupsById ?? []), ...(followupsByPhone ?? [])]) {
+      mergedFollowupsMap.set(String(f.id), f as Record<string, unknown>);
+    }
 
     return {
       output: {
@@ -2085,7 +2128,7 @@ export async function executeCopilotTool(
         matches: rows.map((p) => ({
           patientId: p.id,
           patientName: p.full_name,
-          phoneMasked: p.phone ? `${String(p.phone).slice(0, 4)}****${String(p.phone).slice(-3)}` : "none",
+          phoneMasked: maskPhone(p.phone) ?? "none",
           careConsent: p.care_communications_consent,
           recentEncounters: (encounters ?? [])
             .filter((e) => e.patient_id === p.id)
@@ -2099,7 +2142,7 @@ export async function executeCopilotTool(
               momSummary: e.mom_summary ?? null,
             })),
         })),
-        activeFollowUps: (followups ?? []).map((f) => ({
+        activeFollowUps: Array.from(mergedFollowupsMap.values()).map((f) => ({
           id: f.id,
           patientName: f.patient_name,
           doctorName: f.doctor_name,
@@ -2131,6 +2174,25 @@ export async function executeCopilotTool(
 
     if (!patient) {
       return { output: { error: "Patient record not found in this clinic workspace." } };
+    }
+
+    if (ctx.isVisitingDoctorOnly && entities.scopedResourceId) {
+      const { data: ownAppt } = await ctx.admin
+        .from("appointments")
+        .select("id")
+        .eq("organization_id", ctx.organizationId)
+        .eq("resource_id", entities.scopedResourceId)
+        .eq("patient_id", patientId)
+        .limit(1)
+        .maybeSingle();
+      if (!ownAppt) {
+        return {
+          output: {
+            denied: true,
+            reason: "Visiting doctors can only schedule follow-ups for patients seen in their chamber.",
+          },
+        };
+      }
     }
 
     const { data: latestEnc } = await ctx.admin

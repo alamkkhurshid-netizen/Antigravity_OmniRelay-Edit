@@ -118,7 +118,8 @@ Deno.serve(async (request) => {
       continue;
     }
 
-    const digits = patient.phone!.replace(/\D/g, "");
+    const rawDigits = patient.phone!.replace(/\D/g, "");
+    const digits = rawDigits.length === 10 ? `91${rawDigits}` : rawDigits;
     let { data: contactAddress } = await client
       .from("contacts_addresses")
       .select("contact_id,address")
@@ -216,7 +217,14 @@ Deno.serve(async (request) => {
             parameters: [
               { type: "text", text: patient.full_name },
               { type: "text", text: organization?.name || "Your clinic" },
-              { type: "text", text: run.reminder.title || run.reminder.instructions || "Scheduled reminder" },
+              {
+                type: "text",
+                text: [run.reminder.title, run.reminder.instructions]
+                  .map((s) => (s || "").trim())
+                  .filter(Boolean)
+                  .join(" — ")
+                  .slice(0, 900) || "Scheduled reminder",
+              },
             ],
           }],
         },

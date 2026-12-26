@@ -28,6 +28,16 @@ type Payload = {
 const clean = (value: unknown) =>
   typeof value === "string" ? value.trim() || null : null;
 
+function parseIstAwareTimestamp(raw: string | null): string | null {
+  if (!raw) return null;
+  // Naive HTML datetime-local strings ("YYYY-MM-DDTHH:mm") represent Asia/Kolkata clinic time
+  const normalized = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/.test(raw)
+    ? `${raw}+05:30`
+    : raw;
+  const ms = Date.parse(normalized);
+  return Number.isNaN(ms) ? null : new Date(ms).toISOString();
+}
+
 const allowedTypes = new Set([
   "consultation",
   "follow_up",
@@ -51,10 +61,14 @@ export async function POST(request: Request) {
 
   const payload = (await request.json().catch(() => ({}))) as Payload;
   const patientId = clean(payload.patientId);
-  const clinicalNote = clean(payload.clinicalNote);
+  const clinicalNote = clean(payload.clinicalNote)?.slice(0, 4000) ?? null;
+  const diagnosis = clean(payload.diagnosis)?.slice(0, 500) ?? null;
+  const treatmentPlan = clean(payload.treatmentPlan)?.slice(0, 3000) ?? null;
   const encounterType = clean(payload.encounterType) ?? "consultation";
-  const occurredAt = clean(payload.occurredAt) ?? new Date().toISOString();
-  const followUpAt = clean(payload.followUpAt);
+  const occurredAtRaw = clean(payload.occurredAt);
+  const occurredAt = occurredAtRaw ? parseIstAwareTimestamp(occurredAtRaw) : new Date().toISOString();
+  const followUpRaw = clean(payload.followUpAt);
+  const followUpAt = followUpRaw ? parseIstAwareTimestamp(followUpRaw) : null;
 
   if (!patientId || !clinicalNote) {
     return NextResponse.json(
@@ -65,10 +79,10 @@ export async function POST(request: Request) {
   if (!allowedTypes.has(encounterType)) {
     return NextResponse.json({ error: "Invalid encounter type." }, { status: 400 });
   }
-  if (Number.isNaN(Date.parse(occurredAt))) {
+  if (!occurredAt) {
     return NextResponse.json({ error: "Enter a valid visit date." }, { status: 400 });
   }
-  if (followUpAt && Number.isNaN(Date.parse(followUpAt))) {
+  if (followUpRaw && !followUpAt) {
     return NextResponse.json({ error: "Enter a valid follow-up date." }, { status: 400 });
   }
 
@@ -120,9 +134,9 @@ export async function POST(request: Request) {
     appointment_id: appointmentId,
     encounter_type: encounterType,
     occurred_at: occurredAt,
-    diagnosis: clean(payload.diagnosis),
+    diagnosis,
     clinical_note: clinicalNote,
-    treatment_plan: clean(payload.treatmentPlan),
+    treatment_plan: treatmentPlan,
     follow_up_at: followUpAt,
     follow_up_status: followUpAt ? "scheduled" : "not_required",
     created_by: user.id,
@@ -203,12 +217,13 @@ export async function PATCH(request: Request) {
   if (!gate.ok) {
     return NextResponse.json({ error: gate.error }, { status: gate.status });
   }
-  const { supabase, organization, user } = gate;
+  const { supabase, organization } = gate;
 
   const payload = (await request.json().catch(() => ({}))) as Payload;
   const id = clean(payload.id);
   const followUpStatus = clean(payload.followUpStatus);
-  const followUpAt = clean(payload.followUpAt);
+  const followUpRaw = clean(payload.followUpAt);
+  const followUpAt = followUpRaw ? parseIstAwareTimestamp(followUpRaw) : null;
   const hasShareToggle = typeof payload.shareMomWithPatient === "boolean";
 
   if (!id) {
@@ -221,7 +236,7 @@ export async function PATCH(request: Request) {
   ) {
     return NextResponse.json({ error: "A valid encounter update action is required." }, { status: 400 });
   }
-  if (followUpAt && Number.isNaN(Date.parse(followUpAt))) {
+  if (followUpRaw && !followUpAt) {
     return NextResponse.json({ error: "Enter a valid follow-up date." }, { status: 400 });
   }
 
@@ -229,7 +244,7 @@ export async function PATCH(request: Request) {
   if (followUpStatus && ["scheduled", "due", "completed", "cancelled"].includes(followUpStatus)) {
     values.follow_up_status = followUpStatus;
   }
-  if (followUpAt) values.follow_up_at = new Date(followUpAt).toISOString();
+  if (followUpAt) values.follow_up_at = followUpAt;
   if (hasShareToggle) values.share_mom_with_patient = Boolean(payload.shareMomWithPatient);
 
   let updateRes = await supabase
@@ -272,12 +287,30 @@ export async function PATCH(request: Request) {
       reminderValues.scheduled_for = reminderTime.toISOString();
       reminderValues.next_run_at = reminderTime.toISOString();
     }
-    const { error: reminderError } = await supabase
-      .from("care_reminders")
-      .update(reminderValues)
-      .eq("encounter_id", id)
-      .eq("organization_id", organization.id)
-      .eq("created_by", user.id);
+    const [{ error: reminderError }] = await Promise.all([
+      supabase
+        .from("care_reminders")
+        .update(reminderValues)
+        .eq("encounter_id", id)
+        .eq("organization_id", organization.id),
+      supabase
+        .from("patient_followups")
+        .update({
+          status:
+            followUpStatus === "completed"
+              ? "completed"
+              : followUpStatus === "cancelled"
+                ? "cancelled"
+                : "pending",
+          ...(followUpStatus === "completed" || followUpStatus === "cancelled"
+            ? { ai_call_enabled: false, ai_call_status: followUpStatus }
+            : {}),
+          ...(followUpAt ? { due_at: followUpAt } : {}),
+          updated_at: new Date().toISOString(),
+        })
+        .eq("source_encounter_id", id)
+        .eq("organization_id", organization.id),
+    ]);
 
     return NextResponse.json({
       encounter,

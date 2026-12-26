@@ -113,6 +113,12 @@ type VoiceFollowUp = {
   due_at: string;
   priority: string;
   status: string;
+  preferred_language?: string | null;
+  ai_call_enabled?: boolean | null;
+  ai_call_status?: string | null;
+  ai_call_attempts?: number | null;
+  recommended_tests?: Array<{ test_name: string; prep_note?: string }> | null;
+  sos_condition?: string | null;
 };
 
 export function PatientDirectory({patients,appointments,encounters,prescriptions,documents,consentEvents,tasks,carePlans,carePlanReminders,staff,guardianLinks,doctors=[],carePassSummaries=[],canManageFamily,nowIso}:{patients:Patient[];appointments:PatientAppointment[];encounters:PatientEncounter[];prescriptions:Prescription[];documents:PatientDocument[];consentEvents:PatientConsentEvent[];tasks:PatientCareTask[];carePlans:PatientCarePlan[];carePlanReminders:CarePlanReminder[];staff:ClinicStaff[];guardianLinks:PatientGuardianLink[];doctors?:{id:string;name:string;specialization?:string|null}[];carePassSummaries?:PatientCarePassSummary[];canManageFamily:boolean;nowIso:string}) {
@@ -175,6 +181,7 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
   const [notice,setNotice]=useState("");
   const [issuedPrescriptionId,setIssuedPrescriptionId]=useState<string|null>(null);
   const [encounterFollowUpAt,setEncounterFollowUpAt]=useState("");
+  const [encounterDoctorName,setEncounterDoctorName]=useState("");
   const [encounterDiagnosis,setEncounterDiagnosis]=useState("");
   const [encounterClinicalNote,setEncounterClinicalNote]=useState("");
   const [encounterTreatmentPlan,setEncounterTreatmentPlan]=useState("");
@@ -305,7 +312,8 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
     const response=await fetch("/api/patients/encounters",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
       patientId:active.id,appointmentId:data.get("appointmentId")||null,encounterType:data.get("encounterType"),
       occurredAt:data.get("occurredAt"),diagnosis:encounterDiagnosis,clinicalNote:encounterClinicalNote,
-      treatmentPlan:encounterTreatmentPlan,followUpAt:data.get("followUpAt")||null,
+      treatmentPlan:encounterTreatmentPlan,doctorName:encounterDoctorName||timeline[0]?.resource?.name||doctors[0]?.name||null,
+      followUpAt:data.get("followUpAt")||null,
       momSummary:encounterMomSummary,transcriptText:encounterTranscript||null,
       transcriptDurationSec:encounterDurationSec||null,shareMomWithPatient:encounterShareMom,
       automationPlan:{
@@ -319,10 +327,13 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
     if(!response.ok||!result.encounter)setError(result.error??"Clinical record could not be saved.");
     else{
       setEncounterRows((current)=>[result.encounter!,...current]);
-      setRecording(false);setEncounterFollowUpAt("");
+      setRecording(false);setEncounterFollowUpAt("");setEncounterDoctorName("");
       setEncounterDiagnosis("");setEncounterClinicalNote("");setEncounterTreatmentPlan("");
       setEncounterTranscript("");setEncounterDurationSec(0);setEncounterMomSummary(null);setEncounterShareMom(false);
       setEncounterAutoVoiceCall(true);setEncounterAutoWhatsapp(true);setEncounterAutoLabPrep(true);setEncounterPreferredLang("");
+      if(active?.id&&result.followupId){
+        fetch(`/api/followups?patientId=${encodeURIComponent(active.id)}`).then((r)=>r.json()).then((d:{followups?:VoiceFollowUp[]})=>{if(Array.isArray(d.followups))setVoiceFollowups(d.followups);}).catch(()=>{});
+      }
       const scheduledBits=[
         result.followupId?(result.followupDeduplicated?"Existing follow-up kept (deduped)":"Day N-1 AI Voice booking queued"):"",
         result.reminderCreated?"WA reminder queued":"",
@@ -740,6 +751,7 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
 
   function resetEncounterDraft() {
     setEncounterFollowUpAt("");
+    setEncounterDoctorName(timeline[0]?.resource?.name||doctors[0]?.name||"");
     setEncounterDiagnosis("");
     setEncounterClinicalNote("");
     setEncounterTreatmentPlan("");
@@ -1320,9 +1332,15 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
                 </div>
                 <button type="button" onClick={()=>openMode("none")} className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"><X className="size-4"/></button>
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <label className={labelCls}>Visit type<select name="encounterType" defaultValue="consultation" className={inputCls}><option value="consultation">Consultation</option><option value="follow_up">Follow-up</option><option value="procedure">Procedure</option><option value="vaccination">Vaccination</option><option value="other">Other</option></select></label>
-                <label className={labelCls}>Visit date<input name="occurredAt" type="datetime-local" defaultValue={new Date().toISOString().slice(0,16)} required className={inputCls}/></label>
+                <label className={labelCls}>Consulting doctor
+                  <select value={encounterDoctorName} onChange={(e)=>setEncounterDoctorName(e.target.value)} className={inputCls}>
+                    <option value="">Auto / clinic default</option>
+                    {doctors.map((d)=><option key={d.id} value={d.name}>{d.name}</option>)}
+                  </select>
+                </label>
+                <label className={labelCls}>Visit date<input name="occurredAt" type="datetime-local" defaultValue={new Date(now-new Date(now).getTimezoneOffset()*60_000).toISOString().slice(0,16)} required className={inputCls}/></label>
               </div>
               <ConsultationVoiceRecorder
                 patientName={active.full_name}
@@ -2517,9 +2535,22 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
                   <button type="button" onClick={()=>openMode("voice_followup")} className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-200 px-2.5 text-xs font-bold text-slate-700 cursor-pointer"><Phone className="size-3.5"/> Schedule</button>
                 </div>
                 {voiceFollowups.length===0?<p className="text-xs text-slate-500">No outbound voice follow-up scheduled yet.</p>:voiceFollowups.map((item)=>(
-                  <div key={item.id} className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50 p-3 text-xs">
-                    <div><b className="text-slate-900">{dateLabel(item.due_at)}{item.vaccine_name?` · ${item.vaccine_name}`:""}</b><span className="block text-slate-500">{item.followup_type.replaceAll("_"," ")} · {item.status}</span></div>
-                    <div className="flex gap-1.5">{item.status==="pending"&&<button type="button" disabled={saving} onClick={()=>updateVoiceFollowupStatus(item.id,"completed")} className="rounded-lg border border-emerald-200 bg-white px-2 py-1 font-bold text-emerald-700 cursor-pointer">Done</button>}{item.status!=="cancelled"&&<button type="button" disabled={saving} onClick={()=>updateVoiceFollowupStatus(item.id,"cancelled")} className="rounded-lg border border-slate-200 bg-white px-2 py-1 font-bold text-rose-600 cursor-pointer">Cancel</button>}</div>
+                  <div key={item.id} className="flex items-center justify-between gap-2 rounded-xl border border-slate-100 bg-slate-50 p-3 text-xs">
+                    <div className="min-w-0 space-y-0.5">
+                      <b className="text-slate-900">{dateLabel(item.due_at)}{item.vaccine_name?` · ${item.vaccine_name}`:""}{item.doctor_name?` · ${item.doctor_name}`:""}</b>
+                      <span className="block text-slate-500">
+                        {item.followup_type.replaceAll("_"," ")} · {item.status}
+                        {item.ai_call_enabled?` · AI Call: ${item.ai_call_status||"pending"}${item.ai_call_attempts?` (${item.ai_call_attempts}/2)`:""}`:" · WhatsApp only"}
+                        {item.preferred_language?` · ${item.preferred_language.toUpperCase()}`:""}
+                      </span>
+                      {Array.isArray(item.recommended_tests)&&item.recommended_tests.length>0&&(
+                        <span className="block text-teal-800 font-medium">Labs: {item.recommended_tests.map((t)=>t.test_name).join(", ")}</span>
+                      )}
+                      {item.sos_condition&&(
+                        <span className="block text-rose-700 font-medium">SOS: {item.sos_condition}</span>
+                      )}
+                    </div>
+                    <div className="flex shrink-0 gap-1.5">{item.status==="pending"&&<button type="button" disabled={saving} onClick={()=>updateVoiceFollowupStatus(item.id,"completed")} className="rounded-lg border border-emerald-200 bg-white px-2 py-1 font-bold text-emerald-700 cursor-pointer">Done</button>}{item.status!=="cancelled"&&<button type="button" disabled={saving} onClick={()=>updateVoiceFollowupStatus(item.id,"cancelled")} className="rounded-lg border border-slate-200 bg-white px-2 py-1 font-bold text-rose-600 cursor-pointer">Cancel</button>}</div>
                   </div>
                 ))}
               </div>

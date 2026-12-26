@@ -31,14 +31,18 @@ const PROPOSAL_TTL_MS = 15 * 60 * 1000;
 const consumedKeys = new Map<string, number>();
 
 function getSigningSecret(): string {
-  const candidates = [
-    process.env.COPILOT_PROPOSAL_SECRET,
-    process.env.SUPABASE_SERVICE_ROLE_KEY,
-    process.env.WHATSAPP_APP_SECRET,
-  ];
-  for (const cand of candidates) {
-    const clean = String(cand ?? "").trim();
-    if (clean.length >= 16) return clean;
+  const dedicated = String(process.env.COPILOT_PROPOSAL_SECRET ?? "").trim();
+  if (dedicated.length >= 16) return dedicated;
+
+  // Domain-separated HKDF-style derivation if dedicated secret is unset
+  const fallbackBase =
+    String(process.env.SUPABASE_SERVICE_ROLE_KEY ?? "").trim() ||
+    String(process.env.WHATSAPP_APP_SECRET ?? "").trim();
+  if (fallbackBase.length >= 16) {
+    return crypto
+      .createHmac("sha256", fallbackBase)
+      .update("synthycon-copilot-proposal-v1")
+      .digest("hex");
   }
   throw new Error("Server signing secret is not configured for Copilot action confirmation.");
 }

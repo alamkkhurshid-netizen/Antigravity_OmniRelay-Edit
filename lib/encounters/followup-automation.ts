@@ -97,16 +97,15 @@ export async function scheduleFollowUpAutomationFromEncounter(
       ? new Date(Date.now() + 24 * 60 * 60_000).toISOString()
       : null);
 
-  // 1. Auto-create deduplicated patient_followups row for AI Voice Day N-1 booking + CRM tracking
+  // 1. Auto-create deduplicated patient_followups row across ALL follow-up types within +-48h
   if (targetFollowUpIso && normalizedPhone) {
     const windowStartIso = new Date(Date.parse(targetFollowUpIso) - TWO_DAYS_MS).toISOString();
     const windowEndIso = new Date(Date.parse(targetFollowUpIso) + TWO_DAYS_MS).toISOString();
     const { data: existingRows } = await supabase
       .from("patient_followups")
-      .select("id,due_at,status")
+      .select("id,due_at,status,recommended_tests,reason,ai_call_enabled,priority")
       .eq("organization_id", organizationId)
-      .eq("patient_phone", normalizedPhone)
-      .eq("followup_type", dbFollowupType)
+      .ilike("patient_phone", `%${normalizedPhone.replace(/\D/g, "").slice(-10)}%`)
       .in("status", ["pending", "notified", "booked"])
       .gte("due_at", windowStartIso)
       .lte("due_at", windowEndIso)
@@ -119,6 +118,22 @@ export async function scheduleFollowUpAutomationFromEncounter(
     if (existing) {
       followupId = String(existing.id);
       followupDeduplicated = true;
+      // Merge newly prescribed tests into existing follow-up without spawning a second AI call
+      if (tests.length > 0) {
+        const mergedTests = normalizeRecommendedTests(
+          [...(Array.isArray(existing.recommended_tests) ? existing.recommended_tests : []), ...tests],
+          5,
+        );
+        await supabase
+          .from("patient_followups")
+          .update({
+            recommended_tests: mergedTests,
+            preferred_language: preferredLanguage ?? undefined,
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", existing.id)
+          .eq("organization_id", organizationId);
+      }
     } else {
       const priority: "normal" | "high" | "critical" =
         caseType === "critical_followup"
@@ -217,7 +232,8 @@ export async function scheduleFollowUpAutomationFromEncounter(
       scheduled_for: row.scheduled_for,
       timezone: "Asia/Kolkata",
       channel: "whatsapp",
-      status: "active",
+      approval_mode: careConsent ? "automatic" : "manual",
+      status: careConsent ? "active" : "paused",
       consent_snapshot: careConsent,
       next_run_at: row.scheduled_for,
       created_by: userId,
@@ -300,6 +316,9 @@ export async function scheduleFollowUpAutomationFromEncounter(
       created_by: userId,
     });
     careTaskCreated = !taskErr;
+    if (taskErr) {
+      warnings.push("Follow-up care task could not be created automatically.");
+    }
   }
 
   return {

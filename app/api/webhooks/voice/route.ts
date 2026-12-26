@@ -275,6 +275,7 @@ export async function POST(req: NextRequest) {
 
       case "outbound.reminder_confirmed": {
         const apptId = data?.appointment_id;
+        const followupId = data?.followup_id;
         if (apptId && apptId !== "app_default" && orgId) {
           await supabaseAdmin
             .from("appointments")
@@ -284,6 +285,17 @@ export async function POST(req: NextRequest) {
               updated_at: new Date().toISOString(),
             })
             .eq("id", apptId)
+            .eq("organization_id", orgId);
+        }
+        if (followupId && orgId) {
+          await supabaseAdmin
+            .from("patient_followups")
+            .update({
+              status: "booked",
+              ai_call_status: "booked",
+              updated_at: new Date().toISOString(),
+            })
+            .eq("id", followupId)
             .eq("organization_id", orgId);
         }
         if (orgId) {
@@ -304,6 +316,7 @@ export async function POST(req: NextRequest) {
 
       case "outbound.reminder_rescheduled": {
         const apptId = data?.appointment_id;
+        const followupId = data?.followup_id;
         if (apptId && apptId !== "app_default" && orgId) {
           await supabaseAdmin
             .from("appointments")
@@ -313,6 +326,17 @@ export async function POST(req: NextRequest) {
               updated_at: new Date().toISOString(),
             })
             .eq("id", apptId)
+            .eq("organization_id", orgId);
+        }
+        if (followupId && orgId) {
+          await supabaseAdmin
+            .from("patient_followups")
+            .update({
+              status: "booked",
+              ai_call_status: "booked",
+              updated_at: new Date().toISOString(),
+            })
+            .eq("id", followupId)
             .eq("organization_id", orgId);
         }
         if (orgId) {
@@ -333,6 +357,7 @@ export async function POST(req: NextRequest) {
 
       case "outbound.reminder_cancelled": {
         const apptId = data?.appointment_id;
+        const followupId = data?.followup_id;
         if (apptId && apptId !== "app_default" && orgId) {
           await supabaseAdmin
             .from("appointments")
@@ -342,6 +367,18 @@ export async function POST(req: NextRequest) {
               updated_at: new Date().toISOString(),
             })
             .eq("id", apptId)
+            .eq("organization_id", orgId);
+        }
+        if (followupId && orgId) {
+          await supabaseAdmin
+            .from("patient_followups")
+            .update({
+              status: "cancelled",
+              ai_call_status: "declined",
+              ai_call_enabled: false,
+              updated_at: new Date().toISOString(),
+            })
+            .eq("id", followupId)
             .eq("organization_id", orgId);
         }
         if (orgId) {

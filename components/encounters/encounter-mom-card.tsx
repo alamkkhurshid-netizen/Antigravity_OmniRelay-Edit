@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { AlertTriangle, ChevronDown, ChevronUp, Clock, Eye, EyeOff, FileText, Sparkles } from "lucide-react";
+import { Activity, AlertTriangle, ChevronDown, ChevronUp, Clock, Eye, EyeOff, FileText, FlaskConical, ShieldAlert, Sparkles } from "lucide-react";
 import { formatDurationLabel, type ConsultationMomSummary } from "@/lib/encounters/mom-types";
 
 type EncounterMomCardProps = {
@@ -127,6 +127,43 @@ export function EncounterMomCard({
                 <AlertTriangle className="size-3" /> Warning signs:
               </span>
               {mom.warning_signs_explained.join(" · ")}
+            </div>
+          )}
+
+          {mom.recommended_tests && mom.recommended_tests.length > 0 && (
+            <div className="rounded-lg border border-teal-200 bg-teal-50/70 px-2.5 py-1.5 text-xs text-teal-950 space-y-1">
+              <span className="inline-flex items-center gap-1 font-bold uppercase tracking-wider text-teal-900">
+                <FlaskConical className="size-3" /> Pre-Visit Tests Advised
+              </span>
+              <ul className="list-disc pl-4 space-y-0.5">
+                {mom.recommended_tests.map((test, idx) => (
+                  <li key={idx}>
+                    <b>{test.test_name}</b>
+                    {test.prep_note ? ` — ${test.prep_note}` : ""}
+                    {test.prep_days_before_visit > 0
+                      ? ` (complete ~${test.prep_days_before_visit}d before review)`
+                      : ""}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {mom.vitals_to_monitor && mom.vitals_to_monitor.length > 0 && (
+            <div className="rounded-lg border border-indigo-200 bg-indigo-50/70 px-2.5 py-1.5 text-xs text-indigo-950">
+              <span className="inline-flex items-center gap-1 font-bold text-indigo-900 mr-1.5">
+                <Activity className="size-3" /> Track in Care Pass:
+              </span>
+              {mom.vitals_to_monitor.join(" · ")}
+            </div>
+          )}
+
+          {mom.sos_condition && (
+            <div className="rounded-lg border border-rose-200 bg-rose-50/80 px-2.5 py-1.5 text-xs text-rose-900">
+              <span className="inline-flex items-center gap-1 font-bold text-rose-800 mr-1.5">
+                <ShieldAlert className="size-3" /> Urgent SOS Rule:
+              </span>
+              {mom.sos_condition}
             </div>
           )}
 
