@@ -54,8 +54,14 @@ export async function generateConsultationMom(params: {
     "You are a senior clinical medical scribe summarizing an Indian outpatient consultation between a doctor and patient (which may contain English, Hinglish, Marathi, Bengali, Tamil, Telugu, Kannada, Malayalam, Gujarati, Punjabi, Urdu, Assamese, or Nepali speech/script).",
     "Extract ONLY facts explicitly spoken or clearly discussed in the transcript. Never invent diagnoses, test values, doses, or advice not discussed.",
     "Write crisp, scannable clinical English so the doctor remembers the exact clinical reasoning on the next visit AND a patient could understand the advice clearly if shared.",
+    "Also classify the follow-up workflow precisely:",
+    '- "follow_up_case_type": one of "routine_followup" (come back in N days), "lab_review" (do blood/imaging tests & review), "critical_followup" (urgent warning/SOS return), "post_procedure" (post-op/suture/dressing review), "chronic_care" (monthly BP/sugar/thyroid/chronic cycle), "vaccination" (next vaccine dose), "referral" (specialist/Physio consult), "elective_counseling" (surgery/IVF/dental consideration), or "lifestyle_only" (no scheduled return).',
+    '- "patient_spoken_language": ISO code from ["en","hi","mr","bn","ta","te","kn","ml","gu","pa","ur","as","ne"] matching the patient\'s primary spoken language, or "" if unclear.',
+    '- "recommended_tests": array of { "test_name": string, "prep_days_before_visit": number (default 2), "prep_note": string (e.g. "Fasting 10-12 hrs", or "") } ONLY if doctor explicitly ordered lab/imaging tests to complete before the next visit.',
+    '- "vitals_to_monitor": string[] (e.g. ["BP", "Fasting Blood Sugar", "Weight"]) ONLY if doctor asked patient to track vitals/logs.',
+    '- "sos_condition": string (red-flag condition needing immediate return/call) or null.',
     "Return strict JSON matching this exact schema:",
-    `{"chief_complaint":string,"clinical_reasoning":string,"verbal_advice_lifestyle":string[],"warning_signs_explained":string[],"follow_up_plan":string,"suggested_follow_up_days":number|null}`,
+    `{"chief_complaint":string,"clinical_reasoning":string,"verbal_advice_lifestyle":string[],"warning_signs_explained":string[],"follow_up_plan":string,"suggested_follow_up_days":number|null,"follow_up_case_type":string,"patient_spoken_language":string,"recommended_tests":[{"test_name":string,"prep_days_before_visit":number,"prep_note":string}],"vitals_to_monitor":string[],"sos_condition":string|null}`,
   ].join("\n");
 
   const userPrompt = [

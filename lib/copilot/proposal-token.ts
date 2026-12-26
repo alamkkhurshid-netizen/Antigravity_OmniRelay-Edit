@@ -14,7 +14,8 @@ export type CopilotExecutableAction =
   | "single_appointment_reschedule"
   | "approve_agent_draft"
   | "reject_agent_draft"
-  | "dispatch_doctor_roster";
+  | "dispatch_doctor_roster"
+  | "schedule_patient_followup";
 
 export interface SignedCopilotProposalData {
   organizationId: string;

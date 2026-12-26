@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
 import { requireClinicMember } from "@/lib/workspace";
 import { normalizeMomSummary } from "@/lib/encounters/mom-types";
+import {
+  scheduleFollowUpAutomationFromEncounter,
+  type EncounterAutomationPlanInput,
+} from "@/lib/encounters/followup-automation";
 
 type Payload = {
   id?: string;
@@ -11,12 +15,14 @@ type Payload = {
   diagnosis?: string;
   clinicalNote?: string;
   treatmentPlan?: string;
+  doctorName?: string | null;
   followUpAt?: string | null;
   followUpStatus?: string;
   momSummary?: unknown;
   transcriptText?: string | null;
   transcriptDurationSec?: number | null;
   shareMomWithPatient?: boolean;
+  automationPlan?: EncounterAutomationPlanInput | null;
 };
 
 const clean = (value: unknown) =>
@@ -68,7 +74,7 @@ export async function POST(request: Request) {
 
   const { data: patient } = await supabase
     .from("patient_profiles")
-    .select("id,care_communications_consent")
+    .select("id,full_name,phone,care_communications_consent")
     .eq("id", patientId)
     .eq("organization_id", organization.id)
     .maybeSingle();
@@ -76,11 +82,12 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Patient not found." }, { status: 404 });
   }
 
+  let linkedDoctorName = clean(payload.doctorName);
   const appointmentId = clean(payload.appointmentId);
   if (appointmentId) {
     const { data: appointment } = await supabase
       .from("appointments")
-      .select("id")
+      .select("id,resource:booking_resources(name)")
       .eq("id", appointmentId)
       .eq("patient_id", patientId)
       .eq("organization_id", organization.id)
@@ -90,6 +97,12 @@ export async function POST(request: Request) {
         { error: "The selected appointment does not belong to this patient." },
         { status: 400 },
       );
+    }
+    if (!linkedDoctorName) {
+      const resObj = Array.isArray((appointment as Record<string, unknown>).resource)
+        ? ((appointment as Record<string, unknown>).resource as Array<Record<string, unknown>>)[0]
+        : ((appointment as Record<string, unknown>).resource as Record<string, unknown> | null);
+      if (resObj?.name) linkedDoctorName = String(resObj.name);
     }
   }
 
@@ -145,37 +158,44 @@ export async function POST(request: Request) {
     );
   }
 
-  let reminderCreated = false;
-  let warning: string | null = schemaFallbackUsed
-    ? "Encounter saved, but MOM voice columns need SQL migration 20261224160000_consultation_mom_scribe.sql in Supabase."
-    : null;
-
-  if (followUpAt) {
-    const followUpTime = new Date(followUpAt).getTime();
-    const reminderTime = new Date(Math.max(Date.now() + 5 * 60_000, followUpTime - 24 * 60 * 60_000));
-    const { error: reminderError } = await supabase.from("care_reminders").insert({
-      organization_id: organization.id,
-      patient_id: patientId,
-      encounter_id: encounter.id,
-      reminder_type: "follow_up",
-      title: "Follow-up visit reminder",
-      instructions: "Please confirm or reschedule your follow-up visit with the clinic.",
-      schedule_kind: "one_time",
-      scheduled_for: reminderTime.toISOString(),
-      timezone: "Asia/Kolkata",
-      channel: "whatsapp",
-      status: "active",
-      consent_snapshot: patient.care_communications_consent,
-      next_run_at: reminderTime.toISOString(),
-      created_by: user.id,
-    });
-    reminderCreated = !reminderError;
-    if (!warning) {
-      if (reminderError) warning = "The visit was saved, but its follow-up reminder could not be scheduled.";
-      else if (!patient.care_communications_consent) warning = "The follow-up was scheduled, but delivery remains blocked until care consent is recorded.";
-    }
+  const warningParts: string[] = [];
+  if (schemaFallbackUsed) {
+    warningParts.push(
+      "Encounter saved, but MOM voice columns need SQL migration 20261224160000_consultation_mom_scribe.sql in Supabase.",
+    );
   }
-  return NextResponse.json({ encounter, reminderCreated, warning });
+
+  const autoRes = await scheduleFollowUpAutomationFromEncounter({
+    supabase,
+    organizationId: organization.id,
+    userId: user.id,
+    patientId,
+    patientName: patient.full_name,
+    patientPhone: patient.phone,
+    careConsent: patient.care_communications_consent,
+    encounterId: encounter.id,
+    doctorName: linkedDoctorName,
+    followUpAt,
+    momSummary: normalizedMom,
+    plan: payload.automationPlan ?? null,
+  });
+
+  if (autoRes.warnings.length > 0) {
+    warningParts.push(...autoRes.warnings);
+  } else if (followUpAt && !patient.care_communications_consent) {
+    warningParts.push("The follow-up was scheduled, but delivery remains blocked until care consent is recorded.");
+  }
+  const warning = warningParts.length > 0 ? warningParts.join(" ") : null;
+
+  return NextResponse.json({
+    encounter,
+    reminderCreated: autoRes.reminderCreated,
+    labReminderCreated: autoRes.labReminderCreated,
+    followupId: autoRes.followupId,
+    followupDeduplicated: autoRes.followupDeduplicated,
+    careTaskCreated: autoRes.careTaskCreated,
+    warning,
+  });
 }
 
 export async function PATCH(request: Request) {

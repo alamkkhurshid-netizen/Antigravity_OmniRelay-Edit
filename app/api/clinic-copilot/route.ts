@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { resolveAgentDraft } from "@/app/app/action-centre/actions";
 import { cleanEnvValue, fetchWithGeminiFallback } from "@/lib/ai/model-resolver";
+import { normalizeMomSummary } from "@/lib/encounters/mom-types";
+import { scheduleFollowUpAutomationFromEncounter } from "@/lib/encounters/followup-automation";
 import {
   COPILOT_TOOL_DECLARATIONS,
   executeCopilotTool,
@@ -410,6 +412,78 @@ export async function POST(request: Request) {
         });
       }
 
+      // 5. Schedule Follow-up & Day N-1 AI Call from MoM / Copilot
+      if (actionType === "schedule_patient_followup") {
+        const patientId = String(payload.patientId ?? "").trim();
+        const followUpAtIso = String(payload.followUpAtIso ?? "").trim();
+        const encounterId = payload.encounterId ? String(payload.encounterId) : null;
+        if (!patientId || !followUpAtIso || Number.isNaN(Date.parse(followUpAtIso))) {
+          return NextResponse.json({ error: "Invalid follow-up schedule proposal." }, { status: 400 });
+        }
+        const [{ data: patient }, { data: enc }] = await Promise.all([
+          admin
+            .from("patient_profiles")
+            .select("id,full_name,phone,care_communications_consent")
+            .eq("organization_id", orgId)
+            .eq("id", patientId)
+            .maybeSingle(),
+          encounterId
+            ? admin
+                .from("patient_encounters")
+                .select("id,mom_summary")
+                .eq("organization_id", orgId)
+                .eq("id", encounterId)
+                .maybeSingle()
+            : Promise.resolve({ data: null as { id: string; mom_summary: unknown } | null }),
+        ]);
+
+        if (!patient) {
+          return NextResponse.json({ error: "Patient record not found." }, { status: 404 });
+        }
+
+        const baseMom = enc?.mom_summary ? normalizeMomSummary(enc.mom_summary) : null;
+        const reasonOverride = payload.reason ? String(payload.reason).trim() : "";
+        const momForSchedule = baseMom
+          ? { ...baseMom, follow_up_plan: reasonOverride || baseMom.follow_up_plan }
+          : reasonOverride
+            ? normalizeMomSummary({ chief_complaint: reasonOverride, follow_up_plan: reasonOverride })
+            : null;
+
+        const autoRes = await scheduleFollowUpAutomationFromEncounter({
+          supabase: admin,
+          organizationId: orgId,
+          userId: user.id,
+          patientId: patient.id,
+          patientName: patient.full_name,
+          patientPhone: patient.phone,
+          careConsent: patient.care_communications_consent,
+          encounterId: enc?.id ?? null,
+          doctorName: payload.doctorName ? String(payload.doctorName) : null,
+          followUpAt: followUpAtIso,
+          momSummary: momForSchedule,
+          plan: {
+            enableFollowupCall: payload.enableVoiceCall !== false,
+            enableFollowupWhatsapp: true,
+            enableLabPrepReminders: true,
+            preferredLanguage: payload.preferredLanguage ? String(payload.preferredLanguage) : "",
+          },
+        });
+
+        revalidatePath("/app/contacts");
+        revalidatePath("/app/followups");
+        markCopilotProposalConsumed(orgId, idempotencyKey);
+        return NextResponse.json({
+          ok: true,
+          result: {
+            ok: true,
+            waSent: autoRes.reminderCreated ? 1 : 0,
+            callbackNeededCount: autoRes.followupId ? 1 : 0,
+            calendarUpdated: true,
+            summaryText: `Follow-up scheduled for ${patient.full_name}: ${autoRes.followupDeduplicated ? "Existing queue kept" : "Day N-1 AI Call queued"}${autoRes.labReminderCreated ? " + Pre-visit lab prep WA scheduled" : ""}.`,
+          },
+        });
+      }
+
       return NextResponse.json({ error: "Unsupported confirmed action type." }, { status: 400 });
     }
 
@@ -445,7 +519,7 @@ export async function POST(request: Request) {
       `1. Know everything about "${orgName}" ONLY by calling your live tools. Always query before quoting counts, doctor shifts, wallet balance, voice minutes, WhatsApp spend, cold-chain vaccines, reviews/GEO scores, campaigns, Action Centre items, or patient details. Never guess numbers.\n` +
       `2. If asked "what should I improve" or analytics questions, call get_clinic_analytics_and_recommendations first and deliver quantified recommendations grounded in "${orgName}"'s real funnel, wait times, delivery rates, and GEO visibility.\n` +
       `3. For multi-doctor hospitals (e.g. Doctor A wants to cancel today), pass doctorNameOrId cleanly so ONLY Doctor A is impacted. If a tool returns ambiguousDoctor or ambiguousLocation, immediately ask the user to pick from candidates.\n` +
-      `4. When the user requests any mutation (cancellations, single appointment cancel/reschedule, doctor leave, substitute handover, OPD delay, extra slots, walk-in token, queue nudge, health camp, Care Pass blast, or approving an AI draft), call the matching propose_* tool. Explain the preview counts clearly and tell them to click "Confirm & Execute" on the card below.\n` +
+      `4. When the user requests any mutation (cancellations, single appointment cancel/reschedule, doctor leave, substitute handover, OPD delay, extra slots, walk-in token, queue nudge, health camp, Care Pass blast, scheduling a MoM follow-up/AI call, or approving an AI draft), call the matching propose_* tool. Explain the preview counts clearly and tell them to click "Confirm & Execute" on the card below.\n` +
       `5. Never diagnose, prescribe medicines, or bypass role permissions.\n` +
       `6. Keep replies crisp, accurate, and easy to read or hear via voice (plain text, no # or * markdown clutter).`;
 

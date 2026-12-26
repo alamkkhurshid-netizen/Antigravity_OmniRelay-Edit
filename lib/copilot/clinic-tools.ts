@@ -492,6 +492,35 @@ export const COPILOT_TOOL_DECLARATIONS = [
       },
     },
   },
+  {
+    name: "get_patient_mom_and_followups",
+    description:
+      "Read a patient's latest Consultation MoM summary (follow_up_plan, suggested_follow_up_days, recommended_tests, vitals_to_monitor) and active scheduled AI Voice/WhatsApp follow-ups by patient name or mobile digits.",
+    parameters: {
+      type: "OBJECT",
+      properties: {
+        searchQuery: { type: "STRING", description: "Patient full/partial name or mobile digits." },
+      },
+      required: ["searchQuery"],
+    },
+  },
+  {
+    name: "propose_schedule_followup_from_mom",
+    description:
+      "Stage a signed confirmation card to schedule an automated Day N-1 AI Voice Booking Call + WhatsApp reminder + optional pre-visit Lab Prep reminder for a patient based on doctor's instructions or latest MoM.",
+    parameters: {
+      type: "OBJECT",
+      properties: {
+        patientId: { type: "STRING", description: "Patient UUID from patient_profiles." },
+        followUpDays: { type: "NUMBER", description: "Days from today for target review visit (e.g. 10)." },
+        doctorName: { type: "STRING", description: "Optional doctor name." },
+        reason: { type: "STRING", description: "Reason or tests advised before review." },
+        preferredLanguage: { type: "STRING", description: "Optional language code (en, hi, bn, mr, ta, te, kn, ml, gu, pa, ur)." },
+        enableVoiceCall: { type: "BOOLEAN", description: "Schedule Day N-1 outbound Maya booking call (default true)." },
+      },
+      required: ["patientId", "followUpDays"],
+    },
+  },
 ];
 
 export async function executeCopilotTool(
@@ -1995,6 +2024,164 @@ export async function executeCopilotTool(
         "dispatch_doctor_roster",
         `Dispatch Doctor Daily Rosters (${dateKey})`,
         { date: dateKey },
+        idempotencyKey,
+        preview
+      ),
+    };
+  }
+
+  // =========================================================================
+  // 11. PATIENT MOM + SCHEDULED FOLLOW-UPS READ & PROPOSAL
+  // =========================================================================
+  if (toolName === "get_patient_mom_and_followups") {
+    const rawQ = String(args.searchQuery ?? "").trim();
+    if (rawQ.length < 2) {
+      return { output: { error: "Provide patient name or at least 4 mobile digits." } };
+    }
+    const digits = rawQ.replace(/\D/g, "");
+    let pQuery = ctx.admin
+      .from("patient_profiles")
+      .select("id,full_name,phone,care_communications_consent")
+      .eq("organization_id", ctx.organizationId)
+      .limit(5);
+
+    if (digits.length >= 4) {
+      pQuery = pQuery.ilike("phone", `%${digits.slice(-10)}%`);
+    } else {
+      pQuery = pQuery.ilike("full_name", `%${rawQ}%`);
+    }
+
+    const { data: patients } = await pQuery;
+    const rows = patients ?? [];
+    if (rows.length === 0) {
+      return { output: { patientsFound: 0, matches: [] } };
+    }
+
+    const patientIds = rows.map((p) => String(p.id));
+    const phones = rows.map((p) => String(p.phone ?? "")).filter(Boolean);
+
+    const [{ data: encounters }, { data: followups }] = await Promise.all([
+      ctx.admin
+        .from("patient_encounters")
+        .select("id,patient_id,occurred_at,diagnosis,follow_up_at,follow_up_status,mom_summary")
+        .eq("organization_id", ctx.organizationId)
+        .in("patient_id", patientIds)
+        .order("occurred_at", { ascending: false })
+        .limit(8),
+      phones.length > 0
+        ? ctx.admin
+            .from("patient_followups")
+            .select("id,patient_name,patient_phone,doctor_name,followup_type,reason,due_at,status,preferred_language,ai_call_enabled,ai_call_status")
+            .eq("organization_id", ctx.organizationId)
+            .in("patient_phone", phones)
+            .order("due_at", { ascending: true })
+            .limit(8)
+        : Promise.resolve({ data: [] as Record<string, unknown>[] }),
+    ]);
+
+    return {
+      output: {
+        patientsFound: rows.length,
+        matches: rows.map((p) => ({
+          patientId: p.id,
+          patientName: p.full_name,
+          phoneMasked: p.phone ? `${String(p.phone).slice(0, 4)}****${String(p.phone).slice(-3)}` : "none",
+          careConsent: p.care_communications_consent,
+          recentEncounters: (encounters ?? [])
+            .filter((e) => e.patient_id === p.id)
+            .slice(0, 3)
+            .map((e) => ({
+              encounterId: e.id,
+              occurredAt: e.occurred_at,
+              diagnosis: e.diagnosis,
+              followUpAt: e.follow_up_at,
+              followUpStatus: e.follow_up_status,
+              momSummary: e.mom_summary ?? null,
+            })),
+        })),
+        activeFollowUps: (followups ?? []).map((f) => ({
+          id: f.id,
+          patientName: f.patient_name,
+          doctorName: f.doctor_name,
+          type: f.followup_type,
+          reason: f.reason,
+          dueAt: f.due_at,
+          status: f.status,
+          preferredLanguage: f.preferred_language,
+          aiCallEnabled: f.ai_call_enabled,
+          aiCallStatus: f.ai_call_status,
+        })),
+      },
+    };
+  }
+
+  if (toolName === "propose_schedule_followup_from_mom") {
+    const patientId = String(args.patientId ?? "").trim();
+    const rawDays = Number(args.followUpDays);
+    const followUpDays = Number.isFinite(rawDays) && rawDays >= 1 && rawDays <= 365 ? Math.round(rawDays) : 0;
+    if (!patientId || followUpDays < 1) {
+      return { output: { error: "Valid patientId and followUpDays (1-365) are required." } };
+    }
+    const { data: patient } = await ctx.admin
+      .from("patient_profiles")
+      .select("id,full_name,phone,care_communications_consent")
+      .eq("organization_id", ctx.organizationId)
+      .eq("id", patientId)
+      .maybeSingle();
+
+    if (!patient) {
+      return { output: { error: "Patient record not found in this clinic workspace." } };
+    }
+
+    const { data: latestEnc } = await ctx.admin
+      .from("patient_encounters")
+      .select("id,diagnosis,mom_summary")
+      .eq("organization_id", ctx.organizationId)
+      .eq("patient_id", patientId)
+      .order("occurred_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    const targetDate = new Date(Date.now() + followUpDays * 24 * 60 * 60_000);
+    targetDate.setUTCHours(4, 30, 0, 0); // 10:00 AM IST
+    const followUpAtIso = targetDate.toISOString();
+    const enableVoiceCall = args.enableVoiceCall !== false && Boolean(patient.care_communications_consent && patient.phone);
+    const preferredLanguage = String(
+      args.preferredLanguage ?? (latestEnc?.mom_summary as Record<string, unknown> | null)?.patient_spoken_language ?? "",
+    ).trim();
+
+    const idempotencyKey = `copilot_followup_${patientId}_${followUpDays}_${Date.now()}`;
+    const preview: QuickActionPreviewResult = {
+      actionType: "queue_nudge",
+      clinicMode: entities.clinicMode,
+      scopeSummary: `Follow-up for ${patient.full_name} in ${followUpDays}d (${targetDate.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" })})`,
+      totalAffected: 1,
+      whatsappReady: patient.care_communications_consent && patient.phone ? 1 : 0,
+      sessionFreeCount: 0,
+      templateRequiredCount: 1,
+      templateApproved: true,
+      templateName: "omnirelay_express_followup_reminder",
+      callbackNeededCount: enableVoiceCall ? 1 : 0,
+      callbacks: [],
+      warnings: patient.care_communications_consent ? [] : ["Patient opted out of care communications."],
+      estimatedCostLabel: enableVoiceCall ? "1 AI Call (Day N-1) + 1 WA Reminder" : "1 WA Reminder Only",
+    };
+
+    return {
+      output: { previewReady: true, preview },
+      pendingProposal: buildProposal(
+        ctx,
+        "schedule_patient_followup",
+        `Schedule Follow-Up & AI Call (${patient.full_name} · +${followUpDays}d)`,
+        {
+          patientId: patient.id,
+          encounterId: latestEnc?.id ?? null,
+          followUpAtIso,
+          doctorName: args.doctorName ? String(args.doctorName).trim() : null,
+          reason: args.reason ? String(args.reason).trim() : latestEnc?.diagnosis ?? null,
+          preferredLanguage,
+          enableVoiceCall,
+        },
         idempotencyKey,
         preview
       ),

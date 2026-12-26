@@ -13,7 +13,11 @@ import { LabSummaryCard } from "@/components/ocr/lab-summary-card";
 import { PatientImmunizationPanel } from "@/components/immunization/patient-immunization-panel";
 import { ConsultationVoiceRecorder } from "@/components/encounters/consultation-voice-recorder";
 import { EncounterMomCard } from "@/components/encounters/encounter-mom-card";
-import { deriveFollowUpLocalInput, type ConsultationMomSummary } from "@/lib/encounters/mom-types";
+import {
+  deriveFollowUpLocalInput,
+  INDIA_METRO_CONSULTATION_LANGUAGES,
+  type ConsultationMomSummary,
+} from "@/lib/encounters/mom-types";
 import type { ParsedMedicineItem } from "@/lib/ocr/types";
 import {
   Activity,
@@ -178,6 +182,10 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
   const [encounterDurationSec,setEncounterDurationSec]=useState(0);
   const [encounterMomSummary,setEncounterMomSummary]=useState<ConsultationMomSummary|null>(null);
   const [encounterShareMom,setEncounterShareMom]=useState(false);
+  const [encounterAutoVoiceCall,setEncounterAutoVoiceCall]=useState(true);
+  const [encounterAutoWhatsapp,setEncounterAutoWhatsapp]=useState(true);
+  const [encounterAutoLabPrep,setEncounterAutoLabPrep]=useState(true);
+  const [encounterPreferredLang,setEncounterPreferredLang]=useState("");
   const [togglingMomId,setTogglingMomId]=useState<string|null>(null);
   const [crmCropFile,setCrmCropFile]=useState<File|null>(null);
   const [crmScanningRx,setCrmScanningRx]=useState(false);
@@ -300,15 +308,28 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
       treatmentPlan:encounterTreatmentPlan,followUpAt:data.get("followUpAt")||null,
       momSummary:encounterMomSummary,transcriptText:encounterTranscript||null,
       transcriptDurationSec:encounterDurationSec||null,shareMomWithPatient:encounterShareMom,
+      automationPlan:{
+        enableFollowupCall:encounterAutoVoiceCall,
+        enableFollowupWhatsapp:encounterAutoWhatsapp,
+        enableLabPrepReminders:encounterAutoLabPrep,
+        preferredLanguage:encounterPreferredLang,
+      },
     })});
-    const result=await response.json().catch(()=>({})) as {encounter?:PatientEncounter;reminderCreated?:boolean;warning?:string|null;error?:string};
+    const result=await response.json().catch(()=>({})) as {encounter?:PatientEncounter;reminderCreated?:boolean;labReminderCreated?:boolean;followupId?:string|null;followupDeduplicated?:boolean;careTaskCreated?:boolean;warning?:string|null;error?:string};
     if(!response.ok||!result.encounter)setError(result.error??"Clinical record could not be saved.");
     else{
       setEncounterRows((current)=>[result.encounter!,...current]);
       setRecording(false);setEncounterFollowUpAt("");
       setEncounterDiagnosis("");setEncounterClinicalNote("");setEncounterTreatmentPlan("");
       setEncounterTranscript("");setEncounterDurationSec(0);setEncounterMomSummary(null);setEncounterShareMom(false);
-      setNotice(result.warning??(result.reminderCreated?"Visit saved and the follow-up reminder was scheduled automatically.":"Clinical visit saved."));
+      setEncounterAutoVoiceCall(true);setEncounterAutoWhatsapp(true);setEncounterAutoLabPrep(true);setEncounterPreferredLang("");
+      const scheduledBits=[
+        result.followupId?(result.followupDeduplicated?"Existing follow-up kept (deduped)":"Day N-1 AI Voice booking queued"):"",
+        result.reminderCreated?"WA reminder queued":"",
+        result.labReminderCreated?"Lab prep reminder queued":"",
+        result.careTaskCreated?"Care task created":"",
+      ].filter(Boolean);
+      setNotice(result.warning??(scheduledBits.length>0?`Visit saved: ${scheduledBits.join(" · ")}.`:"Clinical visit saved."));
     }
     setSaving(false);
   }
@@ -726,6 +747,10 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
     setEncounterDurationSec(0);
     setEncounterMomSummary(null);
     setEncounterShareMom(false);
+    setEncounterAutoVoiceCall(true);
+    setEncounterAutoWhatsapp(true);
+    setEncounterAutoLabPrep(true);
+    setEncounterPreferredLang("");
   }
 
   function openMode(mode:"record"|"edit"|"prescribe"|"upload"|"task"|"care_plan"|"family"|"voice_followup"|"none", tab?:"overview"|"summary"|"chat"|"history"|"care") {
@@ -1320,8 +1345,48 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
                   if(!encounterFollowUpAt&&mom.suggested_follow_up_days){
                     setEncounterFollowUpAt(deriveFollowUpLocalInput(mom.suggested_follow_up_days));
                   }
+                  if(mom.patient_spoken_language){
+                    setEncounterPreferredLang(mom.patient_spoken_language);
+                  }
                 }}
               />
+              {(encounterMomSummary||encounterFollowUpAt)&&(
+                <div className="rounded-xl border border-indigo-200 bg-indigo-50/70 p-3 space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-900">
+                      MoM Follow-Up Automation Plan (Uncheck to Opt Out)
+                    </span>
+                    <select
+                      aria-label="Patient spoken language for follow-up calls"
+                      value={encounterPreferredLang}
+                      onChange={(e)=>setEncounterPreferredLang(e.target.value)}
+                      className="h-7 rounded-lg border border-indigo-200 bg-white px-2 text-[11px] font-semibold text-slate-700"
+                    >
+                      {INDIA_METRO_CONSULTATION_LANGUAGES.map((l)=>(
+                        <option key={l.code||"auto"} value={l.code}>
+                          {l.code?`Call/WA in ${l.label}`:"Clinic Default Language"}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <label className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-800 cursor-pointer">
+                      <input type="checkbox" checked={encounterAutoVoiceCall} onChange={(e)=>setEncounterAutoVoiceCall(e.target.checked)} className="size-3.5 accent-indigo-600"/>
+                      <span>Day N-1 AI Voice Booking Call</span>
+                    </label>
+                    <label className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-800 cursor-pointer">
+                      <input type="checkbox" checked={encounterAutoWhatsapp} onChange={(e)=>setEncounterAutoWhatsapp(e.target.checked)} className="size-3.5 accent-indigo-600"/>
+                      <span>WhatsApp Visit Reminder</span>
+                    </label>
+                    {(encounterMomSummary?.recommended_tests?.length??0)>0&&(
+                      <label className="inline-flex items-center gap-1.5 rounded-lg border border-teal-200 bg-teal-50 px-2.5 py-1.5 text-xs font-semibold text-teal-900 cursor-pointer">
+                        <input type="checkbox" checked={encounterAutoLabPrep} onChange={(e)=>setEncounterAutoLabPrep(e.target.checked)} className="size-3.5 accent-teal-600"/>
+                        <span>Pre-Visit Lab Prep ({encounterMomSummary!.recommended_tests!.map((t)=>t.test_name).join(", ")})</span>
+                      </label>
+                    )}
+                  </div>
+                </div>
+              )}
               <label className={labelCls}>Linked appointment<select name="appointmentId" defaultValue="" className={inputCls}><option value="">No linked appointment</option>{timeline.map((item)=><option key={item.id} value={item.id}>{dateLabel(item.starts_at)} · {item.service?.name||"Appointment"}</option>)}</select></label>
               <label className={labelCls}>Diagnosis / assessment<input name="diagnosis" value={encounterDiagnosis} onChange={(e)=>setEncounterDiagnosis(e.target.value)} placeholder="e.g. Type 2 diabetes review" className={inputCls}/></label>
               <label className={labelCls}>Clinical note<textarea name="clinicalNote" rows={3} value={encounterClinicalNote} onChange={(e)=>setEncounterClinicalNote(e.target.value)} placeholder="Symptoms, observations and outcome" required className={textareaCls}/></label>
