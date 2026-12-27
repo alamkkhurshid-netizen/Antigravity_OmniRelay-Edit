@@ -22,7 +22,7 @@
         "pricing-plans-myna-voice"
       ],
       "rag_impact": "guide_only",
-      "verified_by": ["typecheck (0 errors)", "ESLint (0 errors)", "node --test suites", "validate:migrations", "test_pii_logging_guard.py (12/12)"]
+      "verified_by": ["next build (0 errors)", "typecheck (0 errors)", "ESLint (0 errors)", "27/27 node --test suites", "validate:migrations (268 files)", "test_pii_logging_guard.py (12/12)"]
     },
     {
       "id": "2026-12-26-ai-guide-product-mastery",

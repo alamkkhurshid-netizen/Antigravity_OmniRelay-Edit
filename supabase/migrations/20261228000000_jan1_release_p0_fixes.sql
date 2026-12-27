@@ -484,8 +484,8 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_patient_voice_tx_call_debit_unique
 CREATE OR REPLACE FUNCTION public.debit_patient_voice_call_run(
   p_call_run_id uuid,
   p_duration_seconds integer,
-  p_final_status text,
-  p_dtmf_or_intent text DEFAULT NULL
+  p_dtmf_or_intent text,
+  p_final_status text
 ) RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
