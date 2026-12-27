@@ -15,6 +15,10 @@ const SynthyconVoiceWidget = dynamic(
   () => import("./SynthyconVoiceWidget").then((m) => m.SynthyconVoiceWidget),
   { ssr: false }
 );
+const SynthyconGuide = dynamic(
+  () => import("../omni-relay-guide").then((m) => m.SynthyconGuide),
+  { ssr: false }
+);
 
 const INTERNAL_PREFIXES = [
   "/app",
@@ -48,6 +52,9 @@ export function MarketingSiteChrome() {
     <>
       {!isLogin && <AutoLeadPopup />}
       {!isLogin && <SynthyconVoiceWidget />}
+      {(isLogin || pathname.startsWith("/pricing")) && (
+        <SynthyconGuide copilotAllowed={false} guideOnly={true} />
+      )}
       <CookieConsentBanner />
     </>
   );

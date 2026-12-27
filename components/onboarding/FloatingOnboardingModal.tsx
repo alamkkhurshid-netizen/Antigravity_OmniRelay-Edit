@@ -1,8 +1,14 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { X } from "lucide-react";
+
+const SynthyconGuide = dynamic(
+  () => import("../omni-relay-guide").then((m) => m.SynthyconGuide),
+  { ssr: false }
+);
 import { createClient } from "@/lib/supabase/client";
 import { normalizePlanId, type SubscriptionPlanId } from "@/lib/billing/subscription";
 import {
@@ -788,6 +794,7 @@ export function FloatingOnboardingModal({
           </div>
         </div>
       </div>
+      {mode === "standalone" && <SynthyconGuide copilotAllowed={false} guideOnly={true} />}
     </div>
   );
 }

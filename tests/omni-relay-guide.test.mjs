@@ -38,5 +38,5 @@ test("OmniRelay Guide keeps CTO-style page help separate from tenant data", asyn
   assert.match(panel, /Practical help, in context/);
   assert.match(panel, /Verified product help/);
   assert.match(panel, /Do not enter patient, customer, payment or secret data/);
-  assert.match(shell, /<SynthyconGuide \/>/);
+  assert.match(shell, /<SynthyconGuide\b/);
 });

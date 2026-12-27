@@ -87,13 +87,19 @@ function extractGuideActions(rawText: string): { cleanText: string; actions: Gui
   return { cleanText: withoutTags, actions: actions.slice(0, 2) };
 }
 
-export function SynthyconGuide({ copilotAllowed = true }: { copilotAllowed?: boolean }) {
+export function SynthyconGuide({
+  copilotAllowed = true,
+  guideOnly = false,
+}: {
+  copilotAllowed?: boolean;
+  guideOnly?: boolean;
+}) {
   const pathname = usePathname();
   const context = guideContextForPath(pathname);
   const supportHref = `mailto:${guideSupport.email}?subject=${encodeURIComponent(`Synthycon Guide support — ${context.title}`)}`;
 
   const [open, setOpen] = useState(false);
-  const [mode, setMode] = useState<"copilot" | "guide">(copilotAllowed ? "copilot" : "guide");
+  const [mode, setMode] = useState<"copilot" | "guide">(!guideOnly && copilotAllowed ? "copilot" : "guide");
   const [voiceSpeak, setVoiceSpeak] = useState(false);
 
   const [question, setQuestion] = useState("");
@@ -454,19 +460,21 @@ export function SynthyconGuide({ copilotAllowed = true }: { copilotAllowed?: boo
     <>
       <button
         type="button"
-        className="fixed bottom-20 right-4 z-30 lg:bottom-4 flex items-center gap-2 rounded-full border border-slate-700/70 bg-slate-900/95 px-3.5 py-2 text-white shadow-lg transition-all duration-200 hover:-translate-y-0.5 hover:bg-slate-800 hover:shadow-xl cursor-pointer backdrop-blur-sm"
+        className="fixed bottom-20 right-4 z-[65] lg:bottom-4 flex items-center gap-2 rounded-full border border-slate-700/70 bg-slate-900/95 px-3.5 py-2 text-white shadow-lg transition-all duration-200 hover:-translate-y-0.5 hover:bg-slate-800 hover:shadow-xl cursor-pointer backdrop-blur-sm"
         onClick={() => setOpen(true)}
         aria-label="AI Copilot & Guide — Open Synthycon Guide"
       >
         <div className="grid size-6 place-items-center rounded-full bg-gradient-to-br from-[#2E37A4] to-[#0F766E]">
           <Sparkles aria-hidden="true" className="size-3.5 text-white" />
         </div>
-        <span className="text-xs font-bold tracking-tight">AI Copilot & Guide</span>
+        <span className="text-xs font-bold tracking-tight">
+          {guideOnly ? "Need Help? Ask AI Guide" : "AI Copilot & Guide"}
+        </span>
       </button>
 
       {open && (
         <aside
-          className="fixed bottom-4 right-4 z-50 flex h-[min(640px,calc(100vh-2rem))] w-[min(420px,calc(100vw-2rem))] flex-col overflow-hidden rounded-[24px] border border-slate-200/80 bg-white/98 text-slate-900 shadow-2xl backdrop-blur-xl"
+          className="fixed bottom-4 right-4 z-[70] flex h-[min(640px,calc(100vh-2rem))] w-[min(420px,calc(100vw-2rem))] flex-col overflow-hidden rounded-[24px] border border-slate-200/80 bg-white/98 text-slate-900 shadow-2xl backdrop-blur-xl"
           aria-label="Synthycon Guide"
         >
           {/* Header */}
@@ -518,37 +526,39 @@ export function SynthyconGuide({ copilotAllowed = true }: { copilotAllowed?: boo
               </div>
             </div>
 
-            {/* Dual Mode Switch */}
-            <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-slate-100 p-1">
-              <button
-                type="button"
-                onClick={() => {
-                  setMode("copilot");
-                  setError("");
-                }}
-                className={`rounded-lg py-1.5 text-xs font-semibold transition cursor-pointer ${
-                  mode === "copilot"
-                    ? "bg-white text-[#2E37A4] shadow-xs"
-                    : "text-slate-600 hover:text-slate-900"
-                }`}
-              >
-                Clinic Copilot (Live)
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setMode("guide");
-                  setError("");
-                }}
-                className={`rounded-lg py-1.5 text-xs font-semibold transition cursor-pointer ${
-                  mode === "guide"
-                    ? "bg-white text-[#2E37A4] shadow-xs"
-                    : "text-slate-600 hover:text-slate-900"
-                }`}
-              >
-                Product Guide (Docs)
-              </button>
-            </div>
+            {/* Dual Mode Switch (hidden on pre-workspace / public pages so Support Guide works cleanly) */}
+            {!guideOnly && (
+              <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-slate-100 p-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode("copilot");
+                    setError("");
+                  }}
+                  className={`rounded-lg py-1.5 text-xs font-semibold transition cursor-pointer ${
+                    mode === "copilot"
+                      ? "bg-white text-[#2E37A4] shadow-xs"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  Clinic Copilot (Live)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode("guide");
+                    setError("");
+                  }}
+                  className={`rounded-lg py-1.5 text-xs font-semibold transition cursor-pointer ${
+                    mode === "guide"
+                      ? "bg-white text-[#2E37A4] shadow-xs"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  Product Guide (Docs)
+                </button>
+              </div>
+            )}
 
             <p className="text-xs leading-relaxed text-slate-500">
               {mode === "copilot" ? (

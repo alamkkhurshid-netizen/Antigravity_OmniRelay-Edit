@@ -61,6 +61,48 @@ function cardToGuideContext(card: KnowledgeCard): GuideContext {
 export const OMNIRELAY_KNOWLEDGE: GuideContext[] = [
   ...OMNIRELAY_MASTER_KNOWLEDGE.map(cardToGuideContext),
   {
+    id: "onboarding_setup",
+    title: "Clinic Onboarding & Plivo / Exotel Voice Activation",
+    paths: ["/onboarding", "/login", "/pricing"],
+    keywords: [
+      "onboarding",
+      "csv",
+      "excel",
+      "30 doctors",
+      "did",
+      "assigned did",
+      "plivo",
+      "exotel",
+      "call forwarding",
+      "autopay",
+      "trial",
+      "mandate",
+      "upi",
+      "whatsapp",
+    ],
+    overview:
+      "The SynthyCon floating onboarding wizard configures your plan, clinic details, bulk OPD doctor roster (CSV/Excel or 1-by-1), multi-select patient payments (UPI / Pay at Clinic / Gateway), Maya Voice AI, and WhatsApp Cloud before final card/UPI mandate verification.",
+    why: "Setting up your entire clinic first ensures everything is 100% operational immediately after activation with zero post-onboarding hunting through settings.",
+    use: [
+      "Bulk Doctors: Click Sample CSV or Sample Excel in Step 3 to format up to 35 chambers & 200 doctors at once.",
+      "Patient Pay: Enable Direct Clinic UPI + Pay at Clinic together (multi-select) so patients can pick either option.",
+      "Voice AI Call Forwarding (Plivo / Exotel): An Assigned DID is a virtual phone number connected to your Plivo (/plivo/answer) or Exotel (/incoming) voice server. Clinics dial *401*<DID> (Jio) or **61*<DID># (Airtel/Vi) to forward unanswered calls to Maya.",
+      "Trial Mandate: 7-day trials authorize only a ₹1 refundable UPI AutoPay or Card verification today; ₹0 plan fee is charged for 7 days and you can cancel free in 1 click inside Plans & Billing.",
+    ],
+    examples: [
+      "Ask: 'How does call forwarding work with Plivo vs Exotel?'",
+      "Ask: 'Can I enable both Direct UPI and Pay at Clinic?'",
+    ],
+    mistakes: [
+      "Forwarding an Indian SIM to an outbound-only international number — always use an Indian inbound DID (Exotel 080 / Plivo India DID) linked to the voice server.",
+    ],
+    suggestions: [
+      "What does Assigned DID mean & how do I forward calls with Plivo?",
+      "How does the 7-day trial ₹1 verification & free cancel work?",
+      "How do I upload 30 doctors via CSV/Excel cleanly?",
+    ],
+  },
+  {
     id: "notifications",
     title: "Notifications and daily attention",
     paths: [],
