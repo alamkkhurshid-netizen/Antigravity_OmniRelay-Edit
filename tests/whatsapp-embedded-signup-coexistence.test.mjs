@@ -41,6 +41,12 @@ test("Meta popup opens in the original click gesture",async()=>{
   assert.match(connect,/business\.facebook\.com/);
 });
 
+test("fresh SIM pending_registration keeps user in Step 6 until 6-digit PIN completes",async()=>{
+  const waStep=await readFile(new URL("components/onboarding/steps/WhatsappStep.tsx",root),"utf8");
+  assert.match(waStep,/info\?\.status === "pending_registration"/);
+  assert.match(waStep,/setLivePhoneId/);
+});
+
 test("embedded signup backend discovers missing WABA or phone ID via Meta debug_token",async()=>{
   const route=await readFile(new URL("app/api/whatsapp/embedded-signup/route.ts",root),"utf8");
   const edge=await readFile(new URL("supabase/functions/whatsapp-management/embedded_signup.ts",root),"utf8");

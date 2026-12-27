@@ -63,7 +63,7 @@ export function WhatsAppConnect({
   phoneNumberId?: string | null;
   lastError?: string | null;
   onboardingMode?: string | null;
-  onConnected?: (info?: { phoneNumber?: string; status?: string }) => void;
+  onConnected?: (info?: { phoneNumber?: string; phoneNumberId?: string; status?: string }) => void;
 }) {
   const router = useRouter();
   const signupData = useRef<SignupData>({});
@@ -293,6 +293,7 @@ export function WhatsAppConnect({
     const result = (await finalizeResponse.json().catch(() => ({}))) as {
       error?: string;
       phoneNumber?: string;
+      phoneNumberId?: string;
       status?: string;
     };
     if (!finalizeResponse.ok) {
@@ -308,7 +309,11 @@ export function WhatsAppConnect({
     } else {
       setMessage(`Connected${result.phoneNumber ? `: ${result.phoneNumber}` : ""}.`);
     }
-    onConnected?.({ phoneNumber: result.phoneNumber, status: result.status });
+    onConnected?.({
+      phoneNumber: result.phoneNumber,
+      phoneNumberId: result.phoneNumberId || ids.phoneNumberId,
+      status: result.status,
+    });
     router.refresh();
   }
 

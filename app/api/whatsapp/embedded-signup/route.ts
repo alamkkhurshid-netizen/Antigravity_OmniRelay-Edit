@@ -232,6 +232,7 @@ export async function POST(request: Request) {
     connected: true,
     status: initialStatus,
     phoneNumber: result.extra?.phone_number ?? result.address,
+    phoneNumberId: resolvedPhoneNumberId,
     verifiedName: result.extra?.verified_name,
   });
 }

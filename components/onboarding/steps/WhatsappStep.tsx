@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { CheckCircle2, MessageSquare, ShieldCheck } from "lucide-react";
 import { WhatsAppConnect } from "@/app/app/integrations/whatsapp-connect";
 
@@ -28,6 +29,14 @@ export function WhatsappStep({
   onBack?: () => void;
   isLastStep?: boolean;
 }) {
+  const [liveStatus, setLiveStatus] = useState<string | undefined>(connectionStatus);
+  const [liveAddress, setLiveAddress] = useState<string | null | undefined>(displayAddress);
+  const [livePhoneId, setLivePhoneId] = useState<string | null | undefined>(phoneNumberId);
+  const effectiveStatus = liveStatus ?? connectionStatus;
+  const effectiveAddress = liveAddress ?? displayAddress;
+  const effectivePhoneId = livePhoneId ?? phoneNumberId;
+  const effectiveConnected =
+    connected && effectiveStatus !== "pending_registration";
   return (
     <div className="space-y-4">
       <div>
@@ -42,11 +51,11 @@ export function WhatsappStep({
         </p>
       </div>
 
-      {connected ? (
+      {effectiveConnected ? (
         <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 space-y-2">
           <div className="flex items-center gap-2 text-sm font-semibold text-emerald-900">
             <CheckCircle2 className="size-5 text-emerald-600 shrink-0" />
-            <span>WhatsApp Cloud Connected {displayAddress ? `(${displayAddress})` : ""}</span>
+            <span>WhatsApp Cloud Connected {effectiveAddress ? `(${effectiveAddress})` : ""}</span>
           </div>
           <p className="text-xs text-emerald-800">
             Meta templates, Day-1 Care Pass invites &amp; appointment concierge auto-map as soon as your suite activates.
@@ -58,13 +67,23 @@ export function WhatsappStep({
             <WhatsAppConnect
               appId={metaAppId}
               configurationId={metaConfigId}
-              connected={connected}
-              connectionStatus={connectionStatus}
-              displayAddress={displayAddress}
-              phoneNumberId={phoneNumberId}
+              connected={effectiveConnected}
+              connectionStatus={effectiveStatus}
+              displayAddress={effectiveAddress}
+              phoneNumberId={effectivePhoneId}
               lastError={lastError}
               onboardingMode="embedded"
-              onConnected={onConnectedContinue}
+              onConnected={(info) => {
+                if (info?.phoneNumber) setLiveAddress(info.phoneNumber);
+                if (info?.phoneNumberId) setLivePhoneId(info.phoneNumberId);
+                if (info?.status) setLiveStatus(info.status);
+                // Fresh numbers enter pending_registration first so the owner enters
+                // their 6-digit Cloud API PIN right here before advancing to Step 7.
+                if (info?.status === "pending_registration") {
+                  return;
+                }
+                onConnectedContinue();
+              }}
             />
           ) : (
             <div className="flex items-start gap-2.5 text-xs text-slate-600">
@@ -92,7 +111,7 @@ export function WhatsappStep({
               ← Back
             </button>
           )}
-          {!connected && (
+          {!effectiveConnected && (
             <button
               type="button"
               onClick={onDefer}
@@ -103,7 +122,7 @@ export function WhatsappStep({
           )}
         </div>
 
-        {connected ? (
+        {effectiveConnected ? (
           <button
             type="button"
             onClick={onConnectedContinue}
