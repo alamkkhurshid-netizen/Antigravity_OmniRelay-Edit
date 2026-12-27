@@ -80,7 +80,7 @@ export async function POST(request: Request) {
     ent?.max_workspaces ?? 1,
     planDef.maxLocations,
     Number(body.branchCount || 1),
-    5 // Allow up to 5 OPD chambers within a clinic location
+    35 // Support up to 35 OPD chambers inside a hospital/clinic roster import
   );
 
   // Clean up uncustomized placeholder provider when real onboarding doctors arrive
@@ -179,32 +179,34 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: resultObj.errors?.[0]?.message || "Doctor schedule validation failed.", details: resultObj.errors }, { status: 400 });
   }
 
-  // Persist consultation fees & extra doctor metadata if provided
-  for (const row of newRowsOnly) {
-    if (row.consultation_fee || row.qualifications || row.registration_number || row.biography || row.experience_years || (row.languages && row.languages.length)) {
-      const { data: resRow } = await admin
-        .from("booking_resources")
-        .select("id")
-        .eq("organization_id", organization.id)
-        .ilike("name", row.doctor_name)
-        .maybeSingle();
+  // Persist consultation fees & extra doctor metadata in parallel
+  await Promise.all(
+    newRowsOnly.map(async (row) => {
+      if (row.consultation_fee || row.qualifications || row.registration_number || row.biography || row.experience_years || (row.languages && row.languages.length)) {
+        const { data: resRow } = await admin
+          .from("booking_resources")
+          .select("id")
+          .eq("organization_id", organization.id)
+          .ilike("name", row.doctor_name)
+          .maybeSingle();
 
-      if (resRow?.id) {
-        const updatePayload: Record<string, unknown> = {};
-        if (typeof row.consultation_fee === "number" && row.consultation_fee >= 0) {
-          updatePayload.consultation_fee_paise = Math.round(row.consultation_fee * 100);
-        }
-        if (row.qualifications) updatePayload.qualifications = row.qualifications;
-        if (row.registration_number) updatePayload.registration_number = row.registration_number;
-        if (row.experience_years) updatePayload.experience_years = row.experience_years;
-        if (row.biography) updatePayload.biography = row.biography;
-        if (row.languages && row.languages.length) updatePayload.languages = row.languages;
-        if (Object.keys(updatePayload).length > 0) {
-          await admin.from("provider_profiles").update(updatePayload).eq("resource_id", resRow.id);
+        if (resRow?.id) {
+          const updatePayload: Record<string, unknown> = {};
+          if (typeof row.consultation_fee === "number" && row.consultation_fee >= 0) {
+            updatePayload.consultation_fee_paise = Math.round(row.consultation_fee * 100);
+          }
+          if (row.qualifications) updatePayload.qualifications = row.qualifications;
+          if (row.registration_number) updatePayload.registration_number = row.registration_number;
+          if (row.experience_years) updatePayload.experience_years = row.experience_years;
+          if (row.biography) updatePayload.biography = row.biography;
+          if (row.languages && row.languages.length) updatePayload.languages = row.languages;
+          if (Object.keys(updatePayload).length > 0) {
+            await admin.from("provider_profiles").update(updatePayload).eq("resource_id", resRow.id);
+          }
         }
       }
-    }
-  }
+    })
+  );
 
   const { count: totalDoctors } = await admin
     .from("booking_resources")
