@@ -96,19 +96,20 @@ export default async function OnboardingPage({
 
     const orgExtra = (orgRow?.extra || {}) as Record<string, unknown>;
     const savedState = (profile?.onboarding_state || {}) as OnboardingStatePayload;
+    const isWaLive = ["live", "connected", "acceptance_testing", "test"].includes(String(waConn?.status || ""));
     const isLegacyOrg =
       Boolean(profile?.created_at) &&
       new Date(String(profile?.created_at)).getTime() < new Date("2026-12-27T07:00:00Z").getTime();
     const isLegacyCompleted =
       Object.keys(savedState).length === 0 &&
-      (ent?.status === "active" || (isLegacyOrg && orgExtra.onboarding_status === "completed"));
+      (ent?.status === "active" || (isLegacyOrg && orgExtra.onboarding_status === "completed" && isWaLive));
     const isCompleted =
       isLegacyCompleted ||
       savedState.status === "completed" ||
-      (savedState.pending_activation === false && savedState.status !== "in_progress");
+      (savedState.pending_activation === false && savedState.status !== "in_progress" && savedState.status !== "deferred_integrations");
 
-    // If onboarding already finished (and not returning from a subscription auth link), open /app
-    if (isCompleted && !returnSubscriptionId && ent?.status) {
+    // Only bypass onboarding if subscription is active or onboarding explicitly completed
+    if (isCompleted && !returnSubscriptionId && ent?.status === "active") {
       redirect("/app");
     }
 

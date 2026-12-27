@@ -135,6 +135,83 @@ export function FloatingOnboardingModal({
   const [globalError, setGlobalError] = useState("");
   const [verifyingReturn, setVerifyingReturn] = useState(Boolean(returnSubscriptionId));
 
+  // Persist & recover local browser draft seamlessly across session timeouts/re-logins
+  const draftStorageKey = `synthycon_onboarding_draft_${orgId || "anon"}`;
+
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(draftStorageKey);
+      if (!raw) return;
+      const saved = JSON.parse(raw) as OnboardingStatePayload;
+      if (saved.status === "completed") return;
+      if (saved.selected_plan && !initialState?.selected_plan) setSelectedPlan(saved.selected_plan);
+      if (saved.billing_mode && !initialState?.billing_mode) setBillingChoice(saved.billing_mode);
+      if (saved.draft_clinic?.clinicName && !clinicName) setClinicName(saved.draft_clinic.clinicName);
+      if (saved.draft_clinic?.primaryPhone && !primaryPhone) setPrimaryPhone(saved.draft_clinic.primaryPhone);
+      if (saved.completed_steps?.length && (!initialState?.completed_steps || initialState.completed_steps.length === 0)) {
+        setCompletedSteps(saved.completed_steps);
+        const resumed = computeNextResumeStep({
+          state: saved,
+          steps: getOnboardingStepsForPlan({
+            planId: saved.selected_plan || selectedPlan,
+            hasPreselectedPlan: planWasPreselected,
+          }),
+          paymentConnected: Boolean(paymentSummary),
+          whatsappConnected,
+          doctorCount,
+        });
+        setCurrentStep(resumed);
+      }
+    } catch {
+      // ignore localStorage restrictions
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draftStorageKey]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(
+        draftStorageKey,
+        JSON.stringify({
+          selected_plan: selectedPlan,
+          billing_mode: billingChoice,
+          include_geo_addon: includeGeoAddon,
+          branch_count: branchCount,
+          completed_steps: completedSteps,
+          skipped_steps: skippedSteps,
+          current_step: currentStep,
+          draft_clinic: {
+            clinicName,
+            businessCategory,
+            primaryPhone,
+            clinicMode,
+            branchNames,
+            googleReviewUrl,
+          },
+          draft_voice: draftVoice,
+        } satisfies OnboardingStatePayload)
+      );
+    } catch {
+      // ignore localStorage restrictions
+    }
+  }, [
+    draftStorageKey,
+    selectedPlan,
+    billingChoice,
+    includeGeoAddon,
+    branchCount,
+    completedSteps,
+    skippedSteps,
+    currentStep,
+    clinicName,
+    businessCategory,
+    primaryPhone,
+    clinicMode,
+    branchNames,
+    googleReviewUrl,
+    draftVoice,
+  ]);
+
   // Visiting Doctor fast-track join
   const [docClaimPhone, setDocClaimPhone] = useState("");
 
@@ -619,6 +696,7 @@ export function FloatingOnboardingModal({
                           status: "completed",
                           pendingActivation: false,
                         });
+                        try { window.localStorage.removeItem(draftStorageKey); } catch { /* ignore */ }
                         onCloseOverlay?.();
                         router.refresh();
                         return;
@@ -671,6 +749,7 @@ export function FloatingOnboardingModal({
                         mandateVerified: true,
                         mandateSubscriptionId: subscriptionId ?? null,
                       });
+                      try { window.localStorage.removeItem(draftStorageKey); } catch { /* ignore */ }
                       if (mode === "resume_overlay") {
                         onCloseOverlay?.();
                         router.refresh();

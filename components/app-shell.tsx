@@ -996,10 +996,14 @@ export function AppShell({
           <section className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#18bfc5]/40 bg-teal-50/70 px-4 py-3 text-teal-950 shadow-2xs">
             <div className="min-w-0">
               <b className="text-xs font-bold uppercase tracking-wider text-[#0F766E]">
-                Finish Clinic Setup · 1 Step Remaining
+                {resumeOnboarding.initialState?.status === "deferred_integrations"
+                  ? "Finish Clinic Setup · 1 Step Remaining"
+                  : "Resume Clinic Onboarding"}
               </b>
               <p className="mt-0.5 text-xs text-slate-700">
-                Connect your clinic&apos;s WhatsApp number so automated booking confirmations &amp; Care Pass dispatch live.
+                {resumeOnboarding.initialState?.status === "deferred_integrations"
+                  ? "Connect your clinic's WhatsApp number so automated booking confirmations & Care Pass dispatch live."
+                  : "Pick up right where you left off to configure your doctors, payments, Maya AI, and trial activation."}
               </p>
             </div>
             <button
@@ -1019,7 +1023,10 @@ export function AppShell({
             organizationId={resumeOnboarding.organizationId}
             initialState={resumeOnboarding.initialState}
             initialPlan={resumeOnboarding.planId}
-            planPreselected={true}
+            planPreselected={Boolean(
+              resumeOnboarding.initialState?.status === "deferred_integrations" ||
+              resumeOnboarding.initialState?.plan_preselected
+            )}
             initialDoctorCount={resumeOnboarding.doctorCount}
             initialPaymentSummary={resumeOnboarding.paymentSummary}
             initialWhatsappConnected={resumeOnboarding.whatsappConnected}

@@ -241,7 +241,22 @@ export default async function DashboardLayout({ children }: { children: React.Re
     !isOperator &&
     Boolean(organization?.id);
 
-  const resumeOnboarding = hasDeferredWhatsapp
+  const isAlreadyOperationalLegacy =
+    !isPostLaunchClinic &&
+    entitlement?.status === "trialing" &&
+    planId !== "launch" &&
+    isWaConnected;
+
+  const needsSetupPopup =
+    !isVisitingDoctorOnly &&
+    !isOperator &&
+    Boolean(organization?.id) &&
+    (hasDeferredWhatsapp ||
+      (entitlement?.status !== "active" &&
+        onboardingState?.status !== "completed" &&
+        !isAlreadyOperationalLegacy));
+
+  const resumeOnboarding = needsSetupPopup
     ? {
         organizationId: organization!.id,
         initialState: {
@@ -253,7 +268,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
             clinicMode: (onboardingState.draft_clinic?.clinicMode as "solo_practitioner" | "multi_doctor_clinic" | "diagnostic_centre") || (profile?.clinic_mode as "solo_practitioner" | "multi_doctor_clinic" | "diagnostic_centre") || "multi_doctor_clinic",
           },
         },
-        planId,
+        planId: planId === "launch" ? "pro_growth" : planId,
         doctorCount: doctorCount ?? 0,
         paymentSummary: paymentConn?.upi_vpa
           ? `Direct UPI (${paymentConn.upi_vpa})`
