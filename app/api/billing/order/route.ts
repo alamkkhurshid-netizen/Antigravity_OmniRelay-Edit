@@ -130,6 +130,7 @@ export async function POST(request: Request) {
   }
 
   // --- BRANCH A: CASHFREE GATEWAY ---
+  let cashfreeSubError: string | null = null;
   if (gateway === "cashfree") {
     // If client requested Autopay (or 7-day trial mandate), use Cashfree Subscriptions
     if (billingMode === "autopay") {
@@ -191,18 +192,25 @@ export async function POST(request: Request) {
           first_charge_at: firstChargeDate ? firstChargeDate.toISOString() : null,
         }, { headers: { "Cache-Control": "no-store" } });
       } catch (subErr: any) {
+        cashfreeSubError = subErr instanceof Error ? subErr.message : String(subErr?.message || "Cashfree Subscriptions unavailable");
         if (isTrialMandate) {
           // Allow seamless Razorpay trial-mandate fallback if Cashfree Subscriptions is unavailable
           // on this merchant account; NEVER silently fall back to Day-0 full-price charge.
           if (process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET) {
-            console.warn("[Cashfree Trial Mandate] Falling back to Razorpay trial subscription:", subErr?.message);
+            console.warn("[Cashfree Trial Mandate] Falling back to Razorpay trial subscription:", cashfreeSubError);
           } else {
-            const errMsg = subErr?.message || "Card / UPI AutoPay trial mandate could not be initialized.";
+            const isInactiveProfile = /profile is inactive/i.test(cashfreeSubError);
+            const errMsg = isInactiveProfile
+              ? "7-Day AutoPay mandate requires Cashfree Subscriptions activation on your Cashfree merchant profile (Profile is inactive). Enable Subscriptions in Cashfree Dashboard, or select Direct Plan (Start Cycle Today) to pay with live Cashfree PG."
+              : cashfreeSubError || "Card / UPI AutoPay trial mandate could not be initialized.";
             await admin.from("saas_billing_orders").update({ status: "failed", failure_reason: errMsg }).eq("id", billingOrder.id);
-            return NextResponse.json({ error: errMsg }, { status: 502 });
+            return NextResponse.json(
+              { error: errMsg, code: isInactiveProfile ? "AUTOPAY_PROFILE_INACTIVE" : undefined },
+              { status: 502 }
+            );
           }
         } else {
-          console.warn("[Cashfree Subscriptions] Mandate creation unavailable on merchant profile, falling back to standard 1-month order:", subErr.message);
+          console.warn("[Cashfree Subscriptions] Mandate creation unavailable on merchant profile, falling back to standard 1-month order:", cashfreeSubError);
         }
       }
     }
@@ -273,6 +281,7 @@ export async function POST(request: Request) {
       await admin
         .from("saas_billing_orders")
         .update({
+          provider: "razorpay",
           provider_order_id: rzpSub.subscriptionId,
           metadata: {
             source: isTrialMandate ? "onboarding_trial_mandate" : "workspace_checkout",
@@ -308,9 +317,26 @@ export async function POST(request: Request) {
       }, { headers: { "Cache-Control": "no-store" } });
     } catch (rzpSubErr) {
       if (isTrialMandate) {
-        const msg = rzpSubErr instanceof Error ? rzpSubErr.message : "Razorpay trial subscription mandate failed.";
+        const rawRzpMsg = rzpSubErr instanceof Error ? rzpSubErr.message : "Razorpay trial subscription mandate failed.";
+        const isRzpAuthErr = /authentication failed/i.test(rawRzpMsg);
+        const isCfInactive = Boolean(cashfreeSubError && /profile is inactive/i.test(cashfreeSubError));
+        let msg = rawRzpMsg;
+        if (cashfreeSubError) {
+          if (isCfInactive) {
+            msg = isRzpAuthErr
+              ? "7-Day AutoPay mandate cannot start yet: Cashfree Subscriptions is not activated on this merchant profile (Profile is inactive), and fallback Razorpay credentials failed authentication. Enable Subscriptions in Cashfree Dashboard (or update live Razorpay keys in Vercel), or choose Direct Plan (Start Cycle Today) to pay now via live Cashfree PG."
+              : `Cashfree AutoPay unavailable (${cashfreeSubError}); Razorpay fallback failed: ${rawRzpMsg}`;
+          } else {
+            msg = `AutoPay mandate failed — Cashfree: ${cashfreeSubError}; Razorpay fallback: ${rawRzpMsg}`;
+          }
+        } else if (isRzpAuthErr) {
+          msg = "Razorpay API authentication failed. Please verify RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET in Vercel Production.";
+        }
         await admin.from("saas_billing_orders").update({ status: "failed", failure_reason: msg }).eq("id", billingOrder.id);
-        return NextResponse.json({ error: msg }, { status: 502 });
+        return NextResponse.json(
+          { error: msg, code: isCfInactive ? "AUTOPAY_PROFILE_INACTIVE" : undefined },
+          { status: 502 }
+        );
       }
       // Standard monthly fallback continues to 1-time order below
     }

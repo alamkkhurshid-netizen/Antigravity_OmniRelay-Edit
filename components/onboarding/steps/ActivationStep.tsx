@@ -52,6 +52,7 @@ export function ActivationStep({
   const [showGstin, setShowGstin] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [autopayInactive, setAutopayInactive] = useState(false);
   const [statusNote, setStatusNote] = useState("");
 
   const planCard = ONBOARDING_PLAN_CARDS.find((p) => p.id === planId) ?? ONBOARDING_PLAN_CARDS[0];
@@ -79,6 +80,7 @@ export function ActivationStep({
 
   async function handleActivate() {
     setError("");
+    setAutopayInactive(false);
     setStatusNote("");
     setBusy(true);
     const isTrial = billingChoice === "trial_7d";
@@ -100,6 +102,7 @@ export function ActivationStep({
       });
       const order = (await orderRes.json().catch(() => ({}))) as {
         error?: string;
+        code?: string;
         gateway?: string;
         auth_link?: string;
         subscription_id?: string;
@@ -115,6 +118,10 @@ export function ActivationStep({
 
       if (!orderRes.ok) {
         setError(order.error || "Could not start billing mandate. Please retry.");
+        setAutopayInactive(
+          order.code === "AUTOPAY_PROFILE_INACTIVE" ||
+            /profile is inactive/i.test(order.error || "")
+        );
         setBusy(false);
         setStatusNote("");
         return;
@@ -323,7 +330,11 @@ export function ActivationStep({
       <div className="grid grid-cols-2 gap-2 rounded-xl bg-slate-100 p-1 border border-slate-200/80">
         <button
           type="button"
-          onClick={() => onChangeBillingChoice("trial_7d")}
+          onClick={() => {
+            setError("");
+            setAutopayInactive(false);
+            onChangeBillingChoice("trial_7d");
+          }}
           className={`rounded-lg px-3 py-2 text-xs font-semibold transition cursor-pointer ${
             billingChoice === "trial_7d" ? "bg-white text-slate-950 shadow-xs" : "text-slate-600"
           }`}
@@ -332,7 +343,11 @@ export function ActivationStep({
         </button>
         <button
           type="button"
-          onClick={() => onChangeBillingChoice("direct_paid")}
+          onClick={() => {
+            setError("");
+            setAutopayInactive(false);
+            onChangeBillingChoice("direct_paid");
+          }}
           className={`rounded-lg px-3 py-2 text-xs font-semibold transition cursor-pointer ${
             billingChoice === "direct_paid" ? "bg-white text-slate-950 shadow-xs" : "text-slate-600"
           }`}
@@ -389,7 +404,22 @@ export function ActivationStep({
         <p className="rounded-lg bg-[#EEF0FA] px-3 py-2 text-xs font-medium text-[#2E37A4]">{statusNote}</p>
       )}
       {error && (
-        <p className="rounded-lg bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">{error}</p>
+        <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs text-rose-800 space-y-2">
+          <p className="font-medium">{error}</p>
+          {autopayInactive && billingChoice === "trial_7d" && (
+            <button
+              type="button"
+              onClick={() => {
+                setError("");
+                setAutopayInactive(false);
+                onChangeBillingChoice("direct_paid");
+              }}
+              className="inline-flex items-center rounded-md bg-white px-2.5 py-1 text-[11px] font-semibold text-[#2E37A4] border border-rose-200 hover:bg-slate-50 cursor-pointer"
+            >
+              Switch to Direct Plan (Live Cashfree PG Checkout) →
+            </button>
+          )}
+        </div>
       )}
 
       <div className="flex items-center justify-between pt-1">

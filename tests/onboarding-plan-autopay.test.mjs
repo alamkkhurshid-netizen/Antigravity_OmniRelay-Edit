@@ -147,4 +147,10 @@ test("E2E onboarding blockers closed: Cashfree {subscription_id} & origin, BCP-4
   const loginForm = readRel("app/login/login-form.tsx");
   assert.match(loginForm, /nextParam\.startsWith\("\/onboarding"\)/);
   assert.match(loginForm, /urlErrorParam/);
+
+  assert.match(orderRoute, /cashfreeSubError/);
+  assert.match(orderRoute, /AUTOPAY_PROFILE_INACTIVE/);
+  const activationStep = readRel("components/onboarding/steps/ActivationStep.tsx");
+  assert.match(activationStep, /AUTOPAY_PROFILE_INACTIVE/);
+  assert.match(activationStep, /Switch to Direct Plan/);
 });
