@@ -25,7 +25,7 @@ export function PaymentAccountCard({ onConnected }: { onConnected?: () => void }
   const [message, setMessage] = useState<{ text: string; isError: boolean } | null>(null);
 
   const [settlementMode, setSettlementMode] = useState<"direct_byo" | "direct_upi" | "platform_split">("direct_byo");
-  const [provider, setProvider] = useState<"razorpay" | "cashfree" | "upi_direct">("razorpay");
+  const [provider, setProvider] = useState<"razorpay" | "cashfree" | "upi_direct">("cashfree");
   const [publicKeyId, setPublicKeyId] = useState("");
   const [secretKey, setSecretKey] = useState("");
   const [splitAccountId, setSplitAccountId] = useState("");
@@ -171,14 +171,14 @@ export function PaymentAccountCard({ onConnected }: { onConnected?: () => void }
           type="button"
           onClick={() => {
             setSettlementMode("direct_byo");
-            if (provider === "upi_direct") setProvider("razorpay");
+            if (provider === "upi_direct") setProvider("cashfree");
           }}
           className={`flex flex-col items-start rounded-xl border-2 p-3.5 text-left transition cursor-pointer ${
             settlementMode === "direct_byo" ? "border-[#2E37A4] bg-[#EEF0FA]/50" : "border-slate-200 hover:border-slate-300"
           }`}
         >
           <CreditCard className="size-4 text-[#2E37A4]" />
-          <b className="mt-2 text-sm text-slate-900">Own Razorpay / Cashfree</b>
+          <b className="mt-2 text-sm text-slate-900">Own Cashfree / PG</b>
           <span className="mt-0.5 text-xs text-slate-600">100% direct to your merchant bank (Vault encrypted)</span>
         </button>
 
@@ -201,15 +201,15 @@ export function PaymentAccountCard({ onConnected }: { onConnected?: () => void }
           type="button"
           onClick={() => {
             setSettlementMode("platform_split");
-            if (provider === "upi_direct") setProvider("razorpay");
+            if (provider === "upi_direct") setProvider("cashfree");
           }}
           className={`flex flex-col items-start rounded-xl border-2 p-3.5 text-left transition cursor-pointer ${
             settlementMode === "platform_split" ? "border-indigo-600 bg-indigo-50/50" : "border-slate-200 hover:border-slate-300"
           }`}
         >
           <Split className="size-4 text-indigo-700" />
-          <b className="mt-2 text-sm text-slate-900">Route / Easy Split Account</b>
-          <span className="mt-0.5 text-xs text-slate-600">Auto-transfer via Razorpay Route (`acc_...`) or Cashfree Vendor</span>
+          <b className="mt-2 text-sm text-slate-900">Cashfree Easy Split</b>
+          <span className="mt-0.5 text-xs text-slate-600">Auto-transfer via Cashfree Vendor ID</span>
         </button>
       </div>
 
@@ -220,12 +220,12 @@ export function PaymentAccountCard({ onConnected }: { onConnected?: () => void }
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-700">Payment Gateway</label>
                 <select
-                  value={provider === "upi_direct" ? "razorpay" : provider}
+                  value={provider === "upi_direct" ? "cashfree" : provider}
                   onChange={(e) => setProvider(e.target.value as "razorpay" | "cashfree")}
                   className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900"
                 >
-                  <option value="razorpay">Razorpay</option>
                   <option value="cashfree">Cashfree Payments</option>
+                  <option value="razorpay">Razorpay (Legacy)</option>
                 </select>
               </div>
               <div>

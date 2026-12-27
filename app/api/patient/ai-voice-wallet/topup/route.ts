@@ -62,13 +62,33 @@ export async function POST(request: Request) {
 
   if (gateway === "cashfree") {
     try {
+      let appOrigin = (process.env.NEXT_PUBLIC_APP_URL || "https://synthycon.com").replace(/\/+$/, "");
+      try {
+        const reqOrigin = new URL(request.url).origin;
+        const reqHost = new URL(reqOrigin).hostname.toLowerCase();
+        if (
+          reqHost === "synthycon.com" ||
+          reqHost === "www.synthycon.com" ||
+          reqHost === "care.synthycon.com" ||
+          reqHost === "localhost" ||
+          reqHost === "127.0.0.1" ||
+          reqHost.endsWith(".vercel.app")
+        ) {
+          appOrigin = reqOrigin;
+        }
+      } catch {
+        // keep default
+      }
+      const orderId = `pw_${account.id.replace(/-/g, "").slice(0, 12)}_${Date.now().toString(36)}`;
       const cfOrder = await createCashfreeOrder({
-        orderId: `pw_${account.id.replace(/-/g, "").slice(0, 12)}_${Date.now().toString(36)}`,
+        orderId,
         amountInr: totalPayablePaise / 100,
         customerId: account.id,
         customerEmail: account.email || "care@synthycon.com",
         customerName: account.full_name || "Care Pass User",
         customerPhone: phone.last10,
+        returnUrl: `${appOrigin}/care/profile?wallet_order_id=${encodeURIComponent(orderId)}`,
+        notifyUrl: `${appOrigin}/api/billing/webhook`,
         notes: {
           purpose: "patient_voice_wallet_topup",
           account_id: account.id,

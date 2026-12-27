@@ -43,12 +43,31 @@ export async function POST(request: Request) {
     // --- BRANCH A: CASHFREE GATEWAY ---
     if (gateway === "cashfree") {
       try {
+        let appOrigin = (process.env.NEXT_PUBLIC_APP_URL || "https://synthycon.com").replace(/\/+$/, "");
+        try {
+          const reqOrigin = new URL(request.url).origin;
+          const reqHost = new URL(reqOrigin).hostname.toLowerCase();
+          if (
+            reqHost === "synthycon.com" ||
+            reqHost === "www.synthycon.com" ||
+            reqHost === "care.synthycon.com" ||
+            reqHost === "localhost" ||
+            reqHost === "127.0.0.1" ||
+            reqHost.endsWith(".vercel.app")
+          ) {
+            appOrigin = reqOrigin;
+          }
+        } catch {
+          // keep default origin
+        }
         const rawId = `topup_${organization_id.replace(/-/g, "").slice(0, 16)}_${Date.now().toString(36)}`;
         const cfOrder = await createCashfreeOrder({
           orderId: rawId,
           amountInr: gstBreakdown.totalPayableInr,
           customerId: user.id,
           customerEmail: user.email || "billing@synthycon.com",
+          returnUrl: `${appOrigin}/app/billing?topup_order_id=${encodeURIComponent(rawId)}`,
+          notifyUrl: `${appOrigin}/api/billing/webhook`,
           notes: {
             organization_id,
             base_amount_inr: String(amount_inr),
@@ -143,7 +162,7 @@ export async function POST(request: Request) {
       total_payable_inr: gstBreakdown.totalPayableInr,
       total_payable_paise: gstBreakdown.totalPayablePaise,
       currency: "INR",
-      key_id: process.env.RAZORPAY_KEY_ID || "rzp_test_mock",
+      key_id: gateway === "razorpay" ? process.env.RAZORPAY_KEY_ID : undefined,
     });
 
   } catch (error) {

@@ -104,6 +104,7 @@ export function ActivationStep({
         error?: string;
         code?: string;
         gateway?: string;
+        subscription_session_id?: string;
         auth_link?: string;
         subscription_id?: string;
         key_id?: string;
@@ -132,11 +133,48 @@ export function ActivationStep({
         return;
       }
 
-      // Cashfree Subscription Auth Link redirect (returns to /onboarding?mandate_return=1&subscription_id=...)
-      if (order.gateway === "cashfree_subscription" && order.auth_link) {
-        setStatusNote("Redirecting to secure Bank / UPI AutoPay authorization…");
-        window.location.assign(order.auth_link);
-        return;
+      // Cashfree Subscription checkout via SDK subscriptionsCheckout(subsSessionId) or auth_link redirect
+      if (order.gateway === "cashfree_subscription" && (order.subscription_session_id || order.auth_link)) {
+        if (order.subscription_session_id) {
+          if (!(window as unknown as { Cashfree?: unknown }).Cashfree) {
+            await new Promise<void>((resolve, reject) => {
+              const s = document.createElement("script");
+              s.src = "https://sdk.cashfree.com/js/v3/cashfree.js";
+              s.async = true;
+              s.onload = () => resolve();
+              s.onerror = () => reject(new Error("Cashfree checkout SDK could not load."));
+              document.head.appendChild(s);
+            });
+          }
+          const CashfreeInit = (
+            window as unknown as {
+              Cashfree?: (opts: { mode: string }) => {
+                subscriptionsCheckout?: (opts: Record<string, unknown>) => Promise<{ error?: { message?: string } }>;
+              };
+            }
+          ).Cashfree;
+          if (CashfreeInit) {
+            const cf = CashfreeInit({ mode: order.mode === "sandbox" ? "sandbox" : "production" });
+            if (typeof cf.subscriptionsCheckout === "function") {
+              setStatusNote("Opening secure Cashfree Bank / UPI AutoPay authorization…");
+              const res = await cf.subscriptionsCheckout({
+                subsSessionId: order.subscription_session_id,
+                redirectTarget: "_self",
+              });
+              if (res?.error) {
+                setError(res.error.message || "AutoPay authorization was cancelled or failed.");
+                setBusy(false);
+                setStatusNote("");
+              }
+              return;
+            }
+          }
+        }
+        if (order.auth_link) {
+          setStatusNote("Redirecting to secure Bank / UPI AutoPay authorization…");
+          window.location.assign(order.auth_link);
+          return;
+        }
       }
 
       // Cashfree Direct Order Modal (Non-trial fallback if Subscriptions unavailable on Cashfree profile)

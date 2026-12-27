@@ -160,7 +160,7 @@ export async function POST(request: Request) {
           {
             organization_id: apptRow.organization_id,
             appointment_id: apptRow.id,
-            provider: gw?.provider || "razorpay",
+            provider: gw?.provider || "cashfree",
             settlement_mode: gw?.settlement_mode || "direct_byo",
             settled_to_account: gw?.split_account_id || gw?.upi_vpa || "clinic_direct",
             payment_mode: mode,
@@ -278,6 +278,7 @@ export async function POST(request: Request) {
       const feeBps = Math.max(0, Number(runtime.platform_fee_bps ?? 0));
       const splitAmountInr = Number(((intent.amount_paise * (10000 - feeBps)) / 10000 / 100).toFixed(2));
 
+      const siteOrigin = (process.env.NEXT_PUBLIC_SITE_URL || "https://synthycon.com").replace(/\/+$/, "");
       const cfPayload: Record<string, unknown> = {
         order_id: orderId,
         order_amount: amountInr,
@@ -289,6 +290,10 @@ export async function POST(request: Request) {
           customer_email: String(input.customer_email ?? "").includes("@")
             ? String(input.customer_email)
             : "patient@synthycon.com",
+        },
+        order_meta: {
+          return_url: `${siteOrigin}/booking/pay/${encodeURIComponent(intent.booking_reference)}?token=${encodeURIComponent(intent.manage_token)}`,
+          notify_url: `${siteOrigin}/api/billing/webhook`,
         },
         ...(runtime.settlement_mode === "platform_split" && runtime.split_account_id
           ? { order_splits: [{ vendor_id: runtime.split_account_id, amount: splitAmountInr }] }

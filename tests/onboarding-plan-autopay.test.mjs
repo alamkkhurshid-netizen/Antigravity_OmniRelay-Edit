@@ -36,7 +36,7 @@ test("Plan-first dynamic onboarding keeps payment/mandate activation strictly LA
 test("7-Day Trial mandates defer first charge by 7 days and forbid silent full-price fallback", () => {
   const cashfreeSrc = readRel("lib/billing/cashfree.ts");
   assert.match(cashfreeSrc, /firstChargeAt\?: string \| null/);
-  assert.match(cashfreeSrc, /subscription_first_charge_time:\s*params\.firstChargeAt/);
+  assert.match(cashfreeSrc, /subscription_first_charge_time:\s*(?:params\.firstChargeAt|cleanFirstChargeTime)/);
   assert.match(cashfreeSrc, /export async function cancelCashfreeSubscription/);
 
   const razorpaySrc = readRel("lib/billing/razorpay.ts");
@@ -150,7 +150,17 @@ test("E2E onboarding blockers closed: Cashfree {subscription_id} & origin, BCP-4
 
   assert.match(orderRoute, /cashfreeSubError/);
   assert.match(orderRoute, /AUTOPAY_PROFILE_INACTIVE/);
+  assert.match(orderRoute, /subscription_session_id/);
   const activationStep = readRel("components/onboarding/steps/ActivationStep.tsx");
   assert.match(activationStep, /AUTOPAY_PROFILE_INACTIVE/);
   assert.match(activationStep, /Switch to Direct Plan/);
+  assert.match(activationStep, /subscriptionsCheckout/);
+
+  const webhookRoute = readRel("app/api/billing/webhook/route.ts");
+  assert.match(webhookRoute, /subscription_details/);
+  assert.match(webhookRoute, /SUBSCRIPTION_STATUS_CHANGED/);
+
+  const voicePayClient = readRel("app/booking/pay/[ref]/voice-pay-client.tsx");
+  assert.match(voicePayClient, /order\.gateway === "cashfree"/);
+  assert.match(voicePayClient, /\/api\/payments\/verify/);
 });

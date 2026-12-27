@@ -53,9 +53,12 @@ export async function POST(request: Request) {
     if (isCashfree) {
       const type = String(payload.type || payload.event || "");
 
-      // Subscription lifecycle & mandate renewal events
+      // Subscription lifecycle & mandate renewal events (Cashfree API v2023-08-01 nests details under data.subscription_details)
       if (type.startsWith("SUBSCRIPTION_")) {
-        const subId = String(payload.data?.subscription_id || payload.data?.subscriptionDetails?.subscription_id || "");
+        const subDetails = (payload.data?.subscription_details || payload.data?.subscriptionDetails || payload.data || {}) as Record<string, unknown>;
+        const payDetails = (payload.data?.payment_details || payload.data?.payment || payload.data || {}) as Record<string, unknown>;
+        const subId = String(subDetails.subscription_id || payload.data?.subscription_id || "");
+        const subStatus = String(subDetails.subscription_status || payload.data?.subscription_status || payload.data?.status || "").toUpperCase();
         const subOrder = subId
           ? await adminSupabase
               .from("saas_billing_orders")
@@ -67,24 +70,34 @@ export async function POST(request: Request) {
         const orgIdForSub = subOrder.data?.organization_id;
         if (orgIdForSub) {
           const orderMeta = (subOrder.data?.metadata || {}) as Record<string, unknown>;
-          if (type === "SUBSCRIPTION_AUTH_STATUS" || type === "SUBSCRIPTION_ACTIVATED") {
-            const st = String(payload.data?.subscription_status || payload.data?.status || "").toUpperCase();
-            if (["ACTIVE", "AUTHENTICATED", "SUCCESS"].includes(st) || type === "SUBSCRIPTION_ACTIVATED") {
-              if (orderMeta.trial_mandate === true) {
-                await adminSupabase.rpc("set_initial_trial_plan", {
-                  p_organization_id: orgIdForSub,
-                  p_plan_id: subOrder.data?.plan_id || "starter",
-                  p_mandate_gateway: "cashfree",
-                  p_mandate_subscription_id: subId,
-                  p_branch_count: Number(orderMeta.branch_count || 1),
-                  p_include_geo_addon: Boolean(orderMeta.include_geo_addon),
-                });
-                return NextResponse.json({ success: true, event: type, trial_mandate_authorized: true });
-              }
+          const isAuthEvent =
+            type === "SUBSCRIPTION_AUTH_STATUS" ||
+            type === "SUBSCRIPTION_ACTIVATED" ||
+            type === "SUBSCRIPTION_STATUS_CHANGED";
+
+          if (isAuthEvent && (["ACTIVE", "AUTHENTICATED", "SUCCESS"].includes(subStatus) || type === "SUBSCRIPTION_ACTIVATED")) {
+            if (orderMeta.trial_mandate === true) {
+              await adminSupabase.rpc("set_initial_trial_plan", {
+                p_organization_id: orgIdForSub,
+                p_plan_id: subOrder.data?.plan_id || "starter",
+                p_mandate_gateway: "cashfree",
+                p_mandate_subscription_id: subId,
+                p_branch_count: Number(orderMeta.branch_count || 1),
+                p_include_geo_addon: Boolean(orderMeta.include_geo_addon),
+              });
+              return NextResponse.json({ success: true, event: type, trial_mandate_authorized: true });
+            }
+            if (subStatus === "ACTIVE") {
+              const cfAuthPayId = String(payDetails.cf_payment_id || payDetails.payment_id || payload.data?.cf_payment_id || `${subId}_active`);
+              await adminSupabase.rpc("activate_saas_subscription", {
+                p_provider_order_id: subId,
+                p_provider_payment_id: cfAuthPayId,
+              });
+              return NextResponse.json({ success: true, event: type, organization_id: orgIdForSub });
             }
           }
           if (type === "SUBSCRIPTION_PAYMENT_SUCCESS") {
-            const cfPayId = String(payload.data?.payment_id || payload.data?.cf_payment_id || `${subId}_${Date.now()}`);
+            const cfPayId = String(payDetails.cf_payment_id || payDetails.payment_id || payload.data?.payment_id || payload.data?.cf_payment_id || `${subId}_${Date.now()}`);
             const { error: renewErr } = await adminSupabase.rpc("activate_saas_subscription", {
               p_provider_order_id: subId,
               p_provider_payment_id: cfPayId,
@@ -96,14 +109,18 @@ export async function POST(request: Request) {
           }
           if (type === "SUBSCRIPTION_PAYMENT_FAILED") {
             const dunning = await handleSubscriptionTransition(orgIdForSub, "payment_failed", {
-              failureReason: String(payload.data?.failure_details?.failure_reason || "Cashfree recurring charge failed"),
+              failureReason: String(
+                payDetails.failure_reason ||
+                  payload.data?.failure_details?.failure_reason ||
+                  "Cashfree recurring charge failed"
+              ),
             });
             return NextResponse.json({ success: true, event: type, dunning });
           }
           if (type === "SUBSCRIPTION_CANCELLED" || type === "SUBSCRIPTION_STATUS_CHANGED") {
-            const st = String(payload.data?.subscription_status || "").toUpperCase();
-            if (["CANCELLED", "EXPIRED", "PAUSED"].includes(st) || type === "SUBSCRIPTION_CANCELLED") {
-              const dunning = await handleSubscriptionTransition(orgIdForSub, "cancelled");
+            if (["CANCELLED", "CUSTOMER_CANCELLED", "EXPIRED", "PAUSED", "ON_HOLD"].includes(subStatus) || type === "SUBSCRIPTION_CANCELLED") {
+              const transition = subStatus === "ON_HOLD" ? "payment_failed" : "cancelled";
+              const dunning = await handleSubscriptionTransition(orgIdForSub, transition);
               return NextResponse.json({ success: true, event: type, dunning });
             }
           }

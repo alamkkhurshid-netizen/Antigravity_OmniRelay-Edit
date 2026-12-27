@@ -28,7 +28,7 @@ export function PaymentsStep({
 
   const [upiVpa, setUpiVpa] = useState(initialVpaMatch?.[1] || "");
   const [gatewayProvider, setGatewayProvider] = useState<"razorpay" | "cashfree">(
-    /cashfree/i.test(alreadyConnectedLabel || "") ? "cashfree" : "razorpay"
+    /razorpay/i.test(alreadyConnectedLabel || "") ? "razorpay" : "cashfree"
   );
   const [cashfreeMode, setCashfreeMode] = useState<"live" | "test">("live");
   const [publicKeyId, setPublicKeyId] = useState("");
@@ -82,7 +82,7 @@ export function PaymentsStep({
     }
 
     if (enableGateway && (!publicKeyId.trim() || !secretKey.trim()) && !hasExistingOnline) {
-      setError("Enter both Public Key ID and Secret Key for your gateway, or uncheck Razorpay / Cashfree.");
+      setError("Enter both Cashfree App ID and Secret Key, or uncheck Cashfree Gateway.");
       return;
     }
 
@@ -261,8 +261,8 @@ export function PaymentsStep({
             {enableGateway && <Check className="size-3 stroke-[3]" />}
           </span>
           <CreditCard className="size-4 text-[#2E37A4]" />
-          <b className="mt-2 text-xs font-semibold text-slate-900">Razorpay / Cashfree</b>
-          <span className="mt-0.5 text-[11px] text-slate-500">Cards &amp; NetBanking keys</span>
+          <b className="mt-2 text-xs font-semibold text-slate-900">Cashfree Gateway</b>
+          <span className="mt-0.5 text-[11px] text-slate-500">Cards, UPI &amp; NetBanking keys</span>
         </button>
       </div>
 
@@ -285,9 +285,9 @@ export function PaymentsStep({
       {enableGateway && (
         <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-slate-800">Direct Gateway Credentials</span>
+            <span className="text-xs font-semibold text-slate-800">Cashfree Merchant Credentials</span>
             <div className="flex items-center gap-1.5">
-              {(["razorpay", "cashfree"] as const).map((gw) => (
+              {(["cashfree"] as const).map((gw) => (
                 <button
                   key={gw}
                   type="button"
@@ -299,16 +299,14 @@ export function PaymentsStep({
                   {gw}
                 </button>
               ))}
-              {gatewayProvider === "cashfree" && (
-                <select
-                  value={cashfreeMode}
-                  onChange={(e) => setCashfreeMode(e.target.value as "live" | "test")}
-                  className="h-7 rounded-lg border border-slate-300 bg-white px-2 text-[11px] font-semibold text-slate-700"
-                >
-                  <option value="live">Live</option>
-                  <option value="test">Sandbox</option>
-                </select>
-              )}
+              <select
+                value={cashfreeMode}
+                onChange={(e) => setCashfreeMode(e.target.value as "live" | "test")}
+                className="h-7 rounded-lg border border-slate-300 bg-white px-2 text-[11px] font-semibold text-slate-700"
+              >
+                <option value="live">Live</option>
+                <option value="test">Sandbox</option>
+              </select>
             </div>
           </div>
           <div className="grid gap-2 sm:grid-cols-2">
@@ -316,14 +314,14 @@ export function PaymentsStep({
               type="text"
               value={publicKeyId}
               onChange={(e) => setPublicKeyId(e.target.value)}
-              placeholder={gatewayProvider === "razorpay" ? "rzp_live_..." : "Cashfree App ID"}
+              placeholder="Cashfree App ID"
               className="h-9 rounded-lg border border-slate-300 bg-white px-3 text-xs"
             />
             <input
               type="password"
               value={secretKey}
               onChange={(e) => setSecretKey(e.target.value)}
-              placeholder="Secret Key (Vault encrypted)"
+              placeholder="Cashfree Secret Key (Vault encrypted)"
               className="h-9 rounded-lg border border-slate-300 bg-white px-3 text-xs"
             />
           </div>

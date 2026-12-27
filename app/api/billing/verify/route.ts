@@ -45,7 +45,10 @@ export async function POST(request: Request) {
 
     try {
       const cfSub = await getCashfreeSubscription(cfSubId);
-      const st = String(cfSub.subscription_status || cfSub.status || "").toUpperCase();
+      const subDetails = (cfSub.subscription_details || {}) as Record<string, unknown>;
+      const st = String(
+        subDetails.subscription_status || cfSub.subscription_status || cfSub.status || ""
+      ).toUpperCase();
       if (!["ACTIVE", "AUTHENTICATED"].includes(st)) {
         const msg = st === "BANK_APPROVAL_PENDING"
           ? "Bank AutoPay approval is still pending. Please wait a few seconds and tap Retry Verification."

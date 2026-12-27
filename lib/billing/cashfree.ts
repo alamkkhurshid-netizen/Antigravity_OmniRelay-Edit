@@ -48,7 +48,7 @@ export async function createCashfreeOrder(params: CashfreeOrderParams): Promise<
     ? params.customerEmail
     : "billing@synthycon.com";
 
-  const appBaseUrl = (process.env.NEXT_PUBLIC_APP_URL || "https://care.synthycon.com").replace(/\/+$/, "");
+  const appBaseUrl = (process.env.NEXT_PUBLIC_APP_URL || "https://synthycon.com").replace(/\/+$/, "");
   const resolvedReturnUrl = params.returnUrl || `${appBaseUrl}/app/billing?order_id=${encodeURIComponent(params.orderId)}`;
   const resolvedNotifyUrl = params.notifyUrl || `${appBaseUrl}/api/billing/webhook`;
 
@@ -206,6 +206,7 @@ export interface CashfreeSubscriptionParams {
 export interface CashfreeSubscriptionResult {
   subscriptionId: string;
   cfSubscriptionId?: string;
+  subscriptionSessionId?: string;
   authLink?: string;
   status: string;
 }
@@ -231,6 +232,10 @@ export async function createCashfreeSubscription(
     params.customerEmail && params.customerEmail.includes("@")
       ? params.customerEmail
       : "billing@synthycon.com";
+
+  const cleanFirstChargeTime = params.firstChargeAt
+    ? params.firstChargeAt.replace(/\.\d{3}Z$/, "Z")
+    : null;
 
   const payload = {
     subscription_id: params.subscriptionId,
@@ -263,7 +268,7 @@ export async function createCashfreeSubscription(
       authorization_amount_refund: true,
       payment_methods: ["upi", "card"],
     },
-    ...(params.firstChargeAt ? { subscription_first_charge_time: params.firstChargeAt } : {}),
+    ...(cleanFirstChargeTime ? { subscription_first_charge_time: cleanFirstChargeTime } : {}),
     subscription_meta: {
       return_url: params.returnUrl || null,
       notification_channel: ["EMAIL", "SMS"],
@@ -294,6 +299,7 @@ export async function createCashfreeSubscription(
   return {
     subscriptionId: data.subscription_id || params.subscriptionId,
     cfSubscriptionId: data.cf_subscription_id,
+    subscriptionSessionId: data.subscription_session_id,
     authLink: data.auth_link,
     status: data.subscription_status || "PENDING",
   };

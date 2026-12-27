@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { calculateGeoBundleQuote } from "@/lib/billing/subscription";
 
@@ -40,6 +40,41 @@ export function BillingWorkspace({
   const [billingMode, setBillingMode] = useState<"autopay" | "monthly">("autopay");
   const [includeGeoAddon, setIncludeGeoAddon] = useState<boolean>(initialIncludeGeo);
   const [branchCount, setBranchCount] = useState<number>(initialBranches);
+
+  // Verify Cashfree redirect returns (/app/billing?subscription_id=... or ?order_id=...)
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const subId = params.get("subscription_id");
+    const orderId = params.get("order_id");
+    if (!subId && !orderId) return;
+    let cancelled = false;
+    (async () => {
+      setMessage("Verifying Cashfree confirmation…");
+      try {
+        const res = await fetch("/api/billing/verify", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(subId ? { subscription_id: subId } : { order_id: orderId }),
+        });
+        const json = (await res.json().catch(() => ({}))) as { error?: string; plan_name?: string };
+        if (cancelled) return;
+        if (!res.ok) {
+          setMessage(json.error || "Could not verify Cashfree payment/mandate yet.");
+          return;
+        }
+        setMessage(subId ? "Cashfree AutoPay mandate verified! Refreshing your workspace…" : "Cashfree payment verified! Refreshing your workspace…");
+        const cleanUrl = window.location.pathname;
+        window.history.replaceState({}, "", cleanUrl);
+        window.setTimeout(() => router.refresh(), 900);
+      } catch (err) {
+        if (!cancelled) setMessage(err instanceof Error ? err.message : "Verification check failed.");
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [router]);
 
   async function loadRazorpay(): Promise<void> {
     if ((window as unknown as { Razorpay?: unknown }).Razorpay) return;
@@ -84,9 +119,33 @@ export function BillingWorkspace({
       if (!response.ok) throw new Error(order.error || "Checkout could not start");
 
       // --- BRANCH 0: CASHFREE RECURRING SUBSCRIPTION (AUTOPAY) ---
-      if (order.gateway === "cashfree_subscription" && order.auth_link) {
-        window.location.assign(order.auth_link);
-        return;
+      if (order.gateway === "cashfree_subscription" && (order.subscription_session_id || order.auth_link)) {
+        if (order.subscription_session_id) {
+          await loadCashfree();
+          const CashfreeInit = (window as unknown as {
+            Cashfree?: (opts: { mode: string }) => {
+              subscriptionsCheckout?: (opts: Record<string, unknown>) => Promise<{ error?: { message?: string } }>;
+            };
+          }).Cashfree;
+          if (CashfreeInit) {
+            const cf = CashfreeInit({ mode: order.mode === "sandbox" ? "sandbox" : "production" });
+            if (typeof cf.subscriptionsCheckout === "function") {
+              const res = await cf.subscriptionsCheckout({
+                subsSessionId: order.subscription_session_id,
+                redirectTarget: "_self",
+              });
+              if (res?.error) {
+                setMessage(res.error.message || "AutoPay authorization cancelled.");
+                setBusy(null);
+              }
+              return;
+            }
+          }
+        }
+        if (order.auth_link) {
+          window.location.assign(order.auth_link);
+          return;
+        }
       }
 
       // --- BRANCH A: CASHFREE MODAL CHECKOUT ---

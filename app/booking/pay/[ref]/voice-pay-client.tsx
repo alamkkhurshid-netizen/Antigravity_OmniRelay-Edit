@@ -61,6 +61,58 @@ export function VoicePayCheckoutClient(props: Props) {
         return;
       }
 
+      if (order.gateway === "cashfree" && order.payment_session_id && typeof window !== "undefined") {
+        if (!(window as any).Cashfree) {
+          await new Promise<void>((resolve, reject) => {
+            const existing = document.querySelector<HTMLScriptElement>('script[data-omnirelay-cashfree]');
+            if (existing) {
+              existing.addEventListener("load", () => resolve(), { once: true });
+              existing.addEventListener("error", () => reject(new Error("Unable to load Cashfree checkout")), { once: true });
+              return;
+            }
+            const script = document.createElement("script");
+            script.src = "https://sdk.cashfree.com/js/v3/cashfree.js";
+            script.async = true;
+            script.dataset.omnirelayCashfree = "true";
+            script.onload = () => resolve();
+            script.onerror = () => reject(new Error("Unable to load Cashfree checkout"));
+            document.head.appendChild(script);
+          });
+        }
+        const CashfreeInit = (window as any).Cashfree as
+          | ((opts: { mode: string }) => { checkout: (opts: Record<string, unknown>) => Promise<{ error?: unknown; paymentDetails?: unknown }> })
+          | undefined;
+        if (!CashfreeInit) throw new Error("Cashfree checkout is unavailable.");
+        const cf = CashfreeInit({ mode: order.mode === "sandbox" ? "sandbox" : "production" });
+        const cfRes = await cf.checkout({
+          paymentSessionId: order.payment_session_id,
+          redirectTarget: "_modal",
+        });
+        if (cfRes?.error) {
+          setBusy(false);
+          return;
+        }
+        const vRes = await fetch("/api/payments/verify", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            gateway: "cashfree",
+            booking_reference: order.booking_reference,
+            manage_token: order.manage_token,
+            order_id: order.order_id,
+          }),
+        });
+        const vData = await vRes.json().catch(() => ({}));
+        if (!vRes.ok) {
+          setError(vData?.error || "Cashfree payment verification failed.");
+          setBusy(false);
+          return;
+        }
+        setPaidInvoiceUrl(vData.invoice_url || `/booking/invoice/${order.booking_reference}?token=${order.manage_token}`);
+        setBusy(false);
+        return;
+      }
+
       if (order.gateway === "razorpay" && typeof window !== "undefined") {
         const script = document.createElement("script");
         script.src = "https://checkout.razorpay.com/v1/checkout.js";

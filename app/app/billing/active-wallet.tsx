@@ -75,12 +75,15 @@ export function ActiveWallet({ wallet, tier, organizationId, isTest = false }: A
         const cf = CashfreeInit({ mode: data.mode || "production" });
         cf.checkout({
           paymentSessionId: data.payment_session_id,
-          redirectTarget: "_self",
+          redirectTarget: "_modal",
         })
           .then((result) => {
             if (result?.error) {
               setNotice({ text: "Payment checkout cancelled or returned an error.", isError: true });
+              return;
             }
+            setNotice({ text: "Payment received! Refreshing your wallet balance...", isError: false });
+            router.refresh();
           })
           .catch((err) => {
             setNotice({ text: err instanceof Error ? err.message : "Cashfree checkout failed.", isError: true });

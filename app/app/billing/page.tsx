@@ -54,7 +54,10 @@ export default async function BillingPage({
     ? `${activePlanName} plan · automatic invoicing and workspace controls are active.`
     : `${activePlanName} plan · renewal cycle will reflect here once automatic checkout or tax invoicing is scheduled.`;
   const defaultTab=(initialPlan||initialGeoAddon)?"plans":query.tab==="usage"?"usage":query.tab==="invoices"?"invoices":"overview";
-  const isTestGateway=(process.env.RAZORPAY_KEY_ID??"").startsWith("rzp_test_");
+  const activeGateway = (process.env.PAYMENT_GATEWAY || (process.env.CASHFREE_APP_ID ? "cashfree" : "razorpay")).toLowerCase();
+  const isTestGateway = activeGateway === "cashfree"
+    ? (process.env.CASHFREE_MODE || "production").toLowerCase() === "sandbox"
+    : (process.env.RAZORPAY_KEY_ID ?? "").startsWith("rzp_test_");
 
   return <section className="mx-auto grid max-w-7xl gap-5 pb-12">
     <div className="flex flex-col gap-4 rounded-2xl border border-slate-200/90 bg-white px-6 py-5 shadow-2xs sm:flex-row sm:items-center sm:justify-between">

@@ -41,7 +41,7 @@ export async function POST(request: Request) {
 
   // Keep return_url on the same allowlisted origin the clinic owner signed in on so
   // Supabase host-only auth cookies remain valid across Cashfree redirect return.
-  let appBaseUrl = (process.env.NEXT_PUBLIC_APP_URL || "https://care.synthycon.com").replace(/\/+$/, "");
+  let appBaseUrl = (process.env.NEXT_PUBLIC_APP_URL || "https://synthycon.com").replace(/\/+$/, "");
   try {
     const reqOrigin = new URL(request.url).origin;
     const reqHost = new URL(reqOrigin).hostname.toLowerCase();
@@ -152,8 +152,8 @@ export async function POST(request: Request) {
           firstChargeAt: firstChargeDate ? firstChargeDate.toISOString() : null,
         });
 
-        if (!subResult.authLink) {
-          throw new Error("Cashfree did not return an authorization link for AutoPay mandate.");
+        if (!subResult.authLink && !subResult.subscriptionSessionId) {
+          throw new Error("Cashfree did not return a subscription session or authorization link for AutoPay mandate.");
         }
 
         await admin
@@ -167,6 +167,7 @@ export async function POST(request: Request) {
               trial_mandate: isTrialMandate,
               first_charge_at: firstChargeDate ? firstChargeDate.toISOString() : null,
               subscription_id: subResult.subscriptionId,
+              subscription_session_id: subResult.subscriptionSessionId || null,
               gst_rate: 0.18,
               include_geo_addon: quote.includeGeoAddon,
               branch_count: quote.branchCount,
@@ -182,7 +183,8 @@ export async function POST(request: Request) {
           gateway: "cashfree_subscription",
           mode: (process.env.CASHFREE_MODE || "production").toLowerCase(),
           subscription_id: subResult.subscriptionId,
-          auth_link: subResult.authLink,
+          subscription_session_id: subResult.subscriptionSessionId || null,
+          auth_link: subResult.authLink || null,
           amount: totalAmountPaise,
           currency: plan.currency,
           plan_name: checkoutPlanLabel,
@@ -194,21 +196,16 @@ export async function POST(request: Request) {
       } catch (subErr: any) {
         cashfreeSubError = subErr instanceof Error ? subErr.message : String(subErr?.message || "Cashfree Subscriptions unavailable");
         if (isTrialMandate) {
-          // Allow seamless Razorpay trial-mandate fallback if Cashfree Subscriptions is unavailable
-          // on this merchant account; NEVER silently fall back to Day-0 full-price charge.
-          if (process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET) {
-            console.warn("[Cashfree Trial Mandate] Falling back to Razorpay trial subscription:", cashfreeSubError);
-          } else {
-            const isInactiveProfile = /profile is inactive/i.test(cashfreeSubError);
-            const errMsg = isInactiveProfile
-              ? "7-Day AutoPay mandate requires Cashfree Subscriptions activation on your Cashfree merchant profile (Profile is inactive). Enable Subscriptions in Cashfree Dashboard, or select Direct Plan (Start Cycle Today) to pay with live Cashfree PG."
-              : cashfreeSubError || "Card / UPI AutoPay trial mandate could not be initialized.";
-            await admin.from("saas_billing_orders").update({ status: "failed", failure_reason: errMsg }).eq("id", billingOrder.id);
-            return NextResponse.json(
-              { error: errMsg, code: isInactiveProfile ? "AUTOPAY_PROFILE_INACTIVE" : undefined },
-              { status: 502 }
-            );
-          }
+          // Enforce Cashfree-only when PAYMENT_GATEWAY=cashfree; NEVER silently fall back to Day-0 full-price charge.
+          const isInactiveProfile = /profile is inactive/i.test(cashfreeSubError);
+          const errMsg = isInactiveProfile
+            ? "Cashfree Subscriptions / AutoPay is not activated yet on your Cashfree merchant profile (Profile is inactive). Activate Subscriptions in your Cashfree Merchant Dashboard, or select Direct Plan (Start Cycle Today) to pay with live Cashfree PG."
+            : cashfreeSubError || "Cashfree Card / UPI AutoPay trial mandate could not be initialized.";
+          await admin.from("saas_billing_orders").update({ status: "failed", failure_reason: errMsg }).eq("id", billingOrder.id);
+          return NextResponse.json(
+            { error: errMsg, code: isInactiveProfile ? "AUTOPAY_PROFILE_INACTIVE" : undefined },
+            { status: 502 }
+          );
         } else {
           console.warn("[Cashfree Subscriptions] Mandate creation unavailable on merchant profile, falling back to standard 1-month order:", cashfreeSubError);
         }
@@ -250,8 +247,8 @@ export async function POST(request: Request) {
       await admin.from("saas_billing_orders").update({ status: "failed", failure_reason: message }).eq("id", billingOrder.id);
       return NextResponse.json({ error: message }, { status: 502 });
     }
-    } else if (!process.env.RAZORPAY_KEY_ID || !process.env.RAZORPAY_KEY_SECRET) {
-      return NextResponse.json({ error: "7-day trial requires AutoPay mandate mode." }, { status: 400 });
+    } else {
+      return NextResponse.json({ error: "7-day trial requires Cashfree AutoPay mandate mode." }, { status: 400 });
     }
   }
 
