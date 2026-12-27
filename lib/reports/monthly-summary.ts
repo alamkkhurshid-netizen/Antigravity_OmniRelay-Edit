@@ -5,6 +5,31 @@
  * Complies with strict Zero-PHI constraints and tenant data isolation.
  */
 
+export interface DoctorObservationScorecard {
+  doctorName: string;
+  totalResponses: number;
+  positivePct: number;
+  negativePct: number;
+  avgRating: number | null;
+  topPraiseOrIssue: string;
+}
+
+export interface MonthlyExperienceAnalytics {
+  totalTouched: number;
+  positiveCount: number;
+  neutralCount: number;
+  negativeCount: number;
+  positivePct: number;
+  negativePct: number;
+  avgRating: number | null;
+  googleReviewsSent: number;
+  googleReviewsClicked: number;
+  channelBreakdown: { voice: number; whatsapp: number };
+  topCategoryIssues: Array<{ tag: string; count: number }>;
+  doctorScorecards: DoctorObservationScorecard[];
+  keyPatientObservations: string[];
+}
+
 export interface MonthlyReportMetrics {
   month: string; // e.g., "October 2026"
   organizationId: string;
@@ -49,11 +74,139 @@ export interface MonthlyReportMetrics {
   // Executive Insights
   topAchievements: string[];
   operationalRecommendations: string[];
+
+  // Patient Experience & Doctor Observations (Voice + WhatsApp Hybrid)
+  experienceAnalytics?: MonthlyExperienceAnalytics;
 }
 
 /**
  * Builds deterministic monthly performance metrics from raw aggregates
  */
+export interface PatientFeedbackMetricRow {
+  doctor_name?: string | null;
+  sentiment?: string | null;
+  rating?: number | null;
+  category_tags?: string[] | null;
+  channel?: string | null;
+  action_note?: string | null;
+  google_review_sent?: boolean | null;
+  review_link_clicked_at?: string | null;
+}
+
+export function buildExperienceAnalytics(rows: PatientFeedbackMetricRow[] = []): MonthlyExperienceAnalytics {
+  const totalTouched = rows.length;
+  let positiveCount = 0;
+  let neutralCount = 0;
+  let negativeCount = 0;
+  let ratingSum = 0;
+  let ratingCount = 0;
+  let googleReviewsSent = 0;
+  let googleReviewsClicked = 0;
+  let voiceCount = 0;
+  let whatsappCount = 0;
+
+  const issueCounts = new Map<string, number>();
+  const negativeQuotes: string[] = [];
+  const docMap = new Map<
+    string,
+    { pos: number; neg: number; total: number; ratingSum: number; ratingCnt: number; note: string }
+  >();
+
+  for (const r of rows) {
+    const sent = String(r.sentiment || "").toLowerCase();
+    const isPos = sent === "positive";
+    const isNeu = sent === "neutral";
+    if (isPos) positiveCount++;
+    else if (isNeu) neutralCount++;
+    else negativeCount++;
+
+    if (typeof r.rating === "number" && r.rating >= 1 && r.rating <= 5) {
+      ratingSum += r.rating;
+      ratingCount++;
+    }
+    if (r.google_review_sent) googleReviewsSent++;
+    if (r.review_link_clicked_at) googleReviewsClicked++;
+    if (String(r.channel || "").toLowerCase() === "whatsapp") whatsappCount++;
+    else voiceCount++;
+
+    const doc = (r.doctor_name || "Clinic Team").trim();
+    const dEntry = docMap.get(doc) ?? { pos: 0, neg: 0, total: 0, ratingSum: 0, ratingCnt: 0, note: "" };
+    dEntry.total++;
+    if (isPos) dEntry.pos++;
+    else if (!isNeu) dEntry.neg++;
+    if (typeof r.rating === "number" && r.rating >= 1 && r.rating <= 5) {
+      dEntry.ratingSum += r.rating;
+      dEntry.ratingCnt++;
+    }
+    if (r.action_note && (!dEntry.note || !isPos)) {
+      dEntry.note = String(r.action_note).slice(0, 140);
+    }
+    docMap.set(doc, dEntry);
+
+    if (!isPos && Array.isArray(r.category_tags)) {
+      for (const rawTag of r.category_tags) {
+        const tag = String(rawTag || "").trim();
+        if (tag) issueCounts.set(tag, (issueCounts.get(tag) ?? 0) + 1);
+      }
+      if (r.action_note && negativeQuotes.length < 5) {
+        const quote = String(r.action_note).trim();
+        if (quote && !negativeQuotes.includes(quote)) negativeQuotes.push(quote);
+      }
+    }
+  }
+
+  const positivePct = totalTouched > 0 ? Math.round((positiveCount / totalTouched) * 100) : 0;
+  const negativePct = totalTouched > 0 ? Math.round((negativeCount / totalTouched) * 100) : 0;
+  const avgRating = ratingCount > 0 ? Number((ratingSum / ratingCount).toFixed(1)) : null;
+
+  const topCategoryIssues = Array.from(issueCounts.entries())
+    .map(([tag, count]) => ({ tag, count }))
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 5);
+
+  const doctorScorecards: DoctorObservationScorecard[] = Array.from(docMap.entries())
+    .map(([doctorName, s]) => ({
+      doctorName,
+      totalResponses: s.total,
+      positivePct: Math.round((s.pos / Math.max(s.total, 1)) * 100),
+      negativePct: Math.round((s.neg / Math.max(s.total, 1)) * 100),
+      avgRating: s.ratingCnt > 0 ? Number((s.ratingSum / s.ratingCnt).toFixed(1)) : null,
+      topPraiseOrIssue: s.note || `${s.pos}/${s.total} positive patient visits`,
+    }))
+    .sort((a, b) => b.totalResponses - a.totalResponses);
+
+  const keyPatientObservations: string[] = [];
+  if (totalTouched > 0) {
+    keyPatientObservations.push(
+      `Touched ${totalTouched} patients (${voiceCount} Voice Maya, ${whatsappCount} WhatsApp): ${positivePct}% positive, ${negativePct}% flagged issues.`
+    );
+    if (topCategoryIssues[0]) {
+      keyPatientObservations.push(
+        `Top operational bottleneck: "${topCategoryIssues[0].tag.replace(/_/g, " ")}" reported in ${topCategoryIssues[0].count} visit(s).`
+      );
+    }
+    for (const q of negativeQuotes.slice(0, 3)) {
+      keyPatientObservations.push(`Patient note: "${q}"`);
+    }
+  }
+
+  return {
+    totalTouched,
+    positiveCount,
+    neutralCount,
+    negativeCount,
+    positivePct,
+    negativePct,
+    avgRating,
+    googleReviewsSent,
+    googleReviewsClicked,
+    channelBreakdown: { voice: voiceCount, whatsapp: whatsappCount },
+    topCategoryIssues,
+    doctorScorecards,
+    keyPatientObservations,
+  };
+}
+
 export function buildMonthlyReportMetrics(params: {
   organizationId: string;
   organizationName: string;
@@ -69,6 +222,7 @@ export function buildMonthlyReportMetrics(params: {
   grossRevenuePaise: number;
   onlineRevenuePaise: number;
   doctorUtilizationRate?: number;
+  patientFeedbackRows?: PatientFeedbackMetricRow[];
 }): MonthlyReportMetrics {
   const confirmed = params.completed + params.noShow;
   const completionRate = params.booked > 0 ? Math.round((params.completed / params.booked) * 100) : 0;
@@ -140,6 +294,7 @@ export function buildMonthlyReportMetrics(params: {
     },
     topAchievements,
     operationalRecommendations,
+    experienceAnalytics: buildExperienceAnalytics(params.patientFeedbackRows ?? []),
   };
 }
 
@@ -305,6 +460,44 @@ export function generateMonthlyReportHtml(metrics: MonthlyReportMetrics): string
   <ul class="list">
     ${metrics.operationalRecommendations.map((r) => `<li>${esc(r)}</li>`).join("")}
   </ul>
+
+  <div class="section-title">5. Patient Experience &amp; Doctor Observations (Day+1 Reach)</div>
+  ${
+    metrics.experienceAnalytics && metrics.experienceAnalytics.totalTouched > 0
+      ? `<p style="font-size:13px;margin:0 0 10px 0;">
+          <strong>${metrics.experienceAnalytics.totalTouched} patients reached</strong>
+          (${metrics.experienceAnalytics.positivePct}% positive · ${metrics.experienceAnalytics.negativePct}% flagged issues ·
+          Google Reviews sent: ${metrics.experienceAnalytics.googleReviewsSent}, tapped: ${metrics.experienceAnalytics.googleReviewsClicked})
+        </p>
+        <table>
+          <thead>
+            <tr>
+              <th>Doctor / Team</th>
+              <th>Responses</th>
+              <th>Positive %</th>
+              <th>Flagged %</th>
+              <th>Key Observation</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${metrics.experienceAnalytics.doctorScorecards
+              .map(
+                (d) => `<tr>
+                  <td><strong>${esc(d.doctorName)}</strong></td>
+                  <td>${d.totalResponses}</td>
+                  <td>${d.positivePct}% positive</td>
+                  <td>${d.negativePct}%</td>
+                  <td>${esc(d.topPraiseOrIssue)}</td>
+                </tr>`
+              )
+              .join("")}
+          </tbody>
+        </table>
+        <ul class="list">
+          ${metrics.experienceAnalytics.keyPatientObservations.map((o) => `<li>${esc(o)}</li>`).join("")}
+        </ul>`
+      : `<p style="font-size:13px;color:#64748b;">No Day+1 patient experience responses captured in this reporting window yet.</p>`
+  }
 
   <div class="footer">
     Strict Zero-PHI Certified · Confidential report for ${esc(metrics.organizationName)} administration only · Powered by Synthycon Operations Engine

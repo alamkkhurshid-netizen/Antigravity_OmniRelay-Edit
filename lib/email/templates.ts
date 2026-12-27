@@ -149,6 +149,7 @@ export interface PaymentReceiptEmailParams {
   bookingReference?: string;
   description?: string;
   paidAtLabel?: string;
+  invoiceUrl?: string;
 }
 
 export function renderPaymentReceiptEmail(p: PaymentReceiptEmailParams): { subject: string; html: string; text: string } {
@@ -167,12 +168,13 @@ export function renderPaymentReceiptEmail(p: PaymentReceiptEmailParams): { subje
       ${p.description ? `<tr><td style="color:#64748b;">Description</td><td>${escapeHtml(p.description)}</td></tr>` : ""}
       ${p.paidAtLabel ? `<tr><td style="color:#64748b;">Date</td><td>${escapeHtml(p.paidAtLabel)}</td></tr>` : ""}
     </table>
+    ${p.invoiceUrl ? `<p style="margin-top:16px;"><a href="${escapeHtml(p.invoiceUrl)}" style="display:inline-block;background:${escapeHtml(copy.accentColor)};color:#ffffff;text-decoration:none;padding:10px 18px;border-radius:8px;font-weight:600;font-size:14px;">View &amp; Print Invoice / Receipt</a></p>` : ""}
   `;
 
   return {
     subject,
     html: wrapLayout({ orgName: p.orgName, title: "Payment Receipt", accentColor: copy.accentColor, bodyHtml, footerNote: "Please retain this receipt for your records." }),
-    text: `Payment received: ${amt} for ${p.orgName}. Payment ID: ${p.paymentId}.${p.bookingReference ? ` Ref: ${p.bookingReference}.` : ""}`,
+    text: `Payment received: ${amt} for ${p.orgName}. Payment ID: ${p.paymentId}.${p.bookingReference ? ` Ref: ${p.bookingReference}.` : ""}${p.invoiceUrl ? ` Invoice: ${p.invoiceUrl}` : ""}`,
   };
 }
 

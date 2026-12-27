@@ -3,6 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import { supabaseUrl } from "@/lib/supabase/config";
 
 export const PATIENT_COOKIE_NAME = "omnirelay_patient_session";
+export const CARE_DEVICE_COOKIE_NAME = "omnirelay_care_device";
 
 export const NO_STORE_HEADERS = {
   "Cache-Control": "no-store, max-age=0",
@@ -29,6 +30,20 @@ export function readPatientCookie(request: Request): string {
   if (!match) return "";
   try {
     return decodeURIComponent(match.slice(PATIENT_COOKIE_NAME.length + 1));
+  } catch {
+    return "";
+  }
+}
+
+export function readCareDeviceCookie(request: Request): string {
+  const cookie = request.headers.get("cookie") ?? "";
+  const match = cookie
+    .split(";")
+    .map((part) => part.trim())
+    .find((part) => part.startsWith(`${CARE_DEVICE_COOKIE_NAME}=`));
+  if (!match) return "";
+  try {
+    return decodeURIComponent(match.slice(CARE_DEVICE_COOKIE_NAME.length + 1));
   } catch {
     return "";
   }

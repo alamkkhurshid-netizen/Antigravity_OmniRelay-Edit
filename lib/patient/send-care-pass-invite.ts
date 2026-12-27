@@ -51,7 +51,7 @@ export async function sendCarePassInvite({
     const base = siteUrl.replace(/\/$/, "");
     const portalUrl = `${base}/patient?token=${portalToken}`;
 
-    // 1. Primary: Approved Meta utility template matching standard_templates.ts (body params only)
+    // 1. Primary: Approved Meta utility template (handles 3-var Care Pass template or 2-var fallback cleanly)
     const templateResp = await fetch(endpoint, {
       method: "POST",
       headers,
@@ -76,6 +76,46 @@ export async function sendCarePassInvite({
       }),
     });
     if (templateResp.ok) return true;
+
+    const templateErr = await templateResp.json().catch(() => ({}));
+    const errCode = Number((templateErr as any)?.error?.code ?? 0);
+    if (errCode === 132000 || /parameters/i.test(String((templateErr as any)?.error?.message || ""))) {
+      const twoVarResp = await fetch(endpoint, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          messaging_product: "whatsapp",
+          to: cleanPhone,
+          type: "template",
+          template: {
+            name: "synthycon_care_pass_invite",
+            language: { code: "en" },
+            components: [
+              {
+                type: "body",
+                parameters: [
+                  { type: "text", text: cleanName },
+                  { type: "text", text: clinicName },
+                ],
+              },
+            ],
+          },
+        }),
+      });
+      if (twoVarResp.ok) {
+        await fetch(endpoint, {
+          method: "POST",
+          headers,
+          body: JSON.stringify({
+            messaging_product: "whatsapp",
+            to: cleanPhone,
+            type: "text",
+            text: { body: `Open & install your Synthycon Care Pass here: ${portalUrl}` },
+          }),
+        }).catch(() => null);
+        return true;
+      }
+    }
 
     // 2. Fallback while template approval is pending (works inside 24h WhatsApp session)
     const bodyText = `Hi ${cleanName}, thank you for booking with ${clinicName}. As an exclusive complimentary privilege from our clinic, your personal Synthycon Care Pass is active — manage bookings, Rx & alarms: ${portalUrl}`;

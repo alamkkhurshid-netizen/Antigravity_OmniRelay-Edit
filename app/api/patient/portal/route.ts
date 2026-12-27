@@ -11,11 +11,12 @@ function adminClient() {
 
 const headers = { "Cache-Control": "no-store, max-age=0", "Referrer-Policy": "no-referrer" };
 const cookieName = "omnirelay_patient_session";
+const deviceCookieName = "omnirelay_care_device";
 
-function cookieValue(request: Request) {
+function cookieValue(request: Request, targetName = cookieName) {
   const cookie = request.headers.get("cookie") ?? "";
-  const value = cookie.split(";").map((part) => part.trim()).find((part) => part.startsWith(`${cookieName}=`));
-  return value ? decodeURIComponent(value.slice(cookieName.length + 1)) : "";
+  const value = cookie.split(";").map((part) => part.trim()).find((part) => part.startsWith(`${targetName}=`));
+  return value ? decodeURIComponent(value.slice(targetName.length + 1)) : "";
 }
 
 function buildDemoPortalPayload() {
@@ -235,19 +236,37 @@ export async function GET(request: Request) {
     return NextResponse.json(buildDemoPortalPayload(), { headers });
   }
   let sessionToken = cookieValue(request);
+  const deviceToken = cookieValue(request, deviceCookieName);
   if (!sessionToken && !/^[a-f0-9]{64}$/.test(linkToken)) {
     return NextResponse.json({ error: "This secure link is invalid or has expired." }, { status: 400, headers });
   }
   const admin = adminClient();
   if (!admin) return NextResponse.json({ error: "Secure access is temporarily unavailable." }, { status: 503, headers });
   let expiresAt = "";
+  let issuedDeviceToken = "";
   if (/^[a-f0-9]{64}$/.test(linkToken) && linkToken !== sessionToken) {
-    const { data: exchange, error: exchangeError } = await admin.rpc("exchange_patient_portal_link", { p_token: linkToken });
+    const { data: exchange, error: exchangeError } = await admin.rpc("exchange_patient_portal_link_v2", {
+      p_token: linkToken,
+      p_device_token: deviceToken || null,
+    });
+    if (!exchangeError && exchange?.requires_otp) {
+      return NextResponse.json(
+        {
+          requiresDeviceOtp: true,
+          maskedPhone: String(exchange.masked_phone ?? ""),
+          clinicName: String(exchange.clinic_name ?? "Clinic"),
+          bookingSlug: exchange.booking_slug ? String(exchange.booking_slug) : null,
+          error: "Verify the 4-digit WhatsApp OTP sent to the registered patient number to open Care Pass on this new device.",
+        },
+        { status: 401, headers }
+      );
+    }
     const nextToken = String(exchange?.access_token ?? "");
     const nextExp = String(exchange?.expires_at ?? "");
     if (!exchangeError && /^[a-f0-9]{64}$/.test(nextToken)) {
       sessionToken = nextToken;
       expiresAt = nextExp;
+      if (exchange?.device_token) issuedDeviceToken = String(exchange.device_token);
     } else if (!sessionToken) {
       return NextResponse.json({ error: "This secure link is invalid, expired, or already used." }, { status: 403, headers });
     }
@@ -429,10 +448,19 @@ export async function GET(request: Request) {
     { ...data, documents: enrichedDocs, doctor_messages: doctorMessages, consultation_moms: consultationMoms, data_requests: dataRequests ?? [] },
     { headers }
   );
-  if (expiresAt) response.cookies.set(cookieName, sessionToken, {
-    httpOnly: true, secure: true, sameSite: "strict", path: "/",
-    expires: new Date(expiresAt),
-  });
+  const longCookieExpiry = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000);
+  if (expiresAt) {
+    response.cookies.set(cookieName, sessionToken, {
+      httpOnly: true, secure: true, sameSite: "strict", path: "/",
+      expires: longCookieExpiry,
+    });
+  }
+  if (issuedDeviceToken) {
+    response.cookies.set(deviceCookieName, issuedDeviceToken, {
+      httpOnly: true, secure: true, sameSite: "strict", path: "/",
+      expires: longCookieExpiry,
+    });
+  }
   return response;
 }
 
@@ -444,6 +472,10 @@ export async function POST(request: Request) {
   }
   const admin = adminClient();
   if (!admin) return NextResponse.json({ error: "Secure access is temporarily unavailable." }, { status: 503, headers });
+  if (body.action === "mark_pwa_installed") {
+    const { data: pwaRes } = await admin.rpc("mark_care_pass_pwa_installed", { p_token: sessionToken });
+    return NextResponse.json({ ok: Boolean((pwaRes as any)?.ok ?? true) }, { headers });
+  }
   if (body.action === "data_request") {
     if (!new Set(["access_export", "correction", "consent_withdrawal", "erasure"]).has(body.requestType ?? "") || typeof body.summary !== "string" || body.summary.trim().length < 5 || body.summary.trim().length > 1000) return NextResponse.json({ error: "Choose a request type and provide a short description." }, { status: 400, headers });
     const { data, error } = await admin.rpc("create_patient_data_request_from_portal", { p_token: sessionToken, p_request_type: body.requestType, p_summary: body.summary.trim() });

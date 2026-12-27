@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { verifyVoiceServiceAuth } from "@/lib/voice/auth";
-import { sendCarePassInvite } from "@/lib/patient/send-care-pass-invite";
+import { resolveClinicWhatsAppCredentials } from "@/lib/whatsapp/meta-template-sync";
 
 export const dynamic = "force-dynamic";
 
@@ -178,134 +178,150 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // 6. Find or create patient profile
-    let patientId: string | null = null;
-    const { data: existingPatient } = await admin
-      .from("patient_profiles")
-      .select("id")
-      .eq("organization_id", org_id)
-      .eq("phone", caller_phone)
-      .maybeSingle();
+    // 6 & 7. Reserve slot atomically via create_voice_booking_hold (15m hold if online pay enabled, or confirmed Pay at Clinic)
+    const { data: holdRaw, error: holdErr } = await admin.rpc("create_voice_booking_hold", {
+      p_organization_id: org_id,
+      p_resource_id: resourceId || null,
+      p_location_id: locId || null,
+      p_service_id: srvId || null,
+      p_customer_name: patient_name,
+      p_customer_phone: caller_phone,
+      p_starts_at: startDate.toISOString(),
+      p_ends_at: endDate.toISOString(),
+      p_call_sid: bookingIntentKey || null,
+      p_notes: notes || "Booked via Maya Voice AI",
+    });
 
-    if (existingPatient) {
-      patientId = existingPatient.id;
-    } else {
-      const { data: newPatient } = await admin
-        .from("patient_profiles")
-        .insert({
-          organization_id: org_id,
-          full_name: patient_name,
-          phone: caller_phone,
-        })
-        .select("id")
-        .maybeSingle();
-
-      if (newPatient) patientId = newPatient.id;
+    if (holdErr || !holdRaw) {
+      const msg = holdErr?.message || "Failed to reserve voice slot.";
+      return NextResponse.json(
+        { error: msg },
+        { status: /conflict|booked/i.test(msg) ? 409 : 500 }
+      );
     }
 
-    // 7. Insert Appointment with "Voice" Source Tag and Idempotency Metadata
-    const appointmentPayload: Record<string, unknown> = {
-      organization_id: org_id,
-      patient_id: patientId,
-      resource_id: resourceId || null,
-      location_id: locId || null,
-      service_id: srvId || null,
-      customer_name: patient_name,
-      customer_phone: caller_phone,
-      starts_at: startDate.toISOString(),
-      ends_at: endDate.toISOString(),
-      status: "confirmed",
-      source: "Voice",
-      notes: notes || "Booked via Voice AI Assistant",
-      payment_status: "pending",
-      metadata: {
-        voice_call_sid: bookingIntentKey || null,
-        voice_request_id: authResult.requestId || null,
-        booked_at: new Date().toISOString(),
-      },
-    };
-
-    let appointment: Record<string, unknown> | null = null;
-    const { data: insertedAppt, error: apptErr } = await admin
+    const hold = holdRaw as Record<string, any>;
+    const { data: appointment } = await admin
       .from("appointments")
-      .insert(appointmentPayload)
-      .select()
-      .single();
-
-    if (apptErr) {
-      // Concurrency race guard: if duplicate key violated, fetch the winning concurrent appointment
-      if (
-        apptErr.code === "23505" ||
-        apptErr.message?.includes("voice_call_idempotency") ||
-        apptErr.message?.includes("unique")
-      ) {
-        const { data: raceAppt } = await admin
-          .from("appointments")
-          .select("*")
-          .eq("organization_id", org_id)
-          .filter("metadata->>voice_call_sid", "eq", bookingIntentKey)
-          .maybeSingle();
-
-        if (raceAppt) {
-          return NextResponse.json({
-            success: true,
-            idempotent: true,
-            appointment: raceAppt,
-            message: "Appointment already booked for this voice session (concurrency resolved)",
-          });
-        }
-      }
-      return NextResponse.json({ error: apptErr.message }, { status: 500 });
-    }
-
-    appointment = insertedAppt;
+      .select("*")
+      .eq("id", String(hold.appointment_id))
+      .maybeSingle();
 
     // 8. Update voice_call_logs if call_sid provided
     if (call_sid) {
       await admin
         .from("voice_call_logs")
         .update({
-          outcome: "appointment_booked",
-          summary: `Appointment booked for ${patient_name} with Dr. ${doctorName} at ${startDate.toLocaleTimeString("en-IN")}.`,
+          outcome: hold.requires_payment_choice ? "appointment_payment_pending" : "appointment_booked",
+          summary: `${hold.requires_payment_choice ? "Reserved 15-min payment hold" : "Confirmed Pay at Clinic"} for ${patient_name} with Dr. ${doctorName} at ${startDate.toLocaleTimeString("en-IN")}.`,
           updated_at: new Date().toISOString(),
         })
         .eq("exotel_call_sid", call_sid)
         .eq("org_id", org_id);
     }
 
-
-    // 8. Generate spoken confirmation response
     const readableDate = startDate.toLocaleDateString("en-IN", {
       weekday: "long",
       month: "short",
       day: "numeric",
+      timeZone: "Asia/Kolkata",
     });
     const readableTime = startDate.toLocaleTimeString("en-IN", {
       hour: "numeric",
       minute: "2-digit",
       hour12: true,
+      timeZone: "Asia/Kolkata",
     });
-
-    const confirmationSpeech = `Thank you ${patient_name}! Your appointment with Dr. ${doctorName} is confirmed for ${readableDate} at ${readableTime}. We have sent confirmation details to your phone.`;
 
     const { data: orgRow } = await admin
       .from("organizations")
       .select("name")
       .eq("id", org_id)
       .maybeSingle();
+    const clinicName = String(orgRow?.name || "Your Clinic");
+    const feeRupees = Number(hold.fee_paise || 0) > 0 ? `₹${Math.round(Number(hold.fee_paise) / 100)}` : "Standard OPD";
+    const siteBase = (process.env.NEXT_PUBLIC_SITE_URL || process.env.NEXT_PUBLIC_APP_URL || "https://synthycon.com").replace(/\/$/, "");
 
-    void sendCarePassInvite({
-      admin,
-      organizationId: org_id,
-      clinicName: String(orgRow?.name || "Your Clinic"),
-      patientName: patient_name,
-      phone: caller_phone,
-      siteUrl: process.env.NEXT_PUBLIC_SITE_URL || "https://synthycon.com",
-    });
+    // Dispatch omnirelay_payment_options when online payment choice is required
+    if (hold.requires_payment_choice) {
+      void (async () => {
+        try {
+          const creds = await resolveClinicWhatsAppCredentials(admin, org_id);
+          if (!creds?.phoneNumberId || !creds?.accessToken) return;
+          let toDigits = caller_phone.replace(/\D/g, "");
+          if (toDigits.length === 10) toDigits = `91${toDigits}`;
+          if (toDigits.length === 11 && toDigits.startsWith("0")) toDigits = `91${toDigits.slice(1)}`;
+          if (toDigits.length < 11) return;
+
+          const holdNote = hold.fallback_pay_at_clinic
+            ? "Held for 15 minutes (auto-confirms as Pay at Clinic if not paid online)."
+            : "Held for 15 minutes — complete payment online to confirm your slot.";
+
+          const tplRes = await fetch(`https://graph.facebook.com/${creds.graphVersion}/${creds.phoneNumberId}/messages`, {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${creds.accessToken}`,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              messaging_product: "whatsapp",
+              recipient_type: "individual",
+              to: toDigits,
+              type: "template",
+              template: {
+                name: "omnirelay_payment_options",
+                language: { code: "en" },
+                components: [
+                  {
+                    type: "body",
+                    parameters: [
+                      { type: "text", text: patient_name },
+                      { type: "text", text: doctorName.replace(/^Dr\.?\s+/i, "") },
+                      { type: "text", text: clinicName },
+                      { type: "text", text: `${readableDate} at ${readableTime}` },
+                      { type: "text", text: feeRupees },
+                      { type: "text", text: holdNote },
+                    ],
+                  },
+                ],
+              },
+            }),
+          });
+          if (!tplRes.ok) {
+            const payUrl = `${siteBase}/booking/pay/${encodeURIComponent(String(hold.booking_reference))}?token=${encodeURIComponent(String(hold.manage_token || ""))}`;
+            await fetch(`https://graph.facebook.com/${creds.graphVersion}/${creds.phoneNumberId}/messages`, {
+              method: "POST",
+              headers: {
+                Authorization: `Bearer ${creds.accessToken}`,
+                "Content-Type": "application/json",
+              },
+              body: JSON.stringify({
+                messaging_product: "whatsapp",
+                recipient_type: "individual",
+                to: toDigits,
+                type: "text",
+                text: {
+                  body: `Hi ${patient_name}, Maya reserved your slot with Dr. ${doctorName} at ${clinicName} for ${readableDate} at ${readableTime} (${feeRupees}).\nPay Online: ${payUrl}\nOr reply "Pay at Clinic" to lock it immediately.`,
+                },
+              }),
+            });
+          }
+        } catch {
+          // Non-blocking WhatsApp payment options dispatch
+        }
+      })();
+    }
+
+    const confirmationSpeech = hold.requires_payment_choice
+      ? `Thank you ${patient_name}! I have reserved your slot with Dr. ${doctorName} for ${readableDate} at ${readableTime} for 15 minutes and sent payment options to your WhatsApp. Choose Pay Online or Pay at Clinic there — your booking confirmation and Care Pass link will arrive right away.`
+      : `Thank you ${patient_name}! Your Pay at Clinic appointment with Dr. ${doctorName} is confirmed for ${readableDate} at ${readableTime}. Your confirmation and Care Pass link have been sent to your WhatsApp.`;
 
     return NextResponse.json({
       success: true,
       appointment,
+      booking_reference: hold.booking_reference,
+      manage_token: hold.manage_token,
+      requires_payment_choice: Boolean(hold.requires_payment_choice),
       confirmation_speech: confirmationSpeech,
       doctor_name: doctorName,
       date: readableDate,

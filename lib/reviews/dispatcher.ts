@@ -112,6 +112,18 @@ export async function sweepCompletedAppointmentsForReviews(
   const locationMap = new Map(validLocations.map((l) => [l.id, l]));
   const locationIds = validLocations.map((l) => l.id);
 
+  // Skip blind Day-0 review blasts for orgs using Maya Day+1 Sentiment-Gated Experience Protocol
+  const orgIds = Array.from(new Set(validLocations.map((l) => String(l.organization_id))));
+  const { data: day1Settings } = await admin
+    .from("whatsapp_booking_settings")
+    .select("organization_id, day1_experience_mode, skip_blind_day0_reviews")
+    .in("organization_id", orgIds);
+  const skippedDay0Orgs = new Set(
+    (day1Settings ?? [])
+      .filter((s: any) => s.skip_blind_day0_reviews !== false && s.day1_experience_mode !== "off")
+      .map((s: any) => String(s.organization_id))
+  );
+
   const now = Date.now();
   const windowStart = new Date(now - 24 * 60 * 60 * 1000).toISOString();
   const windowEnd = new Date(now).toISOString();
@@ -138,6 +150,7 @@ export async function sweepCompletedAppointmentsForReviews(
   const reviewOrgAllowedCache = new Map<string, boolean>();
 
   for (const appt of recentAppts) {
+    if (skippedDay0Orgs.has(String(appt.organization_id))) continue;
     if (alreadyQueued.has(appt.id)) continue;
     if (!appt.customer_phone && !appt.customer_email) continue;
 

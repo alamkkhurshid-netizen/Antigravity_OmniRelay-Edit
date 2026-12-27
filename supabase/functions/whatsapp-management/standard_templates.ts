@@ -11,6 +11,7 @@ export interface StandardTemplateSpec {
   variable_map: Record<string, string>;
   body_text: string;
   sample_values: string[];
+  buttons?: Array<{ type: "QUICK_REPLY"; text: string }>;
 }
 
 export const STANDARD_WHATSAPP_TEMPLATES: StandardTemplateSpec[] = [
@@ -219,6 +220,53 @@ export const STANDARD_WHATSAPP_TEMPLATES: StandardTemplateSpec[] = [
     sample_values: ["Rahul", "Ananya Sen", "Deposit", "300", "8 Aug, 4:30 PM", "OR-28491"],
   },
   {
+    event_type: "payment_options_voice",
+    provider_template_name: "omnirelay_payment_options",
+    language_code: "en",
+    category: "UTILITY",
+    variable_map: {
+      "1": "patient_name",
+      "2": "doctor_name",
+      "3": "clinic_name",
+      "4": "appointment_date_time",
+      "5": "fee_summary",
+      "6": "hold_expiry_note",
+    },
+    body_text:
+      "Hello {{1}}, Maya has reserved your slot with Dr {{2}} at {{3}} for {{4}}.\nFee: {{5}}\n{{6}}\nChoose your payment preference below to receive your booking confirmation & Care Pass link.",
+    sample_values: [
+      "Rahul Sharma",
+      "Ananya Sen",
+      "Synthycon Clinic",
+      "18 August 2026 at 5:30 PM",
+      "₹500",
+      "Held for 15 minutes (auto-confirms as Pay at Clinic if enabled).",
+    ],
+    buttons: [
+      { type: "QUICK_REPLY", text: "Pay Online" },
+      { type: "QUICK_REPLY", text: "Pay at Clinic" },
+    ],
+  },
+  {
+    event_type: "day1_experience_check",
+    provider_template_name: "omnirelay_day1_experience_check",
+    language_code: "en",
+    category: "UTILITY",
+    variable_map: {
+      "1": "patient_name",
+      "2": "doctor_name",
+      "3": "clinic_name",
+    },
+    body_text:
+      "Hello {{1}}, we hope you are recovering well after consulting Dr {{2}} at {{3}} yesterday. How was your overall visit experience? Tap an option below to let us know.",
+    sample_values: ["Rahul Sharma", "Ananya Sen", "Synthycon Clinic"],
+    buttons: [
+      { type: "QUICK_REPLY", text: "Great" },
+      { type: "QUICK_REPLY", text: "Okay" },
+      { type: "QUICK_REPLY", text: "Needs Improvement" },
+    ],
+  },
+  {
     event_type: "marketing_campaign",
     provider_template_name: "omnirelay_patient_news",
     language_code: "en",
@@ -254,10 +302,43 @@ export const STANDARD_WHATSAPP_TEMPLATES: StandardTemplateSpec[] = [
     variable_map: {
       "1": "patient_name",
       "2": "clinic_name",
+      "3": "care_pass_url",
     },
     body_text:
-      "Hi {{1}}, thank you for booking with {{2}}. As an exclusive complimentary privilege from our clinic, your personal Synthycon Care Pass is now active — manage bookings, Rx, offline medicine alarms, family records, and more.",
-    sample_values: ["Somnath Das", "Synthycon Clinic"],
+      "Hi {{1}}, thank you for booking with {{2}}. Your permanent Synthycon Care Pass is ready — view booking details, chamber info & unlock Digital Rx after your visit: {{3}}",
+    sample_values: ["Somnath Das", "Synthycon Clinic", "https://synthycon.com/patient?token=sample"],
+  },
+  {
+    event_type: "confirmation_v2",
+    provider_template_name: "omnirelay_booking_confirmation_v2",
+    language_code: "en",
+    category: "UTILITY",
+    variable_map: {
+      "1": "patient_name",
+      "2": "doctor_name",
+      "3": "clinic_name",
+      "4": "service_name",
+      "5": "appointment_date",
+      "6": "appointment_time",
+      "7": "chamber_name",
+      "8": "payment_status_line",
+      "9": "booking_reference",
+      "10": "care_pass_url",
+    },
+    body_text:
+      "Hello {{1}}, your appointment with Dr {{2}} is confirmed.\nClinic: {{3}}\nService: {{4}}\nDate: {{5}}\nTime: {{6}}\nChamber: {{7}}\nPayment: {{8}}\nBooking reference: {{9}}\nCare Pass & Booking Details: {{10}}",
+    sample_values: [
+      "Rahul Sharma",
+      "Ananya Sen",
+      "Synthycon Clinic",
+      "General Consultation",
+      "18 August 2026",
+      "5:30 PM",
+      "Chamber 1",
+      "₹900 — Confirmed via Pay at Clinic (Payable at clinic desk)",
+      "OR-28491",
+      "https://synthycon.com/patient?token=sample",
+    ],
   },
   {
     event_type: "express_followup_reminder",
@@ -515,6 +596,14 @@ export async function syncStandardTemplatesForWaba(
                   text: spec.body_text,
                   example: { body_text: [spec.sample_values] },
                 },
+                ...(spec.buttons?.length
+                  ? [
+                      {
+                        type: "BUTTONS",
+                        buttons: spec.buttons.map((b) => ({ type: b.type, text: b.text })),
+                      },
+                    ]
+                  : []),
               ],
             }),
           },
@@ -537,15 +626,17 @@ export async function syncStandardTemplatesForWaba(
     }
   }
 
-  const rows = STANDARD_WHATSAPP_TEMPLATES.map((spec) => ({
-    organization_id: params.organization_id,
-    channel: "whatsapp",
-    event_type: spec.event_type,
-    provider_template_name: spec.provider_template_name,
-    language_code: spec.language_code,
-    status: metaStatusByKey.get(`${spec.provider_template_name}::${spec.language_code}`) ?? "draft",
-    variable_map: spec.variable_map,
-  }));
+  const rows = STANDARD_WHATSAPP_TEMPLATES
+    .filter((spec) => spec.event_type !== "confirmation_v2")
+    .map((spec) => ({
+      organization_id: params.organization_id,
+      channel: "whatsapp",
+      event_type: spec.event_type,
+      provider_template_name: spec.provider_template_name,
+      language_code: spec.language_code,
+      status: metaStatusByKey.get(`${spec.provider_template_name}::${spec.language_code}`) ?? "draft",
+      variable_map: spec.variable_map,
+    }));
 
   const { error } = await client
     .from("channel_message_templates")
@@ -566,6 +657,8 @@ export async function syncStandardTemplatesForWaba(
       "doctor_queue",
       "care_reminder",
       "payment_action",
+      "payment_options_voice",
+      "day1_experience_check",
       "payment_confirmation",
       "care_pass_invite",
       "express_followup_reminder",

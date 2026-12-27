@@ -184,6 +184,9 @@ type ConsultationMomItem = {
 type Portal = {
   scope: "bookings" | "records" | "all";
   expires_at: string;
+  care_pass_stage?: "pre_visit" | "active_care_pass";
+  pwa_installed_at?: string | null;
+  booking_slug?: string | null;
   business: string;
   organization?: {
     id?: string;
@@ -230,6 +233,16 @@ export function PatientPortal({ token }: { token: string }) {
   const [data, setData] = useState<Portal | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(true);
+  const [otpChallenge, setOtpChallenge] = useState<{
+    maskedPhone: string;
+    clinicName: string;
+    bookingSlug: string | null;
+  } | null>(null);
+  const [otpRequested, setOtpRequested] = useState(false);
+  const [otpCode, setOtpCode] = useState("");
+  const [otpBusy, setOtpBusy] = useState(false);
+  const [otpFeedback, setOtpFeedback] = useState("");
+  const [referralCopied, setReferralCopied] = useState(false);
   const [portfolioOpen, setPortfolioOpen] = useState(false);
   const [avatarUrl, setAvatarUrl] = useState<string>("");
 
@@ -370,9 +383,17 @@ export function PatientPortal({ token }: { token: string }) {
       ]);
       const body = await portalRes.json();
       if (!portalRes.ok) {
+        if (portalRes.status === 401 && body?.requiresDeviceOtp) {
+          setOtpChallenge({
+            maskedPhone: String(body.maskedPhone || ""),
+            clinicName: String(body.clinicName || "Clinic"),
+            bookingSlug: body.bookingSlug ? String(body.bookingSlug) : null,
+          });
+        }
         setError(body.error);
         setData(null);
       } else {
+        setOtpChallenge(null);
         setData(body);
         setError("");
         const rxItems = Array.isArray(body?.prescriptions?.[0]?.items) ? body.prescriptions[0].items : [];
@@ -494,6 +515,14 @@ export function PatientPortal({ token }: { token: string }) {
           setShowIosPrompt(true);
           setIsIosInAppWebview(inAppWebview);
         }
+        if (isRunningStandalone && !isDemoPortal) {
+          void fetch("/api/patient/portal", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ action: "mark_pwa_installed" }),
+            credentials: "same-origin",
+          }).catch(() => null);
+        }
       }, 0);
 
       const handleBeforeInstallPrompt = (e: Event) => {
@@ -507,7 +536,7 @@ export function PatientPortal({ token }: { token: string }) {
         window.removeEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
       };
     }
-  }, []);
+  }, [isDemoPortal]);
 
   async function handleInstallPwa() {
     if (!deferredPrompt) return;
@@ -515,7 +544,73 @@ export function PatientPortal({ token }: { token: string }) {
     const { outcome } = await deferredPrompt.userChoice;
     if (outcome === "accepted") {
       setDeferredPrompt(null);
+      if (!isDemoPortal) {
+        void fetch("/api/patient/portal", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "mark_pwa_installed" }),
+          credentials: "same-origin",
+        }).catch(() => null);
+      }
     }
+  }
+
+  async function handleSendDeviceOtp() {
+    setOtpBusy(true);
+    setOtpFeedback("");
+    try {
+      const res = await fetch("/api/patient/portal/device-verify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "request_otp", token }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json?.error || "Could not send WhatsApp OTP.");
+      setOtpRequested(true);
+      setOtpFeedback("4-digit verification OTP sent to your registered WhatsApp number.");
+    } catch (e: any) {
+      setOtpFeedback(e?.message || "Failed to send OTP.");
+    } finally {
+      setOtpBusy(false);
+    }
+  }
+
+  async function handleVerifyDeviceOtp() {
+    setOtpBusy(true);
+    setOtpFeedback("");
+    try {
+      const res = await fetch("/api/patient/portal/device-verify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "verify_otp", token, otp: otpCode.trim() }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json?.error || "Incorrect OTP.");
+      setOtpChallenge(null);
+      await load();
+    } catch (e: any) {
+      setOtpFeedback(e?.message || "OTP verification failed.");
+    } finally {
+      setOtpBusy(false);
+    }
+  }
+
+  async function handleShareReferralLink() {
+    const slug = data?.booking_slug || data?.organization?.slug || "";
+    if (!slug || typeof window === "undefined") return;
+    const shareUrl = `${window.location.origin}/book/${encodeURIComponent(slug)}?ref=carepass`;
+    const shareText = `Book your consultation at ${data?.business || "this clinic"} here: ${shareUrl}`;
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: `${data?.business || "Clinic"} — Book Appointment`, text: shareText, url: shareUrl });
+        return;
+      } catch {}
+    }
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setReferralCopied(true);
+      window.setTimeout(() => setReferralCopied(false), 3000);
+    } catch {}
   }
 
   // 3. Clinical Chat Messages Fetch
@@ -1406,6 +1501,61 @@ export function PatientPortal({ token }: { token: string }) {
               <p className="text-xs text-[#555555]">Secured via WhatsApp authorization</p>
             </div>
           </div>
+        ) : otpChallenge && !data ? (
+          <div className="flex-1 grid place-items-center p-6 text-center bg-white">
+            <div className="w-full max-w-sm space-y-4 rounded-2xl border border-[#E8F3F1] bg-[#FBFBFB] p-6">
+              <div className="size-12 rounded-2xl bg-[#E8F3F1] text-[#199A8E] grid place-items-center mx-auto">
+                <HeartPulse className="size-6" />
+              </div>
+              <div className="space-y-1">
+                <h2 className="text-base font-bold text-[#101623]">Verify New Device</h2>
+                <p className="text-xs text-[#555555]">
+                  This Care Pass belongs to patient mobile {otpChallenge.maskedPhone || "registered with clinic"} at{" "}
+                  <strong>{otpChallenge.clinicName}</strong>.
+                </p>
+              </div>
+              {!otpRequested ? (
+                <button
+                  type="button"
+                  disabled={otpBusy}
+                  onClick={handleSendDeviceOtp}
+                  className="w-full h-11 rounded-full bg-[#199A8E] text-white text-xs font-semibold cursor-pointer"
+                >
+                  {otpBusy ? "Sending OTP…" : "Send 4-Digit WhatsApp OTP"}
+                </button>
+              ) : (
+                <div className="space-y-2">
+                  <input
+                    value={otpCode}
+                    onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, "").slice(0, 4))}
+                    placeholder="Enter 4-digit OTP"
+                    inputMode="numeric"
+                    className="w-full h-11 rounded-xl border border-slate-300 bg-white text-center text-base font-bold tracking-widest"
+                  />
+                  <button
+                    type="button"
+                    disabled={otpBusy || otpCode.length !== 4}
+                    onClick={handleVerifyDeviceOtp}
+                    className="w-full h-11 rounded-full bg-[#199A8E] text-white text-xs font-semibold disabled:opacity-50 cursor-pointer"
+                  >
+                    {otpBusy ? "Verifying…" : "Unlock Care Pass"}
+                  </button>
+                </div>
+              )}
+              {otpFeedback && <p className="text-[11px] font-medium text-[#199A8E]">{otpFeedback}</p>}
+              {otpChallenge.bookingSlug && (
+                <div className="pt-3 border-t border-[#E8F3F1] space-y-2">
+                  <p className="text-[11px] text-[#5A6270]">Referred by a friend or family member?</p>
+                  <a
+                    href={`/book/${encodeURIComponent(otpChallenge.bookingSlug)}?ref=carepass`}
+                    className="w-full inline-flex items-center justify-center h-10 rounded-full border border-[#199A8E] text-[#199A8E] text-xs font-semibold"
+                  >
+                    Book an Appointment for Yourself →
+                  </a>
+                </div>
+              )}
+            </div>
+          </div>
         ) : error && !data ? (
           <div className="flex-1 grid place-items-center p-8 text-center bg-white">
             <div className="space-y-4 max-w-xs">
@@ -1443,6 +1593,34 @@ export function PatientPortal({ token }: { token: string }) {
           </div>
         ) : data && (
           <>
+            {data.care_pass_stage === "pre_visit" && (
+              <div className="bg-[#E8F3F1] border-b border-[#199A8E]/20 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-[#101623]">
+                <div>
+                  <strong className="text-[#199A8E]">Pre-Visit Booking Mode:</strong> Your booking &amp; chamber info are active below. Digital Rx, medicine alarms &amp; visit vault unlock automatically after your consultation.
+                </div>
+                {(data.booking_slug || data.organization?.slug) && (
+                  <button
+                    type="button"
+                    onClick={handleShareReferralLink}
+                    className="px-3 py-1 rounded-full bg-white border border-[#199A8E]/30 text-[#199A8E] font-semibold text-[11px] cursor-pointer"
+                  >
+                    {referralCopied ? "✓ Referral Link Copied" : "Refer Doctor / Clinic"}
+                  </button>
+                )}
+              </div>
+            )}
+            {data.care_pass_stage !== "pre_visit" && (data.booking_slug || data.organization?.slug) && (
+              <div className="bg-white border-b border-[#E8F3F1] px-4 py-1.5 flex items-center justify-between text-[11px] text-[#5A6270]">
+                <span>Want to refer {data.primary_doctor ? `Dr. ${data.primary_doctor.replace(/^Dr\.?\s*/i, "")}` : data.business} to family or friends?</span>
+                <button
+                  type="button"
+                  onClick={handleShareReferralLink}
+                  className="font-semibold text-[#199A8E] hover:underline cursor-pointer"
+                >
+                  {referralCopied ? "✓ Public Booking Link Copied" : "Share Booking Link →"}
+                </button>
+              </div>
+            )}
             {/* Scrollable Content Body (#F6F9F8 quiet canvas so white cards lift cleanly) */}
             <div
               className={

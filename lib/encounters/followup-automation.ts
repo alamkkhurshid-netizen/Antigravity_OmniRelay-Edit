@@ -91,11 +91,44 @@ export async function scheduleFollowUpAutomationFromEncounter(
   const dbFollowupType = mapCaseTypeToDbFollowUpType(caseType);
 
   // Determine target anchor timestamp for patient_followups (followUpAt OR next-day urgent safety check)
-  const targetFollowUpIso =
+  let targetFollowUpIso =
     followUpAt ??
     (caseType === "critical_followup" || caseType === "post_procedure"
       ? new Date(Date.now() + 24 * 60 * 60_000).toISOString()
       : null);
+
+  // Snap MoM target follow-up date past clinic holidays & doctor off-duty weekdays
+  if (targetFollowUpIso) {
+    try {
+      const targetDateIst = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(
+        new Date(targetFollowUpIso),
+      );
+      let doctorResourceId: string | null = null;
+      if (doctorName) {
+        const cleanDoc = doctorName.replace(/^Dr\.?\s+/i, "").trim();
+        const { data: docMatch } = await supabase
+          .from("booking_resources")
+          .select("id")
+          .eq("organization_id", organizationId)
+          .ilike("name", `%${cleanDoc}%`)
+          .eq("active", true)
+          .limit(1)
+          .maybeSingle();
+        doctorResourceId = docMatch?.id ?? null;
+      }
+      const { data: snappedDate } = await supabase.rpc("snap_followup_to_working_day", {
+        p_organization_id: organizationId,
+        p_resource_id: doctorResourceId,
+        p_target_date: targetDateIst,
+      });
+      if (typeof snappedDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(snappedDate) && snappedDate !== targetDateIst) {
+        const timePart = targetFollowUpIso.includes("T") ? targetFollowUpIso.slice(10) : "T10:00:00+05:30";
+        targetFollowUpIso = `${snappedDate}${timePart}`;
+      }
+    } catch {
+      // Keep original followUpAt cleanly if RPC unavailable
+    }
+  }
 
   // 1. Auto-create deduplicated patient_followups row across ALL follow-up types within +-48h
   if (targetFollowUpIso && normalizedPhone) {

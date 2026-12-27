@@ -76,19 +76,129 @@ export async function POST(request: Request) {
       },
     };
 
+    const existingRef = String(input.existing_booking_reference ?? "").trim().toUpperCase();
+    const existingManageToken = String(input.existing_manage_token ?? "").trim();
+    const voiceHandoffToken = String(input.voice_handoff_token ?? "").trim();
+    let intent: PaymentIntent | null = null;
+
+    if (existingRef && (existingManageToken || voiceHandoffToken)) {
+      let apptRow: Record<string, any> | null = null;
+      let resolvedManageToken = existingManageToken;
+
+      if (existingManageToken) {
+        const { data: booking } = await admin.rpc("get_customer_booking", {
+          p_booking_reference: existingRef,
+          p_manage_token: existingManageToken,
+        });
+        if (booking?.appointment_id) {
+          const { data: row } = await admin
+            .from("appointments")
+            .select("id, organization_id, resource_id, location_id, service_id, starts_at, ends_at, status, hold_expires_at, metadata")
+            .eq("id", String(booking.appointment_id))
+            .maybeSingle();
+          apptRow = row;
+        }
+      } else if (voiceHandoffToken) {
+        const { data: hRow } = await admin
+          .from("whatsapp_booking_handoffs")
+          .select("organization_id, context, expires_at")
+          .eq("token", voiceHandoffToken)
+          .gt("expires_at", new Date().toISOString())
+          .maybeSingle();
+        const apptId = String((hRow?.context as Record<string, unknown> | null)?.appointment_id ?? "");
+        if (apptId) {
+          const { data: row } = await admin
+            .from("appointments")
+            .select("id, organization_id, resource_id, location_id, service_id, starts_at, ends_at, status, hold_expires_at, metadata")
+            .eq("id", apptId)
+            .maybeSingle();
+          if (row) {
+            apptRow = row;
+            // Issue fresh verified manage token for verify/confirm_public_payment
+            const bytes = new Uint8Array(24);
+            crypto.getRandomValues(bytes);
+            resolvedManageToken = Array.from(bytes).map((b) => b.toString(16).padStart(2, "0")).join("");
+            const hashBuf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(resolvedManageToken));
+            const hashHex = `\\x${Array.from(new Uint8Array(hashBuf)).map((b) => b.toString(16).padStart(2, "0")).join("")}`;
+            await admin
+              .schema("private")
+              .from("customer_booking_access")
+              .update({ token_hash: hashHex } as any)
+              .eq("booking_reference", existingRef);
+          }
+        }
+      }
+
+      if (!apptRow || apptRow.status !== "payment_pending") {
+        return NextResponse.json({ error: "Voice slot hold has expired or is already confirmed." }, { status: 409 });
+      }
+
+      const mode = String(input.selected_payment_mode ?? "full_online") === "deposit_online" ? "deposit_online" : "full_online";
+      const meta = (apptRow.metadata || {}) as Record<string, unknown>;
+      const feePaise = Number(meta.fee_paise ?? 0);
+      const depositPaise = Number(meta.deposit_paise ?? 0);
+      const amountPaise = mode === "deposit_online" && depositPaise > 0 ? depositPaise : feePaise;
+      if (!amountPaise || amountPaise <= 0) {
+        return NextResponse.json({ error: "Consultation fee not configured for online checkout." }, { status: 400 });
+      }
+
+      const extendedExpiry = new Date(Math.max(Date.parse(String(apptRow.hold_expires_at || 0)), Date.now() + 10 * 60_000)).toISOString();
+      await admin.from("appointments").update({ hold_expires_at: extendedExpiry, updated_at: new Date().toISOString() }).eq("id", apptRow.id);
+
+      const { data: gw } = await admin
+        .from("payment_gateway_connections")
+        .select("provider, settlement_mode, split_account_id, upi_vpa")
+        .eq("organization_id", apptRow.organization_id)
+        .in("provider", ["razorpay", "cashfree", "upi_direct"])
+        .in("status", ["test", "live"])
+        .limit(1)
+        .maybeSingle();
+
+      await admin
+        .from("booking_payments")
+        .upsert(
+          {
+            organization_id: apptRow.organization_id,
+            appointment_id: apptRow.id,
+            provider: gw?.provider || "razorpay",
+            settlement_mode: gw?.settlement_mode || "direct_byo",
+            settled_to_account: gw?.split_account_id || gw?.upi_vpa || "clinic_direct",
+            payment_mode: mode,
+            amount_paise: amountPaise,
+            status: "created",
+            expires_at: extendedExpiry,
+          } as any,
+          { onConflict: "appointment_id" }
+        );
+
+      intent = {
+        organization_id: String(apptRow.organization_id),
+        booking_reference: existingRef,
+        manage_token: resolvedManageToken,
+        amount_paise: amountPaise,
+        currency: "INR",
+        expires_at: extendedExpiry,
+        starts_at: String(apptRow.starts_at),
+        ends_at: String(apptRow.ends_at),
+        payment_mode: mode,
+      };
+    }
+
     const handoffToken = String(input.handoff_token ?? "");
-    const intent = handoffToken
-      ? ((
-          await admin.rpc("create_whatsapp_handoff_payment_intent", {
-            ...intentArgs,
-            p_handoff_token: handoffToken,
-            p_booking_contact_name: String(input.booking_contact_name ?? "").slice(0, 120),
-            p_booking_contact_phone: String(input.booking_contact_phone ?? "").slice(0, 40),
-            p_patient_relationship: String(input.patient_relationship ?? "self"),
-            p_patient_date_of_birth: input.patient_date_of_birth || null,
-          })
-        ).data as PaymentIntent)
-      : await rpc<PaymentIntent>("create_public_payment_intent_v3", intentArgs);
+    if (!intent) {
+      intent = handoffToken
+        ? ((
+            await admin.rpc("create_whatsapp_handoff_payment_intent", {
+              ...intentArgs,
+              p_handoff_token: handoffToken,
+              p_booking_contact_name: String(input.booking_contact_name ?? "").slice(0, 120),
+              p_booking_contact_phone: String(input.booking_contact_phone ?? "").slice(0, 40),
+              p_patient_relationship: String(input.patient_relationship ?? "self"),
+              p_patient_date_of_birth: input.patient_date_of_birth || null,
+            })
+          ).data as PaymentIntent)
+        : await rpc<PaymentIntent>("create_public_payment_intent_v3", intentArgs);
+    }
 
     if (!intent) throw new Error("Unable to reserve this appointment");
 

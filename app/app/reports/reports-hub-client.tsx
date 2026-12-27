@@ -240,6 +240,85 @@ export function ReportsHubClient({
             )}
           </div>
         </div>
+
+        {/* Patient Experience & Doctor Observations */}
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="text-sm font-bold text-slate-900">Patient Experience &amp; Doctor Observations (Day+1 Reach)</h3>
+              <p className="text-xs text-slate-500">
+                Combined Maya Voice + Interactive WhatsApp check-ins · Sentiment-gated Google Reviews &amp; private operational issues
+              </p>
+            </div>
+            {m.experienceAnalytics && m.experienceAnalytics.totalTouched > 0 && (
+              <span className="rounded-full bg-teal-50 px-3 py-1 text-xs font-bold text-teal-800">
+                {m.experienceAnalytics.positivePct}% Positive · {m.experienceAnalytics.negativePct}% Flagged ({m.experienceAnalytics.totalTouched} touched)
+              </span>
+            )}
+          </div>
+
+          {!m.experienceAnalytics || m.experienceAnalytics.totalTouched === 0 ? (
+            <p className="text-xs text-slate-500">No Day+1 patient feedback recorded in this window yet.</p>
+          ) : (
+            <div className="space-y-4">
+              <div className="grid gap-3 sm:grid-cols-4 text-xs">
+                <div className="rounded-xl bg-slate-50 p-3">
+                  <span className="text-slate-500">Voice / WhatsApp Mix</span>
+                  <p className="mt-0.5 font-bold text-slate-900">
+                    {m.experienceAnalytics.channelBreakdown.voice} Voice · {m.experienceAnalytics.channelBreakdown.whatsapp} WA
+                  </p>
+                </div>
+                <div className="rounded-xl bg-slate-50 p-3">
+                  <span className="text-slate-500">Google Reviews Asked</span>
+                  <p className="mt-0.5 font-bold text-emerald-700">
+                    {m.experienceAnalytics.googleReviewsSent} sent ({m.experienceAnalytics.googleReviewsClicked} taps)
+                  </p>
+                </div>
+                <div className="rounded-xl bg-slate-50 p-3">
+                  <span className="text-slate-500">Avg Inferred Rating</span>
+                  <p className="mt-0.5 font-bold text-slate-900">
+                    {m.experienceAnalytics.avgRating !== null ? `${m.experienceAnalytics.avgRating} / 5` : "N/A"}
+                  </p>
+                </div>
+                <div className="rounded-xl bg-slate-50 p-3">
+                  <span className="text-slate-500">Top Complaint Area</span>
+                  <p className="mt-0.5 font-bold text-rose-700 capitalize">
+                    {m.experienceAnalytics.topCategoryIssues[0]
+                      ? `${m.experienceAnalytics.topCategoryIssues[0].tag.replace(/_/g, " ")} (${m.experienceAnalytics.topCategoryIssues[0].count})`
+                      : "None flagged"}
+                  </p>
+                </div>
+              </div>
+
+              {m.experienceAnalytics.doctorScorecards.length > 0 && (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-slate-200 text-slate-500">
+                        <th className="py-2 pr-4 font-semibold">Doctor / Team</th>
+                        <th className="py-2 pr-4 font-semibold">Touched</th>
+                        <th className="py-2 pr-4 font-semibold">Positive %</th>
+                        <th className="py-2 pr-4 font-semibold">Flagged %</th>
+                        <th className="py-2 font-semibold">Key Patient Observation</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {m.experienceAnalytics.doctorScorecards.map((d) => (
+                        <tr key={d.doctorName} className="border-b border-slate-100">
+                          <td className="py-2 pr-4 font-semibold text-slate-900">{d.doctorName}</td>
+                          <td className="py-2 pr-4">{d.totalResponses}</td>
+                          <td className="py-2 pr-4 text-emerald-700 font-semibold">{d.positivePct}%</td>
+                          <td className="py-2 pr-4 text-rose-700">{d.negativePct}%</td>
+                          <td className="py-2 text-slate-600">{d.topPraiseOrIssue}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
       </div>
     );
   }

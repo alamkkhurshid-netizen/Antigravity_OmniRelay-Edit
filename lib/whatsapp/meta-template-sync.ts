@@ -172,6 +172,17 @@ export async function syncClinicStandardTemplates(
                     body_text: [spec.sample_values],
                   },
                 },
+                ...("buttons" in spec && Array.isArray((spec as { buttons?: unknown[] }).buttons) && (spec as { buttons?: Array<{ type: string; text: string }> }).buttons!.length
+                  ? [
+                      {
+                        type: "BUTTONS",
+                        buttons: (spec as { buttons: Array<{ type: string; text: string }> }).buttons.map((b) => ({
+                          type: b.type,
+                          text: b.text,
+                        })),
+                      },
+                    ]
+                  : []),
               ],
             }),
           },
@@ -205,7 +216,9 @@ export async function syncClinicStandardTemplates(
   let pendingCount = 0;
   let rejectedCount = 0;
 
-  const upsertRows = specs.map((spec) => {
+  const upsertRows = specs
+    .filter((spec) => spec.event_type !== "confirmation_v2")
+    .map((spec) => {
     const key = `${spec.provider_template_name}::${spec.language_code}`;
     const metaStatus = metaStatusByKey.get(key);
     const prevStatus = existingByEvent.get(spec.event_type) as CanonicalTemplateStatus | undefined;
@@ -243,6 +256,8 @@ export async function syncClinicStandardTemplates(
       "doctor_queue",
       "care_reminder",
       "payment_action",
+      "payment_options_voice",
+      "day1_experience_check",
       "payment_confirmation",
       "care_pass_invite",
       "express_followup_reminder",

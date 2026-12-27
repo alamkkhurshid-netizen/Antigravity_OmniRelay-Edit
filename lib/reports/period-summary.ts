@@ -118,6 +118,7 @@ export async function fetchPeriodSummary(params: {
     auditsRes,
     reviewsRes,
     gridRes,
+    feedbackRes,
   ] = await Promise.all([
     supabase
       .from("appointments")
@@ -155,6 +156,12 @@ export async function fetchPeriodSummary(params: {
       .eq("organization_id", organizationId)
       .order("created_at", { ascending: false })
       .limit(6),
+    supabase
+      .from("patient_feedback")
+      .select("doctor_name,sentiment,rating,category_tags,channel,action_note,google_review_sent,review_link_clicked_at")
+      .eq("organization_id", organizationId)
+      .gte("created_at", startIso)
+      .lt("created_at", endIso),
   ]);
 
   if (apptsRes.error) throw new Error(`Appointments report query failed: ${apptsRes.error.message}`);
@@ -231,6 +238,16 @@ export async function fetchPeriodSummary(params: {
     avgWaitMinutes,
     grossRevenuePaise,
     onlineRevenuePaise,
+    patientFeedbackRows: (feedbackRes.data ?? []) as Array<{
+      doctor_name?: string | null;
+      sentiment?: string | null;
+      rating?: number | null;
+      category_tags?: string[] | null;
+      channel?: string | null;
+      action_note?: string | null;
+      google_review_sent?: boolean | null;
+      review_link_clicked_at?: string | null;
+    }>,
   });
 
   const auditRows = (auditsRes.data ?? []) as Array<{

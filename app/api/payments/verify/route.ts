@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { renderPaymentReceiptEmail, resolveEmailSender, sendEmail } from "@/lib/email";
+import { resolveClinicWhatsAppCredentials } from "@/lib/whatsapp/meta-template-sync";
 
 type ClinicPaymentRuntime = {
   configured?: boolean;
@@ -173,6 +174,11 @@ export async function POST(request: Request) {
     let receiptEmail = "";
     let amountPaise = 0;
     let customerName = "Customer";
+    let customerPhone = "";
+    let doctorName = "Clinic Doctor";
+    let startsAtIso = String(confirmation.starts_at ?? "");
+    let orgId = String(pendingPayment?.organization_id ?? "");
+    let paymentMode = "full_online";
     let orgName = "Synthycon Clinic";
     let orgExtra: Record<string, unknown> | null = null;
 
@@ -180,19 +186,24 @@ export async function POST(request: Request) {
       const [{ data: apptRow }, { data: payRow }] = await Promise.all([
         admin
           .from("appointments")
-          .select("customer_email, customer_name, organization:organizations(name, extra)")
+          .select("organization_id, customer_email, customer_phone, customer_name, starts_at, resource:booking_resources(name), organization:organizations(name, extra)")
           .eq("id", appointmentId)
           .maybeSingle(),
         admin
           .from("booking_payments")
-          .select("amount_paise")
+          .select("amount_paise, payment_mode")
           .eq("appointment_id", appointmentId)
           .eq("provider_payment_id", providerPaymentId)
           .maybeSingle(),
       ]);
       if (apptRow) {
+        orgId = orgId || String((apptRow as any).organization_id ?? "");
         receiptEmail = String(apptRow.customer_email ?? "").trim();
+        customerPhone = String((apptRow as any).customer_phone ?? "").trim();
         customerName = String(apptRow.customer_name ?? "Customer");
+        if ((apptRow as any).starts_at) startsAtIso = String((apptRow as any).starts_at);
+        const docObj = Array.isArray((apptRow as any).resource) ? (apptRow as any).resource[0] : (apptRow as any).resource;
+        if (docObj?.name) doctorName = String(docObj.name).replace(/^Dr\.?\s+/i, "");
         const orgObj = Array.isArray((apptRow as any).organization)
           ? (apptRow as any).organization[0]
           : (apptRow as any).organization;
@@ -202,8 +213,14 @@ export async function POST(request: Request) {
       }
       if (payRow?.amount_paise) {
         amountPaise = Number(payRow.amount_paise);
+        if ((payRow as any).payment_mode) paymentMode = String((payRow as any).payment_mode);
       }
     }
+
+    const siteBase = (process.env.NEXT_PUBLIC_SITE_URL || process.env.NEXT_PUBLIC_APP_URL || "https://synthycon.com").replace(/\/$/, "");
+    const invoiceUrl = bookingReference && manageToken
+      ? `${siteBase}/booking/invoice/${encodeURIComponent(bookingReference)}?token=${encodeURIComponent(manageToken)}`
+      : undefined;
 
     if (receiptEmail.includes("@") && amountPaise > 0) {
       const sender = resolveEmailSender({ orgName, orgExtra });
@@ -215,6 +232,7 @@ export async function POST(request: Request) {
         orderId,
         bookingReference,
         paidAtLabel: new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }),
+        invoiceUrl,
       });
       void sendEmail({
         from: sender.from,
@@ -227,7 +245,69 @@ export async function POST(request: Request) {
       });
     }
 
-    return NextResponse.json(confirmation, { headers: { "Cache-Control": "no-store" } });
+    // Dispatch omnirelay_payment_confirmation on WhatsApp when phone & credentials exist
+    if (orgId && customerPhone && amountPaise > 0) {
+      void (async () => {
+        try {
+          const creds = await resolveClinicWhatsAppCredentials(admin, orgId);
+          if (!creds?.phoneNumberId || !creds?.accessToken) return;
+          let waDigits = customerPhone.replace(/\D/g, "");
+          if (waDigits.length === 10) waDigits = `91${waDigits}`;
+          if (waDigits.length === 11 && waDigits.startsWith("0")) waDigits = `91${waDigits.slice(1)}`;
+          if (waDigits.length < 11) return;
+
+          const amountDisplay = String(Math.round(amountPaise / 100));
+          const statusDisplay = paymentMode === "deposit_online" ? "Deposit received (Verified)" : "Full payment received";
+          const apptLabel = startsAtIso
+            ? new Intl.DateTimeFormat("en-IN", {
+                day: "numeric",
+                month: "long",
+                year: "numeric",
+                hour: "numeric",
+                minute: "2-digit",
+                hour12: true,
+                timeZone: "Asia/Kolkata",
+              }).format(new Date(startsAtIso))
+            : "Scheduled slot";
+
+          await fetch(`https://graph.facebook.com/${creds.graphVersion}/${creds.phoneNumberId}/messages`, {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${creds.accessToken}`,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              messaging_product: "whatsapp",
+              recipient_type: "individual",
+              to: waDigits,
+              type: "template",
+              template: {
+                name: "omnirelay_payment_confirmation",
+                language: { code: "en" },
+                components: [
+                  {
+                    type: "body",
+                    parameters: [
+                      { type: "text", text: customerName },
+                      { type: "text", text: amountDisplay },
+                      { type: "text", text: doctorName },
+                      { type: "text", text: statusDisplay },
+                      { type: "text", text: apptLabel },
+                      { type: "text", text: bookingReference || "CONFIRMED" },
+                      { type: "text", text: providerPaymentId },
+                    ],
+                  },
+                ],
+              },
+            }),
+          });
+        } catch {
+          // non-blocking WhatsApp payment confirmation
+        }
+      })();
+    }
+
+    return NextResponse.json({ ...confirmation, invoice_url: invoiceUrl }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     return NextResponse.json(
       { error: error instanceof Error ? error.message : "Unable to verify payment" },

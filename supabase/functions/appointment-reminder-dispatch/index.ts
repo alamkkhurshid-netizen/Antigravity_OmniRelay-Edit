@@ -24,6 +24,8 @@ type Appointment = {
   customer_phone: string | null;
   starts_at: string;
   status: string;
+  payment_status?: string | null;
+  metadata?: Record<string, unknown> | null;
   follow_up_note: string | null;
   care_communications_consent: boolean;
   organization: { name: string };
@@ -39,11 +41,25 @@ const digits = (value: string) => value.replace(/\D/g, "");
 function appointmentReference(appointmentId: string) {
   return `APT-${appointmentId.replace(/-/g, "").slice(0, 8).toUpperCase()}`;
 }
-function parameters(eventType: string, appointment: Appointment, scheduledFor?: string) {
+function formatFeePaymentLabel(appointment: Appointment) {
+  const baseFee = appointment.service?.price_paise
+    ? `₹${Math.round(appointment.service.price_paise / 100)}`
+    : "Standard OPD";
+  const paymentStatus = String(appointment.payment_status ?? "").toLowerCase();
+  const mode = String((appointment.metadata as Record<string, unknown> | null)?.confirmed_payment_mode ?? "").toLowerCase();
+  if (paymentStatus === "paid") {
+    return `${baseFee} — Paid Online`;
+  }
+  if (mode === "deposit_online") {
+    return `${baseFee} — Deposit Paid · Balance at clinic`;
+  }
+  return `${baseFee} — Confirmed via Pay at Clinic (Payable at clinic desk)`;
+}
+function parameters(eventType: string, appointment: Appointment, scheduledFor?: string, carePassUrl?: string) {
   const location = appointment.location?.name || appointment.location?.address || "the clinic";
   const doctor = (appointment.resource?.name || "your doctor").replace(/^dr\.?\s+/i, "");
   const service = appointment.service?.name || "Consultation";
-  const feeLabel = appointment.service?.price_paise ? `₹${Math.round(appointment.service.price_paise / 100)}` : "Standard OPD";
+  const feeLabel = formatFeePaymentLabel(appointment);
   const date = new Intl.DateTimeFormat("en-IN", {
     day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Kolkata",
   }).format(new Date(appointment.starts_at));
@@ -56,6 +72,7 @@ function parameters(eventType: string, appointment: Appointment, scheduledFor?: 
   const reference = appointmentReference(appointment.id);
   const values: Record<string, string[]> = {
     confirmation: [appointment.customer_name, doctor, appointment.organization.name, service, date, time, location, feeLabel, reference],
+    confirmation_v2: [appointment.customer_name, doctor, appointment.organization.name, service, date, time, location, feeLabel, reference, carePassUrl || `${publicSiteUrl}/patient`],
     reminder_24h: [appointment.customer_name, doctor, date, time, location, reference],
     reminder_2h: [appointment.customer_name, doctor, date, time, location, reference],
     cancellation: [appointment.customer_name, doctor, date, time, reference],
@@ -123,7 +140,7 @@ Deno.serve(async (request) => {
   for (const raw of claimed || []) {
     const reminder = raw as Reminder;
     const { data: appointment } = await client.from("appointments")
-      .select("id,customer_name,customer_phone,starts_at,status,follow_up_note,care_communications_consent,organization:organizations!inner(name),location:business_locations(name,address),resource:booking_resources(name),service:organization_services(name,price_paise)")
+      .select("id,customer_name,customer_phone,starts_at,status,payment_status,metadata,follow_up_note,care_communications_consent,organization:organizations!inner(name),location:business_locations(name,address),resource:booking_resources(name),service:organization_services(name,price_paise)")
       .eq("id", reminder.appointment_id).single();
 
     if (!appointment) { await release(reminder, "Appointment no longer exists.", false); failed++; continue; }
@@ -211,12 +228,39 @@ Deno.serve(async (request) => {
       }
     }
 
+    let carePassUrl = "";
+    let templateNameToSend = template.provider_template_name;
+    let paramEventKey = reminder.event_type;
+    if (reminder.event_type === "confirmation") {
+      const [{ data: careAccess }, { data: v2Tpl }] = await Promise.all([
+        client.rpc("create_patient_portal_session", {
+          p_organization_id: reminder.organization_id,
+          p_phone: phone,
+          p_conversation_id: conversation.id,
+          p_scope: "all",
+        }),
+        client.from("channel_message_templates")
+          .select("provider_template_name,status")
+          .eq("organization_id", reminder.organization_id)
+          .eq("provider_template_name", "omnirelay_booking_confirmation_v2")
+          .eq("status", "approved")
+          .maybeSingle(),
+      ]);
+      if (careAccess?.token) {
+        carePassUrl = `${publicSiteUrl}/patient?token=${careAccess.token}`;
+      }
+      if (v2Tpl?.provider_template_name) {
+        templateNameToSend = v2Tpl.provider_template_name;
+        paramEventKey = "confirmation_v2";
+      }
+    }
+
     const { data: message, error: messageError } = await client.from("messages").insert({
       organization_id: reminder.organization_id, conversation_id: conversation.id, service: "whatsapp",
       organization_address: orgAddress.address, contact_address: phone, direction: "outgoing",
       content: { version: "1", type: "data", kind: "template", data: {
-        name: template.provider_template_name, language: { code: template.language_code || "en" },
-        components: [{ type: "body", parameters: parameters(reminder.event_type, row, reminder.scheduled_for) }],
+        name: templateNameToSend, language: { code: template.language_code || "en" },
+        components: [{ type: "body", parameters: parameters(paramEventKey, row, reminder.scheduled_for, carePassUrl) }],
       } },
       status: { pending: new Date().toISOString(), omnirelay_dispatch_key: dispatchKey },
     }).select("id").single();

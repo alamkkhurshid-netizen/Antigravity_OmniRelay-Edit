@@ -490,6 +490,259 @@ Deno.serve(async (req) => {
     await db.from("conversations").update({ai_paused:false,paused_at:null}).eq("id",message.conversation_id).eq("organization_id",message.organization_id);
   }
 
+  // Handle Day+1 complaint follow-up text capture (never sends Google Review)
+  if (state === "awaiting_experience_note" && inbound && !isResetCommand(inbound)) {
+    const pendingExp = context.pending_experience || {};
+    const lowerNote = inbound.toLowerCase();
+    const detectedTags: string[] = [];
+    if (/wait|delay|late|hour|queue|slow/i.test(lowerNote)) detectedTags.push("wait_time");
+    if (/reception|desk|staff|nurse|rude|behavior/i.test(lowerNote)) detectedTags.push("staff_behavior");
+    if (/bill|fee|charge|price|cost|upi|pay|refund/i.test(lowerNote)) detectedTags.push("billing_clarity");
+    if (/clean|washroom|hygiene|room|dirty/i.test(lowerNote)) detectedTags.push("cleanliness");
+    if (detectedTags.length === 0 || /doctor|dr\.?|consult|explain|listen/i.test(lowerNote)) detectedTags.push("doctor_care");
+
+    const patientNameExp = String(context.patient_profile?.full_name || "Patient");
+    const docNameExp = String(pendingExp.doctor_name || "Attending Doctor");
+    const sentimentExp = pendingExp.sentiment === "neutral" ? "neutral" : "negative";
+    const ratingExp = Number(pendingExp.rating || (sentimentExp === "neutral" ? 3 : 2));
+
+    await Promise.allSettled([
+      db.from("patient_feedback").insert({
+        organization_id: message.organization_id,
+        appointment_id: pendingExp.appointment_id || null,
+        patient_name: patientNameExp,
+        patient_phone: contactPhone,
+        doctor_id: pendingExp.doctor_id || null,
+        doctor_name: docNameExp,
+        sentiment: sentimentExp,
+        rating: ratingExp,
+        category_tags: detectedTags,
+        follow_up_needed: true,
+        action_note: inbound.slice(0, 400),
+        summary: `WhatsApp Day+1 feedback (${detectedTags.join(", ")}): ${inbound.slice(0, 200)}`,
+        google_review_sent: false,
+        escalation_status: "open",
+        channel: "whatsapp",
+        care_pass_opened_at_call: Boolean(pendingExp.care_pass_opened),
+      }),
+      pendingExp.location_id
+        ? db.from("private_feedback").insert({
+            organization_id: message.organization_id,
+            location_id: pendingExp.location_id,
+            rating: ratingExp,
+            comment: `[WhatsApp Day+1 | ${docNameExp}] ${inbound.slice(0, 500)}`,
+            customer_name: patientNameExp,
+            customer_contact: contactPhone,
+            resolved: false,
+          })
+        : Promise.resolve(),
+      db.from("app_notifications").insert({
+        organization_id: message.organization_id,
+        notification_type: "serious_action",
+        priority: "high",
+        title: `Patient Experience Alert (${docNameExp})`,
+        body: `${patientNameExp} (${contactPhone}): "${inbound.slice(0, 180)}"`,
+        href: "/app/reports",
+        entity_type: "patient_feedback",
+        escalation_level: 2,
+      }),
+    ]);
+
+    let carePassNudge = "";
+    if (!pendingExp.care_pass_opened && contactPhone.length >= 10) {
+      const { data: access } = await db.rpc("create_patient_portal_session", {
+        p_organization_id: message.organization_id,
+        p_phone: contactPhone,
+        p_conversation_id: message.conversation_id,
+        p_scope: "all",
+      });
+      if (access?.token) {
+        const baseUrl = String(settings.patient_portal_base_url ?? "").replace(/\/$/, "");
+        carePassNudge = `\n\nYour permanent SynthyCon Care Pass is also available here (tap Add to Home Screen to install): ${baseUrl}/patient?token=${access.token}`;
+      }
+    }
+
+    await send(`Thank you for sharing this candid feedback privately. Our clinic manager has been notified right away to look into it.${carePassNudge}`);
+    await update("welcome", identityContext());
+    return json({ ok: true, experience_logged: true, sentiment: sentimentExp });
+  }
+
+  // Global interceptor for Voice Booking Payment Choice buttons ("Pay Online" / "Pay at Clinic")
+  const voicePayMatch = inbound.match(/^VOICE_PAY_(ONLINE|CLINIC)(?::([A-Z0-9-]+))?$/i);
+  const isPlainVoicePay =
+    state !== "payment" && (lower === "pay online" || lower === "pay at clinic");
+  if (voicePayMatch || isPlainVoicePay) {
+    const choiceMode =
+      voicePayMatch?.[1]?.toUpperCase() === "ONLINE" || lower === "pay online"
+        ? "online"
+        : "pay_at_clinic";
+    const { data: pendingVoiceAppt } = await db
+      .from("appointments")
+      .select("id,starts_at,status,resource_id,location_id,service_id,customer_name,metadata,resource:booking_resources(name,timezone),location:business_locations(name,timezone),service:organization_services(name,price_paise)")
+      .eq("organization_id", message.organization_id)
+      .or(`customer_phone.eq.${contactPhone},booking_contact_phone.eq.${contactPhone}`)
+      .eq("status", "payment_pending")
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (pendingVoiceAppt) {
+      const targetRef = voicePayMatch?.[2] || `OMNI-${String(pendingVoiceAppt.id).replace(/-/g, "").slice(0, 8).toUpperCase()}`;
+      const { data: resolved } = await db.rpc("resolve_voice_booking_choice", {
+        p_booking_reference: targetRef,
+        p_choice: choiceMode,
+      });
+
+      const baseUrl = String(settings.patient_portal_base_url ?? "").replace(/\/$/, "");
+      if (choiceMode === "pay_at_clinic") {
+        if (!resolved?.ok) {
+          await send(resolved?.error || "Online payment is required for this consultation. Please tap Pay Online or contact clinic desk.");
+          return json({ ok: false, error: resolved?.error });
+        }
+        const { data: careAccess } = await db.rpc("create_patient_portal_session", {
+          p_organization_id: message.organization_id,
+          p_phone: contactPhone,
+          p_conversation_id: message.conversation_id,
+          p_scope: "all",
+        });
+        const careUrl = careAccess?.token ? `\n\nView Booking & Care Pass: ${baseUrl}/patient?token=${careAccess.token}` : "";
+        const docLabel = String((pendingVoiceAppt as any).resource?.name || "Doctor").replace(/^dr\.?\s*/i, "Dr. ");
+        const locLabel = (pendingVoiceAppt as any).location?.name ? `\nChamber: ${(pendingVoiceAppt as any).location.name}` : "";
+        const feeVal = Number((pendingVoiceAppt as any).metadata?.fee_paise ?? (pendingVoiceAppt as any).service?.price_paise ?? 0);
+        const timeStr = fullAppointment(pendingVoiceAppt.starts_at, chamberTimeZone(pendingVoiceAppt));
+        await send(`✅ Confirmed — Pay at Clinic\nPatient: ${pendingVoiceAppt.customer_name}\n${timeStr}\n${docLabel}${locLabel}\nFee: ${feeVal > 0 ? inr(feeVal) : "Standard OPD"} (Payable at clinic desk)\nRef: ${targetRef}${careUrl}`);
+        await update("welcome", identityContext());
+        return json({ ok: true, voice_pay_resolved: "pay_at_clinic", reference: targetRef });
+      } else {
+        const { data: handoff } = await db.rpc("create_whatsapp_booking_handoff", {
+          p_organization_id: message.organization_id,
+          p_session_id: session.id,
+          p_conversation_id: message.conversation_id,
+          p_source_message_id: message.id,
+          p_consent_evidence_id: null,
+          p_context: {
+            voice_booking_reference: targetRef,
+            appointment_id: pendingVoiceAppt.id,
+            service_id: pendingVoiceAppt.service_id,
+            location_id: pendingVoiceAppt.location_id,
+            resource_id: pendingVoiceAppt.resource_id,
+          },
+        });
+        const payUrl = `${baseUrl}/booking/pay/${targetRef}?handoff=${encodeURIComponent(String(handoff?.token || ""))}`;
+        await send(`Complete your secure online payment for booking ${targetRef} here:\n${payUrl}\n\nOnce paid, your WhatsApp confirmation, receipt & Care Pass link will arrive automatically.`);
+        await update("welcome", identityContext());
+        return json({ ok: true, voice_pay_handoff: true, reference: targetRef });
+      }
+    }
+  }
+
+  // Global interceptor for Day+1 Interactive Experience buttons ("Great" / "Okay" / "Needs Improvement")
+  const expMatch = inbound.match(/^EXP_(GREAT|OKAY|BAD)$/i);
+  const expRating =
+    expMatch?.[1]?.toUpperCase() === "GREAT" || lower === "great"
+      ? 5
+      : expMatch?.[1]?.toUpperCase() === "OKAY" || lower === "okay"
+        ? 3
+        : expMatch?.[1]?.toUpperCase() === "BAD" || lower === "needs improvement"
+          ? 2
+          : null;
+  if (expRating !== null) {
+    const [{ data: recentAppt }, { data: patientRow }, { data: orgProfile }, { data: firstLoc }] = await Promise.all([
+      db.from("appointments")
+        .select("id,patient_id,resource_id,location_id,resource:booking_resources(name),location:business_locations(id,name,google_place_id,google_review_url,google_maps_url,review_cooldown_days)")
+        .eq("organization_id", message.organization_id)
+        .or(`customer_phone.eq.${contactPhone},booking_contact_phone.eq.${contactPhone}`)
+        .eq("status", "completed")
+        .order("starts_at", { ascending: false })
+        .limit(1)
+        .maybeSingle(),
+      db.from("patient_profiles").select("id,full_name").eq("organization_id", message.organization_id).or(`phone.eq.${contactPhone},primary_contact_phone.eq.${contactPhone}`).limit(1).maybeSingle(),
+      db.from("onboarding_profiles").select("business_name").eq("organization_id", message.organization_id).maybeSingle(),
+      db.from("business_locations").select("id,google_place_id,google_review_url,google_maps_url,review_cooldown_days").eq("organization_id", message.organization_id).eq("active", true).order("created_at").limit(1).maybeSingle(),
+    ]);
+
+    const patientIdExp = patientRow?.id || (recentAppt as any)?.patient_id || null;
+    const { data: openedSession } = patientIdExp
+      ? await db.from("patient_portal_sessions").select("last_accessed_at").eq("organization_id", message.organization_id).eq("patient_id", patientIdExp).not("last_accessed_at", "is", null).limit(1).maybeSingle()
+      : { data: null };
+    const carePassOpened = Boolean(openedSession?.last_accessed_at);
+    const docId = (recentAppt as any)?.resource_id || null;
+    const docName = String((recentAppt as any)?.resource?.name || "your doctor");
+    const locObj = (recentAppt as any)?.location || firstLoc;
+    const clinicName = orgProfile?.business_name || "our clinic";
+
+    if (expRating === 5) {
+      const cooldownDays = Number(locObj?.review_cooldown_days || 60);
+      const cutoffIso = new Date(Date.now() - cooldownDays * 86400_000).toISOString();
+      const { data: recentReview } = await db
+        .from("review_requests")
+        .select("id")
+        .eq("organization_id", message.organization_id)
+        .eq("customer_phone", contactPhone)
+        .gte("sent_at", cutoffIso)
+        .limit(1)
+        .maybeSingle();
+
+      const reviewUrl =
+        locObj?.google_review_url ||
+        (locObj?.google_place_id ? `https://search.google.com/local/writereview?placeid=${locObj.google_place_id}` : locObj?.google_maps_url || "");
+      const canAskReview = Boolean(reviewUrl) && !recentReview;
+
+      await db.from("patient_feedback").insert({
+        organization_id: message.organization_id,
+        appointment_id: recentAppt?.id || null,
+        patient_name: patientRow?.full_name || "Patient",
+        patient_phone: contactPhone,
+        doctor_id: docId,
+        doctor_name: docName,
+        sentiment: "positive",
+        rating: 5,
+        category_tags: ["doctor_care"],
+        follow_up_needed: false,
+        action_note: "Tapped Great on Day+1 WhatsApp check-in",
+        summary: `Positive visit experience with ${docName}`,
+        google_review_sent: canAskReview,
+        google_review_url: canAskReview ? reviewUrl : null,
+        escalation_status: "none",
+        channel: "whatsapp",
+        care_pass_opened_at_call: carePassOpened,
+      });
+
+      let replyMsg = `Thank you! ${docName} and the team at ${clinicName} truly appreciate your kind feedback.`;
+      if (canAskReview) {
+        replyMsg += `\n\nIf you have 10 seconds, a quick Google Review helps other families find us:\n${reviewUrl}`;
+      }
+      if (!carePassOpened) {
+        const { data: careAccess } = await db.rpc("create_patient_portal_session", {
+          p_organization_id: message.organization_id,
+          p_phone: contactPhone,
+          p_conversation_id: message.conversation_id,
+          p_scope: "all",
+        });
+        if (careAccess?.token) {
+          const baseUrl = String(settings.patient_portal_base_url ?? "").replace(/\/$/, "");
+          replyMsg += `\n\nAlso, your permanent SynthyCon Care Pass is ready — tap to save & install the app on your home screen for Rx & alarms:\n${baseUrl}/patient?token=${careAccess.token}`;
+        }
+      }
+      await send(replyMsg);
+      await update("welcome", identityContext());
+      return json({ ok: true, experience_logged: true, sentiment: "positive", google_review_sent: canAskReview });
+    }
+
+    context.pending_experience = {
+      appointment_id: recentAppt?.id || null,
+      doctor_id: docId,
+      doctor_name: docName,
+      location_id: locObj?.id || null,
+      rating: expRating,
+      sentiment: expRating === 3 ? "neutral" : "negative",
+      care_pass_opened: carePassOpened,
+    };
+    await send(`Thank you for being candid with us. We're sorry your visit wasn't 100% smooth — could you reply in one quick line what we can improve (wait time, reception desk, billing, or consultation)?`);
+    await update("awaiting_experience_note", context);
+    return json({ ok: true, awaiting_experience_note: true });
+  }
+
   const pkgPrefixMatch = inbound.match(/^PKG_(BOOK_TOMORROW|BOOK_WEEKEND|CALLBACK):([a-z0-9_]+)$/i);
   const pkgAction = pkgPrefixMatch
     ? pkgPrefixMatch[1].toUpperCase()
@@ -702,10 +955,18 @@ Deno.serve(async (req) => {
       const timeStr = fullAppointment(context.slot.starts_at, chamberTimeZone(context));
       const ref = appointment.booking_reference;
       const feePaise = context.fee_paise ?? (await getConsultationFee(context.resource?.id, context.location?.id, context.service?.id));
-      const feeStr = feePaise > 0 ? `\nFee: ${inr(feePaise)} · Pay at clinic` : "\nPayment: Pay at clinic";
+      const feeStr = feePaise > 0 ? `\nFee: ${inr(feePaise)} — Confirmed via Pay at Clinic (Payable at clinic desk)` : "\nPayment: Confirmed via Pay at Clinic (Payable at clinic desk)";
+      const baseUrlCare = String(settings.patient_portal_base_url ?? "").replace(/\/$/, "");
+      const { data: careAccess } = await db.rpc("create_patient_portal_session", {
+        p_organization_id: message.organization_id,
+        p_phone: context.patient_phone || contactPhone,
+        p_conversation_id: message.conversation_id,
+        p_scope: "all",
+      });
+      const carePassLine = careAccess?.token ? `\n\nView Booking & Care Pass: ${baseUrlCare}/patient?token=${careAccess.token}` : "";
 
       await sendButtons(
-        `✅ Booked — ${context.patient_name}\n${timeStr}\n${doc}${dept}${loc}\nBooking reference: ${ref}${feeStr}\n\nPlease arrive 10 minutes early.`,
+        `✅ Booked — ${context.patient_name}\n${timeStr}\n${doc}${dept}${loc}\nBooking reference: ${ref}${feeStr}${carePassLine}\n\nPlease arrive 10 minutes early.`,
         [
           { id: "1", title: "Reschedule" },
           { id: "2", title: "Cancel booking" },

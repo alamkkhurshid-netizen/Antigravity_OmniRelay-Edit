@@ -18,6 +18,8 @@ interface AppointmentRow {
   customer_phone: string | null;
   starts_at: string;
   status: string;
+  payment_status?: string | null;
+  metadata?: Record<string, unknown> | null;
   resource?: { name: string } | null;
   location?: { name: string; address?: unknown } | null;
   organization?: { name: string } | null;
@@ -134,6 +136,40 @@ async function handleReminderDispatch(request: Request) {
   };
 
   // ==========================================
+  // PART 0: EXPIRED 15-MIN VOICE HOLD SWEEPER
+  // ==========================================
+  try {
+    const { data: holdSweep } = await admin.rpc("finalize_expired_voice_booking_holds");
+    const released = Array.isArray((holdSweep as any)?.expired_released) ? (holdSweep as any).expired_released : [];
+    const siteBase = (process.env.NEXT_PUBLIC_SITE_URL || process.env.NEXT_PUBLIC_APP_URL || "https://synthycon.com").replace(/\/$/, "");
+    for (const rel of released as Array<{ organization_id?: string; customer_name?: string; customer_phone?: string; slug?: string }>) {
+      if (!rel.organization_id || !rel.customer_phone) continue;
+      const creds = await resolveClinicWhatsAppCredentials(admin, String(rel.organization_id)).catch(() => null);
+      if (!creds?.phoneNumberId || !creds?.accessToken) continue;
+      let toDigits = String(rel.customer_phone).replace(/\D/g, "");
+      if (toDigits.length === 10) toDigits = `91${toDigits}`;
+      if (toDigits.length === 11 && toDigits.startsWith("0")) toDigits = `91${toDigits.slice(1)}`;
+      if (toDigits.length < 11) continue;
+      const rebookUrl = rel.slug ? `${siteBase}/book/${rel.slug}` : siteBase;
+      await fetch(`https://graph.facebook.com/${creds.graphVersion}/${creds.phoneNumberId}/messages`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${creds.accessToken}`, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          messaging_product: "whatsapp",
+          recipient_type: "individual",
+          to: toDigits,
+          type: "text",
+          text: {
+            body: `Hi ${rel.customer_name || "there"}, your 15-minute payment hold expired because online payment was not completed in time. Please choose a fresh slot here: ${rebookUrl}`,
+          },
+        }),
+      }).catch(() => null);
+    }
+  } catch (holdErr) {
+    console.warn("[Reminders Cron] Voice hold sweep error:", holdErr);
+  }
+
+  // ==========================================
   // PART 1: APPOINTMENT REMINDERS & CONFIRMATIONS
   // ==========================================
   try {
@@ -153,7 +189,7 @@ async function handleReminderDispatch(request: Request) {
           const { data: apptData } = await admin
             .from("appointments")
             .select(`
-              id, organization_id, customer_name, customer_phone, starts_at, status,
+              id, organization_id, customer_name, customer_phone, starts_at, status, payment_status, metadata,
               resource:booking_resources(name),
               location:business_locations(name, address),
               organization:organizations(name),
@@ -197,7 +233,14 @@ async function handleReminderDispatch(request: Request) {
           const clinicName = appt.organization?.name || "Your Clinic";
           const chamberName = appt.location?.name || "Main Chamber";
           const serviceName = appt.service?.name || "OPD Consultation";
-          const feeLabel = appt.service?.price_paise ? `₹${Math.round(appt.service.price_paise / 100)}` : "Standard OPD";
+          const rawFeeLabel = appt.service?.price_paise ? `₹${Math.round(appt.service.price_paise / 100)}` : "Standard OPD";
+          const payModeMeta = String((appt.metadata as Record<string, unknown> | null)?.confirmed_payment_mode ?? "").toLowerCase();
+          const payStat = String(appt.payment_status ?? "").toLowerCase();
+          const feeLabel = payStat === "paid"
+            ? `${rawFeeLabel} — Paid Online`
+            : payModeMeta === "deposit_online"
+              ? `${rawFeeLabel} — Deposit Paid · Balance at clinic`
+              : `${rawFeeLabel} — Confirmed via Pay at Clinic (Payable at clinic desk)`;
           const ref = `OR-${appt.id.replace(/-/g, "").slice(0, 6).toUpperCase()}`;
 
           const apptDate = new Date(appt.starts_at);
@@ -211,24 +254,61 @@ async function handleReminderDispatch(request: Request) {
           let templatePayload: Record<string, unknown> | null = null;
 
           if (item.event_type === "confirmation") {
-            templatePayload = {
-              name: "omnirelay_booking_confirmation",
-              language: { code: "en" },
-              components: [{
-                type: "body",
-                parameters: [
-                  { type: "text", text: patientName },
-                  { type: "text", text: cleanDoc },
-                  { type: "text", text: clinicName },
-                  { type: "text", text: serviceName },
-                  { type: "text", text: dateStr },
-                  { type: "text", text: timeStr },
-                  { type: "text", text: chamberName },
-                  { type: "text", text: feeLabel },
-                  { type: "text", text: ref }
-                ]
-              }]
-            };
+            const siteBaseUrl = (process.env.NEXT_PUBLIC_SITE_URL || process.env.NEXT_PUBLIC_APP_URL || "https://synthycon.com").replace(/\/$/, "");
+            const [{ data: careAccess }, { data: v2Tpl }] = await Promise.all([
+              admin.rpc("create_patient_portal_session", {
+                p_organization_id: appt.organization_id,
+                p_phone: item.recipient || appt.customer_phone || "",
+                p_scope: "all",
+              }),
+              admin.from("channel_message_templates")
+                .select("provider_template_name")
+                .eq("organization_id", appt.organization_id)
+                .eq("provider_template_name", "omnirelay_booking_confirmation_v2")
+                .eq("status", "approved")
+                .maybeSingle(),
+            ]);
+            const carePassUrl = careAccess?.token ? `${siteBaseUrl}/patient?token=${careAccess.token}` : `${siteBaseUrl}/patient`;
+            if (v2Tpl?.provider_template_name) {
+              templatePayload = {
+                name: "omnirelay_booking_confirmation_v2",
+                language: { code: "en" },
+                components: [{
+                  type: "body",
+                  parameters: [
+                    { type: "text", text: patientName },
+                    { type: "text", text: cleanDoc },
+                    { type: "text", text: clinicName },
+                    { type: "text", text: serviceName },
+                    { type: "text", text: dateStr },
+                    { type: "text", text: timeStr },
+                    { type: "text", text: chamberName },
+                    { type: "text", text: feeLabel },
+                    { type: "text", text: ref },
+                    { type: "text", text: carePassUrl }
+                  ]
+                }]
+              };
+            } else {
+              templatePayload = {
+                name: "omnirelay_booking_confirmation",
+                language: { code: "en" },
+                components: [{
+                  type: "body",
+                  parameters: [
+                    { type: "text", text: patientName },
+                    { type: "text", text: cleanDoc },
+                    { type: "text", text: clinicName },
+                    { type: "text", text: serviceName },
+                    { type: "text", text: dateStr },
+                    { type: "text", text: timeStr },
+                    { type: "text", text: chamberName },
+                    { type: "text", text: feeLabel },
+                    { type: "text", text: ref }
+                  ]
+                }]
+              };
+            }
           } else if (item.event_type === "reminder_24h" || item.event_type === "reminder_2h") {
             templatePayload = {
               name: "omnirelay_appointment_reminder",
