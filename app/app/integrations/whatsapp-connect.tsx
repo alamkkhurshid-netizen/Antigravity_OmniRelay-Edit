@@ -99,20 +99,38 @@ export function WhatsAppConnect({
   }, []);
 
   useEffect(() => {
+    const allowedOrigins = new Set([
+      "https://www.facebook.com",
+      "https://web.facebook.com",
+      "https://business.facebook.com",
+      "https://m.facebook.com",
+    ]);
+    const finishEvents = new Set([
+      "FINISH",
+      "FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING",
+      "FINISH_ONLY_WABA",
+    ]);
     const receiveMessage = (event: MessageEvent) => {
-      if (!["https://www.facebook.com", "https://web.facebook.com"].includes(event.origin)) return;
+      if (!allowedOrigins.has(event.origin)) return;
       let data = event.data;
       if (typeof data === "string") {
         try { data = JSON.parse(data); } catch { return; }
       }
       if (data?.type !== "WA_EMBEDDED_SIGNUP") return;
-      if (data.event === "FINISH") {
+      if (finishEvents.has(String(data.event || ""))) {
         clearDialogWatch();
+        const inferredFlow =
+          data.data?.flow_type ||
+          (data.event === "FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING"
+            ? "existing_phone_number"
+            : data.event === "FINISH_ONLY_WABA"
+            ? "only_waba"
+            : undefined);
         signupData.current = {
           phoneNumberId: data.data?.phone_number_id,
           wabaId: data.data?.waba_id,
           businessId: data.data?.business_id,
-          flowType: data.data?.flow_type,
+          flowType: inferredFlow,
         };
       } else if (data.event === "CANCEL") {
         clearDialogWatch();
@@ -244,17 +262,19 @@ export function WhatsAppConnect({
 
   async function completeMetaLogin(response: { authResponse?: { code?: string } }) {
     const code = response.authResponse?.code;
-    const ids = signupData.current;
     if (!code) {
       setState("idle");
       setMessage("Meta authorization was not completed.");
       return;
     }
-    if (!ids.phoneNumberId || !ids.wabaId) {
-      setState("error");
-      setMessage("Meta authorized access but did not return the WhatsApp account details. Please retry.");
-      return;
+
+    // Meta sometimes delivers FB.login auth code slightly before the popup's WA_EMBEDDED_SIGNUP
+    // postMessage finishes arriving; wait briefly before falling back to backend Graph discovery.
+    for (let i = 0; i < 8 && (!signupData.current.wabaId || !signupData.current.phoneNumberId); i++) {
+      await new Promise((r) => window.setTimeout(r, 100));
     }
+
+    const ids = signupData.current;
     setState("provisioning");
     setMessage("Securing the connection session…");
     const sessionResponse = await fetch("/api/whatsapp/onboarding-session", { method: "POST" });
@@ -264,7 +284,7 @@ export function WhatsAppConnect({
       setMessage(session.error ?? "Could not start the secure connection session.");
       return;
     }
-    setMessage("Registering the number, subscribing webhooks and securing the tenant mapping…");
+    setMessage("Resolving WhatsApp account details & securing tenant mapping…");
     const finalizeResponse = await fetch("/api/whatsapp/embedded-signup", {
       method: "POST",
       headers: { "Content-Type": "application/json" },

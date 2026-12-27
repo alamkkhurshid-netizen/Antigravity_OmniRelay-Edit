@@ -229,18 +229,6 @@ export async function performEmbeddedSignup(
     });
   }
 
-  if (!payload.waba_id) {
-    throw new HTTPException(400, {
-      message: "Missing 'waba_id' body param!",
-    });
-  }
-
-  if (!payload.phone_number_id) {
-    throw new HTTPException(400, {
-      message: "Missing 'phone_number_id' body param!",
-    });
-  }
-
   if (!APP_ID || !APP_SECRET) {
     throw new HTTPException(401, {
       message: "META_APP_ID or META_APP_SECRET environment variable not set",
@@ -271,10 +259,13 @@ export async function performEmbeddedSignup(
   const app_id = ids[idIndex];
   const app_secret = secrets[idIndex];
 
+  let resolvedWabaId = (payload.waba_id || "").trim();
+  let resolvedPhoneNumberId = (payload.phone_number_id || "").trim();
+
   const ctx = {
     organization_id: payload.organization_id,
-    phone_number_id: payload.phone_number_id,
-    waba_id: payload.waba_id,
+    phone_number_id: resolvedPhoneNumberId || null,
+    waba_id: resolvedWabaId || null,
   };
 
   // 1. Initialize onboarding lifecycle run in whatsapp_onboarding_runs
@@ -283,8 +274,8 @@ export async function performEmbeddedSignup(
     .insert({
       organization_id: payload.organization_id,
       flow_type: payload.flow_type || "new_phone_number",
-      waba_id: payload.waba_id,
-      phone_number_id: payload.phone_number_id,
+      waba_id: resolvedWabaId || "pending_discovery",
+      phone_number_id: resolvedPhoneNumberId || "pending_discovery",
       status: "initiated",
       attempt_count: 1,
       metadata: { flow_type: payload.flow_type || "new_phone_number" },
@@ -338,46 +329,70 @@ export async function performEmbeddedSignup(
       throw new HTTPException(403, { message: "Meta token missing required WhatsApp management scopes" });
     }
 
-    // 3c. Confirm claimed WABA appears in granular_scopes.target_ids
+    // 3c. Resolve / confirm WABA in granular_scopes.target_ids (supports browser postMessage fallback)
     const granular = debugInfo.granular_scopes || [];
     const managementScope = granular.find(
       (g) => g.scope === "whatsapp_business_management" || g.scope === "whatsapp_business_messaging"
     );
     const targetIds = managementScope?.target_ids || [];
-    if (targetIds.length > 0 && !targetIds.includes(payload.waba_id)) {
+    if (!resolvedWabaId) {
+      resolvedWabaId = targetIds[0] || "";
+    }
+    if (!resolvedWabaId) {
       throw new HTTPException(400, {
-        message: `Claimed WABA ${payload.waba_id} is not authorized in token granular scopes`,
+        message: "Meta authorized access, but no WhatsApp Business Account (WABA) was selected. Please select your WABA in the Meta popup and retry.",
+      });
+    }
+    if (targetIds.length > 0 && !targetIds.includes(resolvedWabaId)) {
+      throw new HTTPException(400, {
+        message: `Claimed WABA ${resolvedWabaId} is not authorized in token granular scopes`,
       });
     }
 
-    // 3d. Fetch WABA phone numbers and confirm claimed phone ID belongs to that WABA
-    const wabaPhones = await getWabaPhoneNumbers(business_access_token, payload.waba_id);
-    const phoneMatch = wabaPhones.find((p) => p.id === payload.phone_number_id);
-    if (!phoneMatch) {
+    // 3d. Fetch WABA phone numbers and resolve/confirm claimed phone ID belongs to that WABA
+    const wabaPhones = await getWabaPhoneNumbers(business_access_token, resolvedWabaId);
+    if (!resolvedPhoneNumberId) {
+      resolvedPhoneNumberId = wabaPhones[0]?.id || "";
+    }
+    if (!resolvedPhoneNumberId) {
       throw new HTTPException(400, {
-        message: `Claimed phone number ID ${payload.phone_number_id} does not belong to WABA ${payload.waba_id}`,
+        message: "Meta authorized your WhatsApp Business Account, but no WhatsApp phone number is linked to it yet. Please select or add a number in Meta and retry.",
       });
     }
+    const phoneMatch = wabaPhones.find((p) => p.id === resolvedPhoneNumberId);
+    if (!phoneMatch) {
+      throw new HTTPException(400, {
+        message: `Claimed phone number ID ${resolvedPhoneNumberId} does not belong to WABA ${resolvedWabaId}`,
+      });
+    }
+
+    ctx.waba_id = resolvedWabaId;
+    ctx.phone_number_id = resolvedPhoneNumberId;
 
     // 3e. Enforce global phone-number uniqueness across tenants
     const { data: existingCrossTenant } = await client
       .from("channel_connections")
       .select("id, organization_id")
       .eq("channel", "whatsapp")
-      .eq("external_phone_number_id", payload.phone_number_id)
+      .eq("external_phone_number_id", resolvedPhoneNumberId)
       .neq("organization_id", payload.organization_id)
       .maybeSingle();
 
     if (existingCrossTenant) {
       throw new HTTPException(409, {
-        message: `Cross-tenant WhatsApp phone assignment rejected: phone_number_id ${payload.phone_number_id} is already registered to another organization`,
+        message: `Cross-tenant WhatsApp phone assignment rejected: phone_number_id ${resolvedPhoneNumberId} is already registered to another organization`,
       });
     }
 
     if (runId) {
       await client
         .from("whatsapp_onboarding_runs")
-        .update({ status: "assets_verified", updated_at: new Date().toISOString() })
+        .update({
+          waba_id: resolvedWabaId,
+          phone_number_id: resolvedPhoneNumberId,
+          status: "assets_verified",
+          updated_at: new Date().toISOString(),
+        })
         .eq("id", runId);
     }
   } catch (err) {
@@ -399,7 +414,7 @@ export async function performEmbeddedSignup(
   try {
     await postSubscribeToWebhooks(
       business_access_token,
-      payload.waba_id,
+      resolvedWabaId,
       payload.callback_url,
       payload.verify_token,
     );
@@ -431,7 +446,7 @@ export async function performEmbeddedSignup(
   log.info("Getting phone number data", ctx);
   const phone_number = await getPhoneNumber(
     business_access_token,
-    payload.phone_number_id,
+    resolvedPhoneNumberId,
   );
 
   log.info("Persisting phone number data and sealed credentials", ctx);
@@ -439,8 +454,8 @@ export async function performEmbeddedSignup(
     "sync_whatsapp_signup",
     {
       p_organization_id: payload.organization_id,
-      p_phone_number_id: payload.phone_number_id,
-      p_waba_id: payload.waba_id,
+      p_phone_number_id: resolvedPhoneNumberId,
+      p_waba_id: resolvedWabaId,
       p_display_phone_number: normalizePhoneNumber(phone_number.display_phone_number),
       p_verified_name: phone_number.verified_name,
       p_flow_type: payload.flow_type || "new_phone_number",
@@ -482,14 +497,14 @@ export async function performEmbeddedSignup(
   }
 
   const data = {
-    address: payload.phone_number_id,
+    address: resolvedPhoneNumberId,
     organization_id: payload.organization_id,
     service: "whatsapp",
     status: syncResult.status,
     extra: {
       phone_number: normalizePhoneNumber(phone_number.display_phone_number),
       verified_name: phone_number.verified_name,
-      waba_id: payload.waba_id,
+      waba_id: resolvedWabaId,
     },
   };
 
@@ -510,7 +525,7 @@ export async function performEmbeddedSignup(
       log.info("Step 4: Initiating contacts sync for coexistence", ctx);
       await postInitDataSync(
         business_access_token,
-        payload.phone_number_id,
+        resolvedPhoneNumberId,
         "contacts",
       );
     } catch (error) {
@@ -521,7 +536,7 @@ export async function performEmbeddedSignup(
       );
       await client.from("logs").insert({
         organization_id: payload.organization_id,
-        organization_address: payload.phone_number_id,
+        organization_address: resolvedPhoneNumberId,
         category: "signup",
         service: "whatsapp",
         level: "warning",
@@ -534,7 +549,7 @@ export async function performEmbeddedSignup(
       log.info("Step 5: Initiating messages sync for coexistence", ctx);
       await postInitDataSync(
         business_access_token,
-        payload.phone_number_id,
+        resolvedPhoneNumberId,
         "messages",
       );
     } catch (error) {
@@ -545,7 +560,7 @@ export async function performEmbeddedSignup(
       );
       await client.from("logs").insert({
         organization_id: payload.organization_id,
-        organization_address: payload.phone_number_id,
+        organization_address: resolvedPhoneNumberId,
         category: "signup",
         service: "whatsapp",
         level: "warning",

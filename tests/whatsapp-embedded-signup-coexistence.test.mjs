@@ -36,4 +36,16 @@ test("Meta popup opens in the original click gesture",async()=>{
   assert.match(connect,/Meta Embedded Signup launch failed/);
   assert.match(connect,/window\.FB\.login\(\(response\)/);
   assert.doesNotMatch(connect,/window\.FB\.login\(async/);
+  assert.match(connect,/FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING/);
+  assert.match(connect,/FINISH_ONLY_WABA/);
+  assert.match(connect,/business\.facebook\.com/);
+});
+
+test("embedded signup backend discovers missing WABA or phone ID via Meta debug_token",async()=>{
+  const route=await readFile(new URL("app/api/whatsapp/embedded-signup/route.ts",root),"utf8");
+  const edge=await readFile(new URL("supabase/functions/whatsapp-management/embedded_signup.ts",root),"utf8");
+  assert.doesNotMatch(route,/!payload\.phoneNumberId \|\| !payload\.wabaId/);
+  assert.match(route,/resolvedPhoneNumberId/);
+  assert.match(edge,/resolvedWabaId = targetIds\[0\]/);
+  assert.match(edge,/resolvedPhoneNumberId = wabaPhones\[0\]\?\.id/);
 });

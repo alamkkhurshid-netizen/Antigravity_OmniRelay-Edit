@@ -38,8 +38,8 @@ export async function POST(request: Request) {
   }
 
   const payload = await request.json() as SignupPayload;
-  if (!payload.token || !payload.code || !payload.phoneNumberId || !payload.wabaId) {
-    return NextResponse.json({ error: "Meta did not return all required connection details." }, { status: 400 });
+  if (!payload.token || !payload.code) {
+    return NextResponse.json({ error: "Meta did not return an authorization code. Please retry." }, { status: 400 });
   }
   const allowedFlowTypes = new Set(["only_waba", "new_phone_number", "existing_phone_number"]);
   if (payload.flowType && !allowedFlowTypes.has(payload.flowType)) {
@@ -72,12 +72,21 @@ export async function POST(request: Request) {
   });
   const result = await response.json().catch(() => ({})) as {
     address?: string;
-    extra?: { phone_number?: string; verified_name?: string };
+    extra?: { phone_number?: string; verified_name?: string; waba_id?: string };
     message?: string;
     error?: string;
   };
   if (!response.ok) {
     return NextResponse.json({ error: result.message ?? result.error ?? "Meta could not connect this WhatsApp account." }, { status: response.status });
+  }
+
+  const resolvedPhoneNumberId = String(result.address || payload.phoneNumberId || "").trim();
+  const resolvedWabaId = String(result.extra?.waba_id || payload.wabaId || "").trim();
+  if (!resolvedPhoneNumberId || !resolvedWabaId) {
+    return NextResponse.json(
+      { error: "Meta authorized access, but no eligible WhatsApp phone number or WABA was found on this account." },
+      { status: 400 }
+    );
   }
 
   // Confirm Meta status before marking connections live
@@ -88,13 +97,13 @@ export async function POST(request: Request) {
       const adminClient = createAdminClient();
       const { data: accessToken } = await adminClient.rpc("get_whatsapp_access_token", {
         p_organization_id: organization.id,
-        p_phone_number_id: payload.phoneNumberId,
+        p_phone_number_id: resolvedPhoneNumberId,
       });
 
       if (accessToken) {
         const graphVersion = process.env.WHATSAPP_CLOUD_API_VERSION || "v24.0";
         const metaRes = await fetch(
-          `https://graph.facebook.com/${graphVersion}/${encodeURIComponent(payload.phoneNumberId)}?fields=status,code_verification_status`,
+          `https://graph.facebook.com/${graphVersion}/${encodeURIComponent(resolvedPhoneNumberId)}?fields=status,code_verification_status`,
           {
             headers: { Authorization: `Bearer ${accessToken}` },
             cache: "no-store",
@@ -135,16 +144,16 @@ export async function POST(request: Request) {
         channel: "whatsapp",
         provider: "meta_cloud",
         status: initialStatus,
-        external_account_id: payload.wabaId,
-        external_phone_number_id: payload.phoneNumberId,
+        external_account_id: resolvedWabaId,
+        external_phone_number_id: resolvedPhoneNumberId,
         display_name: result.extra?.verified_name ?? "WhatsApp Business",
-        display_address: result.extra?.phone_number ?? result.address ?? payload.phoneNumberId,
+        display_address: result.extra?.phone_number ?? result.address ?? resolvedPhoneNumberId,
         capabilities: {
           embedded_signup: true,
           coexistence: payload.flowType === "existing_phone_number",
           onboarding_mode: payload.flowType ?? "new_phone_number",
           flow_type: payload.flowType ?? "new_phone_number",
-          waba_id: payload.wabaId,
+          waba_id: resolvedWabaId,
           business_id: payload.businessId ?? null,
         },
         last_verified_at: nowIso,
@@ -158,7 +167,7 @@ export async function POST(request: Request) {
   if (connError || !connectionRows || connectionRows.length === 0) {
     await adminClient.from("logs").insert({
       organization_id: organization.id,
-      organization_address: payload.phoneNumberId,
+      organization_address: resolvedPhoneNumberId,
       category: "reconciliation_alert",
       service: "whatsapp",
       level: "error",

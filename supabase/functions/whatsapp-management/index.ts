@@ -327,7 +327,7 @@ api.post("/signup", requireRoles(["owner"]), async (c) => {
     await syncStandardTemplatesForWaba(unsecureClient, {
       organization_id: payload.organization_id,
       organization_address: address.address,
-      waba_id: payload.waba_id,
+      waba_id: address.extra?.waba_id || payload.waba_id,
     }).catch((tplErr) =>
       log.warn("Auto template submission failed (non-fatal)", { error: String(tplErr) })
     );
@@ -508,7 +508,7 @@ api.post("/onboard", async (c) => {
     await syncStandardTemplatesForWaba(client, {
       organization_id: tokenData.organization_id,
       organization_address: address.address,
-      waba_id: payload.waba_id,
+      waba_id: address.extra?.waba_id || payload.waba_id,
     }).catch((tplErr) =>
       log.warn("Onboard template submission failed (non-fatal)", { error: String(tplErr) })
     );
