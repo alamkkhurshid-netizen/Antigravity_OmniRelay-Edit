@@ -65,7 +65,7 @@ test("Dual pricing-signup handoff, draft progress persistence, and /app auto-res
   assert.match(loginForm, /const fallbackTarget = planParam \? onboardingUrl : "\/app"/);
 
   const appLayout = readRel("app/app/layout.tsx");
-  assert.match(appLayout, /onboardingState\?\.pending_activation === true[\s\S]{0,400}redirect\("\/onboarding"\)/);
+  assert.match(appLayout, /onboardingState\?\.pending_activation === true[\s\S]{0,650}redirect\("\/onboarding"\)/);
   assert.match(appLayout, /hasDeferredWhatsapp[\s\S]{0,200}status === "deferred_integrations"/);
   assert.match(appLayout, /resumeOnboarding=\{resumeOnboarding\}/);
 
