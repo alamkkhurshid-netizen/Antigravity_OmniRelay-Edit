@@ -4,6 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { FloatingOnboardingModal } from "@/components/onboarding/FloatingOnboardingModal";
 import { normalizePlanId } from "@/lib/billing/subscription";
 import { type OnboardingStatePayload } from "@/lib/onboarding/plan-steps";
+import { resolveClinicForwardingDid, resolveSharedPlivoDid } from "@/lib/voice/forwarding";
 
 export default async function OnboardingPage({
   searchParams,
@@ -49,10 +50,7 @@ export default async function OnboardingPage({
   let whatsappDisplayAddress: string | null = null;
   let whatsappPhoneNumberId: string | null = null;
   let whatsappLastError: string | null = null;
-  let assignedVirtualNumber: string | null =
-    process.env.NEXT_PUBLIC_MAYA_SHARED_DID?.trim() ||
-    process.env.DEFAULT_VOICE_FORWARDING_DID?.trim() ||
-    null;
+  let assignedVirtualNumber: string | null = resolveSharedPlivoDid();
 
   if (existingOrgId && !rawDoc) {
     const admin = createAdminClient();
@@ -145,7 +143,7 @@ export default async function OnboardingPage({
     whatsappDisplayAddress = waConn?.display_address ?? null;
     whatsappPhoneNumberId = waConn?.external_phone_number_id ?? null;
     whatsappLastError = waConn?.last_error ?? null;
-    const cfgDid = voiceCfg?.vmn_number || (voiceCfg?.virtual_number !== "08047283676" ? voiceCfg?.virtual_number : null);
+    const cfgDid = resolveClinicForwardingDid(voiceCfg).did;
     if (cfgDid) assignedVirtualNumber = cfgDid;
   }
 

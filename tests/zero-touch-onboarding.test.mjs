@@ -195,3 +195,24 @@ test("Pricing simulator models 4x core + MoM + Growth lifecycle & PAYG plan reso
   assert.match(trialPaySql, /direct_byo/);
   assert.match(trialPaySql, /platform_split/);
 });
+
+test("Shared Plivo forwarding DID 08031008500 surfaces cleanly across onboarding and voice wizard without Neoclinic DID leak", async () => {
+  const forwarding = await import("../lib/voice/forwarding.ts");
+  assert.equal(forwarding.DEFAULT_SHARED_PLIVO_DID, "08031008500");
+  assert.equal(forwarding.normalizeIndianLandlineDid("+918031008500"), "08031008500");
+  assert.equal(forwarding.normalizeIndianLandlineDid("8031008500"), "08031008500");
+  assert.deepEqual(forwarding.resolveClinicForwardingDid({ virtual_number: "08047283676", vmn_number: null }), {
+    did: "08031008500",
+    isDedicated: false,
+  });
+  assert.deepEqual(forwarding.resolveClinicForwardingDid({ virtual_number: "", vmn_number: "+919800011223" }), {
+    did: "+919800011223",
+    isDedicated: true,
+  });
+
+  const voiceStepSrc = readRel("components/onboarding/steps/VoiceStep.tsx");
+  assert.match(voiceStepSrc, /DEFAULT_SHARED_PLIVO_DID/);
+  assert.match(voiceStepSrc, /SynthyCon Plivo Line/);
+  const onboardingPageSrc = readRel("app/onboarding/page.tsx");
+  assert.match(onboardingPageSrc, /resolveClinicForwardingDid/);
+});

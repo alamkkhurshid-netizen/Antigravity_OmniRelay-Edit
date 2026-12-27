@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Check, CheckCircle2, Copy, Mic2, PhoneForwarded, RotateCcw, Sparkles, Square, Volume2 } from "lucide-react";
+import { DEFAULT_SHARED_PLIVO_DID, sanitizeClinicVirtualDid } from "@/lib/voice/forwarding";
 
 const LANGUAGE_CHOICES = ["English", "Hindi", "Bengali", "Tamil", "Telugu", "Marathi", "Gujarati", "Kannada"];
 
@@ -164,9 +165,10 @@ export function VoiceStep({
   }
 
   const activeCarrier = CARRIERS.find((c) => c.id === carrier) ?? CARRIERS[0];
-  const cleanAssignedDid = (assignedVirtualNumber || "").trim();
-  const hasRealDid = Boolean(cleanAssignedDid && cleanAssignedDid !== "08047283676");
-  const dialCode = hasRealDid ? `${activeCarrier.codePrefix}${cleanAssignedDid}${activeCarrier.suffix}` : "";
+  const cleanAssignedDid = sanitizeClinicVirtualDid(assignedVirtualNumber) || DEFAULT_SHARED_PLIVO_DID;
+  const isDedicatedDid = cleanAssignedDid !== DEFAULT_SHARED_PLIVO_DID;
+  const dialCode = `${activeCarrier.codePrefix}${cleanAssignedDid}${activeCarrier.suffix}`;
+  const deactivateCode = carrier === "jio" ? "*402" : "##21#";
 
   return (
     <div className="space-y-4">
@@ -321,15 +323,16 @@ export function VoiceStep({
         </label>
       </div>
 
-      {/* Call Forwarding Activation Info (Real DID or Pending Allocation) */}
-      <div className="rounded-xl border border-slate-200 bg-slate-50/90 p-3 space-y-2">
+      {/* Call Forwarding Activation Info (Plivo Shared DID 08031008500 or Dedicated VMN) */}
+      <div className="rounded-xl border border-slate-200 bg-slate-50/90 p-3 space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-xs font-semibold text-slate-800">
             <PhoneForwarded className="size-4 text-[#2E37A4] shrink-0" />
             <span>
-              {hasRealDid
-                ? `Your Assigned SynthyCon Line: ${cleanAssignedDid}`
-                : "Dedicated Clinic AI Number (Assigned on Activation)"}
+              {isDedicatedDid ? "Dedicated Clinic AI Line:" : "SynthyCon Plivo Line:"}{" "}
+              <code className="rounded bg-white px-1.5 py-0.5 font-mono text-[#2E37A4] border border-slate-200">
+                {cleanAssignedDid}
+              </code>
             </span>
           </div>
           <select
@@ -345,30 +348,33 @@ export function VoiceStep({
           </select>
         </div>
 
-        {hasRealDid ? (
-          <div className="flex items-center justify-between rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs">
-            <span className="text-slate-600">
-              Dial from <b className="text-slate-900">{clinicInboundPhone || "your clinic phone"}</b>:{" "}
-              <code className="font-mono font-bold text-[#2E37A4]">{dialCode}</code>
-            </span>
-            <button
-              type="button"
-              onClick={() => {
-                navigator.clipboard?.writeText(dialCode);
-                setCopied(true);
-                window.setTimeout(() => setCopied(false), 1800);
-              }}
-              className="inline-flex items-center gap-1 font-semibold text-[#0F766E] hover:underline cursor-pointer"
-            >
-              {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
-              {copied ? "Copied" : "Copy"}
-            </button>
-          </div>
-        ) : (
-          <p className="text-[11px] text-slate-600 leading-relaxed">
-            Right after your final trial/plan activation, SynthyCon allocates your clinic&apos;s dedicated Exotel/Plivo AI number and displays your 1-tap <b className="text-slate-800">{activeCarrier.label}</b> dial code (<code className="font-mono text-slate-800">{activeCarrier.codePrefix}&lt;Assigned-DID&gt;{activeCarrier.suffix}</code>) under <b className="text-slate-800">AI Voice Agents → Call Forwarding</b>.
-          </p>
-        )}
+        <div className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs">
+          <span className="text-slate-600">
+            Dial on <b className="text-slate-900">{clinicInboundPhone || "your clinic phone"}</b>:{" "}
+            <code className="font-mono font-bold text-[#2E37A4]">{dialCode}</code>
+            <span className="ml-2 text-[10px] text-slate-400">(Cancel: {deactivateCode})</span>
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              navigator.clipboard?.writeText(dialCode);
+              setCopied(true);
+              window.setTimeout(() => setCopied(false), 1800);
+            }}
+            className="inline-flex shrink-0 items-center gap-1 font-semibold text-[#0F766E] hover:underline cursor-pointer"
+          >
+            {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
+            {copied ? "Copied" : "Copy"}
+          </button>
+        </div>
+
+        <p className="text-[11px] text-slate-500 leading-relaxed">
+          {carrier === "jio"
+            ? `Jio tip: If *401*${cleanAssignedDid} fails, try without leading 0 (*401*${cleanAssignedDid.replace(/^0/, "")}) or Phone App -> Settings -> Call Forwarding -> Always / Unanswered -> ${cleanAssignedDid}. `
+            : `Forwards unanswered calls on ${clinicInboundPhone || "your clinic SIM"} to SynthyCon Plivo (${cleanAssignedDid}) -> Maya answers as ${clinicName || "your clinic"}.`}
+          {!isDedicatedDid &&
+            ` Ensure "Clinic Number Forwarding to AI" matches the SIM forwarding to ${cleanAssignedDid} for exact clinic routing.`}
+        </p>
       </div>
 
       <div className="flex items-center justify-between pt-2">

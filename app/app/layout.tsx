@@ -284,12 +284,10 @@ export default async function DashboardLayout({ children }: { children: React.Re
         whatsappLastError: waConn?.last_error ?? null,
         metaAppId: process.env.META_APP_ID || "",
         metaConfigId: process.env.META_EMBEDDED_SIGNUP_CONFIG_ID || "",
-        assignedVirtualNumber:
-          voiceCfg?.vmn_number ||
-          (voiceCfg?.virtual_number && voiceCfg.virtual_number !== "08047283676" ? voiceCfg.virtual_number : null) ||
-          process.env.NEXT_PUBLIC_MAYA_SHARED_DID?.trim() ||
-          process.env.DEFAULT_VOICE_FORWARDING_DID?.trim() ||
-          null,
+        assignedVirtualNumber: (() => {
+          const { resolveClinicForwardingDid } = require("@/lib/voice/forwarding") as typeof import("@/lib/voice/forwarding");
+          return resolveClinicForwardingDid(voiceCfg).did;
+        })(),
       }
     : null;
 

@@ -36,6 +36,7 @@ import {
   ExternalLink
 } from "lucide-react";
 
+import { DEFAULT_SHARED_PLIVO_DID, resolveClinicForwardingDid } from "@/lib/voice/forwarding";
 import {
   BusinessVertical,
   VoiceConfig,
@@ -1082,10 +1083,14 @@ export function VoiceSetupWizard({
 
                     {(() => {
                       const carrier = formData.forwarding_carrier || "jio";
-                      const targetNumber = (formData.virtual_number && formData.virtual_number !== "08047283676") ? formData.virtual_number : "<YOUR_VIRTUAL_DID>";
+                      const targetNumber = resolveClinicForwardingDid({
+                        vmn_number: formData.vmn_number,
+                        virtual_number: formData.virtual_number,
+                      }).did || DEFAULT_SHARED_PLIVO_DID;
+                      const digits10 = targetNumber.replace(/^0/, "");
                       // Reliance Jio uses CDMA/LTE shortcodes (*401*number) with NO trailing '#'
                       // Airtel, Vi, BSNL use standard GSM MMI codes (*21*number#)
-                      const activationCode = carrier === "jio" ? `*401*${targetNumber}` : `*21*${targetNumber}#`;
+                      const activationCode = carrier === "jio" ? `*401*${targetNumber}` : `**61*${targetNumber}#`;
                       const deactivationCode = carrier === "jio" ? "*402" : "##21#";
 
                       return (
@@ -1117,10 +1122,10 @@ export function VoiceSetupWizard({
                             {carrier === "jio" && (
                               <div className="text-xs font-sans text-amber-600 dark:text-amber-400 space-y-1 pt-1">
                                 <p>
-                                  ⚠️ <strong>For Jio SIMs:</strong> If <code>*401*08047291019</code> says <em>&quot;number is invalid&quot;</em>, try 10 digits without leading 0: <code>*401*8047291019</code>.
+                                  ⚠️ <strong>For Jio SIMs:</strong> If <code>*401*{targetNumber}</code> says <em>&quot;number is invalid&quot;</em>, try 10 digits without leading 0: <code>*401*{digits10}</code>.
                                 </p>
                                 <p className="text-foreground/80 dark:text-foreground/70">
-                                  💡 <strong>Most Reliable on Jio:</strong> Phone app &rarr; Settings &rarr; Call Forwarding &rarr; Always forward &rarr; Enter <code>08047291019</code>.
+                                  💡 <strong>Most Reliable on Jio:</strong> Phone app &rarr; Settings &rarr; Call Forwarding &rarr; Always forward &rarr; Enter <code>{targetNumber}</code>.
                                 </p>
                               </div>
                             )}

@@ -86,7 +86,7 @@ export const OMNIRELAY_KNOWLEDGE: GuideContext[] = [
     use: [
       "Bulk Doctors: Click Sample CSV or Sample Excel in Step 3 to format up to 35 chambers & 200 doctors at once.",
       "Patient Pay: Enable Direct Clinic UPI + Pay at Clinic together (multi-select) so patients can pick either option.",
-      "Voice AI Call Forwarding (Plivo / Exotel): An Assigned DID is a virtual phone number connected to your Plivo (/plivo/answer) or Exotel (/incoming) voice server. Clinics dial *401*<DID> (Jio) or **61*<DID># (Airtel/Vi) to forward unanswered calls to Maya.",
+      "Voice AI Call Forwarding (Plivo 08031008500): Forward your existing clinic mobile/landline to SynthyCon's Plivo line 08031008500 — dial *401*08031008500 (or *401*8031008500 on Jio) or **61*08031008500# (Airtel/Vi). Enter the forwarding SIM number in 'Clinic Number Forwarding to AI' so Maya routes calls cleanly to your clinic.",
       "Trial Mandate: 7-day trials authorize only a ₹1 refundable UPI AutoPay or Card verification today; ₹0 plan fee is charged for 7 days and you can cancel free in 1 click inside Plans & Billing.",
     ],
     examples: [
@@ -97,7 +97,7 @@ export const OMNIRELAY_KNOWLEDGE: GuideContext[] = [
       "Forwarding an Indian SIM to an outbound-only international number — always use an Indian inbound DID (Exotel 080 / Plivo India DID) linked to the voice server.",
     ],
     suggestions: [
-      "What does Assigned DID mean & how do I forward calls with Plivo?",
+      "What does Assigned DID mean & how do I forward calls to 08031008500?",
       "How does the 7-day trial ₹1 verification & free cancel work?",
       "How do I upload 30 doctors via CSV/Excel cleanly?",
     ],

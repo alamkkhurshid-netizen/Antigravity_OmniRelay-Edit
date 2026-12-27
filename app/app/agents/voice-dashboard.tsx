@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { VoiceSetupWizard } from "./voice-setup-wizard";
 import { KoyalVoicePicker } from "./koyal-voice-picker";
+import { resolveClinicForwardingDid } from "@/lib/voice/forwarding";
 
 interface VoiceCallLog {
   id: string;
@@ -58,7 +59,10 @@ export function VoiceDashboard({
   const [isWizardOpen, setIsWizardOpen] = useState(!initialConfig?.onboarding_completed);
   const [expandedLogId, setExpandedLogId] = useState<string | null>(null);
 
-  const virtualNumber = config?.virtual_number === "08047283676" ? "" : config?.virtual_number || "";
+  const virtualNumber = resolveClinicForwardingDid({
+    vmn_number: config?.vmn_number,
+    virtual_number: config?.virtual_number,
+  }).did;
 
   const totalMinutes = callLogs.reduce((acc, log) => acc + (log.duration_seconds || 0), 0) / 60;
   const totalCost = callLogs.reduce((acc, log) => acc + (log.cost_inr || 0), 0);
