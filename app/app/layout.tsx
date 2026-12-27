@@ -96,7 +96,8 @@ export default async function DashboardLayout({ children }: { children: React.Re
     { data: subscription },
     { count: doctorCount },
     { data: paymentConn },
-    { data: waConn }
+    { data: waConn },
+    { data: voiceCfg }
   ] = await Promise.all([
     supabase.rpc("is_oem_operator"),
     runInviteSync ? supabase.rpc("accept_workspace_invitations") : Promise.resolve({ data: null }),
@@ -129,6 +130,9 @@ export default async function DashboardLayout({ children }: { children: React.Re
       : Promise.resolve({ data: null }),
     organization?.id
       ? supabase.from("channel_connections").select("status,display_address,external_phone_number_id,last_error").eq("organization_id", organization.id).eq("channel","whatsapp").eq("provider","meta_cloud").maybeSingle()
+      : Promise.resolve({ data: null }),
+    organization?.id
+      ? supabase.from("voice_agent_configs").select("virtual_number,vmn_number").eq("org_id", organization.id).maybeSingle()
       : Promise.resolve({ data: null }),
   ]);
 
@@ -280,6 +284,12 @@ export default async function DashboardLayout({ children }: { children: React.Re
         whatsappLastError: waConn?.last_error ?? null,
         metaAppId: process.env.META_APP_ID || "",
         metaConfigId: process.env.META_EMBEDDED_SIGNUP_CONFIG_ID || "",
+        assignedVirtualNumber:
+          voiceCfg?.vmn_number ||
+          (voiceCfg?.virtual_number && voiceCfg.virtual_number !== "08047283676" ? voiceCfg.virtual_number : null) ||
+          process.env.NEXT_PUBLIC_MAYA_SHARED_DID?.trim() ||
+          process.env.DEFAULT_VOICE_FORWARDING_DID?.trim() ||
+          null,
       }
     : null;
 

@@ -39,6 +39,7 @@ export interface FloatingOnboardingModalProps {
   initialWhatsappLastError?: string | null;
   metaAppId?: string;
   metaConfigId?: string;
+  assignedVirtualNumber?: string | null;
   docCode?: string;
   returnSubscriptionId?: string;
   onCloseOverlay?: () => void;
@@ -62,6 +63,7 @@ export function FloatingOnboardingModal({
   initialWhatsappLastError = null,
   metaAppId = "",
   metaConfigId = "",
+  assignedVirtualNumber = null,
   docCode = "",
   returnSubscriptionId = "",
   onCloseOverlay,
@@ -659,6 +661,7 @@ export function FloatingOnboardingModal({
                   <VoiceStep
                     clinicName={clinicName}
                     primaryPhone={primaryPhone}
+                    assignedVirtualNumber={assignedVirtualNumber}
                     initialVoice={draftVoice}
                     onBack={() => stepBackFrom("voice")}
                     onSave={async (voiceDraft) => {

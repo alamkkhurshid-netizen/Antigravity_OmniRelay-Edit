@@ -1,32 +1,39 @@
 "use client";
 
-import { useState } from "react";
-import { CheckCircle2, Mic2, PhoneForwarded, Sparkles } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Check, CheckCircle2, Copy, Mic2, PhoneForwarded, RotateCcw, Sparkles, Square, Volume2 } from "lucide-react";
 
 const LANGUAGE_CHOICES = ["English", "Hindi", "Bengali", "Tamil", "Telugu", "Marathi", "Gujarati", "Kannada"];
 
 const CARRIERS = [
-  { id: "airtel", label: "Airtel", codePrefix: "**61*" },
-  { id: "jio", label: "Jio", codePrefix: "*401*" },
-  { id: "vi", label: "Vi (Vodafone Idea)", codePrefix: "**61*" },
-  { id: "bsnl", label: "BSNL / Landline", codePrefix: "*21*" },
+  { id: "airtel", label: "Airtel", codePrefix: "**61*", suffix: "#" },
+  { id: "jio", label: "Jio", codePrefix: "*401*", suffix: "" },
+  { id: "vi", label: "Vi (Vodafone Idea)", codePrefix: "**61*", suffix: "#" },
+  { id: "bsnl", label: "BSNL / Landline", codePrefix: "*21*", suffix: "#" },
 ];
+
+function buildDefaultGreeting(clinicName: string, botName: string) {
+  return `Namaste! Thank you for calling ${clinicName || "our clinic"}. I am ${botName || "Maya"}, your automated clinic assistant. How may I book an appointment for you today?`;
+}
 
 export function VoiceStep({
   clinicName,
   primaryPhone,
+  assignedVirtualNumber,
   initialVoice,
   onSave,
   onBack,
 }: {
   clinicName: string;
   primaryPhone: string;
+  assignedVirtualNumber?: string | null;
   initialVoice?: {
     bot_name?: string;
     enabled_languages?: string[];
     greeting_message?: string;
     forwarding_carrier?: string;
     receptionist_phone?: string;
+    forwarding_phone_number?: string;
   };
   onSave: (draftVoice: {
     bot_name: string;
@@ -35,19 +42,46 @@ export function VoiceStep({
     greeting_message: string;
     forwarding_carrier: string;
     receptionist_phone: string;
+    forwarding_phone_number: string;
   }) => void;
   onBack?: () => void;
 }) {
   const [botName, setBotName] = useState(initialVoice?.bot_name || "Maya");
+  const [voicePreset, setVoicePreset] = useState<"maya_female" | "aarav_male">("maya_female");
   const [enabledLangs, setEnabledLangs] = useState<string[]>(
     initialVoice?.enabled_languages?.length ? initialVoice.enabled_languages : ["English", "Hindi"]
   );
   const [carrier, setCarrier] = useState(initialVoice?.forwarding_carrier || "airtel");
   const [fallbackPhone, setFallbackPhone] = useState(initialVoice?.receptionist_phone || primaryPhone || "");
-  const [greeting, setGreeting] = useState(
-    initialVoice?.greeting_message ||
-      `Namaste! Thank you for calling ${clinicName || "our clinic"}. I am ${initialVoice?.bot_name || "Maya"}, your clinic assistant. How may I book an appointment for you today?`
+  const [clinicInboundPhone, setClinicInboundPhone] = useState(
+    initialVoice?.forwarding_phone_number || primaryPhone || ""
   );
+  const [greeting, setGreeting] = useState(
+    initialVoice?.greeting_message || buildDefaultGreeting(clinicName, initialVoice?.bot_name || "Maya")
+  );
+  const [customEdited, setCustomEdited] = useState(false);
+
+  const [playingSample, setPlayingSample] = useState(false);
+  const [sampleLoading, setSampleLoading] = useState(false);
+  const [sampleStatus, setSampleStatus] = useState("");
+  const [copied, setCopied] = useState(false);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+
+  // Sync clinic name / bot name automatically into greeting unless manually customized
+  useEffect(() => {
+    if (!customEdited) {
+      setGreeting(buildDefaultGreeting(clinicName, botName));
+    }
+  }, [clinicName, botName, customEdited]);
+
+  useEffect(() => {
+    return () => {
+      audioRef.current?.pause();
+      if (typeof window !== "undefined" && "speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+      }
+    };
+  }, []);
 
   function toggleLang(lang: string) {
     setEnabledLangs((prev) => {
@@ -58,7 +92,81 @@ export function VoiceStep({
     });
   }
 
+  function stopSample() {
+    if (audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current = null;
+    }
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+    }
+    setPlayingSample(false);
+  }
+
+  async function playSampleVoice() {
+    if (playingSample) {
+      stopSample();
+      return;
+    }
+
+    setSampleLoading(true);
+    setSampleStatus("");
+    try {
+      const res = await fetch("/api/onboarding/voice-preview", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          text: greeting,
+          language: enabledLangs[0] || "English",
+          preset: voicePreset,
+        }),
+      });
+      const json = (await res.json().catch(() => ({}))) as {
+        audioDataUrl?: string | null;
+        engine?: string;
+        error?: string;
+      };
+
+      if (json.audioDataUrl) {
+        const audio = new Audio(json.audioDataUrl);
+        audioRef.current = audio;
+        audio.onended = () => setPlayingSample(false);
+        audio.onerror = () => {
+          setPlayingSample(false);
+          setSampleStatus("Could not play audio clip.");
+        };
+        setPlayingSample(true);
+        setSampleStatus(
+          json.engine === "cartesia" ? "Playing live Maya Sonic-3 voice…" : "Playing Sarvam Indian voice…"
+        );
+        await audio.play();
+        setSampleLoading(false);
+        return;
+      }
+
+      // Clean browser speech synthesis fallback
+      if (typeof window !== "undefined" && "speechSynthesis" in window) {
+        const utter = new SpeechSynthesisUtterance(greeting);
+        utter.lang = enabledLangs[0] === "Hindi" ? "hi-IN" : "en-IN";
+        utter.rate = 1.02;
+        utter.onend = () => setPlayingSample(false);
+        setPlayingSample(true);
+        setSampleStatus("Playing greeting preview…");
+        window.speechSynthesis.speak(utter);
+      } else {
+        setSampleStatus(json.error || "Audio preview unavailable in this browser.");
+      }
+    } catch {
+      setSampleStatus("Could not load voice sample.");
+    } finally {
+      setSampleLoading(false);
+    }
+  }
+
   const activeCarrier = CARRIERS.find((c) => c.id === carrier) ?? CARRIERS[0];
+  const cleanAssignedDid = (assignedVirtualNumber || "").trim();
+  const hasRealDid = Boolean(cleanAssignedDid && cleanAssignedDid !== "08047283676");
+  const dialCode = hasRealDid ? `${activeCarrier.codePrefix}${cleanAssignedDid}${activeCarrier.suffix}` : "";
 
   return (
     <div className="space-y-4">
@@ -67,29 +175,93 @@ export function VoiceStep({
           Maya Voice AI · Auto-Configured
         </span>
         <h2 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900">
-          Your AI Receptionist is ready
+          Hear &amp; confirm your AI Receptionist
         </h2>
         <p className="mt-1 text-xs sm:text-sm text-slate-500">
-          Pre-scripted from your clinic name and doctor schedules—just pick languages &amp; reception number.
+          Automatically set up with <b className="text-slate-700">{clinicName || "your clinic"}</b>&apos;s doctor schedules. Listen to a live patient greeting below.
         </p>
       </div>
 
-      {/* Zero-Settings Auto-Preview Banner */}
-      <div className="rounded-xl border border-[#18bfc5]/40 bg-teal-50/60 p-3.5 space-y-2">
-        <div className="flex items-center justify-between gap-2">
+      {/* Greeting Preview + Real Audio Sample Player */}
+      <div className="rounded-xl border border-[#18bfc5]/40 bg-teal-50/60 p-3.5 space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#0F766E]">
-            <Sparkles className="size-3.5" /> Auto-Built Greeting Preview
+            <Sparkles className="size-3.5" /> Spoken Greeting ({clinicName || "Clinic"})
           </span>
-          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700">
-            <CheckCircle2 className="size-3.5" /> Doctor Schedules Linked
-          </span>
+          <div className="flex items-center gap-2">
+            {customEdited && (
+              <button
+                type="button"
+                onClick={() => {
+                  setCustomEdited(false);
+                  setGreeting(buildDefaultGreeting(clinicName, botName));
+                }}
+                className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-600 hover:text-slate-900 cursor-pointer"
+              >
+                <RotateCcw className="size-3" /> Reset
+              </button>
+            )}
+            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700">
+              <CheckCircle2 className="size-3.5" /> Doctors Linked
+            </span>
+          </div>
         </div>
+
         <textarea
           rows={2}
           value={greeting}
-          onChange={(e) => setGreeting(e.target.value)}
+          onChange={(e) => {
+            setCustomEdited(true);
+            setGreeting(e.target.value);
+          }}
           className="w-full rounded-lg border border-teal-200 bg-white px-2.5 py-1.5 text-xs text-slate-800 focus:border-[#0F766E] focus:outline-none"
         />
+
+        {/* Sample Voice Selector + Live Audio Preview Button */}
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+          <div className="flex items-center gap-1.5">
+            {[
+              { id: "maya_female" as const, label: "Female · Maya" },
+              { id: "aarav_male" as const, label: "Male · Aarav" },
+            ].map((v) => (
+              <button
+                key={v.id}
+                type="button"
+                onClick={() => {
+                  setVoicePreset(v.id);
+                  if (!customEdited && botName === (v.id === "aarav_male" ? "Maya" : "Aarav")) {
+                    setBotName(v.id === "aarav_male" ? "Aarav" : "Maya");
+                  }
+                }}
+                className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition cursor-pointer ${
+                  voicePreset === v.id
+                    ? "bg-[#0F766E] text-white"
+                    : "bg-white border border-teal-200 text-slate-700 hover:bg-teal-50"
+                }`}
+              >
+                {v.label}
+              </button>
+            ))}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => void playSampleVoice()}
+            disabled={sampleLoading}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#2E37A4] px-3.5 py-1.5 text-xs font-semibold text-white shadow-xs hover:bg-[#242c8a] transition cursor-pointer disabled:opacity-60"
+          >
+            {playingSample ? (
+              <>
+                <Square className="size-3 fill-current" /> Stop Preview
+              </>
+            ) : (
+              <>
+                <Volume2 className="size-3.5" /> {sampleLoading ? "Generating…" : "Hear Sample Voice"}
+              </>
+            )}
+          </button>
+        </div>
+        {sampleStatus && <p className="text-[11px] font-medium text-[#0F766E]">{sampleStatus}</p>}
       </div>
 
       {/* Languages */}
@@ -118,16 +290,20 @@ export function VoiceStep({
         </div>
       </div>
 
-      {/* Carrier + Escalation Number */}
+      {/* Clinic Number to Forward + Human Transfer Number */}
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="block">
-          <span className="text-xs font-semibold text-slate-700">Agent Persona Name</span>
+          <span className="text-xs font-semibold text-slate-700">Clinic Number Forwarding to AI *</span>
           <input
-            type="text"
-            value={botName}
-            onChange={(e) => setBotName(e.target.value)}
+            type="tel"
+            value={clinicInboundPhone}
+            onChange={(e) => setClinicInboundPhone(e.target.value)}
+            placeholder="Clinic reception mobile / landline"
             className="mt-1 h-9 w-full rounded-xl border border-slate-300 bg-white px-3 text-xs text-slate-900"
           />
+          <span className="mt-0.5 block text-[10px] text-slate-400">
+            Calls forwarded from this number route straight to {clinicName || "your clinic"}.
+          </span>
         </label>
 
         <label className="block">
@@ -139,28 +315,60 @@ export function VoiceStep({
             placeholder="+91 98300 00000"
             className="mt-1 h-9 w-full rounded-xl border border-slate-300 bg-white px-3 text-xs text-slate-900"
           />
+          <span className="mt-0.5 block text-[10px] text-slate-400">
+            Used if a patient asks to speak to your front desk.
+          </span>
         </label>
       </div>
 
-      {/* Carrier Smart Forwarding Preview */}
-      <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-3 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2 text-xs text-slate-700">
-          <PhoneForwarded className="size-4 text-[#2E37A4] shrink-0" />
-          <span>
-            Unanswered calls forward to {botName || "Maya"} ({activeCarrier.label}: <code className="font-mono font-bold text-slate-900">{activeCarrier.codePrefix}&lt;MayaNumber&gt;#</code>)
-          </span>
+      {/* Call Forwarding Activation Info (Real DID or Pending Allocation) */}
+      <div className="rounded-xl border border-slate-200 bg-slate-50/90 p-3 space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-xs font-semibold text-slate-800">
+            <PhoneForwarded className="size-4 text-[#2E37A4] shrink-0" />
+            <span>
+              {hasRealDid
+                ? `Your Assigned SynthyCon Line: ${cleanAssignedDid}`
+                : "Dedicated Clinic AI Number (Assigned on Activation)"}
+            </span>
+          </div>
+          <select
+            value={carrier}
+            onChange={(e) => setCarrier(e.target.value)}
+            className="h-8 rounded-lg border border-slate-300 bg-white px-2 text-xs font-semibold text-slate-800"
+          >
+            {CARRIERS.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.label}
+              </option>
+            ))}
+          </select>
         </div>
-        <select
-          value={carrier}
-          onChange={(e) => setCarrier(e.target.value)}
-          className="h-8 rounded-lg border border-slate-300 bg-white px-2 text-xs font-semibold text-slate-800"
-        >
-          {CARRIERS.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.label}
-            </option>
-          ))}
-        </select>
+
+        {hasRealDid ? (
+          <div className="flex items-center justify-between rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs">
+            <span className="text-slate-600">
+              Dial from <b className="text-slate-900">{clinicInboundPhone || "your clinic phone"}</b>:{" "}
+              <code className="font-mono font-bold text-[#2E37A4]">{dialCode}</code>
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                navigator.clipboard?.writeText(dialCode);
+                setCopied(true);
+                window.setTimeout(() => setCopied(false), 1800);
+              }}
+              className="inline-flex items-center gap-1 font-semibold text-[#0F766E] hover:underline cursor-pointer"
+            >
+              {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
+              {copied ? "Copied" : "Copy"}
+            </button>
+          </div>
+        ) : (
+          <p className="text-[11px] text-slate-600 leading-relaxed">
+            Right after your final trial/plan activation, SynthyCon allocates your clinic&apos;s dedicated Exotel/Plivo AI number and displays your 1-tap <b className="text-slate-800">{activeCarrier.label}</b> dial code (<code className="font-mono text-slate-800">{activeCarrier.codePrefix}&lt;Assigned-DID&gt;{activeCarrier.suffix}</code>) under <b className="text-slate-800">AI Voice Agents → Call Forwarding</b>.
+          </p>
+        )}
       </div>
 
       <div className="flex items-center justify-between pt-2">
@@ -173,7 +381,8 @@ export function VoiceStep({
         )}
         <button
           type="button"
-          onClick={() =>
+          onClick={() => {
+            stopSample();
             onSave({
               bot_name: botName.trim() || "Maya",
               primary_language: enabledLangs[0] || "English",
@@ -181,8 +390,9 @@ export function VoiceStep({
               greeting_message: greeting.trim(),
               forwarding_carrier: carrier,
               receptionist_phone: fallbackPhone.trim() || primaryPhone,
-            })
-          }
+              forwarding_phone_number: clinicInboundPhone.trim() || primaryPhone,
+            });
+          }}
           className="inline-flex h-11 items-center justify-center rounded-xl bg-[#2E37A4] px-6 text-sm font-semibold text-white shadow-sm hover:bg-[#242c8a] transition cursor-pointer"
         >
           Confirm Voice AI &amp; Continue →

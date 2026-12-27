@@ -318,6 +318,7 @@ export function AppShell({
     whatsappLastError: string | null;
     metaAppId: string;
     metaConfigId: string;
+    assignedVirtualNumber?: string | null;
   } | null;
   unreadNotifications: number;
   criticalNotifications: NotificationItem[];
@@ -1036,6 +1037,7 @@ export function AppShell({
             initialWhatsappLastError={resumeOnboarding.whatsappLastError}
             metaAppId={resumeOnboarding.metaAppId}
             metaConfigId={resumeOnboarding.metaConfigId}
+            assignedVirtualNumber={resumeOnboarding.assignedVirtualNumber}
             onCloseOverlay={() => setResumeOverlayOpen(false)}
           />
         )}

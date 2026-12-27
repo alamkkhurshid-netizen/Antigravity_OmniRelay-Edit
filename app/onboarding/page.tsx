@@ -49,6 +49,10 @@ export default async function OnboardingPage({
   let whatsappDisplayAddress: string | null = null;
   let whatsappPhoneNumberId: string | null = null;
   let whatsappLastError: string | null = null;
+  let assignedVirtualNumber: string | null =
+    process.env.NEXT_PUBLIC_MAYA_SHARED_DID?.trim() ||
+    process.env.DEFAULT_VOICE_FORWARDING_DID?.trim() ||
+    null;
 
   if (existingOrgId && !rawDoc) {
     const admin = createAdminClient();
@@ -59,6 +63,7 @@ export default async function OnboardingPage({
       { count: docsCount },
       { data: payConn },
       { data: waConn },
+      { data: voiceCfg },
     ] = await Promise.all([
       admin
         .from("organizations")
@@ -91,6 +96,11 @@ export default async function OnboardingPage({
         .eq("organization_id", existingOrgId)
         .eq("channel", "whatsapp")
         .eq("provider", "meta_cloud")
+        .maybeSingle(),
+      admin
+        .from("voice_agent_configs")
+        .select("virtual_number, vmn_number")
+        .eq("org_id", existingOrgId)
         .maybeSingle(),
     ]);
 
@@ -135,6 +145,8 @@ export default async function OnboardingPage({
     whatsappDisplayAddress = waConn?.display_address ?? null;
     whatsappPhoneNumberId = waConn?.external_phone_number_id ?? null;
     whatsappLastError = waConn?.last_error ?? null;
+    const cfgDid = voiceCfg?.vmn_number || (voiceCfg?.virtual_number !== "08047283676" ? voiceCfg?.virtual_number : null);
+    if (cfgDid) assignedVirtualNumber = cfgDid;
   }
 
   const normalizedInitialPlan = rawPlan
@@ -160,6 +172,7 @@ export default async function OnboardingPage({
       initialWhatsappLastError={whatsappLastError}
       metaAppId={process.env.META_APP_ID || ""}
       metaConfigId={process.env.META_EMBEDDED_SIGNUP_CONFIG_ID || ""}
+      assignedVirtualNumber={assignedVirtualNumber}
       docCode={rawDoc}
       returnSubscriptionId={returnSubscriptionId}
     />

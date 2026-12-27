@@ -10,6 +10,7 @@ interface DraftVoicePayload {
   greeting_message?: string;
   forwarding_carrier?: string;
   receptionist_phone?: string;
+  forwarding_phone_number?: string;
   google_review_url?: string;
 }
 
@@ -98,6 +99,7 @@ export async function POST(request: Request) {
         enabled_languages: langs,
         greeting_message: greeting,
         receptionist_phone: (voiceInput.receptionist_phone || profile?.primary_phone || "").trim(),
+        forwarding_phone_number: (voiceInput.forwarding_phone_number || voiceInput.receptionist_phone || profile?.primary_phone || "").trim(),
         telephony_mode: "smart_forwarding",
         forwarding_carrier: voiceInput.forwarding_carrier || "airtel",
         is_active: true,

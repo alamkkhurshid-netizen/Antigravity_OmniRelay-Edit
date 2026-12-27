@@ -1,0 +1,123 @@
+import { NextResponse } from "next/server";
+import { getWorkspace } from "@/lib/workspace";
+
+export const dynamic = "force-dynamic";
+
+const DEFAULT_CARTESIA_VOICE_ID = "47f3bbb1-2085-4f86-9955-261529f51946";
+
+const VOICE_PRESETS: Record<string, { cartesiaId: string; sarvamSpeaker: string; label: string }> = {
+  maya_female: {
+    cartesiaId: process.env.CARTESIA_VOICE_ID?.trim() || DEFAULT_CARTESIA_VOICE_ID,
+    sarvamSpeaker: "priya",
+    label: "Maya · Warm Indian Female",
+  },
+  aarav_male: {
+    cartesiaId: process.env.CARTESIA_MALE_VOICE_ID?.trim() || "694f9389-aac1-45b6-b726-9d9369183238",
+    sarvamSpeaker: "abhilash",
+    label: "Aarav · Calm Indian Male",
+  },
+};
+
+const LANG_MAP: Record<string, { cartesia: string; sarvam: string }> = {
+  English: { cartesia: "en", sarvam: "en-IN" },
+  Hindi: { cartesia: "hi", sarvam: "hi-IN" },
+  Bengali: { cartesia: "bn", sarvam: "bn-IN" },
+  Tamil: { cartesia: "ta", sarvam: "ta-IN" },
+  Telugu: { cartesia: "te", sarvam: "te-IN" },
+  Marathi: { cartesia: "mr", sarvam: "mr-IN" },
+  Gujarati: { cartesia: "gu", sarvam: "gu-IN" },
+  Kannada: { cartesia: "kn", sarvam: "kn-IN" },
+};
+
+export async function POST(request: Request) {
+  const { user } = await getWorkspace();
+  if (!user) {
+    return NextResponse.json({ error: "Authentication required." }, { status: 401 });
+  }
+
+  const body = (await request.json().catch(() => ({}))) as {
+    text?: string;
+    language?: string;
+    preset?: string;
+  };
+
+  const text = String(body.text || "").trim().slice(0, 320);
+  if (text.length < 4) {
+    return NextResponse.json({ error: "Enter a greeting message to preview." }, { status: 400 });
+  }
+
+  const langCfg = LANG_MAP[String(body.language || "English")] || LANG_MAP.English;
+  const preset = VOICE_PRESETS[String(body.preset || "maya_female")] || VOICE_PRESETS.maya_female;
+
+  // 1. Try Cartesia Sonic-3 (live production voice engine)
+  const cartesiaKey = process.env.CARTESIA_API_KEY?.trim();
+  if (cartesiaKey) {
+    try {
+      const cRes = await fetch("https://api.cartesia.ai/tts/bytes", {
+        method: "POST",
+        headers: {
+          "X-API-Key": cartesiaKey,
+          "Cartesia-Version": "2025-04-16",
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          model_id: "sonic-3",
+          transcript: text,
+          voice: { mode: "id", id: preset.cartesiaId },
+          output_format: { container: "mp3", bit_rate: 128000, sample_rate: 44100 },
+          language: langCfg.cartesia,
+          generation_config: { speed: 1.03 },
+        }),
+      });
+      if (cRes.ok) {
+        const buf = Buffer.from(await cRes.arrayBuffer());
+        if (buf.byteLength > 256) {
+          return NextResponse.json({
+            audioDataUrl: `data:audio/mp3;base64,${buf.toString("base64")}`,
+            engine: "cartesia",
+          });
+        }
+      }
+    } catch {
+      // Fallback to Sarvam below
+    }
+  }
+
+  // 2. Fallback: Sarvam bulbul:v3
+  const sarvamKey = process.env.SARVAM_API_KEY?.trim();
+  if (sarvamKey) {
+    try {
+      const sRes = await fetch("https://api.sarvam.ai/text-to-speech", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "api-subscription-key": sarvamKey,
+        },
+        body: JSON.stringify({
+          text,
+          target_language_code: langCfg.sarvam,
+          speaker: preset.sarvamSpeaker,
+          model: "bulbul:v3",
+          pace: 1.05,
+          temperature: 0.45,
+          speech_sample_rate: 24000,
+          output_audio_codec: "mp3",
+        }),
+      });
+      if (sRes.ok) {
+        const sJson = (await sRes.json().catch(() => ({}))) as { audios?: string[] };
+        const b64 = sJson.audios?.[0];
+        if (b64) {
+          return NextResponse.json({
+            audioDataUrl: `data:audio/mp3;base64,${b64}`,
+            engine: "sarvam",
+          });
+        }
+      }
+    } catch {
+      // Fallback to browser synthesis cleanly
+    }
+  }
+
+  return NextResponse.json({ audioDataUrl: null, engine: "browser_speech" });
+}

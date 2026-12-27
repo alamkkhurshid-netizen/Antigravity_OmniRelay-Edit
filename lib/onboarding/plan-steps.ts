@@ -40,6 +40,7 @@ export interface OnboardingStatePayload {
     greeting_message?: string;
     forwarding_carrier?: string;
     receptionist_phone?: string;
+    forwarding_phone_number?: string;
   };
 }
 
