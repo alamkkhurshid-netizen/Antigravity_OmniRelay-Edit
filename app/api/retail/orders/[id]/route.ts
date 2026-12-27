@@ -108,11 +108,24 @@ export async function PATCH(
       }
     }
 
-    if (carrier !== undefined) updateData.carrier = carrier;
-    if (tracking_number !== undefined) updateData.tracking_number = tracking_number;
-    if (tracking_url !== undefined) updateData.tracking_url = tracking_url;
-    if (notes !== undefined) updateData.notes = notes;
-    if (payment_status !== undefined) updateData.payment_status = payment_status;
+    if (carrier !== undefined) updateData.carrier = String(carrier).trim().slice(0, 80);
+    if (tracking_number !== undefined) updateData.tracking_number = String(tracking_number).trim().slice(0, 120);
+    if (tracking_url !== undefined) {
+      const rawUrl = String(tracking_url).trim();
+      if (rawUrl && !/^https?:\/\//i.test(rawUrl)) {
+        return NextResponse.json({ error: "tracking_url must begin with https:// or http://." }, { status: 400 });
+      }
+      updateData.tracking_url = rawUrl.slice(0, 500);
+    }
+    if (notes !== undefined) updateData.notes = String(notes).slice(0, 1000);
+    if (payment_status !== undefined) {
+      const allowedPayStatuses = new Set(["pending", "paid", "failed", "refunded", "cod"]);
+      const nextPay = String(payment_status).trim().toLowerCase();
+      if (!allowedPayStatuses.has(nextPay)) {
+        return NextResponse.json({ error: "Unsupported payment_status value." }, { status: 400 });
+      }
+      updateData.payment_status = nextPay;
+    }
 
     const { data: updated, error: updateErr } = await supabase
       .from("retail_orders")
@@ -123,7 +136,7 @@ export async function PATCH(
       .single();
 
     if (updateErr) {
-      return NextResponse.json({ error: updateErr.message }, { status: 400 });
+      return NextResponse.json({ error: "Unable to update retail order." }, { status: 400 });
     }
 
     return NextResponse.json({ order: updated });

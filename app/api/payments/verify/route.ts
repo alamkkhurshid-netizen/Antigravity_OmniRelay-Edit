@@ -59,7 +59,7 @@ export async function POST(request: Request) {
     const { data: pendingPayment } = orderId
       ? await admin
           .from("booking_payments")
-          .select("organization_id, provider, settlement_mode")
+          .select("organization_id, provider, settlement_mode, amount_paise, status")
           .eq("provider_order_id", orderId)
           .maybeSingle()
       : { data: null };
@@ -72,10 +72,12 @@ export async function POST(request: Request) {
     const runtime = (runtimeRaw || {}) as ClinicPaymentRuntime;
 
     let providerPaymentId = "";
+    const activeProvider = pendingPayment?.provider ?? (gatewayHint === "cashfree" ? "cashfree" : "razorpay");
+    const activeSettlement = pendingPayment?.settlement_mode ?? runtime.settlement_mode;
 
     // --- CASHFREE DIRECT / SPLIT VERIFICATION ---
-    if (gatewayHint === "cashfree" || pendingPayment?.provider === "cashfree") {
-      const isDirectByo = runtime.settlement_mode === "direct_byo";
+    if (activeProvider === "cashfree") {
+      const isDirectByo = activeSettlement === "direct_byo";
       const appId = isDirectByo ? runtime.public_key_id : process.env.CASHFREE_APP_ID;
       const secret = isDirectByo ? runtime.secret_key : process.env.CASHFREE_SECRET_KEY;
       if (!appId || !secret || !orderId) {
@@ -92,6 +94,7 @@ export async function POST(request: Request) {
       const cfPayments = (await cfPayRes.json().catch(() => [])) as Array<{
         cf_payment_id?: string | number;
         payment_status?: string;
+        payment_amount?: number | string;
         payment_currency?: string;
       }>;
       const successPay = Array.isArray(cfPayments)
@@ -100,10 +103,17 @@ export async function POST(request: Request) {
       if (!cfPayRes.ok || !successPay?.cf_payment_id) {
         throw new Error("Cashfree has not confirmed this payment yet.");
       }
+      if (String(successPay.payment_currency || "INR").toUpperCase() !== "INR") {
+        throw new Error("Cashfree payment currency mismatch.");
+      }
+      const paidPaise = Math.round(Number(successPay.payment_amount ?? 0) * 100);
+      if (pendingPayment?.amount_paise && paidPaise !== Number(pendingPayment.amount_paise)) {
+        throw new Error("Cashfree payment amount mismatch.");
+      }
       providerPaymentId = String(successPay.cf_payment_id);
     } else {
       // --- RAZORPAY DIRECT BYO / ROUTE SPLIT VERIFICATION ---
-      const isDirectByo = runtime.settlement_mode === "direct_byo";
+      const isDirectByo = activeSettlement === "direct_byo";
       const keyId = isDirectByo ? runtime.public_key_id : process.env.RAZORPAY_KEY_ID;
       const secret = isDirectByo ? runtime.secret_key : process.env.RAZORPAY_KEY_SECRET;
       if (!keyId || !secret) {
@@ -138,11 +148,12 @@ export async function POST(request: Request) {
         !orderRes.ok ||
         !payRes.ok ||
         !rzpPay ||
-        (rzpPay.status !== "captured" && rzpPay.status !== "authorized") ||
+        rzpPay.status !== "captured" ||
         rzpPay.order_id !== orderId ||
-        String(rzpPay.currency || "INR").toUpperCase() !== "INR"
+        String(rzpPay.currency || "INR").toUpperCase() !== "INR" ||
+        (pendingPayment?.amount_paise && Number(rzpPay.amount) !== Number(pendingPayment.amount_paise))
       ) {
-        throw new Error("Razorpay has not confirmed this payment yet");
+        throw new Error("Razorpay has not captured this payment cleanly yet");
       }
       providerPaymentId = paymentId;
     }

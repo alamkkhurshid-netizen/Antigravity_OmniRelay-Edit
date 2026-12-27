@@ -231,11 +231,15 @@ export function BookingConcierge({ page, initialSelection }: { page: BookingPage
       const verified = (await verifyResponse.json()) as Confirmation & { error?: string };
       if (!verifyResponse.ok) throw new Error(verified.error || "Cashfree payment verification failed");
       if (initialSelection?.handoffToken) {
-        await fetch("/api/public-booking/whatsapp-handoff", {
+        const handoffResponse = await fetch("/api/public-booking/whatsapp-handoff", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ action: "complete", handoff_token: initialSelection.handoffToken, booking_reference: order.booking_reference, manage_token: order.manage_token }),
         });
+        if (!handoffResponse.ok) {
+          const handoffErr = await handoffResponse.json().catch(() => ({}));
+          throw new Error((handoffErr as { error?: string }).error || "Payment completed, but WhatsApp confirmation failed");
+        }
       }
       setConfirmation({ ...verified, booking_reference: order.booking_reference, manage_token: order.manage_token, starts_at: order.starts_at, ends_at: order.ends_at });
       setBusy(false);
@@ -305,7 +309,7 @@ export function BookingConcierge({ page, initialSelection }: { page: BookingPage
 
   if(confirmation) {
     const manageUrl=`/booking/manage?reference=${encodeURIComponent(confirmation.booking_reference)}&token=${encodeURIComponent(confirmation.manage_token)}`;
-    return <main className="booking-public"><header><Brand/><span>{page.business.category} · secure booking</span></header><section className="booking-success"><i>✓</i><span>APPOINTMENT CONFIRMED</span><h1>You’re booked.</h1><p>Your appointment with {page.business.name} is confirmed.</p><div><b>{new Intl.DateTimeFormat("en-IN",{weekday:"long",day:"numeric",month:"long",hour:"numeric",minute:"2-digit",timeZone:"Asia/Kolkata"}).format(new Date(confirmation.starts_at))}</b><span>{service?.name} · {location?.name} · {resource?.name}</span></div>{selectedPaymentMode==="pay_at_location"&&selectedService?.price_paise!=null?<div className="payment-due"><small>PAYMENT</small><b>₹{(selectedService.price_paise/100).toLocaleString("en-IN")} due at the clinic</b><span>No online payment was taken.</span></div>:<div className="payment-due paid"><small>PAYMENT VERIFIED</small><b>{selectedPaymentMode==="deposit_online"?`₹${((selectedService?.deposit_paise??0)/100).toLocaleString("en-IN")} deposit received`:"Full payment received"}</b><span>{selectedPaymentMode==="deposit_online"&&selectedService?.price_paise!=null?`₹${((selectedService.price_paise-(selectedService.deposit_paise??0))/100).toLocaleString("en-IN")} balance is due at the clinic.`:"Your appointment was confirmed after secure verification."}</span></div>}<small>Booking reference</small><strong>{confirmation.booking_reference}</strong><a href={manageUrl}>Manage this appointment</a><em>Save the management link. It securely allows rescheduling or cancellation without an account.</em></section></main>;
+    return <main className="booking-public"><header><Brand/><span>{page.business.category} · secure booking</span></header><section className="booking-success"><i>✓</i><span>APPOINTMENT CONFIRMED</span><h1>You’re booked.</h1><p>Your appointment with {page.business.name} is confirmed.</p><div><b>{new Intl.DateTimeFormat("en-IN",{weekday:"long",day:"numeric",month:"long",hour:"numeric",minute:"2-digit",timeZone:"Asia/Kolkata"}).format(new Date(confirmation.starts_at))}</b><span>{service?.name} · {location?.name} · {resource?.name}</span></div>{activePaymentMode==="pay_at_location"&&selectedService?.price_paise!=null?<div className="payment-due"><small>PAYMENT</small><b>₹{(selectedService.price_paise/100).toLocaleString("en-IN")} due at the clinic</b><span>No online payment was taken.</span></div>:<div className="payment-due paid"><small>PAYMENT VERIFIED</small><b>{activePaymentMode==="deposit_online"?`₹${((selectedService?.deposit_paise??0)/100).toLocaleString("en-IN")} deposit received`:"Full payment received"}</b><span>{activePaymentMode==="deposit_online"&&selectedService?.price_paise!=null?`₹${((selectedService.price_paise-(selectedService.deposit_paise??0))/100).toLocaleString("en-IN")} balance is due at the clinic.`:"Your appointment was confirmed after secure verification."}</span></div>}<small>Booking reference</small><strong>{confirmation.booking_reference}</strong><a href={manageUrl}>Manage this appointment</a><em>Save the management link. It securely allows rescheduling or cancellation without an account.</em></section></main>;
   }
 
   return <main className="booking-public" style={{"--booking-accent":page.accent_color} as React.CSSProperties}>

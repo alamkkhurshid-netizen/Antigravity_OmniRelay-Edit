@@ -17,7 +17,7 @@ type CrmConfirmMedInput = {
 };
 
 export async function POST(request: Request) {
-  const gate = await requireClinicMember("member");
+  const gate = await requireClinicMember("admin");
   if (!gate.ok) {
     return NextResponse.json({ error: gate.error }, { status: gate.status, headers: NO_STORE_HEADERS });
   }
@@ -95,13 +95,20 @@ export async function POST(request: Request) {
     );
   }
 
+  if (items.some((i) => !String(i?.dosage ?? "").trim() || !String(i?.frequency ?? "").trim())) {
+    return NextResponse.json(
+      { error: "Explicit dosage and frequency are required for every medicine before issuing." },
+      { status: 400, headers: NO_STORE_HEADERS }
+    );
+  }
+
   const rows = items
     .map((item, idx) => ({
       organization_id: organization.id,
       prescription_id: rx.id,
       medicine_name: String(item.medicine_name ?? "").trim().slice(0, 140),
-      dosage: String(item.dosage ?? "1 dose").trim().slice(0, 60),
-      frequency: String(item.frequency ?? "1-0-1").trim().slice(0, 40),
+      dosage: String(item.dosage ?? "").trim().slice(0, 60),
+      frequency: String(item.frequency ?? "").trim().slice(0, 40),
       duration:
         typeof item.duration_days === "number" && item.duration_days > 0
           ? `${item.duration_days} days`
@@ -119,12 +126,21 @@ export async function POST(request: Request) {
         ? { generic_name: item.salt_composition, verified_by_human: true }
         : { verified_by_human: true },
     }))
-    .filter((r) => r.medicine_name.length > 0);
+    .filter((r) => r.medicine_name.length > 0 && r.dosage.length > 0 && r.frequency.length > 0);
+
+  if (rows.length === 0) {
+    await supabase.from("prescriptions").delete().eq("id", rx.id).eq("organization_id", organization.id);
+    return NextResponse.json(
+      { error: "No valid medicine rows with dosage and frequency provided." },
+      { status: 400, headers: NO_STORE_HEADERS }
+    );
+  }
 
   const { error: itemsErr } = await supabase.from("prescription_items").insert(rows);
   if (itemsErr) {
+    await supabase.from("prescriptions").delete().eq("id", rx.id).eq("organization_id", organization.id);
     return NextResponse.json(
-      { error: "Prescription header saved, but items could not be inserted." },
+      { error: "Could not insert digitized prescription items." },
       { status: 500, headers: NO_STORE_HEADERS }
     );
   }

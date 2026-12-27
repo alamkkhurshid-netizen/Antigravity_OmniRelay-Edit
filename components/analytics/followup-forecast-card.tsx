@@ -49,18 +49,19 @@ export function FollowUpForecastCard() {
 
   useEffect(() => {
     let cancelled = false;
-    setLoading(true);
-    fetch(`/api/analytics/followups?days=${days}&doctor=${encodeURIComponent(selectedDoctor)}`)
-      .then((r) => r.json())
-      .then((d) => {
+    void (async () => {
+      setLoading(true);
+      try {
+        const r = await fetch(`/api/analytics/followups?days=${days}&doctor=${encodeURIComponent(selectedDoctor)}`);
+        const d = await r.json();
         if (!cancelled && !d.error) {
           setData(d);
           setSelectedDate(null);
         }
-      })
-      .finally(() => {
+      } finally {
         if (!cancelled) setLoading(false);
-      });
+      }
+    })();
     return () => {
       cancelled = true;
     };

@@ -17,13 +17,13 @@ export function Navigation() {
             menu ? "flex flex-col gap-3 shadow-xl" : "hidden"
           }`}
         >
-          <a
-            href="/#platform"
+          <Link
+            href="/solutions/ai-voice-receptionist"
             onClick={() => setMenu(false)}
             className="text-sm font-medium text-slate-600 hover:text-[#071426] transition-colors py-1.5 lg:py-0"
           >
             Platform
-          </a>
+          </Link>
           <Link
             href="/clinics"
             onClick={() => setMenu(false)}
@@ -38,13 +38,13 @@ export function Navigation() {
           >
             Pricing
           </Link>
-          <a
-            href="/#solutions"
+          <Link
+            href="/solutions/whatsapp-clinic-booking"
             onClick={() => setMenu(false)}
             className="text-sm font-medium text-slate-600 hover:text-[#071426] transition-colors py-1.5 lg:py-0"
           >
             Solutions
-          </a>
+          </Link>
           <Link
             href="/about"
             onClick={() => setMenu(false)}

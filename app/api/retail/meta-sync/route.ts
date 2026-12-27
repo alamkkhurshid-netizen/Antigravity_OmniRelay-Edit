@@ -12,8 +12,14 @@ export async function POST(request: Request) {
 
     const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
     const orgExtra = (organization.extra || {}) as Record<string, unknown>;
-    const rawCatalogId = String((body.catalog_id as string) || (orgExtra.meta_catalog_id as string) || "").trim();
-    const accessToken = (body.access_token as string) || process.env.META_ACCESS_TOKEN;
+    if (orgExtra.business_category !== "Retail & e-commerce" && orgExtra.whatsapp_catalog_enabled !== true) {
+      return NextResponse.json({ error: "Retail catalog sync is not enabled for this workspace." }, { status: 403 });
+    }
+    const storedCatalogId = String((orgExtra.meta_catalog_id as string) || "").trim();
+    const rawCatalogId = body.access_token
+      ? String((body.catalog_id as string) || storedCatalogId).trim()
+      : storedCatalogId;
+    const accessToken = (body.access_token as string) || (storedCatalogId ? process.env.META_ACCESS_TOKEN : undefined);
 
     // Fetch all active products
     const { data: products, error } = await supabase

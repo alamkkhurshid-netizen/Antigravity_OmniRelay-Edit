@@ -10,7 +10,7 @@ export async function toggleOrganizationTier(organizationId: string, currentTier
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error("Unauthorized");
   
-  const { data: isOperator } = await supabase.rpc("is_platform_operator", { required_role: "oem_admin" });
+  const { data: isOperator } = await supabase.rpc("is_oem_operator");
   if (!isOperator) throw new Error("Forbidden: OEM Admin access required");
 
   const newTier = currentTier === "premium" ? "standard" : "premium";
@@ -35,7 +35,7 @@ export async function toggleOrganizationDemoStatus(organizationId: string, curre
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error("Unauthorized");
   
-  const { data: isOperator } = await supabase.rpc("is_platform_operator", { required_role: "oem_admin" });
+  const { data: isOperator } = await supabase.rpc("is_oem_operator");
   if (!isOperator) throw new Error("Forbidden: OEM Admin access required");
 
   const { error } = await supabase
@@ -58,7 +58,7 @@ export async function resolveOemDraft(draftId: string, action: 'approve' | 'reje
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error("Unauthorized");
 
-  const { data: isOperator } = await supabase.rpc("is_platform_operator", { required_role: "oem_admin" });
+  const { data: isOperator } = await supabase.rpc("is_oem_operator");
   if (!isOperator) throw new Error("Forbidden: OEM Admin access required");
 
   // Fetch the draft

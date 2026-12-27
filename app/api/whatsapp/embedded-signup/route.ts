@@ -143,6 +143,8 @@ export async function POST(request: Request) {
           embedded_signup: true,
           coexistence: payload.flowType === "existing_phone_number",
           onboarding_mode: payload.flowType ?? "new_phone_number",
+          flow_type: payload.flowType ?? "new_phone_number",
+          waba_id: payload.wabaId,
           business_id: payload.businessId ?? null,
         },
         last_verified_at: nowIso,

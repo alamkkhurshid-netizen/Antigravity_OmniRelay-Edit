@@ -151,7 +151,7 @@ export async function POST(request: Request) {
                 ],
               },
             ],
-            generationConfig: { temperature: 0, maxOutputTokens: 512 },
+            generationConfig: { temperature: 0, maxOutputTokens: 2048 },
           }),
         },
       );
@@ -199,9 +199,9 @@ export async function POST(request: Request) {
   }
 
   if (!sttRes.ok) {
-    const errBody = await sttRes.text().catch(() => "");
+    await sttRes.text().catch(() => "");
     return NextResponse.json(
-      { error: `Transcription failed (${sttRes.status}): ${errBody.slice(0, 180) || "provider error"}` },
+      { error: `Transcription failed (${sttRes.status}). Please retry shortly.` },
       { status: 502, headers: NO_STORE_HEADERS },
     );
   }

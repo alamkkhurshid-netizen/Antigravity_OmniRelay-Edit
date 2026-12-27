@@ -74,9 +74,16 @@ async function reconcileWorkerAlerts() {
   if (inserts.length) await db.from("app_notifications").insert(inserts);
 }
 
+function safeEq(a: string, b: string) {
+  if (a.length !== b.length) return false;
+  let d = 0;
+  for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return d === 0;
+}
+
 Deno.serve(async (request) => {
-  const token = request.headers.get("authorization")?.replace("Bearer ", "");
-  if (!token || token !== serviceKey) return Response.json({ error: "Unauthorized" }, { status: 401 });
+  const token = request.headers.get("authorization")?.replace("Bearer ", "") ?? "";
+  if (!token || !safeEq(token, serviceKey)) return Response.json({ error: "Unauthorized" }, { status: 401 });
 
   // Runtime control check before claiming automation runs
   const { data: controls } = await db

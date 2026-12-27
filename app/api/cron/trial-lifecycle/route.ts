@@ -6,13 +6,12 @@ import { sendEmail } from "@/lib/email";
 export const dynamic = "force-dynamic";
 
 export async function runTrialLifecycleSweep(admin = createAdminClient()) {
-  let lifecycle: unknown = null;
-  try {
-    const rpcRes = await admin.rpc("run_trial_and_billing_lifecycle");
-    lifecycle = rpcRes.data ?? null;
-  } catch {
-    lifecycle = null;
+  const rpcRes = await admin.rpc("run_trial_and_billing_lifecycle");
+  if (rpcRes.error) {
+    console.error("[TrialLifecycle] RPC error:", rpcRes.error);
+    throw new Error(`Trial lifecycle RPC failed: ${rpcRes.error.message}`);
   }
+  const lifecycle: unknown = rpcRes.data ?? null;
 
   const nowIso = new Date().toISOString();
   const { data: pendingNotices } = await admin
@@ -59,15 +58,17 @@ export async function runTrialLifecycleSweep(admin = createAdminClient()) {
             ? `Your 7-day free trial for ${orgName} ends in 24 hours. Activate your plan now to prevent any service pause.`
             : `3 days remaining in ${orgName}'s 7-day free trial. Review your plan & top up your wallet anytime in Billing.`;
 
+      let emailOk = true;
       if (billingEmail.includes("@")) {
-        await sendEmail({
+        const emailRes = await sendEmail({
           to: billingEmail,
           subject: `[Synthycon] ${title}`,
           html: `<p>Hello ${orgName} Team,</p><p>${message}</p><p><a href="${appUrl}/app/billing">Open Billing &amp; Plans</a></p>`,
           text: `${message} Manage plan at ${appUrl}/app/billing`,
           organizationId: orgId,
           templateId: "low_wallet_alert",
-        }).catch(() => {});
+        });
+        emailOk = Boolean((emailRes as { ok?: boolean } | null)?.ok ?? true);
       }
 
       const recipients = (admins ?? [])
@@ -79,7 +80,7 @@ export async function runTrialLifecycleSweep(admin = createAdminClient()) {
         .filter((id): id is string => Boolean(id));
 
       if (recipients.length > 0) {
-        await admin.from("app_notifications").insert(
+        const { error: notifErr } = await admin.from("app_notifications").insert(
           recipients.map((userId) => ({
             organization_id: orgId,
             recipient_user_id: userId,
@@ -93,6 +94,11 @@ export async function runTrialLifecycleSweep(admin = createAdminClient()) {
             escalation_level: isUrgent ? 2 : 0,
           }))
         );
+        if (notifErr) console.warn("[TrialLifecycle] app_notifications insert error:", notifErr.message);
+      }
+
+      if (!emailOk && recipients.length === 0) {
+        throw new Error("No billing email or admin recipient delivered notice");
       }
 
       await admin
@@ -100,10 +106,13 @@ export async function runTrialLifecycleSweep(admin = createAdminClient()) {
         .update({ status: "sent", sent_at: new Date().toISOString() })
         .eq("id", notice.id);
       dispatched += 1;
-    } catch {
+    } catch (err) {
       await admin
         .from("billing_notice_events")
-        .update({ status: "failed" })
+        .update({
+          status: "failed",
+          metadata: { error: err instanceof Error ? err.message : String(err) },
+        })
         .eq("id", notice.id);
     }
   }

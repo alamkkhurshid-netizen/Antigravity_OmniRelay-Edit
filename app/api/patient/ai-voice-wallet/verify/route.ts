@@ -76,8 +76,9 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: true, result: data }, { headers: NO_STORE_HEADERS });
   }
 
+  const keyId = process.env.RAZORPAY_KEY_ID;
   const keySecret = process.env.RAZORPAY_KEY_SECRET;
-  if (!keySecret) {
+  if (!keyId || !keySecret) {
     return NextResponse.json({ error: "Razorpay verification not configured." }, { status: 503, headers: NO_STORE_HEADERS });
   }
   const orderId = String(body.razorpay_order_id ?? "");
@@ -90,12 +91,28 @@ export async function POST(request: Request) {
 
   const { data: tx } = await admin
     .from("patient_voice_wallet_transactions")
-    .select("account_id")
+    .select("account_id, total_paid_paise")
     .eq("provider_order_id", orderId)
     .maybeSingle();
 
   if (!tx || tx.account_id !== account.id) {
     return NextResponse.json({ error: "Order does not belong to this patient account." }, { status: 403, headers: NO_STORE_HEADERS });
+  }
+
+  const rzpAuth = `Basic ${Buffer.from(`${keyId}:${keySecret}`).toString("base64")}`;
+  const payRes = await fetch(`https://api.razorpay.com/v1/payments/${encodeURIComponent(paymentId)}`, {
+    headers: { Authorization: rzpAuth },
+  });
+  const rzpPay = (await payRes.json().catch(() => null)) as { status?: string; order_id?: string; amount?: number; currency?: string } | null;
+  if (
+    !payRes.ok ||
+    !rzpPay ||
+    rzpPay.status !== "captured" ||
+    rzpPay.order_id !== orderId ||
+    String(rzpPay.currency || "INR").toUpperCase() !== "INR" ||
+    (tx.total_paid_paise && Number(rzpPay.amount) !== Number(tx.total_paid_paise))
+  ) {
+    return NextResponse.json({ error: "Razorpay has not captured this top-up cleanly yet." }, { status: 402, headers: NO_STORE_HEADERS });
   }
 
   const { data, error } = await admin.rpc("credit_patient_voice_wallet", {

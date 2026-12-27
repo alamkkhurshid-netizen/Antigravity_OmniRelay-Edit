@@ -87,6 +87,9 @@ export function FooterSection() {
           <Link href="/terms" className="text-xs text-slate-400 hover:text-white transition-colors">
             Terms of Service
           </Link>
+          <Link href="/refund-policy" className="text-xs text-slate-400 hover:text-white transition-colors">
+            Refund &amp; Cancellation Policy
+          </Link>
           <Link href="/data-deletion" className="text-xs text-slate-400 hover:text-white transition-colors">
             Data Deletion (DPDP)
           </Link>

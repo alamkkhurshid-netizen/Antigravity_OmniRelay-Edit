@@ -4,15 +4,13 @@ import { sanitizeGoogleReviewUrl } from "@/lib/voice/security";
 
 export const dynamic = "force-dynamic";
 
-const FALLBACK_REVIEW_URL = "https://g.page/r/neoclinic-kolkata/review";
-
 export async function GET(
   _request: Request,
   context: { params: Promise<{ token: string }> }
 ) {
   const { token } = await context.params;
   if (!token) {
-    return NextResponse.redirect(FALLBACK_REVIEW_URL, 302);
+    return NextResponse.json({ error: "Review link not found." }, { status: 404, headers: { "Cache-Control": "no-store" } });
   }
 
   try {
@@ -32,12 +30,19 @@ export async function GET(
         })
         .eq("id", row.id);
 
-      const safeTarget = sanitizeGoogleReviewUrl(row.google_review_url) || FALLBACK_REVIEW_URL;
-      return NextResponse.redirect(safeTarget, 302);
+      const safeTarget = sanitizeGoogleReviewUrl(row.google_review_url);
+      if (safeTarget) {
+        const res = NextResponse.redirect(safeTarget, 302);
+        res.headers.set("Cache-Control", "no-store");
+        return res;
+      }
     }
   } catch (err) {
-    console.warn("[Review Redirect] Lookup failed, using fallback:", err);
+    console.warn("[Review Redirect] Lookup failed:", err);
   }
 
-  return NextResponse.redirect(FALLBACK_REVIEW_URL, 302);
+  return NextResponse.json(
+    { error: "This review link is invalid, expired, or not configured by the clinic." },
+    { status: 404, headers: { "Cache-Control": "no-store" } }
+  );
 }

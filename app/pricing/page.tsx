@@ -41,6 +41,9 @@ const ALL_OFFER_PLANS = [
   { name: "Voice Starter", price: "2999" },
   { name: "Pro Growth Suite", price: "4999" },
   { name: "Hospital & Multi-Branch", price: "14999" },
+  { name: "Specialty Flagship", price: "21999" },
+  { name: "Network & Chain", price: "44999" },
+  { name: "GEO & AEO Engine", price: "4999" },
 ];
 
 const pricingGraph = graph([

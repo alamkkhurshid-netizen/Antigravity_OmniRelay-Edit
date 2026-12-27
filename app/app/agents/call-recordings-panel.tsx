@@ -65,7 +65,9 @@ export function CallRecordingsPanel() {
   };
 
   useEffect(() => {
-    fetchRecordings();
+    void (async () => {
+      await fetchRecordings();
+    })();
   }, [doctorFilter, outcomeFilter, dayRange]);
 
   return (

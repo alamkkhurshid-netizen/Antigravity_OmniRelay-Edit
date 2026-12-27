@@ -3,16 +3,18 @@ export type ReplyLanguage = "en" | "hi" | "bn";
 const CLINICAL_PHI_PATTERNS: RegExp[] = [
   /\b(ivf|icsi|iui|embryo|blastocyst|egg\s*freezing|sperm|fertility\s*treatment|conceive|transfer)\b/i,
   /\b(pregnant|pregnancy|delivery|c-section|cesarean|abortion|miscarriage|ultrasound|sonography)\b/i,
-  /\b(mri|ct\s*scan|pet\s*scan|x-?ray|endoscopy|colonoscopy|biopsy|mammography|pathology|hba1c|thyroid|ecg|echo)\b/i,
-  /\b(diabetes|diabetic|hypertension|cancer|tumor|oncology|chemo|dialysis|cardiac|angioplasty|stent)\b/i,
+  /\b(mri|ct\s*scan|pet\s*scan|x-?ray|endoscopy|colonoscopy|biopsy|mammography|pathology|hba1c|thyroid|ecg|echo|scan|report|test\s*result)\b/i,
+  /\b(diabetes|diabetic|hypertension|blood\s*pressure|bp|sugar|insulin|dengue|tb|tuberculosis|allergy|cancer|tumor|oncology|chemo|dialysis|cardiac|angioplasty|stent|fracture|admitted|icu)\b/i,
   /\b(surgery|operation|root\s*canal|dental\s*implant|extraction|braces|crown|filling|cataract|lasik)\b/i,
   /\b(vaccine|vaccination|immunization|pcv|rotavirus|tdap|prescription|medication|dosage|tablet|injection)\b/i,
   /\b(depression|anxiety|psychiatric|therapy|hiv|std|infection|fever|diagnosis|prognosis|condition)\b/i,
+  /(मधुमेह|शुगर|सुगर|बीपी|इंसुलिन|ऑपरेशन|सर्जरी|प्रेगनेंसी|डिलीवरी|रिपोर्ट|जांच|एक्स-रे|दवा|गोली|इंजेक्शन|बुखार|एलर्जी|डेंगू|भर्ती|আইভিএফ|ডায়াবেটিস|ব্লাড\s*সুগার|অপারেশন|সার্জারি|রিপোর্ট|ওষুধ|ইনজেকশন|প্রেগন্যান্সি|জ্বর|অ্যালার্জি|ডেঙ্গু)/,
+  /(?:\+?\d[\d\s-]{8,14}\d|[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,})/i,
 ];
 
 const SOLICITATION_OR_URL_PATTERNS: RegExp[] = [
   /https?:\/\//i,
-  /\b[a-z0-9-]+\.(com|in|org|net|co)\b/i,
+  /\b(?:wa\.me\/|[a-z0-9-]+\.(?:com|in|org|net|co|io|health|care))\b/i,
   /\b(\d+%\s*off|discount|coupon|promo\s*code|voucher|cashback|free\s*consultation|special\s*offer)\b/i,
 ];
 

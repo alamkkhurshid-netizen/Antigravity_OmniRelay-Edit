@@ -23,6 +23,15 @@ export const ALLOWED_CONTROL_KEYS = [
   "EMERGENCY_OVERRIDE",
 ] as const;
 
+export const PLATFORM_ONLY_CONTROL_KEYS = new Set<string>([
+  "WORKER_ENABLED",
+  "VOICE_PILOT_KILL_SWITCH",
+  "VOICE_PROVIDER_FALLBACK",
+  "RECORD_AND_DEDUCT_METERING",
+  "ENABLE_ACTIVE_BILLING",
+  "EMERGENCY_OVERRIDE",
+]);
+
 interface RuntimeControlPayload {
   controlKey: string;
   isEnabled: boolean;
@@ -202,17 +211,27 @@ export async function POST(request: Request) {
         );
       }
 
+      if (!isPlatformOperator && PLATFORM_ONLY_CONTROL_KEYS.has(body.controlKey)) {
+        return NextResponse.json(
+          { error: `Forbidden: Control key ${body.controlKey} requires platform operator authorization.` },
+          { status: 403 }
+        );
+      }
+
       // Verify that caller is owner or admin of that exact organisation
       if (!isPlatformOperator) {
         const { data: agentMembership } = await admin
           .from("agents")
-          .select("role, extra")
+          .select("extra")
           .eq("organization_id", targetOrgId)
           .eq("user_id", user.id)
+          .eq("ai", false)
           .maybeSingle();
 
-        const memberRole = (agentMembership?.extra as Record<string, unknown> | null)?.role ?? agentMembership?.role;
-        const isTenantAdminOrOwner = ["admin", "owner"].includes(String(memberRole));
+        const extraObj = (agentMembership?.extra as Record<string, unknown> | null) || null;
+        const isActiveMember = String(extraObj?.status ?? "active").toLowerCase() === "active";
+        const memberRole = extraObj?.role;
+        const isTenantAdminOrOwner = isActiveMember && ["admin", "owner"].includes(String(memberRole));
 
         if (!isTenantAdminOrOwner) {
           await admin.from("operational_events").insert({

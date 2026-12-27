@@ -38,9 +38,16 @@ function text(value: unknown) {
   return typeof value === "string" ? value.trim() : "";
 }
 
+function safeEq(a: string, b: string) {
+  if (a.length !== b.length) return false;
+  let d = 0;
+  for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return d === 0;
+}
+
 Deno.serve(async (request) => {
-  const token = request.headers.get("authorization")?.replace("Bearer ", "");
-  if (!token || token !== serviceKey) return Response.json({ error: "Unauthorized" }, { status: 401 });
+  const token = request.headers.get("authorization")?.replace("Bearer ", "") ?? "";
+  if (!token || !safeEq(token, serviceKey)) return Response.json({ error: "Unauthorized" }, { status: 401 });
 
   // 1. Check Master and Granular Runtime Controls before claiming runs
   const { data: controls } = await client
@@ -213,8 +220,8 @@ Deno.serve(async (request) => {
       ? [
           { type: "text", text: patient.full_name },
           { type: "text", text: organization?.name || "Your care team" },
-          { type: "text", text: visitDateStr },
           { type: "text", text: summaryText },
+          { type: "text", text: visitDateStr },
         ]
       : [
           { type: "text", text: patient.full_name },

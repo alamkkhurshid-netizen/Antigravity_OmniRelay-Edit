@@ -214,8 +214,10 @@ export function MedicineLookup({
     const recentList = loadFrequentMedicines();
     const immediate = buildLocalMatches(query, recentList);
     if (immediate.length > 0) {
-      setEntries(immediate);
-      setOpen(true);
+      queueMicrotask(() => {
+        setEntries(immediate);
+        setOpen(true);
+      });
     }
 
     const controller = new AbortController();

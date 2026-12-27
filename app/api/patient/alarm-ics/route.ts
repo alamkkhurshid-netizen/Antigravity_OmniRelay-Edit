@@ -116,8 +116,8 @@ export async function GET(request: Request) {
             events.push(
               buildIcsEvent(
                 `med-${rem.id}-${idx}`,
-                `Take ${rem.medicine_name}`,
-                String(rem.dosage || "As prescribed by your doctor"),
+                "Synthycon Care Reminder",
+                "Open your Synthycon Care Pass to view medication details securely.",
                 String(t)
               )
             );

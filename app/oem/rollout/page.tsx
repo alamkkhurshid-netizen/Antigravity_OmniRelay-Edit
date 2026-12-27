@@ -7,28 +7,84 @@ export default function OemRolloutPage() {
   const [canaryPercentage, setCanaryPercentage] = useState<number>(25);
   const [haltOutbound, setHaltOutbound] = useState(false);
   const [pauseWorkers, setPauseWorkers] = useState(false);
-  const [maintenanceMode, setMaintenanceMode] = useState(false);
+  const [voiceKillSwitch, setVoiceKillSwitch] = useState(false);
+  const [savingKey, setSavingKey] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  function handleSaveRollout() {
-    setFeedback(`Canary rollout set to ${canaryPercentage}%. Circuit breakers saved.`);
+  async function applyGlobalControl(controlKey: string, isEnabled: boolean, reason: string) {
+    setSavingKey(controlKey);
+    setErrorMsg(null);
+    setFeedback(null);
+    try {
+      const res = await fetch("/api/operator/runtime-controls", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          controlKey,
+          isEnabled,
+          scope: "global",
+          reason,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error || `Failed to update ${controlKey}`);
+      }
+      setFeedback(`Persisted ${controlKey}=${String(isEnabled)} in runtime_controls.`);
+      return true;
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Failed to persist runtime control");
+      return false;
+    } finally {
+      setSavingKey(null);
+    }
+  }
+
+  async function handleSaveRollout() {
+    setFeedback(`Canary rollout target set locally to ${canaryPercentage}%. Use global switches above to persist circuit breakers.`);
     setTimeout(() => setFeedback(null), 4000);
   }
 
-  function toggleHaltOutbound() {
-    if (!haltOutbound) {
-      if (!confirm("⚠️ EMERGENCY: Are you sure you want to HALT ALL OUTBOUND MESSAGES? This will immediately prevent any WhatsApp messages from leaving the platform.")) return;
+  async function toggleHaltOutbound() {
+    const nextHalt = !haltOutbound;
+    if (nextHalt) {
+      if (!confirm("⚠️ EMERGENCY: Are you sure you want to HALT ALL OUTBOUND MESSAGES? This writes WORKER_ENABLED=false globally.")) return;
     }
-    setHaltOutbound(!haltOutbound);
-    setFeedback(!haltOutbound ? "HALT ALL OUTBOUND ENGAGED" : "Outbound messaging resumed");
+    const ok = await applyGlobalControl(
+      "WORKER_ENABLED",
+      !nextHalt,
+      nextHalt ? "OEM emergency outbound halt engaged" : "OEM emergency outbound halt resumed"
+    );
+    if (ok) setHaltOutbound(nextHalt);
   }
 
-  function togglePauseWorkers() {
-    if (!pauseWorkers) {
-      if (!confirm("⚠️ EMERGENCY: Pause background message worker queue? Messages will accumulate in queue without dispatching.")) return;
+  async function togglePauseWorkers() {
+    const nextPause = !pauseWorkers;
+    if (nextPause) {
+      if (!confirm("⚠️ EMERGENCY: Pause appointment & campaign worker queues globally?")) return;
     }
-    setPauseWorkers(!pauseWorkers);
-    setFeedback(!pauseWorkers ? "Worker queue paused (fail-closed)" : "Worker queue resumed");
+    const ok1 = await applyGlobalControl(
+      "APPOINTMENT_REMINDER_WORKER_ENABLED",
+      !nextPause,
+      nextPause ? "OEM paused appointment reminder queue" : "OEM resumed appointment reminder queue"
+    );
+    const ok2 = await applyGlobalControl(
+      "CAMPAIGN_DISPATCH_WORKER_ENABLED",
+      !nextPause,
+      nextPause ? "OEM paused campaign dispatch queue" : "OEM resumed campaign dispatch queue"
+    );
+    if (ok1 && ok2) setPauseWorkers(nextPause);
+  }
+
+  async function toggleVoiceKillSwitch() {
+    const nextKill = !voiceKillSwitch;
+    const ok = await applyGlobalControl(
+      "VOICE_PILOT_KILL_SWITCH",
+      nextKill,
+      nextKill ? "OEM emergency voice kill switch engaged" : "OEM voice kill switch cleared"
+    );
+    if (ok) setVoiceKillSwitch(nextKill);
   }
 
   return (
@@ -40,9 +96,16 @@ export default function OemRolloutPage() {
         </span>
         <h1 className="text-3xl font-black tracking-tight text-white mt-1">Rollout Controls & Circuit Breakers</h1>
         <p className="mt-1 text-sm text-slate-400">
-          Emergency killswitches, canary deployment percentages, and platform-wide feature gates.
+          Emergency killswitches persisted to Postgres <code>system_runtime_controls</code>.
         </p>
       </header>
+
+      {errorMsg && (
+        <div className="flex items-center gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-xs font-bold text-rose-300">
+          <AlertOctagon className="size-4" />
+          <span>{errorMsg}</span>
+        </div>
+      )}
 
       {feedback && (
         <div className="flex items-center gap-2 rounded-xl border border-teal-500/20 bg-teal-500/10 px-4 py-3 text-xs font-bold text-teal-300">
@@ -69,34 +132,36 @@ export default function OemRolloutPage() {
           {/* Halt Outbound */}
           <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4 flex flex-col justify-between">
             <div>
-              <b className="text-sm font-bold text-white block">Halt Outbound Messages</b>
+              <b className="text-sm font-bold text-white block">Halt Outbound Workers</b>
               <p className="text-xs text-slate-400 mt-1 leading-relaxed">
-                Immediately drops all outbound WhatsApp Cloud API API requests.
+                Writes <code>WORKER_ENABLED=false</code> to pause outbound Edge dispatchers globally.
               </p>
             </div>
             <button
               onClick={toggleHaltOutbound}
-              className={`mt-4 w-full rounded-lg py-2 text-xs font-bold transition-all ${
+              disabled={savingKey !== null}
+              className={`mt-4 w-full rounded-lg py-2 text-xs font-bold transition-all disabled:opacity-50 ${
                 haltOutbound
                   ? "bg-rose-600 text-white shadow-lg shadow-rose-600/30"
                   : "bg-slate-800 text-slate-300 hover:bg-slate-700 hover:text-white"
               }`}
             >
-              {haltOutbound ? "HALT ACTIVE (Click to Resume)" : "Halt Outbound"}
+              {savingKey === "WORKER_ENABLED" ? "Persisting..." : haltOutbound ? "HALT ACTIVE (Click to Resume)" : "Halt Outbound"}
             </button>
           </div>
 
           {/* Pause Workers */}
           <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4 flex flex-col justify-between">
             <div>
-              <b className="text-sm font-bold text-white block">Pause Worker Queue</b>
+              <b className="text-sm font-bold text-white block">Pause Queue Dispatchers</b>
               <p className="text-xs text-slate-400 mt-1 leading-relaxed">
-                Preserves incoming messages safely in database queue without dispatching.
+                Pauses reminder &amp; campaign dispatch queues safely in Postgres without dropping messages.
               </p>
             </div>
             <button
               onClick={togglePauseWorkers}
-              className={`mt-4 w-full rounded-lg py-2 text-xs font-bold transition-all ${
+              disabled={savingKey !== null}
+              className={`mt-4 w-full rounded-lg py-2 text-xs font-bold transition-all disabled:opacity-50 ${
                 pauseWorkers
                   ? "bg-rose-600 text-white shadow-lg shadow-rose-600/30"
                   : "bg-slate-800 text-slate-300 hover:bg-slate-700 hover:text-white"
@@ -106,23 +171,24 @@ export default function OemRolloutPage() {
             </button>
           </div>
 
-          {/* Concierge Maintenance */}
+          {/* Voice Kill Switch */}
           <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4 flex flex-col justify-between">
             <div>
-              <b className="text-sm font-bold text-white block">Public Booking Halt</b>
+              <b className="text-sm font-bold text-white block">Voice AI Kill Switch</b>
               <p className="text-xs text-slate-400 mt-1 leading-relaxed">
-                Renders maintenance status on public clinic booking landing pages.
+                Persists <code>VOICE_PILOT_KILL_SWITCH</code> to route callers to human fallback.
               </p>
             </div>
             <button
-              onClick={() => setMaintenanceMode(!maintenanceMode)}
-              className={`mt-4 w-full rounded-lg py-2 text-xs font-bold transition-all ${
-                maintenanceMode
+              onClick={toggleVoiceKillSwitch}
+              disabled={savingKey !== null}
+              className={`mt-4 w-full rounded-lg py-2 text-xs font-bold transition-all disabled:opacity-50 ${
+                voiceKillSwitch
                   ? "bg-amber-600 text-white shadow-lg shadow-amber-600/30"
                   : "bg-slate-800 text-slate-300 hover:bg-slate-700 hover:text-white"
               }`}
             >
-              {maintenanceMode ? "MAINTENANCE ACTIVE" : "Enable Maintenance"}
+              {savingKey === "VOICE_PILOT_KILL_SWITCH" ? "Persisting..." : voiceKillSwitch ? "VOICE HALTED" : "Engage Voice Halt"}
             </button>
           </div>
         </div>

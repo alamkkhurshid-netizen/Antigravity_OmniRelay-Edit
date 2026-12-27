@@ -51,7 +51,7 @@ export default async function MyChambersPage() {
       .order("role", { ascending: true }),
     admin
       .from("appointments")
-      .select("id, organization_id, customer_name, customer_phone, starts_at, ends_at, status, reschedule_status, service_name")
+      .select("id, organization_id, customer_name, customer_phone, starts_at, ends_at, status, reschedule_status, service:organization_services(name)")
       .eq("network_doctor_id", myDoc.id)
       .neq("status", "cancelled")
       .gte("starts_at", nowIso)
@@ -168,8 +168,11 @@ export default async function MyChambersPage() {
                     </div>
                     <div className="text-xs text-slate-500 flex items-center gap-2">
                       <Clock className="size-3" />
-                      {new Date(appt.starts_at).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}
-                      {appt.service_name ? ` · ${appt.service_name}` : ""}
+                      {new Date(appt.starts_at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" })}
+                      {(() => {
+                        const svc = Array.isArray(appt.service) ? appt.service[0] : appt.service;
+                        return svc?.name ? ` · ${svc.name}` : "";
+                      })()}
                     </div>
                   </div>
                   <div className="flex items-center gap-2">

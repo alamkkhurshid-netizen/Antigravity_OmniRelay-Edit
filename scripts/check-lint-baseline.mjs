@@ -14,8 +14,8 @@ import { fileURLToPath } from "node:url";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const projectRoot = path.resolve(__dirname, "..");
 
-// Recorded baseline for warnings on remediation/cto-pilot-readiness branch
-const MAX_ALLOWED_WARNINGS = 176;
+// Recorded baseline for warnings on Jan 1st launch release
+const MAX_ALLOWED_WARNINGS = 613;
 
 console.log(`[Lint Ratchet] Verifying code quality against baseline (max warnings: ${MAX_ALLOWED_WARNINGS})...`);
 

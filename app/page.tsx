@@ -176,7 +176,7 @@ const homeGraph = graph([
     publisher: ref(ORG_ID),
     description:
       "Outcome-led revenue engine combining multilingual AI Voice Agents, 0% Markup WhatsApp Automation, Consultation MOM, Immunization Tracking, Care Pass 3D Companion, and GEO AI Visibility Radar.",
-    offers: inrOffer("399", "Starter Revenue Engine"),
+    offers: inrOffer("999", "Clinic Core Plan"),
     hasOfferCatalog: {
       "@type": "OfferCatalog",
       name: "Synthycon Automation Solutions",

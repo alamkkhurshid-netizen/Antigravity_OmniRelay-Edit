@@ -19,6 +19,15 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: gate.error }, { status: gate.status, headers: NO_STORE_HEADERS });
   }
 
+  const body = (await request.json().catch(() => ({}))) as SummarizePayload;
+  const transcript = typeof body.transcript === "string" ? body.transcript.trim() : "";
+  if (transcript.length < 10) {
+    return NextResponse.json(
+      { error: "Please record or enter at least a short consultation discussion before generating MOM." },
+      { status: 400, headers: NO_STORE_HEADERS },
+    );
+  }
+
   const quota = await consumeMonthlyFeatureQuota({
     organizationId: gate.organization.id,
     fullFeatureKey: "visit_notes_scribe",
@@ -30,15 +39,6 @@ export async function POST(request: Request) {
     return NextResponse.json(
       { error: quota.reason || "Visit Notes Scribe requires Voice Starter or Pro Growth Suite.", code: "UPGRADE_REQUIRED" },
       { status: 402, headers: NO_STORE_HEADERS },
-    );
-  }
-
-  const body = (await request.json().catch(() => ({}))) as SummarizePayload;
-  const transcript = typeof body.transcript === "string" ? body.transcript.trim() : "";
-  if (transcript.length < 10) {
-    return NextResponse.json(
-      { error: "Please record or enter at least a short consultation discussion before generating MOM." },
-      { status: 400, headers: NO_STORE_HEADERS },
     );
   }
 

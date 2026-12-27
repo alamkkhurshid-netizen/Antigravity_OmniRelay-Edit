@@ -44,7 +44,7 @@ export function GoogleOneTap() {
 
   useEffect(() => {
     if (!isEligiblePath || !GOOGLE_CLIENT_ID) {
-      setShouldShow(false);
+      queueMicrotask(() => setShouldShow(false));
       return;
     }
 

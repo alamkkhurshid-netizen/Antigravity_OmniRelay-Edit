@@ -78,9 +78,16 @@ async function release(reminder: Reminder, reason: string, retryable = true, con
   }).eq("id", reminder.id).eq("status", "processing");
 }
 
+function safeEq(a: string, b: string) {
+  if (a.length !== b.length) return false;
+  let d = 0;
+  for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return d === 0;
+}
+
 Deno.serve(async (request) => {
-  const token = request.headers.get("authorization")?.replace("Bearer ", "");
-  if (!token || token !== serviceKey) return Response.json({ error: "Unauthorized" }, { status: 401 });
+  const token = request.headers.get("authorization")?.replace("Bearer ", "") ?? "";
+  if (!token || !safeEq(token, serviceKey)) return Response.json({ error: "Unauthorized" }, { status: 401 });
   if (!publicSiteUrl) {
     const { data } = await client.rpc("get_public_site_url");
     publicSiteUrl = typeof data === "string" ? data.replace(/\/$/, "") : "";

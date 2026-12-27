@@ -6,17 +6,17 @@ export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
-    const { supabase, membership, organization } = await getWorkspace();
+    const { supabase } = await getWorkspace();
     const {
       data: { user },
     } = await supabase.auth.getUser();
 
-    if (!user || !organization) {
+    if (!user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
-    const role = String(membership?.role || "").toLowerCase();
-    if (role !== "owner" && role !== "admin") {
-      return NextResponse.json({ error: "Admin access required" }, { status: 403 });
+    const { data: isOem, error: rpcErr } = await supabase.rpc("is_oem_operator");
+    if (rpcErr || !isOem) {
+      return NextResponse.json({ error: "Platform operator access required" }, { status: 403 });
     }
 
     const admin = createAdminClient();

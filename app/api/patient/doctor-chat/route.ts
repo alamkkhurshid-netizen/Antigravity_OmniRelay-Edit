@@ -192,7 +192,7 @@ export async function POST(request: Request) {
       .select("external_phone_number_id")
       .eq("organization_id", organization.id)
       .eq("channel", "whatsapp")
-      .in("status", ["live", "connected", "active"])
+      .in("status", ["live", "connected", "test", "active"])
       .limit(1)
       .maybeSingle();
 
@@ -224,7 +224,7 @@ export async function POST(request: Request) {
             .from("doctor_clinic_links")
             .select("doctor_id")
             .eq("organization_id", organization.id)
-            .eq("booking_resource_id", latestAppt.resource_id)
+            .eq("resource_id", latestAppt.resource_id)
             .eq("status", "active")
             .limit(1)
             .maybeSingle();

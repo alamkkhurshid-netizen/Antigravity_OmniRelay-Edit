@@ -142,18 +142,21 @@ export async function resolveAgentDraft(
       return { success: false, error: "Draft was already processed or not found." };
     }
 
-    const hermesUrl =
-      process.env.HERMES_AGENT_URL ||
-      (process.env.NODE_ENV === "production" ? null : "http://localhost:8000/api/v1/agent/invoke");
-    if (hermesUrl) {
+    const hermesUrl = process.env.HERMES_AGENT_URL || null;
+    const hermesSecret = process.env.HERMES_AGENT_SECRET || null;
+    if (hermesUrl && hermesSecret) {
+      const redactedFeedback = String(feedback || "").replace(/\+?\d[\d\s-]{8,14}\d/g, "[REDACTED_PHONE]");
       const aiMessage =
         action === "edit"
-          ? `The user wants you to revise the draft. Feedback: "${feedback}". Please generate and save a NEW, revised draft.`
-          : `The user rejected your draft. Reason: "${feedback}". Please acknowledge and learn from this.`;
+          ? `Revise non-PHI workflow draft structure. Feedback: "${redactedFeedback}".`
+          : `Record draft rejection pattern (de-identified). Reason: "${redactedFeedback}".`;
       try {
         await fetch(hermesUrl, {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${hermesSecret}`,
+          },
           body: JSON.stringify({
             user_id: gate.user.id,
             session_id: `${updatedDraft.organization_id}-${updatedDraft.context_source}`,
@@ -163,6 +166,7 @@ export async function resolveAgentDraft(
               payload_type: updatedDraft.context_source,
             },
           }),
+          signal: AbortSignal.timeout(5000),
         });
       } catch (err) {
         console.warn("[Hermes Feedback Error]:", err);

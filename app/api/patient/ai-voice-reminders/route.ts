@@ -60,7 +60,7 @@ async function resolvePatientAccount(request: Request) {
 
   const { data: wallet } = await admin.rpc("ensure_patient_voice_wallet", {
     p_account_id: account.id,
-    p_grant_bonus: isVerified || Boolean(account.phone_e164),
+    p_grant_bonus: isVerified,
   });
 
   return { admin, account, wallet, session };
@@ -135,22 +135,34 @@ export async function POST(request: Request) {
     }
 
     const istDate = getIstDateKey();
-    // Create or reuse a test call run cleanly using unique suffix if already run today
-    const { data: run, error: runErr } = await admin
+    // Avoid overwriting an already-executed daily Call 1 row by checking existing run first
+    const { data: existingRun } = await admin
       .from("patient_ai_voice_call_runs")
-      .upsert(
-        {
-          reminder_id: rem.id,
-          account_id: account.id,
-          run_date: istDate,
-          call_stage: 1,
-          scheduled_for: new Date().toISOString(),
-          status: "scheduled",
-        },
-        { onConflict: "reminder_id,run_date,call_stage" }
-      )
-      .select("*")
-      .single();
+      .select("id, status")
+      .eq("reminder_id", rem.id)
+      .eq("run_date", istDate)
+      .eq("call_stage", 1)
+      .maybeSingle();
+    if (existingRun && existingRun.status !== "scheduled") {
+      return NextResponse.json(
+        { error: `Today's reminder call was already processed (status: ${existingRun.status}). Wait for tomorrow's run or test another reminder.` },
+        { status: 409, headers: NO_STORE_HEADERS }
+      );
+    }
+    const { data: run, error: runErr } = existingRun
+      ? await admin.from("patient_ai_voice_call_runs").select("*").eq("id", existingRun.id).single()
+      : await admin
+          .from("patient_ai_voice_call_runs")
+          .insert({
+            reminder_id: rem.id,
+            account_id: account.id,
+            run_date: istDate,
+            call_stage: 1,
+            scheduled_for: new Date().toISOString(),
+            status: "scheduled",
+          })
+          .select("*")
+          .single();
 
     if (runErr || !run) {
       return NextResponse.json({ error: runErr?.message || "Could not create test call run." }, { status: 400, headers: NO_STORE_HEADERS });

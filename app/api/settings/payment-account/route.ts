@@ -112,7 +112,7 @@ export async function POST(request: Request) {
   const cleanSplitAcc = String(body.splitAccountId ?? "").trim();
   const cleanUpiVpa = String(body.upiVpa ?? "").trim();
   const cleanMerchantName = String(body.upiMerchantName ?? gate.organization.name ?? "Clinic").trim().slice(0, 80);
-  const feeBps = Math.max(0, Math.min(2000, Math.round(Number(body.platformFeeBps ?? 0))));
+  const feeBps = settlementMode === "platform_split" ? Number(process.env.SYNTHYCON_SPLIT_FEE_BPS ?? 200) : 0;
   const bankLast4 = String(body.bankLast4 ?? "").replace(/\D/g, "").slice(-4);
   const ifsc = String(body.ifsc ?? "").trim().toUpperCase().slice(0, 11);
 

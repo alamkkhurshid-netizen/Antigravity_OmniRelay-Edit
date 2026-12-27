@@ -48,7 +48,7 @@ const alternativesHubGraph = graph([
     operatingSystem: "Web, Android, iOS",
     url: `${SITE}/alternatives`,
     publisher: orgRef(),
-    offers: inrOffer("399", "Clinic CRM"),
+    offers: inrOffer("999", "Clinic Core"),
   },
 ]);
 

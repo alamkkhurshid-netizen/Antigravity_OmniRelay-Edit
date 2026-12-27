@@ -30,7 +30,9 @@ export function OemVoiceAuditClient() {
   };
 
   useEffect(() => {
-    loadData();
+    void (async () => {
+      await loadData();
+    })();
   }, []);
 
   const postAction = async (payload: Record<string, any>) => {

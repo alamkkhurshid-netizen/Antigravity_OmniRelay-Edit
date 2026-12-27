@@ -166,14 +166,21 @@ export function useActionCentre({
     setWorking(null);
   }
 
-  async function resolveCarrierRecovery(item: ExceptionItem, action: "resolve" | "retry") {
-    const promptMsg = action === "resolve" 
-      ? "Enter notes before closing this recovery task (e.g., patient contacted by phone manually):"
-      : "Enter reason for queuing an automated retry:";
-    const defaultMsg = action === "resolve" ? "Patient contacted manually by receptionist" : "Carrier outage cleared, retrying automated call";
-    const reason = window.prompt(promptMsg, defaultMsg);
+  async function resolveCarrierRecovery(item: ExceptionItem, action: "claim" | "resolve" | "retry") {
+    const reason =
+      action === "claim"
+        ? "Carrier recovery task claimed by clinic administrator"
+        : window.prompt(
+            action === "resolve"
+              ? "Enter notes before closing this recovery task (e.g., patient contacted by phone manually):"
+              : "Enter reason for queuing an automated retry:",
+            action === "resolve"
+              ? "Patient contacted manually by receptionist"
+              : "Carrier outage cleared, retrying automated call"
+          );
     if (!reason) return;
 
+    setWorking(item.id); setError(""); setNotice("");
     const response = await fetch("/api/action-centre/carrier-recovery", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
@@ -181,14 +188,20 @@ export function useActionCentre({
         id: item.id,
         action,
         reason,
-        expectedVersion: (item.draft_payload as Record<string, unknown> | undefined)?.version ?? null,
+        expectedVersion: (item.draft_payload as Record<string, unknown> | undefined)?.version ?? 1,
       }),
     });
     const body = await response.json().catch(() => ({}));
     if (!response.ok) {
       setError(body.error ?? `Carrier recovery task could not be ${action}d.`);
     } else {
-      setNotice(action === "resolve" ? "Carrier recovery task marked resolved and closed." : "Automated retry requested for carrier recovery.");
+      setNotice(
+        action === "claim"
+          ? "Recovery task claimed."
+          : action === "resolve"
+            ? "Carrier recovery task marked resolved and closed."
+            : "Automated retry requested for carrier recovery."
+      );
       router.refresh();
     }
     setWorking(null);

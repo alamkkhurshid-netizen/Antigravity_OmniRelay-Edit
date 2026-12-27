@@ -75,7 +75,7 @@ export function AutoLeadPopup() {
           compact
           source="auto_1min_popup"
           heading="Let's talk on the solution"
-          subheading="Have a question about clinic automation, ₹999 Pay-As-You-Go voice, or 0% markup WhatsApp? Send directly, chat on WhatsApp, or book Google Meet / Zoom."
+          subheading="Have a question about clinic automation, ₹999 Clinic Core or ₹1,499 Pay-As-You-Go voice, or 0% markup WhatsApp? Send directly, chat on WhatsApp, or book Google Meet / Zoom."
           onSuccessComplete={() => {
             try {
               window.localStorage.setItem(DISMISS_STORAGE_KEY, "1");

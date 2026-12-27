@@ -1,6 +1,6 @@
 import {NextResponse} from "next/server";
 import {createAdminClient} from "@/lib/supabase/admin";
-import {getWorkspace} from "@/lib/workspace";
+import {requireClinicMember} from "@/lib/workspace";
 import {isWorkerPaused, recordWorkerPauseAudit} from "@/lib/runtime-controls";
 import {executeCampaignDispatch, executeCampaignTestDispatch} from "@/lib/campaign-dispatcher";
 import {canSendMessage} from "@/lib/billing/deduction-engine";
@@ -9,8 +9,9 @@ import {parseServiceControls} from "@/lib/service-controls";
 const eventByType:Record<string,string>={care:"care_campaign",marketing:"marketing_campaign",emergency:"emergency_notice"};
 const normalizeAddress=(value:string)=>value.replace(/\D/g,"");
 export async function POST(request:Request){
- const {supabase,organization}=await getWorkspace(),{data:{user}}=await supabase.auth.getUser();
- if(!user||!organization)return NextResponse.json({error:"Authentication required."},{status:401});
+ const gate = await requireClinicMember("admin");
+ if (!gate.ok) return NextResponse.json({error: gate.error}, {status: gate.status});
+ const {supabase,organization,user}=gate;
  const b=await request.json(),type=String(b.campaignType??"");
  const name=String(b.name??"").trim(),messageNote=String(b.messageNote??"").trim();
  if(!eventByType[type])return NextResponse.json({error:"Invalid campaign type."},{status:400});
@@ -34,13 +35,20 @@ export async function POST(request:Request){
   const [{data:patients},{data:outs},{data:appointments}]=await Promise.all([
    supabase.from("patient_profiles").select("id,phone,health_concern,care_communications_consent,marketing_consent,last_seen_at").eq("organization_id",organization.id),
    supabase.from("communication_opt_outs").select("address,scope").eq("organization_id",organization.id).eq("channel","whatsapp"),
-   supabase.from("appointments").select("id,patient_id,service_name,status,starts_at,network_doctor_id").eq("organization_id",organization.id)
+   supabase.from("appointments").select("id,patient_id,resource_id,location_id,service_name,status,starts_at,network_doctor_id").eq("organization_id",organization.id)
   ]);
 
   let eligible: Array<{ id: string; phone: string | null; last_seen_at?: string | null }> = [];
   const allAppointments = appointments ?? [];
-  const affectedRows = type === "emergency" 
-    ? allAppointments.filter(a => a.starts_at >= `${b.appointmentDate}T00:00:00+05:30` && a.starts_at <= `${b.appointmentDate}T23:59:59+05:30` && ["pending","payment_pending","confirmed","arrived","rescheduling_required"].includes(a.status))
+  const affectedRows = type === "emergency"
+    ? allAppointments.filter(
+        (a) =>
+          a.resource_id === b.resourceId &&
+          (!b.locationId || a.location_id === b.locationId) &&
+          a.starts_at >= `${b.appointmentDate}T00:00:00+05:30` &&
+          a.starts_at <= `${b.appointmentDate}T23:59:59+05:30` &&
+          ["pending", "payment_pending", "confirmed", "arrived", "rescheduling_required"].includes(a.status)
+      )
     : [];
   const affected=new Set(affectedRows.map(a=>a.patient_id).filter(Boolean));
 
@@ -48,6 +56,10 @@ export async function POST(request:Request){
     const rawCsvContacts: Array<{ name: string; phone: string; notes?: string }> = Array.isArray(b.csvContacts) ? b.csvContacts : [];
     if (!rawCsvContacts.length) {
       return NextResponse.json({ error: "Upload or provide at least one valid contact in the CSV list." }, { status: 400 });
+    }
+    const csvConsentConfirmed = Boolean(b.csvConsentConfirmed);
+    if (!csvConsentConfirmed) {
+      return NextResponse.json({ error: "Explicit documented patient consent confirmation is required before importing CSV broadcast contacts." }, { status: 400 });
     }
 
     const currentPatients = patients ?? [];
@@ -63,8 +75,8 @@ export async function POST(request:Request){
           full_name: (contact.name || "Patient").trim(),
           phone: contact.phone.startsWith("+") ? contact.phone : `+${contact.phone}`,
           health_concern: contact.notes || null,
-          care_communications_consent: true,
-          marketing_consent: true,
+          care_communications_consent: type !== "marketing" ? csvConsentConfirmed : false,
+          marketing_consent: type === "marketing" ? csvConsentConfirmed : false,
           source: "csv_broadcast",
         });
       }
@@ -83,8 +95,9 @@ export async function POST(request:Request){
     for (const contact of rawCsvContacts) {
       const cleanPhone = contact.phone ? normalizeAddress(contact.phone) : "";
       if (optedOutSet.has(cleanPhone)) continue;
-      const patient = patientByPhone.get(cleanPhone) as { id: string; phone: string | null; last_seen_at?: string | null } | undefined;
-      if (patient) {
+      const patient = patientByPhone.get(cleanPhone) as { id: string; phone: string | null; care_communications_consent?: boolean; marketing_consent?: boolean; last_seen_at?: string | null } | undefined;
+      const hasConsent = type === "marketing" ? patient?.marketing_consent === true : patient?.care_communications_consent === true;
+      if (patient && hasConsent) {
         eligible.push({ id: patient.id, phone: patient.phone, last_seen_at: patient.last_seen_at ?? null });
       }
     }
@@ -121,20 +134,32 @@ export async function POST(request:Request){
    eligible = eligible.filter((p) => docPatientIds.has(p.id));
  }
 
- // Layer 3 Broadcast Ownership: respect patient_accounts Care Pass opt-in toggles
+ // Layer 3 Broadcast Ownership: scoped lookup across target phone variants (fail closed === true)
  if (type !== "emergency" && eligible.length > 0) {
    const admin = createAdminClient();
-   const { data: careAccounts } = await admin
-     .from("patient_accounts")
-     .select("phone_e164, clinic_broadcast_opt_in, doctor_broadcast_opt_in");
+   const phoneVariants = Array.from(
+     new Set(
+       eligible.flatMap((p) => {
+         const d10 = normalizeAddress(String(p.phone ?? "")).slice(-10);
+         return d10.length === 10 ? [d10, `91${d10}`, `+91${d10}`] : [];
+       })
+     )
+   );
    const optedOutCarePhones = new Set<string>();
-   for (const acc of careAccounts ?? []) {
-     const last10 = normalizeAddress(String(acc.phone_e164 ?? "")).slice(-10);
-     if (!last10) continue;
-     const allowed = networkDoctorId
-       ? acc.doctor_broadcast_opt_in !== false
-       : acc.clinic_broadcast_opt_in !== false;
-     if (!allowed) optedOutCarePhones.add(last10);
+   for (let i = 0; i < phoneVariants.length; i += 200) {
+     const chunk = phoneVariants.slice(i, i + 200);
+     const { data: careAccounts } = await admin
+       .from("patient_accounts")
+       .select("phone_e164, clinic_broadcast_opt_in, doctor_broadcast_opt_in")
+       .in("phone_e164", chunk);
+     for (const acc of careAccounts ?? []) {
+       const last10 = normalizeAddress(String(acc.phone_e164 ?? "")).slice(-10);
+       if (!last10) continue;
+       const allowed = networkDoctorId
+         ? acc.doctor_broadcast_opt_in !== false
+         : acc.clinic_broadcast_opt_in !== false;
+       if (!allowed) optedOutCarePhones.add(last10);
+     }
    }
    if (optedOutCarePhones.size > 0) {
      eligible = eligible.filter((p) => !optedOutCarePhones.has(normalizeAddress(String(p.phone ?? "")).slice(-10)));
@@ -186,9 +211,13 @@ export async function POST(request:Request){
 }
 
 export async function PATCH(request:Request){
- const {supabase,organization}=await getWorkspace(),{data:{user}}=await supabase.auth.getUser();
- if(!user||!organization)return NextResponse.json({error:"Authentication required."},{status:401});
+ const gate = await requireClinicMember("admin");
+ if (!gate.ok) return NextResponse.json({error: gate.error}, {status: gate.status});
+ const {supabase,organization,user}=gate;
  const b=await request.json(),action=String(b.action??""),id=String(b.id??"");
+ const {data:campaign}=await supabase.from("campaigns").select("id,campaign_type,status,audience_filter").eq("id",id).eq("organization_id",organization.id).maybeSingle();
+ if(!campaign)return NextResponse.json({error:"Campaign not found."},{status:404});
+ const requiredFeature = campaign.campaign_type === "emergency" ? "whatsapp_reminders" : "campaigns_broadcast";
  if(action==="send_test"){
   const testPhone = String(b.testPhone || "");
   if(!testPhone || testPhone.replace(/\D/g,"").length < 10) {
@@ -202,7 +231,7 @@ export async function PATCH(request:Request){
  }
  if(action==="send_now"||action==="resume"){
   const [entBroadcast, waQuota] = await Promise.all([
-    checkFeatureEntitlement(organization.id, "campaigns_broadcast"),
+    checkFeatureEntitlement(organization.id, requiredFeature),
     checkOrganizationQuota(organization.id, "whatsapp_conversations"),
   ]);
   if (!entBroadcast.allowed) {
@@ -230,8 +259,6 @@ export async function PATCH(request:Request){
    return NextResponse.json({error:`Campaign dispatch is temporarily paused by runtime safety control (${pauseCheck.controlKey}).`},{status:423});
   }
  }
- const {data:campaign}=await supabase.from("campaigns").select("id,status,audience_filter").eq("id",id).eq("organization_id",organization.id).maybeSingle();
- if(!campaign)return NextResponse.json({error:"Campaign not found."},{status:404});
  const updates:Record<string,unknown>={updated_at:new Date().toISOString()};
  if(action==="pause"&&["scheduled","running"].includes(campaign.status))updates.status="paused";
  else if(action==="resume"&&campaign.status==="paused")updates.status="scheduled";

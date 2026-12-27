@@ -270,16 +270,30 @@ const BIOMARKER_RULES: BiomarkerRule[] = [
 function cleanParamName(raw: string): string {
   return raw
     .toLowerCase()
-    .replace(/[^a-z0-9+\s-]/g, " ")
+    .replace(/[^a-z0-9+/\s-]/g, " ")
     .replace(/\s+/g, " ")
     .trim();
+}
+
+const SHORT_BOUNDARY_ALIASES = new Set(["hb", "tg", "tc", "ast", "alt", "bun", "cr", "plt", "wbc", "tlc", "fbs", "a1c"]);
+
+function aliasMatches(clean: string, alias: string): boolean {
+  if (clean === alias) return true;
+  if (/\bratio\b|\ba\/g\b|\bast\/alt\b|\bbun\/creat/i.test(clean)) {
+    return alias === clean;
+  }
+  if (SHORT_BOUNDARY_ALIASES.has(alias) || alias.length <= 4) {
+    const escaped = alias.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    return new RegExp(`(?:^|\\b|\\s)${escaped}(?:$|\\b|\\s)`, "i").test(clean);
+  }
+  return clean.includes(alias);
 }
 
 function findBiomarkerRule(name: string): BiomarkerRule | null {
   const clean = cleanParamName(name);
   if (!clean) return null;
   for (const rule of BIOMARKER_RULES) {
-    if (rule.aliases.some((a) => clean === a || clean.includes(a))) {
+    if (rule.aliases.some((a) => aliasMatches(clean, a))) {
       return rule;
     }
   }
@@ -350,19 +364,30 @@ export function normalizeLabParameters(params: {
     if (!rawName || !rawValue) continue;
 
     const rule = findBiomarkerRule(rawName);
-    const key = rule?.key || cleanParamName(rawName).replace(/\s+/g, "_").slice(0, 40) || rawName;
-    if (seenKeys.has(key)) continue;
+    const baseKey = rule?.key || cleanParamName(rawName).replace(/\s+/g, "_").slice(0, 40) || rawName;
+    let key = baseKey;
+    if (seenKeys.has(key)) {
+      const slugKey = cleanParamName(rawName).replace(/\s+/g, "_").slice(0, 40);
+      key = slugKey && !seenKeys.has(slugKey) ? slugKey : `${baseKey}_${normalized.length + 1}`;
+    }
     seenKeys.add(key);
 
     const unit = String(raw.unit || rule?.unit || "").trim();
     const rawNum = parseNumericValue(rawValue);
-    const num =
+    let num =
       rawNum !== null && rule ? normalizePlateletScale(rule.key, rawNum, unit) : rawNum;
+    const isGlucoseRule = rule?.key === "fbs" || rule?.key === "ppbs";
+    const isMmolGlucose = isGlucoseRule && unit.toLowerCase().includes("mmol");
+    if (num !== null && isMmolGlucose && !raw.reference_range) {
+      num = Number((num * 18.0182).toFixed(1));
+    }
 
     const refRangeText = String(raw.reference_range || rule?.refRangeText || "").trim();
     const parsedBounds = raw.reference_range ? parseRangeBounds(raw.reference_range) : {};
-    const minNormal = parsedBounds.min ?? rule?.minNormal;
-    const maxNormal = parsedBounds.max ?? rule?.maxNormal;
+    const ruleCompatibleWithUnit =
+      !rule || !unit || unit.toLowerCase() === rule.unit.toLowerCase() || isMmolGlucose || rule.key === "platelets";
+    const minNormal = parsedBounds.min ?? (ruleCompatibleWithUnit ? rule?.minNormal : undefined);
+    const maxNormal = parsedBounds.max ?? (ruleCompatibleWithUnit ? rule?.maxNormal : undefined);
 
     let status: LabParameterStatus = "normal";
     if (num !== null) {

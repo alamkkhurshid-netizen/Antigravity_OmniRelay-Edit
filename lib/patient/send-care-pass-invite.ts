@@ -48,7 +48,10 @@ export async function sendCarePassInvite({
       "Content-Type": "application/json",
     };
 
-    // 1. Primary: Approved Meta template with dynamic "Open Care Pass" CTA button
+    const base = siteUrl.replace(/\/$/, "");
+    const portalUrl = `${base}/patient?token=${portalToken}`;
+
+    // 1. Primary: Approved Meta utility template matching standard_templates.ts (body params only)
     const templateResp = await fetch(endpoint, {
       method: "POST",
       headers,
@@ -65,13 +68,8 @@ export async function sendCarePassInvite({
               parameters: [
                 { type: "text", text: cleanName },
                 { type: "text", text: clinicName },
+                { type: "text", text: portalUrl },
               ],
-            },
-            {
-              type: "button",
-              sub_type: "url",
-              index: "0",
-              parameters: [{ type: "text", text: portalToken }],
             },
           ],
         },
@@ -80,8 +78,6 @@ export async function sendCarePassInvite({
     if (templateResp.ok) return true;
 
     // 2. Fallback while template approval is pending (works inside 24h WhatsApp session)
-    const base = siteUrl.replace(/\/$/, "");
-    const portalUrl = `${base}/patient?token=${portalToken}`;
     const bodyText = `Hi ${cleanName}, thank you for booking with ${clinicName}. As an exclusive complimentary privilege from our clinic, your personal Synthycon Care Pass is active — manage bookings, Rx & alarms: ${portalUrl}`;
 
     const textResp = await fetch(endpoint, {

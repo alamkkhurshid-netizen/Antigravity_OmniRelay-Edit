@@ -3,14 +3,15 @@ import { LegalPage } from "@/components/legal-page";
 
 export const metadata: Metadata = {
   title: "Privacy Policy",
-  description: "How Synthycon collects, uses, shares and protects personal information.",
+  description: "How Synthycon (THERASYNERGY BIOMEDEX LLP) collects, uses, shares and protects personal information.",
+  alternates: { canonical: "/privacy" },
 };
 
 const sections = [
   {
     title: "Scope and who we are",
     paragraphs: [
-      "This Privacy Policy explains how Synthycon collects, uses, stores and shares personal information when people visit our website, create a workspace, connect a communications channel, use booking and automation features, or communicate with a business that uses Synthycon.",
+      "This Privacy Policy explains how Synthycon, operated by THERASYNERGY BIOMEDEX LLP (LLPIN: ACJ-4420, GSTIN: 19AAWFT8498B1Z8, Registered Office: 283/202, B.T. Road, Viveknagar, 3rd Floor, Flat-3B, Baranagar, Kolkata - 700036, West Bengal, India), collects, uses, stores and shares personal information when people visit our website, create a workspace, connect a communications channel, use booking and automation features, or communicate with a business that uses Synthycon.",
       "A business using Synthycon generally controls the information about its own customers, patients or guests. Synthycon processes that information on the business’s instructions. For account, product, security and website information, Synthycon acts as the responsible service provider.",
     ],
   },
@@ -61,7 +62,7 @@ const sections = [
     title: "How we share information",
     paragraphs: [
       "We do not sell personal information. We share information with a workspace and its authorised users, with communications and integration providers selected by that workspace, and with service providers that help us operate hosting, databases, authentication, payments, email, automation, analytics, support and AI features.",
-      "Current or planned providers may include Meta, WhatsApp, Instagram, Google, Supabase, Razorpay, hosting infrastructure, n8n and configured AI providers. We may also disclose information where required by law, to protect rights and safety, or in connection with a business reorganisation subject to appropriate protections.",
+      "Current or planned providers may include Meta, WhatsApp, Instagram, Google, Supabase, Razorpay, Cashfree Payments, hosting infrastructure, and configured AI providers. We may also disclose information where required by law, to protect rights and safety, or in connection with a business reorganisation subject to appropriate protections.",
     ],
   },
   {
@@ -87,7 +88,7 @@ const sections = [
     title: "Children, changes and contact",
     paragraphs: [
       "Synthycon is a business service and is not directed to children. A business that handles a minor’s information must obtain appropriate guardian authority and comply with applicable law.",
-      "We may update this Policy as the service and legal requirements evolve. Material changes will be communicated through the service or another appropriate channel. Questions and privacy requests may be sent to therasynergybiomedex@gmail.com.",
+      "We may update this Policy as the service and legal requirements evolve. Material changes will be communicated through the service or another appropriate channel. Questions, privacy requests, and DPDP Grievance Officer escalations may be sent to support@synthycon.com.",
     ],
   },
 ];

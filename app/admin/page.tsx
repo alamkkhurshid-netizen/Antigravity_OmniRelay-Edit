@@ -10,7 +10,7 @@ export default async function AdminDashboardPage() {
   if (!user) redirect("/login");
 
   // Verify OEM Admin
-  const { data: isOperator } = await supabase.rpc("is_platform_operator", { required_role: "oem_admin" });
+  const { data: isOperator } = await supabase.rpc("is_oem_operator");
   if (!isOperator) {
     return (
       <div className="flex h-screen items-center justify-center bg-slate-50">

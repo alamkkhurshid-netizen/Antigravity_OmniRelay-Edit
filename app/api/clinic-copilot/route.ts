@@ -11,6 +11,7 @@ import {
   type CopilotPendingProposal,
 } from "@/lib/copilot/clinic-tools";
 import {
+  claimCopilotProposalAtomically,
   markCopilotProposalConsumed,
   verifyCopilotProposal,
   type CopilotExecutableAction,
@@ -153,6 +154,14 @@ export async function POST(request: Request) {
         return NextResponse.json(
           { error: "Clinic Owner or Admin permission is required for this action." },
           { status: 403 }
+        );
+      }
+
+      const claimed = await claimCopilotProposalAtomically(verification.data);
+      if (!claimed) {
+        return NextResponse.json(
+          { error: "This confirmation card was already executed." },
+          { status: 409 }
         );
       }
 

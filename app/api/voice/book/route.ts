@@ -66,7 +66,7 @@ export async function POST(req: NextRequest) {
         .from("booking_resources")
         .select("id, name")
         .eq("organization_id", org_id)
-        .eq("is_active", true)
+        .eq("active", true)
         .limit(1)
         .maybeSingle();
 
@@ -129,7 +129,13 @@ export async function POST(req: NextRequest) {
 
     // 3. Compute ends_at (default +30 mins)
     const startDate = new Date(starts_at);
+    if (Number.isNaN(startDate.getTime())) {
+      return NextResponse.json({ error: "Invalid starts_at timestamp." }, { status: 400 });
+    }
     const endDate = ends_at ? new Date(ends_at) : new Date(startDate.getTime() + 30 * 60 * 1000);
+    if (Number.isNaN(endDate.getTime())) {
+      return NextResponse.json({ error: "Invalid ends_at timestamp." }, { status: 400 });
+    }
 
     const bookingIntentKey = String(call_sid || authResult.requestId || body.idempotency_key || "");
 
@@ -159,7 +165,7 @@ export async function POST(req: NextRequest) {
         .select("id")
         .eq("organization_id", org_id)
         .eq("resource_id", resourceId)
-        .in("status", ["confirmed", "pending", "arrived"])
+        .in("status", ["confirmed", "pending", "payment_pending", "arrived", "booked", "rescheduled"])
         .lt("starts_at", endDate.toISOString())
         .gt("ends_at", startDate.toISOString())
         .maybeSingle();

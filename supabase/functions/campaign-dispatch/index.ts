@@ -5,9 +5,10 @@ type Recipient={id:string;campaign_id:string;organization_id:string;patient_id:s
 const digits=(v:string)=>v.replace(/\D/g,"");
 const doctorLabel=(name:string)=>/^dr\b/i.test(name.trim())?name.trim():`Dr ${name.trim()}`;
 
+function safeEq(a:string,b:string){if(a.length!==b.length)return false;let d=0;for(let i=0;i<a.length;i++)d|=a.charCodeAt(i)^b.charCodeAt(i);return d===0;}
 Deno.serve(async(req)=>{
- const token=req.headers.get("authorization")?.replace("Bearer ","");
- if(!token||token!==serviceKey)return Response.json({error:"Unauthorized"},{status:401});
+ const token=req.headers.get("authorization")?.replace("Bearer ","")??"";
+ if(!token||!safeEq(token,serviceKey))return Response.json({error:"Unauthorized"},{status:401});
 
  // Runtime control check before claiming campaign recipients
  const { data: controls } = await db
@@ -40,7 +41,7 @@ Deno.serve(async(req)=>{
   const r=raw as unknown as Recipient,p=r.patient,c=r.campaign,address=digits(r.recipient_address);
   touchedCampaignIds.add(c.id);
   const consent=r.consent_basis==="marketing"?p.marketing_consent:p.care_communications_consent;
-  const {data:out}=await db.from("communication_opt_outs").select("id,address").eq("organization_id",r.organization_id).eq("channel","whatsapp").in("scope",["all",r.consent_basis==="marketing"?"marketing":"care"]).limit(100);
+  const {data:out}=await db.from("communication_opt_outs").select("id,address").eq("organization_id",r.organization_id).eq("channel","whatsapp").in("scope",["all",r.consent_basis==="marketing"?"marketing":"care"]).ilike("address",`%${address.slice(-10)}`);
   const optedOut=(out??[]).some((item)=>digits(item.address)===address);
   if(!consent||optedOut){await db.from("campaign_recipients").update({status:optedOut?"opted_out":"skipped",failure_reason:optedOut?"Current WhatsApp opt-out.":"Current consent is not active.",updated_at:now}).eq("id",r.id);skipped++;continue}
   let templateContext=c.message_note||c.name;
@@ -69,7 +70,19 @@ Deno.serve(async(req)=>{
   let {data:conversation}=await db.from("conversations").select("id").eq("organization_id",r.organization_id).eq("service","whatsapp").eq("organization_address",orgAddress.address).eq("contact_address",address).maybeSingle();
   if(!conversation){const made=await db.from("conversations").insert({organization_id:r.organization_id,service:"whatsapp",organization_address:orgAddress.address,contact_address:address,name:p.full_name,status:"active",extra:{source:"campaign",campaign_id:c.id}}).select("id").single();conversation=made.data}
   if(!conversation){await db.from("campaign_recipients").update({status:"failed",failure_reason:"Conversation could not be prepared.",updated_at:now}).eq("id",r.id);failed++;continue}
-  const {data:message,error:messageError}=await db.from("messages").insert({organization_id:r.organization_id,conversation_id:conversation.id,service:"whatsapp",organization_address:orgAddress.address,contact_address:address,direction:"outgoing",content:{version:"1",type:"data",kind:"template",data:{name:c.template.provider_template_name,language:{code:c.template.language_code||"en"},components:[{type:"body",parameters:[{type:"text",text:p.full_name},{type:"text",text:org?.name||"Your clinic"},{type:"text",text:templateContext}]}]}},status:{pending:now}}).select("id").single();
+  const emergencyParams = [
+    { type: "text", text: p.full_name },
+    { type: "text", text: org?.name || "Your clinic" },
+    { type: "text", text: templateContext },
+    { type: "text", text: String(c.audience_filter?.appointment_date ?? now.slice(0, 10)) },
+  ];
+  const standardParams = [
+    { type: "text", text: p.full_name },
+    { type: "text", text: org?.name || "Your clinic" },
+    { type: "text", text: templateContext },
+  ];
+  const bodyParameters = c.campaign_type === "emergency" ? emergencyParams : standardParams;
+  const {data:message,error:messageError}=await db.from("messages").insert({organization_id:r.organization_id,conversation_id:conversation.id,service:"whatsapp",organization_address:orgAddress.address,contact_address:address,direction:"outgoing",content:{version:"1",type:"data",kind:"template",data:{name:c.template.provider_template_name,language:{code:c.template.language_code||"en"},components:[{type:"body",parameters:bodyParameters}]}},status:{pending:now}}).select("id").single();
   if(messageError||!message){await db.from("campaign_recipients").update({status:"failed",failure_reason:messageError?.message||"Message could not be queued.",updated_at:now}).eq("id",r.id);failed++;continue}
   await db.from("campaign_recipients").update({status:"queued",message_id:message.id,failure_reason:null,updated_at:now}).eq("id",r.id);
   await db.from("campaigns").update({status:"running",updated_at:now}).eq("id",c.id).eq("status","scheduled");

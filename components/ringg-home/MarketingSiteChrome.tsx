@@ -19,6 +19,9 @@ const INTERNAL_PREFIXES = [
   "/auth",
   "/booking",
   "/book/",
+  "/verify/",
+  "/camp/",
+  "/legacy-home",
 ];
 
 export function MarketingSiteChrome() {

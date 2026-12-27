@@ -253,18 +253,18 @@ export async function POST(request: Request) {
         resourceId = createdRes?.id ? String(createdRes.id) : null;
       }
 
-      if (resourceId && (rawEmail || normalizedPhone)) {
-        await db.from("provider_profiles").upsert(
+      if (resourceId && (rawEmail || normalizedPhone || rawSpecialty)) {
+        const { error: ppErr } = await db.from("provider_profiles").upsert(
           {
             organization_id: organization.id,
             resource_id: resourceId,
-            display_name: displayName,
-            specialty: rawSpecialty,
-            email: rawEmail,
-            phone: normalizedPhone,
+            specialization: rawSpecialty || null,
+            contact_email: rawEmail || null,
+            contact_phone: normalizedPhone || null,
           },
           { onConflict: "resource_id" }
         );
+        if (ppErr) console.warn("[Network] provider_profiles upsert warning:", ppErr.message);
       }
 
       if (resourceId && startTime && endTime && startTime < endTime) {
@@ -289,7 +289,7 @@ export async function POST(request: Request) {
         }
       }
 
-      const linkStatus = docRow.claim_status === "claimed" && reusedExisting ? "pending" : "active";
+      const linkStatus = reusedExisting ? "pending" : "active";
       await db.from("doctor_clinic_links").upsert(
         {
           doctor_id: docRow.id,
@@ -596,8 +596,17 @@ export async function POST(request: Request) {
         const ids = rows.map((r: any) => String(r.id));
         await db
           .from("appointments")
-          .update({ reschedule_status: "awaiting_patient_choice", updated_at: new Date().toISOString() })
+          .update({
+            status: "rescheduling_required",
+            reschedule_status: "awaiting_patient_choice",
+            updated_at: new Date().toISOString(),
+          })
           .in("id", ids);
+        await db
+          .from("reminder_events")
+          .update({ status: "cancelled", updated_at: new Date().toISOString() })
+          .in("appointment_id", ids)
+          .eq("status", "scheduled");
       }
 
       // Block future slots across selected (or all) active linked chambers

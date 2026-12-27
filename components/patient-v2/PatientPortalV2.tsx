@@ -68,10 +68,10 @@ export function PatientPortalV2({ token }: { token: string }) {
   const [familyMembers, setFamilyMembers] = useState<FamilyMemberV2[]>([]);
   const [activeFamilyId, setActiveFamilyId] = useState<string>("self");
   const [doseListsByMember, setDoseListsByMember] = useState<Record<string, DoseItemV2[]>>({});
-  const [vitalByMember, setVitalByMember] = useState<Record<string, VitalReadingV2>>(() =>
+  const [vitalByMember, setVitalByMember] = useState<Record<string, VitalReadingV2>>((): Record<string, VitalReadingV2> =>
     isDemo ? { self: { bp: "120/78", sugar: "98", weight: "71.0" } } : {}
   );
-  const [hydrationByMember, setHydrationByMember] = useState<Record<string, number>>(() =>
+  const [hydrationByMember, setHydrationByMember] = useState<Record<string, number>>((): Record<string, number> =>
     isDemo ? { self: 1250 } : {}
   );
   const [careCoins, setCareCoins] = useState<number>(() => (isDemo ? 120 : 0));
@@ -335,7 +335,7 @@ export function PatientPortalV2({ token }: { token: string }) {
 
       if (!silent) setChatLoading(true);
       try {
-        const scopeParam = chatScope === "clinic_desk" ? "clinic_desk" : "doctor";
+        const scopeParam = chatScope === "clinic_desk" ? "clinic_desk" : chatScope === "emergency" ? "emergency" : "doctor";
         const orgParam = selectedChatOrgId ? `&org_id=${encodeURIComponent(selectedChatOrgId)}` : "";
         const res = await fetch(`/api/patient/portal/chat?scope=${scopeParam}${orgParam}`, {
           credentials: "same-origin",
@@ -453,8 +453,8 @@ export function PatientPortalV2({ token }: { token: string }) {
         credentials: "same-origin",
         body: JSON.stringify({
           text,
-          scope: chatScope,
-          organizationId: selectedChatOrgId || undefined,
+          chatScope: chatScope,
+          org_id: selectedChatOrgId || undefined,
         }),
       });
       if (!res.ok) {

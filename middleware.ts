@@ -66,6 +66,12 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(url);
   }
   
+  const safeNextPath = (raw: string | null | undefined, fallback = "/app"): string => {
+    const val = String(raw || "").trim();
+    if (!val.startsWith("/") || val.startsWith("//") || val.startsWith("/\\")) return fallback;
+    return val;
+  };
+
   // Protect specific UI directories
   const isProtectedRoute = 
     url.pathname.startsWith('/app') || 
@@ -75,29 +81,31 @@ export async function middleware(request: NextRequest) {
     
   if (isProtectedRoute && !user) {
     url.pathname = '/login';
-    url.searchParams.set('next', request.nextUrl.pathname);
+    url.searchParams.set('next', `${request.nextUrl.pathname}${request.nextUrl.search}`);
     return NextResponse.redirect(url);
   }
 
   // Redirect authenticated users away from login
   if (url.pathname === '/login' && user) {
-    url.pathname = '/app';
-    return NextResponse.redirect(url);
+    const nextDest = safeNextPath(request.nextUrl.searchParams.get('next'), '/app');
+    const redirectUrl = new URL(nextDest, request.url);
+    return NextResponse.redirect(redirectUrl);
   }
 
   // Security Headers & Content Security Policy (S2-08, S2-09)
   const cspHeader = `
     default-src 'self';
-    script-src 'self' 'unsafe-eval' 'unsafe-inline' https://checkout.razorpay.com https://va.vercel-scripts.com https://connect.facebook.net https://sdk.cashfree.com;
+    script-src 'self' 'unsafe-eval' 'unsafe-inline' https://checkout.razorpay.com https://cdn.razorpay.com https://va.vercel-scripts.com https://connect.facebook.net https://sdk.cashfree.com;
     style-src 'self' 'unsafe-inline' https://fonts.googleapis.com;
     font-src 'self' https://fonts.gstatic.com data:;
     img-src 'self' data: blob: https:;
     media-src 'self' data: blob:;
-    connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.razorpay.com https://*.vercel-insights.com https://graph.facebook.com https://*.facebook.com https://connect.facebook.net https://*.cashfree.com https://cal.com https://*.cal.com;
+    worker-src 'self' blob:;
+    connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.razorpay.com https://*.razorpay.com https://*.sentry.io https://*.ingest.sentry.io https://*.ingest.us.sentry.io https://*.ingest.de.sentry.io https://*.vercel-insights.com https://graph.facebook.com https://*.facebook.com https://connect.facebook.net https://*.cashfree.com https://cal.com https://*.cal.com;
     frame-src 'self' https://api.razorpay.com https://checkout.razorpay.com https://www.facebook.com https://web.facebook.com https://*.cashfree.com https://cal.com https://*.cal.com;
     object-src 'none';
     base-uri 'self';
-    form-action 'self';
+    form-action 'self' https://api.razorpay.com https://checkout.razorpay.com https://*.cashfree.com;
     frame-ancestors 'none';
   `.replace(/\s{2,}/g, ' ').trim();
 

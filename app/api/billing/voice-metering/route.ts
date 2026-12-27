@@ -149,6 +149,13 @@ export async function POST(req: NextRequest) {
       durationSeconds
     );
 
+    if (!deduction.success) {
+      return NextResponse.json(
+        { success: false, error: "VOICE_DEDUCTION_REJECTED", deduction },
+        { status: 402 }
+      );
+    }
+
     // 5. Update voice call log with verified cost and deduction confirmation
     const { error: updateError } = await supabaseAdmin
       .from("voice_call_logs")

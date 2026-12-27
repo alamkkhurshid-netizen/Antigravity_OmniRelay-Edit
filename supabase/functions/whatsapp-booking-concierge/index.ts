@@ -329,7 +329,7 @@ Deno.serve(async (req) => {
       content: interactive
         ? { version: "1", type: "data", kind: "interactive", text: body, data: interactive }
         : { version: "1", type: "text", kind: "text", text: body },
-      status: { pending: queuedAt, source: "booking_concierge" },
+      status: { sending: queuedAt, source: "booking_concierge" },
       timestamp: queuedAt,
     }).select("id").single();
     if (error) console.error("Message insert error:", error);

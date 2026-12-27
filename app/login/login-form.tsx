@@ -39,13 +39,21 @@ function LoginFormInner() {
   const onboardingQuery = onboardingParams.toString();
   const onboardingUrl = onboardingQuery ? `/onboarding?${onboardingQuery}` : "/onboarding";
 
+  const safeNext = (raw: string | null | undefined, fallback = "/app"): string => {
+    const val = String(raw || "").trim();
+    if (!val.startsWith("/") || val.startsWith("//") || val.startsWith("/\\") || /[\r\n\0]/.test(val)) {
+      return fallback;
+    }
+    return val;
+  };
+
   useEffect(() => {
     // If redirected with an access token in the hash, establish session and redirect
     if (typeof window !== "undefined" && window.location.hash.includes("access_token")) {
       const supabase = createClient();
       supabase.auth.getSession().then(({ data: { session } }) => {
         if (session) {
-          const nextUrl = new URLSearchParams(window.location.search).get("next") || "/app/integrations";
+          const nextUrl = safeNext(new URLSearchParams(window.location.search).get("next"), "/app/integrations");
           window.location.assign(nextUrl);
         }
       });
@@ -104,7 +112,7 @@ function LoginFormInner() {
       } else {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
         if (!error) {
-          const nextUrl = searchParams.get("next") || "/app";
+          const nextUrl = safeNext(searchParams.get("next"), "/app");
           window.location.assign(nextUrl);
         } else {
           setMessage(error.message);
@@ -123,11 +131,11 @@ function LoginFormInner() {
     setSuccessNotice("");
     try {
       const supabase = createClient();
-      const nextTarget = mode === "signup" ? onboardingUrl : (searchParams.get("next") || "/app");
+      const nextTarget = mode === "signup" ? onboardingUrl : safeNext(searchParams.get("next"), "/app");
       const { error } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: {
-          redirectTo: `${window.location.origin}/auth/callback?next=${nextTarget}`,
+          redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(nextTarget)}`,
         },
       });
       if (error) setMessage(error.message);

@@ -365,11 +365,10 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
-    const { supabase, organization } = await getWorkspace();
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user || !organization) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    const { requireClinicMember } = await import("@/lib/workspace");
+    const gate = await requireClinicMember("admin");
+    if (!gate.ok) return NextResponse.json({ error: gate.error }, { status: gate.status });
+    const { supabase, organization } = gate;
 
     const body = await request.json().catch(() => ({}));
     const action = String(body.action ?? "activate_all");

@@ -42,20 +42,27 @@ export async function GET(
       if (!/^[a-zA-Z0-9_-]{4,80}$/.test(id)) {
         return NextResponse.json({ error: "Invalid invoice identifier format." }, { status: 400 });
       }
+      const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id);
+      const walletOrFilter = isUuid
+        ? `id.eq.${id},invoice_number.eq.${id},razorpay_order_id.eq.${id},razorpay_payment_id.eq.${id}`
+        : `invoice_number.eq.${id},razorpay_order_id.eq.${id},razorpay_payment_id.eq.${id}`;
       const { data: foundTx } = await admin
         .schema("billing")
         .from("wallet_transactions")
         .select("id, organization_id, amount_paise, gst_amount_paise, razorpay_payment_id, razorpay_order_id, invoice_number, status, created_at, metadata")
-        .or(`id.eq.${id},invoice_number.eq.${id},razorpay_order_id.eq.${id},razorpay_payment_id.eq.${id}`)
+        .eq("status", "completed")
+        .or(walletOrFilter)
         .maybeSingle();
       tx = foundTx;
 
       // Also support SaaS subscription order IDs from saas_billing_orders (zero extra storage)
       if (!tx) {
+        const saasOrFilter = isUuid ? `id.eq.${id},provider_order_id.eq.${id}` : `provider_order_id.eq.${id}`;
         const { data: saasOrder } = await admin
           .from("saas_billing_orders")
           .select("id, organization_id, plan_id, amount_paise, base_amount_paise, gst_amount_paise, customer_gstin, provider_order_id, provider_payment_id, status, paid_at, created_at")
-          .or(`id.eq.${id},provider_order_id.eq.${id}`)
+          .eq("status", "paid")
+          .or(saasOrFilter)
           .maybeSingle();
         if (saasOrder) {
           const totalPaise = saasOrder.amount_paise || 0;

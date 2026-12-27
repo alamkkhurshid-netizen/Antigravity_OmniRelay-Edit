@@ -33,10 +33,17 @@ async function finish(item: Delivery, result: "delivered" | "failed", reason?: s
   }).eq("id", item.delivery_id).eq("status", "processing");
 }
 
+function safeEq(a: string, b: string) {
+  if (a.length !== b.length) return false;
+  let d = 0;
+  for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return d === 0;
+}
+
 Deno.serve(async (request) => {
   try {
-    const token = request.headers.get("authorization")?.replace("Bearer ", "");
-    if (!token || token !== serviceKey) return Response.json({ error: "Unauthorized" }, { status: 401 });
+    const token = request.headers.get("authorization")?.replace("Bearer ", "") ?? "";
+    if (!token || !safeEq(token, serviceKey)) return Response.json({ error: "Unauthorized" }, { status: 401 });
     if (!vapidSubject || !vapidPublicKey || !vapidPrivateKey) {
       console.error("Device push dispatch is unavailable: VAPID configuration is missing.");
       return Response.json({ error: "Web Push VAPID configuration is required." }, { status: 503 });

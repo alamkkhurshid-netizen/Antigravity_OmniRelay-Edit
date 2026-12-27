@@ -36,6 +36,7 @@ function getSigningSecret(): string {
 
   // Domain-separated HKDF-style derivation if dedicated secret is unset
   const fallbackBase =
+    String(process.env.SUPABASE_SECRET_KEY ?? "").trim() ||
     String(process.env.SUPABASE_SERVICE_ROLE_KEY ?? "").trim() ||
     String(process.env.WHATSAPP_APP_SECRET ?? "").trim();
   if (fallbackBase.length >= 16) {
@@ -120,6 +121,31 @@ export function verifyCopilotProposal(params: {
   }
 
   return { ok: true, data: parsed };
+}
+
+export async function claimCopilotProposalAtomically(data: SignedCopilotProposalData): Promise<boolean> {
+  const replayKey = `${data.organizationId}:${data.idempotencyKey}`;
+  if (consumedKeys.has(replayKey)) return false;
+  try {
+    const { createAdminClient } = await import("@/lib/supabase/admin");
+    const admin = createAdminClient();
+    const { data: claimed, error } = await admin.rpc("claim_copilot_proposal_once", {
+      p_idempotency_key: replayKey,
+      p_organization_id: data.organizationId,
+      p_user_id: data.userId,
+      p_action: data.actionType,
+      p_expires_at: new Date(data.expiresAt).toISOString(),
+    });
+    if (!error && claimed === false) return false;
+    if (!error && claimed === true) {
+      consumedKeys.set(replayKey, data.expiresAt || Date.now() + PROPOSAL_TTL_MS);
+      return true;
+    }
+  } catch {
+    // Fallback to in-memory map if admin env is absent in isolated unit tests
+  }
+  consumedKeys.set(replayKey, data.expiresAt || Date.now() + PROPOSAL_TTL_MS);
+  return true;
 }
 
 export function markCopilotProposalConsumed(organizationId: string, idempotencyKey: string) {

@@ -55,7 +55,7 @@ const clinicsGraph = graph([
     description:
       "24/7 multilingual AI voice receptionist, calendar-aware WhatsApp OPD booking, Connected Healthcare Network (DOC-ID / CLN-ID / PAT-ID), and Patient Care Pass PWA.",
     serviceType: "Clinic Automation & Healthcare CRM",
-    price: "399",
+    price: "999",
     audience: ["Clinics", "Polyclinics", "Hospitals", "Diagnostic Centres"],
   }),
   {
@@ -68,7 +68,7 @@ const clinicsGraph = graph([
     publisher: orgRef(),
     description:
       "24/7 multilingual AI Voice Receptionist, WhatsApp appointment booking, Connected Healthcare Network (DOC-ID / CLN-ID / PAT-ID), Care Pass PWA, and automated follow-ups for clinics and hospitals.",
-    offers: inrOffer("399", "Clinic CRM"),
+    offers: inrOffer("999", "Clinic Core"),
   },
 ]);
 

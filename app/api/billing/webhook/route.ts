@@ -117,6 +117,10 @@ export async function POST(request: Request) {
       if (rzpEvent === "payment.failed" || rzpEvent === "subscription.halted" || rzpEvent === "subscription.cancelled") {
         const entity = payload.payload?.payment?.entity || payload.payload?.subscription?.entity || {};
         const rzpOrgId = entity.notes?.organization_id;
+        const noteKind = String(entity.notes?.kind || "");
+        if (noteKind === "wallet_topup") {
+          return NextResponse.json({ received: true, ignored_wallet_topup_failure: true });
+        }
         if (rzpOrgId) {
           const transition = rzpEvent === "subscription.cancelled" ? "cancelled" : "payment_failed";
           const dunning = await handleSubscriptionTransition(String(rzpOrgId), transition, {

@@ -212,7 +212,7 @@ export async function dispatchVoiceQuotaAlertIfNeeded(
   try {
     const [{ data: org }, { data: profile }] = await Promise.all([
       admin.from("organizations").select("name, extra").eq("id", organizationId).maybeSingle(),
-      admin.from("onboarding_profiles").select("email, phone").eq("organization_id", organizationId).maybeSingle(),
+      admin.from("onboarding_profiles").select("email, primary_phone").eq("organization_id", organizationId).maybeSingle(),
     ]);
     const extra = (org?.extra || {}) as Record<string, any>;
     const billingEmail = extra?.billing?.email || profile?.email;
@@ -231,7 +231,7 @@ export async function dispatchVoiceQuotaAlertIfNeeded(
 
     const phoneId = process.env.WHATSAPP_PHONE_ID;
     const token = process.env.WHATSAPP_SYSTEM_TOKEN;
-    const contactPhone = String(extra?.billing?.phone || profile?.phone || "").replace(/\D/g, "");
+    const contactPhone = String(extra?.billing?.phone || profile?.primary_phone || "").replace(/\D/g, "");
     if (phoneId && token && contactPhone.length >= 10) {
       const to = contactPhone.length === 10 ? `91${contactPhone}` : contactPhone;
       await fetch(`https://graph.facebook.com/v21.0/${phoneId}/messages`, {

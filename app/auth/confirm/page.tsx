@@ -10,7 +10,11 @@ export default function AuthConfirmPage() {
     let active = true;
     const supabase = createClient();
     const urlParams = new URLSearchParams(window.location.search);
-    const nextPath = urlParams.get("next") || "/app/integrations";
+    const rawNext = String(urlParams.get("next") || "").trim();
+    const nextPath =
+      rawNext.startsWith("/") && !rawNext.startsWith("//") && !rawNext.startsWith("/\\") && !/[\r\n\0]/.test(rawNext)
+        ? rawNext
+        : "/app/integrations";
     const shareParam = urlParams.get("_vercel_share");
     const nextUrl = shareParam
       ? `${nextPath}${nextPath.includes("?") ? "&" : "?"}_vercel_share=${encodeURIComponent(shareParam)}`

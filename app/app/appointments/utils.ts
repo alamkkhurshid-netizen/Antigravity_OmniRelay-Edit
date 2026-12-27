@@ -19,13 +19,13 @@ export function dateKey(value: Date) {
 }
 
 export function addDays(key: string, amount: number) {
-  const value = new Date(`${key}T00:00:00+05:30`);
-  value.setDate(value.getDate() + amount);
+  const value = new Date(`${key}T12:00:00+05:30`);
+  value.setUTCDate(value.getUTCDate() + amount);
   return dateKey(value);
 }
 
 export function longDate(key: string) {
-  return new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", weekday: "long", day: "numeric", month: "long" }).format(new Date(`${key}T00:00:00+05:30`));
+  return new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", weekday: "long", day: "numeric", month: "long" }).format(new Date(`${key}T12:00:00+05:30`));
 }
 
 export function buildSchedule(availability: Availability[], resourceId: string): DaySchedule[] {
@@ -36,7 +36,7 @@ export function buildSchedule(availability: Availability[], resourceId: string):
 }
 
 export function rulesFor(availability: Availability[], providerId: string, date: string, chamberId: string) {
-  const weekday=new Date(`${date}T00:00:00+05:30`).getDay();
+  const weekday = new Date(`${date}T12:00:00+05:30`).getUTCDay();
   const matching=availability.filter(item=>item.resource_id===providerId&&item.weekday===weekday&&(item.location_id===chamberId||item.location_id===null));
   return matching.filter(item=>item.location_id===chamberId||!matching.some(exact=>exact.location_id===chamberId&&exact.start_time===item.start_time&&exact.end_time===item.end_time));
 }

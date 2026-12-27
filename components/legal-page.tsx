@@ -11,7 +11,7 @@ export function LegalPage({
   eyebrow,
   title,
   summary,
-  updated = "28 July 2026",
+  updated = "27 December 2026",
   sections,
 }: {
   eyebrow: string;
@@ -27,6 +27,7 @@ export function LegalPage({
         <nav aria-label="Legal navigation">
           <Link href="/privacy">Privacy</Link>
           <Link href="/terms">Terms</Link>
+          <Link href="/refund-policy">Refunds</Link>
           <Link href="/data-deletion">Data deletion</Link>
           <Link className="legal-home-link" href="/">Return to Synthycon</Link>
         </nav>
@@ -39,11 +40,11 @@ export function LegalPage({
           <small>Effective and last updated: {updated}</small>
         </div>
         <aside>
-          <span>PRIVACY CONTACT</span>
-          <a href="mailto:therasynergybiomedex@gmail.com">
-            therasynergybiomedex@gmail.com
+          <span>PRIVACY &amp; GRIEVANCE CONTACT</span>
+          <a href="mailto:support@synthycon.com">
+            support@synthycon.com
           </a>
-          <p>For privacy questions, access requests or account deletion.</p>
+          <p>THERASYNERGY BIOMEDEX LLP (LLPIN: ACJ-4420 · GSTIN: 19AAWFT8498B1Z8). Privacy, refund, and DPDP data deletion requests.</p>
         </aside>
       </section>
       <div className="legal-layout">

@@ -7,6 +7,9 @@ interface DispatchResult {
   delivered: number;
   failed: number;
   skipped: number;
+  remaining?: number;
+  autoPaused?: boolean;
+  autoPausedReason?: string;
   error?: string;
 }
 
@@ -31,6 +34,8 @@ export async function executeCampaignDispatch(
       message_note,
       audience_filter,
       template_id,
+      frequency_cap_hours,
+      scheduled_for,
       sent_count,
       delivered_count,
       failed_count,
@@ -75,6 +80,7 @@ export async function executeCampaignDispatch(
     try {
       const { data: vaultToken } = await admin.rpc("get_whatsapp_access_token", {
         p_organization_id: organizationId,
+        p_phone_number_id: phoneId,
       });
       if (vaultToken && typeof vaultToken === "string") {
         accessToken = vaultToken;
@@ -139,18 +145,39 @@ export async function executeCampaignDispatch(
       .maybeSingle();
     if (futureNext?.scheduled_for) {
       await admin.from("campaigns").update({ status: "scheduled", scheduled_for: futureNext.scheduled_for, updated_at: now }).eq("id", campaignId);
-      return { ok: true, total: 0, sent: 0, delivered: 0, failed: 0, skipped: 0, remaining: true };
+      return { ok: true, total: 0, sent: 0, delivered: 0, failed: 0, skipped: 0, remaining: 1 };
     }
     await admin.from("campaigns").update({ status: "completed", updated_at: now }).eq("id", campaignId);
     return { ok: true, total: 0, sent: 0, delivered: 0, failed: 0, skipped: 0, remaining: 0 };
   }
 
-  // 5. Fetch Opt-outs
+  // 5. Fetch Opt-outs & Layer-3 Patient App Preferences
   const { data: optOuts } = await admin
     .from("communication_opt_outs")
     .select("address, scope")
     .eq("organization_id", organizationId)
     .eq("channel", "whatsapp");
+
+  const phoneVariants = Array.from(
+    new Set(
+      recipients.flatMap((r) => {
+        const d10 = digits(r.recipient_address).slice(-10);
+        return d10.length === 10 ? [d10, `91${d10}`, `+91${d10}`] : [];
+      })
+    )
+  );
+  const layer3BlockedPhones = new Set<string>();
+  if (phoneVariants.length > 0 && campaign.campaign_type !== "emergency") {
+    const { data: paRows } = await admin
+      .from("patient_accounts")
+      .select("phone_e164, clinic_broadcast_opt_in")
+      .in("phone_e164", phoneVariants.slice(0, 500));
+    for (const pa of paRows ?? []) {
+      if (pa.clinic_broadcast_opt_in === false) {
+        layer3BlockedPhones.add(digits(String(pa.phone_e164 || "")).slice(-10));
+      }
+    }
+  }
 
   // 6. Pre-calculate doctor context for emergency campaigns
   let emergencyContextNote = campaign.message_note || campaign.name;
@@ -222,10 +249,14 @@ export async function executeCampaignDispatch(
       continue;
     }
 
-    // Check consent
-    const consentActive = item.consent_basis === "marketing"
-      ? rawPatient?.marketing_consent !== false
-      : rawPatient?.care_communications_consent !== false;
+    // Check Layer 2 (clinic profile consent) + Layer 3 (Care Pass broadcast toggle) fail-closed
+    const last10 = cleanAddress.slice(-10);
+    const layer3Blocked = campaign.campaign_type !== "emergency" && layer3BlockedPhones.has(last10);
+    const consentActive = !layer3Blocked && (
+      item.consent_basis === "marketing"
+        ? rawPatient?.marketing_consent === true
+        : rawPatient?.care_communications_consent === true
+    );
 
     if (!consentActive) {
       await admin.from("campaign_recipients").update({
@@ -318,18 +349,16 @@ export async function executeCampaignDispatch(
       if (metaRes.ok && metaResult.messages?.[0]?.id) {
         const metaMessageId = metaResult.messages[0].id;
         await admin.from("campaign_recipients").update({
-          status: "delivered",
+          status: "sent",
           provider_message_id: metaMessageId,
           sent_at: new Date().toISOString(),
-          delivered_at: new Date().toISOString(),
           updated_at: new Date().toISOString(),
         }).eq("id", item.id);
         sent++;
-        delivered++;
       } else {
         const metaCode = Number(metaResult.error?.code || 0);
         const metaError = metaResult.error?.message || "Meta template dispatch failed";
-        console.warn(`[Campaign Dispatch] Recipient ${cleanAddress} failed (code=${metaCode}):`, metaError);
+        console.warn(`[Campaign Dispatch] Recipient ${item.id} failed (code=${metaCode}):`, metaError);
         await admin.from("campaign_recipients").update({
           status: "failed",
           failure_reason: metaError,
@@ -388,9 +417,8 @@ export async function executeCampaignDispatch(
   if (nextStatus === "completed" && rawFilter?.storagePath) {
     try {
       const bucket = rawFilter.storageBucket || "creative-assets";
-      await admin.storage.from(bucket).remove([rawFilter.storagePath]);
       if (bucket !== "clinical-documents") {
-        await admin.storage.from("clinical-documents").remove([rawFilter.storagePath]).catch(() => {});
+        await admin.storage.from(bucket).remove([rawFilter.storagePath]);
       }
       console.log(`[Campaign Dispatch] Cleaned up temporary campaign media from ${bucket}: ${rawFilter.storagePath}`);
     } catch (cleanupErr) {

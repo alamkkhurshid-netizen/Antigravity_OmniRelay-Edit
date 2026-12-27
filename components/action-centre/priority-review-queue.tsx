@@ -16,7 +16,7 @@ interface PriorityReviewQueueProps {
   coordinate: (item: ExceptionItem, action: "claim"|"review"|"release") => void;
   updateTask: (item: ExceptionItem, status: "in_progress"|"completed") => void;
   retry: (item: ExceptionItem) => void;
-  resolveCarrierRecovery?: (item: ExceptionItem, action: "resolve" | "retry") => void;
+  resolveCarrierRecovery?: (item: ExceptionItem, action: "claim" | "resolve" | "retry") => void;
   resolveEmergencyRecipient?: (item: ExceptionItem) => void;
   resolveScheduleDisruption?: (item: ExceptionItem) => void;
 }
@@ -234,7 +234,7 @@ export function PriorityReviewQueue({
                   ) : item.kind === "carrier_recovery" ? (
                     <>
                       {!claimedByYou && !claimedByOther && (
-                        <button className={`${buttonBase} border border-slate-200 bg-white text-slate-700 hover:bg-slate-50`} type="button" onClick={() => coordinate(item, "claim")} disabled={working === item.id}>
+                        <button className={`${buttonBase} border border-slate-200 bg-white text-slate-700 hover:bg-slate-50`} type="button" onClick={() => resolveCarrierRecovery?.(item, "claim")} disabled={working === item.id}>
                           {working === item.id ? "Claiming…" : "Claim recovery task"}
                         </button>
                       )}

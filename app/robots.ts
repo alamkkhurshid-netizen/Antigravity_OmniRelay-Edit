@@ -18,6 +18,8 @@ const ALLOW_PATHS = [
   "/llms.txt",
   "/privacy",
   "/terms",
+  "/refund-policy",
+  "/data-deletion",
 ];
 
 const DISALLOW_PATHS = [
@@ -33,6 +35,12 @@ const DISALLOW_PATHS = [
   "/booking/",
   "/voice-audit/",
   "/audit/",
+  "/verify/",
+  "/camp/",
+  "/review/",
+  "/doc/",
+  "/r/",
+  "/legacy-home",
 ];
 
 export default function robots(): MetadataRoute.Robots {

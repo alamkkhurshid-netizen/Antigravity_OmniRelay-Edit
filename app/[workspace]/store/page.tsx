@@ -16,28 +16,33 @@ export default async function PublicStorefrontPage({
   const { workspace } = await params;
   const admin = createAdminClient();
 
-  // 1. Resolve organization by ID or slug
+  // 1. Resolve organization strictly by UUID or exact name/slug (no PostgREST .or() interpolation)
   const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(workspace);
-  let orgQuery = admin.from("organizations").select("id, name, extra");
-
+  let org: { id: string; name: string; extra: unknown } | null = null;
   if (isUuid) {
-    orgQuery = orgQuery.eq("id", workspace);
+    const { data } = await admin.from("organizations").select("id, name, extra").eq("id", workspace).maybeSingle();
+    org = data;
   } else {
-    orgQuery = orgQuery.or(`id.eq.${workspace},name.ilike.%${workspace}%`);
+    const cleanName = decodeURIComponent(workspace).replace(/[,()*%]/g, " ").trim();
+    if (cleanName) {
+      const { data } = await admin.from("organizations").select("id, name, extra").ilike("name", cleanName).limit(1).maybeSingle();
+      org = data;
+    }
   }
 
-  const { data: org, error: orgErr } = await orgQuery.maybeSingle();
-
-  if (orgErr || !org) {
+  if (!org) {
     notFound();
   }
 
   const orgExtra = (org.extra || {}) as Record<string, unknown>;
+  if (orgExtra.business_category !== "Retail & e-commerce" && orgExtra.whatsapp_catalog_enabled !== true) {
+    notFound();
+  }
   const storePhone = String(
     orgExtra.whatsapp_phone ||
     orgExtra.phone ||
     orgExtra.support_phone ||
-    "919876543210"
+    ""
   );
 
   // 2. Fetch active products

@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { CheckCircle2, ShieldAlert, Syringe } from "lucide-react";
 import { createServiceAdminClient } from "@/lib/patient/security";
@@ -9,6 +10,11 @@ import {
 import { PrintCertificateButton } from "@/components/immunization/print-certificate-button";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Immunization Verification | Synthycon",
+  robots: { index: false, follow: false },
+};
 
 export default async function VerifyVaccineCertificatePage({
   params,
@@ -42,6 +48,8 @@ export default async function VerifyVaccineCertificatePage({
           patientId: String(rec.patient_id),
           vaccineName: String(rec.vaccine_name),
           administeredDateIso: String(rec.administered_at),
+          doseLabel: rec.dose_label ? String(rec.dose_label) : null,
+          batchLotNumber: rec.batch_lot_number ? String(rec.batch_lot_number) : null,
         });
 
         if (verified) {

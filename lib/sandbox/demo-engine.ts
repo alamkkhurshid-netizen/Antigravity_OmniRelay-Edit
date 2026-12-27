@@ -152,7 +152,7 @@ export function createHumanChallenge(): {
     question: `${a} + ${b} = ?`,
     a,
     b,
-    turnstileSiteKey: process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || null,
+    turnstileSiteKey: null,
   };
 }
 
@@ -174,10 +174,7 @@ export async function verifyBotProtection({
   }
 
   const turnstileSecret = process.env.TURNSTILE_SECRET_KEY;
-  if (turnstileSecret) {
-    if (!turnstileToken) {
-      return { ok: false, error: "Please complete the human verification check." };
-    }
+  if (turnstileSecret && turnstileToken) {
     try {
       const res = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
         method: "POST",

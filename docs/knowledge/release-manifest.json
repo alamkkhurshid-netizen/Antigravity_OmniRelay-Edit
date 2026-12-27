@@ -1,7 +1,29 @@
 {
   "schema_version": 1,
-  "latest_release": "2026-12-26-ai-guide-product-mastery",
+  "latest_release": "2026-12-27-jan1-production-release-remediation",
   "releases": [
+    {
+      "id": "2026-12-27-jan1-production-release-remediation",
+      "record": "docs/knowledge/releases/2026-12-27-jan1-production-release-remediation.md",
+      "guide_reviewed_on": "2026-12-27",
+      "product_areas": [
+        "Jan 1 Production Security & Billing Hardening",
+        "Patient Portal v2/v3 & Direct Payment Verification",
+        "Quick Actions, Carrier Recovery & Network Parity",
+        "WhatsApp Template & Cron Reconciliation",
+        "Voice Microservice VPS & CI/CD Release Gates"
+      ],
+      "guide_articles": [
+        "quick-actions-command-bar",
+        "vaccines-immunization-cold-chain",
+        "reviews-geo-aeo-radar",
+        "reports-and-analytics-hub",
+        "missed-call-recovery-pipeline",
+        "pricing-plans-myna-voice"
+      ],
+      "rag_impact": "guide_only",
+      "verified_by": ["typecheck (0 errors)", "ESLint (0 errors)", "node --test suites", "validate:migrations", "test_pii_logging_guard.py (12/12)"]
+    },
     {
       "id": "2026-12-26-ai-guide-product-mastery",
       "record": "docs/knowledge/releases/2026-12-26-ai-guide-product-mastery.md",

@@ -4,9 +4,10 @@ const serviceKey=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const db=createClient(url,serviceKey,{auth:{persistSession:false}});
 const digits=(value:string)=>value.replace(/\D/g,"");
 
+function safeEq(a:string,b:string){if(a.length!==b.length)return false;let d=0;for(let i=0;i<a.length;i++)d|=a.charCodeAt(i)^b.charCodeAt(i);return d===0;}
 Deno.serve(async(request)=>{
-  const token=request.headers.get("authorization")?.replace("Bearer ","");
-  if(!token||token!==serviceKey)return Response.json({error:"Unauthorized"},{status:401});
+  const token=request.headers.get("authorization")?.replace("Bearer ","")??"";
+  if(!token||!safeEq(token,serviceKey))return Response.json({error:"Unauthorized"},{status:401});
   const body=await request.json().catch(()=>({})) as {organization_id?:string};
   if(!body.organization_id)return Response.json({error:"Organization is required"},{status:400});
 
@@ -49,7 +50,7 @@ Deno.serve(async(request)=>{
   const checkout=new URL(run.checkout_url);
   const buttonSuffix=checkout.pathname.split("/").filter(Boolean).at(-1)??"";
   if(!buttonSuffix||checkout.pathname.split("/").filter(Boolean).at(-2)!=="pay")return fail("The controlled checkout link does not match the approved opaque payment route.");
-  const {data:message,error:messageError}=await db.from("messages").insert({organization_id:run.organization_id,conversation_id:verified.conversation_id,service:"whatsapp",organization_address:connection.external_phone_number_id,contact_address:phone,direction:"outgoing",content:{version:"1",type:"data",kind:"template",data:{name:template.provider_template_name,language:{code:template.language_code||"en"},components:[{type:"body",parameters:[{type:"text",text:"Synthetic Patient"},{type:"text",text:organization.name},{type:"text",text:"₹1.00"},{type:"text",text:"Deposit test"},{type:"text",text:"TEST-BOOKING"},{type:"text",text:"30 minutes"}]},{type:"button",sub_type:"url",index:"0",parameters:[{type:"text",text:buttonSuffix}]}]}},status:{pending:new Date().toISOString(),omnirelay_dispatch_key:key,acceptance_run_id:run.id,purpose:"deposit_acceptance"}}).select("id").single();
+  const {data:message,error:messageError}=await db.from("messages").insert({organization_id:run.organization_id,conversation_id:verified.conversation_id,service:"whatsapp",organization_address:connection.external_phone_number_id,contact_address:phone,direction:"outgoing",content:{version:"1",type:"data",kind:"template",data:{name:template.provider_template_name,language:{code:template.language_code||"en"},components:[{type:"body",parameters:[{type:"text",text:"Synthetic Patient"},{type:"text",text:"Doctor"},{type:"text",text:organization.name},{type:"text",text:"Deposit test (₹1.00)"},{type:"text",text:"TEST-BOOKING"},{type:"text",text:"30 minutes"}]}]}},status:{pending:new Date().toISOString(),omnirelay_dispatch_key:key,acceptance_run_id:run.id,purpose:"deposit_acceptance"}}).select("id").single();
   if(messageError||!message)return fail("The controlled payment prompt could not be queued.");
   await db.from("whatsapp_acceptance_test_runs").update({dispatch_message_id:message.id,updated_at:new Date().toISOString()}).eq("id",run.id).eq("lease_token",run.lease_token);
   return Response.json({processed:1,queued:1});

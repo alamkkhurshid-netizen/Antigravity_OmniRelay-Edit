@@ -30,14 +30,14 @@ export async function POST(request: Request) {
     referrer: body.referrer,
   });
 
-  const { error } = await admin
-    .from("appointments")
-    .update({ attribution_metadata: attribution })
-    .eq("booking_reference", ref)
-    .eq("manage_token", token);
+  const { data: rpcRes, error } = await admin.rpc("record_public_booking_attribution", {
+    p_booking_reference: ref,
+    p_manage_token: token,
+    p_attribution: attribution,
+  });
 
-  if (error) {
-    return NextResponse.json({ error: error.message }, { status: 400 });
+  if (error || !rpcRes) {
+    return NextResponse.json({ error: "Unable to record booking attribution." }, { status: 400 });
   }
   return NextResponse.json({ ok: true, attribution });
 }

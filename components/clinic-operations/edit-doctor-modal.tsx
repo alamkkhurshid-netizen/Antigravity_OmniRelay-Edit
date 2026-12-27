@@ -43,26 +43,24 @@ export function EditDoctorModal({
   onClose,
   onSave,
 }: EditDoctorModalProps) {
-  if (!doctor) return null;
-
-  // Form State
-  const [name, setName] = useState(doctor.name);
-  const [specialization, setSpecialization] = useState(doctor.specialization || "");
-  const [qualifications, setQualifications] = useState(doctor.qualifications || "");
-  const [registrationNumber, setRegistrationNumber] = useState(doctor.registrationNumber || "");
+  // Form State (unconditional hooks before early return)
+  const [name, setName] = useState(doctor?.name || "");
+  const [specialization, setSpecialization] = useState(doctor?.specialization || "");
+  const [qualifications, setQualifications] = useState(doctor?.qualifications || "");
+  const [registrationNumber, setRegistrationNumber] = useState(doctor?.registrationNumber || "");
   const [experienceYears, setExperienceYears] = useState<string>(
-    doctor.experienceYears !== null && doctor.experienceYears !== undefined
+    doctor?.experienceYears !== null && doctor?.experienceYears !== undefined
       ? String(doctor.experienceYears)
       : ""
   );
-  const [phone, setPhone] = useState(doctor.phone || "");
-  const [email, setEmail] = useState(doctor.email || "");
-  const [languages, setLanguages] = useState((doctor.languages || []).join(", "));
-  const [biography, setBiography] = useState(doctor.biography || "");
+  const [phone, setPhone] = useState(doctor?.phone || "");
+  const [email, setEmail] = useState(doctor?.email || "");
+  const [languages, setLanguages] = useState((doctor?.languages || []).join(", "));
+  const [biography, setBiography] = useState(doctor?.biography || "");
 
   // Shifts State
   const [shifts, setShifts] = useState(
-    (doctor.shifts || []).map((s) => ({
+    (doctor?.shifts || []).map((s) => ({
       id: s.id,
       weekday: s.weekday,
       start_time: s.startTime,
@@ -77,6 +75,8 @@ export function EditDoctorModal({
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+
+  if (!doctor) return null;
 
   const handleAddShift = () => {
     // Default to next logical day or Monday

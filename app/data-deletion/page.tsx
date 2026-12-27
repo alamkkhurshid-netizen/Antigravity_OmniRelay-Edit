@@ -3,19 +3,20 @@ import { LegalPage } from "@/components/legal-page";
 
 export const metadata: Metadata = {
   title: "User Data Deletion",
-  description: "Instructions for requesting deletion of data associated with Synthycon.",
+  description: "Instructions for requesting deletion of data associated with Synthycon (THERASYNERGY BIOMEDEX LLP).",
+  alternates: { canonical: "/data-deletion" },
 };
 
 const sections = [
   {
     title: "Request deletion",
     paragraphs: [
-      "You can request deletion of your Synthycon account and associated personal information by emailing therasynergybiomedex@gmail.com with the subject “Synthycon data deletion request”. Send the request from the email address connected to your Synthycon account whenever possible.",
+      "You can request deletion of your Synthycon account and associated personal information (processed by THERASYNERGY BIOMEDEX LLP, LLPIN: ACJ-4420, Kolkata) by emailing support@synthycon.com with the subject “Synthycon data deletion request”. Send the request from the email address connected to your Synthycon account whenever possible.",
       "Include your full name, account email, workspace or business name, and whether you want the entire account deleted or only information associated with a connected Meta, WhatsApp, Instagram or Facebook account. Do not send passwords, access tokens, payment credentials or medical documents by email.",
     ],
   },
   {
-    title: "If you contacted an Synthycon business",
+    title: "If you contacted a Synthycon business",
     paragraphs: [
       "If you are a patient, customer or guest who communicated with a business using Synthycon, contact that business first. The business controls its customer, booking and conversation records and can identify the correct information.",
       "You may also email us with the business name, your phone or channel identifier and an approximate interaction date. We will verify and route the request to the relevant business or assist it in completing the request.",
@@ -26,7 +27,7 @@ const sections = [
     items: [
       "Open Facebook or Meta Accounts Center and review Apps and Websites or Business Integrations.",
       "Select Synthycon and remove the permissions you no longer wish to grant.",
-      "Removing permissions stops future authorised access but does not by itself delete information already lawfully stored in an Synthycon workspace.",
+      "Removing permissions stops future authorised access but does not by itself delete information already lawfully stored in a Synthycon workspace.",
       "Submit the deletion request described above if you also want stored Synthycon data removed.",
     ],
   },
@@ -63,11 +64,11 @@ const sections = [
   {
     title: "Questions or complaints",
     paragraphs: [
-      "For questions about deletion, correction, access or privacy, email therasynergybiomedex@gmail.com. If you believe a request has not been handled appropriately, you may also contact the relevant business or an applicable data-protection authority.",
+      "For questions about deletion, correction, access or privacy, email support@synthycon.com. If you believe a request has not been handled appropriately, you may also contact the relevant business or an applicable data-protection authority.",
     ],
   },
 ];
 
 export default function DataDeletionPage() {
-  return <LegalPage eyebrow="PRIVACY · USER CONTROL" title="User Data Deletion" summary="A clear process for removing an Synthycon account, connected Meta data or customer information held in a business workspace." sections={sections}/>;
+  return <LegalPage eyebrow="PRIVACY · USER CONTROL" title="User Data Deletion" summary="A clear process for removing a Synthycon account, connected Meta data or customer information held in a business workspace." sections={sections}/>;
 }

@@ -10,7 +10,7 @@ export async function POST(req: Request) {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    const { data: isOperator } = await supabase.rpc("is_platform_operator", { required_role: "oem_admin" });
+    const { data: isOperator } = await supabase.rpc("is_oem_operator");
     if (!isOperator) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
     // 1. Identify Churn Risk Organizations

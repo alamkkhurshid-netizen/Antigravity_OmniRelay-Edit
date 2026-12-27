@@ -17,8 +17,10 @@ function VoiceAuditApproveInner() {
 
   useEffect(() => {
     if (!token) {
-      setError("Missing approval token.");
-      setLoading(false);
+      queueMicrotask(() => {
+        setError("Missing approval token.");
+        setLoading(false);
+      });
       return;
     }
     fetch(`/api/voice/audit/approve?token=${encodeURIComponent(token)}`)

@@ -114,18 +114,10 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
-    const { supabase, organization } = await getWorkspace();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-
-    if (!user) {
-      return NextResponse.json({ error: "Authentication required." }, { status: 401 });
-    }
-
-    if (!organization) {
-      return NextResponse.json({ error: "Workspace organization not found." }, { status: 404 });
-    }
+    const { requireClinicMember } = await import("@/lib/workspace");
+    const gate = await requireClinicMember("admin");
+    if (!gate.ok) return NextResponse.json({ error: gate.error }, { status: gate.status });
+    const { supabase, organization } = gate;
 
     const voiceEnt = await checkFeatureEntitlement(organization.id, "voice_ai_agent");
     if (!voiceEnt.allowed) {

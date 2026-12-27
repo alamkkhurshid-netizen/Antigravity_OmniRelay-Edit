@@ -5,9 +5,10 @@ const db=createClient(url,serviceKey,{auth:{persistSession:false}});
 const digits=(value:string)=>value.replace(/\D/g,"");
 type Dispatch={id:string;organization_id:string;resource_id:string;availability_rule_id:string;shift_date:string;shift_starts_at:string;recipient_phone:string;booking_count:number;attempts:number;max_attempts:number};
 async function release(item:Dispatch,reason:string,retryable=true){const exhausted=item.attempts>=item.max_attempts;await db.from("doctor_queue_dispatches").update({status:retryable&&!exhausted?"failed":"failed",next_attempt_at:retryable&&!exhausted?new Date(Date.now()+Math.min(60,item.attempts*10)*60000).toISOString():null,failure_reason:reason,updated_at:new Date().toISOString()}).eq("id",item.id).eq("status","processing");}
+function safeEq(a:string,b:string){if(a.length!==b.length)return false;let d=0;for(let i=0;i<a.length;i++)d|=a.charCodeAt(i)^b.charCodeAt(i);return d===0;}
 Deno.serve(async(request)=>{
-  const token=request.headers.get("authorization")?.replace("Bearer ","");
-  if(!token||token!==serviceKey)return Response.json({error:"Unauthorized"},{status:401});
+  const token=request.headers.get("authorization")?.replace("Bearer ","")??"";
+  if(!token||!safeEq(token,serviceKey))return Response.json({error:"Unauthorized"},{status:401});
 
   // Runtime control check before claiming doctor queue dispatches
   const { data: controls } = await db
@@ -58,7 +59,8 @@ Deno.serve(async(request)=>{
     const key=`doctor-queue:${item.id}:attempt:${item.attempts}`;
     const {data:existing}=await db.from("messages").select("id").eq("organization_id",item.organization_id).contains("status",{omnirelay_dispatch_key:key}).maybeSingle();
     if(existing){await db.from("doctor_queue_dispatches").update({status:"queued",message_id:existing.id,next_attempt_at:null,failure_reason:null,updated_at:new Date().toISOString()}).eq("id",item.id);queued++;continue;}
-    const {data:message,error:messageError}=await db.from("messages").insert({organization_id:item.organization_id,conversation_id:conversation.id,service:"whatsapp",organization_address:orgAddress.address,contact_address:phone,direction:"outgoing",content:{version:"1",type:"data",kind:"template",data:{name:template.provider_template_name,language:{code:template.language_code||"en"},components:[{type:"body",parameters:[{type:"text",text:resource.name},{type:"text",text:organization.name},{type:"text",text:`${shift} · ${chamber}`},{type:"text",text:String(item.booking_count)}]}]}},status:{pending:new Date().toISOString(),omnirelay_dispatch_key:key}}).select("id").single();
+    const cleanDoctorName=resource.name.replace(/^(?:dr\.?\s+)+/i,"").trim()||resource.name;
+    const {data:message,error:messageError}=await db.from("messages").insert({organization_id:item.organization_id,conversation_id:conversation.id,service:"whatsapp",organization_address:orgAddress.address,contact_address:phone,direction:"outgoing",content:{version:"1",type:"data",kind:"template",data:{name:template.provider_template_name,language:{code:template.language_code||"en"},components:[{type:"body",parameters:[{type:"text",text:cleanDoctorName},{type:"text",text:organization.name},{type:"text",text:`${shift} · ${chamber}`},{type:"text",text:String(item.booking_count)}]}]}},status:{pending:new Date().toISOString(),omnirelay_dispatch_key:key}}).select("id").single();
     if(messageError||!message){await release(item,messageError?.message||"Message could not be queued.");failed++;continue;}
     await db.from("doctor_queue_dispatches").update({status:"queued",message_id:message.id,next_attempt_at:null,failure_reason:null,provider_response:{queued:true,message_id:message.id},updated_at:new Date().toISOString()}).eq("id",item.id).eq("status","processing");queued++;
   }

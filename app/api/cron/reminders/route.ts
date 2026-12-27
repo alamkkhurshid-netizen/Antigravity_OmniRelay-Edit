@@ -58,12 +58,12 @@ async function sendMetaTemplate(
       : cleanPhone;
 
   const clinicCreds = await resolveClinicWhatsAppCredentials(admin, organizationId).catch(() => null);
-  const phoneId = clinicCreds?.phoneNumberId || WHATSAPP_PHONE_ID;
-  const token = clinicCreds?.accessToken || WHATSAPP_SYSTEM_TOKEN;
+  const phoneId = clinicCreds?.phoneNumberId;
+  const token = clinicCreds?.accessToken;
   const graphVersion = clinicCreds?.graphVersion || "v21.0";
 
   if (!phoneId || !token) {
-    return { success: false, error: "WhatsApp Cloud API credentials are not configured." };
+    return { success: false, error: "Clinic WhatsApp Cloud API credentials are not connected." };
   }
 
   const url = `https://graph.facebook.com/${graphVersion}/${phoneId}/messages`;
@@ -113,6 +113,12 @@ async function handleReminderDispatch(request: Request) {
     admin = createAdminClient();
   } catch (err) {
     return NextResponse.json({ error: "Failed to initialize Supabase client", details: String(err) }, { status: 500 });
+  }
+
+  const { isWorkerPaused } = await import("@/lib/runtime-controls");
+  const pauseState = await isWorkerPaused("appointment_reminder").catch(() => ({ paused: false, controlKey: null, reason: null }));
+  if (pauseState.paused) {
+    return NextResponse.json({ ok: true, paused: true, controlKey: pauseState.controlKey });
   }
 
   const results = {
@@ -404,13 +410,16 @@ async function handleReminderDispatch(request: Request) {
 
   // Trigger 8:00 AM IST sitting-day doctor shift alerts (without adding a 5th vercel.json cron)
   try {
-    const istParts = new Intl.DateTimeFormat("en-GB", {
+    const [istHour, istMinute] = new Intl.DateTimeFormat("en-GB", {
       timeZone: "Asia/Kolkata",
       hour: "2-digit",
       minute: "2-digit",
       hour12: false,
-    }).format(new Date());
-    if (istParts === "08:00") {
+    })
+      .format(new Date())
+      .split(":")
+      .map(Number);
+    if (istHour === 8 && istMinute < 15) {
       await runDoctorShiftAlerts(
         new Request("https://internal/api/cron/doctor-shift-alerts", {
           headers: process.env.CRON_SECRET ? { authorization: `Bearer ${process.env.CRON_SECRET}` } : {},
@@ -517,13 +526,6 @@ async function handleReminderDispatch(request: Request) {
     }
   } catch (agentCronErr) {
     console.error("[Agent Morning Scan Cron] Error:", agentCronErr);
-  }
-
-  try {
-    const { runTrialLifecycleSweep } = await import("@/app/api/cron/trial-lifecycle/route");
-    await runTrialLifecycleSweep(admin);
-  } catch (trialErr) {
-    console.error("[Trial Lifecycle Sweep] Error:", trialErr);
   }
 
   return NextResponse.json({

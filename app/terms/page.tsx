@@ -3,14 +3,15 @@ import { LegalPage } from "@/components/legal-page";
 
 export const metadata: Metadata = {
   title: "Terms of Service",
-  description: "Terms governing access to and use of Synthycon.",
+  description: "Terms governing access to and use of Synthycon (THERASYNERGY BIOMEDEX LLP).",
+  alternates: { canonical: "/terms" },
 };
 
 const sections = [
   {
     title: "Agreement and eligibility",
     paragraphs: [
-      "These Terms govern access to Synthycon’s websites, workspaces, communications, bookings, automations, AI and related services. By creating an account, connecting an integration or using the service, you agree to these Terms and confirm that you have authority to bind the business you represent.",
+      "These Terms govern access to Synthycon’s websites, workspaces, communications, bookings, automations, AI and related services, operated by THERASYNERGY BIOMEDEX LLP (LLPIN: ACJ-4420, GSTIN: 19AAWFT8498B1Z8, Kolkata, West Bengal, India). By creating an account, connecting an integration or using the service, you agree to these Terms and confirm that you have authority to bind the business you represent.",
       "You must be legally capable of entering a contract and provide accurate account and business information. If you do not agree, do not use the service.",
     ],
   },
@@ -59,7 +60,7 @@ const sections = [
     title: "Trials, subscriptions and taxes",
     paragraphs: [
       "A trial may be limited by time, features, channels or usage. Continued access after a trial may require a paid subscription. Plan features, usage limits and prices shown at purchase form part of these Terms.",
-      "Fees are charged through the selected payment method and may be non-refundable except where required by law or expressly stated. You are responsible for applicable taxes. We may suspend paid functionality for overdue amounts after appropriate notice.",
+      "Fees are charged through Razorpay or Cashfree per our Refund & Cancellation Policy (/refund-policy) and applicable law. You are responsible for applicable GST and taxes. We may suspend paid functionality for overdue amounts after appropriate notice.",
     ],
   },
   {
@@ -87,7 +88,7 @@ const sections = [
     title: "Changes, law and contact",
     paragraphs: [
       "We may update these Terms as the service evolves. Material changes will be communicated through the service or another appropriate channel. Continued use after the effective date constitutes acceptance where permitted by law.",
-      "These Terms are governed by the laws of India, without limiting mandatory consumer or data-protection rights. Courts of competent jurisdiction in India may hear disputes. Questions may be sent to therasynergybiomedex@gmail.com.",
+      "These Terms are governed by the laws of India, without limiting mandatory consumer or data-protection rights. Courts of competent jurisdiction in Kolkata, West Bengal may hear disputes. Questions may be sent to support@synthycon.com.",
     ],
   },
 ];
