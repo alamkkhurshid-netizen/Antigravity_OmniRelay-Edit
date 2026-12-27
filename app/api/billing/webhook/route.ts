@@ -73,6 +73,7 @@ export async function POST(request: Request) {
           const isAuthEvent =
             type === "SUBSCRIPTION_AUTH_STATUS" ||
             type === "SUBSCRIPTION_ACTIVATED" ||
+            type === "SUBSCRIPTION_STATUS_CHANGE" ||
             type === "SUBSCRIPTION_STATUS_CHANGED";
 
           if (isAuthEvent && (["ACTIVE", "AUTHENTICATED", "SUCCESS"].includes(subStatus) || type === "SUBSCRIPTION_ACTIVATED")) {
@@ -117,7 +118,11 @@ export async function POST(request: Request) {
             });
             return NextResponse.json({ success: true, event: type, dunning });
           }
-          if (type === "SUBSCRIPTION_CANCELLED" || type === "SUBSCRIPTION_STATUS_CHANGED") {
+          if (
+            type === "SUBSCRIPTION_CANCELLED" ||
+            type === "SUBSCRIPTION_STATUS_CHANGE" ||
+            type === "SUBSCRIPTION_STATUS_CHANGED"
+          ) {
             if (["CANCELLED", "CUSTOMER_CANCELLED", "EXPIRED", "PAUSED", "ON_HOLD"].includes(subStatus) || type === "SUBSCRIPTION_CANCELLED") {
               const transition = subStatus === "ON_HOLD" ? "payment_failed" : "cancelled";
               const dunning = await handleSubscriptionTransition(orgIdForSub, transition);

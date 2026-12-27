@@ -237,60 +237,84 @@ export async function createCashfreeSubscription(
     ? params.firstChargeAt.replace(/\.\d{3}Z$/, "Z")
     : null;
 
-  const payload = {
-    subscription_id: params.subscriptionId,
-    customer_details: {
-      customer_id: params.customerId.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 50),
-      customer_name: params.customerName || "Clinic Owner",
-      customer_email: validEmail,
-      customer_phone: validPhone,
-    },
-    plan_details: {
-      plan_name: params.planName.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 40),
-      plan_type: "PERIODIC",
-      plan_amount: Number(params.amountInr.toFixed(2)),
-      // Keep base plans under RBI's ₹15,000 UPI AutoPay AFA ceiling within ₹15,000 max
-      // so banks don't reject sub-₹15k clinic plans for OTP/card-only limits.
-      plan_max_amount: Number(
-        (params.amountInr <= 15000
-          ? Math.min(15000, params.amountInr * 1.5)
-          : params.amountInr * 1.5
-        ).toFixed(2)
-      ),
-      plan_max_cycles: 120,
-      plan_intervals: 1,
-      plan_currency: "INR",
-      plan_interval_type: "MONTH",
-      plan_note: `${params.planName} Monthly Subscription`,
-    },
-    authorization_details: {
-      authorization_amount: 1,
-      authorization_amount_refund: true,
-      payment_methods: ["upi", "card"],
-    },
-    ...(cleanFirstChargeTime ? { subscription_first_charge_time: cleanFirstChargeTime } : {}),
-    subscription_meta: {
-      return_url: params.returnUrl || null,
-      notification_channel: ["EMAIL", "SMS"],
-    },
-  };
+  const configuredMethods = (process.env.CASHFREE_SUBSCRIPTION_METHODS || "")
+    .split(",")
+    .map((m) => m.trim().toLowerCase())
+    .filter(Boolean);
+  const methodCandidates: string[][] = configuredMethods.length
+    ? [configuredMethods, ["upi", "enach"], ["upi"]]
+    : [["upi", "enach"], ["upi"]];
 
-  const response = await fetch(`${getCashfreeBaseUrl()}/subscriptions`, {
-    method: "POST",
-    headers: {
-      "x-client-id": appId,
-      "x-client-secret": secretKey,
-      "x-api-version": "2023-08-01",
-      "Content-Type": "application/json",
-      Accept: "application/json",
-    },
-    body: JSON.stringify(payload),
-  });
+  let data: Record<string, any> = {};
+  let responseOk = false;
+  let responseStatus = 0;
 
-  const data = await response.json().catch(() => ({}));
+  for (let i = 0; i < methodCandidates.length; i++) {
+    const paymentMethods = methodCandidates[i];
+    const payload = {
+      subscription_id: params.subscriptionId,
+      customer_details: {
+        customer_id: params.customerId.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 50),
+        customer_name: params.customerName || "Clinic Owner",
+        customer_email: validEmail,
+        customer_phone: validPhone,
+      },
+      plan_details: {
+        plan_name: params.planName.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 40),
+        plan_type: "PERIODIC",
+        plan_amount: Number(params.amountInr.toFixed(2)),
+        // Keep base plans under RBI's ₹15,000 UPI AutoPay AFA ceiling within ₹15,000 max
+        // so banks don't reject sub-₹15k clinic plans for OTP/card-only limits.
+        plan_max_amount: Number(
+          (params.amountInr <= 15000
+            ? Math.min(15000, params.amountInr * 1.5)
+            : params.amountInr * 1.5
+          ).toFixed(2)
+        ),
+        plan_max_cycles: 120,
+        plan_intervals: 1,
+        plan_currency: "INR",
+        plan_interval_type: "MONTH",
+        plan_note: `${params.planName} Monthly Subscription`,
+      },
+      authorization_details: {
+        authorization_amount: 1,
+        authorization_amount_refund: true,
+        payment_methods: paymentMethods,
+      },
+      ...(cleanFirstChargeTime ? { subscription_first_charge_time: cleanFirstChargeTime } : {}),
+      subscription_meta: {
+        return_url: params.returnUrl || null,
+        notification_channel: ["EMAIL", "SMS"],
+      },
+    };
 
-  if (!response.ok) {
-    const errorMsg = data.message || data.error || `Cashfree subscription creation failed (${response.status})`;
+    const response = await fetch(`${getCashfreeBaseUrl()}/subscriptions`, {
+      method: "POST",
+      headers: {
+        "x-client-id": appId,
+        "x-client-secret": secretKey,
+        "x-api-version": "2023-08-01",
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify(payload),
+    });
+
+    data = (await response.json().catch(() => ({}))) as Record<string, any>;
+    responseOk = response.ok;
+    responseStatus = response.status;
+
+    if (responseOk) break;
+    const isInactiveProfile =
+      data.code === "profile_inactive" || /profile is inactive/i.test(String(data.message || ""));
+    if (!isInactiveProfile || i === methodCandidates.length - 1) {
+      break;
+    }
+  }
+
+  if (!responseOk) {
+    const errorMsg = data.message || data.error || `Cashfree subscription creation failed (${responseStatus})`;
     const error = new Error(errorMsg);
     (error as any).code = data.code;
     throw error;
