@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 
 export default function LoginPage() {
   return (
-    <main className="min-h-dvh lg:h-dvh lg:overflow-hidden grid bg-[#F8FAFC] lg:grid-cols-2 font-sans selection:bg-gray-900 selection:text-white">
+    <main id="main-content" className="min-h-dvh lg:h-dvh lg:overflow-hidden grid bg-[#F8FAFC] lg:grid-cols-2 font-sans selection:bg-gray-900 selection:text-white">
       {/* Left: Compact Form Column Fitting Cleanly Within 100dvh */}
       <section className="flex flex-col justify-between p-5 sm:p-7 lg:px-12 lg:py-5 bg-white lg:border-r border-gray-200/80 lg:overflow-y-auto">
         <div className="flex items-center justify-between gap-4">

@@ -454,9 +454,9 @@ export function SynthyconGuide({ copilotAllowed = true }: { copilotAllowed?: boo
     <>
       <button
         type="button"
-        className="fixed bottom-4 right-4 z-30 flex items-center gap-2 rounded-full border border-slate-700/70 bg-slate-900/95 px-3.5 py-2 text-white shadow-lg transition-all duration-200 hover:-translate-y-0.5 hover:bg-slate-800 hover:shadow-xl cursor-pointer backdrop-blur-sm"
+        className="fixed bottom-20 right-4 z-30 lg:bottom-4 flex items-center gap-2 rounded-full border border-slate-700/70 bg-slate-900/95 px-3.5 py-2 text-white shadow-lg transition-all duration-200 hover:-translate-y-0.5 hover:bg-slate-800 hover:shadow-xl cursor-pointer backdrop-blur-sm"
         onClick={() => setOpen(true)}
-        aria-label="Open Synthycon Guide"
+        aria-label="AI Copilot & Guide — Open Synthycon Guide"
       >
         <div className="grid size-6 place-items-center rounded-full bg-gradient-to-br from-[#2E37A4] to-[#0F766E]">
           <Sparkles aria-hidden="true" className="size-3.5 text-white" />

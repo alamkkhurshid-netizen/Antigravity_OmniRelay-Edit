@@ -372,7 +372,7 @@ export function RevenueLeakRealitySection() {
                 <label htmlFor="slider-missed-calls" className="font-medium text-gray-800">
                   Unanswered calls / day
                 </label>
-                <span className="font-mono font-bold text-rose-500">
+                <span className="font-mono font-bold text-rose-700">
                   {missedCalls} calls/day
                 </span>
               </div>
@@ -433,7 +433,7 @@ export function RevenueLeakRealitySection() {
                 <label htmlFor="slider-no-show" className="font-medium text-gray-800">
                   Current no-show rate (%)
                 </label>
-                <span className="font-mono font-bold text-rose-500">
+                <span className="font-mono font-bold text-rose-700">
                   {noShowRate}% empty slots
                 </span>
               </div>

@@ -241,6 +241,7 @@ export function PatientJourneySimulator({
               <div className="flex items-center gap-2">
                 <input
                   id="sim-walkins-num"
+                  aria-label="Monthly Walk-in / OPD Patients count"
                   type="number"
                   min={50}
                   max={5000}
@@ -319,6 +320,7 @@ export function PatientJourneySimulator({
                   <button
                     key={mod.title}
                     type="button"
+                    aria-pressed={mod.checked}
                     onClick={() => mod.onChange(!mod.checked)}
                     className={`text-left rounded-2xl border p-3.5 transition-all flex items-start gap-3 ${
                       mod.checked
@@ -340,6 +342,8 @@ export function PatientJourneySimulator({
                           type="checkbox"
                           checked={mod.checked}
                           readOnly
+                          tabIndex={-1}
+                          aria-hidden="true"
                           className="accent-[#0F766E] shrink-0"
                         />
                       </div>

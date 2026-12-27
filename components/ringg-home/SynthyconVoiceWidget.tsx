@@ -617,7 +617,7 @@ export function SynthyconVoiceWidget() {
             unlockAudioElement();
             setOpen(true);
           }}
-          aria-label="Open Synthycon AI Support powered by Myna"
+          aria-label="Talk to Myna AI — Open Synthycon AI Support"
           className="group inline-flex items-center gap-2.5 rounded-full bg-[#071426] hover:bg-slate-900 border border-white/15 px-4 py-2.5 text-xs sm:text-sm font-semibold text-white shadow-2xl shadow-slate-950/35 transition-all cursor-pointer"
         >
           <span className="relative flex h-2.5 w-2.5">

@@ -682,7 +682,7 @@ export function AppShell({
       </aside>
 
       {/* Main Content Area */}
-      <main className="app-main min-w-0 flex-1 px-4 pb-24 sm:px-6 lg:px-8 lg:pb-12">
+      <main id="main-content" className="app-main min-w-0 flex-1 px-4 pb-24 sm:px-6 lg:px-8 lg:pb-12">
         <header className="sticky top-0 z-20 -mx-4 mb-4 flex h-14 items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
           <div className="flex min-w-0 items-center gap-3">
             <button
