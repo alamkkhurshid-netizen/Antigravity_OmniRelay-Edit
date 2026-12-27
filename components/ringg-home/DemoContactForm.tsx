@@ -310,6 +310,7 @@ export function DemoContactForm({
                 </div>
 
                 <iframe
+                  loading="lazy"
                   title="Schedule a 15-min Synthycon Connect call on Cal.com"
                   src={buildCalUrl(true)}
                   className={`w-full rounded-2xl border border-gray-200 bg-white ${
@@ -501,6 +502,7 @@ export function DemoContactForm({
             </div>
 
             <iframe
+              loading="lazy"
               title="Book your live Zoom call on Cal.com"
               src={buildCalUrl(true)}
               className={`w-full rounded-2xl border border-gray-200 bg-white ${

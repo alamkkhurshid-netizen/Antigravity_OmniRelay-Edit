@@ -113,9 +113,9 @@ export function AppointmentManager({
         <article><span>Providers</span><b>{resources.length}</b><small>Staff and bookable resources</small></article>
         <article><span>Locations</span><b>{locations.length}</b><small>Available for booking</small></article>
         <article><span>Appointments</span><b>{appointments.filter((item) => item.status !== "cancelled").length}</b><small>Current schedule</small></article>
-        <article className="reminder-metric" onClick={() => state.setNotificationOpen(!state.notificationOpen)}>
+        <button type="button" className="reminder-metric text-left cursor-pointer" onClick={() => state.setNotificationOpen(!state.notificationOpen)}>
           <span>Reminders queued</span><b>{reminderCount}</b><small>Open notification operations →</small>
-        </article>
+        </button>
       </div>
 
       {state.notificationOpen && (

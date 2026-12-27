@@ -3,8 +3,7 @@ import { getWorkspace } from "@/lib/workspace";
 
 export async function DELETE(request: Request) {
   try {
-    const { supabase, organization } = await getWorkspace();
-    const { data: { user } } = await supabase.auth.getUser();
+    const { supabase, organization, user } = await getWorkspace();
 
     if (!user) {
       return NextResponse.json({ error: "Sign in required." }, { status: 401 });
@@ -147,8 +146,7 @@ export async function DELETE(request: Request) {
 
 export async function PATCH(request: Request) {
   try {
-    const { supabase, organization } = await getWorkspace();
-    const { data: { user } } = await supabase.auth.getUser();
+    const { supabase, organization, user } = await getWorkspace();
 
     if (!user) {
       return NextResponse.json({ error: "Sign in required." }, { status: 401 });
@@ -257,8 +255,9 @@ export async function PATCH(request: Request) {
         .eq("organization_id", organization.id)
         .eq("resource_id", id);
 
-      // Insert updated shifts
+      // Insert updated shifts & batch-create missing location assignments
       const newRules = [];
+      const targetLocIds = new Set<string>();
       for (const shift of shifts) {
         let locId = shift.location_id;
         if (!locId || !locMap.has(locId)) {
@@ -279,26 +278,7 @@ export async function PATCH(request: Request) {
         if (isNaN(weekday) || weekday < 0 || weekday > 6) continue;
 
         const slotMinutes = Math.max(5, Math.min(240, Number(shift.slot_interval_minutes || shift.slotMinutes) || 20));
-
-        // Ensure location assignment exists
-        const { data: existingAssignment } = await supabase
-          .from("provider_location_assignments")
-          .select("id")
-          .eq("organization_id", organization.id)
-          .eq("resource_id", id)
-          .eq("location_id", locId)
-          .maybeSingle();
-
-        if (!existingAssignment) {
-          await supabase.from("provider_location_assignments").insert({
-            organization_id: organization.id,
-            resource_id: id,
-            location_id: locId,
-            active: true,
-            effective_from: today,
-            booking_window_days: 60,
-          });
-        }
+        targetLocIds.add(locId);
 
         newRules.push({
           organization_id: organization.id,
@@ -311,6 +291,30 @@ export async function PATCH(request: Request) {
           active: true,
           effective_from: today,
         });
+      }
+
+      if (targetLocIds.size > 0) {
+        const { data: existingAssignments } = await supabase
+          .from("provider_location_assignments")
+          .select("location_id")
+          .eq("organization_id", organization.id)
+          .eq("resource_id", id)
+          .in("location_id", Array.from(targetLocIds));
+
+        const existingSet = new Set((existingAssignments ?? []).map((a) => a.location_id));
+        const missingAssignments = Array.from(targetLocIds)
+          .filter((locId) => !existingSet.has(locId))
+          .map((locId) => ({
+            organization_id: organization.id,
+            resource_id: id,
+            location_id: locId,
+            active: true,
+            effective_from: today,
+            booking_window_days: 60,
+          }));
+        if (missingAssignments.length > 0) {
+          await supabase.from("provider_location_assignments").insert(missingAssignments);
+        }
       }
 
       if (newRules.length > 0) {

@@ -42,11 +42,12 @@ export const getWorkspace = cache(async () => {
 
   let activeOrgId: string | null = null;
   let memberRole: "member" | "admin" | "owner" | null = null;
+  let embeddedOrg: { id: string; name: string | null; extra: unknown; created_at: string } | null = null;
 
   const [{ data: agentRows }, { data: doctorProfile }] = await Promise.all([
     supabase
       .from("agents")
-      .select("id, organization_id, extra")
+      .select("id, organization_id, extra, organization:organizations(id,name,extra,created_at)")
       .eq("user_id", user.id)
       .eq("ai", false)
       .limit(20),
@@ -60,12 +61,21 @@ export const getWorkspace = cache(async () => {
   const activeAgents = (agentRows ?? []).filter(isActiveAgentRow);
   const hasClinicAgentRole = activeAgents.length > 0;
 
+  const extractOrg = (row: (typeof activeAgents)[number] | undefined) => {
+    const raw = (row as { organization?: unknown } | undefined)?.organization;
+    const obj = Array.isArray(raw) ? raw[0] : raw;
+    return obj && typeof obj === "object"
+      ? (obj as { id: string; name: string | null; extra: unknown; created_at: string })
+      : null;
+  };
+
   if (requestedOrgId) {
     const matchedAgent = activeAgents.find((a) => String(a.organization_id) === requestedOrgId);
     if (matchedAgent) {
       activeOrgId = String(matchedAgent.organization_id);
       const r = (matchedAgent.extra as { role?: string } | null)?.role;
       memberRole = r === "owner" || r === "admin" ? r : "member";
+      embeddedOrg = extractOrg(matchedAgent);
     } else if (doctorProfile?.id) {
       const { data: docMatch } = await supabase
         .from("doctor_clinic_links")
@@ -83,6 +93,7 @@ export const getWorkspace = cache(async () => {
     activeOrgId = String(activeAgents[0].organization_id);
     const r = (activeAgents[0].extra as { role?: string } | null)?.role;
     memberRole = r === "owner" || r === "admin" ? r : "member";
+    embeddedOrg = extractOrg(activeAgents[0]);
   }
 
   // Fallback for visiting-only doctors who claimed a DOC-ID without owning a clinic
@@ -112,11 +123,15 @@ export const getWorkspace = cache(async () => {
     };
   }
 
-  const { data: organization } = await supabase
-    .from("organizations")
-    .select("id,name,extra,created_at")
-    .eq("id", activeOrgId)
-    .maybeSingle();
+  const organization =
+    embeddedOrg ??
+    (
+      await supabase
+        .from("organizations")
+        .select("id,name,extra,created_at")
+        .eq("id", activeOrgId)
+        .maybeSingle()
+    ).data;
 
   const workspace = { organization_id: activeOrgId };
   return {

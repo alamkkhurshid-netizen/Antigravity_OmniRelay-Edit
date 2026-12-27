@@ -35,7 +35,7 @@ export default function BookADemoPage() {
       <JsonLd data={demoGraph} />
       <Navbar />
 
-      <main className="flex-1 py-12 sm:py-16 px-4 sm:px-6 lg:px-8">
+      <main id="main-content" className="flex-1 py-12 sm:py-16 px-4 sm:px-6 lg:px-8">
         <div className="max-w-5xl mx-auto space-y-8">
           <div className="text-center max-w-2xl mx-auto space-y-2.5">
             <div className="inline-flex items-center gap-2 rounded-full border border-teal-200 bg-teal-50 px-3.5 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#0F766E]">

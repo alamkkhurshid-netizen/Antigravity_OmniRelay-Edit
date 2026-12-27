@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { RegisteredConsultant, RosterRow, OpsAlert, ImportRow, Preview, ClinicLocation } from "./types";
 
 export const template =
@@ -115,15 +115,26 @@ export function useClinicOperations(today: string) {
 
   const dayInfo = useMemo(() => getDayInfo(date), [date, today]);
 
+  const activeAbortRef = useRef<AbortController | null>(null);
+  const dateRef = useRef(date);
+  useEffect(() => {
+    dateRef.current = date;
+  }, [date]);
+
   const loadRoster = useCallback(
-    async (selected = date) => {
+    async (selected?: string) => {
+      const targetDate = selected ?? dateRef.current;
+      activeAbortRef.current?.abort();
+      const controller = new AbortController();
+      activeAbortRef.current = controller;
       setLoading(true);
       try {
         const response = await fetch(
-          `/api/clinic-operations/roster?date=${selected}`,
-          { cache: "no-store" },
+          `/api/clinic-operations/roster?date=${targetDate}`,
+          { cache: "no-store", signal: controller.signal },
         );
         const data = await response.json().catch(() => ({}));
+        if (controller.signal.aborted) return;
         if (response.ok) {
           setRoster(data.rows ?? []);
           setDepartments(data.departments ?? []);
@@ -136,20 +147,27 @@ export function useClinicOperations(today: string) {
             setLocations(data.locations);
           }
         }
-      } catch {
+      } catch (err) {
+        if ((err as { name?: string })?.name === "AbortError") return;
         setMessage("Unable to load daily clinic roster.");
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       }
     },
-    [date],
+    [],
   );
 
   useEffect(() => {
-    const initial = window.setTimeout(() => loadRoster(date), 0);
-    const timer = window.setInterval(() => loadRoster(date), 30000);
+    const initial = window.setTimeout(() => {
+      void loadRoster(date);
+    }, 0);
+    const timer = window.setInterval(() => {
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+      void loadRoster(date);
+    }, 30000);
     return () => {
       window.clearTimeout(initial);
+      activeAbortRef.current?.abort();
       window.clearInterval(timer);
     };
   }, [date, loadRoster]);

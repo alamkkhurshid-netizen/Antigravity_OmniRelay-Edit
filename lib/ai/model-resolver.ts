@@ -57,6 +57,7 @@ async function discoverLiveGeminiModels(apiKey: string): Promise<string[]> {
   try {
     const res = await fetch("https://generativelanguage.googleapis.com/v1beta/models", {
       headers: { "x-goog-api-key": apiKey },
+      signal: AbortSignal.timeout(6000),
     });
     if (!res.ok) return [];
     const data = (await res.json()) as {
@@ -151,6 +152,7 @@ export async function fetchWithGeminiFallback({
         method: "POST",
         headers,
         body: JSON.stringify(body),
+        signal: AbortSignal.timeout(12000),
       }).catch(() => null);
 
       if (!res) continue;
@@ -215,6 +217,7 @@ async function discoverLiveGroqChatModels(apiKey: string, maxTokens: number): Pr
   try {
     const res = await fetch("https://api.groq.com/openai/v1/models", {
       headers: { Authorization: `Bearer ${apiKey}` },
+      signal: AbortSignal.timeout(6000),
     });
     if (!res.ok) return [];
     const data = (await res.json()) as { data?: Array<{ id?: string }> };
@@ -282,6 +285,7 @@ export async function fetchWithGroqFallback({
           "Content-Type": "application/json",
         },
         body: JSON.stringify({ model, ...bodyWithoutModel }),
+        signal: AbortSignal.timeout(12000),
       }).catch(() => null);
 
       if (!res) continue;

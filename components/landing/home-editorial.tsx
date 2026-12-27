@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import {
   ArrowRight,
   Brain,
@@ -189,12 +190,14 @@ export function EditorialHero() {
             </div>
 
             <div className="lg:col-span-6 relative">
-              <div className="relative rounded-3xl overflow-hidden border border-white/10 bg-[#0B1F3A] shadow-2xl">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
+              <div className="relative rounded-3xl overflow-hidden border border-white/10 bg-[#0B1F3A] shadow-2xl h-[270px] sm:h-[310px]">
+                <Image
                   src="/images/home-v2/hero-dark-infinity.jpg"
                   alt="Synthycon AI Voice and WhatsApp Operating Layer"
-                  className="w-full h-[270px] sm:h-[310px] object-cover object-top"
+                  fill
+                  priority
+                  sizes="(max-width: 1024px) 100vw, 50vw"
+                  className="object-cover object-top"
                 />
                 <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-[#071426]/95 via-[#071426]/55 to-transparent" />
 
@@ -534,11 +537,12 @@ export function VerticalsShowcaseSection() {
               href={card.href}
               className="group relative rounded-2xl overflow-hidden aspect-[4/3] sm:aspect-[4/4.3] border border-[#E8E1D5] shadow-sm"
             >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
+              <Image
                 src={card.img}
                 alt={card.title}
-                className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                fill
+                sizes="(max-width: 640px) 100vw, 33vw"
+                className="object-cover group-hover:scale-105 transition-transform duration-500"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-[#071426]/90 via-[#071426]/30 to-transparent" />
               <div className="absolute inset-x-0 bottom-0 p-4 flex items-end justify-between gap-2 text-white">

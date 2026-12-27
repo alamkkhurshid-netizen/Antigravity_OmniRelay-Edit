@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import Image from "next/image";
 import {
   Phone,
@@ -9,9 +10,13 @@ import {
   Sparkles,
   ChevronDown,
 } from "lucide-react";
-import { PatientExperienceSandbox } from "@/components/sandbox/patient-experience-sandbox";
 import { CountryFlagSvg } from "./CountryFlagSvg";
 import { HeroStackLogoCluster } from "./HeroStackLogoCluster";
+
+const PatientExperienceSandbox = dynamic(
+  () => import("@/components/sandbox/patient-experience-sandbox").then((m) => m.PatientExperienceSandbox),
+  { ssr: false }
+);
 
 const HERO_CYCLES = [
   { engine: "Synthycon AI Voice Agent", outcome: "Missed-Call Recovery", color: "#0F766E" },
@@ -124,12 +129,19 @@ export function HeroSection() {
     if (typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       return;
     }
-    const timer = window.setInterval(() => {
+    const tick = () => {
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+      const el = slotARef.current;
+      if (el) {
+        const rect = el.getBoundingClientRect();
+        if (rect.bottom < 0 || rect.top > window.innerHeight) return;
+      }
       setCycle((s) => ({
         activeIdx: (s.activeIdx + 1) % HERO_CYCLES.length,
         prevIdx: s.activeIdx,
       }));
-    }, 3200);
+    };
+    const timer = window.setInterval(tick, 3200);
     return () => window.clearInterval(timer);
   }, [hoverPaused]);
 
@@ -382,7 +394,7 @@ export function HeroSection() {
                 role="tab"
                 aria-selected={activeShot === t.id}
                 onClick={() => handleSelectShot(t.id)}
-                className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium transition-colors cursor-pointer ${
+                className={`shrink-0 rounded-full px-3 py-1.5 sm:py-1 text-xs font-medium transition-colors cursor-pointer ${
                   activeShot === t.id
                     ? "bg-[#071426] text-white shadow-2xs"
                     : "bg-gray-100 text-gray-700 hover:bg-gray-200"

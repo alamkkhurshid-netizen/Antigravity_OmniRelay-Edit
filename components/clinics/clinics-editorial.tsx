@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import {
   Activity,
   ArrowRight,
@@ -404,24 +405,26 @@ function JourneyVisual({ step }: { step: string }) {
   }
   if (step === "02") {
     return (
-      <div className="h-24 w-full rounded-xl overflow-hidden border border-[#E8E1D5] mb-3">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
+      <div className="relative h-24 w-full rounded-xl overflow-hidden border border-[#E8E1D5] mb-3">
+        <Image
           src="/images/home-v2/journey-book.jpg"
           alt="Book Appointment Online"
-          className="w-full h-full object-cover object-center"
+          fill
+          sizes="(max-width: 768px) 100vw, 280px"
+          className="object-cover object-center"
         />
       </div>
     );
   }
   if (step === "03") {
     return (
-      <div className="h-24 w-full rounded-xl overflow-hidden border border-[#E8E1D5] mb-3">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
+      <div className="relative h-24 w-full rounded-xl overflow-hidden border border-[#E8E1D5] mb-3">
+        <Image
           src="/images/home-v2/journey-visit.jpg"
           alt="Clinic Visit Consultation"
-          className="w-full h-full object-cover object-center"
+          fill
+          sizes="(max-width: 768px) 100vw, 280px"
+          className="object-cover object-center"
         />
       </div>
     );

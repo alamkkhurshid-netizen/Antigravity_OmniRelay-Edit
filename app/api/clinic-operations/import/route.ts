@@ -22,8 +22,7 @@ type DoctorImportRow = {
 
 export async function POST(request: Request) {
   try {
-    const { supabase, organization } = await getWorkspace();
-    const { data: { user } } = await supabase.auth.getUser();
+    const { supabase, organization, user } = await getWorkspace();
 
     if (!user) {
       return NextResponse.json({ error: "Sign in required." }, { status: 401 });

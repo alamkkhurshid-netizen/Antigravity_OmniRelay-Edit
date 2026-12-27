@@ -213,6 +213,7 @@ export async function sendApprovedWhatsAppTemplate(params: {
         "Content-Type": "application/json",
       },
       body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(8000),
     });
 
     const data = await res.json();
@@ -238,6 +239,44 @@ export async function sendApprovedWhatsAppTemplate(params: {
 }
 
 /**
+ * Batch-checks which normalized 10-digit phones have an incoming WhatsApp message within 24 hours.
+ */
+export async function getActive24hWhatsappPhoneSet(
+  admin: SupabaseClient,
+  organizationId: string,
+  recipientPhones: Array<string | null | undefined>
+): Promise<Set<string>> {
+  const digitsList = Array.from(
+    new Set(
+      recipientPhones
+        .map((p) => String(p ?? "").replace(/\D/g, "").slice(-10))
+        .filter((d) => d.length >= 10)
+    )
+  );
+  const result = new Set<string>();
+  if (digitsList.length === 0) return result;
+
+  const variants = Array.from(
+    new Set(digitsList.flatMap((d) => [`91${d}`, `+91${d}`, d]))
+  );
+  const sinceIso = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
+  const { data } = await admin
+    .from("messages")
+    .select("contact_address")
+    .eq("organization_id", organizationId)
+    .eq("direction", "incoming")
+    .in("contact_address", variants)
+    .gte("timestamp", sinceIso)
+    .limit(500);
+
+  for (const row of data ?? []) {
+    const d10 = String((row as { contact_address?: string }).contact_address ?? "").replace(/\D/g, "").slice(-10);
+    if (d10.length >= 10) result.add(d10);
+  }
+  return result;
+}
+
+/**
  * Checks whether a patient phone has an active incoming WhatsApp message within 24 hours.
  */
 export async function hasActive24hWhatsappWindow(
@@ -245,18 +284,9 @@ export async function hasActive24hWhatsappWindow(
   organizationId: string,
   recipientPhone: string
 ): Promise<boolean> {
+  const activeSet = await getActive24hWhatsappPhoneSet(admin, organizationId, [recipientPhone]);
   const digits = String(recipientPhone ?? "").replace(/\D/g, "").slice(-10);
-  if (digits.length < 10) return false;
-  const sinceIso = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
-  const { data } = await admin
-    .from("messages")
-    .select("id")
-    .eq("organization_id", organizationId)
-    .eq("direction", "incoming")
-    .ilike("contact_address", `%${digits}`)
-    .gte("timestamp", sinceIso)
-    .limit(1);
-  return Boolean(data && data.length > 0);
+  return digits.length >= 10 && activeSet.has(digits);
 }
 
 /**
@@ -341,6 +371,7 @@ export async function sendSessionTextWhatsApp(params: {
         type: "text",
         text: { body: String(params.messageText || "").trim().slice(0, 1000) },
       }),
+      signal: AbortSignal.timeout(8000),
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok || !data?.messages?.[0]?.id) {

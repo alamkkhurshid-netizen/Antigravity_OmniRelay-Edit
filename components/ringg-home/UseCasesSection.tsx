@@ -230,6 +230,7 @@ export function UseCasesSection() {
       return;
     }
     const timer = window.setInterval(() => {
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
       setSelection((prev) => {
         const list = USE_CASES[prev.tab];
         const idx = list.findIndex((i) => i.id === prev.id);

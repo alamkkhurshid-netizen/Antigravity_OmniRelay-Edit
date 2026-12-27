@@ -2,8 +2,7 @@ import { NextResponse } from "next/server";
 import { getWorkspace } from "@/lib/workspace";
 
 export async function POST(request: Request) {
-  const { supabase, organization } = await getWorkspace();
-  const { data: { user } } = await supabase.auth.getUser();
+  const { supabase, organization, user } = await getWorkspace();
   if (!user) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
   if (!organization) return NextResponse.json({ error: "Workspace not found." }, { status: 409 });
 

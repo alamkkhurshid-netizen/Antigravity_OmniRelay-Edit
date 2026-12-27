@@ -1,9 +1,12 @@
 "use client";
 
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { CheckCircle2, CircleAlert, SendHorizontal, ShieldAlert, ArrowUpRight } from "lucide-react";
-import { Joyride, Step } from "react-joyride";
+import type { Step } from "react-joyride";
 import { WorkspaceHero } from "@/components/workspace-hero";
+
+const Joyride = dynamic(() => import("react-joyride").then((m) => m.Joyride), { ssr: false });
 import { useActionCentre } from "./use-action-centre";
 import { MobileAlertsControl } from "@/components/action-centre/mobile-alerts-control";
 import { PriorityReviewQueue } from "@/components/action-centre/priority-review-queue";
@@ -38,7 +41,7 @@ export function ActionCentreWorkspace({
 
   return (
     <div className="sandbox-step-intro mx-auto grid max-w-7xl gap-3.5 pb-12 pt-1">
-      <Joyride steps={tourSteps} run={state.runTour} continuous />
+      {state.runTour && <Joyride steps={tourSteps} run={state.runTour} continuous />}
 
       {/* 1. CLEAN LIGHT PRECLINIC HEADER */}
       <WorkspaceHero

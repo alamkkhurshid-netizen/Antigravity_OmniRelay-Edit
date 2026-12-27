@@ -22,8 +22,7 @@ interface TransitionCarrierRpcResponse {
 
 export async function PATCH(request: Request) {
   try {
-    const { supabase, organization } = await getWorkspace();
-    const { data: { user } } = await supabase.auth.getUser();
+    const { supabase, organization, user, memberRole } = await getWorkspace();
 
     if (!user) {
       return NextResponse.json({ error: "Authentication required." }, { status: 401 });
@@ -62,15 +61,18 @@ export async function PATCH(request: Request) {
     }
 
     // 2. Role Authorization: Staff role must be owner, admin, or receptionist
-    const { data: actor } = await supabase
-      .from("agents")
-      .select("role, extra")
-      .eq("organization_id", organization.id)
-      .eq("user_id", user.id)
-      .maybeSingle();
-
-    const role = String((actor?.extra as Record<string, unknown> | null)?.role ?? actor?.role ?? "member");
-    const isStaffAuthorized = ["owner", "admin", "receptionist"].includes(role);
+    let role: string = memberRole ?? "member";
+    let isStaffAuthorized = memberRole === "owner" || memberRole === "admin";
+    if (!isStaffAuthorized) {
+      const { data: actor } = await supabase
+        .from("agents")
+        .select("extra")
+        .eq("organization_id", organization.id)
+        .eq("user_id", user.id)
+        .maybeSingle();
+      role = String((actor?.extra as Record<string, unknown> | null)?.role ?? "member");
+      isStaffAuthorized = ["owner", "admin", "receptionist"].includes(role);
+    }
 
     if (!isStaffAuthorized) {
       await supabase.from("operational_events").insert({

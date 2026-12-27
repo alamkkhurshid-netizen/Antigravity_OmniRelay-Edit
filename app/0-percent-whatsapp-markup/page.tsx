@@ -95,7 +95,7 @@ export default function ZeroPercentWhatsappMarkupPage() {
   ]);
 
   return (
-    <main className="min-h-screen bg-white text-slate-900">
+    <main id="main-content" className="min-h-screen bg-white text-slate-900">
       <JsonLd data={pageGraph} />
       <Navigation />
 
@@ -120,7 +120,8 @@ export default function ZeroPercentWhatsappMarkupPage() {
         </p>
 
         <div className="mt-8 overflow-hidden rounded-2xl border border-slate-200 shadow-xs">
-          <table className="w-full border-collapse text-left text-sm">
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[620px] border-collapse text-left text-sm">
             <thead className="bg-slate-900 text-white">
               <tr>
                 <th className="px-4 py-3.5 font-semibold">Meta Template Category (India Baseline)</th>
@@ -145,6 +146,7 @@ export default function ZeroPercentWhatsappMarkupPage() {
               ))}
             </tbody>
           </table>
+          </div>
         </div>
         <p className="mt-3 text-xs text-slate-500">
           Rates reflect Synthycon&apos;s published October 2026 India Meta rate card baseline. Competitor vendor figures reflect publicly documented 2026 pricing structures (AiSensy ~₹1.09 marketing, Wati EUR billing &amp; markup spread, Interakt ~11% markup variance).

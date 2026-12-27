@@ -16,8 +16,7 @@ type Payload = {
 const CONSENT_SOURCES = new Set(["customer_request", "booking_form", "written", "existing_relationship"]);
 
 export async function POST(request: Request) {
-  const { supabase, organization } = await getWorkspace();
-  const { data: { user } } = await supabase.auth.getUser();
+  const { supabase, organization, user } = await getWorkspace();
   if (!user) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
   if (!organization) return NextResponse.json({ error: "Workspace not found." }, { status: 409 });
   if (!await consumeRateLimit(supabase, "conversation_start", 20, 3600)) {
@@ -253,6 +252,7 @@ export async function POST(request: Request) {
             type: "template",
             template: templatePayload,
           }),
+          signal: AbortSignal.timeout(8000),
         }
       );
 

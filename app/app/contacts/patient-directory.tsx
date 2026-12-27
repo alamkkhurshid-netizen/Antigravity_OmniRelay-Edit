@@ -1,18 +1,38 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import {
   MedicineLookup,
   type MedicineCatalogueSelection,
 } from "./medicine-lookup";
 import { getPatientJourneyStatus } from "./patient-journey";
 import { compressMedicalImageForUpload } from "@/lib/patient/compress-image";
-import { ClinicalScanCropper } from "@/components/ocr/clinical-scan-cropper";
-import { RxConfirmSheet } from "@/components/ocr/rx-confirm-sheet";
-import { LabSummaryCard } from "@/components/ocr/lab-summary-card";
-import { PatientImmunizationPanel } from "@/components/immunization/patient-immunization-panel";
-import { ConsultationVoiceRecorder } from "@/components/encounters/consultation-voice-recorder";
-import { EncounterMomCard } from "@/components/encounters/encounter-mom-card";
+
+const ClinicalScanCropper = dynamic(
+  () => import("@/components/ocr/clinical-scan-cropper").then((m) => m.ClinicalScanCropper),
+  { ssr: false }
+);
+const RxConfirmSheet = dynamic(
+  () => import("@/components/ocr/rx-confirm-sheet").then((m) => m.RxConfirmSheet),
+  { ssr: false }
+);
+const LabSummaryCard = dynamic(
+  () => import("@/components/ocr/lab-summary-card").then((m) => m.LabSummaryCard),
+  { ssr: false }
+);
+const PatientImmunizationPanel = dynamic(
+  () => import("@/components/immunization/patient-immunization-panel").then((m) => m.PatientImmunizationPanel),
+  { ssr: false }
+);
+const ConsultationVoiceRecorder = dynamic(
+  () => import("@/components/encounters/consultation-voice-recorder").then((m) => m.ConsultationVoiceRecorder),
+  { ssr: false }
+);
+const EncounterMomCard = dynamic(
+  () => import("@/components/encounters/encounter-mom-card").then((m) => m.EncounterMomCard),
+  { ssr: false }
+);
 import {
   deriveFollowUpLocalInput,
   INDIA_METRO_CONSULTATION_LANGUAGES,
@@ -205,37 +225,37 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
   const now=new Date(nowIso).getTime();
   const patientAppointments=useMemo(()=>{
     const grouped=new Map<string,PatientAppointment[]>();
-    appointments.forEach((item)=>{if(!item.patient_id)return;grouped.set(item.patient_id,[...(grouped.get(item.patient_id)??[]),item])});
+    for(const item of appointments){if(!item.patient_id)continue;const list=grouped.get(item.patient_id);if(list)list.push(item);else grouped.set(item.patient_id,[item]);}
     return grouped;
   },[appointments]);
   const patientEncounters=useMemo(()=>{
     const grouped=new Map<string,PatientEncounter[]>();
-    encounterRows.forEach((item)=>grouped.set(item.patient_id,[...(grouped.get(item.patient_id)??[]),item]));
+    for(const item of encounterRows){const list=grouped.get(item.patient_id);if(list)list.push(item);else grouped.set(item.patient_id,[item]);}
     return grouped;
   },[encounterRows]);
   const patientPrescriptions=useMemo(()=>{
     const grouped=new Map<string,Prescription[]>();
-    prescriptionRows.forEach((item)=>grouped.set(item.patient_id,[...(grouped.get(item.patient_id)??[]),item]));
+    for(const item of prescriptionRows){const list=grouped.get(item.patient_id);if(list)list.push(item);else grouped.set(item.patient_id,[item]);}
     return grouped;
   },[prescriptionRows]);
   const patientDocuments=useMemo(()=>{
     const grouped=new Map<string,PatientDocument[]>();
-    documentRows.forEach((item)=>grouped.set(item.patient_id,[...(grouped.get(item.patient_id)??[]),item]));
+    for(const item of documentRows){const list=grouped.get(item.patient_id);if(list)list.push(item);else grouped.set(item.patient_id,[item]);}
     return grouped;
   },[documentRows]);
   const patientConsentEvents=useMemo(()=>{
     const grouped=new Map<string,PatientConsentEvent[]>();
-    consentEvents.forEach((item)=>grouped.set(item.patient_id,[...(grouped.get(item.patient_id)??[]),item]));
+    for(const item of consentEvents){const list=grouped.get(item.patient_id);if(list)list.push(item);else grouped.set(item.patient_id,[item]);}
     return grouped;
   },[consentEvents]);
   const patientTasks=useMemo(()=>{
     const grouped=new Map<string,PatientCareTask[]>();
-    taskRows.forEach((item)=>grouped.set(item.patient_id,[...(grouped.get(item.patient_id)??[]),item]));
+    for(const item of taskRows){const list=grouped.get(item.patient_id);if(list)list.push(item);else grouped.set(item.patient_id,[item]);}
     return grouped;
   },[taskRows]);
   const patientCarePlans=useMemo(()=>{
     const grouped=new Map<string,PatientCarePlan[]>();
-    carePlanRows.forEach((item)=>grouped.set(item.patient_id,[...(grouped.get(item.patient_id)??[]),item]));
+    for(const item of carePlanRows){const list=grouped.get(item.patient_id);if(list)list.push(item);else grouped.set(item.patient_id,[item]);}
     return grouped;
   },[carePlanRows]);
   const patientJourneys=useMemo(()=>new Map(patientRows.map((patient)=>{
@@ -275,16 +295,29 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
   const activeCarePlans=active?[...(patientCarePlans.get(active.id)??[])].filter((item)=>["active","paused"].includes(item.status)).sort((a,b)=>(a.next_review_at?new Date(a.next_review_at).getTime():Number.MAX_SAFE_INTEGER)-(b.next_review_at?new Date(b.next_review_at).getTime():Number.MAX_SAFE_INTEGER)):[];
   const activeGuardians=active?guardianRows.filter((item)=>item.patient_id===active.id):[];
   const activeFollowUps=clinicalTimeline.filter((item)=>item.follow_up_at&&["scheduled","due"].includes(item.follow_up_status)).sort((a,b)=>new Date(a.follow_up_at!).getTime()-new Date(b.follow_up_at!).getTime());
-  const visitedCount=patientRows.filter((patient)=>(patientAppointments.get(patient.id)??[]).some((item)=>new Date(item.starts_at).getTime()<now&&item.status!=="cancelled")).length;
-  const followUps=appointments.filter((item)=>activeStatuses.includes(item.status)&&new Date(item.starts_at).getTime()>now).length;
-  const consented=patientRows.filter((patient)=>patient.marketing_consent).length;
-  const followUpPatients=patientRows.filter((patient)=>(patientEncounters.get(patient.id)??[]).some((item)=>item.follow_up_at&&["scheduled","due"].includes(item.follow_up_status))).length;
-  const overduePatients=patientRows.filter((patient)=>(patientEncounters.get(patient.id)??[]).some((item)=>item.follow_up_at&&new Date(item.follow_up_at).getTime()<now&&["scheduled","due"].includes(item.follow_up_status))).length;
-  const openTaskCount=taskRows.filter((item)=>["open","in_progress"].includes(item.status)).length;
-  const overdueTaskCount=taskRows.filter((item)=>item.due_at&&new Date(item.due_at).getTime()<now&&["open","in_progress"].includes(item.status)).length;
-  const readyPatients=patientRows.filter((patient)=>patientJourneys.get(patient.id)?.ready).length;
-  const documentedVisits=patientRows.filter((patient)=>(patientEncounters.get(patient.id)??[]).length>0).length;
-  const activatedCarePlans=patientRows.filter((patient)=>(patientCarePlans.get(patient.id)??[]).some((item)=>item.status==="active")).length;
+  const {
+    visitedCount,
+    followUps,
+    consented,
+    followUpPatients,
+    overduePatients,
+    openTaskCount,
+    overdueTaskCount,
+    readyPatients,
+    documentedVisits,
+    activatedCarePlans,
+  } = useMemo(() => ({
+    visitedCount: patientRows.filter((patient)=>(patientAppointments.get(patient.id)??[]).some((item)=>new Date(item.starts_at).getTime()<now&&item.status!=="cancelled")).length,
+    followUps: appointments.filter((item)=>activeStatuses.includes(item.status)&&new Date(item.starts_at).getTime()>now).length,
+    consented: patientRows.filter((patient)=>patient.marketing_consent).length,
+    followUpPatients: patientRows.filter((patient)=>(patientEncounters.get(patient.id)??[]).some((item)=>item.follow_up_at&&["scheduled","due"].includes(item.follow_up_status))).length,
+    overduePatients: patientRows.filter((patient)=>(patientEncounters.get(patient.id)??[]).some((item)=>item.follow_up_at&&new Date(item.follow_up_at).getTime()<now&&["scheduled","due"].includes(item.follow_up_status))).length,
+    openTaskCount: taskRows.filter((item)=>["open","in_progress"].includes(item.status)).length,
+    overdueTaskCount: taskRows.filter((item)=>item.due_at&&new Date(item.due_at).getTime()<now&&["open","in_progress"].includes(item.status)).length,
+    readyPatients: patientRows.filter((patient)=>patientJourneys.get(patient.id)?.ready).length,
+    documentedVisits: patientRows.filter((patient)=>(patientEncounters.get(patient.id)??[]).length>0).length,
+    activatedCarePlans: patientRows.filter((patient)=>(patientCarePlans.get(patient.id)??[]).some((item)=>item.status==="active")).length,
+  }), [patientRows, appointments, patientAppointments, patientEncounters, taskRows, patientJourneys, patientCarePlans, now]);
   const activeJourney=active?patientJourneys.get(active.id)??null:null;
 
   async function saveProfile(event:React.FormEvent<HTMLFormElement>) {
@@ -868,11 +901,15 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
   useEffect(()=>{
     if(!activeId||drawerTab!=="chat"||!activePhone)return;
     let cancelled=false;
+    let activeController: AbortController | null = null;
     const fetchThread=async(silent:boolean)=>{
+      if(silent&&typeof document!=="undefined"&&document.visibilityState==="hidden")return;
       if(!silent&&!cancelled)setCrmChatLoading(true);
+      activeController?.abort();
+      activeController=new AbortController();
       try{
         const q=new URLSearchParams({phone:activePhone,scope:"all"});
-        const res=await fetch(`/api/patient/doctor-chat?${q.toString()}`,{cache:"no-store"});
+        const res=await fetch(`/api/patient/doctor-chat?${q.toString()}`,{cache:"no-store",signal:activeController.signal});
         if(res.ok&&!cancelled){
           const d=await res.json();
           setCrmChatMessages(Array.isArray(d.messages)?d.messages:[]);
@@ -886,8 +923,8 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
       }
     };
     const initTimer=window.setTimeout(()=>{void fetchThread(false);},0);
-    const timer=window.setInterval(()=>{void fetchThread(true);},3000);
-    return ()=>{cancelled=true;window.clearTimeout(initTimer);window.clearInterval(timer);};
+    const timer=window.setInterval(()=>{void fetchThread(true);},6000);
+    return ()=>{cancelled=true;activeController?.abort();window.clearTimeout(initTimer);window.clearInterval(timer);};
   },[activeId,drawerTab,activePhone]);
 
   useEffect(()=>{

@@ -362,7 +362,10 @@ export function PatientPortalV2({ token }: { token: string }) {
       void loadChat(false);
     }, 0);
     if (isDemo) return () => window.clearTimeout(initTimer);
-    const id = window.setInterval(() => void loadChat(true), 3500);
+    const id = window.setInterval(() => {
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+      void loadChat(true);
+    }, 6000);
     return () => {
       window.clearTimeout(initTimer);
       window.clearInterval(id);
@@ -400,6 +403,7 @@ export function PatientPortalV2({ token }: { token: string }) {
       return () => window.clearTimeout(resetTimer);
     }
 
+    let active = true;
     createClient()
       .rpc("get_public_booking_slots", {
         p_slug: movingAppt.slug,
@@ -409,9 +413,9 @@ export function PatientPortalV2({ token }: { token: string }) {
         p_date: reschedDate,
       })
       .then(({ data: rows }) => {
-        if (Array.isArray(rows)) setReschedSlots(rows as SlotItem[]);
+        if (active && Array.isArray(rows)) setReschedSlots(rows as SlotItem[]);
       });
-    return () => window.clearTimeout(resetTimer);
+    return () => { active = false; window.clearTimeout(resetTimer); };
   }, [isDemo, movingAppt, reschedDate]);
 
   async function submitChatText(rawText: string) {
@@ -593,6 +597,9 @@ export function PatientPortalV2({ token }: { token: string }) {
       setMovingAppt(null);
       showToast(action === "cancel" ? "Visit cancelled" : "Visit time updated");
       await loadPortal();
+    } else {
+      const errBody = await res.json().catch(() => ({})) as { error?: string };
+      showToast(errBody.error || "Unable to update appointment");
     }
   }
 

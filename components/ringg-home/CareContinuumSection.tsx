@@ -229,6 +229,7 @@ export function CareContinuumSection() {
       return;
     }
     const timer = setInterval(() => {
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
       setActivePillar((prev) => (prev === 4 ? 1 : ((prev + 1) as PillarId)));
     }, 3600);
     return () => clearInterval(timer);

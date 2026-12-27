@@ -1,10 +1,9 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { getWorkspace } from "@/lib/workspace";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export async function POST(request: Request) {
-  const { supabase, organization } = await getWorkspace();
-  const { data: { user } } = await supabase.auth.getUser();
+  const { supabase, organization, user } = await getWorkspace();
   if (!user) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
   if (!organization) return NextResponse.json({ error: "Workspace not found." }, { status: 409 });
 
@@ -194,6 +193,7 @@ export async function POST(request: Request) {
           "Content-Type": "application/json",
         },
         body: JSON.stringify(metaPayload),
+        signal: AbortSignal.timeout(8000),
       }
     );
 
@@ -240,25 +240,27 @@ export async function POST(request: Request) {
       .select("id,conversation_id,external_id,direction,content,status,timestamp,agent_id")
       .single();
 
-    // CTO Stage 8: Transition connection to live upon verified outbound delivery acceptance
-    await adminClient
-      .from("channel_connections")
-      .update({
-        status: "live",
-        last_verified_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-      })
-      .eq("organization_id", organization.id)
-      .eq("channel", "whatsapp")
-      .in("status", ["connected", "acceptance_testing", "test"]);
+    const orgIdForSync = organization.id;
+    after(async () => {
+      try {
+        const bgAdmin = createAdminClient();
+        await bgAdmin
+          .from("channel_connections")
+          .update({
+            status: "live",
+            last_verified_at: new Date().toISOString(),
+            updated_at: new Date().toISOString(),
+          })
+          .eq("organization_id", orgIdForSync)
+          .eq("channel", "whatsapp")
+          .in("status", ["connected", "acceptance_testing", "test"]);
 
-    // Deduct usage if active billing is enabled
-    try {
-      const { recordAndDeduct } = await import("@/lib/billing/deduction-engine");
-      await recordAndDeduct(organization.id, metaMessageId, "service");
-    } catch {
-      // Non-fatal for messaging flow
-    }
+        const { recordAndDeduct } = await import("@/lib/billing/deduction-engine");
+        await recordAndDeduct(orgIdForSync, metaMessageId, "service");
+      } catch {
+        // Non-fatal for messaging flow
+      }
+    });
 
     return NextResponse.json({
       message: updatedMessage ?? { ...message, status: acceptedStatus, external_id: metaMessageId },

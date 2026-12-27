@@ -95,7 +95,7 @@ export default function PricingPage() {
       <JsonLd data={pricingGraph} />
       <Navbar />
 
-      <main className="flex-1">
+      <main id="main-content" className="flex-1">
         {/* Opening Hero Matching Homepage Fanned Stack Cluster */}
         <section className="relative overflow-hidden border-b border-gray-200/80 bg-white pt-12 pb-12 sm:pt-16 sm:pb-14 px-4 sm:px-6 lg:px-8">
           <Image

@@ -137,8 +137,9 @@ export function SynthyconVoiceWidget() {
     return `${prefix}_${msgSeqRef.current}`;
   };
 
-  // Initialize tamper-proof dwell session on first public page load
+  // Initialize tamper-proof dwell session lazily when widget is opened (avoids eager API hit on every page view)
   useEffect(() => {
+    if (!open) return;
     try {
       if (!window.sessionStorage.getItem(ENGAGEMENT_KEY)) {
         fetch("/api/sandbox/session", { cache: "no-store" })
@@ -173,7 +174,7 @@ export function SynthyconVoiceWidget() {
     } catch {
       // Ignore storage access
     }
-  }, []);
+  }, [open]);
 
   useEffect(() => {
     if (open) {

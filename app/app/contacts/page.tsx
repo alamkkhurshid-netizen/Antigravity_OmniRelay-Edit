@@ -18,31 +18,38 @@ export default async function ContactsPage() {
     supabase.from("patient_care_tasks").select("id,patient_id,encounter_id,appointment_id,care_plan_id,task_type,title,details,due_at,priority,status,assigned_to,created_by,completed_by,completed_at,created_at,updated_at").eq("organization_id",organization.id).order("created_at",{ascending:false}).limit(600),
     supabase.from("patient_care_plans").select("id,patient_id,encounter_id,plan_type,title,goal,instructions,status,starts_on,target_date,next_review_at,assigned_to,created_by,completed_by,completed_at,created_at,updated_at").eq("organization_id",organization.id).order("created_at",{ascending:false}).limit(400),
     supabase.from("care_reminders").select("id,patient_id,care_plan_id,status,next_run_at,last_run_at").eq("organization_id",organization.id).not("care_plan_id","is",null).limit(500),
-    supabase.from("agents").select("user_id,name,extra").eq("organization_id",organization.id).eq("ai",false).not("user_id","is",null),
-    supabase.from("patient_guardian_links").select("id,patient_id,guardian_name,guardian_phone,relationship,verification_status,verified_at,created_at,updated_at").eq("organization_id",organization.id).order("created_at",{ascending:true}),
-    supabase.from("booking_resources").select("id,name,provider_profiles(specialization)").eq("organization_id",organization.id).eq("active",true).order("name"),
+    supabase.from("agents").select("user_id,name,extra").eq("organization_id",organization.id).eq("ai",false).not("user_id","is",null).limit(100),
+    supabase.from("patient_guardian_links").select("id,patient_id,guardian_name,guardian_phone,relationship,verification_status,verified_at,created_at,updated_at").eq("organization_id",organization.id).order("created_at",{ascending:true}).limit(500),
+    supabase.from("booking_resources").select("id,name,provider_profiles(specialization)").eq("organization_id",organization.id).eq("active",true).order("name").limit(100),
     user?supabase.from("agents").select("extra").eq("organization_id",organization.id).eq("user_id",user.id).eq("ai",false).maybeSingle():Promise.resolve({data:null}),
   ]);
 
   let encounters=encQuery.data;
   if(encQuery.error&&/column|schema cache/i.test(encQuery.error.message||"")){
-    const fallbackEnc=await supabase.from("patient_encounters").select("id,patient_id,appointment_id,encounter_type,occurred_at,diagnosis,clinical_note,treatment_plan,follow_up_at,follow_up_status,created_at").eq("organization_id",organization.id).order("occurred_at",{ascending:false});
+    const fallbackEnc=await supabase.from("patient_encounters").select("id,patient_id,appointment_id,encounter_type,occurred_at,diagnosis,clinical_note,treatment_plan,follow_up_at,follow_up_status,created_at").eq("organization_id",organization.id).order("occurred_at",{ascending:false}).limit(600);
     encounters=fallbackEnc.data as typeof encounters;
   }
 
   let documents=docsQuery.data;
   if(docsQuery.error&&/column|schema cache/i.test(docsQuery.error.message||"")){
-    const fallbackDocs=await supabase.from("patient_documents").select("id,patient_id,encounter_id,appointment_id,document_type,title,mime_type,file_size_bytes,doctor_remark,reviewed_by,reviewed_at,uploaded_by_patient,created_at").eq("organization_id",organization.id).order("created_at",{ascending:false});
+    const fallbackDocs=await supabase.from("patient_documents").select("id,patient_id,encounter_id,appointment_id,document_type,title,mime_type,file_size_bytes,doctor_remark,reviewed_by,reviewed_at,uploaded_by_patient,created_at").eq("organization_id",organization.id).order("created_at",{ascending:false}).limit(500);
     documents=fallbackDocs.data as typeof documents;
   }
 
   const carePassSummaries:PatientCarePassSummary[]=[];
+  const avatarPaths = Array.from(
+    new Set((patients ?? []).map((p) => p.avatar_storage_path).filter((x): x is string => Boolean(x)))
+  );
+  const avatarUrlMap = new Map<string, string>();
+  const signAvatarsPromise = avatarPaths.length > 0
+    ? supabase.storage.from("patient-avatars").createSignedUrls(avatarPaths, 3600).catch(() => ({ data: null }))
+    : Promise.resolve({ data: null });
   try{
     const phoneDigitsList=Array.from(new Set((patients??[]).map((p)=>{const d=String(p.phone??"").replace(/\D/g,"");return d.length>=10?d.slice(-10):"";}).filter(Boolean)));
     if(phoneDigitsList.length>0&&process.env.SUPABASE_SECRET_KEY){
       const admin=createAdminClient();
-      const orFilter=phoneDigitsList.slice(0,120).map((d)=>`phone_e164.ilike.%${d}`).join(",");
-      const {data:accounts}=await admin.from("patient_accounts").select("id,pat_code,phone_e164,age,gender,pin_code,email").or(orFilter);
+      const phoneVariants=Array.from(new Set(phoneDigitsList.slice(0,120).flatMap((d)=>[`+91${d}`,d,`91${d}`,`+${d}`])));
+      const {data:accounts}=await admin.from("patient_accounts").select("id,pat_code,phone_e164,age,gender,pin_code,email").in("phone_e164",phoneVariants);
       const accountIds=(accounts??[]).map((a:any)=>String(a.id));
       if(accountIds.length>0){
         const [{data:vitals},{data:habits},{data:meds},{data:coins},{data:manualVisits},{data:familyMembers}]=await Promise.all([
@@ -97,19 +104,10 @@ export default async function ContactsPage() {
     // Non-blocking Care Pass summary enrichment
   }
 
-  const avatarPaths = Array.from(
-    new Set((patients ?? []).map((p) => p.avatar_storage_path).filter((x): x is string => Boolean(x)))
-  );
-  const avatarUrlMap = new Map<string, string>();
-  if (avatarPaths.length > 0) {
-    const { data: signedList } = await supabase.storage
-      .from("patient-avatars")
-      .createSignedUrls(avatarPaths, 3600)
-      .catch(() => ({ data: null }));
-    for (const item of signedList ?? []) {
-      if (item.path && item.signedUrl) {
-        avatarUrlMap.set(item.path, item.signedUrl);
-      }
+  const { data: signedList } = await signAvatarsPromise;
+  for (const item of signedList ?? []) {
+    if (item.path && item.signedUrl) {
+      avatarUrlMap.set(item.path, item.signedUrl);
     }
   }
   const patientRows = (patients ?? []).map((patient) => ({

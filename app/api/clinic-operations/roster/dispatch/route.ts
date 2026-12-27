@@ -65,6 +65,7 @@ async function sendRosterEmail({
           },
         ],
       }),
+      signal: AbortSignal.timeout(8000),
     });
 
     if (!response.ok) {
@@ -80,10 +81,7 @@ async function sendRosterEmail({
 }
 
 export async function POST(request: Request) {
-  const { supabase, organization } = await getWorkspace();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const { supabase, organization, user } = await getWorkspace();
 
   if (!user) {
     return NextResponse.json({ error: "Sign in required." }, { status: 401 });
@@ -246,80 +244,88 @@ export async function POST(request: Request) {
       }
     }
 
-    for (const doc of rosterData.doctorSummaries) {
-      const netDoc = netByResource.get(doc.resourceId);
-      if (doc.contactEmail && doc.contactEmail.includes("@")) {
-        const { subject, html } = generateRosterEmailHtml(
-          rosterData,
-          doc.resourceId,
-          netDoc ? { docCode: netDoc.docCode, claimStatus: netDoc.claimStatus, lastActiveAt: netDoc.lastActiveAt, appUrl } : undefined
-        );
-        const csvAttachment = generateDailyRosterCsv(rosterData, doc.resourceId);
-        const docSlug = doc.doctorName.toLowerCase().replace(/[^a-z0-9_-]/g, "-");
-        const filename = `roster-${docSlug}-${requestedDate}.csv`;
+    for (let i = 0; i < rosterData.doctorSummaries.length; i += 5) {
+      const batch = rosterData.doctorSummaries.slice(i, i + 5);
+      const batchResults = await Promise.all(
+        batch.map(async (doc) => {
+          const netDoc = netByResource.get(doc.resourceId);
+          let emailRes: (typeof results)[number];
+          if (doc.contactEmail && doc.contactEmail.includes("@")) {
+            const { subject, html } = generateRosterEmailHtml(
+              rosterData,
+              doc.resourceId,
+              netDoc ? { docCode: netDoc.docCode, claimStatus: netDoc.claimStatus, lastActiveAt: netDoc.lastActiveAt, appUrl } : undefined
+            );
+            const csvAttachment = generateDailyRosterCsv(rosterData, doc.resourceId);
+            const docSlug = doc.doctorName.toLowerCase().replace(/[^a-z0-9_-]/g, "-");
+            const filename = `roster-${docSlug}-${requestedDate}.csv`;
 
-        const sendResult = await sendRosterEmail({
-          apiKey,
-          fromEmail,
-          to: doc.contactEmail,
-          subject,
-          html,
-          csvAttachment,
-          filename,
-        });
+            const sendResult = await sendRosterEmail({
+              apiKey,
+              fromEmail,
+              to: doc.contactEmail,
+              subject,
+              html,
+              csvAttachment,
+              filename,
+            });
 
-        results.push({
-          recipient: doc.contactEmail,
-          type: "doctor",
-          doctorName: doc.doctorName,
-          status: sendResult.success ? (sendResult.simulated ? "simulated" : "sent") : "failed",
-          subject,
-          error: sendResult.error,
-        });
-      } else {
-        results.push({
-          recipient: doc.contactEmail || "None",
-          type: "doctor",
-          doctorName: doc.doctorName,
-          status: "skipped_no_email",
-          subject: "",
-          error: `No contact email configured for ${formatDoctorName(doc.doctorName)}`,
-        });
-      }
+            emailRes = {
+              recipient: doc.contactEmail,
+              type: "doctor",
+              doctorName: doc.doctorName,
+              status: sendResult.success ? (sendResult.simulated ? "simulated" : "sent") : "failed",
+              subject,
+              error: sendResult.error,
+            };
+          } else {
+            emailRes = {
+              recipient: doc.contactEmail || "None",
+              type: "doctor",
+              doctorName: doc.doctorName,
+              status: "skipped_no_email",
+              subject: "",
+              error: `No contact email configured for ${formatDoctorName(doc.doctorName)}`,
+            };
+          }
 
-      // Queue WhatsApp daily briefing (template-first) with DOC-ID
-      const waPhone = netDoc?.phoneE164 || doc.contactPhone;
-      if (waPhone) {
-        const waText = buildDoctorWhatsAppRosterText(rosterData, doc, {
-          docCode: netDoc?.docCode,
-          claimStatus: netDoc?.claimStatus,
-          lastActiveAt: netDoc?.lastActiveAt,
-          appUrl,
-        });
-        const sendNudge = shouldSendDoctorOnboardingNudge(netDoc?.claimStatus, netDoc?.lastActiveAt);
-        const actionUrl =
-          netDoc?.docCode && sendNudge
-            ? `${appUrl}/onboarding?doc=${encodeURIComponent(netDoc.docCode)}`
-            : "Active on Synthycon App";
-        await queueDoctorWhatsAppMessage({
-          admin: adminDb,
-          organizationId: organization.id,
-          doctorName: doc.doctorName,
-          doctorPhone: waPhone,
-          eventType: "doctor_daily_roster_summary",
-          bodyParams: [
-            stripDoctorHonorific(doc.doctorName),
-            rosterData.date,
-            rosterData.organizationName,
-            String(doc.totalBookings),
-            String(doc.confirmedCount),
-            netDoc?.docCode || "N/A",
-            actionUrl,
-          ],
-          fallbackText: waText,
-          source: "doctor_daily_roster",
-        });
-      }
+          // Queue WhatsApp daily briefing (template-first) with DOC-ID
+          const waPhone = netDoc?.phoneE164 || doc.contactPhone;
+          if (waPhone) {
+            const waText = buildDoctorWhatsAppRosterText(rosterData, doc, {
+              docCode: netDoc?.docCode,
+              claimStatus: netDoc?.claimStatus,
+              lastActiveAt: netDoc?.lastActiveAt,
+              appUrl,
+            });
+            const sendNudge = shouldSendDoctorOnboardingNudge(netDoc?.claimStatus, netDoc?.lastActiveAt);
+            const actionUrl =
+              netDoc?.docCode && sendNudge
+                ? `${appUrl}/onboarding?doc=${encodeURIComponent(netDoc.docCode)}`
+                : "Active on Synthycon App";
+            await queueDoctorWhatsAppMessage({
+              admin: adminDb,
+              organizationId: organization.id,
+              doctorName: doc.doctorName,
+              doctorPhone: waPhone,
+              eventType: "doctor_daily_roster_summary",
+              bodyParams: [
+                stripDoctorHonorific(doc.doctorName),
+                rosterData.date,
+                rosterData.organizationName,
+                String(doc.totalBookings),
+                String(doc.confirmedCount),
+                netDoc?.docCode || "N/A",
+                actionUrl,
+              ],
+              fallbackText: waText,
+              source: "doctor_daily_roster",
+            });
+          }
+          return emailRes;
+        })
+      );
+      results.push(...batchResults);
     }
   }
 

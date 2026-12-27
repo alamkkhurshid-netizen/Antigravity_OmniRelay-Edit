@@ -1,10 +1,16 @@
 import { unstable_cache } from "next/cache";
+import { after } from "next/server";
 import { redirect } from "next/navigation";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getWorkspace } from "@/lib/workspace";
 import { refreshSystemNotifications, shouldRunOrgSync } from "@/lib/system-notifications";
 import { AppShell } from "@/components/app-shell";
 import { buildTrialBanner } from "@/lib/billing/subscription";
+import "../calendar.css";
+import "../clinical-completion.css";
+import "../action-centre-actions.css";
+import "../readiness.css";
+import "../billing-controls.css";
 import "../appointments-refresh.css";
 import "../clinic-operations-refresh.css";
 import "../conversations-refresh.css";
@@ -32,14 +38,50 @@ const getCachedWhatsappRates = unstable_cache(
   { revalidate: 3600 }
 );
 
+const getCachedSaasPlans = unstable_cache(
+  async () => {
+    try {
+      const admin = createAdminClient();
+      const { data } = await admin
+        .from("saas_plans")
+        .select("id,name,voice_minutes_quota,overage_rate_paise,features")
+        .eq("active", true);
+      return data ?? [];
+    } catch {
+      return null;
+    }
+  },
+  ["active-saas-plans"],
+  { revalidate: 3600 }
+);
+
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const { supabase, organization, user, workspace, isVisitingDoctorOnly, doctorProfile } = await getWorkspace();
   if (!user) redirect("/login");
 
   const runHeavySync = organization?.id ? shouldRunOrgSync(`layout:${organization.id}`, 90_000) : false;
-  const cachedRates = await getCachedWhatsappRates();
+  const runInviteSync = shouldRunOrgSync(`invites:${user.id}`, 900_000);
+  const [cachedRates, cachedPlans] = await Promise.all([
+    getCachedWhatsappRates(),
+    getCachedSaasPlans(),
+  ]);
 
-  // Parallelize light reads cleanly; gate heavy write reconciliations on 90s cooldown
+  if (runHeavySync && organization?.id) {
+    const orgId = organization.id;
+    after(async () => {
+      try {
+        const admin = createAdminClient();
+        await Promise.allSettled([
+          admin.rpc("refresh_priority_action_alerts", { p_organization_id: orgId }),
+          refreshSystemNotifications(orgId),
+        ]);
+      } catch {
+        // Non-blocking background sync
+      }
+    });
+  }
+
+  // Parallelize fast light reads only; heavy alert reconciliations run non-blocking in after()
   const [
     { data: isOperator },
     ,
@@ -54,7 +96,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
     { data: subscription }
   ] = await Promise.all([
     supabase.rpc("is_oem_operator"),
-    runHeavySync ? supabase.rpc("accept_workspace_invitations") : Promise.resolve({ data: null }),
+    runInviteSync ? supabase.rpc("accept_workspace_invitations") : Promise.resolve({ data: null }),
     supabase.from("app_notifications").select("id", { count: "exact", head: true }).eq("recipient_user_id", user.id).is("read_at", null),
     supabase.from("app_notifications").select("id,title,body,href,priority,escalation_level,created_at").eq("recipient_user_id", user.id).eq("notification_type", "serious_action").is("read_at", null).order("escalation_level",{ascending:false}).order("created_at", { ascending: false }).limit(5),
     supabase.from("app_notifications").select("id,title,body,href,priority,escalation_level,created_at").eq("recipient_user_id", user.id).order("created_at", { ascending: false }).limit(8),
@@ -67,19 +109,15 @@ export default async function DashboardLayout({ children }: { children: React.Re
     organization?.id
       ? supabase.from("entitlements").select("plan_id,status,trial_ends_at,voice_minutes_used,voice_minutes_quota_override").eq("organization_id", organization.id).maybeSingle()
       : Promise.resolve({ data: null }),
-    supabase.from("saas_plans").select("id,name,voice_minutes_quota,overage_rate_paise,features").eq("active", true),
+    cachedPlans !== null
+      ? Promise.resolve({ data: cachedPlans })
+      : supabase.from("saas_plans").select("id,name,voice_minutes_quota,overage_rate_paise,features").eq("active", true),
     organization?.id
       ? supabase.schema("billing").from("tenant_wallets").select("balance_paise,warning_threshold_paise").eq("organization_id", organization.id).maybeSingle()
       : Promise.resolve({ data: null }),
     organization?.id
       ? supabase.from("saas_subscriptions").select("plan_id,status").eq("organization_id", organization.id).maybeSingle()
       : Promise.resolve({ data: null }),
-    organization?.id && runHeavySync
-      ? Promise.all([
-          supabase.rpc("refresh_priority_action_alerts", { p_organization_id: organization.id }),
-          refreshSystemNotifications(organization.id).catch(() => ({ created: 0 })),
-        ])
-      : Promise.resolve(null),
   ]);
 
   if (!workspace?.organization_id && !isOperator) redirect("/onboarding");

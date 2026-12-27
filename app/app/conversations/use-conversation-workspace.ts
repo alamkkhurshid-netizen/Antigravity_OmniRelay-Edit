@@ -82,7 +82,11 @@ export function useConversationWorkspace(
 
   const messagesByConversation = useMemo(() => {
     const map = new Map<string, Message[]>();
-    messages.forEach((message) => map.set(message.conversation_id, [...(map.get(message.conversation_id) ?? []), message]));
+    for (const message of messages) {
+      const list = map.get(message.conversation_id);
+      if (list) list.push(message);
+      else map.set(message.conversation_id, [message]);
+    }
     return map;
   }, [messages]);
 

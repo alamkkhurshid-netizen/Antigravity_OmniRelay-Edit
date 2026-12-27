@@ -89,7 +89,7 @@ export default async function AlternativeDetailPage({
   ]);
 
   return (
-    <main className="min-h-screen bg-white text-slate-900">
+    <main id="main-content" className="min-h-screen bg-white text-slate-900">
       <JsonLd data={comparisonGraph} />
       <Navigation />
 
@@ -134,7 +134,8 @@ export default async function AlternativeDetailPage({
           Side-by-Side Comparison: {page.competitor} vs Synthycon
         </h2>
         <div className="mt-5 overflow-hidden rounded-2xl border border-slate-200 shadow-xs">
-          <table className="w-full border-collapse text-left text-sm">
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[600px] border-collapse text-left text-sm">
             <thead className="bg-slate-900 text-white">
               <tr>
                 <th className="px-4 py-3.5 font-semibold">Capability</th>
@@ -157,6 +158,7 @@ export default async function AlternativeDetailPage({
               ))}
             </tbody>
           </table>
+          </div>
         </div>
       </section>
 

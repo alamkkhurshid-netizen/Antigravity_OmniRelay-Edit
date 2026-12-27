@@ -1,4 +1,4 @@
-import * as XLSX from "xlsx";
+// xlsx is loaded dynamically on user action to keep Clinic Operations initial JS tiny
 
 export type ParsedDoctorRow = {
   doctor_name: string;
@@ -148,7 +148,8 @@ export const SAMPLE_CSV_CONTENT = `doctor_name,specialization,department,qualifi
 "Dr Priyanka Das","Dermatology","Dermatology","MBBS, MD (Dermatology)","WBMC-83015",9,"English, Bengali, Hindi",800,"+919900001105","priyanka.das@example.com","Chamber 5","3|6","11:00","15:00",20,"Clinical and aesthetic dermatologist specializing in eczema, psoriasis, acne therapy, and laser skincare."
 `;
 
-export function downloadSampleXlsx() {
+export async function downloadSampleXlsx() {
+  const XLSX = await import("xlsx");
   const wb = XLSX.utils.book_new();
   const wsDoctorData = XLSX.utils.json_to_sheet(SAMPLE_DOCTOR_DATA);
   XLSX.utils.book_append_sheet(wb, wsDoctorData, "Doctor Data");
@@ -188,7 +189,8 @@ export function downloadSampleCsv() {
   URL.revokeObjectURL(url);
 }
 
-export function parseRosterBuffer(buffer: ArrayBuffer): ParsedDoctorRow[] {
+export async function parseRosterBuffer(buffer: ArrayBuffer): Promise<ParsedDoctorRow[]> {
+  const XLSX = await import("xlsx");
   const wb = XLSX.read(new Uint8Array(buffer), { type: "array" });
   const targetSheetName = wb.SheetNames.find((n) => /doctor|roster|data/i.test(n)) || wb.SheetNames[0];
   if (!targetSheetName || !wb.Sheets[targetSheetName]) {

@@ -26,37 +26,52 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(url, 301);
   }
 
+  const isApiRoute = url.pathname.startsWith('/api/');
+  const isProtectedRoute =
+    url.pathname.startsWith('/app') ||
+    url.pathname.startsWith('/oem') ||
+    url.pathname.startsWith('/admin') ||
+    url.pathname.startsWith('/onboarding');
+  const isLoginRoute = url.pathname === '/login';
+  const isCareRoot = host.startsWith("care.") && url.pathname === "/";
+  const needsAuthCheck = !isApiRoute && (isProtectedRoute || isLoginRoute || isCareRoot);
+  const hasSupabaseCookie = request.cookies
+    .getAll()
+    .some(({ name }) => name.startsWith('sb-') && name.includes('-auth-token'));
+
   let supabaseResponse = NextResponse.next({
     request,
   });
 
-  const supabase = createServerClient(
-    supabaseUrl,
-    supabasePublishableKey,
-    {
-      cookies: {
-        getAll() {
-          return request.cookies.getAll();
+  let user: { id: string } | null = null;
+  if (needsAuthCheck && hasSupabaseCookie) {
+    const supabase = createServerClient(
+      supabaseUrl,
+      supabasePublishableKey,
+      {
+        cookies: {
+          getAll() {
+            return request.cookies.getAll();
+          },
+          setAll(cookiesToSet) {
+            cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
+            supabaseResponse = NextResponse.next({
+              request,
+            });
+            cookiesToSet.forEach(({ name, value, options }) =>
+              supabaseResponse.cookies.set(name, value, options)
+            );
+          },
         },
-        setAll(cookiesToSet) {
-          cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
-          supabaseResponse = NextResponse.next({
-            request,
-          });
-          cookiesToSet.forEach(({ name, value, options }) =>
-            supabaseResponse.cookies.set(name, value, options)
-          );
-        },
-      },
-    }
-  );
+      }
+    );
 
-  // Skip Supabase Auth round-trip on /api/* requests; route handlers enforce their own auth/getWorkspace().
-  const isApiRoute = url.pathname.startsWith('/api/');
-  const { data: { user } } = isApiRoute ? { data: { user: null } } : await supabase.auth.getUser();
+    const { data } = await supabase.auth.getUser();
+    user = data.user ? { id: data.user.id } : null;
+  }
 
   // Dedicated CRM subdomain routing (e.g. care.synthycon.com)
-  if (host.startsWith("care.") && url.pathname === "/") {
+  if (isCareRoot) {
     if (user) {
       url.pathname = "/app";
       return NextResponse.redirect(url);
@@ -73,12 +88,6 @@ export async function middleware(request: NextRequest) {
   };
 
   // Protect specific UI directories
-  const isProtectedRoute = 
-    url.pathname.startsWith('/app') || 
-    url.pathname.startsWith('/oem') || 
-    url.pathname.startsWith('/admin') ||
-    url.pathname.startsWith('/onboarding');
-    
   if (isProtectedRoute && !user) {
     url.pathname = '/login';
     url.searchParams.set('next', `${request.nextUrl.pathname}${request.nextUrl.search}`);
@@ -86,7 +95,7 @@ export async function middleware(request: NextRequest) {
   }
 
   // Redirect authenticated users away from login
-  if (url.pathname === '/login' && user) {
+  if (isLoginRoute && user) {
     const nextDest = safeNextPath(request.nextUrl.searchParams.get('next'), '/app');
     const redirectUrl = new URL(nextDest, request.url);
     return NextResponse.redirect(redirectUrl);
@@ -131,6 +140,6 @@ export const config = {
      * - favicon.ico (favicon file)
      * - public files (images, svgs, etc)
      */
-    '/((?!_next/static|_next/image|favicon.ico|data/meds/|.*\\.(?:svg|png|jpg|jpeg|gif|webp|json)$).*)',
+    '/((?!_next/static|_next/image|favicon.ico|sitemap\\.xml|robots\\.txt|llms\\.txt|data/meds/|.*\\.(?:svg|png|jpg|jpeg|gif|webp|json|xml|txt|woff2|ico|webmanifest|mp3)$).*)',
   ],
 };

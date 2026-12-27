@@ -1,9 +1,20 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
-import { AutoLeadPopup } from "./AutoLeadPopup";
-import { CookieConsentBanner } from "./CookieConsentBanner";
-import { SynthyconVoiceWidget } from "./SynthyconVoiceWidget";
+
+const AutoLeadPopup = dynamic(
+  () => import("./AutoLeadPopup").then((m) => m.AutoLeadPopup),
+  { ssr: false }
+);
+const CookieConsentBanner = dynamic(
+  () => import("./CookieConsentBanner").then((m) => m.CookieConsentBanner),
+  { ssr: false }
+);
+const SynthyconVoiceWidget = dynamic(
+  () => import("./SynthyconVoiceWidget").then((m) => m.SynthyconVoiceWidget),
+  { ssr: false }
+);
 
 const INTERNAL_PREFIXES = [
   "/app",

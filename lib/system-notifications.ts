@@ -78,7 +78,8 @@ export async function refreshSystemNotifications(organizationId: string): Promis
       .from("app_notifications")
       .select("recipient_user_id")
       .eq("organization_id", organizationId)
-      .eq("entity_type", "template_approval");
+      .eq("entity_type", "template_approval")
+      .limit(100);
 
     const notifiedTemplateUsers = new Set((existingTplAlerts ?? []).map((item) => item.recipient_user_id));
 
@@ -111,11 +112,14 @@ export async function refreshSystemNotifications(organizationId: string): Promis
     .limit(50);
 
   if (recentAppointments && recentAppointments.length > 0) {
+    const apptIds = recentAppointments.map((a) => a.id);
     const { data: existingApptAlerts } = await admin
       .from("app_notifications")
       .select("recipient_user_id,entity_id")
       .eq("organization_id", organizationId)
-      .eq("entity_type", "appointment");
+      .eq("entity_type", "appointment")
+      .in("entity_id", apptIds)
+      .limit(500);
 
     const notifiedApptKeys = new Set(
       (existingApptAlerts ?? []).map((item) => `${item.recipient_user_id}:${item.entity_id}`)

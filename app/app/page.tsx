@@ -25,7 +25,8 @@ import {
 } from "@/components/dashboard/executive-dashboard-switcher";
 
 export default async function DashboardPage() {
-  const { supabase, organization, isVisitingDoctorOnly } = await getWorkspace();
+  const { supabase, organization, user, isVisitingDoctorOnly } = await getWorkspace();
+  if (!user) redirect("/login");
   if (isVisitingDoctorOnly) redirect("/app/my-chambers");
 
   if (!organization) {
@@ -107,6 +108,8 @@ export default async function DashboardPage() {
     supabase
       .from("app_notifications")
       .select("id", { count: "exact", head: true })
+      .eq("organization_id", organization.id)
+      .eq("recipient_user_id", user.id)
       .eq("notification_type", "serious_action")
       .is("read_at", null),
     supabase

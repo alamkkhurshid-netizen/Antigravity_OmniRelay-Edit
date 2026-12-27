@@ -74,7 +74,7 @@ export default function AboutPage() {
       <JsonLd data={aboutGraph} />
       <Navbar />
 
-      <main className="flex-1">
+      <main id="main-content" className="flex-1">
         {/* Editorial Hero Header — matches Homepage fonts & spacing without logo fan per instruction */}
         <section className="relative overflow-hidden border-b border-gray-200/80 bg-white py-16 sm:py-20 px-4 sm:px-6 lg:px-8">
           <div

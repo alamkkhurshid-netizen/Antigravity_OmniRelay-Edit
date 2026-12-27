@@ -489,6 +489,20 @@ export async function runQuickAction(params: {
     const readyTpl: typeof rows = [];
     const callbacks: QuickActionCallbackRecipient[] = [];
 
+    const eligiblePhones = allowSessionFallback
+      ? rows
+          .filter((r) => {
+            const d10 = normalizePhone10(r.phone);
+            return Boolean(d10 && r.consent && !optOutDigits.has(d10));
+          })
+          .map((r) => r.phone)
+      : [];
+    const { getActive24hWhatsappPhoneSet } = await import("@/lib/agents/draft-helpers");
+    const active24hSet =
+      eligiblePhones.length > 0
+        ? await getActive24hWhatsappPhoneSet(admin, organizationId, eligiblePhones)
+        : new Set<string>();
+
     for (const r of rows) {
       const d10 = normalizePhone10(r.phone);
       if (!d10) {
@@ -499,9 +513,7 @@ export async function runQuickAction(params: {
         callbacks.push({ name: r.name, phone: r.phone, timeLabel: r.timeLabel, reason: "No WhatsApp consent / opted out" });
         continue;
       }
-      const in24h = allowSessionFallback
-        ? await hasActive24hWhatsappWindow(admin, organizationId, String(r.phone))
-        : false;
+      const in24h = allowSessionFallback && active24hSet.has(d10);
       if (in24h) {
         ready24h.push(r);
       } else if (templateApproved) {

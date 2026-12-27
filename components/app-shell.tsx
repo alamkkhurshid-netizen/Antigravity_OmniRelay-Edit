@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -52,11 +53,27 @@ import { Brand } from "./brand";
 import { createClient } from "@/lib/supabase/client";
 import { PwaRegistration } from "./pwa-registration";
 import { PwaInstallBanner } from "./pwa-install-banner";
-import { SynthyconGuide } from "./omni-relay-guide";
-import { ProductTour } from "./product-tour";
-import { WhatsAppCostCalculator } from "./whatsapp-cost-calculator";
-import { QuickBookingCalendar } from "./quick-booking-calendar";
-import { CommandPalette } from "./app-shell/command-palette";
+
+const SynthyconGuide = dynamic(
+  () => import("./omni-relay-guide").then((m) => m.SynthyconGuide),
+  { ssr: false }
+);
+const ProductTour = dynamic(
+  () => import("./product-tour").then((m) => m.ProductTour),
+  { ssr: false }
+);
+const WhatsAppCostCalculator = dynamic(
+  () => import("./whatsapp-cost-calculator").then((m) => m.WhatsAppCostCalculator),
+  { ssr: false }
+);
+const QuickBookingCalendar = dynamic(
+  () => import("./quick-booking-calendar").then((m) => m.QuickBookingCalendar),
+  { ssr: false }
+);
+const CommandPalette = dynamic(
+  () => import("./app-shell/command-palette").then((m) => m.CommandPalette),
+  { ssr: false }
+);
 
 type NavItem = readonly [
   label: string,
@@ -293,6 +310,17 @@ export function AppShell({
   const [accountOpen, setAccountOpen] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+
+  useEffect(() => {
+    try {
+      if (window.localStorage.getItem("synthycon-sidebar-collapsed") === "1") {
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        setSidebarCollapsed(true);
+      }
+    } catch {
+      // Ignore storage restrictions
+    }
+  }, []);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
 
@@ -610,7 +638,6 @@ export function AppShell({
                             : "border-transparent text-slate-600 hover:border-slate-200/70 hover:bg-slate-50 hover:text-slate-900"
                         }`}
                         href={href}
-                        prefetch={false}
                         key={label}
                         title={label}
                       >
@@ -943,40 +970,42 @@ export function AppShell({
         {children}
         <div data-tour="guide"><SynthyconGuide copilotAllowed={copilotAllowed} /></div>
         <ProductTour />
-        <CommandPalette
-          open={paletteOpen}
-          onOpenChange={setPaletteOpen}
-          items={activeNav.flatMap((group) =>
-            group.items.map(([label, href]) => ({
-              label,
-              href,
-              group: group.label,
-              keywords:
-                href.includes("reviews")
-                  ? "geo aeo chatgpt gemini perplexity google maps reviews"
-                  : href.includes("reports")
-                    ? "weekly monthly quarterly executive brief pdf"
-                    : "",
-            }))
-          )}
-        />
+        {paletteOpen && (
+          <CommandPalette
+            open={paletteOpen}
+            onOpenChange={setPaletteOpen}
+            items={activeNav.flatMap((group) =>
+              group.items.map(([label, href]) => ({
+                label,
+                href,
+                group: group.label,
+                keywords:
+                  href.includes("reviews")
+                    ? "geo aeo chatgpt gemini perplexity google maps reviews"
+                    : href.includes("reports")
+                      ? "weekly monthly quarterly executive brief pdf"
+                      : "",
+              }))
+            )}
+          />
+        )}
       </main>
 
       {/* Mobile Bottom Navigation Bar: Thumb-reach ergonomics for phone screens */}
       <nav className="fixed bottom-0 inset-x-0 z-40 flex items-center justify-around border-t border-slate-200 bg-white/95 px-1 py-1.5 backdrop-blur-md shadow-[0_-4px_20px_rgba(15,23,42,0.06)] lg:hidden" aria-label="Mobile quick navigation">
-        <Link href="/app" prefetch={false} className={`flex min-h-[44px] min-w-[56px] flex-col items-center justify-center rounded-xl px-2 py-1 text-xs font-semibold transition-colors ${pathname === "/app" ? "text-[#2E37A4]" : "text-slate-600 hover:text-[#2E37A4]"}`}>
+        <Link href="/app" className={`flex min-h-[44px] min-w-[56px] flex-col items-center justify-center rounded-xl px-2 py-1 text-xs font-semibold transition-colors ${pathname === "/app" ? "text-[#2E37A4]" : "text-slate-600 hover:text-[#2E37A4]"}`}>
           <House className="size-5" />
           <span className="mt-0.5">Overview</span>
         </Link>
-        <Link href="/app/analytics" prefetch={false} className={`flex min-h-[44px] min-w-[56px] flex-col items-center justify-center rounded-xl px-2 py-1 text-xs font-semibold transition-colors ${pathname === "/app/analytics" ? "text-[#2E37A4]" : "text-slate-600 hover:text-[#2E37A4]"}`}>
+        <Link href="/app/analytics" className={`flex min-h-[44px] min-w-[56px] flex-col items-center justify-center rounded-xl px-2 py-1 text-xs font-semibold transition-colors ${pathname === "/app/analytics" ? "text-[#2E37A4]" : "text-slate-600 hover:text-[#2E37A4]"}`}>
           <LineChart className="size-5" />
           <span className="mt-0.5">Analytics</span>
         </Link>
-        <Link href="/app/appointments" prefetch={false} className={`flex min-h-[44px] min-w-[56px] flex-col items-center justify-center rounded-xl px-2 py-1 text-xs font-semibold transition-colors ${pathname === "/app/appointments" ? "text-[#2E37A4]" : "text-slate-600 hover:text-[#2E37A4]"}`}>
+        <Link href="/app/appointments" className={`flex min-h-[44px] min-w-[56px] flex-col items-center justify-center rounded-xl px-2 py-1 text-xs font-semibold transition-colors ${pathname === "/app/appointments" ? "text-[#2E37A4]" : "text-slate-600 hover:text-[#2E37A4]"}`}>
           <CalendarDays className="size-5" />
           <span className="mt-0.5">Visits</span>
         </Link>
-        <Link href="/app/action-centre" prefetch={false} className={`relative flex min-h-[44px] min-w-[56px] flex-col items-center justify-center rounded-xl px-2 py-1 text-xs font-semibold transition-colors ${pathname === "/app/action-centre" ? "text-[#2E37A4]" : "text-slate-600 hover:text-[#2E37A4]"}`}>
+        <Link href="/app/action-centre" className={`relative flex min-h-[44px] min-w-[56px] flex-col items-center justify-center rounded-xl px-2 py-1 text-xs font-semibold transition-colors ${pathname === "/app/action-centre" ? "text-[#2E37A4]" : "text-slate-600 hover:text-[#2E37A4]"}`}>
           <CircleAlert className="size-5" />
           <span className="mt-0.5">Alerts</span>
           {critical.length > 0 && <span className="absolute right-2 top-1 grid min-w-4 place-items-center rounded-full bg-[#d74747] px-1 text-xs font-bold text-white">{critical.length}</span>}

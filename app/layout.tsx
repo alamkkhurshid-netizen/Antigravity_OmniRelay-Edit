@@ -5,14 +5,9 @@ import { PwaRegistry } from "../components/pwa-registry";
 import { MarketingSiteChrome } from "../components/ringg-home/MarketingSiteChrome";
 import "./globals.css";
 import "./impact.css";
-import "./calendar.css";
-import "./clinical-completion.css";
 import "./booking.css";
-import "./action-centre-actions.css";
-import "./readiness.css";
 import "./whatsapp-calculator.css";
 import "./whatsapp-calculator-layout.css";
-import "./billing-controls.css";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",

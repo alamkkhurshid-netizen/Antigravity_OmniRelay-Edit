@@ -74,7 +74,7 @@ const clinicsGraph = graph([
 
 export default function ClinicsPage() {
   return (
-    <main className="min-h-screen bg-[#FAF7F2] text-[#0B1F3A] font-sans selection:bg-[#F97316]/20 selection:text-[#0B1F3A]">
+    <main id="main-content" className="min-h-screen bg-[#FAF7F2] text-[#0B1F3A] font-sans selection:bg-[#F97316]/20 selection:text-[#0B1F3A]">
       <JsonLd data={clinicsGraph} />
       <EditorialNavbar />
       <ClinicEditorialHero />

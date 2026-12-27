@@ -93,7 +93,7 @@ export function ThreadView({
             <option value="">Unassigned</option>
             {agents.filter((agent) => !agent.ai).map((agent) => <option value={agent.id} key={agent.id}>{agent.name}</option>)}
           </select>
-          <button type="button" className={`hidden rounded-md px-2 py-1 text-xs font-semibold sm:block ${active.ai_paused ? "bg-accent text-accent-foreground" : "bg-secondary text-secondary-foreground"}`} onClick={() => void updateConversation({ aiPaused: !active.ai_paused })}>{active.ai_paused ? "Takeover" : "AI assist"}</button>
+          <button type="button" className={`rounded-md px-2 py-1 text-xs font-semibold ${active.ai_paused ? "bg-accent text-accent-foreground" : "bg-secondary text-secondary-foreground"}`} onClick={() => void updateConversation({ aiPaused: !active.ai_paused })}>{active.ai_paused ? "Takeover" : "AI assist"}</button>
         </div>
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4">

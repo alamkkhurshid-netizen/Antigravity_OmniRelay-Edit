@@ -42,10 +42,7 @@ type ExceptionRecord = {
   status: string;
 };
 export async function GET(request: Request) {
-  const { supabase, organization } = await getWorkspace();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const { supabase, organization, user } = await getWorkspace();
   if (!user)
     return NextResponse.json({ error: "Sign in required." }, { status: 401 });
   if (!organization)

@@ -43,7 +43,8 @@ export default async function ConversationsPage() {
     supabase
       .from("agents")
       .select("id,name,picture,ai,user_id")
-      .eq("organization_id", organization.id),
+      .eq("organization_id", organization.id)
+      .limit(100),
     supabase
       .from("channel_connections")
       .select("status,display_name,display_address")
@@ -56,22 +57,26 @@ export default async function ConversationsPage() {
       .eq("organization_id", organization.id)
       .eq("channel", "whatsapp")
       .eq("status", "approved")
-      .order("event_type"),
+      .order("event_type")
+      .limit(100),
     supabase
       .from("voice_call_logs")
-      .select("id,org_id,contact_phone,direction,agent_type,vertical,duration_seconds,cost_inr,outcome,exotel_call_sid,transcript,summary,created_at")
+      .select("id,org_id,contact_phone,direction,agent_type,vertical,duration_seconds,cost_inr,outcome,exotel_call_sid,summary,created_at")
       .eq("org_id", organization.id)
       .order("created_at", { ascending: true })
-      .limit(300),
+      .limit(200),
   ]);
 
   // Phase 1: Unified Timeline Feed - Merge Voice AI Calls into Customer Conversations
+  const convByPhone = new Map<string, NonNullable<typeof conversations>[number]>();
+  for (const c of conversations ?? []) {
+    const clean = (c.contact_address || "").replace(/\D/g, "").slice(-10);
+    if (clean && !convByPhone.has(clean)) convByPhone.set(clean, c);
+  }
   const voiceMessages: any[] = (voiceLogs ?? []).flatMap((log) => {
     const cleanLogPhone = (log.contact_phone || "").replace(/\D/g, "").slice(-10);
     if (!cleanLogPhone) return [];
-    const conv = (conversations ?? []).find(
-      (c) => (c.contact_address || "").replace(/\D/g, "").slice(-10) === cleanLogPhone
-    );
+    const conv = convByPhone.get(cleanLogPhone);
     if (!conv) return [];
 
     return [{
@@ -85,7 +90,7 @@ export default async function ConversationsPage() {
         outcome: log.outcome || "completed",
         agent_type: log.agent_type || "receptionist",
         summary: log.summary || "Voice consultation inquiry handled by Maya AI.",
-        transcript: log.transcript,
+        transcript: null,
         call_sid: log.exotel_call_sid,
         cost_inr: log.cost_inr,
       },

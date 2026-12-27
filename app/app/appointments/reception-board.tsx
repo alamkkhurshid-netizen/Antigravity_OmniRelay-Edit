@@ -18,8 +18,14 @@ export function ReceptionBoard({organizationId,appointments,resources,locations,
   const todayDate = dayKey(new Date(nowIso));
   const tomorrowDate = addDays(todayDate, 1);
   const [date,setDate]=useState(todayDate),[resourceId,setResourceId]=useState(""),[locationId,setLocationId]=useState(""),[selected,setSelected]=useState<string[]>([]),[busy,setBusy]=useState(""),[notice,setNotice]=useState("");
-  const rows=useMemo(()=>appointments.filter(item=>dayKey(item.starts_at)===date&&["pending","payment_pending","confirmed","arrived","in_consultation","rescheduling_required"].includes(item.status)&&(!resourceId||item.resource_id===resourceId)&&(!locationId||item.location_id===locationId)).sort((a,b)=>a.starts_at.localeCompare(b.starts_at)),[appointments,date,resourceId,locationId]);
-  const queueMap=useMemo(()=>new Map(queueEntries.map(item=>[item.appointment_id,item])),[queueEntries]);
+  const [statusOverrides, setStatusOverrides] = useState<Record<string, Partial<Appointment>>>({});
+  const [queueOverrides, setQueueOverrides] = useState<Record<string, Partial<QueueEntry>>>({});
+  const resourceMap = useMemo(() => new Map(resources.map((r) => [r.id, r])), [resources]);
+  const locationMap = useMemo(() => new Map(locations.map((l) => [l.id, l])), [locations]);
+  const mergedAppointments = useMemo(() => appointments.map((a) => statusOverrides[a.id] ? { ...a, ...statusOverrides[a.id] } : a), [appointments, statusOverrides]);
+  const mergedQueue = useMemo(() => queueEntries.map((q) => queueOverrides[q.appointment_id] ? { ...q, ...queueOverrides[q.appointment_id] } : q), [queueEntries, queueOverrides]);
+  const rows=useMemo(()=>mergedAppointments.filter(item=>dayKey(item.starts_at)===date&&["pending","payment_pending","confirmed","arrived","in_consultation","rescheduling_required"].includes(item.status)&&(!resourceId||item.resource_id===resourceId)&&(!locationId||item.location_id===locationId)).sort((a,b)=>a.starts_at.localeCompare(b.starts_at)),[mergedAppointments,date,resourceId,locationId]);
+  const queueMap=useMemo(()=>new Map(mergedQueue.map(item=>[item.appointment_id,item])),[mergedQueue]);
   const eligible=rows.filter(item=>["confirmed","arrived","in_consultation"].includes(item.status));
 
   function downloadRoster() {
@@ -57,12 +63,42 @@ export function ReceptionBoard({organizationId,appointments,resources,locations,
 
   async function markArrived(ids:string[]){
     if(!ids.length)return;setBusy("arrived");setNotice("");
+    const prevOverrides = { ...statusOverrides };
+    setStatusOverrides((curr) => {
+      const next = { ...curr };
+      for (const id of ids) next[id] = { ...next[id], status: "arrived" };
+      return next;
+    });
     const client=createClient();const results=await Promise.all(ids.map(id=>client.rpc("update_appointment_status",{p_organization_id:organizationId,p_appointment_id:id,p_status:"arrived"})));
-    const failed=results.find(item=>item.error);setBusy("");setSelected([]);setNotice(failed?.error?.message??`${ids.length} patient${ids.length===1?"":"s"} marked arrived.`);if(!failed)router.refresh();
+    const failed=results.find(item=>item.error);
+    if(failed){setStatusOverrides(prevOverrides);}
+    setBusy("");setSelected([]);setNotice(failed?.error?.message??`${ids.length} patient${ids.length===1?"":"s"} marked arrived.`);if(!failed)router.refresh();
   }
-  async function followUp(appointment:Appointment,days:number){setBusy(appointment.id);setNotice("");const {error}=await createClient().rpc("set_appointment_follow_up",{p_organization_id:organizationId,p_appointment_id:appointment.id,p_follow_up_at:toIso(addDays(date,days)),p_note:`Follow-up planned ${days} days after visit.`});setBusy("");setNotice(error?.message??`${appointment.customer_name}: follow-up planned.`);if(!error)router.refresh();}
-  async function assignToken(appointment:Appointment){setBusy(appointment.id);setNotice("");const {data,error}=await createClient().rpc("assign_appointment_queue_token",{p_organization_id:organizationId,p_appointment_id:appointment.id});setBusy("");setNotice(error?.message??`${appointment.customer_name}: ${data?.token_number!=null?`token #${data.token_number} assigned.`:"token assigned."}`);if(!error)router.refresh();}
-  async function setServing(entry:QueueEntry){setBusy(entry.appointment_id);setNotice("");const {error}=await createClient().rpc("set_queue_now_serving",{p_organization_id:organizationId,p_resource_id:entry.resource_id,p_location_id:entry.location_id,p_queue_date:entry.queue_date,p_token_number:entry.token_number});setBusy("");setNotice(error?.message??`Now serving token #${entry.token_number}. Patient WhatsApp queue alerts remain off until the dedicated Meta template is approved.`);if(!error)router.refresh();}
+  async function followUp(appointment:Appointment,days:number){
+    setBusy(appointment.id);setNotice("");
+    const targetIso = toIso(addDays(date,days));
+    const prev = statusOverrides[appointment.id];
+    setStatusOverrides((curr) => ({ ...curr, [appointment.id]: { ...curr[appointment.id], follow_up_at: targetIso } }));
+    const {error}=await createClient().rpc("set_appointment_follow_up",{p_organization_id:organizationId,p_appointment_id:appointment.id,p_follow_up_at:targetIso,p_note:`Follow-up planned ${days} days after visit.`});
+    if(error){setStatusOverrides((curr)=>({...curr,[appointment.id]:prev??{}}));}
+    setBusy("");setNotice(error?.message??`${appointment.customer_name}: follow-up planned.`);if(!error)router.refresh();
+  }
+  async function assignToken(appointment:Appointment){
+    setBusy(appointment.id);setNotice("");
+    const {data,error}=await createClient().rpc("assign_appointment_queue_token",{p_organization_id:organizationId,p_appointment_id:appointment.id});
+    if(!error && data?.token_number != null){
+      setQueueOverrides((curr)=>({...curr,[appointment.id]:{...(curr[appointment.id]??{}),appointment_id:appointment.id,resource_id:appointment.resource_id,location_id:appointment.location_id,queue_date:date,token_number:Number(data.token_number),queue_status:"waiting"}}));
+    }
+    setBusy("");setNotice(error?.message??`${appointment.customer_name}: ${data?.token_number!=null?`token #${data.token_number} assigned.`:"token assigned."}`);if(!error)router.refresh();
+  }
+  async function setServing(entry:QueueEntry){
+    setBusy(entry.appointment_id);setNotice("");
+    const prev = queueOverrides[entry.appointment_id];
+    setQueueOverrides((curr)=>({...curr,[entry.appointment_id]:{...(curr[entry.appointment_id]??entry),queue_status:"called"}}));
+    const {error}=await createClient().rpc("set_queue_now_serving",{p_organization_id:organizationId,p_resource_id:entry.resource_id,p_location_id:entry.location_id,p_queue_date:entry.queue_date,p_token_number:entry.token_number});
+    if(error){setQueueOverrides((curr)=>({...curr,[entry.appointment_id]:prev??entry}));}
+    setBusy("");setNotice(error?.message??`Now serving token #${entry.token_number}. Patient WhatsApp queue alerts remain off until the dedicated Meta template is approved.`);if(!error)router.refresh();
+  }
   return <section className="space-y-4" id="reception-board">
     <section className="flex flex-col gap-4 rounded-2xl border border-slate-200/90 bg-white px-6 py-5 shadow-2xs sm:flex-row sm:items-center sm:justify-between">
       <div className="max-w-2xl">
@@ -135,8 +171,8 @@ export function ReceptionBoard({organizationId,appointments,resources,locations,
                 {entry && <span className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-xs font-semibold text-slate-700">Token #{entry.token_number}</span>}
               </div>
               <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500">
-                <span className="inline-flex items-center gap-1"><Stethoscope size={14}/> {resources.find(item=>item.id===appointment.resource_id)?.name??"Doctor"}</span>
-                <span className="inline-flex items-center gap-1"><MapPin size={14}/> {locations.find(item=>item.id===appointment.location_id)?.name??"Chamber"}</span>
+                <span className="inline-flex items-center gap-1"><Stethoscope size={14}/> {resourceMap.get(appointment.resource_id)?.name??"Doctor"}</span>
+                <span className="inline-flex items-center gap-1"><MapPin size={14}/> {locationMap.get(appointment.location_id)?.name??"Chamber"}</span>
                 {appointment.follow_up_at && <span className="inline-flex items-center gap-1"><Clock size={14}/> Follow-up {dayKey(appointment.follow_up_at)}</span>}
                 {entry && <span className="capitalize">({entry.queue_status})</span>}
               </div>

@@ -625,13 +625,18 @@ export async function POST(request: Request) {
 
       contents.push({ role: "model", parts });
 
-      const responseParts: GeminiPart[] = [];
-      for (const callPart of fnCalls) {
-        const fnName = String(callPart.functionCall?.name ?? "");
-        const fnArgs = (callPart.functionCall?.args ?? {}) as Record<string, unknown>;
-        consultedTools.push(fnName);
+      const toolResults = await Promise.all(
+        fnCalls.map(async (callPart) => {
+          const fnName = String(callPart.functionCall?.name ?? "");
+          const fnArgs = (callPart.functionCall?.args ?? {}) as Record<string, unknown>;
+          const toolRes = await executeCopilotTool(actorCtx, fnName, fnArgs);
+          return { fnName, toolRes };
+        })
+      );
 
-        const toolRes = await executeCopilotTool(actorCtx, fnName, fnArgs);
+      const responseParts: GeminiPart[] = [];
+      for (const { fnName, toolRes } of toolResults) {
+        consultedTools.push(fnName);
         if (toolRes.pendingProposal) {
           pendingProposals.push(toolRes.pendingProposal);
         }

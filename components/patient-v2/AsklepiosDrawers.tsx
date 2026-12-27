@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import dynamic from "next/dynamic";
 import {
   AlertTriangle,
   Download,
@@ -11,9 +12,13 @@ import {
   ShieldCheck,
   UploadCloud,
 } from "lucide-react";
-import { AiVoiceRemindersPanel } from "@/components/patient/AiVoiceRemindersPanel";
 import { V2ModalSheet } from "./AsklepiosShell";
-import { formatInIst, type PortalAppointment } from "./types";
+import { dateKeyIst, formatInIst, type PortalAppointment } from "./types";
+
+const AiVoiceRemindersPanel = dynamic(
+  () => import("@/components/patient/AiVoiceRemindersPanel").then((m) => m.AiVoiceRemindersPanel),
+  { ssr: false }
+);
 
 export function EmergencySheet({
   open,
@@ -411,6 +416,8 @@ export function RescheduleModalSheet({
   selectedDate,
   onSelectDate,
   slots,
+  loadingSlots = false,
+  confirming = false,
   selectedSlot,
   onSelectSlot,
   onClose,
@@ -421,6 +428,8 @@ export function RescheduleModalSheet({
   selectedDate: string;
   onSelectDate: (isoDate: string) => void;
   slots: Array<{ starts_at: string; label: string }>;
+  loadingSlots?: boolean;
+  confirming?: boolean;
   selectedSlot: string;
   onSelectSlot: (iso: string) => void;
   onClose: () => void;
@@ -436,7 +445,7 @@ export function RescheduleModalSheet({
       <div className="space-y-3">
         <div className="flex gap-1.5 overflow-x-auto pb-1">
           {dates.slice(0, 7).map((d) => {
-            const iso = d.toISOString().slice(0, 10);
+            const iso = dateKeyIst(d);
             const active = selectedDate === iso;
             return (
               <button
@@ -449,16 +458,20 @@ export function RescheduleModalSheet({
                     : "bg-white text-slate-700 border-slate-200"
                 }`}
               >
-                {d.toLocaleDateString("en-IN", { weekday: "short", day: "numeric" })}
+                {d.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", timeZone: "Asia/Kolkata" })}
               </button>
             );
           })}
         </div>
 
         <div className="grid grid-cols-3 gap-2">
-          {slots.length === 0 ? (
+          {loadingSlots ? (
             <p className="col-span-3 text-[12px] text-slate-500 text-center py-4">
               Loading available slots...
+            </p>
+          ) : slots.length === 0 ? (
+            <p className="col-span-3 text-[12px] text-slate-500 text-center py-4">
+              No times available on this date.
             </p>
           ) : (
             slots.map((s) => (
@@ -480,11 +493,11 @@ export function RescheduleModalSheet({
 
         <button
           type="button"
-          disabled={!selectedSlot}
+          disabled={!selectedSlot || confirming}
           onClick={onConfirm}
           className="w-full rounded-2xl bg-[#1B63F6] text-white py-2.5 text-[13px] font-extrabold disabled:opacity-45 cursor-pointer"
         >
-          Confirm New Time
+          {confirming ? "Updating..." : "Confirm New Time"}
         </button>
       </div>
     </V2ModalSheet>

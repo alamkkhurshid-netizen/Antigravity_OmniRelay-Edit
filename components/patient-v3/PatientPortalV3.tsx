@@ -15,12 +15,23 @@ import {
   Sparkles,
   UploadCloud,
 } from "lucide-react";
+import dynamic from "next/dynamic";
 import { createClient } from "@/lib/supabase/client";
 import { expandIndianDose } from "@/lib/rx/indian-rx-helpers";
 import { compressMedicalImageForUpload } from "@/lib/patient/compress-image";
-import { ClinicalScanCropper } from "@/components/ocr/clinical-scan-cropper";
-import { RxConfirmSheet } from "@/components/ocr/rx-confirm-sheet";
-import { PatientWorkspaceEnhanced } from "@/components/patient/patient-workspace-enhanced";
+
+const ClinicalScanCropper = dynamic(
+  () => import("@/components/ocr/clinical-scan-cropper").then((m) => m.ClinicalScanCropper),
+  { ssr: false }
+);
+const RxConfirmSheet = dynamic(
+  () => import("@/components/ocr/rx-confirm-sheet").then((m) => m.RxConfirmSheet),
+  { ssr: false }
+);
+const PatientWorkspaceEnhanced = dynamic(
+  () => import("@/components/patient/patient-workspace-enhanced").then((m) => m.PatientWorkspaceEnhanced),
+  { ssr: false }
+);
 import {
   ClinicBookingSheet,
   Doctor360Sheet,
@@ -449,7 +460,10 @@ export function PatientPortalV3({ token }: { token: string }) {
       void loadChat(false);
     }, 0);
     if (isDemo) return () => window.clearTimeout(initTimer);
-    const id = window.setInterval(() => void loadChat(true), 3500);
+    const id = window.setInterval(() => {
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+      void loadChat(true);
+    }, 6000);
     return () => {
       window.clearTimeout(initTimer);
       window.clearInterval(id);
@@ -484,6 +498,7 @@ export function PatientPortalV3({ token }: { token: string }) {
     }, 0);
     if (isDemo) return () => window.clearTimeout(resetTimer);
 
+    let active = true;
     createClient()
       .rpc("get_public_booking_slots", {
         p_slug: movingAppt.slug,
@@ -493,9 +508,9 @@ export function PatientPortalV3({ token }: { token: string }) {
         p_date: reschedDate,
       })
       .then(({ data: rows }) => {
-        if (Array.isArray(rows)) setReschedSlots(rows as SlotItem[]);
+        if (active && Array.isArray(rows)) setReschedSlots(rows as SlotItem[]);
       });
-    return () => window.clearTimeout(resetTimer);
+    return () => { active = false; window.clearTimeout(resetTimer); };
   }, [isDemo, movingAppt, reschedDate]);
 
   async function submitChatText(rawText: string) {
@@ -746,6 +761,9 @@ export function PatientPortalV3({ token }: { token: string }) {
       setMovingAppt(null);
       showToast(action === "cancel" ? "Visit cancelled" : "Visit time updated");
       await loadPortal();
+    } else {
+      const errBody = await res.json().catch(() => ({})) as { error?: string };
+      showToast(errBody.error || "Unable to update appointment");
     }
   }
 

@@ -126,16 +126,19 @@ export function TechStackSection() {
 
     const langTimer = langAuto
       ? window.setInterval(() => {
+          if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
           setActiveLangIdx((prev) => (prev + 1) % LANGUAGE_SHOWCASE.length);
         }, 1600)
       : null;
 
     const orchTimer = window.setInterval(() => {
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
       setOrchStep((prev) => (prev + 1) % ORCHESTRATION_STEPS.length);
     }, 2200);
 
     const turnTimer = turnAuto
       ? window.setInterval(() => {
+          if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
           setActiveTurnIdx((prev) => (prev + 1) % CONTEXT_TURNS.length);
         }, 3800)
       : null;

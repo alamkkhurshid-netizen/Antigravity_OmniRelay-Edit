@@ -27,7 +27,7 @@ export async function runSystemHealthChecks(): Promise<SystemHealthReport> {
   const uptimeSeconds = Math.round(process.uptime());
   const environment = process.env.TARGET_ENV || process.env.NODE_ENV || "production";
 
-  // 1. Safe Real Read-Only Probe: Supabase Database
+  // 1 & 2. Run Supabase Database and Voice AI probes concurrently
   const dbStart = Date.now();
   const dbStatus: SubsystemHealth = {
     name: "Supabase Database (PostgreSQL)",
@@ -35,49 +35,6 @@ export async function runSystemHealthChecks(): Promise<SystemHealthReport> {
     latencyMs: 0,
     required: true,
   };
-
-  try {
-    const supabaseUrl = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
-    const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY;
-    const anonKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-    const supabaseKey = serviceKey || anonKey;
-
-    if (!supabaseUrl || !supabaseKey) {
-      dbStatus.status = "degraded";
-      dbStatus.message = "Database configuration unverified";
-      dbStatus.latencyMs = Date.now() - dbStart;
-    } else {
-      const probePath = serviceKey
-        ? "/rest/v1/system_runtime_controls?select=control_key&limit=1"
-        : "/rest/v1/saas_plans?select=id&limit=1";
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 3500);
-
-      const dbRes = await fetch(`${supabaseUrl.replace(/\/$/, "")}${probePath}`, {
-        headers: {
-          apikey: supabaseKey,
-          Authorization: `Bearer ${supabaseKey}`,
-        },
-        signal: controller.signal,
-      });
-      clearTimeout(timeoutId);
-      dbStatus.latencyMs = Date.now() - dbStart;
-
-      if (dbRes.ok) {
-        dbStatus.status = "healthy";
-        dbStatus.message = "PostgreSQL read-only probe passed";
-      } else {
-        dbStatus.status = "down";
-        dbStatus.message = `Database returned HTTP ${dbRes.status}`;
-      }
-    }
-  } catch {
-    dbStatus.latencyMs = Date.now() - dbStart;
-    dbStatus.status = "down";
-    dbStatus.message = "Database connection failed";
-  }
-
-  // 2. Safe Real Probe: Voice AI Microservice
   const voiceStart = Date.now();
   const voiceStatus: SubsystemHealth = {
     name: "Voice AI Runtime",
@@ -86,35 +43,73 @@ export async function runSystemHealthChecks(): Promise<SystemHealthReport> {
     required: true,
   };
 
-  try {
-    const voiceEngineUrl = process.env.VOICE_ENGINE_URL || "https://130.210.29.75.sslip.io";
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 4000);
+  await Promise.all([
+    (async () => {
+      try {
+        const supabaseUrl = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
+        const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY;
+        const anonKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+        const supabaseKey = serviceKey || anonKey;
 
-    const voiceRes = await fetch(`${voiceEngineUrl.replace(/\/$/, "")}/health`, {
-      signal: controller.signal,
-    });
-    clearTimeout(timeoutId);
-    voiceStatus.latencyMs = Date.now() - voiceStart;
+        if (!supabaseUrl || !supabaseKey) {
+          dbStatus.status = "degraded";
+          dbStatus.message = "Database configuration unverified";
+          dbStatus.latencyMs = Date.now() - dbStart;
+        } else {
+          const probePath = serviceKey
+            ? "/rest/v1/system_runtime_controls?select=control_key&limit=1"
+            : "/rest/v1/saas_plans?select=id&limit=1";
+          const dbRes = await fetch(`${supabaseUrl.replace(/\/$/, "")}${probePath}`, {
+            headers: {
+              apikey: supabaseKey,
+              Authorization: `Bearer ${supabaseKey}`,
+            },
+            signal: AbortSignal.timeout(3500),
+          });
+          dbStatus.latencyMs = Date.now() - dbStart;
 
-    if (voiceRes.ok) {
-      const voiceData = await voiceRes.json().catch(() => null);
-      if (voiceData && voiceData.status === "healthy") {
-        voiceStatus.status = "healthy";
-        voiceStatus.message = "Voice AI runtime healthy";
-      } else {
-        voiceStatus.status = "degraded";
-        voiceStatus.message = "Voice runtime reported degraded status";
+          if (dbRes.ok) {
+            dbStatus.status = "healthy";
+            dbStatus.message = "PostgreSQL read-only probe passed";
+          } else {
+            dbStatus.status = "down";
+            dbStatus.message = `Database returned HTTP ${dbRes.status}`;
+          }
+        }
+      } catch {
+        dbStatus.latencyMs = Date.now() - dbStart;
+        dbStatus.status = "down";
+        dbStatus.message = "Database connection failed";
       }
-    } else {
-      voiceStatus.status = "down";
-      voiceStatus.message = `Voice runtime returned HTTP ${voiceRes.status}`;
-    }
-  } catch {
-    voiceStatus.latencyMs = Date.now() - voiceStart;
-    voiceStatus.status = "down";
-    voiceStatus.message = "Voice runtime unreachable";
-  }
+    })(),
+    (async () => {
+      try {
+        const voiceEngineUrl = process.env.VOICE_ENGINE_URL || "https://130.210.29.75.sslip.io";
+        const voiceRes = await fetch(`${voiceEngineUrl.replace(/\/$/, "")}/health`, {
+          signal: AbortSignal.timeout(4000),
+        });
+        voiceStatus.latencyMs = Date.now() - voiceStart;
+
+        if (voiceRes.ok) {
+          const voiceData = await voiceRes.json().catch(() => null);
+          if (voiceData && voiceData.status === "healthy") {
+            voiceStatus.status = "healthy";
+            voiceStatus.message = "Voice AI runtime healthy";
+          } else {
+            voiceStatus.status = "degraded";
+            voiceStatus.message = "Voice runtime reported degraded status";
+          }
+        } else {
+          voiceStatus.status = "down";
+          voiceStatus.message = `Voice runtime returned HTTP ${voiceRes.status}`;
+        }
+      } catch {
+        voiceStatus.latencyMs = Date.now() - voiceStart;
+        voiceStatus.status = "down";
+        voiceStatus.message = "Voice runtime unreachable";
+      }
+    })(),
+  ]);
 
   // 3. Provider Check: WhatsApp / Meta Messaging
   const hasWhatsAppConfig = Boolean(

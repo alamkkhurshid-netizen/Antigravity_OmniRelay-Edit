@@ -1,8 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import dynamic from "next/dynamic";
 import { X } from "lucide-react";
-import { DemoContactForm } from "./DemoContactForm";
+
+const DemoContactForm = dynamic(
+  () => import("./DemoContactForm").then((m) => m.DemoContactForm),
+  { ssr: false }
+);
 
 const DISMISS_STORAGE_KEY = "synthycon_lets_talk_closed_v1";
 const POPUP_DELAY_MS = 60_000;

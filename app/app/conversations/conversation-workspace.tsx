@@ -51,7 +51,7 @@ export function ConversationWorkspace({
   }
 
   return (
-    <div className="flex h-[calc(100dvh-var(--app-topbar-h)-1.5rem)] min-h-[34rem] flex-col overflow-hidden rounded-xl border border-border bg-card text-foreground shadow-sm">
+    <div className="flex h-[calc(100dvh-var(--app-topbar-h)-6.25rem)] lg:h-[calc(100dvh-var(--app-topbar-h)-1.5rem)] min-h-[28rem] flex-col overflow-hidden rounded-xl border border-border bg-card text-foreground shadow-sm">
       <header className="flex shrink-0 items-center justify-between gap-3 border-b border-border bg-panel px-3.5 py-2 sm:px-4">
         <div className="flex min-w-0 items-center gap-2 text-xs">
           <span className={`h-2 w-2 shrink-0 rounded-full ${state.realtimeStatus === "live" ? "bg-teal" : "bg-amber-500"}`} />

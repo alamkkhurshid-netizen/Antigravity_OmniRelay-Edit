@@ -57,7 +57,7 @@ export function CookieConsentBanner() {
   };
 
   return (
-    <div className="fixed bottom-4 inset-x-3 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 z-[95] w-auto sm:w-full sm:max-w-2xl">
+    <div className="fixed bottom-16 inset-x-3 sm:bottom-4 sm:inset-x-auto sm:left-4 z-[95] w-auto sm:w-full sm:max-w-lg">
       {manageOpen && (
         <div className="mb-2.5 rounded-2xl border border-gray-200 bg-white p-4 sm:p-5 shadow-2xl space-y-3.5 text-left">
           <div className="flex items-center justify-between">

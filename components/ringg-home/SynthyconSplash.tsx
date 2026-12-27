@@ -53,10 +53,10 @@ const WORDMARK_LETTERS = [
   },
 ];
 
-// Snappy 0.9s preset for first visit; instant skip for crawlers & repeat page loads
-const SNAPPY_SCALE = 0.42;
-const EXIT_START_MS = 520;
-const DONE_MS = 920;
+// Snappy 0.36s preset for first visit; instant skip for crawlers & repeat page loads
+const SNAPPY_SCALE = 0.25;
+const EXIT_START_MS = 140;
+const DONE_MS = 360;
 const SPLASH_SEEN_KEY = "syn_splash_seen_v1";
 
 export function SynthyconSplash() {
@@ -119,7 +119,7 @@ export function SynthyconSplash() {
     <div
       aria-hidden="true"
       onClick={dismiss}
-      className={`synthycon-splash-curtain fixed inset-0 z-[120] flex flex-col items-center justify-center overflow-hidden bg-[#FAFBFD] select-none transition-transform duration-[450ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+      className={`synthycon-splash-curtain fixed inset-0 z-[120] flex flex-col items-center justify-center overflow-hidden bg-[#FAFBFD] select-none transition-transform duration-[220ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
         phase === "exiting" ? "-translate-y-full pointer-events-none" : "translate-y-0"
       }`}
     >
@@ -276,6 +276,7 @@ export function SynthyconSplash() {
         type="button"
         onClick={(e) => {
           e.stopPropagation();
+          markSeen();
           setPhase("done");
         }}
         className="fixed bottom-6 right-6 px-3 py-1.5 rounded-full text-xs font-medium text-slate-500 hover:text-[#0B1F3A] hover:bg-slate-200/60 transition-all cursor-pointer"

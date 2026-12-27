@@ -58,7 +58,7 @@ export default function VaccinationCalculatorToolPage() {
   ]);
 
   return (
-    <main className="min-h-screen bg-white text-slate-900">
+    <main id="main-content" className="min-h-screen bg-white text-slate-900">
       <JsonLd data={toolGraph} />
       <Navigation />
 

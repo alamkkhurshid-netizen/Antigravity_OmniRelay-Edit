@@ -57,7 +57,7 @@ export function DoctorRosterImportModal({
 
     try {
       const buffer = await file.arrayBuffer();
-      const parsed = parseRosterBuffer(buffer);
+      const parsed = await parseRosterBuffer(buffer);
       setRows(parsed);
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     } catch (err: any) {

@@ -86,6 +86,7 @@ export function Navigation() {
             type="button"
             className="lg:hidden p-2 -mr-2 text-slate-700"
             onClick={() => setMenu(!menu)}
+            aria-expanded={menu}
             aria-label="Toggle menu"
           >
             <div className="w-5 h-0.5 bg-current mb-1.5" />

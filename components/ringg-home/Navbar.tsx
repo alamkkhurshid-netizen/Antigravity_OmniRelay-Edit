@@ -2,10 +2,15 @@
 
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import Image from "next/image";
 import { ArrowRight, ChevronDown, Menu, X } from "lucide-react";
-import { DemoContactForm } from "./DemoContactForm";
+
+const DemoContactForm = dynamic(
+  () => import("./DemoContactForm").then((m) => m.DemoContactForm),
+  { ssr: false }
+);
 
 const PLATFORM_ITEMS = [
   { label: "Synthycon Voice (Maya)", desc: "24/7 missed-call recovery & multilingual pickup", href: "/solutions/ai-voice-receptionist" },

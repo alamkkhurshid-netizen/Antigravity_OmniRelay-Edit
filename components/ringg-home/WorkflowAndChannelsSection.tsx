@@ -114,6 +114,7 @@ export function WorkflowAndChannelsSection() {
       return;
     }
     const timer = window.setInterval(() => {
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
       setChannel((prev) => {
         const idx = CHANNEL_ORDER.indexOf(prev);
         return CHANNEL_ORDER[(idx + 1) % CHANNEL_ORDER.length];

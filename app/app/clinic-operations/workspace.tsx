@@ -1,12 +1,17 @@
 "use client";
 
-import { DoctorRosterImportModal } from "@/components/doctor-roster-import-modal";
+import dynamic from "next/dynamic";
 import { WorkspaceHero } from "@/components/workspace-hero";
 import { RosterMetrics } from "@/components/clinic-operations/roster-metrics";
 import { LiveRoster } from "@/components/clinic-operations/live-roster";
 import { VisitingConsultants } from "@/components/clinic-operations/visiting-consultants";
 import { DoctorImportPanel } from "@/components/clinic-operations/doctor-import-panel";
 import { useClinicOperations } from "./use-clinic-operations";
+
+const DoctorRosterImportModal = dynamic(
+  () => import("@/components/doctor-roster-import-modal").then((m) => m.DoctorRosterImportModal),
+  { ssr: false }
+);
 
 export function ClinicOperationsWorkspace({ today }: { today: string }) {
   const state = useClinicOperations(today);

@@ -6,8 +6,7 @@ const actions=new Set(["claim","review","release"]);
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export async function PATCH(request:Request){
-  const {supabase,organization}=await getWorkspace();
-  const {data:{user}}=await supabase.auth.getUser();
+  const {supabase,organization,user}=await getWorkspace();
   if(!user)return NextResponse.json({error:"Sign in required."},{status:401});
   if(!organization)return NextResponse.json({error:"Workspace not found."},{status:409});
   const body=await request.json().catch(()=>({})) as {kind?:string;subjectId?:string;action?:string};

@@ -5,8 +5,7 @@ import {checkFeatureEntitlement} from "@/lib/billing/subscription";
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export async function PATCH(request:Request){
-  const {supabase,organization}=await getWorkspace();
-  const {data:{user}}=await supabase.auth.getUser();
+  const {supabase,organization,user}=await getWorkspace();
   if(!user)return NextResponse.json({error:"Sign in required."},{status:401});
   if(!organization)return NextResponse.json({error:"Workspace not found."},{status:409});
   const ent=await checkFeatureEntitlement(organization.id,"multi_doctor_queue");
@@ -23,8 +22,7 @@ export async function PATCH(request:Request){
 }
 
 export async function POST(request:Request){
-  const {supabase,organization}=await getWorkspace();
-  const {data:{user}}=await supabase.auth.getUser();
+  const {supabase,organization,user}=await getWorkspace();
   if(!user)return NextResponse.json({error:"Sign in required."},{status:401});
   if(!organization)return NextResponse.json({error:"Workspace not found."},{status:409});
   const ent=await checkFeatureEntitlement(organization.id,"multi_doctor_queue");
