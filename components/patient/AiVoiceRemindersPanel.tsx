@@ -129,6 +129,40 @@ export function AiVoiceRemindersPanel({
     return () => window.clearTimeout(timer);
   }, [loadData]);
 
+  // Verify Cashfree redirect returns (?wallet_order_id=...) automatically on return
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const walletOrderId = params.get("wallet_order_id");
+    if (!walletOrderId) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const vResp = await fetch("/api/patient/ai-voice-wallet/verify", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ order_id: walletOrderId }),
+        });
+        const vJson = await vResp.json().catch(() => ({}));
+        if (cancelled) return;
+        if (vResp.ok) {
+          setNotice(`Wallet recharged! New balance: ₹${((vJson.result?.balance_paise ?? 0) / 100).toFixed(2)}.`);
+          params.delete("wallet_order_id");
+          const nextSearch = params.toString();
+          window.history.replaceState({}, "", `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ""}`);
+          await loadData();
+        } else {
+          setNotice(vJson.error || "Payment verification pending.");
+        }
+      } catch {
+        // ignore transient verify error
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [loadData]);
+
   const applyTemplate = useCallback((tplId: string) => {
     setSelectedTemplateId(tplId);
     if (tplId === "custom") {

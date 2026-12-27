@@ -20,13 +20,11 @@ export async function POST(request: Request) {
       });
       authorized = Boolean(data?.appointment_id);
     } else if (body.handoff_token) {
-      const { data: hRow } = await admin
-        .from("whatsapp_booking_handoffs")
-        .select("context, expires_at")
-        .eq("token", String(body.handoff_token))
-        .gt("expires_at", new Date().toISOString())
-        .maybeSingle();
-      authorized = String((hRow?.context as Record<string, unknown> | null)?.voice_booking_reference ?? "").toUpperCase() === ref;
+      const { data: hRow } = await admin.rpc("resolve_voice_payment_handoff", {
+        p_token: String(body.handoff_token),
+        p_booking_reference: ref,
+      });
+      authorized = Boolean((hRow as Record<string, unknown> | null)?.valid === true);
     }
 
     if (!authorized) {

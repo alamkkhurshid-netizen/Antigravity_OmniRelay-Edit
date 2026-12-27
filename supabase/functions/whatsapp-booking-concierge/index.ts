@@ -576,11 +576,14 @@ Deno.serve(async (req) => {
       voicePayMatch?.[1]?.toUpperCase() === "ONLINE" || lower === "pay online"
         ? "online"
         : "pay_at_clinic";
+    const last10Phone = contactPhone.slice(-10);
     const { data: pendingVoiceAppt } = await db
       .from("appointments")
       .select("id,starts_at,status,resource_id,location_id,service_id,customer_name,metadata,resource:booking_resources(name,timezone),location:business_locations(name,timezone),service:organization_services(name,price_paise)")
       .eq("organization_id", message.organization_id)
-      .or(`customer_phone.eq.${contactPhone},booking_contact_phone.eq.${contactPhone}`)
+      .or(last10Phone.length === 10
+        ? `customer_phone.ilike.%${last10Phone},booking_contact_phone.ilike.%${last10Phone}`
+        : `customer_phone.eq.${contactPhone},booking_contact_phone.eq.${contactPhone}`)
       .eq("status", "payment_pending")
       .order("created_at", { ascending: false })
       .limit(1)
@@ -614,21 +617,12 @@ Deno.serve(async (req) => {
         await update("welcome", identityContext());
         return json({ ok: true, voice_pay_resolved: "pay_at_clinic", reference: targetRef });
       } else {
-        const { data: handoff } = await db.rpc("create_whatsapp_booking_handoff", {
+        const { data: handoff } = await db.rpc("create_voice_payment_handoff", {
           p_organization_id: message.organization_id,
-          p_session_id: session.id,
-          p_conversation_id: message.conversation_id,
-          p_source_message_id: message.id,
-          p_consent_evidence_id: null,
-          p_context: {
-            voice_booking_reference: targetRef,
-            appointment_id: pendingVoiceAppt.id,
-            service_id: pendingVoiceAppt.service_id,
-            location_id: pendingVoiceAppt.location_id,
-            resource_id: pendingVoiceAppt.resource_id,
-          },
+          p_appointment_id: pendingVoiceAppt.id,
+          p_booking_reference: targetRef,
         });
-        const payUrl = `${baseUrl}/booking/pay/${targetRef}?handoff=${encodeURIComponent(String(handoff?.token || ""))}`;
+        const payUrl = `${baseUrl}/booking/pay/${encodeURIComponent(targetRef)}?handoff=${encodeURIComponent(String(handoff?.token || ""))}`;
         await send(`Complete your secure online payment for booking ${targetRef} here:\n${payUrl}\n\nOnce paid, your WhatsApp confirmation, receipt & Care Pass link will arrive automatically.`);
         await update("welcome", identityContext());
         return json({ ok: true, voice_pay_handoff: true, reference: targetRef });
@@ -647,23 +641,31 @@ Deno.serve(async (req) => {
           ? 2
           : null;
   if (expRating !== null) {
+    const expLast10 = contactPhone.slice(-10);
+    const phoneOrFilter = expLast10.length === 10
+      ? `customer_phone.ilike.%${expLast10},booking_contact_phone.ilike.%${expLast10}`
+      : `customer_phone.eq.${contactPhone},booking_contact_phone.eq.${contactPhone}`;
+    const profPhoneOrFilter = expLast10.length === 10
+      ? `phone.ilike.%${expLast10},primary_contact_phone.ilike.%${expLast10}`
+      : `phone.eq.${contactPhone},primary_contact_phone.eq.${contactPhone}`;
+
     const [{ data: recentAppt }, { data: patientRow }, { data: orgProfile }, { data: firstLoc }] = await Promise.all([
       db.from("appointments")
         .select("id,patient_id,resource_id,location_id,resource:booking_resources(name),location:business_locations(id,name,google_place_id,google_review_url,google_maps_url,review_cooldown_days)")
         .eq("organization_id", message.organization_id)
-        .or(`customer_phone.eq.${contactPhone},booking_contact_phone.eq.${contactPhone}`)
+        .or(phoneOrFilter)
         .eq("status", "completed")
         .order("starts_at", { ascending: false })
         .limit(1)
         .maybeSingle(),
-      db.from("patient_profiles").select("id,full_name").eq("organization_id", message.organization_id).or(`phone.eq.${contactPhone},primary_contact_phone.eq.${contactPhone}`).limit(1).maybeSingle(),
+      db.from("patient_profiles").select("id,full_name").eq("organization_id", message.organization_id).or(profPhoneOrFilter).limit(1).maybeSingle(),
       db.from("onboarding_profiles").select("business_name").eq("organization_id", message.organization_id).maybeSingle(),
       db.from("business_locations").select("id,google_place_id,google_review_url,google_maps_url,review_cooldown_days").eq("organization_id", message.organization_id).eq("active", true).order("created_at").limit(1).maybeSingle(),
     ]);
 
     const patientIdExp = patientRow?.id || (recentAppt as any)?.patient_id || null;
     const { data: openedSession } = patientIdExp
-      ? await db.from("patient_portal_sessions").select("last_accessed_at").eq("organization_id", message.organization_id).eq("patient_id", patientIdExp).not("last_accessed_at", "is", null).limit(1).maybeSingle()
+      ? await db.schema("private").from("patient_portal_sessions").select("last_accessed_at").eq("organization_id", message.organization_id).eq("patient_id", patientIdExp).not("last_accessed_at", "is", null).limit(1).maybeSingle()
       : { data: null };
     const carePassOpened = Boolean(openedSession?.last_accessed_at);
     const docId = (recentAppt as any)?.resource_id || null;

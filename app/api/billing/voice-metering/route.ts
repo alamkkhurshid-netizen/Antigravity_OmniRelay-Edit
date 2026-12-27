@@ -25,7 +25,7 @@ function checkAndRecordReplay(eventId: string, now: number): boolean {
  * 2. Dedicated VOICE_ENGINE_API_KEY bearer credential
  * Fails closed if secrets are absent or mismatched.
  */
-function verifyAuth(req: NextRequest, rawBody: string): boolean {
+function verifyAuth(req: NextRequest, rawBody: string): { ok: boolean; eventId: string | null } {
   const webhookSecret = process.env.VOICE_WEBHOOK_SECRET;
   const signature = req.headers.get("x-omnirelay-signature");
   const timestampStr = req.headers.get("x-omnirelay-timestamp");
@@ -33,22 +33,17 @@ function verifyAuth(req: NextRequest, rawBody: string): boolean {
 
   const now = Math.floor(Date.now() / 1000);
 
-  // 1. Check HMAC signature if present
+  // 1. Check HMAC signature if present (NEVER record replay before HMAC succeeds)
   if (signature && timestampStr) {
     if (!webhookSecret) {
       console.error("[Voice Metering] VOICE_WEBHOOK_SECRET is not configured on server. Rejecting request.");
-      return false;
+      return { ok: false, eventId: null };
     }
 
     const timestamp = parseInt(timestampStr, 10);
     if (isNaN(timestamp) || Math.abs(now - timestamp) > 300) {
       console.warn("[Voice Metering] Webhook timestamp expired or clock drifted:", timestamp);
-      return false;
-    }
-
-    if (eventId && !checkAndRecordReplay(eventId, now)) {
-      console.warn("[Voice Metering] Replay detected for event/request ID:", eventId);
-      return false;
+      return { ok: false, eventId: null };
     }
 
     const toSign = `${timestamp}.${rawBody}`;
@@ -57,10 +52,14 @@ function verifyAuth(req: NextRequest, rawBody: string): boolean {
     const expBuf = Buffer.from(expectedSig);
 
     if (sigBuf.length === expBuf.length && crypto.timingSafeEqual(sigBuf, expBuf)) {
-      return true;
+      if (eventId && !checkAndRecordReplay(eventId, now)) {
+        console.warn("[Voice Metering] Replay detected for event/request ID:", eventId);
+        return { ok: false, eventId: null };
+      }
+      return { ok: true, eventId: eventId || null };
     }
     console.warn("[Voice Metering] HMAC signature mismatch.");
-    return false;
+    return { ok: false, eventId: null };
   }
 
   // 2. Dedicated Voice Engine API Key (strictly VOICE_ENGINE_API_KEY only)
@@ -72,11 +71,11 @@ function verifyAuth(req: NextRequest, rawBody: string): boolean {
     const tokenBuf = Buffer.from(token);
     const keyBuf = Buffer.from(dedicatedApiKey);
     if (tokenBuf.length === keyBuf.length && crypto.timingSafeEqual(tokenBuf, keyBuf)) {
-      return true;
+      return { ok: true, eventId: eventId || null };
     }
   }
 
-  return false;
+  return { ok: false, eventId: null };
 }
 
 export async function POST(req: NextRequest) {
@@ -84,7 +83,8 @@ export async function POST(req: NextRequest) {
     const rawBody = await req.text();
 
     // 1. Authenticate Request
-    if (!verifyAuth(req, rawBody)) {
+    const authResult = verifyAuth(req, rawBody);
+    if (!authResult.ok) {
       return NextResponse.json(
         { error: "Unauthorized. Missing or invalid signature / service credential." },
         { status: 401 }
@@ -110,7 +110,7 @@ export async function POST(req: NextRequest) {
     // 2. Load the call record from the DATABASE using its ID (NEVER trust caller's duration/org_id)
     const { data: trustedCall, error: fetchError } = await supabaseAdmin
       .from("voice_call_logs")
-      .select("id, org_id, duration_seconds, outcome, cost_inr, billing_deducted, created_at")
+      .select("id, org_id, exotel_call_sid, duration_seconds, outcome, cost_inr, billing_deducted, created_at")
       .eq("id", submittedId)
       .maybeSingle();
 
@@ -123,9 +123,25 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: `Call log record '${submittedId}' not found.` }, { status: 404 });
     }
 
+    // Durable replay guard across serverless workers
+    if (authResult.eventId && trustedCall.org_id) {
+      const { data: nonceOk } = await supabaseAdmin.rpc("consume_voice_request_nonce", {
+        p_request_id: `vm_${authResult.eventId}`,
+        p_org_id: trustedCall.org_id,
+        p_expires_at: new Date(Date.now() + 600_000).toISOString(),
+      });
+      if (nonceOk === false) {
+        return NextResponse.json({ success: true, already_processed: true, log_id: trustedCall.id });
+      }
+    }
+
     // 3. Validate that the call has ended and is eligible for billing
     if (!trustedCall.org_id) {
       return NextResponse.json({ error: "Call record missing associated organization_id" }, { status: 422 });
+    }
+
+    if (["dnd_blocked", "failed", "rejected"].includes(String(trustedCall.outcome || "").toLowerCase())) {
+      return NextResponse.json({ status: "skipped_outcome", billed_minutes: 0, cost_inr: 0 });
     }
 
     // Unconnected / 0s calls (immediate hangup before connect)
@@ -139,13 +155,15 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    // Billable duration calculated in 60-second standard pulses (rounded up)
-    const billableMinutes = Math.max(1, Math.ceil(durationSeconds / 60));
+    // Unified canonical call idempotency key matching websocket.py & webhooks/voice/route.ts
+    const rawSid = String(trustedCall.exotel_call_sid || "").trim();
+    const canonicalCallId =
+      rawSid && !["unknown", "exotel_call"].includes(rawSid.toLowerCase()) ? rawSid : String(trustedCall.id);
 
     // 4. Consume plan-included minutes first, then deduct overage minutes from prepaid wallet
     const deduction = await consumeVoiceMinutes(
       trustedCall.org_id,
-      String(trustedCall.id),
+      canonicalCallId,
       durationSeconds
     );
 

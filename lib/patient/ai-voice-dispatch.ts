@@ -52,7 +52,7 @@ export async function dispatchPatientVoiceCallRun(params: {
 
   const { data: walletData } = await admin.rpc("ensure_patient_voice_wallet", {
     p_account_id: accountId,
-    p_grant_bonus: true,
+    p_grant_bonus: false,
   });
   const wallet = walletData as { balance_paise: number; active_rate_per_min_paise: number } | null;
   const minPulsePaise = Math.ceil(Number(wallet?.active_rate_per_min_paise ?? 399) / 2);

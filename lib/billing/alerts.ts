@@ -9,6 +9,15 @@ export interface ThresholdAlertResult {
   reason?: string;
 }
 
+function escapeHtml(raw: string): string {
+  return String(raw ?? "")
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
+}
+
 async function createBillingAppNotification(params: {
   admin: ReturnType<typeof createAdminClient>;
   organizationId: string;
@@ -169,14 +178,21 @@ export async function dispatchVoiceQuotaAlertIfNeeded(
 ): Promise<{ alertFired: boolean }> {
   const admin = createAdminClient();
   const errorCode = alertKind === "QUOTA_100" ? "VOICE_QUOTA_100" : "VOICE_QUOTA_80";
-  const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+  const { data: entCycle } = await admin
+    .from("entitlements")
+    .select("voice_cycle_started_at")
+    .eq("organization_id", organizationId)
+    .maybeSingle();
+  const cycleStartIso =
+    entCycle?.voice_cycle_started_at ||
+    new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
 
   const { data: recent } = await admin
     .from("operational_events")
     .select("id")
     .eq("organization_id", organizationId)
     .eq("error_code", errorCode)
-    .gte("occurred_at", twentyFourHoursAgo)
+    .gte("occurred_at", cycleStartIso)
     .limit(1)
     .maybeSingle();
 
@@ -219,10 +235,11 @@ export async function dispatchVoiceQuotaAlertIfNeeded(
     const appUrl = process.env.NEXT_PUBLIC_APP_URL || "https://care.synthycon.com";
 
     if (billingEmail && String(billingEmail).includes("@")) {
+      const safeOrgName = escapeHtml(org?.name || "Team");
       await sendEmail({
         to: billingEmail,
         subject: `[Synthycon Voice] ${alertKind === "QUOTA_100" ? "100% Voice Quota Reached" : "80% Voice Quota Used"}`,
-        html: `<p>Hello ${org?.name || "Team"},</p><p>${message}</p><p><a href="${appUrl}/app/billing">Manage Plan &amp; Top Up Wallet</a></p>`,
+        html: `<p>Hello ${safeOrgName},</p><p>${escapeHtml(message)}</p><p><a href="${appUrl}/app/billing">Manage Plan &amp; Top Up Wallet</a></p>`,
         text: `${org?.name || "Team"}: ${message} Manage at ${appUrl}/app/billing`,
         organizationId,
         templateId: "low_wallet_alert",

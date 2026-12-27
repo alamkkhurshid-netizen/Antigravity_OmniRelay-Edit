@@ -150,6 +150,16 @@ export async function GET(request: Request) {
       const phoneE164 = phoneMap.get(String(run2.account_id));
       if (!rem || !rem.active || !phoneE164) continue;
 
+      // Atomic CAS claim prevents concurrent cron sweeps from double-dialing Call 2
+      const { data: claimedCall2 } = await admin
+        .from("patient_ai_voice_call_runs")
+        .update({ status: "dialing", updated_at: new Date().toISOString() })
+        .eq("id", run2.id)
+        .eq("status", "scheduled")
+        .select("id")
+        .maybeSingle();
+      if (!claimedCall2) continue;
+
       const res = await dispatchPatientVoiceCallRun({
         admin,
         callRunId: run2.id,

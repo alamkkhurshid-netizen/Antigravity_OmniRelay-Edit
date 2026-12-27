@@ -32,8 +32,37 @@ export async function POST(request: Request) {
       const clinicName = String(otpRes.clinic_name || "Clinic");
 
       const creds = orgId ? await resolveClinicWhatsAppCredentials(admin, orgId).catch(() => null) : null;
-      if (creds?.phoneNumberId && creds?.accessToken && toDigits.length >= 11) {
-        await fetch(`https://graph.facebook.com/${creds.graphVersion}/${creds.phoneNumberId}/messages`, {
+      if (!creds?.phoneNumberId || !creds?.accessToken || toDigits.length < 11) {
+        return NextResponse.json(
+          { error: "Clinic WhatsApp channel is unavailable to send OTP." },
+          { status: 503, headers: NO_STORE_HEADERS }
+        );
+      }
+
+      const tplResp = await fetch(`https://graph.facebook.com/${creds.graphVersion}/${creds.phoneNumberId}/messages`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${creds.accessToken}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          messaging_product: "whatsapp",
+          recipient_type: "individual",
+          to: toDigits,
+          type: "template",
+          template: {
+            name: "omnirelay_booking_otp",
+            language: { code: "en" },
+            components: [
+              { type: "body", parameters: [{ type: "text", text: otpCode }] },
+              { type: "button", sub_type: "url", index: "0", parameters: [{ type: "text", text: otpCode }] },
+            ],
+          },
+        }),
+      }).catch(() => null);
+
+      if (!tplResp?.ok) {
+        const textResp = await fetch(`https://graph.facebook.com/${creds.graphVersion}/${creds.phoneNumberId}/messages`, {
           method: "POST",
           headers: {
             Authorization: `Bearer ${creds.accessToken}`,
@@ -49,6 +78,12 @@ export async function POST(request: Request) {
             },
           }),
         }).catch(() => null);
+        if (!textResp?.ok) {
+          return NextResponse.json(
+            { error: "Could not deliver WhatsApp OTP right now. Please try again in a moment." },
+            { status: 502, headers: NO_STORE_HEADERS }
+          );
+        }
       }
 
       return NextResponse.json({ ok: true }, { headers: NO_STORE_HEADERS });
@@ -56,8 +91,8 @@ export async function POST(request: Request) {
 
     if (body.action === "verify_otp") {
       const otpInput = String(body.otp ?? "").trim();
-      if (!/^\d{4}$/.test(otpInput)) {
-        return NextResponse.json({ error: "Enter the 4-digit OTP." }, { status: 400, headers: NO_STORE_HEADERS });
+      if (!/^\d{6}$/.test(otpInput)) {
+        return NextResponse.json({ error: "Enter the 6-digit OTP." }, { status: 400, headers: NO_STORE_HEADERS });
       }
 
       const { data: verified, error } = await admin.rpc("verify_care_pass_device_otp", {

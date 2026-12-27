@@ -117,7 +117,40 @@ export async function GET(request: Request) {
         .maybeSingle();
       if (dueMom) {
         mergedWithMom++;
+        await admin
+          .from("appointments")
+          .update({
+            metadata: {
+              ...meta,
+              day1_experience_touched: true,
+              day1_experience_channel: "merged_with_mom",
+              day1_experience_at: now.toISOString(),
+            },
+          })
+          .eq("id", apptId)
+          .eq("organization_id", orgId);
+        continue;
       }
+    }
+
+    // Atomically claim Day+1 slot before outbound I/O so overlapping runs cannot double-dial
+    const { data: claimedAppt } = await admin
+      .from("appointments")
+      .update({
+        metadata: {
+          ...meta,
+          day1_experience_touched: true,
+          day1_experience_at: now.toISOString(),
+        },
+      })
+      .eq("id", apptId)
+      .eq("organization_id", orgId)
+      .is("metadata->>day1_experience_touched", null)
+      .select("id")
+      .maybeSingle();
+    if (!claimedAppt) {
+      skipped++;
+      continue;
     }
 
     // Conditional Care Pass check: only nudge install if patient hasn't opened their portal link yet

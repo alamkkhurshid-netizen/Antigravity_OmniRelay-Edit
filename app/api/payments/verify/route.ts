@@ -53,17 +53,23 @@ export async function POST(request: Request) {
       if (upiErr || !upiData) {
         throw new Error(upiErr?.message || "Unable to verify UPI reference.");
       }
-      return NextResponse.json(upiData, { headers: { "Cache-Control": "no-store" } });
+      const invoiceUrl = `/booking/invoice/${encodeURIComponent(bookingReference)}?token=${encodeURIComponent(manageToken)}`;
+      return NextResponse.json({ ...upiData, invoice_url: invoiceUrl }, { headers: { "Cache-Control": "no-store" } });
     }
 
     const orderId = String(input.razorpay_order_id ?? input.order_id ?? "").trim();
-    const { data: pendingPayment } = orderId
-      ? await admin
-          .from("booking_payments")
-          .select("organization_id, provider, settlement_mode, amount_paise, status")
-          .eq("provider_order_id", orderId)
-          .maybeSingle()
-      : { data: null };
+    if (!orderId) {
+      return NextResponse.json({ error: "Payment order reference missing." }, { status: 400 });
+    }
+    const { data: pendingPayment } = await admin
+      .from("booking_payments")
+      .select("organization_id, provider, settlement_mode, amount_paise, status")
+      .eq("provider_order_id", orderId)
+      .maybeSingle();
+
+    if (!pendingPayment) {
+      return NextResponse.json({ error: "Payment order not found or expired." }, { status: 404 });
+    }
 
     const { data: runtimeRaw } = pendingPayment?.organization_id
       ? await admin.rpc("get_clinic_payment_runtime_config", {
@@ -222,6 +228,8 @@ export async function POST(request: Request) {
       ? `${siteBase}/booking/invoice/${encodeURIComponent(bookingReference)}?token=${encodeURIComponent(manageToken)}`
       : undefined;
 
+    const pendingDispatches: Promise<unknown>[] = [];
+
     if (receiptEmail.includes("@") && amountPaise > 0) {
       const sender = resolveEmailSender({ orgName, orgExtra });
       const rendered = renderPaymentReceiptEmail({
@@ -234,77 +242,86 @@ export async function POST(request: Request) {
         paidAtLabel: new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }),
         invoiceUrl,
       });
-      void sendEmail({
-        from: sender.from,
-        replyTo: sender.replyTo,
-        to: receiptEmail,
-        subject: rendered.subject,
-        html: rendered.html,
-        text: rendered.text,
-        templateId: "payment_receipt",
-      });
+      pendingDispatches.push(
+        sendEmail({
+          from: sender.from,
+          replyTo: sender.replyTo,
+          to: receiptEmail,
+          subject: rendered.subject,
+          html: rendered.html,
+          text: rendered.text,
+          templateId: "payment_receipt",
+        }).catch(() => null)
+      );
     }
 
     // Dispatch omnirelay_payment_confirmation on WhatsApp when phone & credentials exist
     if (orgId && customerPhone && amountPaise > 0) {
-      void (async () => {
-        try {
-          const creds = await resolveClinicWhatsAppCredentials(admin, orgId);
-          if (!creds?.phoneNumberId || !creds?.accessToken) return;
-          let waDigits = customerPhone.replace(/\D/g, "");
-          if (waDigits.length === 10) waDigits = `91${waDigits}`;
-          if (waDigits.length === 11 && waDigits.startsWith("0")) waDigits = `91${waDigits.slice(1)}`;
-          if (waDigits.length < 11) return;
+      pendingDispatches.push(
+        (async () => {
+          try {
+            const creds = await resolveClinicWhatsAppCredentials(admin, orgId);
+            if (!creds?.phoneNumberId || !creds?.accessToken) return;
+            let waDigits = customerPhone.replace(/\D/g, "");
+            if (waDigits.length === 10) waDigits = `91${waDigits}`;
+            if (waDigits.length === 11 && waDigits.startsWith("0")) waDigits = `91${waDigits.slice(1)}`;
+            if (waDigits.length < 11) return;
 
-          const amountDisplay = String(Math.round(amountPaise / 100));
-          const statusDisplay = paymentMode === "deposit_online" ? "Deposit received (Verified)" : "Full payment received";
-          const apptLabel = startsAtIso
-            ? new Intl.DateTimeFormat("en-IN", {
-                day: "numeric",
-                month: "long",
-                year: "numeric",
-                hour: "numeric",
-                minute: "2-digit",
-                hour12: true,
-                timeZone: "Asia/Kolkata",
-              }).format(new Date(startsAtIso))
-            : "Scheduled slot";
+            const amountDisplay = String(Math.round(amountPaise / 100));
+            const statusDisplay = paymentMode === "deposit_online" ? "Deposit received (Verified)" : "Full payment received";
+            const apptLabel = startsAtIso
+              ? new Intl.DateTimeFormat("en-IN", {
+                  day: "numeric",
+                  month: "long",
+                  year: "numeric",
+                  hour: "numeric",
+                  minute: "2-digit",
+                  hour12: true,
+                  timeZone: "Asia/Kolkata",
+                }).format(new Date(startsAtIso))
+              : "Scheduled slot";
 
-          await fetch(`https://graph.facebook.com/${creds.graphVersion}/${creds.phoneNumberId}/messages`, {
-            method: "POST",
-            headers: {
-              Authorization: `Bearer ${creds.accessToken}`,
-              "Content-Type": "application/json",
-            },
-            body: JSON.stringify({
-              messaging_product: "whatsapp",
-              recipient_type: "individual",
-              to: waDigits,
-              type: "template",
-              template: {
-                name: "omnirelay_payment_confirmation",
-                language: { code: "en" },
-                components: [
-                  {
-                    type: "body",
-                    parameters: [
-                      { type: "text", text: customerName },
-                      { type: "text", text: amountDisplay },
-                      { type: "text", text: doctorName },
-                      { type: "text", text: statusDisplay },
-                      { type: "text", text: apptLabel },
-                      { type: "text", text: bookingReference || "CONFIRMED" },
-                      { type: "text", text: providerPaymentId },
-                    ],
-                  },
-                ],
+            await fetch(`https://graph.facebook.com/${creds.graphVersion}/${creds.phoneNumberId}/messages`, {
+              method: "POST",
+              headers: {
+                Authorization: `Bearer ${creds.accessToken}`,
+                "Content-Type": "application/json",
               },
-            }),
-          });
-        } catch {
-          // non-blocking WhatsApp payment confirmation
-        }
-      })();
+              body: JSON.stringify({
+                messaging_product: "whatsapp",
+                recipient_type: "individual",
+                to: waDigits,
+                type: "template",
+                template: {
+                  name: "omnirelay_payment_confirmation",
+                  language: { code: "en" },
+                  components: [
+                    {
+                      type: "body",
+                      parameters: [
+                        { type: "text", text: customerName },
+                        { type: "text", text: amountDisplay },
+                        { type: "text", text: doctorName },
+                        { type: "text", text: statusDisplay },
+                        { type: "text", text: apptLabel },
+                        { type: "text", text: bookingReference || "CONFIRMED" },
+                        { type: "text", text: providerPaymentId },
+                      ],
+                    },
+                  ],
+                },
+              }),
+              signal: AbortSignal.timeout(5000),
+            });
+          } catch {
+            // non-blocking WhatsApp payment confirmation
+          }
+        })()
+      );
+    }
+
+    if (pendingDispatches.length > 0) {
+      await Promise.allSettled(pendingDispatches);
     }
 
     return NextResponse.json({ ...confirmation, invoice_url: invoiceUrl }, { headers: { "Cache-Control": "no-store" } });

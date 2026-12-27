@@ -244,7 +244,7 @@ export async function POST(req: NextRequest) {
 
     // Dispatch omnirelay_payment_options when online payment choice is required
     if (hold.requires_payment_choice) {
-      void (async () => {
+      await (async () => {
         try {
           const creds = await resolveClinicWhatsAppCredentials(admin, org_id);
           if (!creds?.phoneNumberId || !creds?.accessToken) return;

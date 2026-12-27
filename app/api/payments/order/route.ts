@@ -99,22 +99,22 @@ export async function POST(request: Request) {
           apptRow = row;
         }
       } else if (voiceHandoffToken) {
-        const { data: hRow } = await admin
-          .from("whatsapp_booking_handoffs")
-          .select("organization_id, context, expires_at")
-          .eq("token", voiceHandoffToken)
-          .gt("expires_at", new Date().toISOString())
-          .maybeSingle();
-        const apptId = String((hRow?.context as Record<string, unknown> | null)?.appointment_id ?? "");
+        const { data: hRow } = await admin.rpc("resolve_voice_payment_handoff", {
+          p_token: voiceHandoffToken,
+          p_booking_reference: existingRef,
+        });
+        const hObj = (hRow || {}) as Record<string, unknown>;
+        const apptId = hObj.valid === true ? String(hObj.appointment_id ?? "") : "";
         if (apptId) {
           const { data: row } = await admin
             .from("appointments")
             .select("id, organization_id, resource_id, location_id, service_id, starts_at, ends_at, status, hold_expires_at, metadata")
             .eq("id", apptId)
+            .eq("organization_id", String(hObj.organization_id ?? ""))
             .maybeSingle();
           if (row) {
             apptRow = row;
-            // Issue fresh verified manage token for verify/confirm_public_payment
+            // Issue fresh verified manage token bound strictly to this verified appointment_id
             const bytes = new Uint8Array(24);
             crypto.getRandomValues(bytes);
             resolvedManageToken = Array.from(bytes).map((b) => b.toString(16).padStart(2, "0")).join("");
@@ -124,6 +124,7 @@ export async function POST(request: Request) {
               .schema("private")
               .from("customer_booking_access")
               .update({ token_hash: hashHex } as any)
+              .eq("appointment_id", row.id)
               .eq("booking_reference", existingRef);
           }
         }
@@ -131,6 +132,24 @@ export async function POST(request: Request) {
 
       if (!apptRow || apptRow.status !== "payment_pending") {
         return NextResponse.json({ error: "Voice slot hold has expired or is already confirmed." }, { status: 409 });
+      }
+
+      if (apptRow.resource_id && apptRow.organization_id) {
+        const { data: visitingApptLink } = await admin
+          .from("doctor_clinic_links")
+          .select("id")
+          .eq("organization_id", apptRow.organization_id)
+          .eq("resource_id", apptRow.resource_id)
+          .eq("status", "active")
+          .eq("payment_mode", "pay_at_clinic")
+          .limit(1)
+          .maybeSingle();
+        if (visitingApptLink) {
+          return NextResponse.json(
+            { error: "Visiting doctor consultations are Pay at Clinic only. Please select Pay at Clinic." },
+            { status: 403 }
+          );
+        }
       }
 
       const mode = String(input.selected_payment_mode ?? "full_online") === "deposit_online" ? "deposit_online" : "full_online";

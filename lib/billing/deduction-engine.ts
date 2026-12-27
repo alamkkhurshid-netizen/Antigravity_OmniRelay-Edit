@@ -154,12 +154,14 @@ export async function canSendMessage(
 ): Promise<CanSendResult> {
   const supabase = createAdminClient();
 
-  const { data, error } = await supabase.rpc("can_send_message", {
-    p_organization_id: organizationId,
-    p_category: category,
-    p_channel: channel,
-    p_country_code: countryCode,
-  });
+  const { data, error } = await supabase
+    .schema("billing")
+    .rpc("can_send_message", {
+      p_organization_id: organizationId,
+      p_category: category,
+      p_channel: channel,
+      p_country_code: countryCode,
+    });
 
   if (error) {
     console.error("[DeductionEngine] can_send_message RPC failed:", error);
@@ -199,14 +201,16 @@ export async function recordAndDeduct(
 
   const supabase = createAdminClient();
 
-  const { data, error } = await supabase.rpc("record_and_deduct", {
-    p_organization_id: organizationId,
-    p_meta_message_id: metaMessageId,
-    p_category: category,
-    p_channel: channel,
-    p_country_code: countryCode,
-    p_quantity: Math.max(1, Math.round(quantity)),
-  });
+  const { data, error } = await supabase
+    .schema("billing")
+    .rpc("record_and_deduct", {
+      p_organization_id: organizationId,
+      p_meta_message_id: metaMessageId,
+      p_category: category,
+      p_channel: channel,
+      p_country_code: countryCode,
+      p_quantity: Math.max(1, Math.round(quantity)),
+    });
 
   if (error) {
     console.error("[DeductionEngine] record_and_deduct RPC failed:", error);

@@ -216,12 +216,17 @@ Deno.serve(async (request) => {
 
     // Active Billing Pre-flight Check (Inactive by default)
     if (Deno.env.get("ENABLE_ACTIVE_BILLING") === "true") {
-      const { data: canSend, error: billingError } = await client.rpc("can_send_message", {
-        p_organization_id: reminder.organization_id,
-        p_category: "utility"
-      });
-      
-      if (billingError || canSend === false) {
+      const { data: canSend, error: billingError } = await client
+        .schema("billing")
+        .rpc("can_send_message", {
+          p_organization_id: reminder.organization_id,
+          p_category: "utility",
+          p_channel: "whatsapp",
+          p_country_code: "IN",
+        });
+
+      const canSendObj = typeof canSend === "string" ? JSON.parse(canSend) : canSend;
+      if (billingError || !canSendObj?.allowed) {
         await release(reminder, "Insufficient wallet balance to dispatch this message.", false, false);
         failed++;
         continue;

@@ -567,7 +567,7 @@ export function PatientPortal({ token }: { token: string }) {
       const json = await res.json();
       if (!res.ok) throw new Error(json?.error || "Could not send WhatsApp OTP.");
       setOtpRequested(true);
-      setOtpFeedback("4-digit verification OTP sent to your registered WhatsApp number.");
+      setOtpFeedback("6-digit verification OTP sent to your registered WhatsApp number.");
     } catch (e: any) {
       setOtpFeedback(e?.message || "Failed to send OTP.");
     } finally {
@@ -1521,20 +1521,20 @@ export function PatientPortal({ token }: { token: string }) {
                   onClick={handleSendDeviceOtp}
                   className="w-full h-11 rounded-full bg-[#199A8E] text-white text-xs font-semibold cursor-pointer"
                 >
-                  {otpBusy ? "Sending OTP…" : "Send 4-Digit WhatsApp OTP"}
+                  {otpBusy ? "Sending OTP…" : "Send 6-Digit WhatsApp OTP"}
                 </button>
               ) : (
                 <div className="space-y-2">
                   <input
                     value={otpCode}
-                    onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, "").slice(0, 4))}
-                    placeholder="Enter 4-digit OTP"
+                    onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                    placeholder="Enter 6-digit OTP"
                     inputMode="numeric"
                     className="w-full h-11 rounded-xl border border-slate-300 bg-white text-center text-base font-bold tracking-widest"
                   />
                   <button
                     type="button"
-                    disabled={otpBusy || otpCode.length !== 4}
+                    disabled={otpBusy || otpCode.length !== 6}
                     onClick={handleVerifyDeviceOtp}
                     className="w-full h-11 rounded-full bg-[#199A8E] text-white text-xs font-semibold disabled:opacity-50 cursor-pointer"
                   >

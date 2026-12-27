@@ -247,24 +247,35 @@ export async function consumeVoiceMinutes(
   const quota80Crossed = Boolean(res?.quota_80_crossed);
   const quota100Crossed = Boolean(res?.quota_100_crossed);
 
+  const pendingAlerts: Promise<unknown>[] = [];
   if (warningTriggered || criticalTriggered) {
-    void dispatchThresholdAlertIfNeeded(organizationId, newBalancePaise, warningTriggered, criticalTriggered).catch(
-      (err) => console.error("[VoiceQuota] Threshold alert error:", err)
+    pendingAlerts.push(
+      dispatchThresholdAlertIfNeeded(organizationId, newBalancePaise, warningTriggered, criticalTriggered).catch(
+        (err) => console.error("[VoiceQuota] Threshold alert error:", err)
+      )
     );
   }
 
   if (quota100Crossed) {
-    void dispatchVoiceQuotaAlertIfNeeded(organizationId, "QUOTA_100", {
-      quotaMinutes: Number(res?.quota_minutes ?? 0),
-      minutesUsed: Number(res?.voice_minutes_used ?? 0),
-      balanceInr: newBalancePaise / 100,
-    }).catch((err) => console.error("[VoiceQuota] Quota 100 alert error:", err));
+    pendingAlerts.push(
+      dispatchVoiceQuotaAlertIfNeeded(organizationId, "QUOTA_100", {
+        quotaMinutes: Number(res?.quota_minutes ?? 0),
+        minutesUsed: Number(res?.voice_minutes_used ?? 0),
+        balanceInr: newBalancePaise / 100,
+      }).catch((err) => console.error("[VoiceQuota] Quota 100 alert error:", err))
+    );
   } else if (quota80Crossed) {
-    void dispatchVoiceQuotaAlertIfNeeded(organizationId, "QUOTA_80", {
-      quotaMinutes: Number(res?.quota_minutes ?? 0),
-      minutesUsed: Number(res?.voice_minutes_used ?? 0),
-      balanceInr: newBalancePaise / 100,
-    }).catch((err) => console.error("[VoiceQuota] Quota 80 alert error:", err));
+    pendingAlerts.push(
+      dispatchVoiceQuotaAlertIfNeeded(organizationId, "QUOTA_80", {
+        quotaMinutes: Number(res?.quota_minutes ?? 0),
+        minutesUsed: Number(res?.voice_minutes_used ?? 0),
+        balanceInr: newBalancePaise / 100,
+      }).catch((err) => console.error("[VoiceQuota] Quota 80 alert error:", err))
+    );
+  }
+
+  if (pendingAlerts.length > 0) {
+    await Promise.allSettled(pendingAlerts);
   }
 
   return {

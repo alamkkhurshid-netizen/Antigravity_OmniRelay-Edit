@@ -8,6 +8,9 @@ import { handleSubscriptionTransition } from "@/lib/billing/subscription";
 export async function POST(request: Request) {
   try {
     const rawBody = await request.text();
+    const { createAdminClient } = await import("@/lib/supabase/admin");
+    const adminSupabase = createAdminClient();
+    const payload = JSON.parse(rawBody);
     const rzpSignature = request.headers.get("x-razorpay-signature");
     const cfSignature = request.headers.get("x-webhook-signature");
     const cfTimestamp = request.headers.get("x-webhook-timestamp");
@@ -15,9 +18,39 @@ export async function POST(request: Request) {
     let isCashfree = false;
     let isRazorpay = false;
 
-    // 1. Authenticate signature according to gateway format
+    // 1. Authenticate signature according to gateway format (supporting BYO clinic Cashfree booking webhooks)
     if (cfSignature) {
-      if (!verifyCashfreeWebhookSignature(rawBody, cfTimestamp, cfSignature)) {
+      let verified = verifyCashfreeWebhookSignature(rawBody, cfTimestamp, cfSignature);
+      if (!verified) {
+        const candidateOrderId = String(payload?.data?.order?.order_id || "").trim();
+        if (candidateOrderId && cfTimestamp) {
+          const tsNum = Number(cfTimestamp);
+          const tsMs = tsNum > 1e12 ? tsNum : tsNum * 1000;
+          if (Number.isFinite(tsNum) && tsNum > 0 && Math.abs(Date.now() - tsMs) <= 300_000) {
+            const { data: bookingPay } = await adminSupabase
+              .from("booking_payments")
+              .select("organization_id, settlement_mode")
+              .eq("provider_order_id", candidateOrderId)
+              .maybeSingle();
+            if (bookingPay?.organization_id && bookingPay.settlement_mode === "direct_byo") {
+              const { data: runtimeRaw } = await adminSupabase.rpc("get_clinic_payment_runtime_config", {
+                p_organization_id: bookingPay.organization_id,
+              });
+              const byoSecret = String((runtimeRaw as Record<string, unknown> | null)?.secret_key || "");
+              if (byoSecret) {
+                const expectedSig = crypto
+                  .createHmac("sha256", byoSecret)
+                  .update(`${cfTimestamp}${rawBody}`)
+                  .digest("base64");
+                const sigBuf = Buffer.from(cfSignature);
+                const expBuf = Buffer.from(expectedSig);
+                verified = sigBuf.length === expBuf.length && crypto.timingSafeEqual(sigBuf, expBuf);
+              }
+            }
+          }
+        }
+      }
+      if (!verified) {
         console.warn("[Billing Webhook] Invalid Cashfree webhook signature detected.");
         return NextResponse.json({ error: "Invalid webhook signature" }, { status: 400 });
       }
@@ -39,10 +72,6 @@ export async function POST(request: Request) {
     } else {
       return NextResponse.json({ error: "Missing webhook signature" }, { status: 400 });
     }
-
-    const payload = JSON.parse(rawBody);
-    const { createAdminClient } = await import("@/lib/supabase/admin");
-    const adminSupabase = createAdminClient();
 
     let paymentId = "";
     let orderId = "";
@@ -195,8 +224,9 @@ export async function POST(request: Request) {
         const entity = payload.payload?.payment?.entity || payload.payload?.subscription?.entity || {};
         const rzpOrgId = entity.notes?.organization_id;
         const noteKind = String(entity.notes?.kind || "");
-        if (noteKind === "wallet_topup") {
-          return NextResponse.json({ received: true, ignored_wallet_topup_failure: true });
+        const noteSource = String(entity.notes?.source || "");
+        if (noteKind === "wallet_topup" || (rzpEvent === "payment.failed" && noteSource !== "Synthycon SaaS")) {
+          return NextResponse.json({ received: true, ignored_non_saas_failure: true });
         }
         if (rzpOrgId) {
           const transition = rzpEvent === "subscription.cancelled" ? "cancelled" : "payment_failed";
@@ -285,9 +315,37 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: true, patient_wallet: creditedWallet });
     }
 
+    // Check if this payment is for a Patient Appointment Booking (booking_payments)
+    const { data: bookingPayOrder } = await adminSupabase
+      .from("booking_payments")
+      .select("id, organization_id, appointment_id, amount_paise, status")
+      .eq("provider_order_id", orderId)
+      .maybeSingle();
+
+    if (bookingPayOrder) {
+      if (!Number.isFinite(totalPaise) || totalPaise <= 0 || totalPaise !== bookingPayOrder.amount_paise) {
+        console.error(`[Billing Webhook] Booking Payment mismatch: Expected ${bookingPayOrder.amount_paise}, received ${totalPaise}`);
+        return NextResponse.json({ error: "PAYMENT_AMOUNT_MISMATCH" }, { status: 400 });
+      }
+      if (bookingPayOrder.status === "paid") {
+        return NextResponse.json({ success: true, message: "Booking payment already confirmed (idempotent)" });
+      }
+      const { data: bpConfirm, error: bpErr } = await adminSupabase.rpc("confirm_public_payment_by_webhook", {
+        p_provider_order_id: orderId,
+        p_provider_payment_id: paymentId,
+        p_provider: isCashfree ? "cashfree" : "razorpay",
+      });
+      if (bpErr) {
+        console.error("[Billing Webhook] Booking payment confirmation failed:", bpErr);
+        return NextResponse.json({ error: bpErr.message }, { status: 400 });
+      }
+      return NextResponse.json({ success: true, booking_payment: bpConfirm });
+    }
+
     // Otherwise, check if this payment is for Workspace Wallet Top-up (wallet_transactions)
     let organizationId = notesOrgId;
-    let expectedTotalPaise = totalPaise;
+    let basePaise = Math.round(totalPaise / 1.18);
+    let gstPaise = totalPaise - basePaise;
 
     if (orderId) {
       const { data: pendingOrder } = await adminSupabase
@@ -298,8 +356,14 @@ export async function POST(request: Request) {
         .maybeSingle();
 
       if (pendingOrder) {
+        if (pendingOrder.status === "completed") {
+          return NextResponse.json({ success: true, message: "Wallet top-up already processed (idempotent)" });
+        }
+        if (pendingOrder.status !== "pending") {
+          return NextResponse.json({ error: `Wallet order is not payable (${pendingOrder.status})` }, { status: 409 });
+        }
         organizationId = pendingOrder.organization_id;
-        expectedTotalPaise = pendingOrder.metadata?.expected_total_paise || (pendingOrder.amount_paise + (pendingOrder.gst_amount_paise || 0));
+        const expectedTotalPaise = pendingOrder.metadata?.expected_total_paise || (pendingOrder.amount_paise + (pendingOrder.gst_amount_paise || 0));
 
         if (totalPaise !== expectedTotalPaise) {
           console.error(`[Billing Webhook] Amount tampering alert: Received ${totalPaise} paise, expected ${expectedTotalPaise} paise`);
@@ -313,6 +377,8 @@ export async function POST(request: Request) {
           });
           return NextResponse.json({ error: "Payment amount does not match order" }, { status: 400 });
         }
+        basePaise = Number(pendingOrder.amount_paise);
+        gstPaise = Number(pendingOrder.gst_amount_paise ?? (totalPaise - basePaise));
       } else {
         const isMockAllowed = process.env.ALLOW_MOCK_PAYMENTS === "true" && process.env.NODE_ENV !== "production";
         if (!isMockAllowed) {
@@ -334,9 +400,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Unmapped tenant organization" }, { status: 400 });
     }
 
-    // Amount credited to wallet is base operational amount before 18% GST
-    const basePaise = Math.round(totalPaise / 1.18);
-    const gstPaise = totalPaise - basePaise;
+    const invoiceNumber = `INV-${new Date().getFullYear()}-${paymentId.slice(-8).toUpperCase()}`;
 
     const creditResult = await creditWallet(
       organizationId,
@@ -349,22 +413,18 @@ export async function POST(request: Request) {
         provider_order_id: orderId,
         gateway: isCashfree ? "cashfree" : "razorpay",
         raw_amount_paise: totalPaise,
+        invoice_number: invoiceNumber,
       }
     );
-
-    const invoiceNumber = `INV-${new Date().getFullYear()}-${paymentId.slice(-8).toUpperCase()}`;
 
     if (creditResult.transactionId) {
       await adminSupabase
         .schema("billing")
         .from("wallet_transactions")
-        .update({
-          invoice_number: invoiceNumber,
-          status: "completed",
-        })
+        .update({ invoice_number: invoiceNumber, status: "completed" })
         .eq("id", creditResult.transactionId);
 
-      void sendGstInvoiceEmailIfNeeded({
+      await sendGstInvoiceEmailIfNeeded({
         organizationId,
         referenceId: creditResult.transactionId,
         invoiceNumber,

@@ -116,10 +116,12 @@ export function buildGstInvoiceData(params: {
   customerStateCode?: string;
   customerGstin?: string;
   customerAddress?: string;
+  description?: string;
   issuedAt?: string;
 }): InvoiceData {
   const baseInr = params.amountPaise / 100;
-  const gstInr = (params.gstAmountPaise ?? Math.round(params.amountPaise * 0.18)) / 100;
+  const gstPaise = params.gstAmountPaise ?? Math.round(params.amountPaise * 0.18);
+  const gstInr = gstPaise / 100;
   const grandTotalInr = baseInr + gstInr;
 
   const supplier = OMNIRELAY_SUPPLIER_DEFAULT;
@@ -129,16 +131,18 @@ export function buildGstInvoiceData(params: {
   const sgstRate = isInterState ? 0 : 9;
   const igstRate = isInterState ? 18 : 0;
 
-  const cgstAmount = isInterState ? 0 : Math.round((baseInr * 0.09) * 100) / 100;
-  const sgstAmount = isInterState ? 0 : Math.round((baseInr * 0.09) * 100) / 100;
-  const igstAmount = isInterState ? Math.round((baseInr * 0.18) * 100) / 100 : 0;
+  const cgstPaise = isInterState ? 0 : Math.floor(gstPaise / 2);
+  const sgstPaise = isInterState ? 0 : gstPaise - cgstPaise;
+  const cgstAmount = cgstPaise / 100;
+  const sgstAmount = sgstPaise / 100;
+  const igstAmount = isInterState ? gstInr : 0;
 
   const invoiceNumber = params.invoiceNumber || `INV-${new Date().getFullYear()}-${params.razorpayPaymentId.slice(-8).toUpperCase()}`;
 
   const items: InvoiceItem[] = [
     {
       slNo: 1,
-      description: "Prepaid Operational Credits — WhatsApp Cloud API & Voice AI Dispatch",
+      description: params.description || "Prepaid Operational Credits — WhatsApp Cloud API & Voice AI Dispatch",
       sacCode: "998413",
       taxableValueInr: baseInr,
       cgstRatePct: cgstRate,
@@ -161,7 +165,7 @@ export function buildGstInvoiceData(params: {
       organizationId: params.organizationId,
       organizationName: params.organizationName,
       billingAddress: params.customerAddress || "Registered Healthcare Facility",
-      stateCode: params.customerStateCode || "29",
+      stateCode: params.customerStateCode || "19",
       gstin: params.customerGstin || "Unregistered / B2C",
     },
     items,
@@ -304,11 +308,11 @@ export function renderInvoiceHtml(inv: InvoiceData): string {
       </div>`
           : `<div class="summary-row">
         <span>CGST @ 9%</span>
-        <span>₹${(inv.totalGstInr / 2).toFixed(2)}</span>
+        <span>₹${(inv.items[0]?.cgstAmountInr ?? inv.totalGstInr / 2).toFixed(2)}</span>
       </div>
       <div class="summary-row">
         <span>SGST @ 9%</span>
-        <span>₹${(inv.totalGstInr / 2).toFixed(2)}</span>
+        <span>₹${(inv.items[0]?.sgstAmountInr ?? inv.totalGstInr / 2).toFixed(2)}</span>
       </div>`
       }
       <div class="summary-row total">

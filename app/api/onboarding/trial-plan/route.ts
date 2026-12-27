@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getWorkspace } from "@/lib/workspace";
 import { normalizePlanId, SAAS_PLANS } from "@/lib/billing/subscription";
+import { cancelCashfreeSubscription } from "@/lib/billing/cashfree";
+import { cancelRazorpaySubscription } from "@/lib/billing/razorpay";
 
 interface DraftVoicePayload {
   bot_name?: string;
@@ -67,6 +69,20 @@ export async function POST(request: Request) {
   if (ent?.status === "active" && ent?.plan_id && ent.plan_id !== "free") {
     activationResult = { status: "active", plan_id: ent.plan_id };
   } else if (normalizedPlan === "free") {
+    if (ent?.mandate_subscription_id && ent.mandate_status !== "cancelled") {
+      try {
+        if (ent.mandate_gateway === "cashfree") {
+          await cancelCashfreeSubscription(ent.mandate_subscription_id);
+        } else if (ent.mandate_gateway === "razorpay") {
+          await cancelRazorpaySubscription(ent.mandate_subscription_id, ent.status !== "trialing");
+        }
+      } catch (cancelErr) {
+        const msg = cancelErr instanceof Error ? cancelErr.message : "Could not cancel active AutoPay mandate.";
+        if (!/already\s*cancel|cancelled/i.test(msg)) {
+          return NextResponse.json({ error: `Cannot switch to Free until AutoPay mandate is cancelled: ${msg}` }, { status: 502 });
+        }
+      }
+    }
     const { data, error } = await admin.rpc("activate_free_saas_plan", {
       p_organization_id: organization.id,
     });

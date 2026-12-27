@@ -519,6 +519,22 @@ export async function performEmbeddedSignup(
     message: "WhatsApp account onboarding initiated and verified",
   });
 
+  // Optional Tech Provider Credit Line auto-allocation (skipped in Direct Pay Meta 0% markup mode)
+  const creditLineId = Deno.env.get("META_CREDIT_LINE_ID");
+  if (creditLineId && payload.business_id && business_access_token) {
+    try {
+      await fetch(
+        `https://graph.facebook.com/v24.0/${encodeURIComponent(creditLineId)}/owning_credit_allocation_configs?receiving_business_id=${encodeURIComponent(payload.business_id)}`,
+        {
+          method: "POST",
+          headers: { Authorization: `Bearer ${business_access_token}` },
+        },
+      );
+    } catch (clErr) {
+      log.warn("Optional credit line allocation skipped", { ...ctx, cause: String(clErr) });
+    }
+  }
+
   // Coexistence data sync (messages and contacts)
   if (payload.flow_type === "existing_phone_number") {
     try {

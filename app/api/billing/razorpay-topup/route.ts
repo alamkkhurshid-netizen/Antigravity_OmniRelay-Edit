@@ -2,6 +2,9 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { calculateTopUpWithGst } from "@/lib/billing/deduction-engine";
 import { isCashfreeConfigured, createCashfreeOrder } from "@/lib/billing/cashfree";
+import { consumeRateLimit } from "@/lib/operations";
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export async function POST(request: Request) {
   try {
@@ -12,11 +15,21 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const { amount_inr, organization_id } = await request.json();
-
-    if (!amount_inr || amount_inr < 10) {
-      return NextResponse.json({ error: "Minimum top-up is ₹10" }, { status: 400 });
+    if (!await consumeRateLimit(supabase, "billing_order", 15, 3600)) {
+      return NextResponse.json({ error: "Too many wallet top-up attempts. Please try again later." }, { status: 429 });
     }
+
+    const body = await request.json().catch(() => ({}));
+    const rawAmount = Number(body?.amount_inr);
+    const organization_id = String(body?.organization_id || "").trim();
+
+    if (!UUID_RE.test(organization_id)) {
+      return NextResponse.json({ error: "Valid organization_id is required" }, { status: 400 });
+    }
+    if (!Number.isFinite(rawAmount) || rawAmount < 10 || rawAmount > 500000) {
+      return NextResponse.json({ error: "Enter a valid top-up amount between ₹10 and ₹5,00,000" }, { status: 400 });
+    }
+    const amount_inr = Math.round(rawAmount * 100) / 100;
 
     // Verify user is owner/admin of this organization
     const { data: isMember, error: memberError } = await supabase.rpc("is_organization_member", {
@@ -97,6 +110,7 @@ export async function POST(request: Request) {
               currency: "INR",
               receipt: `rcpt_${organization_id.substring(0, 8)}_${Date.now()}`,
               notes: {
+                kind: "wallet_topup",
                 organization_id,
                 base_amount_inr: amount_inr,
                 gst_amount_inr: gstBreakdown.gstAmountInr,
@@ -130,8 +144,8 @@ export async function POST(request: Request) {
     const adminSupabase = createAdminClient();
     const { error: insertError } = await adminSupabase.schema("billing").from("wallet_transactions").insert({
       organization_id,
-      amount_paise: gstBreakdown.baseAmountInr * 100,
-      gst_amount_paise: gstBreakdown.gstAmountInr * 100,
+      amount_paise: gstBreakdown.baseAmountPaise,
+      gst_amount_paise: gstBreakdown.gstAmountPaise,
       transaction_type: "top_up",
       razorpay_order_id: providerOrderId,
       status: "pending",

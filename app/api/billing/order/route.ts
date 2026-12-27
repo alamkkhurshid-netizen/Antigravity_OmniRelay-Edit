@@ -3,8 +3,8 @@ import { createClient as createAdminClient } from "@supabase/supabase-js";
 import { getWorkspace } from "@/lib/workspace";
 import { supabaseUrl } from "@/lib/supabase/config";
 import { consumeRateLimit } from "@/lib/operations";
-import { isCashfreeConfigured, createCashfreeOrder, createCashfreeSubscription } from "@/lib/billing/cashfree";
-import { createRazorpaySubscription } from "@/lib/billing/razorpay";
+import { isCashfreeConfigured, createCashfreeOrder, createCashfreeSubscription, cancelCashfreeSubscription } from "@/lib/billing/cashfree";
+import { createRazorpaySubscription, cancelRazorpaySubscription } from "@/lib/billing/razorpay";
 import { calculateGeoBundleQuote } from "@/lib/billing/subscription";
 
 export async function POST(request: Request) {
@@ -79,8 +79,29 @@ export async function POST(request: Request) {
     branchCount: Number(input.branch_count ?? 1),
   });
 
-  // Free Hook Tier (₹0/mo — clears paid/GEO flags atomically via RPC)
+  // Free Hook Tier (₹0/mo — revoke any active AutoPay mandate first, then clear paid/GEO flags atomically via RPC)
   if (quote.totalBasePaise === 0) {
+    const { data: currentEnt } = await admin
+      .from("entitlements")
+      .select("mandate_gateway, mandate_subscription_id, mandate_status, status")
+      .eq("organization_id", organization.id)
+      .maybeSingle();
+
+    if (currentEnt?.mandate_subscription_id && currentEnt.mandate_status !== "cancelled") {
+      try {
+        if (currentEnt.mandate_gateway === "cashfree") {
+          await cancelCashfreeSubscription(currentEnt.mandate_subscription_id);
+        } else if (currentEnt.mandate_gateway === "razorpay") {
+          await cancelRazorpaySubscription(currentEnt.mandate_subscription_id, currentEnt.status !== "trialing");
+        }
+      } catch (cancelErr) {
+        const msg = cancelErr instanceof Error ? cancelErr.message : "Could not cancel active AutoPay mandate.";
+        if (!/already\s*cancel|cancelled/i.test(msg)) {
+          return NextResponse.json({ error: `Cannot switch to Free until active AutoPay mandate is cancelled: ${msg}` }, { status: 502 });
+        }
+      }
+    }
+
     const { error: freeErr } = await admin.rpc("activate_free_saas_plan", {
       p_organization_id: organization.id,
     });

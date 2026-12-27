@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { CheckCircle2, MessageSquare, ShieldCheck } from "lucide-react";
 import { WhatsAppConnect } from "@/app/app/integrations/whatsapp-connect";
+import { MetaBillingStatusCard } from "@/components/whatsapp/MetaBillingStatusCard";
 
 export function WhatsappStep({
   metaAppId,
@@ -52,14 +53,17 @@ export function WhatsappStep({
       </div>
 
       {effectiveConnected ? (
-        <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 space-y-2">
-          <div className="flex items-center gap-2 text-sm font-semibold text-emerald-900">
-            <CheckCircle2 className="size-5 text-emerald-600 shrink-0" />
-            <span>WhatsApp Cloud Connected {effectiveAddress ? `(${effectiveAddress})` : ""}</span>
+        <div className="space-y-3">
+          <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 space-y-2">
+            <div className="flex items-center gap-2 text-sm font-semibold text-emerald-900">
+              <CheckCircle2 className="size-5 text-emerald-600 shrink-0" />
+              <span>WhatsApp Cloud Connected {effectiveAddress ? `(${effectiveAddress})` : ""}</span>
+            </div>
+            <p className="text-xs text-emerald-800">
+              Meta templates, Day-1 Care Pass invites &amp; appointment concierge auto-map as soon as your suite activates.
+            </p>
           </div>
-          <p className="text-xs text-emerald-800">
-            Meta templates, Day-1 Care Pass invites &amp; appointment concierge auto-map as soon as your suite activates.
-          </p>
+          <MetaBillingStatusCard compact />
         </div>
       ) : (
         <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
@@ -98,7 +102,7 @@ export function WhatsappStep({
           <div className="flex items-start gap-2 text-[11px] text-slate-500 border-t border-slate-200/80 pt-2.5">
             <ShieldCheck className="size-3.5 text-[#0F766E] shrink-0 mt-0.5" />
             <span>
-              Zero manual tokens or webhook configuration needed—SynthyCon auto-binds your clinic&apos;s Phone Number ID and submits all 10 Meta templates on completion.
+              Zero manual tokens or webhook configuration needed—SynthyCon auto-binds your clinic&apos;s Phone Number ID and submits your standard Meta utility templates on completion.
             </span>
           </div>
         </div>

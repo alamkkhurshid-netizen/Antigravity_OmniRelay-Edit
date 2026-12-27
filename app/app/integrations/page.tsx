@@ -7,12 +7,13 @@ import { CheckCircle2, Clock3, FileCheck2, PlugZap } from "lucide-react";
 import { STANDARD_TEMPLATES } from "@/app/api/integrations/templates/route";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { syncClinicStandardTemplates } from "@/lib/whatsapp/meta-template-sync";
+import { MetaBillingStatusCard } from "@/components/whatsapp/MetaBillingStatusCard";
 
 export default async function IntegrationsPage() {
   const {supabase,organization,isVisitingDoctorOnly}=await getWorkspace();
   if(isVisitingDoctorOnly)redirect("/app/my-chambers");
   if(!organization)redirect("/onboarding");
-  const [{data:connection},{data:templates},{data:reminders},{data:doctorDispatches},{count:queued},{count:sent},{count:failed},{data:bookingSettings}]=await Promise.all([
+  const [{data:connection},{data:templates},{data:reminders},{data:doctorDispatches},{count:queued},{count:sent},{count:failed},{data:bookingSettings},{data:billingIssueEvent}]=await Promise.all([
     supabase.from("channel_connections").select("status,provider,display_name,display_address,external_account_id,external_phone_number_id,capabilities,last_verified_at,last_error").eq("organization_id",organization.id).eq("channel","whatsapp").eq("provider","meta_cloud").maybeSingle(),
     supabase.from("channel_message_templates").select("id,event_type,provider_template_name,language_code,status,variable_map").eq("organization_id",organization.id).eq("channel","whatsapp").order("event_type"),
     supabase.from("reminder_events").select("event_type,status").eq("organization_id",organization.id).eq("channel","whatsapp").limit(500),
@@ -21,6 +22,7 @@ export default async function IntegrationsPage() {
     supabase.from("reminder_events").select("id",{count:"exact",head:true}).eq("organization_id",organization.id).eq("channel","whatsapp").eq("status","sent"),
     supabase.from("reminder_events").select("id",{count:"exact",head:true}).eq("organization_id",organization.id).eq("channel","whatsapp").eq("status","failed"),
     supabase.from("whatsapp_booking_settings").select("enabled").eq("organization_id",organization.id).maybeSingle(),
+    supabase.from("operational_events").select("id,occurred_at").eq("organization_id",organization.id).eq("error_code","META_131042_PAYMENT_ISSUE").order("occurred_at",{ascending:false}).limit(1).maybeSingle(),
   ]);
 
   let templateList = templates ?? [];
@@ -220,6 +222,14 @@ export default async function IntegrationsPage() {
             {" "}Self-service WhatsApp connection cannot start until these variables are configured.
           </p>
         </div>
+      )}
+
+      {connected && (
+        <MetaBillingStatusCard
+          wabaId={connection?.external_account_id}
+          initialHas131042={Boolean(billingIssueEvent)}
+          initialBillingConfirmed={Boolean((connection?.capabilities as { meta_billing_confirmed?: boolean } | null)?.meta_billing_confirmed)}
+        />
       )}
 
       {/* 3. WHATSAPP CONNECTION & PIN REGISTRATION CARD */}

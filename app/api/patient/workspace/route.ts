@@ -1211,7 +1211,7 @@ export async function POST(request: Request) {
           .from("patient_daily_actions")
           .select("id", { count: "exact", head: true })
           .eq("account_id", account.id)
-          .eq("action_date", todayDate)
+          .eq("log_date", todayDate)
           .eq("action_type", "med_taken");
         if ((medClaimsToday ?? 0) >= 5) {
           const { data: coinRow } = await admin.from("patient_care_coins").select("balance").eq("account_id", account.id).maybeSingle();

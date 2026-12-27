@@ -87,7 +87,7 @@ export async function POST(request: Request) {
         customerEmail: account.email || "care@synthycon.com",
         customerName: account.full_name || "Care Pass User",
         customerPhone: phone.last10,
-        returnUrl: `${appOrigin}/care/profile?wallet_order_id=${encodeURIComponent(orderId)}`,
+        returnUrl: `${appOrigin}/patient?wallet_order_id=${encodeURIComponent(orderId)}`,
         notifyUrl: `${appOrigin}/api/billing/webhook`,
         notes: {
           purpose: "patient_voice_wallet_topup",

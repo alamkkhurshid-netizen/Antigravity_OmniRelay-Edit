@@ -459,9 +459,11 @@ export async function POST(req: NextRequest) {
           const pStatus =
             outcomeNorm === "confirmed"
               ? "confirmed"
-              : durationSec > 0
-                ? "answered"
-                : "missed";
+              : outcomeNorm === "snoozed"
+                ? "snoozed"
+                : durationSec > 0
+                  ? "answered"
+                  : "missed";
           await supabaseAdmin.rpc("debit_patient_voice_call_run", {
             p_call_run_id: String(patientRunId),
             p_duration_seconds: durationSec,
@@ -510,6 +512,13 @@ export async function POST(req: NextRequest) {
             contextSource: `dropped_call:${callLogId || Date.now()}`,
             channelLabel: "Voice AI Drop-Off",
           });
+        }
+        break;
+      }
+
+      case "call.quota_alert": {
+        if (orgId) {
+          await checkAndDispatchVoiceAlertsFromState(orgId).catch(() => {});
         }
         break;
       }

@@ -227,6 +227,20 @@ export async function POST(request: Request) {
     };
 
     if (!metaRes.ok || !metaResult.messages?.[0]?.id) {
+      if (metaResult.error?.code === 131042) {
+        try {
+          await admin.from("operational_events").insert({
+            organization_id: organization.id,
+            service: "whatsapp",
+            severity: "warning",
+            error_code: "META_131042_PAYMENT_ISSUE",
+            safe_message: "Meta Business payment method required on WABA before sending outbound messages.",
+            occurred_at: new Date().toISOString(),
+          });
+        } catch {
+          // Non-fatal
+        }
+      }
       const errMsg = metaResult.error?.message || "WhatsApp message dispatch was rejected by Meta.";
       return NextResponse.json({ error: errMsg, serviceWindowOpen }, { status: 400 });
     }
@@ -248,6 +262,7 @@ export async function POST(request: Request) {
         status: {
           accepted: true,
           sent: nowIso,
+          category: dispatchMode === "free_form" ? "service" : "utility",
           provider_response: metaResult,
         },
       })

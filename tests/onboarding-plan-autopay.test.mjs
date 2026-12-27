@@ -164,3 +164,57 @@ test("E2E onboarding blockers closed: Cashfree {subscription_id} & origin, BCP-4
   assert.match(voicePayClient, /order\.gateway === "cashfree"/);
   assert.match(voicePayClient, /\/api\/payments\/verify/);
 });
+
+test("Security & real-time hardening: 0% Meta markup, billing schema RPCs, Patient CarePass OTP, Voice Pay handoff & webhook idempotency", () => {
+  const secSql = readRel("supabase/migrations/20261231050000_security_wallet_realtime_hardening.sql");
+  assert.match(secSql, /DROP FUNCTION IF EXISTS billing\.credit_wallet\(uuid, bigint, text\)/);
+  assert.match(secSql, /DROP FUNCTION IF EXISTS billing\.can_send_message\(uuid, text, text\)/);
+  assert.match(secSql, /chk_tenant_wallets_min_balance/);
+  assert.match(secSql, /v_estimated_cost := v_base_rate;/);
+  assert.match(secSql, /v_unit_rate_paise := v_base_rate;/);
+  assert.match(secSql, /pg_advisory_xact_lock\(hashtext\('billing_deduct:'/);
+  assert.match(secSql, /create_voice_payment_handoff/);
+  assert.match(secSql, /resolve_voice_payment_handoff/);
+  assert.match(secSql, /confirm_public_payment_by_webhook/);
+  assert.match(secSql, /expire-stale-payment-holds-1m/);
+  assert.match(secSql, /idx_patient_voice_tx_provider_payment_unique/);
+
+  const deductionSrc = readRel("lib/billing/deduction-engine.ts");
+  assert.match(deductionSrc, /\.schema\("billing"\)\s*\.rpc\("can_send_message"/);
+  assert.match(deductionSrc, /\.schema\("billing"\)\s*\.rpc\("record_and_deduct"/);
+
+  const remDispatch = readRel("supabase/functions/appointment-reminder-dispatch/index.ts");
+  assert.match(remDispatch, /\.schema\("billing"\)\s*\.rpc\("can_send_message"/);
+  assert.match(remDispatch, /!canSendObj\?\.allowed/);
+
+  const waWebhook = readRel("supabase/functions/whatsapp-webhook/index.ts");
+  assert.match(waWebhook, /\.schema\("billing"\)\s*\.rpc\("record_and_deduct"/);
+  assert.match(waWebhook, /META_131042_PAYMENT_ISSUE/);
+
+  const voiceMetering = readRel("app/api/billing/voice-metering/route.ts");
+  assert.match(voiceMetering, /consume_voice_request_nonce/);
+  assert.match(voiceMetering, /dnd_blocked/);
+
+  const alertsSrc = readRel("lib/billing/alerts.ts");
+  assert.match(alertsSrc, /escapeHtml/);
+  assert.match(alertsSrc, /VOICE_QUOTA_80/);
+
+  const billingCheck = readRel("app/api/whatsapp/billing-check/route.ts");
+  assert.match(billingCheck, /META_131042_PAYMENT_ISSUE/);
+  assert.match(billingCheck, /billingHubUrl/);
+  assert.match(billingCheck, /meta_billing_confirmed/);
+
+  const waStep = readRel("components/onboarding/steps/WhatsappStep.tsx");
+  assert.match(waStep, /MetaBillingStatusCard/);
+
+  const intPage = readRel("app/app/integrations/page.tsx");
+  assert.match(intPage, /MetaBillingStatusCard/);
+
+  const otpRoute = readRel("app/api/patient/portal/device-verify/route.ts");
+  assert.match(otpRoute, /omnirelay_booking_otp/);
+  assert.doesNotMatch(otpRoute, /devOtp/);
+
+  const workspaceRoute = readRel("app/api/patient/workspace/route.ts");
+  assert.match(workspaceRoute, /\.eq\("log_date",\s*todayDate\)/);
+  assert.doesNotMatch(workspaceRoute, /\.eq\("action_date",\s*todayDate\)/);
+});

@@ -266,6 +266,7 @@ export async function POST(request: Request) {
         const acceptedStatus = {
           accepted: true,
           sent: new Date().toISOString(),
+          category: "utility",
           provider_response: metaResult,
         };
         await admin.from("messages").update({
@@ -276,6 +277,20 @@ export async function POST(request: Request) {
         message.external_id = metaMessageId;
         message.status = acceptedStatus;
       } else {
+        if (metaResult.error?.code === 131042) {
+          try {
+            await admin.from("operational_events").insert({
+              organization_id: organization.id,
+              service: "whatsapp",
+              severity: "warning",
+              error_code: "META_131042_PAYMENT_ISSUE",
+              safe_message: "Meta Business payment method required on WABA before sending outbound templates.",
+              occurred_at: new Date().toISOString(),
+            });
+          } catch {
+            // Non-fatal
+          }
+        }
         const metaError = metaResult.error?.message || "Template rejected by WhatsApp.";
         const failedStatus = {
           failed: true,

@@ -804,11 +804,12 @@ export async function checkOrganizationQuota(
 
   if (quotaType === "locations") {
     const baseLimit = ent.max_workspaces ?? planDef.maxLocations;
-    const limit = ent.status === "trialing" ? Math.min(2, baseLimit) : baseLimit;
+    const limit = ent.status === "trialing" ? Math.max(Math.min(2, planDef.maxLocations), baseLimit) : baseLimit;
     const { count } = await admin
       .from("business_locations")
       .select("*", { count: "exact", head: true })
-      .eq("organization_id", organizationId);
+      .eq("organization_id", organizationId)
+      .eq("active", true);
     const current = count ?? 0;
     if (current >= limit) {
       return {
@@ -837,9 +838,11 @@ export async function checkOrganizationQuota(
       reason: `WhatsApp campaigns are not included in ${planDef.name}. Add Clinic Core or Pro Growth to enable WhatsApp.`,
     };
   }
-  const monthStart = new Date();
-  monthStart.setDate(1);
-  monthStart.setHours(0, 0, 0, 0);
+  const istOffsetMs = 5.5 * 60 * 60 * 1000;
+  const istNow = new Date(Date.now() + istOffsetMs);
+  const istYear = istNow.getUTCFullYear();
+  const istMonth = String(istNow.getUTCMonth() + 1).padStart(2, "0");
+  const monthStart = new Date(`${istYear}-${istMonth}-01T00:00:00+05:30`);
   const { count } = await admin
     .from("operational_usage_events")
     .select("*", { count: "exact", head: true })

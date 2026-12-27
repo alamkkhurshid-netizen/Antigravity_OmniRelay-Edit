@@ -23,13 +23,13 @@ export default async function VoiceHeldBookingPayPage({
     });
     apptId = String((booking as any)?.appointment_id || "");
   } else if (handoff) {
-    const { data: hRow } = await admin
-      .from("whatsapp_booking_handoffs")
-      .select("context, expires_at")
-      .eq("token", handoff)
-      .gt("expires_at", new Date().toISOString())
-      .maybeSingle();
-    apptId = String((hRow?.context as Record<string, unknown> | null)?.appointment_id ?? "");
+    const { data: hRow } = await admin.rpc("resolve_voice_payment_handoff", {
+      p_token: handoff,
+      p_booking_reference: reference,
+    });
+    if ((hRow as Record<string, unknown> | null)?.valid === true) {
+      apptId = String((hRow as Record<string, unknown>).appointment_id ?? "");
+    }
   }
 
   if (!apptId) {
