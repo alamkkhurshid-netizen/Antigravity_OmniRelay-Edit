@@ -242,6 +242,12 @@ export function PatientPortal({ token }: { token: string }) {
   const [otpCode, setOtpCode] = useState("");
   const [otpBusy, setOtpBusy] = useState(false);
   const [otpFeedback, setOtpFeedback] = useState("");
+  const [directPhone, setDirectPhone] = useState("");
+  const [directChallengeId, setDirectChallengeId] = useState("");
+  const [directMaskedPhone, setDirectMaskedPhone] = useState("");
+  const [directOtp, setDirectOtp] = useState("");
+  const [directBusy, setDirectBusy] = useState(false);
+  const [directFeedback, setDirectFeedback] = useState("");
   const [referralCopied, setReferralCopied] = useState(false);
   const [portfolioOpen, setPortfolioOpen] = useState(false);
   const [avatarUrl, setAvatarUrl] = useState<string>("");
@@ -592,6 +598,52 @@ export function PatientPortal({ token }: { token: string }) {
       setOtpFeedback(e?.message || "OTP verification failed.");
     } finally {
       setOtpBusy(false);
+    }
+  }
+
+  async function handleRequestDirectOtp() {
+    setDirectBusy(true);
+    setDirectFeedback("");
+    try {
+      const res = await fetch("/api/patient/portal/direct-otp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "request_otp", phone: directPhone.trim() }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json?.challengeId) throw new Error(json?.error || "Could not send WhatsApp OTP.");
+      setDirectChallengeId(String(json.challengeId));
+      setDirectMaskedPhone(String(json.maskedPhone || directPhone));
+      setDirectOtp("");
+      setDirectFeedback("6-digit WhatsApp OTP sent. Enter it below to unlock Care Pass.");
+    } catch (e: any) {
+      setDirectFeedback(e?.message || "Unable to send WhatsApp OTP.");
+    } finally {
+      setDirectBusy(false);
+    }
+  }
+
+  async function handleVerifyDirectOtp() {
+    setDirectBusy(true);
+    setDirectFeedback("");
+    try {
+      const res = await fetch("/api/patient/portal/direct-otp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "verify_otp",
+          phone: directPhone.trim(),
+          challengeId: directChallengeId,
+          otp: directOtp.trim(),
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json?.token) throw new Error(json?.error || "Incorrect OTP.");
+      window.location.replace(`/patient?token=${encodeURIComponent(String(json.token))}`);
+    } catch (e: any) {
+      setDirectFeedback(e?.message || "OTP verification failed.");
+    } finally {
+      setDirectBusy(false);
     }
   }
 
@@ -1572,6 +1624,71 @@ export function PatientPortal({ token }: { token: string }) {
                     : "For DPDP patient privacy, live health vaults open via a clinic-issued WhatsApp link (?token=...)."}
                 </p>
               </div>
+              <div className="rounded-2xl border border-[#E8F3F1] bg-[#FBFBFB] p-4 space-y-2.5 text-left">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-[#199A8E]">
+                  Unlock Care Pass via WhatsApp OTP
+                </p>
+                {!directChallengeId ? (
+                  <>
+                    <div className="flex overflow-hidden rounded-xl border border-slate-200 bg-white">
+                      <span className="flex items-center border-r border-slate-200 bg-slate-50 px-2.5 text-xs font-semibold text-slate-700">
+                        +91
+                      </span>
+                      <input
+                        type="tel"
+                        inputMode="tel"
+                        value={directPhone}
+                        onChange={(e) => setDirectPhone(e.target.value)}
+                        placeholder="10-digit WhatsApp mobile"
+                        className="w-full h-10 px-3 text-xs outline-none text-[#101623]"
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleRequestDirectOtp}
+                      disabled={directBusy || directPhone.replace(/\D/g, "").length < 10}
+                      className="w-full h-10 rounded-xl bg-[#199A8E] hover:bg-[#148278] text-white text-xs font-semibold disabled:opacity-50 transition cursor-pointer"
+                    >
+                      {directBusy ? "Sending OTP…" : "Send 6-Digit WhatsApp OTP"}
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <p className="text-[11px] text-[#555555]">
+                      Code sent to <strong>{directMaskedPhone}</strong>
+                    </p>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      autoComplete="one-time-code"
+                      maxLength={6}
+                      value={directOtp}
+                      onChange={(e) => setDirectOtp(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                      placeholder="Enter 6-digit OTP"
+                      className="w-full h-10 rounded-xl border border-slate-200 bg-white px-3 text-center text-sm font-bold tracking-[0.2em] outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleVerifyDirectOtp}
+                      disabled={directBusy || directOtp.trim().length !== 6}
+                      className="w-full h-10 rounded-xl bg-[#199A8E] hover:bg-[#148278] text-white text-xs font-semibold disabled:opacity-50 transition cursor-pointer"
+                    >
+                      {directBusy ? "Verifying…" : "Verify OTP & Open Care Pass"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => { setDirectChallengeId(""); setDirectOtp(""); setDirectFeedback(""); }}
+                      className="w-full text-[11px] font-medium text-[#5A6270] hover:underline cursor-pointer"
+                    >
+                      Change WhatsApp number
+                    </button>
+                  </>
+                )}
+                {directFeedback && (
+                  <p className="text-[11px] text-[#101623] font-medium">{directFeedback}</p>
+                )}
+              </div>
+
               <div className="space-y-2 pt-1">
                 <a
                   href="/patient?demo=portal"

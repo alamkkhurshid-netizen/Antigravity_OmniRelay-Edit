@@ -22,6 +22,13 @@ function LoginFormInner() {
   const [password, setPassword] = useState("");
   const [phone, setPhone] = useState("");
   const [website, setWebsite] = useState("");
+  const [honeypot, setHoneypot] = useState("");
+  const [otpStep, setOtpStep] = useState<{
+    mode: "signup" | "forgot";
+    challengeId: string;
+    maskedPhone: string;
+  } | null>(null);
+  const [otpCode, setOtpCode] = useState("");
   const [message, setMessage] = useState("");
   const [successNotice, setSuccessNotice] = useState("");
   const [busy, setBusy] = useState(false);
@@ -82,13 +89,54 @@ function LoginFormInner() {
     try {
       const supabase = createClient();
       if (mode === "forgot") {
-        const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-          redirectTo: `${window.location.origin}/auth/confirm?type=recovery&next=/auth/reset-password`,
-        });
-        if (error) {
-          setMessage(error.message);
+        if (!otpStep || otpStep.mode !== "forgot") {
+          const reqRes = await fetch("/api/auth/whatsapp-otp", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              action: "request_forgot_otp",
+              email: email.trim(),
+              company_website: honeypot,
+            }),
+          });
+          const reqJson = (await reqRes.json().catch(() => ({}))) as {
+            ok?: boolean;
+            challengeId?: string;
+            maskedPhone?: string;
+            error?: string;
+          };
+          if (!reqRes.ok || !reqJson.challengeId) {
+            setMessage(reqJson.error || "Unable to send WhatsApp verification code.");
+          } else {
+            setOtpCode("");
+            setOtpStep({
+              mode: "forgot",
+              challengeId: reqJson.challengeId,
+              maskedPhone: reqJson.maskedPhone || "your WhatsApp",
+            });
+          }
         } else {
-          setSuccessNotice(`Password reset link sent to ${email.trim()}. Check your inbox (and spam folder) to set a new password.`);
+          const verRes = await fetch("/api/auth/whatsapp-otp", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              action: "verify_forgot_otp",
+              email: email.trim(),
+              challengeId: otpStep.challengeId,
+              otp: otpCode.trim(),
+              company_website: honeypot,
+            }),
+          });
+          const verJson = (await verRes.json().catch(() => ({}))) as { ok?: boolean; error?: string };
+          if (!verRes.ok || !verJson.ok) {
+            setMessage(verJson.error || "Invalid WhatsApp OTP.");
+          } else {
+            setOtpStep(null);
+            setOtpCode("");
+            setSuccessNotice(
+              `WhatsApp verified! Password reset link sent to ${email.trim()}. Check your inbox (and spam folder) to set a new password.`
+            );
+          }
         }
       } else if (mode === "signup") {
         if (password.length < 6) {
@@ -98,29 +146,97 @@ function LoginFormInner() {
         }
         const cleanPhone = phone.replace(/\D/g, "");
         if (cleanPhone.length < 10) {
-          setMessage("Enter a valid 10-digit mobile number.");
+          setMessage("Enter a valid 10-digit WhatsApp mobile number.");
           setBusy(false);
           return;
         }
-        const { data, error } = await supabase.auth.signUp({
-          email: email.trim(),
-          password,
-          options: {
-            emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(onboardingUrl)}`,
-            data: {
-              phone: cleanPhone.length === 10 ? `+91${cleanPhone}` : `+${cleanPhone}`,
-              website: website.trim() || null,
-            },
-          },
-        });
-        if (error) {
-          setMessage(error.message);
-        } else if (data.session) {
-          window.location.assign(onboardingUrl);
-        } else if (data.user) {
-          setSuccessNotice(
-            `Account created! We've sent a verification link to ${email}. Please check your inbox to activate your workspace.`
-          );
+
+        if (!otpStep || otpStep.mode !== "signup") {
+          const reqRes = await fetch("/api/auth/whatsapp-otp", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              action: "request_signup_otp",
+              email: email.trim(),
+              phone: cleanPhone,
+              company_website: honeypot,
+            }),
+          });
+          const reqJson = (await reqRes.json().catch(() => ({}))) as {
+            ok?: boolean;
+            challengeId?: string;
+            maskedPhone?: string;
+            error?: string;
+          };
+          if (!reqRes.ok || !reqJson.challengeId) {
+            setMessage(reqJson.error || "Could not send WhatsApp verification code.");
+          } else {
+            setOtpCode("");
+            setOtpStep({
+              mode: "signup",
+              challengeId: reqJson.challengeId,
+              maskedPhone: reqJson.maskedPhone || cleanPhone,
+            });
+          }
+        } else {
+          const verRes = await fetch("/api/auth/whatsapp-otp", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              action: "verify_signup_otp",
+              email: email.trim(),
+              phone: cleanPhone,
+              challengeId: otpStep.challengeId,
+              otp: otpCode.trim(),
+              company_website: honeypot,
+            }),
+          });
+          const verJson = (await verRes.json().catch(() => ({}))) as {
+            ok?: boolean;
+            verificationToken?: string;
+            error?: string;
+          };
+          if (!verRes.ok || !verJson.verificationToken) {
+            setMessage(verJson.error || "Incorrect WhatsApp OTP.");
+          } else {
+            const compRes = await fetch("/api/auth/whatsapp-otp", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                action: "complete_signup",
+                email: email.trim(),
+                password,
+                phone: cleanPhone,
+                website: website.trim() || null,
+                next: onboardingUrl,
+                challengeId: otpStep.challengeId,
+                verificationToken: verJson.verificationToken,
+                company_website: honeypot,
+              }),
+            });
+            const compJson = (await compRes.json().catch(() => ({}))) as {
+              ok?: boolean;
+              access_token?: string | null;
+              refresh_token?: string | null;
+              needsEmailConfirmation?: boolean;
+              error?: string;
+            };
+            if (!compRes.ok || !compJson.ok) {
+              setMessage(compJson.error || "Unable to complete workspace signup.");
+            } else if (compJson.access_token && compJson.refresh_token) {
+              await supabase.auth.setSession({
+                access_token: compJson.access_token,
+                refresh_token: compJson.refresh_token,
+              });
+              window.location.assign(onboardingUrl);
+            } else {
+              setOtpStep(null);
+              setOtpCode("");
+              setSuccessNotice(
+                `WhatsApp verified & workspace created! We've sent a confirmation link to ${email.trim()}. Please check your inbox to activate.`
+              );
+            }
+          }
         }
       } else {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
@@ -169,7 +285,7 @@ function LoginFormInner() {
       <div className="flex rounded-xl bg-gray-100 p-1 mb-4 border border-gray-200/70">
         <button
           type="button"
-          onClick={() => { setMode("signin"); setMessage(""); setSuccessNotice(""); }}
+          onClick={() => { setMode("signin"); setOtpStep(null); setOtpCode(""); setMessage(""); setSuccessNotice(""); }}
           className={`flex-1 py-2 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
             mode === "signin"
               ? "bg-white text-gray-950 shadow-xs"
@@ -180,7 +296,7 @@ function LoginFormInner() {
         </button>
         <button
           type="button"
-          onClick={() => { setMode("signup"); setMessage(""); setSuccessNotice(""); }}
+          onClick={() => { setMode("signup"); setOtpStep(null); setOtpCode(""); setMessage(""); setSuccessNotice(""); }}
           className={`flex-1 py-2 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
             mode === "signup"
               ? "bg-white text-gray-950 shadow-xs"
@@ -199,9 +315,9 @@ function LoginFormInner() {
       </h2>
       <p className="text-xs sm:text-sm leading-relaxed text-gray-600 mb-4">
         {mode === "signup"
-          ? "Start recovering missed calls, confirming OPD slots, and automating 0% markup WhatsApp journeys."
+          ? "Start recovering missed calls, confirming OPD slots, and verifying your active WhatsApp workspace."
           : mode === "forgot"
-          ? "Enter your work email and we'll send you a secure reset link."
+          ? "Step 1: Verify your registered WhatsApp number via 6-digit OTP before receiving a reset link."
           : "Use your work account to open your clinic workspace."}
       </p>
 
@@ -256,7 +372,7 @@ function LoginFormInner() {
                   {mode === "signin" && (
                     <button
                       type="button"
-                      onClick={() => { setMode("forgot"); setMessage(""); setSuccessNotice(""); }}
+                      onClick={() => { setMode("forgot"); setOtpStep(null); setOtpCode(""); setMessage(""); setSuccessNotice(""); }}
                       className="text-xs font-semibold text-[#4F46E5] hover:underline cursor-pointer"
                     >
                       Forgot password?
@@ -310,11 +426,61 @@ function LoginFormInner() {
               </>
             )}
 
+            <input
+              type="text"
+              name="company_website"
+              value={honeypot}
+              onChange={(e) => setHoneypot(e.target.value)}
+              tabIndex={-1}
+              autoComplete="off"
+              className="hidden"
+              aria-hidden="true"
+            />
+
+            {otpStep && otpStep.mode === mode && (
+              <div className="rounded-xl border border-teal-200 bg-teal-50/70 p-3.5 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-teal-950">
+                    WhatsApp OTP sent to {otpStep.maskedPhone}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => { setOtpStep(null); setOtpCode(""); setMessage(""); }}
+                    className="text-[11px] font-semibold text-[#0F766E] hover:underline cursor-pointer"
+                  >
+                    Change
+                  </button>
+                </div>
+                <input
+                  id="whatsapp-otp"
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  maxLength={6}
+                  value={otpCode}
+                  onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                  placeholder="Enter 6-digit WhatsApp OTP"
+                  className="min-h-[44px] w-full rounded-xl border border-teal-300 bg-white px-4 text-center text-base font-bold tracking-[0.25em] text-slate-900 outline-none focus:border-[#0F766E]"
+                  required
+                />
+              </div>
+            )}
+
             <button
               className="mt-2 inline-flex min-h-[48px] items-center justify-center rounded-full bg-[#4F46E5] hover:bg-[#4338CA] px-5 text-sm font-semibold text-white disabled:opacity-50 transition-all shadow-md shadow-indigo-500/20 cursor-pointer"
-              disabled={busy}
+              disabled={busy || Boolean(otpStep && otpStep.mode === mode && otpCode.trim().length !== 6)}
             >
-              {busy ? "Please wait…" : mode === "signup" ? "Create workspace" : mode === "forgot" ? "Send reset link" : "Sign in"}
+              {busy
+                ? "Please wait…"
+                : otpStep && otpStep.mode === mode
+                  ? mode === "signup"
+                    ? "Verify WhatsApp & Create Workspace"
+                    : "Verify WhatsApp & Send Reset Link"
+                  : mode === "signup"
+                    ? "Send WhatsApp OTP & Continue"
+                    : mode === "forgot"
+                      ? "Step 1: Send WhatsApp OTP"
+                      : "Sign in"}
             </button>
           </form>
         </>
@@ -332,7 +498,7 @@ function LoginFormInner() {
             Don&apos;t have a workspace yet?{" "}
             <button
               type="button"
-              onClick={() => { setMode("signup"); setMessage(""); setSuccessNotice(""); }}
+              onClick={() => { setMode("signup"); setOtpStep(null); setOtpCode(""); setMessage(""); setSuccessNotice(""); }}
               className="font-semibold text-[#4F46E5] hover:underline cursor-pointer"
             >
               Create account
@@ -343,7 +509,7 @@ function LoginFormInner() {
             Already have a workspace?{" "}
             <button
               type="button"
-              onClick={() => { setMode("signin"); setMessage(""); setSuccessNotice(""); }}
+              onClick={() => { setMode("signin"); setOtpStep(null); setOtpCode(""); setMessage(""); setSuccessNotice(""); }}
               className="font-semibold text-[#4F46E5] hover:underline cursor-pointer"
             >
               Sign in

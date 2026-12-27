@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { CARE_DEVICE_COOKIE_NAME, NO_STORE_HEADERS, PATIENT_COOKIE_NAME } from "@/lib/patient/security";
 import { resolveClinicWhatsAppCredentials } from "@/lib/whatsapp/meta-template-sync";
+import { dispatchSynthyconAuthOtp } from "@/lib/whatsapp/platform-otp";
 
 export const dynamic = "force-dynamic";
 
@@ -32,37 +33,16 @@ export async function POST(request: Request) {
       const clinicName = String(otpRes.clinic_name || "Clinic");
 
       const creds = orgId ? await resolveClinicWhatsAppCredentials(admin, orgId).catch(() => null) : null;
-      if (!creds?.phoneNumberId || !creds?.accessToken || toDigits.length < 11) {
+      if (toDigits.length < 11) {
         return NextResponse.json(
-          { error: "Clinic WhatsApp channel is unavailable to send OTP." },
-          { status: 503, headers: NO_STORE_HEADERS }
+          { error: "Valid WhatsApp mobile number is unavailable for OTP verification." },
+          { status: 400, headers: NO_STORE_HEADERS }
         );
       }
 
-      const tplResp = await fetch(`https://graph.facebook.com/${creds.graphVersion}/${creds.phoneNumberId}/messages`, {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${creds.accessToken}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          messaging_product: "whatsapp",
-          recipient_type: "individual",
-          to: toDigits,
-          type: "template",
-          template: {
-            name: "omnirelay_booking_otp",
-            language: { code: "en" },
-            components: [
-              { type: "body", parameters: [{ type: "text", text: otpCode }] },
-              { type: "button", sub_type: "url", index: "0", parameters: [{ type: "text", text: otpCode }] },
-            ],
-          },
-        }),
-      }).catch(() => null);
-
-      if (!tplResp?.ok) {
-        const textResp = await fetch(`https://graph.facebook.com/${creds.graphVersion}/${creds.phoneNumberId}/messages`, {
+      let delivered = false;
+      if (creds?.phoneNumberId && creds?.accessToken) {
+        const tplResp = await fetch(`https://graph.facebook.com/${creds.graphVersion}/${creds.phoneNumberId}/messages`, {
           method: "POST",
           headers: {
             Authorization: `Bearer ${creds.accessToken}`,
@@ -72,18 +52,57 @@ export async function POST(request: Request) {
             messaging_product: "whatsapp",
             recipient_type: "individual",
             to: toDigits,
-            type: "text",
-            text: {
-              body: `Your SynthyCon Care Pass verification OTP for ${clinicName} is *${otpCode}* (valid for 10 minutes). Do not share this code with anyone.`,
+            type: "template",
+            template: {
+              name: "omnirelay_booking_otp",
+              language: { code: "en" },
+              components: [
+                { type: "body", parameters: [{ type: "text", text: otpCode }] },
+                { type: "button", sub_type: "url", index: "0", parameters: [{ type: "text", text: otpCode }] },
+              ],
             },
           }),
         }).catch(() => null);
-        if (!textResp?.ok) {
-          return NextResponse.json(
-            { error: "Could not deliver WhatsApp OTP right now. Please try again in a moment." },
-            { status: 502, headers: NO_STORE_HEADERS }
-          );
+
+        if (tplResp?.ok) {
+          delivered = true;
+        } else {
+          const textResp = await fetch(`https://graph.facebook.com/${creds.graphVersion}/${creds.phoneNumberId}/messages`, {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${creds.accessToken}`,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              messaging_product: "whatsapp",
+              recipient_type: "individual",
+              to: toDigits,
+              type: "text",
+              text: {
+                body: `Your SynthyCon Care Pass verification OTP for ${clinicName} is *${otpCode}* (valid for 10 minutes). Do not share this code with anyone.`,
+              },
+            }),
+          }).catch(() => null);
+          if (textResp?.ok) delivered = true;
         }
+      }
+
+      // Fallback to SynthyCon official OTP gateway (+91 93304 83304 / synthycon_auth_otp) if clinic WABA is paused or pending
+      if (!delivered) {
+        const platformRes = await dispatchSynthyconAuthOtp({
+          admin,
+          toDigits,
+          otpCode,
+          purposeLabel: `${clinicName} Care Pass`,
+        });
+        delivered = platformRes.ok;
+      }
+
+      if (!delivered) {
+        return NextResponse.json(
+          { error: "Could not deliver WhatsApp OTP right now. Please try again in a moment." },
+          { status: 502, headers: NO_STORE_HEADERS }
+        );
       }
 
       return NextResponse.json({ ok: true }, { headers: NO_STORE_HEADERS });

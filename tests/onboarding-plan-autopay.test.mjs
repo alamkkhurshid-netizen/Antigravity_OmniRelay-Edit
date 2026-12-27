@@ -218,3 +218,38 @@ test("Security & real-time hardening: 0% Meta markup, billing schema RPCs, Patie
   assert.match(workspaceRoute, /\.eq\("log_date",\s*todayDate\)/);
   assert.doesNotMatch(workspaceRoute, /\.eq\("action_date",\s*todayDate\)/);
 });
+
+test("Synthycon +91 93304 83304 synthycon_auth_otp gates signup, forgot-password Step 1, CarePass re-entry, and 141006 health check", () => {
+  const otpSql = readRel("supabase/migrations/20261231060000_whatsapp_auth_otp_gates.sql");
+  assert.match(otpSql, /platform_whatsapp_otp_challenges/);
+  assert.match(otpSql, /resolve_account_recovery_phone/);
+  assert.match(otpSql, /find_patient_direct_care_pass/);
+
+  const platformOtp = readRel("lib/whatsapp/platform-otp.ts");
+  assert.match(platformOtp, /"1526178897240949"/);
+  assert.match(platformOtp, /"synthycon_auth_otp"/);
+  assert.match(platformOtp, /141006/);
+
+  const authOtpRoute = readRel("app/api/auth/whatsapp-otp/route.ts");
+  assert.match(authOtpRoute, /request_signup_otp/);
+  assert.match(authOtpRoute, /complete_signup/);
+  assert.match(authOtpRoute, /request_forgot_otp/);
+  assert.match(authOtpRoute, /verify_forgot_otp/);
+  assert.match(authOtpRoute, /whatsapp_otp_verified:\s*true/);
+
+  const directOtpRoute = readRel("app/api/patient/portal/direct-otp/route.ts");
+  assert.match(directOtpRoute, /find_patient_direct_care_pass/);
+  assert.match(directOtpRoute, /sameSite:\s*"strict"/);
+
+  const billingCheck = readRel("app/api/whatsapp/billing-check/route.ts");
+  assert.match(billingCheck, /health_status/);
+  assert.match(billingCheck, /141006/);
+
+  const loginForm = readRel("app/login/login-form.tsx");
+  assert.match(loginForm, /\/api\/auth\/whatsapp-otp/);
+  assert.match(loginForm, /Step 1: Send WhatsApp OTP/);
+
+  const patientPortal = readRel("app/patient/patient-portal.tsx");
+  assert.match(patientPortal, /\/api\/patient\/portal\/direct-otp/);
+  assert.match(patientPortal, /Unlock Care Pass via WhatsApp OTP/);
+});
