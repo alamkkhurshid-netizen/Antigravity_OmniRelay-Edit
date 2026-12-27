@@ -97,7 +97,8 @@ export default async function DashboardLayout({ children }: { children: React.Re
     { count: doctorCount },
     { data: paymentConn },
     { data: waConn },
-    { data: voiceCfg }
+    { data: voiceCfg },
+    { data: branchLocs },
   ] = await Promise.all([
     supabase.rpc("is_oem_operator"),
     runInviteSync ? supabase.rpc("accept_workspace_invitations") : Promise.resolve({ data: null }),
@@ -133,6 +134,9 @@ export default async function DashboardLayout({ children }: { children: React.Re
       : Promise.resolve({ data: null }),
     organization?.id
       ? supabase.from("voice_agent_configs").select("virtual_number,vmn_number").eq("org_id", organization.id).maybeSingle()
+      : Promise.resolve({ data: null }),
+    organization?.id
+      ? supabase.from("business_locations").select("name,address,google_review_url,google_maps_url").eq("organization_id", organization.id).eq("active", true).order("created_at", { ascending: true })
       : Promise.resolve({ data: null }),
   ]);
 
@@ -270,6 +274,26 @@ export default async function DashboardLayout({ children }: { children: React.Re
             businessCategory: (onboardingState.draft_clinic?.businessCategory as string) || businessCategory,
             primaryPhone: (onboardingState.draft_clinic?.primaryPhone as string) || profile?.primary_phone || "",
             clinicMode: (onboardingState.draft_clinic?.clinicMode as "solo_practitioner" | "multi_doctor_clinic" | "diagnostic_centre") || (profile?.clinic_mode as "solo_practitioner" | "multi_doctor_clinic" | "diagnostic_centre") || "multi_doctor_clinic",
+            branches: Array.isArray(onboardingState.draft_clinic?.branches)
+              ? (onboardingState.draft_clinic.branches as Array<Record<string, unknown>>).map((b, i) => ({
+                  name: String(b.name || (i === 0 ? "Clinic 1" : `Branch ${i + 1}`)),
+                  addressLine1: String(b.addressLine1 || ""),
+                  city: String(b.city || ""),
+                  state: String(b.state || ""),
+                  postalCode: String(b.postalCode || ""),
+                  googleReviewUrl: String(b.googleReviewUrl || ""),
+                }))
+              : (branchLocs || []).map((l) => {
+                  const addr = (l.address || {}) as Record<string, unknown>;
+                  return {
+                    name: l.name,
+                    addressLine1: String(addr.line1 || ""),
+                    city: String(addr.city || ""),
+                    state: String(addr.state || ""),
+                    postalCode: String(addr.postal_code || ""),
+                    googleReviewUrl: String(l.google_review_url || l.google_maps_url || ""),
+                  };
+                }),
           },
         },
         planId: planId === "launch" ? "pro_growth" : planId,

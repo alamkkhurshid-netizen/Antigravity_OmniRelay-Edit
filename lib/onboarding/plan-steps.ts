@@ -1,4 +1,4 @@
-import { normalizePlanId, SAAS_PLANS, type SubscriptionPlanId } from "@/lib/billing/subscription";
+import { normalizePlanId, SAAS_PLANS, type SubscriptionPlanId } from "../billing/subscription.ts";
 
 export type OnboardingStepId =
   | "plan"
@@ -10,6 +10,15 @@ export type OnboardingStepId =
   | "activation";
 
 export type OnboardingBillingChoice = "trial_7d" | "direct_paid";
+
+export interface OnboardingBranchDraft {
+  name: string;
+  addressLine1: string;
+  city: string;
+  state?: string;
+  postalCode?: string;
+  googleReviewUrl?: string;
+}
 
 export interface OnboardingStatePayload {
   selected_plan?: SubscriptionPlanId;
@@ -31,6 +40,7 @@ export interface OnboardingStatePayload {
     primaryPhone?: string;
     clinicMode?: "solo_practitioner" | "multi_doctor_clinic" | "diagnostic_centre";
     branchNames?: string[];
+    branches?: OnboardingBranchDraft[];
     googleReviewUrl?: string;
   };
   draft_voice?: {
@@ -241,6 +251,46 @@ export function getOnboardingStepsForPlan(params: {
 /**
  * Resolves the exact step to resume when reopening `/onboarding` or `/app`.
  */
+export function sanitizeHttpsLocationUrl(raw?: string | null): string | null {
+  const trimmed = String(raw || "").trim();
+  if (!trimmed) return null;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === "https:" && parsed.hostname) {
+      return parsed.toString();
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+export function normalizeBranchDrafts(params: {
+  count?: number;
+  branches?: OnboardingBranchDraft[] | null;
+  branchNames?: string[] | null;
+  fallbackGoogleReviewUrl?: string | null;
+}): OnboardingBranchDraft[] {
+  const rawBranches = Array.isArray(params.branches) ? params.branches : [];
+  const rawNames = Array.isArray(params.branchNames) ? params.branchNames : [];
+  const targetCount = Math.max(1, Number(params.count || rawBranches.length || rawNames.length || 1));
+  const out: OnboardingBranchDraft[] = [];
+  for (let i = 0; i < targetCount; i++) {
+    const src = rawBranches[i];
+    const defaultName = i === 0 ? "Clinic 1" : `Branch ${i + 1}`;
+    const candidateName = (src?.name ?? rawNames[i] ?? defaultName).trim() || defaultName;
+    out.push({
+      name: candidateName,
+      addressLine1: src?.addressLine1 ?? "",
+      city: src?.city ?? "",
+      state: src?.state ?? "",
+      postalCode: src?.postalCode ?? "",
+      googleReviewUrl: src?.googleReviewUrl ?? (i === 0 ? params.fallbackGoogleReviewUrl || "" : ""),
+    });
+  }
+  return out;
+}
+
 export function computeNextResumeStep(params: {
   state: OnboardingStatePayload | null | undefined;
   steps: OnboardingStepId[];

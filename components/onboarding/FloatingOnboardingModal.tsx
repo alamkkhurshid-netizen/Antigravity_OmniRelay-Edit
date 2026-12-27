@@ -14,7 +14,9 @@ import { normalizePlanId, type SubscriptionPlanId } from "@/lib/billing/subscrip
 import {
   computeNextResumeStep,
   getOnboardingStepsForPlan,
+  normalizeBranchDrafts,
   type OnboardingBillingChoice,
+  type OnboardingBranchDraft,
   type OnboardingStatePayload,
   type OnboardingStepId,
 } from "@/lib/onboarding/plan-steps";
@@ -101,10 +103,16 @@ export function FloatingOnboardingModal({
   const [clinicMode, setClinicMode] = useState<"solo_practitioner" | "multi_doctor_clinic" | "diagnostic_centre">(
     initialState?.draft_clinic?.clinicMode || "multi_doctor_clinic"
   );
-  const [branchNames, setBranchNames] = useState<string[]>(
-    initialState?.draft_clinic?.branchNames?.length ? initialState.draft_clinic.branchNames : ["Clinic 1"]
+  const [branches, setBranches] = useState<OnboardingBranchDraft[]>(() =>
+    normalizeBranchDrafts({
+      count: Math.max(1, Number(initialState?.branch_count ?? initialBranches ?? 1)),
+      branches: initialState?.draft_clinic?.branches,
+      branchNames: initialState?.draft_clinic?.branchNames,
+      fallbackGoogleReviewUrl: initialState?.draft_clinic?.googleReviewUrl,
+    })
   );
-  const [googleReviewUrl, setGoogleReviewUrl] = useState(initialState?.draft_clinic?.googleReviewUrl || "");
+  const branchNames = useMemo(() => branches.map((b) => b.name), [branches]);
+  const googleReviewUrl = branches[0]?.googleReviewUrl || "";
 
   const [doctorCount, setDoctorCount] = useState<number>(initialDoctorCount);
   const [paymentSummary, setPaymentSummary] = useState<string>(initialPaymentSummary || "");
@@ -194,6 +202,7 @@ export function FloatingOnboardingModal({
             primaryPhone,
             clinicMode,
             branchNames,
+            branches,
             googleReviewUrl,
           },
           draft_voice: draftVoice,
@@ -314,6 +323,7 @@ export function FloatingOnboardingModal({
         primaryPhone,
         clinicMode,
         branchNames,
+        branches,
         googleReviewUrl,
       },
       draft_voice: opts.overrideDraftVoice ?? draftVoice,
@@ -331,6 +341,7 @@ export function FloatingOnboardingModal({
         primaryPhone: primaryPhone.trim() || undefined,
         clinicMode,
         branchNames: branchNames.slice(0, branchCount),
+        branches: branches.slice(0, branchCount),
       }),
     });
   }
@@ -402,6 +413,7 @@ export function FloatingOnboardingModal({
               primaryPhone: primaryPhone.trim(),
               clinicMode,
               branchNames: branchNames.slice(0, branchCount),
+              branches: branches.slice(0, branchCount),
               googleReviewUrl: googleReviewUrl.trim(),
             },
           },
@@ -410,6 +422,7 @@ export function FloatingOnboardingModal({
           primaryPhone: primaryPhone.trim(),
           clinicMode,
           branchNames: branchNames.slice(0, branchCount),
+          branches: branches.slice(0, branchCount),
         }),
       });
       if (progRes.status === 401) {
@@ -603,8 +616,7 @@ export function FloatingOnboardingModal({
                     primaryPhone={primaryPhone}
                     clinicMode={clinicMode}
                     branchCount={branchCount}
-                    branchNames={branchNames}
-                    googleReviewUrl={googleReviewUrl}
+                    branches={branches}
                     busy={busy}
                     onChange={(patch) => {
                       if (patch.clinicName !== undefined) setClinicName(patch.clinicName);
@@ -612,8 +624,7 @@ export function FloatingOnboardingModal({
                       if (patch.primaryPhone !== undefined) setPrimaryPhone(patch.primaryPhone);
                       if (patch.clinicMode !== undefined) setClinicMode(patch.clinicMode);
                       if (patch.branchCount !== undefined) setBranchCount(patch.branchCount);
-                      if (patch.branchNames !== undefined) setBranchNames(patch.branchNames);
-                      if (patch.googleReviewUrl !== undefined) setGoogleReviewUrl(patch.googleReviewUrl);
+                      if (patch.branches !== undefined) setBranches(patch.branches);
                     }}
                     onBack={!planWasPreselected ? () => stepBackFrom("identity") : undefined}
                     onSubmit={() => void handleIdentitySubmit()}
@@ -624,6 +635,7 @@ export function FloatingOnboardingModal({
                   <DoctorsStep
                     clinicMode={clinicMode}
                     primaryChamber={branchNames[0] || "Clinic 1"}
+                    branchOptions={branchNames}
                     existingDoctorCount={doctorCount}
                     selectedPlan={selectedPlan}
                     branchCount={branchCount}

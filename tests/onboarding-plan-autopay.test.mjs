@@ -78,3 +78,38 @@ test("Dual pricing-signup handoff, draft progress persistence, and /app auto-res
   assert.match(doctorsStep, /parseRosterBuffer/);
   assert.match(doctorsStep, /\/api\/onboarding\/roster-import/);
 });
+
+test("Multi-branch onboarding captures per-branch addresses and scoped Google links cleanly", async () => {
+  const { normalizeBranchDrafts, sanitizeHttpsLocationUrl } = await import("../lib/onboarding/plan-steps.ts");
+  assert.equal(sanitizeHttpsLocationUrl("ggggg"), null);
+  assert.equal(sanitizeHttpsLocationUrl("http://maps.google.com/?q=1"), null);
+  assert.equal(sanitizeHttpsLocationUrl("https://g.page/r/clinic-1"), "https://g.page/r/clinic-1");
+
+  const normalized = normalizeBranchDrafts({
+    count: 3,
+    branches: [
+      { name: "Salt Lake", addressLine1: "FD 12", city: "Kolkata", googleReviewUrl: "https://g.page/r/salt-lake" },
+      { name: "Ranikuthi", addressLine1: "42 NSC Bose Rd", city: "Kolkata", googleReviewUrl: "https://g.page/r/ranikuthi" },
+    ],
+  });
+  assert.equal(normalized.length, 3);
+  assert.equal(normalized[0].googleReviewUrl, "https://g.page/r/salt-lake");
+  assert.equal(normalized[1].googleReviewUrl, "https://g.page/r/ranikuthi");
+  assert.equal(normalized[2].name, "Branch 3");
+
+  const identitySrc = readRel("components/onboarding/steps/IdentityStep.tsx");
+  assert.match(identitySrc, /Address for \{activeLabel\}/);
+  assert.match(identitySrc, /Google Maps \/ Review Link for \{activeLabel\}/);
+  assert.match(identitySrc, /sanitizeHttpsLocationUrl/);
+
+  const progressSrc = readRel("app/api/onboarding/progress/route.ts");
+  assert.match(progressSrc, /google_review_url/);
+  assert.doesNotMatch(progressSrc, /location_type:\s*"Clinic"/);
+
+  const rosterSrc = readRel("app/api/onboarding/roster-import/route.ts");
+  assert.doesNotMatch(rosterSrc, /location_type:\s*"Clinic"/);
+
+  const branchSql = readRel("supabase/migrations/20261231020000_fix_multi_branch_locations_rpc.sql");
+  assert.match(branchSql, /'branch'/);
+  assert.doesNotMatch(branchSql, /VALUES \([^)]*'Clinic'/);
+});

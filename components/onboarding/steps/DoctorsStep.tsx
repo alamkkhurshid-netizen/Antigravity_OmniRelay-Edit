@@ -24,6 +24,7 @@ interface ManualDoctorDraft {
 export function DoctorsStep({
   clinicMode,
   primaryChamber,
+  branchOptions,
   existingDoctorCount,
   selectedPlan,
   branchCount,
@@ -32,6 +33,7 @@ export function DoctorsStep({
 }: {
   clinicMode: "solo_practitioner" | "multi_doctor_clinic" | "diagnostic_centre";
   primaryChamber: string;
+  branchOptions?: string[];
   existingDoctorCount: number;
   selectedPlan: string;
   branchCount: number;
@@ -342,6 +344,19 @@ export function DoctorsStep({
                   placeholder="OPD Fee (₹)"
                   className="h-9 rounded-lg border border-slate-300 bg-white px-2.5 text-xs text-slate-900"
                 />
+                {branchOptions && branchOptions.length > 1 ? (
+                  <select
+                    value={row.chamber}
+                    onChange={(e) => updateManualRow(idx, { chamber: e.target.value })}
+                    className="h-9 rounded-lg border border-slate-300 bg-white px-2.5 text-xs text-slate-900 sm:col-span-2"
+                  >
+                    {branchOptions.map((opt, bIdx) => (
+                      <option key={`${opt}-${bIdx}`} value={opt}>
+                        Branch {bIdx + 1}: {opt}
+                      </option>
+                    ))}
+                  </select>
+                ) : null}
                 <div className="flex items-center gap-1.5">
                   <input
                     type="time"

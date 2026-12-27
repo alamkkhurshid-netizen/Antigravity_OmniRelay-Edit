@@ -36,7 +36,7 @@ export async function GET() {
       .maybeSingle(),
     supabase
       .from("business_locations")
-      .select("id, name, active")
+      .select("id, name, address, phone, google_review_url, google_maps_url, active")
       .eq("organization_id", organization.id)
       .eq("active", true)
       .order("created_at", { ascending: true }),
@@ -121,9 +121,32 @@ export async function POST(request: Request) {
     primaryPhone?: string;
     clinicMode?: string;
     branchNames?: string[];
+    branches?: Array<{
+      name?: string;
+      addressLine1?: string;
+      city?: string;
+      state?: string;
+      postalCode?: string;
+      googleReviewUrl?: string;
+    }>;
   };
 
   const nextState = body.state && typeof body.state === "object" ? body.state : {};
+  const incomingBranches = Array.isArray(body.branches)
+    ? body.branches
+    : Array.isArray((nextState.draft_clinic as Record<string, unknown> | undefined)?.branches)
+      ? ((nextState.draft_clinic as Record<string, unknown>).branches as Array<{
+          name?: string;
+          addressLine1?: string;
+          city?: string;
+          state?: string;
+          postalCode?: string;
+          googleReviewUrl?: string;
+        }>)
+      : [];
+
+  // Pass p_branch_names = null when structured branches are present so legacy RPCs don't
+  // insert invalid capitalized 'Clinic' location_type before syncing below via admin.
   const { data, error } = await supabase.rpc("upsert_onboarding_state", {
     p_organization_id: orgId,
     p_state: nextState,
@@ -131,11 +154,69 @@ export async function POST(request: Request) {
     p_business_category: body.businessCategory ?? null,
     p_primary_phone: body.primaryPhone ?? null,
     p_clinic_mode: body.clinicMode ?? null,
-    p_branch_names: Array.isArray(body.branchNames) ? body.branchNames : null,
+    p_branch_names: incomingBranches.length > 0 ? null : Array.isArray(body.branchNames) ? body.branchNames : null,
   });
 
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 400 });
+  }
+
+  if (incomingBranches.length > 0) {
+    const admin = createAdminClient();
+    const { sanitizeHttpsLocationUrl } = await import("@/lib/onboarding/plan-steps");
+    const { data: existingLocs } = await admin
+      .from("business_locations")
+      .select("id, name, address, google_review_url, google_maps_url")
+      .eq("organization_id", orgId)
+      .eq("active", true)
+      .order("created_at", { ascending: true });
+
+    const existingList = existingLocs ?? [];
+    for (let idx = 0; idx < incomingBranches.length; idx++) {
+      const b = incomingBranches[idx];
+      const branchName = String(b?.name || (idx === 0 ? "Clinic 1" : `Branch ${idx + 1}`)).trim();
+      if (branchName.length < 2) continue;
+
+      const safeUrl = sanitizeHttpsLocationUrl(b?.googleReviewUrl);
+      const addrJson: Record<string, string> = {};
+      if (b?.addressLine1?.trim()) addrJson.line1 = b.addressLine1.trim();
+      if (b?.city?.trim()) addrJson.city = b.city.trim();
+      if (b?.state?.trim()) addrJson.state = b.state.trim();
+      if (b?.postalCode?.trim()) addrJson.postal_code = b.postalCode.trim();
+
+      const matchedByName = existingList.find(
+        (l) => String(l.name).trim().toLowerCase() === branchName.toLowerCase()
+      );
+      const targetRow = matchedByName || (idx === 0 ? existingList[0] : undefined);
+
+      if (targetRow) {
+        await admin
+          .from("business_locations")
+          .update({
+            name: branchName,
+            phone: body.primaryPhone?.trim() || undefined,
+            ...(Object.keys(addrJson).length > 0 ? { address: addrJson } : {}),
+            ...(safeUrl ? { google_review_url: safeUrl, google_maps_url: safeUrl } : {}),
+            active: true,
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", targetRow.id)
+          .eq("organization_id", orgId);
+      } else {
+        await admin.from("business_locations").insert({
+          organization_id: orgId,
+          name: branchName,
+          location_type: idx === 0 ? "clinic" : "branch",
+          timezone: "Asia/Kolkata",
+          phone: body.primaryPhone?.trim() || null,
+          address: addrJson,
+          google_review_url: safeUrl,
+          google_maps_url: safeUrl,
+          created_by: user.id,
+          active: true,
+        });
+      }
+    }
   }
 
   return NextResponse.json({ ok: true, state: data }, { headers: { "Cache-Control": "no-store" } });

@@ -3,7 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { FloatingOnboardingModal } from "@/components/onboarding/FloatingOnboardingModal";
 import { normalizePlanId } from "@/lib/billing/subscription";
-import { type OnboardingStatePayload } from "@/lib/onboarding/plan-steps";
+import { normalizeBranchDrafts, type OnboardingStatePayload } from "@/lib/onboarding/plan-steps";
 import { resolveClinicForwardingDid, resolveSharedPlivoDid } from "@/lib/voice/forwarding";
 
 export default async function OnboardingPage({
@@ -62,6 +62,7 @@ export default async function OnboardingPage({
       { data: payConn },
       { data: waConn },
       { data: voiceCfg },
+      { data: branchLocs },
     ] = await Promise.all([
       admin
         .from("organizations")
@@ -100,6 +101,12 @@ export default async function OnboardingPage({
         .select("virtual_number, vmn_number")
         .eq("org_id", existingOrgId)
         .maybeSingle(),
+      admin
+        .from("business_locations")
+        .select("name, address, google_review_url, google_maps_url")
+        .eq("organization_id", existingOrgId)
+        .eq("active", true)
+        .order("created_at", { ascending: true }),
     ]);
 
     const orgExtra = (orgRow?.extra || {}) as Record<string, unknown>;
@@ -121,6 +128,25 @@ export default async function OnboardingPage({
       redirect("/app");
     }
 
+    const hydratedBranches = normalizeBranchDrafts({
+      count: Math.max(savedState.branch_count || 1, (branchLocs || []).length || 1),
+      branches: savedState.draft_clinic?.branches?.length
+        ? savedState.draft_clinic.branches
+        : (branchLocs || []).map((l) => {
+            const addr = (l.address || {}) as Record<string, unknown>;
+            return {
+              name: l.name,
+              addressLine1: String(addr.line1 || ""),
+              city: String(addr.city || ""),
+              state: String(addr.state || ""),
+              postalCode: String(addr.postal_code || ""),
+              googleReviewUrl: String(l.google_review_url || l.google_maps_url || ""),
+            };
+          }),
+      branchNames: savedState.draft_clinic?.branchNames,
+      fallbackGoogleReviewUrl: savedState.draft_clinic?.googleReviewUrl,
+    });
+
     initialState = {
       ...savedState,
       draft_clinic: {
@@ -128,8 +154,9 @@ export default async function OnboardingPage({
         businessCategory: savedState.draft_clinic?.businessCategory || profile?.business_category || "Healthcare",
         primaryPhone: savedState.draft_clinic?.primaryPhone || profile?.primary_phone || "",
         clinicMode: savedState.draft_clinic?.clinicMode || (profile?.clinic_mode as "solo_practitioner" | "multi_doctor_clinic" | "diagnostic_centre") || "multi_doctor_clinic",
-        branchNames: savedState.draft_clinic?.branchNames || ["Clinic 1"],
-        googleReviewUrl: savedState.draft_clinic?.googleReviewUrl || "",
+        branchNames: hydratedBranches.map((b) => b.name),
+        branches: hydratedBranches,
+        googleReviewUrl: hydratedBranches[0]?.googleReviewUrl || savedState.draft_clinic?.googleReviewUrl || "",
       },
     };
     doctorCount = docsCount ?? 0;

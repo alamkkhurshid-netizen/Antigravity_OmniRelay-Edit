@@ -127,7 +127,7 @@ export async function POST(request: Request) {
         const { error: locErr } = await admin.from("business_locations").insert({
           organization_id: organization.id,
           name: ch,
-          location_type: "Clinic",
+          location_type: "clinic",
           timezone: "Asia/Kolkata",
           created_by: user.id,
           active: true,
