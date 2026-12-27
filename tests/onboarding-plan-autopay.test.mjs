@@ -137,6 +137,13 @@ test("E2E onboarding blockers closed: Cashfree {subscription_id} & origin, BCP-4
   assert.match(e2eSql, /consultation_fee_paise/);
   assert.match(e2eSql, /booking_pages/);
 
+  const rateSql = readRel("supabase/migrations/20261231040000_fix_consume_api_rate_limit_buckets.sql");
+  assert.match(rateSql, /'billing_order'/);
+  assert.match(rateSql, /'conversation_start'/);
+
+  const opsTs = readRel("lib/operations.ts");
+  assert.match(opsTs, /invalid rate limit configuration/);
+
   const loginForm = readRel("app/login/login-form.tsx");
   assert.match(loginForm, /nextParam\.startsWith\("\/onboarding"\)/);
   assert.match(loginForm, /urlErrorParam/);

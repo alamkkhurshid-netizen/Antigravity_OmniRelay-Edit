@@ -47,6 +47,20 @@ export async function recordOperationalError(input: {
   }
 }
 
+const fallbackRateBuckets = new Map<string, { count: number; resetAt: number }>();
+
+function checkFallbackRateLimit(key: string, limit: number, windowSeconds: number): boolean {
+  const now = Date.now();
+  const entry = fallbackRateBuckets.get(key);
+  if (!entry || entry.resetAt <= now) {
+    fallbackRateBuckets.set(key, { count: 1, resetAt: now + windowSeconds * 1000 });
+    return true;
+  }
+  if (entry.count >= limit) return false;
+  entry.count += 1;
+  return true;
+}
+
 export async function consumeRateLimit(
   supabase: Awaited<ReturnType<typeof import("@/lib/supabase/server").createClient>>,
   bucket: "team_invite" | "team_role_change" | "team_deactivate" | "team_reactivate" | "billing_order" | "conversation_start" | "deposit_acceptance_prepare" | "mobile_alert_test",
@@ -58,5 +72,14 @@ export async function consumeRateLimit(
     p_limit: limit,
     p_window_seconds: windowSeconds,
   });
-  return !error && data === true;
+  if (error) {
+    // Only fall back to scoped in-memory limiter if DB RPC doesn't yet list this bucket
+    if (/invalid rate limit configuration/i.test(error.message || "")) {
+      const { data: authData } = await supabase.auth.getUser().catch(() => ({ data: { user: null } }));
+      const actorKey = `${bucket}:${authData?.user?.id || "anon"}`;
+      return checkFallbackRateLimit(actorKey, limit, windowSeconds);
+    }
+    return false;
+  }
+  return data === true;
 }
