@@ -93,7 +93,20 @@ export async function POST(request: Request) {
     upiMerchantName?: string;
     bankLast4?: string;
     ifsc?: string;
+    allowPayAtClinic?: boolean;
+    payAtClinicOnly?: boolean;
   };
+
+  const allowPayAtClinic = body.allowPayAtClinic !== false;
+  const admin = createAdminClient();
+
+  if (body.payAtClinicOnly || String(body.provider ?? "").toLowerCase() === "pay_at_clinic") {
+    await admin
+      .from("provider_location_services")
+      .update({ allowed_payment_modes: ["pay_at_location"] })
+      .eq("organization_id", gate.organization.id);
+    return NextResponse.json({ ok: true, pay_at_clinic_only: true, allowed_payment_modes: ["pay_at_location"] });
+  }
 
   const provider = String(body.provider ?? "").trim().toLowerCase();
   const settlementMode = String(body.settlementMode ?? "").trim().toLowerCase();
@@ -104,8 +117,6 @@ export async function POST(request: Request) {
   if (!["direct_byo", "platform_split", "direct_upi"].includes(settlementMode)) {
     return NextResponse.json({ error: "Select Direct Gateway, Platform Split, or Direct UPI mode." }, { status: 400 });
   }
-
-  const admin = createAdminClient();
   let status: "test" | "live" = body.mode === "test" ? "test" : "live";
   let cleanPublicKey = String(body.publicKeyId ?? "").trim();
   const cleanSecret = String(body.secretKey ?? "").trim();
@@ -226,7 +237,13 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: error.message }, { status: 400 });
   }
 
-  return NextResponse.json({ ok: true, connection: saved });
+  const nextModes = allowPayAtClinic ? ["pay_at_location", "full_online"] : ["full_online"];
+  await admin
+    .from("provider_location_services")
+    .update({ allowed_payment_modes: nextModes })
+    .eq("organization_id", gate.organization.id);
+
+  return NextResponse.json({ ok: true, connection: saved, allowed_payment_modes: nextModes });
 }
 
 export async function DELETE() {

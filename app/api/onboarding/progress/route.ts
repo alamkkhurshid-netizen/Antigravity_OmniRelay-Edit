@@ -74,7 +74,7 @@ export async function GET() {
     entitlement: ent ?? null,
     locations: locations ?? [],
     doctorCount: doctorCount ?? 0,
-    paymentConnected: Boolean(paymentConn && paymentConn.status === "connected"),
+    paymentConnected: Boolean(paymentConn && ["live", "test", "connected"].includes(String(paymentConn.status || ""))),
     paymentConnection: paymentConn ?? null,
     whatsappConnected: Boolean(
       waChannel && ["live", "connected", "acceptance_testing", "test"].includes(String(waChannel.status || ""))

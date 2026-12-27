@@ -125,7 +125,7 @@ export default async function OnboardingPage({
       },
     };
     doctorCount = docsCount ?? 0;
-    if (payConn && payConn.status === "connected") {
+    if (payConn && ["live", "test", "connected"].includes(String(payConn.status || ""))) {
       paymentSummary = payConn.upi_vpa
         ? `Direct UPI (${payConn.upi_vpa})`
         : payConn.account_label || payConn.provider?.toUpperCase() || "Connected";
