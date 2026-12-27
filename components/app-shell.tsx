@@ -58,6 +58,10 @@ const SynthyconGuide = dynamic(
   () => import("./omni-relay-guide").then((m) => m.SynthyconGuide),
   { ssr: false }
 );
+const FloatingOnboardingModal = dynamic(
+  () => import("./onboarding/FloatingOnboardingModal").then((m) => m.FloatingOnboardingModal),
+  { ssr: false }
+);
 const ProductTour = dynamic(
   () => import("./product-tour").then((m) => m.ProductTour),
   { ssr: false }
@@ -282,6 +286,7 @@ export function AppShell({
   copilotAllowed = true,
   trialBanner = null,
   voiceAlertBanner = null,
+  resumeOnboarding = null,
   unreadNotifications,
   criticalNotifications,
   recentNotifications,
@@ -300,6 +305,20 @@ export function AppShell({
   copilotAllowed?: boolean;
   trialBanner?: { level: "trial" | "expired"; title: string; detail: string; href: string } | null;
   voiceAlertBanner?: { level: "warning" | "critical"; title: string; detail: string; href: string } | null;
+  resumeOnboarding?: {
+    organizationId: string;
+    initialState: Record<string, unknown>;
+    planId: string;
+    doctorCount: number;
+    paymentSummary: string | null;
+    whatsappConnected: boolean;
+    whatsappStatus?: string;
+    whatsappDisplayAddress: string | null;
+    whatsappPhoneNumberId: string | null;
+    whatsappLastError: string | null;
+    metaAppId: string;
+    metaConfigId: string;
+  } | null;
   unreadNotifications: number;
   criticalNotifications: NotificationItem[];
   recentNotifications: NotificationItem[];
@@ -310,6 +329,12 @@ export function AppShell({
   const [accountOpen, setAccountOpen] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [resumeOverlayOpen, setResumeOverlayOpen] = useState<boolean>(() => {
+    if (!resumeOnboarding) return false;
+    const dismissedUntil = resumeOnboarding.initialState?.dismissed_until as string | null | undefined;
+    if (dismissedUntil && new Date(dismissedUntil).getTime() > Date.now()) return false;
+    return true;
+  });
 
   useEffect(() => {
     try {
@@ -967,7 +992,46 @@ export function AppShell({
           </section>
         )}
 
+        {resumeOnboarding && !resumeOverlayOpen && (
+          <section className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#18bfc5]/40 bg-teal-50/70 px-4 py-3 text-teal-950 shadow-2xs">
+            <div className="min-w-0">
+              <b className="text-xs font-bold uppercase tracking-wider text-[#0F766E]">
+                Finish Clinic Setup · 1 Step Remaining
+              </b>
+              <p className="mt-0.5 text-xs text-slate-700">
+                Connect your clinic&apos;s WhatsApp number so automated booking confirmations &amp; Care Pass dispatch live.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setResumeOverlayOpen(true)}
+              className="shrink-0 rounded-xl bg-[#2E37A4] px-4 py-2 text-xs font-semibold text-white hover:bg-[#242c8a] transition cursor-pointer"
+            >
+              Resume Setup →
+            </button>
+          </section>
+        )}
+
         {children}
+        {resumeOnboarding && resumeOverlayOpen && (
+          <FloatingOnboardingModal
+            mode="resume_overlay"
+            organizationId={resumeOnboarding.organizationId}
+            initialState={resumeOnboarding.initialState}
+            initialPlan={resumeOnboarding.planId}
+            planPreselected={true}
+            initialDoctorCount={resumeOnboarding.doctorCount}
+            initialPaymentSummary={resumeOnboarding.paymentSummary}
+            initialWhatsappConnected={resumeOnboarding.whatsappConnected}
+            initialWhatsappStatus={resumeOnboarding.whatsappStatus}
+            initialWhatsappDisplayAddress={resumeOnboarding.whatsappDisplayAddress}
+            initialWhatsappPhoneNumberId={resumeOnboarding.whatsappPhoneNumberId}
+            initialWhatsappLastError={resumeOnboarding.whatsappLastError}
+            metaAppId={resumeOnboarding.metaAppId}
+            metaConfigId={resumeOnboarding.metaConfigId}
+            onCloseOverlay={() => setResumeOverlayOpen(false)}
+          />
+        )}
         <div data-tour="guide"><SynthyconGuide copilotAllowed={copilotAllowed} /></div>
         <ProductTour />
         {paletteOpen && (

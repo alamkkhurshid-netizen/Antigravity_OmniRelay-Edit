@@ -1,0 +1,393 @@
+"use client";
+
+import { useState } from "react";
+import { CheckCircle2, Lock, ShieldCheck, Sparkles } from "lucide-react";
+import {
+  ONBOARDING_PLAN_CARDS,
+  planIncludesPayments,
+  planIncludesVoice,
+  planIncludesWhatsapp,
+  type OnboardingBillingChoice,
+} from "@/lib/onboarding/plan-steps";
+import { calculateGeoBundleQuote, type SubscriptionPlanId } from "@/lib/billing/subscription";
+
+declare global {
+  interface Window {
+    Razorpay?: new (opts: Record<string, unknown>) => { open: () => void };
+  }
+}
+
+export function ActivationStep({
+  planId,
+  billingChoice,
+  includeGeoAddon,
+  branchCount,
+  clinicName,
+  doctorCount,
+  paymentSummary,
+  whatsappConnected,
+  whatsappSkipped,
+  voiceReady,
+  draftVoice,
+  onChangeBillingChoice,
+  onActivated,
+  onBack,
+}: {
+  planId: SubscriptionPlanId;
+  billingChoice: OnboardingBillingChoice;
+  includeGeoAddon: boolean;
+  branchCount: number;
+  clinicName: string;
+  doctorCount: number;
+  paymentSummary: string;
+  whatsappConnected: boolean;
+  whatsappSkipped: boolean;
+  voiceReady: boolean;
+  draftVoice?: Record<string, unknown>;
+  onChangeBillingChoice: (mode: OnboardingBillingChoice) => void;
+  onActivated: (meta: { subscriptionId?: string | null; status: "trialing" | "active" }) => void;
+  onBack?: () => void;
+}) {
+  const [gstin, setGstin] = useState("");
+  const [showGstin, setShowGstin] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [statusNote, setStatusNote] = useState("");
+
+  const planCard = ONBOARDING_PLAN_CARDS.find((p) => p.id === planId) ?? ONBOARDING_PLAN_CARDS[0];
+  const quote = calculateGeoBundleQuote({ planId, includeGeoAddon, branchCount });
+  const baseInr = quote.totalBasePaise / 100;
+  const gstInr = Math.round(quote.totalBasePaise * 0.18) / 100;
+  const totalInr = Math.round((quote.totalBasePaise * 1.18) / 100);
+  const chargeDateLabel = new Intl.DateTimeFormat("en-IN", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  }).format(new Date(Date.now() + 7 * 86_400_000));
+
+  async function loadRazorpay(): Promise<void> {
+    if (window.Razorpay) return;
+    await new Promise<void>((resolve, reject) => {
+      const s = document.createElement("script");
+      s.src = "https://checkout.razorpay.com/v1/checkout.js";
+      s.async = true;
+      s.onload = () => resolve();
+      s.onerror = () => reject(new Error("Razorpay checkout could not load."));
+      document.head.appendChild(s);
+    });
+  }
+
+  async function handleActivate() {
+    setError("");
+    setStatusNote("");
+    setBusy(true);
+    const isTrial = billingChoice === "trial_7d";
+
+    try {
+      setStatusNote(isTrial ? "Initializing ₹1 refundable UPI / Card AutoPay mandate…" : "Creating secure checkout order…");
+      const orderRes = await fetch("/api/billing/order", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          plan_id: planId,
+          billing_mode: "autopay",
+          is_trial: isTrial,
+          return_url: "/onboarding?mandate_return=1&subscription_id={subscription_id}",
+          gstin: gstin.trim() || undefined,
+          include_geo_addon: includeGeoAddon,
+          branch_count: branchCount,
+        }),
+      });
+      const order = (await orderRes.json().catch(() => ({}))) as {
+        error?: string;
+        gateway?: string;
+        auth_link?: string;
+        subscription_id?: string;
+        key_id?: string;
+        order_id?: string;
+        amount?: number;
+        currency?: string;
+        plan_name?: string;
+        payment_session_id?: string;
+        mode?: string;
+        free_activated?: boolean;
+      };
+
+      if (!orderRes.ok) {
+        setError(order.error || "Could not start billing mandate. Please retry.");
+        setBusy(false);
+        setStatusNote("");
+        return;
+      }
+
+      if (order.free_activated) {
+        onActivated({ status: "active" });
+        return;
+      }
+
+      // Cashfree Subscription Auth Link redirect (returns to /onboarding?mandate_return=1&subscription_id=...)
+      if (order.gateway === "cashfree_subscription" && order.auth_link) {
+        setStatusNote("Redirecting to secure Bank / UPI AutoPay authorization…");
+        window.location.assign(order.auth_link);
+        return;
+      }
+
+      // Cashfree Direct Order Modal (Non-trial fallback if Subscriptions unavailable on Cashfree profile)
+      if (order.gateway === "cashfree" && order.payment_session_id) {
+        if (!(window as unknown as { Cashfree?: unknown }).Cashfree) {
+          await new Promise<void>((resolve, reject) => {
+            const s = document.createElement("script");
+            s.src = "https://sdk.cashfree.com/js/v3/cashfree.js";
+            s.async = true;
+            s.onload = () => resolve();
+            s.onerror = () => reject(new Error("Cashfree checkout could not load."));
+            document.head.appendChild(s);
+          });
+        }
+        const CashfreeInit = (
+          window as unknown as {
+            Cashfree?: (opts: { mode: string }) => {
+              checkout: (opts: Record<string, unknown>) => Promise<{ error?: unknown }>;
+            };
+          }
+        ).Cashfree;
+        if (!CashfreeInit) throw new Error("Cashfree SDK is unavailable.");
+        const cf = CashfreeInit({ mode: order.mode || "production" });
+        const result = await cf.checkout({
+          paymentSessionId: order.payment_session_id,
+          redirectTarget: "_modal",
+        });
+        if (result.error) {
+          setBusy(false);
+          setStatusNote("");
+          setError("Payment window closed before completion.");
+          return;
+        }
+        const verifyRes = await fetch("/api/billing/verify", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ order_id: order.order_id }),
+        });
+        const confirmed = (await verifyRes.json().catch(() => ({}))) as { error?: string };
+        if (!verifyRes.ok) {
+          setError(confirmed.error || "Payment verification failed.");
+          setBusy(false);
+          return;
+        }
+        await fetch("/api/onboarding/trial-plan", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ planId, branchCount, includeGeoAddon, draftVoice }),
+        });
+        onActivated({ status: "active" });
+        return;
+      }
+
+      // Razorpay Subscription Mandate OR Order Modal
+      if (order.gateway === "razorpay_subscription" || order.gateway === "razorpay") {
+        await loadRazorpay();
+        if (!window.Razorpay) throw new Error("Razorpay checkout is unavailable.");
+        new window.Razorpay({
+          key: order.key_id,
+          ...(order.subscription_id
+            ? { subscription_id: order.subscription_id }
+            : { order_id: order.order_id, amount: order.amount, currency: order.currency }),
+          name: "SynthyCon",
+          description: isTrial
+            ? `${order.plan_name} · 7-Day Free Trial (₹1 refundable AutoPay auth)`
+            : `${order.plan_name} · Monthly Auto-Debit`,
+          theme: { color: "#2E37A4" },
+          handler: async (rsp: Record<string, unknown>) => {
+            setStatusNote("Confirming mandate & flipping clinic live…");
+            const verifyRes = await fetch("/api/billing/verify", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(rsp),
+            });
+            const confirmed = (await verifyRes.json().catch(() => ({}))) as { error?: string };
+            if (!verifyRes.ok) {
+              setError(confirmed.error || "Mandate verification failed.");
+              setBusy(false);
+              setStatusNote("");
+              return;
+            }
+            await fetch("/api/onboarding/trial-plan", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                planId,
+                mandateGateway: "razorpay",
+                mandateSubscriptionId: order.subscription_id || null,
+                branchCount,
+                includeGeoAddon,
+                draftVoice,
+              }),
+            });
+            onActivated({
+              subscriptionId: order.subscription_id || null,
+              status: isTrial ? "trialing" : "active",
+            });
+          },
+          modal: {
+            ondismiss: () => {
+              setBusy(false);
+              setStatusNote("");
+            },
+          },
+        }).open();
+        return;
+      }
+
+      setError("Unsupported checkout configuration returned by billing gateway.");
+      setBusy(false);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not launch payment verification.");
+      setBusy(false);
+      setStatusNote("");
+    }
+  }
+
+  return (
+    <div className="space-y-4">
+      <div>
+        <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-[#0F766E]">
+          <Sparkles className="size-3.5" /> Final Step · Go Live
+        </span>
+        <h2 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900">
+          {clinicName ? `${clinicName} is ready to launch` : "Your clinic suite is built & ready"}
+        </h2>
+        <p className="mt-1 text-xs sm:text-sm text-slate-500">
+          Confirm Card or UPI AutoPay below so zero patient calls or reminders stop when your clinic opens.
+        </p>
+      </div>
+
+      {/* Built Suite Readiness Summary */}
+      <div className="grid gap-2 rounded-xl border border-emerald-200/80 bg-emerald-50/50 p-3.5 text-xs sm:grid-cols-2">
+        {planId !== "geo_standalone" && (
+          <div className="flex items-center gap-2 text-emerald-950 font-medium">
+            <CheckCircle2 className="size-4 text-emerald-600 shrink-0" />
+            <span>{doctorCount > 0 ? `${doctorCount} OPD Doctor${doctorCount === 1 ? "" : "s"} Ready` : "Doctors Profile Synced"}</span>
+          </div>
+        )}
+        {planIncludesPayments(planId) && (
+          <div className="flex items-center gap-2 text-emerald-950 font-medium">
+            <CheckCircle2 className="size-4 text-emerald-600 shrink-0" />
+            <span>Patient Pay: {paymentSummary || "Pay at Clinic"}</span>
+          </div>
+        )}
+        {planIncludesVoice(planId) && (
+          <div className="flex items-center gap-2 text-emerald-950 font-medium">
+            <CheckCircle2 className="size-4 text-emerald-600 shrink-0" />
+            <span>{voiceReady ? "Maya Voice AI Configured" : "Maya Voice AI Pre-Scripted"}</span>
+          </div>
+        )}
+        {planIncludesWhatsapp(planId) && (
+          <div className="flex items-center gap-2 text-emerald-950 font-medium">
+            <CheckCircle2 className={`size-4 shrink-0 ${whatsappConnected ? "text-emerald-600" : "text-amber-600"}`} />
+            <span>
+              {whatsappConnected
+                ? "Official WhatsApp Connected"
+                : whatsappSkipped
+                  ? "WhatsApp Saved for Next Visit"
+                  : "WhatsApp Templates Mapped"}
+            </span>
+          </div>
+        )}
+      </div>
+
+      {/* Trial vs Direct Switch */}
+      <div className="grid grid-cols-2 gap-2 rounded-xl bg-slate-100 p-1 border border-slate-200/80">
+        <button
+          type="button"
+          onClick={() => onChangeBillingChoice("trial_7d")}
+          className={`rounded-lg px-3 py-2 text-xs font-semibold transition cursor-pointer ${
+            billingChoice === "trial_7d" ? "bg-white text-slate-950 shadow-xs" : "text-slate-600"
+          }`}
+        >
+          7-Day Free Trial (₹0 today)
+        </button>
+        <button
+          type="button"
+          onClick={() => onChangeBillingChoice("direct_paid")}
+          className={`rounded-lg px-3 py-2 text-xs font-semibold transition cursor-pointer ${
+            billingChoice === "direct_paid" ? "bg-white text-slate-950 shadow-xs" : "text-slate-600"
+          }`}
+        >
+          Direct Plan (Start Cycle Today)
+        </button>
+      </div>
+
+      {/* Pricing + RBI e-Mandate Card */}
+      <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-4 space-y-2.5 text-xs">
+        <div className="flex items-center justify-between">
+          <span className="font-semibold text-slate-800">{planCard.name} {includeGeoAddon ? "+ GEO/AEO" : ""}</span>
+          <span className="text-slate-600">₹{baseInr.toLocaleString("en-IN")} + ₹{gstInr.toLocaleString("en-IN")} GST</span>
+        </div>
+        <div className="flex items-center justify-between border-t border-slate-200 pt-2">
+          <span className="font-bold text-slate-950">
+            {billingChoice === "trial_7d" ? "Due Today (Refundable ₹1 Auth)" : "Total Payable Today (incl. GST)"}
+          </span>
+          <b className="text-lg font-bold text-[#2E37A4] tabular-nums">
+            {billingChoice === "trial_7d" ? "₹0 today" : `₹${totalInr.toLocaleString("en-IN")}`}
+          </b>
+        </div>
+        <p className="text-[11px] text-slate-600 flex items-start gap-1.5">
+          <ShieldCheck className="size-3.5 text-[#0F766E] shrink-0 mt-0.5" />
+          <span>
+            {billingChoice === "trial_7d"
+              ? `RBI ₹1 refundable Card / UPI AutoPay verification. Auto-debit of ₹${totalInr.toLocaleString("en-IN")}/mo starts on ${chargeDateLabel} — cancel free anytime in 1 click from Billing.`
+              : `Auto-debit of ₹${totalInr.toLocaleString("en-IN")}/mo via UPI AutoPay or Card keeps Voice & WhatsApp live without interruption. Cancel anytime.`}
+          </span>
+        </p>
+
+        {!showGstin ? (
+          <button
+            type="button"
+            onClick={() => setShowGstin(true)}
+            className="text-[11px] font-semibold text-[#2E37A4] hover:underline cursor-pointer"
+          >
+            + Add Clinic GSTIN for Tax Invoice
+          </button>
+        ) : (
+          <input
+            type="text"
+            value={gstin}
+            onChange={(e) => setGstin(e.target.value.toUpperCase())}
+            placeholder="Optional GSTIN (e.g. 19AABCU9603R1ZM)"
+            className="h-9 w-full rounded-lg border border-slate-300 bg-white px-3 text-xs uppercase"
+          />
+        )}
+      </div>
+
+      {statusNote && (
+        <p className="rounded-lg bg-[#EEF0FA] px-3 py-2 text-xs font-medium text-[#2E37A4]">{statusNote}</p>
+      )}
+      {error && (
+        <p className="rounded-lg bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">{error}</p>
+      )}
+
+      <div className="flex items-center justify-between pt-1">
+        {onBack ? (
+          <button type="button" onClick={onBack} disabled={busy} className="text-xs font-semibold text-slate-500 hover:text-slate-800 cursor-pointer">
+            ← Back
+          </button>
+        ) : (
+          <span />
+        )}
+        <button
+          type="button"
+          onClick={() => void handleActivate()}
+          disabled={busy}
+          className="inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-[#2E37A4] px-6 text-sm font-semibold text-white shadow-md shadow-[#2E37A4]/20 hover:bg-[#242c8a] transition cursor-pointer disabled:opacity-60"
+        >
+          <Lock className="size-4" />
+          {busy
+            ? "Connecting Gateway…"
+            : billingChoice === "trial_7d"
+              ? "Verify Card / UPI & Launch Clinic →"
+              : `Pay ₹${totalInr.toLocaleString("en-IN")} & Launch Clinic →`}
+        </button>
+      </div>
+    </div>
+  );
+}

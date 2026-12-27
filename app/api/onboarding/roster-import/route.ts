@@ -1,0 +1,195 @@
+import { NextResponse } from "next/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { getWorkspace } from "@/lib/workspace";
+import { normalizePlanId, SAAS_PLANS } from "@/lib/billing/subscription";
+
+export interface OnboardingDoctorRow {
+  doctor_name: string;
+  specialization: string;
+  department?: string;
+  qualifications?: string;
+  registration_number?: string;
+  experience_years?: number;
+  languages?: string[];
+  consultation_fee?: number;
+  contact_phone?: string;
+  contact_email?: string;
+  chamber: string;
+  weekdays: number[];
+  start_time: string;
+  end_time: string;
+  slot_duration_minutes: number;
+  biography?: string;
+}
+
+export async function POST(request: Request) {
+  const { user, organization, supabase, memberRole } = await getWorkspace();
+  if (!user || !organization?.id) {
+    return NextResponse.json({ error: "Workspace authentication required." }, { status: 401 });
+  }
+  if (!["owner", "admin"].includes(String(memberRole ?? "").toLowerCase())) {
+    return NextResponse.json({ error: "Owner/Admin required." }, { status: 403 });
+  }
+
+  const body = (await request.json().catch(() => ({}))) as {
+    rows?: OnboardingDoctorRow[];
+    sourceFormat?: "csv" | "json";
+    selectedPlan?: string;
+    branchCount?: number;
+  };
+
+  const rows = Array.isArray(body.rows) ? body.rows : [];
+  if (rows.length === 0 || rows.length > 200) {
+    return NextResponse.json({ error: "Provide between 1 and 200 doctor schedule rows." }, { status: 400 });
+  }
+
+  const admin = createAdminClient();
+  const { data: ent } = await admin
+    .from("entitlements")
+    .select("plan_id, max_workspaces")
+    .eq("organization_id", organization.id)
+    .maybeSingle();
+
+  const planDef = SAAS_PLANS[normalizePlanId(body.selectedPlan || ent?.plan_id || "starter")];
+  const maxAllowedLocations = Math.max(
+    ent?.max_workspaces ?? 1,
+    planDef.maxLocations,
+    Number(body.branchCount || 1),
+    5 // Allow up to 5 OPD chambers within a clinic location
+  );
+
+  // Clean up uncustomized placeholder provider when real onboarding doctors arrive
+  await admin
+    .from("booking_resources")
+    .delete()
+    .eq("organization_id", organization.id)
+    .eq("name", "Primary provider");
+
+  // Ensure every referenced chamber exists as an active business_location (up to cap)
+  const { data: existingLocs } = await admin
+    .from("business_locations")
+    .select("id, name")
+    .eq("organization_id", organization.id)
+    .eq("active", true)
+    .order("created_at", { ascending: true });
+
+  const existingByLower = new Map<string, string>();
+  for (const loc of existingLocs ?? []) {
+    existingByLower.set(String(loc.name).trim().toLowerCase(), loc.name);
+  }
+  const defaultChamber = existingLocs?.[0]?.name || "Clinic 1";
+
+  const requestedChambers = new Set<string>();
+  const normalizedRows = rows.map((r) => {
+    const rawChamber = String(r.chamber || "").trim() || defaultChamber;
+    requestedChambers.add(rawChamber);
+    return {
+      ...r,
+      doctor_name: String(r.doctor_name || "").trim(),
+      specialization: String(r.specialization || "General Medicine").trim() || "General Medicine",
+      department: String(r.department || r.specialization || "General OPD").trim(),
+      chamber: existingByLower.get(rawChamber.toLowerCase()) || rawChamber,
+      weekdays: Array.isArray(r.weekdays) && r.weekdays.length > 0 ? r.weekdays.map(Number) : [1, 2, 3, 4, 5, 6],
+      start_time: /^\d{2}:\d{2}$/.test(String(r.start_time || "")) ? String(r.start_time) : "09:00",
+      end_time: /^\d{2}:\d{2}$/.test(String(r.end_time || "")) ? String(r.end_time) : "17:00",
+      slot_duration_minutes: Math.max(5, Math.min(240, Number(r.slot_duration_minutes || 15))),
+    };
+  });
+
+  for (const ch of requestedChambers) {
+    if (!existingByLower.has(ch.toLowerCase())) {
+      if (existingByLower.size < maxAllowedLocations) {
+        const { error: locErr } = await admin.from("business_locations").insert({
+          organization_id: organization.id,
+          name: ch,
+          location_type: "Clinic",
+          timezone: "Asia/Kolkata",
+          created_by: user.id,
+          active: true,
+        });
+        if (!locErr) {
+          existingByLower.set(ch.toLowerCase(), ch);
+        }
+      }
+    }
+  }
+
+  // Fallback any uncreated chamber to primary active location so RPC validates cleanly
+  const rpcRows = normalizedRows.map((r) => ({
+    ...r,
+    chamber: existingByLower.get(r.chamber.toLowerCase()) || defaultChamber,
+  }));
+
+  // Filter out doctors already existing in DB to avoid duplicate error on repeat/edit saves
+  const { data: existingDocs } = await admin
+    .from("booking_resources")
+    .select("name")
+    .eq("organization_id", organization.id)
+    .eq("active", true);
+  const existingDocNames = new Set((existingDocs ?? []).map((d) => String(d.name).trim().toLowerCase()));
+
+  const newRowsOnly = rpcRows.filter((r) => r.doctor_name.length >= 2 && !existingDocNames.has(r.doctor_name.toLowerCase()));
+  if (newRowsOnly.length === 0) {
+    return NextResponse.json({
+      ok: true,
+      imported_count: 0,
+      already_present: existingDocNames.size,
+      total_doctors: existingDocNames.size,
+    });
+  }
+
+  const { data: rpcResult, error: rpcErr } = await supabase.rpc("import_doctor_roster_v2", {
+    p_organization_id: organization.id,
+    p_rows: newRowsOnly,
+    p_commit: true,
+    p_source_format: body.sourceFormat === "csv" ? "csv" : "json",
+  });
+
+  if (rpcErr) {
+    return NextResponse.json({ error: rpcErr.message }, { status: 400 });
+  }
+
+  const resultObj = (rpcResult || {}) as { valid?: boolean; errors?: Array<{ row?: number; field?: string; message?: string }>; imported_count?: number };
+  if (resultObj.valid === false) {
+    return NextResponse.json({ error: resultObj.errors?.[0]?.message || "Doctor schedule validation failed.", details: resultObj.errors }, { status: 400 });
+  }
+
+  // Persist consultation fees & extra doctor metadata if provided
+  for (const row of newRowsOnly) {
+    if (row.consultation_fee || row.qualifications || row.registration_number || row.biography || row.experience_years || (row.languages && row.languages.length)) {
+      const { data: resRow } = await admin
+        .from("booking_resources")
+        .select("id")
+        .eq("organization_id", organization.id)
+        .ilike("name", row.doctor_name)
+        .maybeSingle();
+
+      if (resRow?.id) {
+        const updatePayload: Record<string, unknown> = {};
+        if (typeof row.consultation_fee === "number" && row.consultation_fee >= 0) {
+          updatePayload.consultation_fee_paise = Math.round(row.consultation_fee * 100);
+        }
+        if (row.qualifications) updatePayload.qualifications = row.qualifications;
+        if (row.registration_number) updatePayload.registration_number = row.registration_number;
+        if (row.experience_years) updatePayload.experience_years = row.experience_years;
+        if (row.biography) updatePayload.biography = row.biography;
+        if (row.languages && row.languages.length) updatePayload.languages = row.languages;
+        if (Object.keys(updatePayload).length > 0) {
+          await admin.from("provider_profiles").update(updatePayload).eq("resource_id", resRow.id);
+        }
+      }
+    }
+  }
+
+  const { count: totalDoctors } = await admin
+    .from("booking_resources")
+    .select("id", { count: "exact", head: true })
+    .eq("organization_id", organization.id)
+    .eq("active", true);
+
+  return NextResponse.json({
+    ok: true,
+    imported_count: resultObj.imported_count ?? newRowsOnly.length,
+    total_doctors: totalDoctors ?? newRowsOnly.length,
+  });
+}

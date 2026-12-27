@@ -93,7 +93,10 @@ export default async function DashboardLayout({ children }: { children: React.Re
     { data: entitlement },
     { data: saasPlans },
     { data: walletRow },
-    { data: subscription }
+    { data: subscription },
+    { count: doctorCount },
+    { data: paymentConn },
+    { data: waConn }
   ] = await Promise.all([
     supabase.rpc("is_oem_operator"),
     runInviteSync ? supabase.rpc("accept_workspace_invitations") : Promise.resolve({ data: null }),
@@ -104,7 +107,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
       ? Promise.resolve({ data: cachedRates })
       : supabase.from("whatsapp_rate_cards").select("message_category,base_rate_paise,platform_fee_paise,source_version,verification_status").eq("channel","whatsapp").eq("country_code","IN").in("verification_status",["draft","verified"]),
     organization?.id
-      ? supabase.from("onboarding_profiles").select("business_category").eq("organization_id", organization.id).maybeSingle()
+      ? supabase.from("onboarding_profiles").select("business_category,business_name,primary_phone,clinic_mode,onboarding_state").eq("organization_id", organization.id).maybeSingle()
       : Promise.resolve({ data: null }),
     organization?.id
       ? supabase.from("entitlements").select("plan_id,status,trial_ends_at,voice_minutes_used,voice_minutes_quota_override").eq("organization_id", organization.id).maybeSingle()
@@ -118,9 +121,32 @@ export default async function DashboardLayout({ children }: { children: React.Re
     organization?.id
       ? supabase.from("saas_subscriptions").select("plan_id,status").eq("organization_id", organization.id).maybeSingle()
       : Promise.resolve({ data: null }),
+    organization?.id
+      ? supabase.from("booking_resources").select("id", { count: "exact", head: true }).eq("organization_id", organization.id).eq("active", true)
+      : Promise.resolve({ count: 0 }),
+    organization?.id
+      ? supabase.from("payment_gateway_connections").select("provider,settlement_mode,status,account_label,upi_vpa").eq("organization_id", organization.id).maybeSingle()
+      : Promise.resolve({ data: null }),
+    organization?.id
+      ? supabase.from("channel_connections").select("status,display_address,external_phone_number_id,last_error").eq("organization_id", organization.id).eq("channel","whatsapp").eq("provider","meta_cloud").maybeSingle()
+      : Promise.resolve({ data: null }),
   ]);
 
   if (!workspace?.organization_id && !isOperator) redirect("/onboarding");
+
+  const onboardingState = (profile?.onboarding_state || {}) as {
+    status?: "in_progress" | "deferred_integrations" | "completed";
+    pending_activation?: boolean;
+    skipped_steps?: string[];
+    dismissed_until?: string | null;
+    selected_plan?: string;
+    draft_clinic?: Record<string, unknown>;
+  };
+
+  // Enforce final payment/mandate activation before entering CRM unless Visiting Doctor or Operator
+  if (!isVisitingDoctorOnly && !isOperator && onboardingState?.pending_activation === true) {
+    redirect("/onboarding");
+  }
 
   const businessCategory =
     (profile?.business_category as string) ||
@@ -196,6 +222,41 @@ export default async function DashboardLayout({ children }: { children: React.Re
     }
   }
 
+  const isWaConnected = ["live", "connected", "acceptance_testing", "test"].includes(String(waConn?.status || ""));
+  const hasDeferredWhatsapp =
+    onboardingState?.status === "deferred_integrations" &&
+    !isWaConnected &&
+    !isVisitingDoctorOnly &&
+    !isOperator &&
+    Boolean(organization?.id);
+
+  const resumeOnboarding = hasDeferredWhatsapp
+    ? {
+        organizationId: organization!.id,
+        initialState: {
+          ...onboardingState,
+          draft_clinic: {
+            clinicName: (onboardingState.draft_clinic?.clinicName as string) || profile?.business_name || workspaceName,
+            businessCategory: (onboardingState.draft_clinic?.businessCategory as string) || businessCategory,
+            primaryPhone: (onboardingState.draft_clinic?.primaryPhone as string) || profile?.primary_phone || "",
+            clinicMode: (onboardingState.draft_clinic?.clinicMode as "solo_practitioner" | "multi_doctor_clinic" | "diagnostic_centre") || (profile?.clinic_mode as "solo_practitioner" | "multi_doctor_clinic" | "diagnostic_centre") || "multi_doctor_clinic",
+          },
+        },
+        planId,
+        doctorCount: doctorCount ?? 0,
+        paymentSummary: paymentConn?.upi_vpa
+          ? `Direct UPI (${paymentConn.upi_vpa})`
+          : paymentConn?.account_label || null,
+        whatsappConnected: isWaConnected,
+        whatsappStatus: waConn?.status ?? undefined,
+        whatsappDisplayAddress: waConn?.display_address ?? null,
+        whatsappPhoneNumberId: waConn?.external_phone_number_id ?? null,
+        whatsappLastError: waConn?.last_error ?? null,
+        metaAppId: process.env.META_APP_ID || "",
+        metaConfigId: process.env.META_EMBEDDED_SIGNUP_CONFIG_ID || "",
+      }
+    : null;
+
   return (
     <AppShell
       email={user.email ?? "member"}
@@ -212,6 +273,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
       }
       trialBanner={trialBanner}
       voiceAlertBanner={voiceAlertBanner}
+      resumeOnboarding={resumeOnboarding}
       unreadNotifications={unreadNotifications ?? 0}
       criticalNotifications={criticalNotifications ?? []}
       recentNotifications={recentNotifications ?? []}

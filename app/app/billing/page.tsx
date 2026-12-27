@@ -5,6 +5,7 @@ import { OperationalWallet } from "./operational-wallet";
 import { BillingControls } from "./billing-controls";
 import { ActiveWallet } from "./active-wallet";
 import { BillingTabs } from "./billing-tabs";
+import { CancelMandateCard } from "./cancel-mandate-card";
 
 export default async function BillingPage({
   searchParams,
@@ -30,7 +31,7 @@ export default async function BillingPage({
     { data: wallet },
     { data: tier }
   ] = await Promise.all([
-    supabase.from("entitlements").select("plan_id,status,trial_started_at,trial_ends_at,current_period_end,conversations_quota").eq("organization_id", organization.id).maybeSingle(),
+    supabase.from("entitlements").select("plan_id,status,trial_started_at,trial_ends_at,current_period_end,conversations_quota,mandate_status,mandate_gateway,cancel_at_period_end").eq("organization_id", organization.id).maybeSingle(),
     supabase.from("saas_plans").select("id,name,monthly_price_paise,max_locations,max_seats,conversations_quota,voice_minutes_quota,overage_rate_paise,features").eq("active",true).order("display_order"),
     supabase.from("saas_billing_orders").select("id,plan_id,amount_paise,status,paid_at,created_at,period_end").eq("organization_id",organization.id).order("created_at",{ascending:false}).limit(8),
     supabase.from("billing_notice_events").select("id,notice_type,status,scheduled_for").eq("organization_id",organization.id).lte("scheduled_for",new Date().toISOString()).order("scheduled_for",{ascending:false}).limit(5),
@@ -83,6 +84,14 @@ export default async function BillingPage({
           </div>
         </div>
       </div>
+      <CancelMandateCard
+        status={entitlement?.status ?? "trialing"}
+        mandateStatus={entitlement?.mandate_status ?? "none"}
+        mandateGateway={entitlement?.mandate_gateway ?? null}
+        cancelAtPeriodEnd={Boolean(entitlement?.cancel_at_period_end)}
+        trialEndsAt={entitlement?.trial_ends_at ?? null}
+        currentPeriodEnd={entitlement?.current_period_end ?? null}
+      />
     </div>
 
     <BillingTabs

@@ -1,0 +1,703 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { X } from "lucide-react";
+import { createClient } from "@/lib/supabase/client";
+import { normalizePlanId, type SubscriptionPlanId } from "@/lib/billing/subscription";
+import {
+  computeNextResumeStep,
+  getOnboardingStepsForPlan,
+  type OnboardingBillingChoice,
+  type OnboardingStatePayload,
+  type OnboardingStepId,
+} from "@/lib/onboarding/plan-steps";
+import { LiveClinicSuiteCard } from "./LiveClinicSuiteCard";
+import { PlanStep } from "./steps/PlanStep";
+import { IdentityStep } from "./steps/IdentityStep";
+import { DoctorsStep } from "./steps/DoctorsStep";
+import { PaymentsStep } from "./steps/PaymentsStep";
+import { VoiceStep } from "./steps/VoiceStep";
+import { WhatsappStep } from "./steps/WhatsappStep";
+import { ActivationStep } from "./steps/ActivationStep";
+
+export interface FloatingOnboardingModalProps {
+  mode: "standalone" | "resume_overlay";
+  organizationId?: string | null;
+  initialState?: OnboardingStatePayload | null;
+  initialPlan?: string;
+  initialBillingChoice?: OnboardingBillingChoice;
+  initialGeo?: boolean;
+  initialBranches?: number;
+  planPreselected?: boolean;
+  initialDoctorCount?: number;
+  initialPaymentSummary?: string | null;
+  initialWhatsappConnected?: boolean;
+  initialWhatsappStatus?: string;
+  initialWhatsappDisplayAddress?: string | null;
+  initialWhatsappPhoneNumberId?: string | null;
+  initialWhatsappLastError?: string | null;
+  metaAppId?: string;
+  metaConfigId?: string;
+  docCode?: string;
+  returnSubscriptionId?: string;
+  onCloseOverlay?: () => void;
+}
+
+export function FloatingOnboardingModal({
+  mode,
+  organizationId: initialOrgId = null,
+  initialState,
+  initialPlan,
+  initialBillingChoice = "trial_7d",
+  initialGeo = false,
+  initialBranches = 1,
+  planPreselected = false,
+  initialDoctorCount = 0,
+  initialPaymentSummary = null,
+  initialWhatsappConnected = false,
+  initialWhatsappStatus,
+  initialWhatsappDisplayAddress = null,
+  initialWhatsappPhoneNumberId = null,
+  initialWhatsappLastError = null,
+  metaAppId = "",
+  metaConfigId = "",
+  docCode = "",
+  returnSubscriptionId = "",
+  onCloseOverlay,
+}: FloatingOnboardingModalProps) {
+  const router = useRouter();
+  const [orgId, setOrgId] = useState<string | null>(initialOrgId);
+  const [selectedPlan, setSelectedPlan] = useState<SubscriptionPlanId>(
+    normalizePlanId(initialState?.selected_plan || initialPlan || "pro_growth")
+  );
+  const [billingChoice, setBillingChoice] = useState<OnboardingBillingChoice>(
+    initialState?.billing_mode || initialBillingChoice
+  );
+  const [includeGeoAddon, setIncludeGeoAddon] = useState<boolean>(
+    Boolean(initialState?.include_geo_addon ?? initialGeo)
+  );
+  const [branchCount, setBranchCount] = useState<number>(
+    Math.max(1, Number(initialState?.branch_count ?? initialBranches ?? 1))
+  );
+  const [planWasPreselected] = useState<boolean>(
+    Boolean(initialState?.plan_preselected ?? planPreselected)
+  );
+
+  // Draft data synced to LiveClinicSuiteCard & Postgres
+  const [clinicName, setClinicName] = useState(initialState?.draft_clinic?.clinicName || "");
+  const [businessCategory, setBusinessCategory] = useState(
+    initialState?.draft_clinic?.businessCategory || "Healthcare"
+  );
+  const [primaryPhone, setPrimaryPhone] = useState(initialState?.draft_clinic?.primaryPhone || "");
+  const [clinicMode, setClinicMode] = useState<"solo_practitioner" | "multi_doctor_clinic" | "diagnostic_centre">(
+    initialState?.draft_clinic?.clinicMode || "multi_doctor_clinic"
+  );
+  const [branchNames, setBranchNames] = useState<string[]>(
+    initialState?.draft_clinic?.branchNames?.length ? initialState.draft_clinic.branchNames : ["Clinic 1"]
+  );
+  const [googleReviewUrl, setGoogleReviewUrl] = useState(initialState?.draft_clinic?.googleReviewUrl || "");
+
+  const [doctorCount, setDoctorCount] = useState<number>(initialDoctorCount);
+  const [paymentSummary, setPaymentSummary] = useState<string>(initialPaymentSummary || "");
+  const [whatsappConnected, setWhatsappConnected] = useState<boolean>(initialWhatsappConnected);
+  const [whatsappSkipped, setWhatsappSkipped] = useState<boolean>(
+    Boolean(initialState?.skipped_steps?.includes("whatsapp"))
+  );
+  const [draftVoice, setDraftVoice] = useState(initialState?.draft_voice);
+  const [voiceReady, setVoiceReady] = useState<boolean>(
+    Boolean(initialState?.completed_steps?.includes("voice"))
+  );
+
+  const [completedSteps, setCompletedSteps] = useState<OnboardingStepId[]>(
+    initialState?.completed_steps || []
+  );
+  const [skippedSteps, setSkippedSteps] = useState<OnboardingStepId[]>(
+    initialState?.skipped_steps || []
+  );
+
+  const steps = useMemo(
+    () => getOnboardingStepsForPlan({ planId: selectedPlan, hasPreselectedPlan: planWasPreselected }),
+    [selectedPlan, planWasPreselected]
+  );
+
+  const [currentStep, setCurrentStep] = useState<OnboardingStepId>(() =>
+    computeNextResumeStep({
+      state: initialState,
+      steps: getOnboardingStepsForPlan({ planId: initialPlan || initialState?.selected_plan || "pro_growth", hasPreselectedPlan: planWasPreselected }),
+      paymentConnected: Boolean(initialPaymentSummary),
+      whatsappConnected: initialWhatsappConnected,
+      doctorCount: initialDoctorCount,
+    })
+  );
+
+  const [busy, setBusy] = useState(false);
+  const [globalError, setGlobalError] = useState("");
+  const [verifyingReturn, setVerifyingReturn] = useState(Boolean(returnSubscriptionId));
+
+  // Visiting Doctor fast-track join
+  const [docClaimPhone, setDocClaimPhone] = useState("");
+
+  // Handle Cashfree subscription auth_link redirect return (?mandate_return=1&subscription_id=...)
+  useEffect(() => {
+    if (!returnSubscriptionId) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch("/api/billing/verify", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ subscription_id: returnSubscriptionId }),
+        });
+        const json = (await res.json().catch(() => ({}))) as { error?: string };
+        if (cancelled) return;
+        if (!res.ok) {
+          setGlobalError(json.error || "Could not verify AutoPay mandate from gateway.");
+          setVerifyingReturn(false);
+          return;
+        }
+        await fetch("/api/onboarding/trial-plan", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            planId: selectedPlan,
+            mandateGateway: "cashfree",
+            mandateSubscriptionId: returnSubscriptionId,
+            branchCount,
+            includeGeoAddon,
+            draftVoice,
+          }),
+        });
+        await persistProgress({
+          completedPatch: ["activation"],
+          status: whatsappSkipped ? "deferred_integrations" : "completed",
+          pendingActivation: false,
+          mandateVerified: true,
+          mandateSubscriptionId: returnSubscriptionId,
+        });
+        window.location.assign("/app");
+      } catch (err) {
+        if (!cancelled) {
+          setGlobalError(err instanceof Error ? err.message : "Mandate verification error.");
+          setVerifyingReturn(false);
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [returnSubscriptionId]);
+
+  async function persistProgress(opts: {
+    nextStep?: OnboardingStepId;
+    completedPatch?: OnboardingStepId[];
+    skippedPatch?: OnboardingStepId[];
+    status?: OnboardingStatePayload["status"];
+    pendingActivation?: boolean;
+    mandateVerified?: boolean;
+    mandateSubscriptionId?: string | null;
+    overridePlan?: SubscriptionPlanId;
+    overrideDraftVoice?: OnboardingStatePayload["draft_voice"];
+    dismissedUntil?: string | null;
+  }) {
+    const mergedCompleted = Array.from(new Set([...completedSteps, ...(opts.completedPatch ?? [])]));
+    const skippedSet = new Set([...skippedSteps, ...(opts.skippedPatch ?? [])]);
+    for (const c of mergedCompleted) skippedSet.delete(c);
+    const mergedSkipped = Array.from(skippedSet);
+
+    setCompletedSteps(mergedCompleted);
+    setSkippedSteps(mergedSkipped);
+
+    const payload: OnboardingStatePayload = {
+      selected_plan: opts.overridePlan ?? selectedPlan,
+      billing_mode: billingChoice,
+      include_geo_addon: includeGeoAddon,
+      branch_count: branchCount,
+      plan_preselected: planWasPreselected,
+      pending_activation: opts.pendingActivation ?? (selectedPlan !== "free" && !(initialState?.mandate_verified)),
+      mandate_verified: opts.mandateVerified ?? initialState?.mandate_verified ?? false,
+      mandate_subscription_id: opts.mandateSubscriptionId ?? initialState?.mandate_subscription_id ?? null,
+      completed_steps: mergedCompleted,
+      skipped_steps: mergedSkipped,
+      current_step: opts.nextStep ?? currentStep,
+      status: opts.status ?? "in_progress",
+      dismissed_until: opts.dismissedUntil ?? null,
+      draft_clinic: {
+        clinicName,
+        businessCategory,
+        primaryPhone,
+        clinicMode,
+        branchNames,
+        googleReviewUrl,
+      },
+      draft_voice: opts.overrideDraftVoice ?? draftVoice,
+    };
+
+    if (!orgId) return;
+
+    await fetch("/api/onboarding/progress", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        state: payload,
+        clinicName: clinicName.trim() || undefined,
+        businessCategory,
+        primaryPhone: primaryPhone.trim() || undefined,
+        clinicMode,
+        branchNames: branchNames.slice(0, branchCount),
+      }),
+    });
+  }
+
+  function advanceFrom(stepId: OnboardingStepId) {
+    const idx = steps.indexOf(stepId);
+    if (idx >= 0 && idx + 1 < steps.length) {
+      setCurrentStep(steps[idx + 1]);
+    }
+  }
+
+  function stepBackFrom(stepId: OnboardingStepId) {
+    const idx = steps.indexOf(stepId);
+    if (idx > 0) {
+      setCurrentStep(steps[idx - 1]);
+    }
+  }
+
+  async function handleIdentitySubmit() {
+    setGlobalError("");
+    if (clinicName.trim().length < 2) {
+      setGlobalError("Enter your clinic or hospital name (at least 2 characters).");
+      return;
+    }
+    setBusy(true);
+    try {
+      let activeOrgId = orgId;
+      if (!activeOrgId) {
+        const supabase = createClient();
+        const { data: createdOrgId, error: rpcErr } = await supabase.rpc("complete_workspace_onboarding", {
+          p_business_name: clinicName.trim(),
+          p_business_category: businessCategory,
+          p_location_count: Math.min(5, Math.max(1, branchCount)),
+          p_timezone: "Asia/Kolkata",
+          p_clinic_mode: businessCategory === "Healthcare" ? clinicMode : null,
+          p_primary_provider_name: "Primary provider",
+        });
+        if (rpcErr || !createdOrgId) {
+          setGlobalError(rpcErr?.message || "Could not create your clinic workspace.");
+          setBusy(false);
+          return;
+        }
+        activeOrgId = String(createdOrgId);
+        setOrgId(activeOrgId);
+      }
+
+      const nextIdx = steps.indexOf("identity") + 1;
+      const nextStep = steps[nextIdx] || "activation";
+
+      // Direct write to progress API cleanly using newly provisioned orgId
+      await fetch("/api/onboarding/progress", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          state: {
+            selected_plan: selectedPlan,
+            billing_mode: billingChoice,
+            include_geo_addon: includeGeoAddon,
+            branch_count: branchCount,
+            plan_preselected: planWasPreselected,
+            pending_activation: selectedPlan !== "free",
+            completed_steps: Array.from(new Set([...completedSteps, "plan", "identity"])),
+            skipped_steps: skippedSteps,
+            current_step: nextStep,
+            status: selectedPlan === "free" && nextStep === "identity" ? "completed" : "in_progress",
+            draft_clinic: {
+              clinicName: clinicName.trim(),
+              businessCategory,
+              primaryPhone: primaryPhone.trim(),
+              clinicMode,
+              branchNames: branchNames.slice(0, branchCount),
+              googleReviewUrl: googleReviewUrl.trim(),
+            },
+          },
+          clinicName: clinicName.trim(),
+          businessCategory,
+          primaryPhone: primaryPhone.trim(),
+          clinicMode,
+          branchNames: branchNames.slice(0, branchCount),
+        }),
+      });
+
+      // Sync pre-filled free tier immediately if free was selected and this is the last step
+      if (selectedPlan === "free" && steps.indexOf("identity") === steps.length - 1) {
+        await fetch("/api/onboarding/trial-plan", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ planId: "free" }),
+        });
+        window.location.assign("/app");
+        return;
+      }
+
+      setCompletedSteps((prev) => Array.from(new Set([...prev, "plan", "identity"])));
+      setCurrentStep(nextStep);
+    } catch (err) {
+      setGlobalError(err instanceof Error ? err.message : "Could not save clinic profile.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleDocClaimSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setGlobalError("");
+    if (docClaimPhone.replace(/\D/g, "").length < 10) {
+      setGlobalError("Enter your valid 10-digit WhatsApp mobile number.");
+      return;
+    }
+    setBusy(true);
+    try {
+      const supabase = createClient();
+      const { error } = await supabase.rpc("claim_visiting_doctor_invitation", {
+        p_doc_code: docCode,
+        p_phone: docClaimPhone.trim(),
+      });
+      if (error) {
+        setGlobalError(error.message);
+        setBusy(false);
+        return;
+      }
+      window.location.assign("/app/my-chambers");
+    } catch (err) {
+      setGlobalError(err instanceof Error ? err.message : "Could not link visiting doctor pass.");
+      setBusy(false);
+    }
+  }
+
+  // Visiting Doctor Claim Fast-Track Card
+  if (docCode) {
+    return (
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#071426]/65 p-4 backdrop-blur-md">
+        <div className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-7 shadow-2xl space-y-5">
+          <div>
+            <span className="rounded-full bg-[#EEF0FA] px-3 py-1 text-[11px] font-bold text-[#2E37A4]">
+              VISITING DOCTOR PASS · {docCode}
+            </span>
+            <h2 className="mt-3 text-2xl font-semibold text-slate-900">Claim your OPD schedule pass</h2>
+            <p className="mt-1 text-xs text-slate-500">
+              Confirm your WhatsApp number to access your hospital shift roster and queue status with zero billing needed.
+            </p>
+          </div>
+          <form onSubmit={handleDocClaimSubmit} className="space-y-4">
+            <input
+              type="tel"
+              required
+              value={docClaimPhone}
+              onChange={(e) => setDocClaimPhone(e.target.value)}
+              placeholder="+91 98300 00000"
+              className="h-11 w-full rounded-xl border border-slate-300 px-3 text-sm"
+            />
+            {globalError && <p className="text-xs font-medium text-rose-600">{globalError}</p>}
+            <button
+              type="submit"
+              disabled={busy}
+              className="h-11 w-full rounded-xl bg-[#2E37A4] text-sm font-semibold text-white hover:bg-[#242c8a] cursor-pointer"
+            >
+              {busy ? "Linking Doctor Pass…" : "Activate Visiting Doctor Portal →"}
+            </button>
+          </form>
+        </div>
+      </div>
+    );
+  }
+
+  const activeIdx = Math.max(0, steps.indexOf(currentStep));
+
+  return (
+    <div
+      className={
+        mode === "resume_overlay"
+          ? "fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#071426]/65 p-3 sm:p-6 backdrop-blur-md"
+          : "min-h-screen flex items-center justify-center bg-gradient-to-br from-[#F5F7FA] via-white to-[#EEF0FA]/60 p-3 sm:p-6"
+      }
+    >
+      <div className="relative w-full max-w-[1020px] overflow-hidden rounded-3xl border border-slate-200/90 bg-white shadow-2xl shadow-[#071426]/15 lg:grid lg:grid-cols-[355px_1fr]">
+        {/* Left: Figma-Inspired Live Clinic Suite Card on SynthyCon Deep Ink */}
+        <LiveClinicSuiteCard
+          planId={selectedPlan}
+          billingChoice={billingChoice}
+          includeGeoAddon={includeGeoAddon}
+          branchCount={branchCount}
+          clinicName={clinicName}
+          category={businessCategory}
+          doctorCount={doctorCount}
+          paymentSummary={paymentSummary}
+          whatsappConnected={whatsappConnected}
+          whatsappSkipped={whatsappSkipped}
+          voiceBotName={draftVoice?.bot_name || "Maya"}
+          voiceReady={voiceReady}
+          currentStep={currentStep}
+        />
+
+        {/* Right: Clean Single-Decision Action Canvas */}
+        <div className="flex flex-col justify-between p-6 sm:p-8 lg:min-h-[620px]">
+          {/* Quiet Header Bar */}
+          <div className="flex items-center justify-between gap-2 pb-4 border-b border-slate-100">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+              {mode === "resume_overlay" ? "Resuming Clinic Setup" : "Clinic Setup"} · Step {activeIdx + 1} of {steps.length}
+            </span>
+            {mode === "resume_overlay" && onCloseOverlay && (
+              <button
+                type="button"
+                onClick={async () => {
+                  const dismissedUntil = new Date(Date.now() + 12 * 3600 * 1000).toISOString();
+                  await persistProgress({ dismissedUntil, status: "deferred_integrations" });
+                  onCloseOverlay();
+                }}
+                className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-900 cursor-pointer"
+              >
+                Finish later <X className="size-3.5" />
+              </button>
+            )}
+          </div>
+
+          {/* Step Body */}
+          <div className="my-auto py-4">
+            {verifyingReturn ? (
+              <div className="py-12 text-center space-y-2">
+                <div className="mx-auto size-8 animate-spin rounded-full border-4 border-[#2E37A4] border-t-transparent" />
+                <p className="text-sm font-semibold text-slate-900">Verifying your Card / UPI AutoPay Mandate…</p>
+                <p className="text-xs text-slate-500">Activating your clinic workspace cleanly.</p>
+              </div>
+            ) : (
+              <>
+                {globalError && (
+                  <p className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-700">
+                    {globalError}
+                  </p>
+                )}
+
+                {currentStep === "plan" && (
+                  <PlanStep
+                    selectedPlan={selectedPlan}
+                    billingChoice={billingChoice}
+                    includeGeoAddon={includeGeoAddon}
+                    onSelectPlan={(p) => {
+                      setSelectedPlan(p);
+                      if (p === "free") setIncludeGeoAddon(false);
+                    }}
+                    onChangeBillingChoice={setBillingChoice}
+                    onToggleGeoAddon={setIncludeGeoAddon}
+                    busy={busy}
+                    onContinue={() => {
+                      const nextSteps = getOnboardingStepsForPlan({
+                        planId: selectedPlan,
+                        hasPreselectedPlan: planWasPreselected,
+                      });
+                      const identityStep = nextSteps.find((s) => s !== "plan") || "identity";
+                      setCompletedSteps((prev) => Array.from(new Set([...prev, "plan"])));
+                      setCurrentStep(identityStep);
+                    }}
+                  />
+                )}
+
+                {currentStep === "identity" && (
+                  <IdentityStep
+                    planId={selectedPlan}
+                    includeGeoAddon={includeGeoAddon}
+                    clinicName={clinicName}
+                    businessCategory={businessCategory}
+                    primaryPhone={primaryPhone}
+                    clinicMode={clinicMode}
+                    branchCount={branchCount}
+                    branchNames={branchNames}
+                    googleReviewUrl={googleReviewUrl}
+                    busy={busy}
+                    onChange={(patch) => {
+                      if (patch.clinicName !== undefined) setClinicName(patch.clinicName);
+                      if (patch.businessCategory !== undefined) setBusinessCategory(patch.businessCategory);
+                      if (patch.primaryPhone !== undefined) setPrimaryPhone(patch.primaryPhone);
+                      if (patch.clinicMode !== undefined) setClinicMode(patch.clinicMode);
+                      if (patch.branchCount !== undefined) setBranchCount(patch.branchCount);
+                      if (patch.branchNames !== undefined) setBranchNames(patch.branchNames);
+                      if (patch.googleReviewUrl !== undefined) setGoogleReviewUrl(patch.googleReviewUrl);
+                    }}
+                    onBack={!planWasPreselected ? () => stepBackFrom("identity") : undefined}
+                    onSubmit={() => void handleIdentitySubmit()}
+                  />
+                )}
+
+                {currentStep === "doctors" && (
+                  <DoctorsStep
+                    clinicMode={clinicMode}
+                    primaryChamber={branchNames[0] || "Clinic 1"}
+                    existingDoctorCount={doctorCount}
+                    selectedPlan={selectedPlan}
+                    branchCount={branchCount}
+                    onBack={() => stepBackFrom("doctors")}
+                    onImported={async (totalDocs) => {
+                      setDoctorCount(totalDocs);
+                      const idx = steps.indexOf("doctors");
+                      const next = steps[idx + 1] || "activation";
+                      if (selectedPlan === "free" && idx === steps.length - 1) {
+                        await fetch("/api/onboarding/trial-plan", {
+                          method: "POST",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({ planId: "free" }),
+                        });
+                        await persistProgress({ completedPatch: ["doctors"], status: "completed", pendingActivation: false });
+                        window.location.assign("/app");
+                        return;
+                      }
+                      await persistProgress({ completedPatch: ["doctors"], nextStep: next });
+                      advanceFrom("doctors");
+                    }}
+                  />
+                )}
+
+                {currentStep === "payments" && (
+                  <PaymentsStep
+                    clinicName={clinicName}
+                    alreadyConnectedLabel={paymentSummary || null}
+                    onBack={() => stepBackFrom("payments")}
+                    onSaved={async (summaryLabel) => {
+                      setPaymentSummary(summaryLabel);
+                      const idx = steps.indexOf("payments");
+                      const next = steps[idx + 1] || "activation";
+                      await persistProgress({ completedPatch: ["payments"], nextStep: next });
+                      advanceFrom("payments");
+                    }}
+                  />
+                )}
+
+                {currentStep === "voice" && (
+                  <VoiceStep
+                    clinicName={clinicName}
+                    primaryPhone={primaryPhone}
+                    initialVoice={draftVoice}
+                    onBack={() => stepBackFrom("voice")}
+                    onSave={async (voiceDraft) => {
+                      setDraftVoice(voiceDraft);
+                      setVoiceReady(true);
+                      const idx = steps.indexOf("voice");
+                      const next = steps[idx + 1] || "activation";
+                      await persistProgress({
+                        completedPatch: ["voice"],
+                        nextStep: next,
+                        overrideDraftVoice: voiceDraft,
+                      });
+                      advanceFrom("voice");
+                    }}
+                  />
+                )}
+
+                {currentStep === "whatsapp" && (
+                  <WhatsappStep
+                    metaAppId={metaAppId}
+                    metaConfigId={metaConfigId}
+                    connected={whatsappConnected}
+                    connectionStatus={initialWhatsappStatus}
+                    displayAddress={initialWhatsappDisplayAddress}
+                    phoneNumberId={initialWhatsappPhoneNumberId}
+                    lastError={initialWhatsappLastError}
+                    isLastStep={mode === "resume_overlay" || steps.indexOf("whatsapp") === steps.length - 1}
+                    onBack={mode === "standalone" ? () => stepBackFrom("whatsapp") : undefined}
+                    onConnectedContinue={async () => {
+                      setWhatsappConnected(true);
+                      setWhatsappSkipped(false);
+                      if (mode === "resume_overlay") {
+                        await persistProgress({
+                          completedPatch: ["whatsapp"],
+                          status: "completed",
+                          pendingActivation: false,
+                        });
+                        onCloseOverlay?.();
+                        router.refresh();
+                        return;
+                      }
+                      const idx = steps.indexOf("whatsapp");
+                      const next = steps[idx + 1] || "activation";
+                      await persistProgress({ completedPatch: ["whatsapp"], nextStep: next });
+                      advanceFrom("whatsapp");
+                    }}
+                    onDefer={async () => {
+                      setWhatsappSkipped(true);
+                      if (mode === "resume_overlay") {
+                        const dismissedUntil = new Date(Date.now() + 12 * 3600 * 1000).toISOString();
+                        await persistProgress({ dismissedUntil, status: "deferred_integrations" });
+                        onCloseOverlay?.();
+                        return;
+                      }
+                      const idx = steps.indexOf("whatsapp");
+                      const next = steps[idx + 1] || "activation";
+                      await persistProgress({
+                        skippedPatch: ["whatsapp"],
+                        nextStep: next,
+                        status: "deferred_integrations",
+                      });
+                      advanceFrom("whatsapp");
+                    }}
+                  />
+                )}
+
+                {currentStep === "activation" && (
+                  <ActivationStep
+                    planId={selectedPlan}
+                    billingChoice={billingChoice}
+                    includeGeoAddon={includeGeoAddon}
+                    branchCount={branchCount}
+                    clinicName={clinicName}
+                    doctorCount={doctorCount}
+                    paymentSummary={paymentSummary}
+                    whatsappConnected={whatsappConnected}
+                    whatsappSkipped={whatsappSkipped}
+                    voiceReady={voiceReady}
+                    draftVoice={draftVoice as Record<string, unknown> | undefined}
+                    onChangeBillingChoice={setBillingChoice}
+                    onBack={() => stepBackFrom("activation")}
+                    onActivated={async ({ subscriptionId }) => {
+                      await persistProgress({
+                        completedPatch: ["activation"],
+                        status: whatsappSkipped ? "deferred_integrations" : "completed",
+                        pendingActivation: false,
+                        mandateVerified: true,
+                        mandateSubscriptionId: subscriptionId ?? null,
+                      });
+                      if (mode === "resume_overlay") {
+                        onCloseOverlay?.();
+                        router.refresh();
+                      } else {
+                        window.location.assign("/app");
+                      }
+                    }}
+                  />
+                )}
+              </>
+            )}
+          </div>
+
+          {/* Flowbase-Inspired Quiet Step Dots */}
+          <div className="flex items-center justify-center gap-2 pt-3 border-t border-slate-100">
+            {steps.map((s) => {
+              const isActive = s === currentStep;
+              const isDone = completedSteps.includes(s);
+              return (
+                <span
+                  key={s}
+                  aria-label={s}
+                  className={`h-2 rounded-full transition-all ${
+                    isActive
+                      ? "w-6 bg-[#2E37A4]"
+                      : isDone
+                        ? "w-2 bg-[#0F766E]"
+                        : "w-2 bg-slate-200"
+                  }`}
+                />
+              );
+            })}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

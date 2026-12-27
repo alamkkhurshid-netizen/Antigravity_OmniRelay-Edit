@@ -59,13 +59,30 @@ export async function POST(request: Request) {
         const subOrder = subId
           ? await adminSupabase
               .from("saas_billing_orders")
-              .select("id, organization_id, plan_id")
+              .select("id, organization_id, plan_id, metadata")
               .eq("provider_order_id", subId)
               .maybeSingle()
           : { data: null };
 
         const orgIdForSub = subOrder.data?.organization_id;
         if (orgIdForSub) {
+          const orderMeta = (subOrder.data?.metadata || {}) as Record<string, unknown>;
+          if (type === "SUBSCRIPTION_AUTH_STATUS" || type === "SUBSCRIPTION_ACTIVATED") {
+            const st = String(payload.data?.subscription_status || payload.data?.status || "").toUpperCase();
+            if (["ACTIVE", "BANK_APPROVAL_PENDING", "AUTHENTICATED", "SUCCESS"].includes(st) || type === "SUBSCRIPTION_ACTIVATED") {
+              if (orderMeta.trial_mandate === true) {
+                await adminSupabase.rpc("set_initial_trial_plan", {
+                  p_organization_id: orgIdForSub,
+                  p_plan_id: subOrder.data?.plan_id || "starter",
+                  p_mandate_gateway: "cashfree",
+                  p_mandate_subscription_id: subId,
+                  p_branch_count: Number(orderMeta.branch_count || 1),
+                  p_include_geo_addon: Boolean(orderMeta.include_geo_addon),
+                });
+                return NextResponse.json({ success: true, event: type, trial_mandate_authorized: true });
+              }
+            }
+          }
           if (type === "SUBSCRIPTION_PAYMENT_SUCCESS") {
             const cfPayId = String(payload.data?.payment_id || payload.data?.cf_payment_id || `${subId}_${Date.now()}`);
             const { error: renewErr } = await adminSupabase.rpc("activate_saas_subscription", {
@@ -114,6 +131,44 @@ export async function POST(request: Request) {
     // --- CASE B: RAZORPAY WEBHOOK ---
     if (isRazorpay) {
       const rzpEvent = String(payload.event || "");
+      if (rzpEvent === "subscription.authenticated" || rzpEvent === "subscription.activated" || rzpEvent === "subscription.charged") {
+        const subEntity = payload.payload?.subscription?.entity || {};
+        const subId = String(subEntity.id || "");
+        if (subId) {
+          const { data: subOrder } = await adminSupabase
+            .from("saas_billing_orders")
+            .select("id, organization_id, plan_id, metadata")
+            .eq("provider_order_id", subId)
+            .maybeSingle();
+
+          const orgIdForSub = subOrder?.organization_id || (subEntity.notes?.organization_id ? String(subEntity.notes.organization_id) : null);
+          const orderMeta = (subOrder?.metadata || {}) as Record<string, unknown>;
+          if (orgIdForSub && orderMeta.trial_mandate === true && (rzpEvent === "subscription.authenticated" || rzpEvent === "subscription.activated")) {
+            await adminSupabase.rpc("set_initial_trial_plan", {
+              p_organization_id: orgIdForSub,
+              p_plan_id: subOrder?.plan_id || String(subEntity.notes?.plan_id || "starter"),
+              p_mandate_gateway: "razorpay",
+              p_mandate_subscription_id: subId,
+              p_branch_count: Number(orderMeta.branch_count || 1),
+              p_include_geo_addon: Boolean(orderMeta.include_geo_addon),
+            });
+            return NextResponse.json({ success: true, event: rzpEvent, trial_mandate_authorized: true });
+          }
+
+          if (orgIdForSub && rzpEvent === "subscription.charged") {
+            const payId = String(payload.payload?.payment?.entity?.id || `${subId}_${Date.now()}`);
+            const { error: actErr } = await adminSupabase.rpc("activate_saas_subscription", {
+              p_provider_order_id: subId,
+              p_provider_payment_id: payId,
+            });
+            if (actErr) {
+              await handleSubscriptionTransition(orgIdForSub, "payment_succeeded");
+            }
+            return NextResponse.json({ success: true, event: rzpEvent, organization_id: orgIdForSub });
+          }
+        }
+        return NextResponse.json({ received: true, event: rzpEvent });
+      }
       if (rzpEvent === "payment.failed" || rzpEvent === "subscription.halted" || rzpEvent === "subscription.cancelled") {
         const entity = payload.payload?.payment?.entity || payload.payload?.subscription?.entity || {};
         const rzpOrgId = entity.notes?.organization_id;

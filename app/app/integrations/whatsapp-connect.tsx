@@ -53,6 +53,7 @@ export function WhatsAppConnect({
   phoneNumberId,
   lastError,
   onboardingMode,
+  onConnected,
 }: {
   appId: string;
   configurationId?: string;
@@ -62,6 +63,7 @@ export function WhatsAppConnect({
   phoneNumberId?: string | null;
   lastError?: string | null;
   onboardingMode?: string | null;
+  onConnected?: (info?: { phoneNumber?: string; status?: string }) => void;
 }) {
   const router = useRouter();
   const signupData = useRef<SignupData>({});
@@ -286,6 +288,7 @@ export function WhatsAppConnect({
     } else {
       setMessage(`Connected${result.phoneNumber ? `: ${result.phoneNumber}` : ""}.`);
     }
+    onConnected?.({ phoneNumber: result.phoneNumber, status: result.status });
     router.refresh();
   }
 
@@ -350,6 +353,7 @@ export function WhatsAppConnect({
       if (!res.ok || !data.success) {
         setRegisterError(data.error || data.message || "Registration failed. Please verify your PIN and try again.");
       } else {
+        onConnected?.({ status: "connected" });
         router.refresh();
       }
     } catch {

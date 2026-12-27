@@ -4,6 +4,7 @@ import { getWorkspace } from "@/lib/workspace";
 import { supabaseUrl } from "@/lib/supabase/config";
 import { consumeRateLimit } from "@/lib/operations";
 import { isCashfreeConfigured, createCashfreeOrder, createCashfreeSubscription } from "@/lib/billing/cashfree";
+import { createRazorpaySubscription } from "@/lib/billing/razorpay";
 import { calculateGeoBundleQuote } from "@/lib/billing/subscription";
 
 export async function POST(request: Request) {
@@ -28,11 +29,20 @@ export async function POST(request: Request) {
   const input = await request.json().catch(() => ({})) as {
     plan_id?: string;
     billing_mode?: "monthly" | "autopay";
+    is_trial?: boolean;
+    return_url?: string;
     gstin?: string;
     include_geo_addon?: boolean;
     branch_count?: number;
   };
-  const billingMode = input.billing_mode || "monthly";
+  const isTrialMandate = Boolean(input.is_trial);
+  const billingMode = isTrialMandate ? "autopay" : (input.billing_mode || "monthly");
+  const firstChargeDate = isTrialMandate ? new Date(Date.now() + 7 * 24 * 60 * 60 * 1000) : null;
+  const appBaseUrl = (process.env.NEXT_PUBLIC_APP_URL || "https://care.synthycon.com").replace(/\/+$/, "");
+  const safeReturnUrl =
+    typeof input.return_url === "string" && input.return_url.startsWith("/") && !input.return_url.startsWith("//")
+      ? `${appBaseUrl}${input.return_url}`
+      : `${appBaseUrl}/app/billing?subscription_id={subscription_id}`;
   const customerGstin = input.gstin?.trim().toUpperCase().slice(0, 20) || null;
   const admin = createAdminClient(supabaseUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
   const { data: plan } = await admin.from("saas_plans").select("id,name,monthly_price_paise,currency,conversations_quota").eq("id", String(input.plan_id ?? "")).eq("active", true).maybeSingle();
@@ -76,9 +86,11 @@ export async function POST(request: Request) {
     currency: plan.currency,
     receipt,
     metadata: {
-      source: "workspace_checkout",
+      source: isTrialMandate ? "onboarding_trial_mandate" : "workspace_checkout",
       gateway,
       billing_mode: billingMode,
+      trial_mandate: isTrialMandate,
+      first_charge_at: firstChargeDate ? firstChargeDate.toISOString() : null,
       gst_rate: 0.18,
       include_geo_addon: quote.includeGeoAddon,
       branch_count: quote.branchCount,
@@ -95,20 +107,46 @@ export async function POST(request: Request) {
 
   // --- BRANCH A: CASHFREE GATEWAY ---
   if (gateway === "cashfree") {
-    // If client requested Autopay, attempt Cashfree Subscriptions
+    // If client requested Autopay (or 7-day trial mandate), use Cashfree Subscriptions
     if (billingMode === "autopay") {
       try {
+        const subId = `sub_${billingOrder.id.replace(/-/g, "").slice(0, 32)}`;
+        const cfReturnUrl = safeReturnUrl.includes("{subscription_id}")
+          ? safeReturnUrl
+          : `${safeReturnUrl}${safeReturnUrl.includes("?") ? "&" : "?"}subscription_id=${encodeURIComponent(subId)}`;
+
         const subResult = await createCashfreeSubscription({
-          subscriptionId: `sub_${billingOrder.id.replace(/-/g, "").slice(0, 32)}`,
+          subscriptionId: subId,
           planName: checkoutPlanLabel,
           amountInr: totalAmountPaise / 100,
           customerId: user.id,
           customerName: organization.name || "Clinic Owner",
           customerEmail: user.email || "billing@synthycon.com",
-          returnUrl: `${process.env.NEXT_PUBLIC_APP_URL || "https://care.synthycon.com"}/app/billing?subscription_id={subscription_id}`,
+          returnUrl: cfReturnUrl,
+          firstChargeAt: firstChargeDate ? firstChargeDate.toISOString() : null,
         });
 
-        await admin.from("saas_billing_orders").update({ provider_order_id: subResult.subscriptionId }).eq("id", billingOrder.id);
+        await admin
+          .from("saas_billing_orders")
+          .update({
+            provider_order_id: subResult.subscriptionId,
+            metadata: {
+              source: isTrialMandate ? "onboarding_trial_mandate" : "workspace_checkout",
+              gateway,
+              billing_mode: billingMode,
+              trial_mandate: isTrialMandate,
+              first_charge_at: firstChargeDate ? firstChargeDate.toISOString() : null,
+              subscription_id: subResult.subscriptionId,
+              gst_rate: 0.18,
+              include_geo_addon: quote.includeGeoAddon,
+              branch_count: quote.branchCount,
+              plan_base_paise: quote.planBasePaise,
+              geo_addon_paise: quote.geoAddonPaise,
+              extra_branch_paise: quote.extraBranchPaise,
+              bundle_savings_paise: quote.bundleSavingsPaise,
+            },
+          })
+          .eq("id", billingOrder.id);
 
         return NextResponse.json({
           gateway: "cashfree_subscription",
@@ -120,11 +158,22 @@ export async function POST(request: Request) {
           plan_name: checkoutPlanLabel,
           billing_order_id: billingOrder.id,
           billing_mode: "autopay",
+          is_trial: isTrialMandate,
+          first_charge_at: firstChargeDate ? firstChargeDate.toISOString() : null,
         }, { headers: { "Cache-Control": "no-store" } });
       } catch (subErr: any) {
-        console.warn("[Cashfree Subscriptions] Mandate creation unvailable on merchant profile, gracefully falling back to standard 1-month order:", subErr.message);
-        // Graceful fallback to standard order so payment is never blocked
+        if (isTrialMandate) {
+          // NEVER silently fall back to charging the full monthly plan on Day 0 during a 7-day free trial
+          const errMsg = subErr?.message || "Card / UPI AutoPay trial mandate could not be initialized.";
+          await admin.from("saas_billing_orders").update({ status: "failed", failure_reason: errMsg }).eq("id", billingOrder.id);
+          return NextResponse.json({ error: errMsg }, { status: 502 });
+        }
+        console.warn("[Cashfree Subscriptions] Mandate creation unavailable on merchant profile, falling back to standard 1-month order:", subErr.message);
       }
+    }
+
+    if (isTrialMandate) {
+      return NextResponse.json({ error: "7-day trial requires AutoPay mandate mode." }, { status: 400 });
     }
 
     try {
@@ -162,11 +211,77 @@ export async function POST(request: Request) {
     }
   }
 
-  // --- BRANCH B: RAZORPAY GATEWAY (FALLBACK) ---
+  // --- BRANCH B: RAZORPAY GATEWAY ---
   const keyId = process.env.RAZORPAY_KEY_ID;
   const keySecret = process.env.RAZORPAY_KEY_SECRET;
   if (!keyId || !keySecret) {
     return NextResponse.json({ error: "Razorpay billing checkout is not configured." }, { status: 503 });
+  }
+
+  if (billingMode === "autopay") {
+    try {
+      const rzpSub = await createRazorpaySubscription({
+        planName: checkoutPlanLabel,
+        amountPaise: totalAmountPaise,
+        currency: plan.currency,
+        startAtUnix: firstChargeDate ? Math.floor(firstChargeDate.getTime() / 1000) : null,
+        notes: {
+          billing_order_id: billingOrder.id,
+          organization_id: organization.id,
+          plan_id: plan.id,
+          trial_mandate: isTrialMandate ? "true" : "false",
+          source: isTrialMandate ? "onboarding_trial_mandate" : "Synthycon SaaS",
+        },
+      });
+
+      await admin
+        .from("saas_billing_orders")
+        .update({
+          provider_order_id: rzpSub.subscriptionId,
+          metadata: {
+            source: isTrialMandate ? "onboarding_trial_mandate" : "workspace_checkout",
+            gateway: "razorpay",
+            billing_mode: billingMode,
+            trial_mandate: isTrialMandate,
+            first_charge_at: firstChargeDate ? firstChargeDate.toISOString() : null,
+            subscription_id: rzpSub.subscriptionId,
+            razorpay_plan_id: rzpSub.planId,
+            gst_rate: 0.18,
+            include_geo_addon: quote.includeGeoAddon,
+            branch_count: quote.branchCount,
+            plan_base_paise: quote.planBasePaise,
+            geo_addon_paise: quote.geoAddonPaise,
+            extra_branch_paise: quote.extraBranchPaise,
+            bundle_savings_paise: quote.bundleSavingsPaise,
+          },
+        })
+        .eq("id", billingOrder.id);
+
+      return NextResponse.json({
+        gateway: "razorpay_subscription",
+        key_id: keyId,
+        subscription_id: rzpSub.subscriptionId,
+        short_url: rzpSub.shortUrl,
+        amount: totalAmountPaise,
+        currency: plan.currency,
+        plan_name: checkoutPlanLabel,
+        billing_order_id: billingOrder.id,
+        billing_mode: "autopay",
+        is_trial: isTrialMandate,
+        first_charge_at: firstChargeDate ? firstChargeDate.toISOString() : null,
+      }, { headers: { "Cache-Control": "no-store" } });
+    } catch (rzpSubErr) {
+      if (isTrialMandate) {
+        const msg = rzpSubErr instanceof Error ? rzpSubErr.message : "Razorpay trial subscription mandate failed.";
+        await admin.from("saas_billing_orders").update({ status: "failed", failure_reason: msg }).eq("id", billingOrder.id);
+        return NextResponse.json({ error: msg }, { status: 502 });
+      }
+      // Standard monthly fallback continues to 1-time order below
+    }
+  }
+
+  if (isTrialMandate) {
+    return NextResponse.json({ error: "7-day trial requires AutoPay mandate mode." }, { status: 400 });
   }
 
   const response = await fetch("https://api.razorpay.com/v1/orders", {

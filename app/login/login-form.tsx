@@ -112,7 +112,8 @@ function LoginFormInner() {
       } else {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
         if (!error) {
-          const nextUrl = safeNext(searchParams.get("next"), "/app");
+          const fallbackTarget = planParam ? onboardingUrl : "/app";
+          const nextUrl = safeNext(searchParams.get("next"), fallbackTarget);
           window.location.assign(nextUrl);
         } else {
           setMessage(error.message);
@@ -131,7 +132,10 @@ function LoginFormInner() {
     setSuccessNotice("");
     try {
       const supabase = createClient();
-      const nextTarget = mode === "signup" ? onboardingUrl : safeNext(searchParams.get("next"), "/app");
+      const nextTarget =
+        mode === "signup" || planParam
+          ? onboardingUrl
+          : safeNext(searchParams.get("next"), "/app");
       const { error } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: {

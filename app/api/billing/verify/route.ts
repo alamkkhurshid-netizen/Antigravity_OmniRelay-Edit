@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { createClient as createAdminClient } from "@supabase/supabase-js";
 import { getWorkspace } from "@/lib/workspace";
 import { supabaseUrl } from "@/lib/supabase/config";
-import { getCashfreeOrder, getCashfreeOrderPayments } from "@/lib/billing/cashfree";
+import { getCashfreeOrder, getCashfreeOrderPayments, getCashfreeSubscription } from "@/lib/billing/cashfree";
+import { getRazorpaySubscription } from "@/lib/billing/razorpay";
 
 async function hmac(message: string, secret: string) {
   const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
@@ -28,6 +29,105 @@ export async function POST(request: Request) {
 
   const body = await request.json().catch(() => ({})) as Record<string, unknown>;
   const admin = createAdminClient(supabaseUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+
+  // --- BRANCH 0A: CASHFREE SUBSCRIPTION / TRIAL MANDATE ---
+  const cfSubId = String(body.subscription_id ?? "");
+  if (cfSubId && !body.razorpay_subscription_id) {
+    const { data: order } = await admin
+      .from("saas_billing_orders")
+      .select("id,organization_id,plan_id,metadata")
+      .eq("provider_order_id", cfSubId)
+      .maybeSingle();
+
+    if (!order || order.organization_id !== organization.id) {
+      return NextResponse.json({ error: "This subscription mandate does not belong to your workspace." }, { status: 403 });
+    }
+
+    try {
+      const cfSub = await getCashfreeSubscription(cfSubId);
+      const st = String(cfSub.subscription_status || cfSub.status || "").toUpperCase();
+      if (!["ACTIVE", "BANK_APPROVAL_PENDING", "AUTHENTICATED"].includes(st)) {
+        return NextResponse.json({ error: `Mandate authorization is not complete yet (status: ${st || "PENDING"}).` }, { status: 409 });
+      }
+
+      const meta = (order.metadata || {}) as Record<string, unknown>;
+      if (meta.trial_mandate === true) {
+        const { data: trialData, error: trialErr } = await admin.rpc("set_initial_trial_plan", {
+          p_organization_id: organization.id,
+          p_plan_id: order.plan_id,
+          p_mandate_gateway: "cashfree",
+          p_mandate_subscription_id: cfSubId,
+          p_branch_count: Number(meta.branch_count || 1),
+          p_include_geo_addon: Boolean(meta.include_geo_addon),
+        });
+        if (trialErr) return NextResponse.json({ error: trialErr.message }, { status: 400 });
+        return NextResponse.json({ ok: true, trial: trialData, mandate_status: "authorized" }, { headers: { "Cache-Control": "no-store" } });
+      }
+
+      const { data: actData, error: actErr } = await admin.rpc("activate_saas_subscription", {
+        p_provider_order_id: cfSubId,
+        p_provider_payment_id: `cf_sub_${cfSubId}`,
+      });
+      if (actErr) return NextResponse.json({ error: actErr.message }, { status: 400 });
+      return NextResponse.json(actData, { headers: { "Cache-Control": "no-store" } });
+    } catch (err) {
+      return NextResponse.json({ error: err instanceof Error ? err.message : "Could not verify Cashfree mandate." }, { status: 502 });
+    }
+  }
+
+  // --- BRANCH 0B: RAZORPAY SUBSCRIPTION / TRIAL MANDATE ---
+  const rzpSubId = String(body.razorpay_subscription_id ?? "");
+  if (rzpSubId) {
+    const keySecret = process.env.RAZORPAY_KEY_SECRET;
+    if (!keySecret) return NextResponse.json({ error: "Razorpay subscription verification is not configured." }, { status: 503 });
+    const paymentId = String(body.razorpay_payment_id ?? "");
+    const signature = String(body.razorpay_signature ?? "");
+    if (!paymentId || !signature) return NextResponse.json({ error: "Incomplete subscription confirmation." }, { status: 400 });
+    if (!safeEqual(await hmac(`${paymentId}|${rzpSubId}`, keySecret), signature)) {
+      return NextResponse.json({ error: "Subscription signature verification failed." }, { status: 400 });
+    }
+
+    const { data: order } = await admin
+      .from("saas_billing_orders")
+      .select("id,organization_id,plan_id,metadata")
+      .eq("provider_order_id", rzpSubId)
+      .maybeSingle();
+
+    if (!order || order.organization_id !== organization.id) {
+      return NextResponse.json({ error: "This subscription mandate does not belong to your workspace." }, { status: 403 });
+    }
+
+    try {
+      const rzpSub = await getRazorpaySubscription(rzpSubId);
+      const st = String(rzpSub.status || "").toLowerCase();
+      if (!["authenticated", "active"].includes(st)) {
+        return NextResponse.json({ error: `Razorpay subscription is not authorized yet (status: ${st || "created"}).` }, { status: 409 });
+      }
+
+      const meta = (order.metadata || {}) as Record<string, unknown>;
+      if (meta.trial_mandate === true) {
+        const { data: trialData, error: trialErr } = await admin.rpc("set_initial_trial_plan", {
+          p_organization_id: organization.id,
+          p_plan_id: order.plan_id,
+          p_mandate_gateway: "razorpay",
+          p_mandate_subscription_id: rzpSubId,
+          p_branch_count: Number(meta.branch_count || 1),
+          p_include_geo_addon: Boolean(meta.include_geo_addon),
+        });
+        if (trialErr) return NextResponse.json({ error: trialErr.message }, { status: 400 });
+        return NextResponse.json({ ok: true, trial: trialData, mandate_status: "authorized" }, { headers: { "Cache-Control": "no-store" } });
+      }
+
+      const { data: actData, error: actErr } = await admin.rpc("activate_saas_subscription", {
+        p_provider_order_id: rzpSubId,
+        p_provider_payment_id: paymentId,
+      });
+      if (actErr) return NextResponse.json({ error: actErr.message }, { status: 400 });
+      return NextResponse.json(actData, { headers: { "Cache-Control": "no-store" } });
+    } catch (err) {
+      return NextResponse.json({ error: err instanceof Error ? err.message : "Could not verify Razorpay subscription." }, { status: 502 });
+    }
+  }
 
   // --- BRANCH A: CASHFREE VERIFICATION ---
   const cfOrderId = String(body.order_id ?? "");

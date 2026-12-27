@@ -200,6 +200,7 @@ export interface CashfreeSubscriptionParams {
   customerEmail?: string | null;
   customerPhone?: string | null;
   returnUrl?: string | null;
+  firstChargeAt?: string | null;
 }
 
 export interface CashfreeSubscriptionResult {
@@ -210,7 +211,9 @@ export interface CashfreeSubscriptionResult {
 }
 
 /**
- * Registers an automated recurring subscription via Cashfree Subscriptions (UPI Autopay / Cards)
+ * Registers an automated recurring subscription via Cashfree Subscriptions (UPI Autopay / Cards).
+ * When firstChargeAt is provided (e.g. +7 days for free trial), only the ₹1 refundable mandate auth
+ * happens today and recurring billing starts on firstChargeAt.
  */
 export async function createCashfreeSubscription(
   params: CashfreeSubscriptionParams
@@ -253,6 +256,7 @@ export async function createCashfreeSubscription(
       authorization_amount_refund: true,
       payment_methods: ["upi", "card"],
     },
+    ...(params.firstChargeAt ? { subscription_first_charge_time: params.firstChargeAt } : {}),
     subscription_meta: {
       return_url: params.returnUrl || null,
       notification_channel: ["EMAIL", "SMS"],
@@ -286,6 +290,57 @@ export async function createCashfreeSubscription(
     authLink: data.auth_link,
     status: data.subscription_status || "PENDING",
   };
+}
+
+export async function getCashfreeSubscription(subscriptionId: string): Promise<Record<string, unknown>> {
+  const appId = process.env.CASHFREE_APP_ID;
+  const secretKey = process.env.CASHFREE_SECRET_KEY;
+  if (!appId || !secretKey) {
+    throw new Error("Cashfree credentials missing");
+  }
+
+  const response = await fetch(`${getCashfreeBaseUrl()}/subscriptions/${encodeURIComponent(subscriptionId)}`, {
+    headers: {
+      "x-client-id": appId,
+      "x-client-secret": secretKey,
+      "x-api-version": "2023-08-01",
+      Accept: "application/json",
+    },
+  });
+
+  if (!response.ok) {
+    throw new Error(`Cashfree subscription lookup failed (${response.status})`);
+  }
+  return response.json();
+}
+
+export async function cancelCashfreeSubscription(subscriptionId: string): Promise<Record<string, unknown>> {
+  const appId = process.env.CASHFREE_APP_ID;
+  const secretKey = process.env.CASHFREE_SECRET_KEY;
+  if (!appId || !secretKey) {
+    throw new Error("Cashfree credentials missing");
+  }
+
+  const response = await fetch(`${getCashfreeBaseUrl()}/subscriptions/${encodeURIComponent(subscriptionId)}/manage`, {
+    method: "POST",
+    headers: {
+      "x-client-id": appId,
+      "x-client-secret": secretKey,
+      "x-api-version": "2023-08-01",
+      "Content-Type": "application/json",
+      Accept: "application/json",
+    },
+    body: JSON.stringify({
+      subscription_id: subscriptionId,
+      action: "CANCEL",
+    }),
+  });
+
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(data.message || `Cashfree subscription cancel failed (${response.status})`);
+  }
+  return data;
 }
 
 

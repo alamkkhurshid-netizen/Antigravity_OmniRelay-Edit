@@ -1,8 +1,9 @@
 import { redirect } from "next/navigation";
-import { CheckCircle2, ShieldCheck, Sparkles } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
-import { Brand } from "@/components/brand";
-import { OnboardingForm } from "./onboarding-form";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { FloatingOnboardingModal } from "@/components/onboarding/FloatingOnboardingModal";
+import { normalizePlanId } from "@/lib/billing/subscription";
+import { type OnboardingStatePayload } from "@/lib/onboarding/plan-steps";
 
 export default async function OnboardingPage({
   searchParams,
@@ -15,6 +16,7 @@ export default async function OnboardingPage({
   const rawGeo = typeof params.geo === "string" ? params.geo.trim() : "";
   const rawBranches = typeof params.branches === "string" ? params.branches.trim() : "";
   const rawTrial = typeof params.trial === "string" ? params.trial.trim() : "";
+  const returnSubscriptionId = typeof params.subscription_id === "string" ? params.subscription_id.trim() : "";
 
   const nextParams = new URLSearchParams();
   if (rawDoc) nextParams.set("doc", rawDoc);
@@ -30,7 +32,6 @@ export default async function OnboardingPage({
     redirect(nextParams.toString() ? `/login?next=${encodeURIComponent(onboardingNext)}` : "/login");
   }
 
-  // A user email is permanently locked to their single clinic profile unless claiming a DOC-ID
   const { data: existingAgent } = await supabase
     .from("agents")
     .select("organization_id")
@@ -39,66 +40,111 @@ export default async function OnboardingPage({
     .limit(1)
     .maybeSingle();
 
-  if (existingAgent?.organization_id && !rawDoc) {
-    redirect("/app");
+  const existingOrgId = existingAgent?.organization_id ?? null;
+  let initialState: OnboardingStatePayload | null = null;
+  let doctorCount = 0;
+  let paymentSummary: string | null = null;
+  let whatsappConnected = false;
+  let whatsappStatus: string | undefined = undefined;
+  let whatsappDisplayAddress: string | null = null;
+  let whatsappPhoneNumberId: string | null = null;
+  let whatsappLastError: string | null = null;
+
+  if (existingOrgId && !rawDoc) {
+    const admin = createAdminClient();
+    const [
+      { data: profile },
+      { data: ent },
+      { count: docsCount },
+      { data: payConn },
+      { data: waConn },
+    ] = await Promise.all([
+      admin
+        .from("onboarding_profiles")
+        .select("business_name, business_category, primary_phone, clinic_mode, onboarding_state")
+        .eq("organization_id", existingOrgId)
+        .maybeSingle(),
+      admin
+        .from("entitlements")
+        .select("plan_id, status, mandate_verified:mandate_status, mandate_subscription_id")
+        .eq("organization_id", existingOrgId)
+        .maybeSingle(),
+      admin
+        .from("booking_resources")
+        .select("id", { count: "exact", head: true })
+        .eq("organization_id", existingOrgId)
+        .eq("active", true),
+      admin
+        .from("payment_gateway_connections")
+        .select("provider, settlement_mode, status, account_label, upi_vpa")
+        .eq("organization_id", existingOrgId)
+        .maybeSingle(),
+      admin
+        .from("channel_connections")
+        .select("status, display_address, external_phone_number_id, last_error")
+        .eq("organization_id", existingOrgId)
+        .eq("channel", "whatsapp")
+        .eq("provider", "meta_cloud")
+        .maybeSingle(),
+    ]);
+
+    const savedState = (profile?.onboarding_state || {}) as OnboardingStatePayload;
+    const isCompleted = savedState.status === "completed" || (savedState.pending_activation === false && savedState.status !== "in_progress");
+
+    // If onboarding already finished (and not returning from a subscription auth link), open /app
+    if (isCompleted && !returnSubscriptionId && ent?.status) {
+      redirect("/app");
+    }
+
+    initialState = {
+      ...savedState,
+      draft_clinic: {
+        clinicName: savedState.draft_clinic?.clinicName || profile?.business_name || "",
+        businessCategory: savedState.draft_clinic?.businessCategory || profile?.business_category || "Healthcare",
+        primaryPhone: savedState.draft_clinic?.primaryPhone || profile?.primary_phone || "",
+        clinicMode: savedState.draft_clinic?.clinicMode || (profile?.clinic_mode as "solo_practitioner" | "multi_doctor_clinic" | "diagnostic_centre") || "multi_doctor_clinic",
+        branchNames: savedState.draft_clinic?.branchNames || ["Clinic 1"],
+        googleReviewUrl: savedState.draft_clinic?.googleReviewUrl || "",
+      },
+    };
+    doctorCount = docsCount ?? 0;
+    if (payConn && payConn.status === "connected") {
+      paymentSummary = payConn.upi_vpa
+        ? `Direct UPI (${payConn.upi_vpa})`
+        : payConn.account_label || payConn.provider?.toUpperCase() || "Connected";
+    }
+    whatsappStatus = waConn?.status ?? undefined;
+    whatsappConnected = ["live", "connected", "acceptance_testing", "test"].includes(String(waConn?.status || ""));
+    whatsappDisplayAddress = waConn?.display_address ?? null;
+    whatsappPhoneNumberId = waConn?.external_phone_number_id ?? null;
+    whatsappLastError = waConn?.last_error ?? null;
   }
 
+  const normalizedInitialPlan = rawPlan
+    ? normalizePlanId(rawPlan)
+    : initialState?.selected_plan || "pro_growth";
+
   return (
-    <main className="min-h-screen bg-slate-50 text-slate-900 font-sans selection:bg-[#087fb9]/20 selection:text-[#087fb9]">
-      {/* Background decoration */}
-      <div className="absolute top-0 right-0 w-[600px] h-[600px] bg-gradient-to-bl from-[#18bfc5]/10 to-transparent blur-3xl -z-10 rounded-full opacity-60" />
-      
-      <header className="mx-auto flex min-h-20 w-full max-w-7xl items-center justify-between px-5 sm:px-8 lg:px-10 border-b border-slate-200/60">
-        <Brand className="h-11 w-44" />
-        <span className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-[10px] font-bold tracking-widest text-[#087fb9] shadow-sm">
-          SETUP · 1 OF 4
-        </span>
-      </header>
-      
-      <section className="mx-auto grid w-full max-w-7xl gap-12 px-5 pb-16 pt-10 sm:px-8 lg:grid-cols-[.9fr_1.1fr] lg:items-start lg:px-10">
-        <div className="max-w-xl py-5 lg:py-12">
-          <span className="inline-flex items-center gap-2 text-xs font-bold tracking-widest text-[#18bfc5] uppercase">
-            <Sparkles className="size-4" /> Your Workspace
-          </span>
-          <h1 className="mt-4 text-4xl font-semibold tracking-tight text-slate-900 sm:text-5xl leading-[1.1]">
-            Start with the business you run today.
-          </h1>
-          <p className="mt-6 max-w-lg text-lg leading-relaxed text-slate-500">
-            A few details let Synthycon create the right workspace foundation. You can refine services, schedules, team access and workflows later.
-          </p>
-          
-          <ul className="mt-10 grid gap-4">
-            <li className="flex gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm hover:border-[#18bfc5]/30 transition-all">
-              <CheckCircle2 className="mt-0.5 size-5 shrink-0 text-emerald-500" />
-              <span>
-                <b className="block text-sm font-semibold text-slate-900">Nothing is activated automatically</b>
-                <span className="mt-1.5 block text-xs leading-relaxed text-slate-500">
-                  Booking, reminders and WhatsApp stay under your control.
-                </span>
-              </span>
-            </li>
-            <li className="flex gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm hover:border-[#087fb9]/30 transition-all">
-              <ShieldCheck className="mt-0.5 size-5 shrink-0 text-[#087fb9]" />
-              <span>
-                <b className="block text-sm font-semibold text-slate-900">Safe to start small</b>
-                <span className="mt-1.5 block text-xs leading-relaxed text-slate-500">
-                  Set up one location first, then add the rest when ready.
-                </span>
-              </span>
-            </li>
-          </ul>
-        </div>
-        
-        <div className="lg:mt-4">
-          <OnboardingForm
-            initialDocCode={rawDoc}
-            initialPlan={rawPlan}
-            initialGeo={rawGeo}
-            initialBranches={rawBranches}
-            initialTrial={rawTrial}
-          />
-        </div>
-      </section>
-    </main>
+    <FloatingOnboardingModal
+      mode="standalone"
+      organizationId={existingOrgId}
+      initialState={initialState}
+      initialPlan={normalizedInitialPlan}
+      initialBillingChoice={rawTrial === "0" || rawTrial === "direct" ? "direct_paid" : "trial_7d"}
+      initialGeo={rawGeo === "1" || rawGeo === "true"}
+      initialBranches={rawBranches ? Math.max(1, Number(rawBranches) || 1) : 1}
+      planPreselected={Boolean(rawPlan) || Boolean(initialState?.plan_preselected)}
+      initialDoctorCount={doctorCount}
+      initialPaymentSummary={paymentSummary}
+      initialWhatsappConnected={whatsappConnected}
+      initialWhatsappStatus={whatsappStatus}
+      initialWhatsappDisplayAddress={whatsappDisplayAddress}
+      initialWhatsappPhoneNumberId={whatsappPhoneNumberId}
+      initialWhatsappLastError={whatsappLastError}
+      metaAppId={process.env.META_APP_ID || ""}
+      metaConfigId={process.env.META_EMBEDDED_SIGNUP_CONFIG_ID || ""}
+      docCode={rawDoc}
+      returnSubscriptionId={returnSubscriptionId}
+    />
   );
 }
