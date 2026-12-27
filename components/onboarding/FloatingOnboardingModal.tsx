@@ -296,7 +296,7 @@ export function FloatingOnboardingModal({
       const nextStep = steps[nextIdx] || "activation";
 
       // Direct write to progress API cleanly using newly provisioned orgId
-      await fetch("/api/onboarding/progress", {
+      const progRes = await fetch("/api/onboarding/progress", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -327,6 +327,14 @@ export function FloatingOnboardingModal({
           branchNames: branchNames.slice(0, branchCount),
         }),
       });
+      if (progRes.status === 401) {
+        setGlobalError("Your sign-in session expired. Redirecting to Sign In so your setup saves cleanly…");
+        window.setTimeout(() => {
+          window.location.assign(`/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
+        }, 1000);
+        setBusy(false);
+        return;
+      }
 
       // Sync pre-filled free tier immediately if free was selected and this is the last step
       if (selectedPlan === "free" && steps.indexOf("identity") === steps.length - 1) {

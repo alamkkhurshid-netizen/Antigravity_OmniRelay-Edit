@@ -85,11 +85,32 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  const { user, organization, supabase, memberRole } = await getWorkspace();
-  if (!user || !organization?.id) {
-    return NextResponse.json({ error: "Workspace authentication required." }, { status: 401 });
+  const { user, organization: initialOrg, supabase, memberRole: initialRole } = await getWorkspace();
+  if (!user) {
+    return NextResponse.json({ error: "Your session expired. Please sign in again.", code: "SESSION_EXPIRED" }, { status: 401 });
   }
-  if (!["owner", "admin"].includes(String(memberRole ?? "").toLowerCase())) {
+
+  let orgId = initialOrg?.id ?? null;
+  let role = initialRole;
+  if (!orgId) {
+    const admin = createAdminClient();
+    const { data: fallbackAgent } = await admin
+      .from("agents")
+      .select("organization_id, extra")
+      .eq("user_id", user.id)
+      .eq("ai", false)
+      .limit(1)
+      .maybeSingle();
+    if (fallbackAgent?.organization_id) {
+      orgId = fallbackAgent.organization_id;
+      role = ((fallbackAgent.extra as Record<string, unknown> | null)?.role as "owner" | "admin" | "member") || "owner";
+    }
+  }
+
+  if (!orgId) {
+    return NextResponse.json({ error: "Complete Clinic Identity first." }, { status: 409 });
+  }
+  if (!["owner", "admin"].includes(String(role ?? "").toLowerCase())) {
     return NextResponse.json({ error: "Owner/Admin required." }, { status: 403 });
   }
 
@@ -104,7 +125,7 @@ export async function POST(request: Request) {
 
   const nextState = body.state && typeof body.state === "object" ? body.state : {};
   const { data, error } = await supabase.rpc("upsert_onboarding_state", {
-    p_organization_id: organization.id,
+    p_organization_id: orgId,
     p_state: nextState,
     p_clinic_name: body.clinicName ?? null,
     p_business_category: body.businessCategory ?? null,

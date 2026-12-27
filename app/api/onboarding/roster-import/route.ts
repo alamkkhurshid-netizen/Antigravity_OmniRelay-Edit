@@ -23,9 +23,34 @@ export interface OnboardingDoctorRow {
 }
 
 export async function POST(request: Request) {
-  const { user, organization, supabase, memberRole } = await getWorkspace();
-  if (!user || !organization?.id) {
-    return NextResponse.json({ error: "Workspace authentication required." }, { status: 401 });
+  const { user, organization: initialOrg, supabase, memberRole: initialRole } = await getWorkspace();
+  if (!user) {
+    return NextResponse.json(
+      { error: "Your sign-in session expired. Please sign in again to save your doctors.", code: "SESSION_EXPIRED" },
+      { status: 401 }
+    );
+  }
+
+  const admin = createAdminClient();
+  let organizationId = initialOrg?.id ?? null;
+  let memberRole = initialRole;
+
+  if (!organizationId) {
+    const { data: fallbackAgent } = await admin
+      .from("agents")
+      .select("organization_id, extra")
+      .eq("user_id", user.id)
+      .eq("ai", false)
+      .limit(1)
+      .maybeSingle();
+    if (fallbackAgent?.organization_id) {
+      organizationId = fallbackAgent.organization_id;
+      memberRole = ((fallbackAgent.extra as Record<string, unknown> | null)?.role as "owner" | "admin" | "member") || "owner";
+    }
+  }
+
+  if (!organizationId) {
+    return NextResponse.json({ error: "Complete Step 2 (Clinic Identity) first so your workspace exists." }, { status: 409 });
   }
   if (!["owner", "admin"].includes(String(memberRole ?? "").toLowerCase())) {
     return NextResponse.json({ error: "Owner/Admin required." }, { status: 403 });
@@ -43,7 +68,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Provide between 1 and 200 doctor schedule rows." }, { status: 400 });
   }
 
-  const admin = createAdminClient();
+  const organization = { id: organizationId };
   const { data: ent } = await admin
     .from("entitlements")
     .select("plan_id, max_workspaces")

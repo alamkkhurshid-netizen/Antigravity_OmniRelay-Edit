@@ -170,9 +170,18 @@ export function DoctorsStep({
       });
       const data = (await res.json().catch(() => ({}))) as {
         error?: string;
+        code?: string;
         total_doctors?: number;
         imported_count?: number;
       };
+      if (res.status === 401 || data.code === "SESSION_EXPIRED") {
+        setError("Your sign-in session expired — redirecting to Sign In to resume your clinic setup…");
+        window.setTimeout(() => {
+          window.location.assign(`/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
+        }, 1200);
+        setBusy(false);
+        return;
+      }
       if (!res.ok) {
         setError(data.error || "Could not import doctor schedules.");
         setBusy(false);

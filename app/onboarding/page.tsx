@@ -53,6 +53,7 @@ export default async function OnboardingPage({
   if (existingOrgId && !rawDoc) {
     const admin = createAdminClient();
     const [
+      { data: orgRow },
       { data: profile },
       { data: ent },
       { count: docsCount },
@@ -60,8 +61,13 @@ export default async function OnboardingPage({
       { data: waConn },
     ] = await Promise.all([
       admin
+        .from("organizations")
+        .select("extra")
+        .eq("id", existingOrgId)
+        .maybeSingle(),
+      admin
         .from("onboarding_profiles")
-        .select("business_name, business_category, primary_phone, clinic_mode, onboarding_state")
+        .select("business_name, business_category, primary_phone, clinic_mode, onboarding_state, created_at")
         .eq("organization_id", existingOrgId)
         .maybeSingle(),
       admin
@@ -88,8 +94,18 @@ export default async function OnboardingPage({
         .maybeSingle(),
     ]);
 
+    const orgExtra = (orgRow?.extra || {}) as Record<string, unknown>;
     const savedState = (profile?.onboarding_state || {}) as OnboardingStatePayload;
-    const isCompleted = savedState.status === "completed" || (savedState.pending_activation === false && savedState.status !== "in_progress");
+    const isLegacyOrg =
+      Boolean(profile?.created_at) &&
+      new Date(String(profile?.created_at)).getTime() < new Date("2026-12-27T07:00:00Z").getTime();
+    const isLegacyCompleted =
+      Object.keys(savedState).length === 0 &&
+      (ent?.status === "active" || (isLegacyOrg && orgExtra.onboarding_status === "completed"));
+    const isCompleted =
+      isLegacyCompleted ||
+      savedState.status === "completed" ||
+      (savedState.pending_activation === false && savedState.status !== "in_progress");
 
     // If onboarding already finished (and not returning from a subscription auth link), open /app
     if (isCompleted && !returnSubscriptionId && ent?.status) {
