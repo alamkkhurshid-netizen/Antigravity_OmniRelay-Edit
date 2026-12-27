@@ -6,6 +6,7 @@ import { getWorkspace } from "@/lib/workspace";
 import { refreshSystemNotifications, shouldRunOrgSync } from "@/lib/system-notifications";
 import { AppShell } from "@/components/app-shell";
 import { buildTrialBanner } from "@/lib/billing/subscription";
+import { resolveClinicForwardingDid } from "@/lib/voice/forwarding";
 import "../calendar.css";
 import "../clinical-completion.css";
 import "../action-centre-actions.css";
@@ -112,7 +113,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
       ? supabase.from("onboarding_profiles").select("business_category,business_name,primary_phone,clinic_mode,onboarding_state,created_at").eq("organization_id", organization.id).maybeSingle()
       : Promise.resolve({ data: null }),
     organization?.id
-      ? supabase.from("entitlements").select("plan_id,status,trial_ends_at,voice_minutes_used,voice_minutes_quota_override").eq("organization_id", organization.id).maybeSingle()
+      ? supabase.from("entitlements").select("plan_id,status,trial_ends_at,voice_minutes_used,voice_minutes_quota_override,mandate_status").eq("organization_id", organization.id).maybeSingle()
       : Promise.resolve({ data: null }),
     cachedPlans !== null
       ? Promise.resolve({ data: cachedPlans })
@@ -120,14 +121,12 @@ export default async function DashboardLayout({ children }: { children: React.Re
     organization?.id
       ? supabase.schema("billing").from("tenant_wallets").select("balance_paise,warning_threshold_paise").eq("organization_id", organization.id).maybeSingle()
       : Promise.resolve({ data: null }),
-    organization?.id
-      ? supabase.from("saas_subscriptions").select("plan_id,status").eq("organization_id", organization.id).maybeSingle()
-      : Promise.resolve({ data: null }),
+    Promise.resolve({ data: null as { plan_id?: string; status?: string } | null }),
     organization?.id
       ? supabase.from("booking_resources").select("id", { count: "exact", head: true }).eq("organization_id", organization.id).eq("active", true)
       : Promise.resolve({ count: 0 }),
     organization?.id
-      ? supabase.from("payment_gateway_connections").select("provider,settlement_mode,status,account_label,upi_vpa").eq("organization_id", organization.id).maybeSingle()
+      ? supabase.from("payment_gateway_connections").select("provider,settlement_mode,status,account_label,upi_vpa").eq("organization_id", organization.id).in("status", ["live", "test", "connected"]).order("updated_at", { ascending: false }).limit(1).maybeSingle()
       : Promise.resolve({ data: null }),
     organization?.id
       ? supabase.from("channel_connections").select("status,display_address,external_phone_number_id,last_error").eq("organization_id", organization.id).eq("channel","whatsapp").eq("provider","meta_cloud").maybeSingle()
@@ -154,8 +153,11 @@ export default async function DashboardLayout({ children }: { children: React.Re
   const isPostLaunchClinic =
     Boolean(profile?.created_at) &&
     new Date(String(profile?.created_at)).getTime() >= new Date("2026-12-27T07:00:00Z").getTime();
+  const hasEntitlementActivated =
+    entitlement?.status === "active" ||
+    String((entitlement as { mandate_status?: string } | null)?.mandate_status || "") === "authorized";
   const onboardingIncomplete =
-    onboardingState?.pending_activation === true ||
+    (!hasEntitlementActivated && onboardingState?.pending_activation === true) ||
     onboardingState?.status === "in_progress" ||
     (isPostLaunchClinic &&
       entitlement?.status !== "active" &&
@@ -260,7 +262,8 @@ export default async function DashboardLayout({ children }: { children: React.Re
     !isOperator &&
     Boolean(organization?.id) &&
     (hasDeferredWhatsapp ||
-      (entitlement?.status !== "active" &&
+      (!isWaConnected &&
+        entitlement?.status !== "active" &&
         onboardingState?.status !== "completed" &&
         !isAlreadyOperationalLegacy));
 
@@ -308,10 +311,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
         whatsappLastError: waConn?.last_error ?? null,
         metaAppId: process.env.META_APP_ID || "",
         metaConfigId: process.env.META_EMBEDDED_SIGNUP_CONFIG_ID || "",
-        assignedVirtualNumber: (() => {
-          const { resolveClinicForwardingDid } = require("@/lib/voice/forwarding") as typeof import("@/lib/voice/forwarding");
-          return resolveClinicForwardingDid(voiceCfg).did;
-        })(),
+        assignedVirtualNumber: resolveClinicForwardingDid(voiceCfg).did,
       }
     : null;
 

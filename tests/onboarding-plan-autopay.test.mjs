@@ -113,3 +113,31 @@ test("Multi-branch onboarding captures per-branch addresses and scoped Google li
   assert.match(branchSql, /'branch'/);
   assert.doesNotMatch(branchSql, /VALUES \([^)]*'Clinic'/);
 });
+
+test("E2E onboarding blockers closed: Cashfree {subscription_id} & origin, BCP-47 voice config, RPC security, payment mode constraints", () => {
+  const orderRoute = readRel("app/api/billing/order/route.ts");
+  assert.match(orderRoute, /replaceAll\("\{subscription_id\}"/);
+  assert.match(orderRoute, /reqHost === "synthycon\.com"/);
+
+  const verifyRoute = readRel("app/api/billing/verify/route.ts");
+  assert.doesNotMatch(verifyRoute, /\["ACTIVE", "BANK_APPROVAL_PENDING", "AUTHENTICATED"\]/);
+  assert.match(verifyRoute, /encodeURIComponent\(orderId\)/);
+
+  const trialRoute = readRel("app/api/onboarding/trial-plan/route.ts");
+  assert.match(trialRoute, /VOICE_LABEL_TO_BCP47/);
+  assert.doesNotMatch(trialRoute, /body\.mandateSubscriptionId/);
+
+  const paymentAcc = readRel("app/api/settings/payment-account/route.ts");
+  assert.match(paymentAcc, /payment_mode:\s*allowPayAtClinic/);
+  assert.match(paymentAcc, /deposit_paise:\s*null/);
+
+  const e2eSql = readRel("supabase/migrations/20261231030000_onboarding_e2e_audit_fixes.sql");
+  assert.match(e2eSql, /WHEN 'Healthcare' THEN 'clinic'/);
+  assert.match(e2eSql, /SECURITY DEFINER/);
+  assert.match(e2eSql, /consultation_fee_paise/);
+  assert.match(e2eSql, /booking_pages/);
+
+  const loginForm = readRel("app/login/login-form.tsx");
+  assert.match(loginForm, /nextParam\.startsWith\("\/onboarding"\)/);
+  assert.match(loginForm, /urlErrorParam/);
+});

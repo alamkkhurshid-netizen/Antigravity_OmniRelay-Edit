@@ -46,8 +46,11 @@ export async function POST(request: Request) {
     try {
       const cfSub = await getCashfreeSubscription(cfSubId);
       const st = String(cfSub.subscription_status || cfSub.status || "").toUpperCase();
-      if (!["ACTIVE", "BANK_APPROVAL_PENDING", "AUTHENTICATED"].includes(st)) {
-        return NextResponse.json({ error: `Mandate authorization is not complete yet (status: ${st || "PENDING"}).` }, { status: 409 });
+      if (!["ACTIVE", "AUTHENTICATED"].includes(st)) {
+        const msg = st === "BANK_APPROVAL_PENDING"
+          ? "Bank AutoPay approval is still pending. Please wait a few seconds and tap Retry Verification."
+          : `Mandate authorization is not complete yet (status: ${st || "PENDING"}).`;
+        return NextResponse.json({ error: msg }, { status: 409 });
       }
 
       const meta = (order.metadata || {}) as Record<string, unknown>;
@@ -62,6 +65,14 @@ export async function POST(request: Request) {
         });
         if (trialErr) return NextResponse.json({ error: trialErr.message }, { status: 400 });
         return NextResponse.json({ ok: true, trial: trialData, mandate_status: "authorized" }, { headers: { "Cache-Control": "no-store" } });
+      }
+
+      // Direct Paid subscription requires an active (first cycle captured) status, not merely AUTHENTICATED
+      if (st !== "ACTIVE") {
+        return NextResponse.json(
+          { error: "Subscription mandate authorized; awaiting initial payment capture confirmation from Cashfree." },
+          { status: 409 }
+        );
       }
 
       const { data: actData, error: actErr } = await admin.rpc("activate_saas_subscription", {
@@ -116,6 +127,18 @@ export async function POST(request: Request) {
         });
         if (trialErr) return NextResponse.json({ error: trialErr.message }, { status: 400 });
         return NextResponse.json({ ok: true, trial: trialData, mandate_status: "authorized" }, { headers: { "Cache-Control": "no-store" } });
+      }
+
+      const keyId = process.env.RAZORPAY_KEY_ID;
+      const keySec = process.env.RAZORPAY_KEY_SECRET;
+      if (keyId && keySec) {
+        const payRes = await fetch(`https://api.razorpay.com/v1/payments/${encodeURIComponent(paymentId)}`, {
+          headers: { Authorization: `Basic ${btoa(`${keyId}:${keySec}`)}` },
+        });
+        const payJson = (await payRes.json().catch(() => ({}))) as { status?: string };
+        if (!payRes.ok || payJson.status !== "captured") {
+          return NextResponse.json({ error: "Razorpay subscription payment is not captured yet." }, { status: 409 });
+        }
       }
 
       const { data: actData, error: actErr } = await admin.rpc("activate_saas_subscription", {
@@ -183,8 +206,8 @@ export async function POST(request: Request) {
 
   const auth = `Basic ${btoa(`${keyId}:${secret}`)}`;
   const [orderResponse, paymentResponse] = await Promise.all([
-    fetch(`https://api.razorpay.com/v1/orders/${orderId}`, { headers: { Authorization: auth } }),
-    fetch(`https://api.razorpay.com/v1/payments/${paymentId}`, { headers: { Authorization: auth } }),
+    fetch(`https://api.razorpay.com/v1/orders/${encodeURIComponent(orderId)}`, { headers: { Authorization: auth } }),
+    fetch(`https://api.razorpay.com/v1/payments/${encodeURIComponent(paymentId)}`, { headers: { Authorization: auth } }),
   ]);
   const [providerOrder, providerPayment] = await Promise.all([orderResponse.json(), paymentResponse.json()]);
   if (!orderResponse.ok || !paymentResponse.ok || providerOrder.status !== "paid" || providerPayment.status !== "captured") {

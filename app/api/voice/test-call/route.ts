@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { resolveSharedPlivoDid } from "@/lib/voice/forwarding";
 import { getWorkspace } from "@/lib/workspace";
 import { checkFeatureEntitlement } from "@/lib/billing/subscription";
 import { getVoiceQuotaStatus } from "@/lib/billing/voice-quota";
@@ -105,7 +106,8 @@ export async function POST(request: Request) {
         let errorMsg = data.detail?.reason || data.detail?.message || "Failed to initiate test call.";
         const attemptsStr = JSON.stringify(data.detail?.attempts || "");
         if (attemptsStr.includes("KYC compliant")) {
-          errorMsg = "Exotel outbound calling requires telecom KYC verification. Inbound calls are live! Call 08047291019 directly from your mobile to speak with Maya.";
+          const fallbackDid = resolveSharedPlivoDid();
+          errorMsg = `Outbound calling requires telecom KYC verification. Inbound calls are live! Call ${fallbackDid} directly to speak with Maya.`;
         }
         return NextResponse.json(
           { error: errorMsg },

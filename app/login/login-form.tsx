@@ -31,13 +31,13 @@ function LoginFormInner() {
   const geoParam = searchParams.get("geo");
   const branchesParam = searchParams.get("branches");
   const trialParam = searchParams.get("trial");
+  const urlErrorParam = searchParams.get("error");
   const onboardingParams = new URLSearchParams();
   if (planParam) onboardingParams.set("plan", planParam);
   if (geoParam) onboardingParams.set("geo", geoParam);
   if (branchesParam) onboardingParams.set("branches", branchesParam);
   if (trialParam) onboardingParams.set("trial", trialParam);
   const onboardingQuery = onboardingParams.toString();
-  const onboardingUrl = onboardingQuery ? `/onboarding?${onboardingQuery}` : "/onboarding";
 
   const safeNext = (raw: string | null | undefined, fallback = "/app"): string => {
     const val = String(raw || "").trim();
@@ -46,6 +46,19 @@ function LoginFormInner() {
     }
     return val;
   };
+
+  const nextParam = safeNext(searchParams.get("next"), "");
+  const onboardingUrl = nextParam.startsWith("/onboarding")
+    ? nextParam
+    : onboardingQuery
+      ? `/onboarding?${onboardingQuery}`
+      : "/onboarding";
+
+  useEffect(() => {
+    if (urlErrorParam) {
+      setMessage(urlErrorParam);
+    }
+  }, [urlErrorParam]);
 
   useEffect(() => {
     // If redirected with an access token in the hash, establish session and redirect
@@ -133,7 +146,7 @@ function LoginFormInner() {
     try {
       const supabase = createClient();
       const nextTarget =
-        mode === "signup" || planParam
+        mode === "signup" || planParam || nextParam.startsWith("/onboarding")
           ? onboardingUrl
           : safeNext(searchParams.get("next"), "/app");
       const { error } = await supabase.auth.signInWithOAuth({

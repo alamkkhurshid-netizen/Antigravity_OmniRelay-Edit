@@ -88,6 +88,9 @@ export default async function OnboardingPage({
         .from("payment_gateway_connections")
         .select("provider, settlement_mode, status, account_label, upi_vpa")
         .eq("organization_id", existingOrgId)
+        .in("status", ["live", "test", "connected"])
+        .order("updated_at", { ascending: false })
+        .limit(1)
         .maybeSingle(),
       admin
         .from("channel_connections")
@@ -123,10 +126,13 @@ export default async function OnboardingPage({
       savedState.status === "completed" ||
       (savedState.pending_activation === false && savedState.status !== "in_progress" && savedState.status !== "deferred_integrations");
 
-    // Only bypass onboarding if subscription is active or onboarding explicitly completed
-    if (isCompleted && !returnSubscriptionId && ent?.status === "active") {
+    // Only bypass onboarding if completed and subscription/trial is active
+    if (isCompleted && !returnSubscriptionId && ["active", "trialing"].includes(String(ent?.status || ""))) {
       redirect("/app");
     }
+
+    const hydratedMandateVerified =
+      Boolean(savedState.mandate_verified) || String(ent?.mandate_verified || "") === "authorized";
 
     const hydratedBranches = normalizeBranchDrafts({
       count: Math.max(savedState.branch_count || 1, (branchLocs || []).length || 1),
@@ -149,6 +155,8 @@ export default async function OnboardingPage({
 
     initialState = {
       ...savedState,
+      mandate_verified: hydratedMandateVerified,
+      mandate_subscription_id: savedState.mandate_subscription_id || ent?.mandate_subscription_id || null,
       draft_clinic: {
         clinicName: savedState.draft_clinic?.clinicName || profile?.business_name || "",
         businessCategory: savedState.draft_clinic?.businessCategory || profile?.business_category || "Healthcare",

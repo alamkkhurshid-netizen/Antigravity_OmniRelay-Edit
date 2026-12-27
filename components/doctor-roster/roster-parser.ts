@@ -278,8 +278,29 @@ export async function parseRosterBuffer(buffer: ArrayBuffer): Promise<ParsedDoct
     }
     const weekdaysLabel = weekdays.map((d) => DAY_NAMES[d]).join(", ");
 
-    const startTime = row.start_time || row.start || row.from || "09:00";
-    const endTime = row.end_time || row.end || row.to || "17:00";
+  // Normalize 24h / 12h AM-PM / single-digit Excel time formats into HH:MM cleanly
+  const normalizeRosterTime = (raw: string | undefined, fallback: string): string => {
+    const s = String(raw || "").trim();
+    if (!s) return fallback;
+    const ampm = s.match(/^(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)$/i);
+    if (ampm) {
+      let hh = parseInt(ampm[1], 10);
+      const mm = ampm[2];
+      const mer = ampm[3].toUpperCase();
+      if (mer === "PM" && hh < 12) hh += 12;
+      if (mer === "AM" && hh === 12) hh = 0;
+      return `${String(hh).padStart(2, "0")}:${mm}`;
+    }
+    const hms = s.match(/^(\d{1,2}):(\d{2})(?::\d{2})?$/);
+    if (hms) {
+      const hh = Math.min(23, Math.max(0, parseInt(hms[1], 10)));
+      return `${String(hh).padStart(2, "0")}:${hms[2]}`;
+    }
+    return fallback;
+  };
+
+  const startTime = normalizeRosterTime(row.start_time || row.start || row.from, "09:00");
+  const endTime = normalizeRosterTime(row.end_time || row.end || row.to, "17:00");
     const slotDurationMinutes = parseInt(row.slot_duration_minutes || row.slot_duration || row.duration || "20", 10) || 20;
 
     return {

@@ -1091,7 +1091,7 @@ export function VoiceSetupWizard({
                       // Reliance Jio uses CDMA/LTE shortcodes (*401*number) with NO trailing '#'
                       // Airtel, Vi, BSNL use standard GSM MMI codes (*21*number#)
                       const activationCode = carrier === "jio" ? `*401*${targetNumber}` : `**61*${targetNumber}#`;
-                      const deactivationCode = carrier === "jio" ? "*402" : "##21#";
+                      const deactivationCode = carrier === "jio" ? "*402" : carrier === "bsnl" ? "##21#" : "##61#";
 
                       return (
                         <div className="space-y-2">

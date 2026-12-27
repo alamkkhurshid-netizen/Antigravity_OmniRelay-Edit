@@ -7,11 +7,22 @@ import { DEFAULT_SHARED_PLIVO_DID, sanitizeClinicVirtualDid } from "@/lib/voice/
 const LANGUAGE_CHOICES = ["English", "Hindi", "Bengali", "Tamil", "Telugu", "Marathi", "Gujarati", "Kannada"];
 
 const CARRIERS = [
-  { id: "airtel", label: "Airtel", codePrefix: "**61*", suffix: "#" },
-  { id: "jio", label: "Jio", codePrefix: "*401*", suffix: "" },
-  { id: "vi", label: "Vi (Vodafone Idea)", codePrefix: "**61*", suffix: "#" },
-  { id: "bsnl", label: "BSNL / Landline", codePrefix: "*21*", suffix: "#" },
+  { id: "airtel", label: "Airtel", codePrefix: "**61*", suffix: "#", deactivate: "##61#" },
+  { id: "jio", label: "Jio", codePrefix: "*401*", suffix: "", deactivate: "*402" },
+  { id: "vi", label: "Vi (Vodafone Idea)", codePrefix: "**61*", suffix: "#", deactivate: "##61#" },
+  { id: "bsnl", label: "BSNL / Landline", codePrefix: "*21*", suffix: "#", deactivate: "##21#" },
 ];
+
+const SPEECH_LANG_MAP: Record<string, string> = {
+  English: "en-IN",
+  Hindi: "hi-IN",
+  Bengali: "bn-IN",
+  Tamil: "ta-IN",
+  Telugu: "te-IN",
+  Marathi: "mr-IN",
+  Gujarati: "gu-IN",
+  Kannada: "kn-IN",
+};
 
 function buildDefaultGreeting(clinicName: string, botName: string) {
   return `Namaste! Thank you for calling ${clinicName || "our clinic"}. I am ${botName || "Maya"}, your automated clinic assistant. How may I book an appointment for you today?`;
@@ -30,6 +41,8 @@ export function VoiceStep({
   assignedVirtualNumber?: string | null;
   initialVoice?: {
     bot_name?: string;
+    preset?: "maya_female" | "aarav_male";
+    voice_id?: string;
     enabled_languages?: string[];
     greeting_message?: string;
     forwarding_carrier?: string;
@@ -38,6 +51,8 @@ export function VoiceStep({
   };
   onSave: (draftVoice: {
     bot_name: string;
+    preset: "maya_female" | "aarav_male";
+    voice_id: string;
     primary_language: string;
     enabled_languages: string[];
     greeting_message: string;
@@ -48,7 +63,9 @@ export function VoiceStep({
   onBack?: () => void;
 }) {
   const [botName, setBotName] = useState(initialVoice?.bot_name || "Maya");
-  const [voicePreset, setVoicePreset] = useState<"maya_female" | "aarav_male">("maya_female");
+  const [voicePreset, setVoicePreset] = useState<"maya_female" | "aarav_male">(
+    initialVoice?.preset === "aarav_male" || initialVoice?.bot_name === "Aarav" ? "aarav_male" : "maya_female"
+  );
   const [enabledLangs, setEnabledLangs] = useState<string[]>(
     initialVoice?.enabled_languages?.length ? initialVoice.enabled_languages : ["English", "Hindi"]
   );
@@ -128,6 +145,12 @@ export function VoiceStep({
         error?: string;
       };
 
+      if (!res.ok) {
+        setSampleStatus(json.error || "Could not load voice sample.");
+        setSampleLoading(false);
+        return;
+      }
+
       if (json.audioDataUrl) {
         const audio = new Audio(json.audioDataUrl);
         audioRef.current = audio;
@@ -137,8 +160,9 @@ export function VoiceStep({
           setSampleStatus("Could not play audio clip.");
         };
         setPlayingSample(true);
+        const speakerLabel = voicePreset === "aarav_male" ? "Aarav" : "Maya";
         setSampleStatus(
-          json.engine === "cartesia" ? "Playing live Maya Sonic-3 voice…" : "Playing Sarvam Indian voice…"
+          json.engine === "cartesia" ? `Playing live ${speakerLabel} Sonic-3 voice…` : `Playing ${speakerLabel} Sarvam Indian voice…`
         );
         await audio.play();
         setSampleLoading(false);
@@ -148,11 +172,11 @@ export function VoiceStep({
       // Clean browser speech synthesis fallback
       if (typeof window !== "undefined" && "speechSynthesis" in window) {
         const utter = new SpeechSynthesisUtterance(greeting);
-        utter.lang = enabledLangs[0] === "Hindi" ? "hi-IN" : "en-IN";
+        utter.lang = SPEECH_LANG_MAP[enabledLangs[0]] || "en-IN";
         utter.rate = 1.02;
         utter.onend = () => setPlayingSample(false);
         setPlayingSample(true);
-        setSampleStatus("Playing greeting preview…");
+        setSampleStatus("Playing browser speech preview…");
         window.speechSynthesis.speak(utter);
       } else {
         setSampleStatus(json.error || "Audio preview unavailable in this browser.");
@@ -168,7 +192,7 @@ export function VoiceStep({
   const cleanAssignedDid = sanitizeClinicVirtualDid(assignedVirtualNumber) || DEFAULT_SHARED_PLIVO_DID;
   const isDedicatedDid = cleanAssignedDid !== DEFAULT_SHARED_PLIVO_DID;
   const dialCode = `${activeCarrier.codePrefix}${cleanAssignedDid}${activeCarrier.suffix}`;
-  const deactivateCode = carrier === "jio" ? "*402" : "##21#";
+  const deactivateCode = activeCarrier.deactivate;
 
   return (
     <div className="space-y-4">
@@ -211,6 +235,7 @@ export function VoiceStep({
 
         <textarea
           rows={2}
+          maxLength={320}
           value={greeting}
           onChange={(e) => {
             setCustomEdited(true);
@@ -371,7 +396,9 @@ export function VoiceStep({
         <p className="text-[11px] text-slate-500 leading-relaxed">
           {carrier === "jio"
             ? `Jio tip: If *401*${cleanAssignedDid} fails, try without leading 0 (*401*${cleanAssignedDid.replace(/^0/, "")}) or Phone App -> Settings -> Call Forwarding -> Always / Unanswered -> ${cleanAssignedDid}. `
-            : `Forwards unanswered calls on ${clinicInboundPhone || "your clinic SIM"} to SynthyCon Plivo (${cleanAssignedDid}) -> Maya answers as ${clinicName || "your clinic"}.`}
+            : carrier === "bsnl"
+              ? `Forwards incoming calls on ${clinicInboundPhone || "your BSNL line"} to SynthyCon Plivo (${cleanAssignedDid}) -> Maya answers as ${clinicName || "your clinic"}.`
+              : `Forwards unanswered calls on ${clinicInboundPhone || "your clinic SIM"} to SynthyCon Plivo (${cleanAssignedDid}) -> Maya answers as ${clinicName || "your clinic"}.`}
           {!isDedicatedDid &&
             ` Ensure "Clinic Number Forwarding to AI" matches the SIM forwarding to ${cleanAssignedDid} for exact clinic routing.`}
         </p>
@@ -389,8 +416,12 @@ export function VoiceStep({
           type="button"
           onClick={() => {
             stopSample();
+            const chosenVoiceId =
+              voicePreset === "aarav_male" ? "694f9389-aac1-45b6-b726-9d9369183238" : "sonic-english-indian-1";
             onSave({
-              bot_name: botName.trim() || "Maya",
+              bot_name: botName.trim() || (voicePreset === "aarav_male" ? "Aarav" : "Maya"),
+              preset: voicePreset,
+              voice_id: chosenVoiceId,
               primary_language: enabledLangs[0] || "English",
               enabled_languages: enabledLangs,
               greeting_message: greeting.trim(),

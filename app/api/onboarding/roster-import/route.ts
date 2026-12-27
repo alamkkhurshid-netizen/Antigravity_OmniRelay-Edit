@@ -83,12 +83,26 @@ export async function POST(request: Request) {
     35 // Support up to 35 OPD chambers inside a hospital/clinic roster import
   );
 
-  // Clean up uncustomized placeholder provider when real onboarding doctors arrive
-  await admin
+  // Clean up uncustomized placeholder provider & any orphaned placeholder DOC link
+  const { data: placeholderResources } = await admin
     .from("booking_resources")
-    .delete()
+    .select("id")
     .eq("organization_id", organization.id)
     .eq("name", "Primary provider");
+
+  if (placeholderResources?.length) {
+    const phIds = placeholderResources.map((r) => r.id);
+    await admin
+      .from("doctor_clinic_links")
+      .delete()
+      .eq("organization_id", organization.id)
+      .in("resource_id", phIds);
+    await admin
+      .from("booking_resources")
+      .delete()
+      .eq("organization_id", organization.id)
+      .eq("name", "Primary provider");
+  }
 
   // Ensure every referenced chamber exists as an active business_location (up to cap)
   const { data: existingLocs } = await admin
@@ -121,20 +135,25 @@ export async function POST(request: Request) {
     };
   });
 
+  const remappedChambers: string[] = [];
   for (const ch of requestedChambers) {
     if (!existingByLower.has(ch.toLowerCase())) {
       if (existingByLower.size < maxAllowedLocations) {
         const { error: locErr } = await admin.from("business_locations").insert({
           organization_id: organization.id,
           name: ch,
-          location_type: "clinic",
+          location_type: "chamber",
           timezone: "Asia/Kolkata",
           created_by: user.id,
           active: true,
         });
         if (!locErr) {
           existingByLower.set(ch.toLowerCase(), ch);
+        } else {
+          remappedChambers.push(ch);
         }
+      } else {
+        remappedChambers.push(ch);
       }
     }
   }
@@ -149,8 +168,7 @@ export async function POST(request: Request) {
   const { data: existingDocs } = await admin
     .from("booking_resources")
     .select("name")
-    .eq("organization_id", organization.id)
-    .eq("active", true);
+    .eq("organization_id", organization.id);
   const existingDocNames = new Set((existingDocs ?? []).map((d) => String(d.name).trim().toLowerCase()));
 
   const newRowsOnly = rpcRows.filter((r) => r.doctor_name.length >= 2 && !existingDocNames.has(r.doctor_name.toLowerCase()));
@@ -180,9 +198,11 @@ export async function POST(request: Request) {
   }
 
   // Persist consultation fees & extra doctor metadata in parallel
+  const profileWarnings: string[] = [];
   await Promise.all(
     newRowsOnly.map(async (row) => {
-      if (row.consultation_fee || row.qualifications || row.registration_number || row.biography || row.experience_years || (row.languages && row.languages.length)) {
+      const hasFee = typeof row.consultation_fee === "number" && row.consultation_fee >= 0;
+      if (hasFee || row.qualifications || row.registration_number || row.biography || row.experience_years || (row.languages && row.languages.length)) {
         const { data: resRow } = await admin
           .from("booking_resources")
           .select("id")
@@ -192,8 +212,8 @@ export async function POST(request: Request) {
 
         if (resRow?.id) {
           const updatePayload: Record<string, unknown> = {};
-          if (typeof row.consultation_fee === "number" && row.consultation_fee >= 0) {
-            updatePayload.consultation_fee_paise = Math.round(row.consultation_fee * 100);
+          if (hasFee) {
+            updatePayload.consultation_fee_paise = Math.round(Number(row.consultation_fee) * 100);
           }
           if (row.qualifications) updatePayload.qualifications = row.qualifications;
           if (row.registration_number) updatePayload.registration_number = row.registration_number;
@@ -201,7 +221,23 @@ export async function POST(request: Request) {
           if (row.biography) updatePayload.biography = row.biography;
           if (row.languages && row.languages.length) updatePayload.languages = row.languages;
           if (Object.keys(updatePayload).length > 0) {
-            await admin.from("provider_profiles").update(updatePayload).eq("resource_id", resRow.id);
+            const { error: profErr } = await admin
+              .from("provider_profiles")
+              .update(updatePayload)
+              .eq("resource_id", resRow.id);
+            if (profErr && updatePayload.consultation_fee_paise !== undefined) {
+              // Retry without consultation_fee_paise if column migration hasn't run yet so other fields never drop
+              const { consultation_fee_paise: _omit, ...safePayload } = updatePayload;
+              if (Object.keys(safePayload).length > 0) {
+                const { error: retryErr } = await admin
+                  .from("provider_profiles")
+                  .update(safePayload)
+                  .eq("resource_id", resRow.id);
+                if (retryErr) profileWarnings.push(retryErr.message);
+              }
+            } else if (profErr) {
+              profileWarnings.push(profErr.message);
+            }
           }
         }
       }
@@ -218,5 +254,11 @@ export async function POST(request: Request) {
     ok: true,
     imported_count: resultObj.imported_count ?? newRowsOnly.length,
     total_doctors: totalDoctors ?? newRowsOnly.length,
+    warnings: [
+      ...(remappedChambers.length
+        ? [`Note: ${remappedChambers.join(", ")} mapped to ${defaultChamber} due to branch plan limit.`]
+        : []),
+      ...profileWarnings,
+    ],
   });
 }

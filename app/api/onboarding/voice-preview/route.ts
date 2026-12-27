@@ -29,10 +29,27 @@ const LANG_MAP: Record<string, { cartesia: string; sarvam: string }> = {
   Kannada: { cartesia: "kn", sarvam: "kn-IN" },
 };
 
+const previewBuckets = new Map<string, { count: number; resetAt: number }>();
+
+function allowVoicePreview(userId: string): boolean {
+  const now = Date.now();
+  const entry = previewBuckets.get(userId);
+  if (!entry || entry.resetAt <= now) {
+    previewBuckets.set(userId, { count: 1, resetAt: now + 600_000 });
+    return true;
+  }
+  if (entry.count >= 20) return false;
+  entry.count += 1;
+  return true;
+}
+
 export async function POST(request: Request) {
   const { user } = await getWorkspace();
   if (!user) {
     return NextResponse.json({ error: "Authentication required." }, { status: 401 });
+  }
+  if (!allowVoicePreview(user.id)) {
+    return NextResponse.json({ error: "Too many voice previews. Please wait a minute." }, { status: 429 });
   }
 
   const body = (await request.json().catch(() => ({}))) as {
@@ -55,6 +72,7 @@ export async function POST(request: Request) {
     try {
       const cRes = await fetch("https://api.cartesia.ai/tts/bytes", {
         method: "POST",
+        signal: AbortSignal.timeout(8000),
         headers: {
           "X-API-Key": cartesiaKey,
           "Cartesia-Version": "2025-04-16",
@@ -77,9 +95,11 @@ export async function POST(request: Request) {
             engine: "cartesia",
           });
         }
+      } else {
+        console.warn("[voice-preview] Cartesia status:", cRes.status);
       }
-    } catch {
-      // Fallback to Sarvam below
+    } catch (cErr) {
+      console.warn("[voice-preview] Cartesia fallback triggered:", cErr instanceof Error ? cErr.message : String(cErr));
     }
   }
 
@@ -89,6 +109,7 @@ export async function POST(request: Request) {
     try {
       const sRes = await fetch("https://api.sarvam.ai/text-to-speech", {
         method: "POST",
+        signal: AbortSignal.timeout(8000),
         headers: {
           "Content-Type": "application/json",
           "api-subscription-key": sarvamKey,
@@ -113,9 +134,11 @@ export async function POST(request: Request) {
             engine: "sarvam",
           });
         }
+      } else {
+        console.warn("[voice-preview] Sarvam status:", sRes.status);
       }
-    } catch {
-      // Fallback to browser synthesis cleanly
+    } catch (sErr) {
+      console.warn("[voice-preview] Sarvam fallback triggered:", sErr instanceof Error ? sErr.message : String(sErr));
     }
   }
 

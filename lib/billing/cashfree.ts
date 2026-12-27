@@ -244,7 +244,14 @@ export async function createCashfreeSubscription(
       plan_name: params.planName.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 40),
       plan_type: "PERIODIC",
       plan_amount: Number(params.amountInr.toFixed(2)),
-      plan_max_amount: Number((params.amountInr * 1.5).toFixed(2)),
+      // Keep base plans under RBI's ₹15,000 UPI AutoPay AFA ceiling within ₹15,000 max
+      // so banks don't reject sub-₹15k clinic plans for OTP/card-only limits.
+      plan_max_amount: Number(
+        (params.amountInr <= 15000
+          ? Math.min(15000, params.amountInr * 1.5)
+          : params.amountInr * 1.5
+        ).toFixed(2)
+      ),
       plan_max_cycles: 120,
       plan_intervals: 1,
       plan_currency: "INR",

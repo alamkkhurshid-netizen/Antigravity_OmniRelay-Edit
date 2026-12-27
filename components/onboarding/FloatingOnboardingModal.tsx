@@ -160,10 +160,14 @@ export function FloatingOnboardingModal({
       if (!raw) return;
       const saved = JSON.parse(raw) as OnboardingStatePayload;
       if (saved.status === "completed") return;
-      if (saved.selected_plan && !initialState?.selected_plan) setSelectedPlan(saved.selected_plan);
+      if (saved.selected_plan && !initialState?.selected_plan && !planWasPreselected) setSelectedPlan(saved.selected_plan);
       if (saved.billing_mode && !initialState?.billing_mode) setBillingChoice(saved.billing_mode);
       if (saved.draft_clinic?.clinicName && !clinicName) setClinicName(saved.draft_clinic.clinicName);
       if (saved.draft_clinic?.primaryPhone && !primaryPhone) setPrimaryPhone(saved.draft_clinic.primaryPhone);
+      if (saved.draft_clinic?.branches?.length && (!initialState?.draft_clinic?.branches || initialState.draft_clinic.branches.length === 0)) {
+        setBranches(saved.draft_clinic.branches);
+        setBranchCount(saved.draft_clinic.branches.length);
+      }
       if (saved.completed_steps?.length && (!initialState?.completed_steps || initialState.completed_steps.length === 0)) {
         setCompletedSteps(saved.completed_steps);
         const resumed = computeNextResumeStep({
@@ -225,6 +229,7 @@ export function FloatingOnboardingModal({
     primaryPhone,
     clinicMode,
     branchNames,
+    branches,
     googleReviewUrl,
     draftVoice,
   ]);
@@ -250,25 +255,39 @@ export function FloatingOnboardingModal({
           setVerifyingReturn(false);
           return;
         }
-        await fetch("/api/onboarding/trial-plan", {
+        const trialRes = await fetch("/api/onboarding/trial-plan", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             planId: selectedPlan,
-            mandateGateway: "cashfree",
-            mandateSubscriptionId: returnSubscriptionId,
             branchCount,
             includeGeoAddon,
             draftVoice,
           }),
         });
-        await persistProgress({
+        if (!trialRes.ok) {
+          const tErr = (await trialRes.json().catch(() => ({}))) as { error?: string };
+          if (!cancelled) {
+            setGlobalError(tErr.error || "Mandate verified, but plan activation had an issue. Please retry.");
+            setVerifyingReturn(false);
+          }
+          return;
+        }
+        const savedOk = await persistProgress({
           completedPatch: ["activation"],
           status: whatsappSkipped ? "deferred_integrations" : "completed",
           pendingActivation: false,
           mandateVerified: true,
           mandateSubscriptionId: returnSubscriptionId,
         });
+        if (!savedOk) {
+          if (!cancelled) setVerifyingReturn(false);
+          return;
+        }
+        try {
+          window.localStorage.removeItem(draftStorageKey);
+          window.localStorage.removeItem("synthycon_onboarding_draft_anon");
+        } catch { /* ignore */ }
         window.location.assign("/app");
       } catch (err) {
         if (!cancelled) {
@@ -329,9 +348,9 @@ export function FloatingOnboardingModal({
       draft_voice: opts.overrideDraftVoice ?? draftVoice,
     };
 
-    if (!orgId) return;
+    if (!orgId) return true;
 
-    await fetch("/api/onboarding/progress", {
+    const res = await fetch("/api/onboarding/progress", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -344,6 +363,19 @@ export function FloatingOnboardingModal({
         branches: branches.slice(0, branchCount),
       }),
     });
+    if (res.status === 401) {
+      setGlobalError("Your sign-in session expired. Redirecting to Sign In…");
+      window.setTimeout(() => {
+        window.location.assign(`/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
+      }, 900);
+      return false;
+    }
+    if (!res.ok) {
+      const errJson = (await res.json().catch(() => ({}))) as { error?: string };
+      setGlobalError(errJson.error || "Could not save onboarding progress. Please retry.");
+      return false;
+    }
+    return true;
   }
 
   function advanceFrom(stepId: OnboardingStepId) {
@@ -374,10 +406,11 @@ export function FloatingOnboardingModal({
         const { data: createdOrgId, error: rpcErr } = await supabase.rpc("complete_workspace_onboarding", {
           p_business_name: clinicName.trim(),
           p_business_category: businessCategory,
-          p_location_count: Math.min(5, Math.max(1, branchCount)),
+          p_location_count: 1,
           p_timezone: "Asia/Kolkata",
           p_clinic_mode: businessCategory === "Healthcare" ? clinicMode : null,
           p_primary_provider_name: "Primary provider",
+          p_is_practicing_doctor: false,
         });
         if (rpcErr || !createdOrgId) {
           setGlobalError(rpcErr?.message || "Could not create your clinic workspace.");
@@ -386,6 +419,9 @@ export function FloatingOnboardingModal({
         }
         activeOrgId = String(createdOrgId);
         setOrgId(activeOrgId);
+        try {
+          window.localStorage.removeItem("synthycon_onboarding_draft_anon");
+        } catch { /* ignore */ }
       }
 
       const nextIdx = steps.indexOf("identity") + 1;
@@ -433,14 +469,30 @@ export function FloatingOnboardingModal({
         setBusy(false);
         return;
       }
+      if (!progRes.ok) {
+        const errJson = (await progRes.json().catch(() => ({}))) as { error?: string };
+        setGlobalError(errJson.error || "Could not save clinic details. Please verify and retry.");
+        setBusy(false);
+        return;
+      }
 
       // Sync pre-filled free tier immediately if free was selected and this is the last step
       if (selectedPlan === "free" && steps.indexOf("identity") === steps.length - 1) {
-        await fetch("/api/onboarding/trial-plan", {
+        const freeRes = await fetch("/api/onboarding/trial-plan", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ planId: "free" }),
         });
+        if (!freeRes.ok) {
+          const fErr = (await freeRes.json().catch(() => ({}))) as { error?: string };
+          setGlobalError(fErr.error || "Could not activate Free tier. Please retry.");
+          setBusy(false);
+          return;
+        }
+        try {
+          window.localStorage.removeItem(draftStorageKey);
+          window.localStorage.removeItem("synthycon_onboarding_draft_anon");
+        } catch { /* ignore */ }
         window.location.assign("/app");
         return;
       }
@@ -523,11 +575,11 @@ export function FloatingOnboardingModal({
     <div
       className={
         mode === "resume_overlay"
-          ? "fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#071426]/65 p-3 sm:p-6 backdrop-blur-md"
-          : "min-h-screen flex items-center justify-center bg-gradient-to-br from-[#F5F7FA] via-white to-[#EEF0FA]/60 p-3 sm:p-6"
+          ? "fixed inset-0 z-50 flex items-start lg:items-center justify-center overflow-y-auto bg-[#071426]/65 p-3 sm:p-6 backdrop-blur-md"
+          : "min-h-screen flex items-start lg:items-center justify-center bg-gradient-to-br from-[#F5F7FA] via-white to-[#EEF0FA]/60 p-3 sm:p-6"
       }
     >
-      <div className="relative w-full max-w-[1020px] overflow-hidden rounded-3xl border border-slate-200/90 bg-white shadow-2xl shadow-[#071426]/15 lg:grid lg:grid-cols-[355px_1fr]">
+      <div className="my-auto relative w-full max-w-[1020px] overflow-hidden rounded-3xl border border-slate-200/90 bg-white shadow-2xl shadow-[#071426]/15 lg:grid lg:grid-cols-[355px_1fr] lg:max-h-[min(92dvh,800px)]">
         {/* Left: Figma-Inspired Live Clinic Suite Card on SynthyCon Deep Ink */}
         <LiveClinicSuiteCard
           planId={selectedPlan}
@@ -546,9 +598,9 @@ export function FloatingOnboardingModal({
         />
 
         {/* Right: Clean Single-Decision Action Canvas */}
-        <div className="flex flex-col justify-between p-6 sm:p-8 lg:min-h-[620px]">
+        <div className="flex flex-col justify-between p-6 sm:p-8 lg:min-h-[600px] lg:max-h-[min(92dvh,800px)]">
           {/* Quiet Header Bar */}
-          <div className="flex items-center justify-between gap-2 pb-4 border-b border-slate-100">
+          <div className="flex items-center justify-between gap-2 pb-4 border-b border-slate-100 shrink-0">
             <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
               {mode === "resume_overlay" ? "Resuming Clinic Setup" : "Clinic Setup"} · Step {activeIdx + 1} of {steps.length}
             </span>
@@ -557,7 +609,11 @@ export function FloatingOnboardingModal({
                 type="button"
                 onClick={async () => {
                   const dismissedUntil = new Date(Date.now() + 12 * 3600 * 1000).toISOString();
-                  await persistProgress({ dismissedUntil, status: "deferred_integrations" });
+                  await persistProgress({
+                    dismissedUntil,
+                    status: "deferred_integrations",
+                    pendingActivation: false,
+                  });
                   onCloseOverlay();
                 }}
                 className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-900 cursor-pointer"
@@ -567,8 +623,8 @@ export function FloatingOnboardingModal({
             )}
           </div>
 
-          {/* Step Body */}
-          <div className="my-auto py-4">
+          {/* Scrollable Step Body */}
+          <div className="flex-1 overflow-y-auto py-4 pr-1">
             {verifyingReturn ? (
               <div className="py-12 text-center space-y-2">
                 <div className="mx-auto size-8 animate-spin rounded-full border-4 border-[#2E37A4] border-t-transparent" />
@@ -731,7 +787,11 @@ export function FloatingOnboardingModal({
                       setWhatsappSkipped(true);
                       if (mode === "resume_overlay") {
                         const dismissedUntil = new Date(Date.now() + 12 * 3600 * 1000).toISOString();
-                        await persistProgress({ dismissedUntil, status: "deferred_integrations" });
+                        await persistProgress({
+                          dismissedUntil,
+                          status: "deferred_integrations",
+                          pendingActivation: false,
+                        });
                         onCloseOverlay?.();
                         return;
                       }

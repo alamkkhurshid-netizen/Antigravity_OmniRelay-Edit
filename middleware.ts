@@ -104,14 +104,14 @@ export async function middleware(request: NextRequest) {
   // Security Headers & Content Security Policy (S2-08, S2-09)
   const cspHeader = `
     default-src 'self';
-    script-src 'self' 'unsafe-eval' 'unsafe-inline' https://checkout.razorpay.com https://cdn.razorpay.com https://va.vercel-scripts.com https://connect.facebook.net https://sdk.cashfree.com;
-    style-src 'self' 'unsafe-inline' https://fonts.googleapis.com;
+    script-src 'self' 'unsafe-eval' 'unsafe-inline' https://checkout.razorpay.com https://cdn.razorpay.com https://va.vercel-scripts.com https://connect.facebook.net https://*.fbcdn.net https://sdk.cashfree.com;
+    style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://*.fbcdn.net;
     font-src 'self' https://fonts.gstatic.com data:;
     img-src 'self' data: blob: https:;
     media-src 'self' data: blob:;
     worker-src 'self' blob:;
     connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.razorpay.com https://*.razorpay.com https://*.sentry.io https://*.ingest.sentry.io https://*.ingest.us.sentry.io https://*.ingest.de.sentry.io https://*.vercel-insights.com https://graph.facebook.com https://*.facebook.com https://connect.facebook.net https://*.cashfree.com https://cal.com https://*.cal.com;
-    frame-src 'self' https://api.razorpay.com https://checkout.razorpay.com https://www.facebook.com https://web.facebook.com https://*.cashfree.com https://cal.com https://*.cal.com;
+    frame-src 'self' https://api.razorpay.com https://checkout.razorpay.com https://www.facebook.com https://web.facebook.com https://business.facebook.com https://m.facebook.com https://*.cashfree.com https://cal.com https://*.cal.com;
     object-src 'none';
     base-uri 'self';
     form-action 'self' https://api.razorpay.com https://checkout.razorpay.com https://*.cashfree.com;

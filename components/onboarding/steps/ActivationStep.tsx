@@ -13,7 +13,7 @@ import { calculateGeoBundleQuote, type SubscriptionPlanId } from "@/lib/billing/
 
 declare global {
   interface Window {
-    Razorpay?: new (opts: Record<string, unknown>) => { open: () => void };
+    Razorpay?: new (options: Record<string, unknown>) => { open: () => void };
   }
 }
 
@@ -174,11 +174,17 @@ export function ActivationStep({
           setBusy(false);
           return;
         }
-        await fetch("/api/onboarding/trial-plan", {
+        const trialRes = await fetch("/api/onboarding/trial-plan", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ planId, branchCount, includeGeoAddon, draftVoice }),
         });
+        if (!trialRes.ok) {
+          const tErr = (await trialRes.json().catch(() => ({}))) as { error?: string };
+          setError(tErr.error || "Payment verified, but workspace config save failed. Please retry.");
+          setBusy(false);
+          return;
+        }
         onActivated({ status: "active" });
         return;
       }
@@ -187,7 +193,7 @@ export function ActivationStep({
       if (order.gateway === "razorpay_subscription" || order.gateway === "razorpay") {
         await loadRazorpay();
         if (!window.Razorpay) throw new Error("Razorpay checkout is unavailable.");
-        new window.Razorpay({
+        const rzp = new window.Razorpay({
           key: order.key_id,
           ...(order.subscription_id
             ? { subscription_id: order.subscription_id }
@@ -198,35 +204,46 @@ export function ActivationStep({
             : `${order.plan_name} · Monthly Auto-Debit`,
           theme: { color: "#2E37A4" },
           handler: async (rsp: Record<string, unknown>) => {
-            setStatusNote("Confirming mandate & flipping clinic live…");
-            const verifyRes = await fetch("/api/billing/verify", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify(rsp),
-            });
-            const confirmed = (await verifyRes.json().catch(() => ({}))) as { error?: string };
-            if (!verifyRes.ok) {
-              setError(confirmed.error || "Mandate verification failed.");
+            try {
+              setStatusNote("Confirming mandate & flipping clinic live…");
+              const verifyRes = await fetch("/api/billing/verify", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(rsp),
+              });
+              const confirmed = (await verifyRes.json().catch(() => ({}))) as { error?: string };
+              if (!verifyRes.ok) {
+                setError(confirmed.error || "Mandate verification failed.");
+                setBusy(false);
+                setStatusNote("");
+                return;
+              }
+              const trialRes = await fetch("/api/onboarding/trial-plan", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  planId,
+                  branchCount,
+                  includeGeoAddon,
+                  draftVoice,
+                }),
+              });
+              if (!trialRes.ok) {
+                const tErr = (await trialRes.json().catch(() => ({}))) as { error?: string };
+                setError(tErr.error || "Mandate verified, but activating clinic config failed.");
+                setBusy(false);
+                setStatusNote("");
+                return;
+              }
+              onActivated({
+                subscriptionId: order.subscription_id || null,
+                status: isTrial ? "trialing" : "active",
+              });
+            } catch (handlerErr) {
+              setError(handlerErr instanceof Error ? handlerErr.message : "Network error confirming mandate.");
               setBusy(false);
               setStatusNote("");
-              return;
             }
-            await fetch("/api/onboarding/trial-plan", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                planId,
-                mandateGateway: "razorpay",
-                mandateSubscriptionId: order.subscription_id || null,
-                branchCount,
-                includeGeoAddon,
-                draftVoice,
-              }),
-            });
-            onActivated({
-              subscriptionId: order.subscription_id || null,
-              status: isTrial ? "trialing" : "active",
-            });
           },
           modal: {
             ondismiss: () => {
@@ -234,7 +251,14 @@ export function ActivationStep({
               setStatusNote("");
             },
           },
-        }).open();
+        });
+        (rzp as { open: () => void; on?: (event: string, cb: (res: unknown) => void) => void }).on?.("payment.failed", (failRsp: unknown) => {
+          const desc = (failRsp as { error?: { description?: string } } | null)?.error?.description;
+          setError(desc || "Payment or AutoPay mandate authorization failed.");
+          setBusy(false);
+          setStatusNote("");
+        });
+        rzp.open();
         return;
       }
 
@@ -337,6 +361,8 @@ export function ActivationStep({
             {billingChoice === "trial_7d"
               ? `RBI ₹1 refundable Card / UPI AutoPay verification. Auto-debit of ₹${totalInr.toLocaleString("en-IN")}/mo starts on ${chargeDateLabel} — cancel free anytime in 1 click from Billing.`
               : `Auto-debit of ₹${totalInr.toLocaleString("en-IN")}/mo via UPI AutoPay or Card keeps Voice & WhatsApp live without interruption. Cancel anytime.`}
+            {totalInr >= 15000 &&
+              " Note: Plans at or above ₹15,000/mo exceed RBI's standard UPI AutoPay ceiling — please use a Debit/Credit Card or eNACH inside checkout."}
           </span>
         </p>
 

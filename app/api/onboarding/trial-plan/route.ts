@@ -5,6 +5,8 @@ import { normalizePlanId, SAAS_PLANS } from "@/lib/billing/subscription";
 
 interface DraftVoicePayload {
   bot_name?: string;
+  voice_id?: string;
+  preset?: "maya_female" | "aarav_male";
   primary_language?: string;
   enabled_languages?: string[];
   greeting_message?: string;
@@ -12,6 +14,24 @@ interface DraftVoicePayload {
   receptionist_phone?: string;
   forwarding_phone_number?: string;
   google_review_url?: string;
+}
+
+const VOICE_LABEL_TO_BCP47: Record<string, string> = {
+  English: "en-IN",
+  Hindi: "hi-IN",
+  Bengali: "bn-IN",
+  Tamil: "ta-IN",
+  Telugu: "te-IN",
+  Marathi: "mr-IN",
+  Gujarati: "gu-IN",
+  Kannada: "kn-IN",
+};
+
+function toBcp47Lang(raw?: string): string {
+  const clean = String(raw || "").trim();
+  if (!clean) return "en-IN";
+  if (/^[a-z]{2}-[A-Z]{2}$/.test(clean)) return clean;
+  return VOICE_LABEL_TO_BCP47[clean] || "en-IN";
 }
 
 export async function POST(request: Request) {
@@ -37,13 +57,16 @@ export async function POST(request: Request) {
   const admin = createAdminClient();
   const { data: ent } = await admin
     .from("entitlements")
-    .select("status, mandate_subscription_id")
+    .select("plan_id, status, mandate_gateway, mandate_subscription_id, mandate_status")
     .eq("organization_id", organization.id)
     .maybeSingle();
 
-  // For Free tier, invoke activate_free_saas_plan cleanly
+  // Never allow client callers to spoof a "free" downgrade over an active paid plan,
+  // and never trust client-supplied mandate IDs (verified exclusively via /api/billing/verify|webhook).
   let activationResult: unknown = null;
-  if (normalizedPlan === "free") {
+  if (ent?.status === "active" && ent?.plan_id && ent.plan_id !== "free") {
+    activationResult = { status: "active", plan_id: ent.plan_id };
+  } else if (normalizedPlan === "free") {
     const { data, error } = await admin.rpc("activate_free_saas_plan", {
       p_organization_id: organization.id,
     });
@@ -52,14 +75,15 @@ export async function POST(request: Request) {
     }
     activationResult = data;
   } else if (ent?.status === "active") {
-    // Already paid/active via direct checkout -> keep active & apply voice defaults cleanly
     activationResult = { status: "active", plan_id: normalizedPlan };
   } else {
+    const verifiedExistingMandate =
+      ent?.mandate_status === "authorized" ? ent?.mandate_subscription_id || null : null;
     const { data, error } = await admin.rpc("set_initial_trial_plan", {
       p_organization_id: organization.id,
       p_plan_id: normalizedPlan,
-      p_mandate_gateway: body.mandateGateway || null,
-      p_mandate_subscription_id: body.mandateSubscriptionId || ent?.mandate_subscription_id || null,
+      p_mandate_gateway: verifiedExistingMandate ? ent?.mandate_gateway || null : null,
+      p_mandate_subscription_id: verifiedExistingMandate,
       p_branch_count: Math.max(1, Math.min(25, Number(body.branchCount || 1))),
       p_include_geo_addon: Boolean(body.includeGeoAddon),
     });
@@ -69,10 +93,15 @@ export async function POST(request: Request) {
     activationResult = data;
   }
 
-  // Auto-apply Maya Voice AI defaults/draft right when plan activates (zero post-onboarding settings!)
+  const { data: refreshedEnt } = await admin
+    .from("entitlements")
+    .select("plan_id, mandate_status")
+    .eq("organization_id", organization.id)
+    .maybeSingle();
+  const effectivePlan = SAAS_PLANS[normalizePlanId(refreshedEnt?.plan_id || normalizedPlan)];
   const hasVoice =
-    planDef.features.includes("voice_ai_agent") ||
-    normalizedPlan === "payg";
+    effectivePlan.features.includes("voice_ai_agent") ||
+    effectivePlan.id === "payg";
   if (hasVoice) {
     const [{ data: org }, { data: profile }] = await Promise.all([
       admin.from("organizations").select("name").eq("id", organization.id).maybeSingle(),
@@ -81,20 +110,26 @@ export async function POST(request: Request) {
     const stateDraft = ((profile?.onboarding_state as Record<string, unknown> | null)?.draft_voice || {}) as DraftVoicePayload;
     const voiceInput: DraftVoicePayload = { ...stateDraft, ...(body.draftVoice || {}) };
     const clinicName = org?.name || "Synthycon Clinic";
-    const botName = (voiceInput.bot_name || "Maya").trim();
-    const langs = Array.isArray(voiceInput.enabled_languages) && voiceInput.enabled_languages.length
+    const resolvedVoiceId =
+      voiceInput.voice_id?.trim() ||
+      (voiceInput.preset === "aarav_male" ? "694f9389-aac1-45b6-b726-9d9369183238" : "sonic-english-indian-1");
+    const botName = (voiceInput.bot_name || (voiceInput.preset === "aarav_male" ? "Aarav" : "Maya")).trim();
+    const rawLangs = Array.isArray(voiceInput.enabled_languages) && voiceInput.enabled_languages.length
       ? voiceInput.enabled_languages
       : ["English", "Hindi"];
+    const langs = Array.from(new Set(rawLangs.map((l) => toBcp47Lang(l))));
+    const primaryLang = toBcp47Lang(voiceInput.primary_language || rawLangs[0]);
     const greeting =
       (voiceInput.greeting_message || "").trim() ||
       `Namaste! Thank you for calling ${clinicName}. I am ${botName}, your automated assistant. How can I help you with an appointment today?`;
 
-    await admin.from("voice_agent_configs").upsert(
+    const { error: voiceErr } = await admin.from("voice_agent_configs").upsert(
       {
         org_id: organization.id,
         clinic_name: clinicName,
         bot_name: botName,
-        primary_language: voiceInput.primary_language || langs[0] || "English",
+        voice_id: resolvedVoiceId,
+        primary_language: primaryLang,
         auto_language_switch: true,
         enabled_languages: langs,
         greeting_message: greeting,
@@ -108,6 +143,9 @@ export async function POST(request: Request) {
       },
       { onConflict: "org_id" }
     );
+    if (voiceErr) {
+      return NextResponse.json({ error: `Trial activated, but voice config failed to save: ${voiceErr.message}` }, { status: 500 });
+    }
   }
 
   return NextResponse.json({ ok: true, trial: activationResult });

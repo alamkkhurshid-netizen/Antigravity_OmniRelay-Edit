@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { Banknote, Check, CheckCircle2, CreditCard, QrCode } from "lucide-react";
 
+const UPI_VPA_RE = /^[a-zA-Z0-9._-]{2,64}@[a-zA-Z0-9]{2,32}$/;
+
 export function PaymentsStep({
   clinicName,
   alreadyConnectedLabel,
@@ -14,12 +16,21 @@ export function PaymentsStep({
   onSaved: (summaryLabel: string) => void;
   onBack?: () => void;
 }) {
-  const [enableUpi, setEnableUpi] = useState(true);
-  const [enablePayAtClinic, setEnablePayAtClinic] = useState(true);
-  const [enableGateway, setEnableGateway] = useState(false);
+  const isPayAtClinicOnlyExisting = alreadyConnectedLabel === "Pay at Clinic";
+  const hasExistingOnline = Boolean(alreadyConnectedLabel && !isPayAtClinicOnlyExisting);
+  const initialVpaMatch = alreadyConnectedLabel?.match(/\(([^)@]+@[^)]+)\)/);
 
-  const [upiVpa, setUpiVpa] = useState("");
-  const [gatewayProvider, setGatewayProvider] = useState<"razorpay" | "cashfree">("razorpay");
+  const [enableUpi, setEnableUpi] = useState(!alreadyConnectedLabel || Boolean(initialVpaMatch));
+  const [enablePayAtClinic, setEnablePayAtClinic] = useState(true);
+  const [enableGateway, setEnableGateway] = useState(
+    Boolean(hasExistingOnline && /razorpay|cashfree/i.test(alreadyConnectedLabel || ""))
+  );
+
+  const [upiVpa, setUpiVpa] = useState(initialVpaMatch?.[1] || "");
+  const [gatewayProvider, setGatewayProvider] = useState<"razorpay" | "cashfree">(
+    /cashfree/i.test(alreadyConnectedLabel || "") ? "cashfree" : "razorpay"
+  );
+  const [cashfreeMode, setCashfreeMode] = useState<"live" | "test">("live");
   const [publicKeyId, setPublicKeyId] = useState("");
   const [secretKey, setSecretKey] = useState("");
   const [busy, setBusy] = useState(false);
@@ -65,12 +76,12 @@ export function PaymentsStep({
       return;
     }
 
-    if (enableUpi && !upiVpa.includes("@") && !alreadyConnectedLabel) {
+    if (enableUpi && !UPI_VPA_RE.test(upiVpa.trim()) && !hasExistingOnline) {
       setError("Enter a valid Clinic UPI ID (e.g. apolloclinic@okhdfcbank), or uncheck Direct Clinic UPI.");
       return;
     }
 
-    if (enableGateway && (!publicKeyId.trim() || !secretKey.trim())) {
+    if (enableGateway && (!publicKeyId.trim() || !secretKey.trim()) && !hasExistingOnline) {
       setError("Enter both Public Key ID and Secret Key for your gateway, or uncheck Razorpay / Cashfree.");
       return;
     }
@@ -99,8 +110,8 @@ export function PaymentsStep({
         return;
       }
 
-      // Case 2: Online option(s) enabled (Direct UPI and/or Razorpay/Cashfree), optionally combined with Pay at Clinic
-      if (enableUpi && upiVpa.includes("@")) {
+      // Case 2: Online option enabled (Direct UPI OR Razorpay/Cashfree), optionally combined with Pay at Clinic
+      if (enableUpi && UPI_VPA_RE.test(upiVpa.trim())) {
         const resUpi = await fetch("/api/settings/payment-account", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -119,9 +130,8 @@ export function PaymentsStep({
           return;
         }
         labels.push(`UPI (${upiVpa.trim()})`);
-      }
-
-      if (enableGateway) {
+      } else if (enableGateway && publicKeyId.trim() && secretKey.trim()) {
+        const gwMode = gatewayProvider === "cashfree" ? cashfreeMode : publicKeyId.trim().startsWith("rzp_test_") ? "test" : "live";
         const resGw = await fetch("/api/settings/payment-account", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -130,7 +140,7 @@ export function PaymentsStep({
             settlementMode: "direct_byo",
             publicKeyId: publicKeyId.trim(),
             secretKey: secretKey.trim(),
-            mode: "live",
+            mode: gwMode,
             allowPayAtClinic: enablePayAtClinic,
           }),
         });
@@ -141,12 +151,26 @@ export function PaymentsStep({
           return;
         }
         labels.push(gatewayProvider === "razorpay" ? "Razorpay" : "Cashfree");
+      } else if (hasExistingOnline && alreadyConnectedLabel) {
+        // Keep existing online connection, still explicitly update Pay at Clinic preference
+        const resToggle = await fetch("/api/settings/payment-account", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            updatePayAtClinicOnly: true,
+            allowPayAtClinic: enablePayAtClinic,
+          }),
+        });
+        if (!resToggle.ok) {
+          const json = (await resToggle.json().catch(() => ({}))) as { error?: string };
+          setError(json.error || "Could not update Pay at Clinic option.");
+          setBusy(false);
+          return;
+        }
+        labels.push(alreadyConnectedLabel.replace(/\s*\+\s*Pay at Clinic$/i, "").trim());
       }
 
-      if (labels.length === 0 && alreadyConnectedLabel) {
-        labels.push(alreadyConnectedLabel);
-      }
-      if (enablePayAtClinic) {
+      if (enablePayAtClinic && !labels.some((l) => /Pay at Clinic/i.test(l))) {
         labels.push("Pay at Clinic");
       }
 
@@ -260,9 +284,9 @@ export function PaymentsStep({
 
       {enableGateway && (
         <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-2.5">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs font-semibold text-slate-800">Direct Gateway Credentials</span>
-            <div className="flex gap-1.5">
+            <div className="flex items-center gap-1.5">
               {(["razorpay", "cashfree"] as const).map((gw) => (
                 <button
                   key={gw}
@@ -275,6 +299,16 @@ export function PaymentsStep({
                   {gw}
                 </button>
               ))}
+              {gatewayProvider === "cashfree" && (
+                <select
+                  value={cashfreeMode}
+                  onChange={(e) => setCashfreeMode(e.target.value as "live" | "test")}
+                  className="h-7 rounded-lg border border-slate-300 bg-white px-2 text-[11px] font-semibold text-slate-700"
+                >
+                  <option value="live">Live</option>
+                  <option value="test">Sandbox</option>
+                </select>
+              )}
             </div>
           </div>
           <div className="grid gap-2 sm:grid-cols-2">

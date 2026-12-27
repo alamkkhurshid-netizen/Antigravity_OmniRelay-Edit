@@ -101,11 +101,45 @@ export async function POST(request: Request) {
   const admin = createAdminClient();
 
   if (body.payAtClinicOnly || String(body.provider ?? "").toLowerCase() === "pay_at_clinic") {
-    await admin
-      .from("provider_location_services")
-      .update({ allowed_payment_modes: ["pay_at_location"] })
-      .eq("organization_id", gate.organization.id);
+    const [{ error: disableErr }, { error: svcErr }] = await Promise.all([
+      admin
+        .from("payment_gateway_connections")
+        .update({ status: "disabled", updated_at: new Date().toISOString() })
+        .eq("organization_id", gate.organization.id)
+        .in("status", ["test", "live"]),
+      admin
+        .from("provider_location_services")
+        .update({
+          payment_mode: "pay_at_location",
+          allowed_payment_modes: ["pay_at_location"],
+          deposit_paise: null,
+        })
+        .eq("organization_id", gate.organization.id),
+    ]);
+    if (disableErr || svcErr) {
+      return NextResponse.json(
+        { error: disableErr?.message || svcErr?.message || "Could not update Pay at Clinic mode." },
+        { status: 500 }
+      );
+    }
     return NextResponse.json({ ok: true, pay_at_clinic_only: true, allowed_payment_modes: ["pay_at_location"] });
+  }
+
+  // Allow updating "also allow Pay at Clinic" toggle on an already active gateway/UPI without requiring secrets again
+  if ((body as { updatePayAtClinicOnly?: boolean }).updatePayAtClinicOnly) {
+    const nextModes = allowPayAtClinic ? ["pay_at_location", "full_online"] : ["full_online"];
+    const { error: svcErr } = await admin
+      .from("provider_location_services")
+      .update({
+        payment_mode: allowPayAtClinic ? "pay_at_location" : "full_online",
+        allowed_payment_modes: nextModes,
+        deposit_paise: null,
+      })
+      .eq("organization_id", gate.organization.id);
+    if (svcErr) {
+      return NextResponse.json({ error: svcErr.message }, { status: 400 });
+    }
+    return NextResponse.json({ ok: true, allowed_payment_modes: nextModes });
   }
 
   const provider = String(body.provider ?? "").trim().toLowerCase();
@@ -238,10 +272,17 @@ export async function POST(request: Request) {
   }
 
   const nextModes = allowPayAtClinic ? ["pay_at_location", "full_online"] : ["full_online"];
-  await admin
+  const { error: svcUpdateErr } = await admin
     .from("provider_location_services")
-    .update({ allowed_payment_modes: nextModes })
+    .update({
+      payment_mode: allowPayAtClinic ? "pay_at_location" : "full_online",
+      allowed_payment_modes: nextModes,
+      deposit_paise: null,
+    })
     .eq("organization_id", gate.organization.id);
+  if (svcUpdateErr) {
+    return NextResponse.json({ error: svcUpdateErr.message }, { status: 400 });
+  }
 
   return NextResponse.json({ ok: true, connection: saved, allowed_payment_modes: nextModes });
 }

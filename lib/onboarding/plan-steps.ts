@@ -77,7 +77,7 @@ export const ONBOARDING_PLAN_CARDS: OnboardingPlanCard[] = [
     voiceMinutes: 0,
     maxBranches: 1,
     summary: "WhatsApp Concierge, Live Queue, Care Pass & Digital Rx",
-    highlights: ["1,500 WA chats/mo (0% markup)", "Up to 2 doctors · 1 branch", "Care Pass PWA & Patient UPI"],
+    highlights: ["1,500 WA chats/mo (0% markup)", "Unlimited doctors · 1 branch", "Care Pass PWA & Patient UPI"],
     hasVoice: false,
     hasWhatsapp: true,
     hasPayments: true,
@@ -88,9 +88,9 @@ export const ONBOARDING_PLAN_CARDS: OnboardingPlanCard[] = [
     name: "Voice Flex (PAYG)",
     monthlyInr: 1499,
     voiceMinutes: 0,
-    maxBranches: 2,
+    maxBranches: 1,
     summary: "Clinic Core + Pay-as-you-go Maya Voice AI (₹6.50/min)",
-    highlights: ["Maya AI Call Pickup (₹6.50/min)", "Unlimited doctors · 2 branches", "MOM Follow-Up Automation"],
+    highlights: ["Maya AI Call Pickup (₹6.50/min)", "Unlimited doctors · 1 branch", "MOM Follow-Up Automation"],
     hasVoice: true,
     hasWhatsapp: true,
     hasPayments: true,
@@ -167,9 +167,9 @@ export const ONBOARDING_PLAN_CARDS: OnboardingPlanCard[] = [
     name: "AI Search (GEO/AEO)",
     monthlyInr: 4999,
     voiceMinutes: 0,
-    maxBranches: 5,
+    maxBranches: 1,
     summary: "Rank your clinic on ChatGPT, Gemini & Google Maps without CRM",
-    highlights: ["Google Review & GEO audits", "Up to 5 branch listings", "Local Schema + AEO visibility"],
+    highlights: ["Google Review & GEO audits", "1 primary clinic + add-on branches", "Local Schema + AEO visibility"],
     hasVoice: false,
     hasWhatsapp: false,
     hasPayments: false,
@@ -301,9 +301,9 @@ export function computeNextResumeStep(params: {
   const completed = new Set(params.state?.completed_steps ?? []);
   const skipped = new Set(params.state?.skipped_steps ?? []);
 
-  // If workspace already cleared activation (`pending_activation === false`) and is resuming inside /app,
-  // focus on any deferred integrations (such as WhatsApp) not yet connected.
-  if (params.state?.status === "deferred_integrations") {
+  // Only jump straight to deferred integrations once activation itself is cleared.
+  // If pending_activation !== false, finish Step 7 activation first!
+  if (params.state?.status === "deferred_integrations" && params.state?.pending_activation === false) {
     for (const s of skipped) {
       if (s === "whatsapp" && params.whatsappConnected) continue;
       if (s === "payments" && params.paymentConnected) continue;

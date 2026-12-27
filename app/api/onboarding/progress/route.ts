@@ -49,6 +49,9 @@ export async function GET() {
       .from("payment_gateway_connections")
       .select("provider, settlement_mode, status, account_label, upi_vpa")
       .eq("organization_id", organization.id)
+      .in("status", ["live", "test", "connected"])
+      .order("updated_at", { ascending: false })
+      .limit(1)
       .maybeSingle(),
     admin
       .from("channel_connections")
@@ -172,6 +175,9 @@ export async function POST(request: Request) {
       .order("created_at", { ascending: true });
 
     const existingList = existingLocs ?? [];
+    const claimedIds = new Set<string>();
+    const branchSyncWarnings: string[] = [];
+
     for (let idx = 0; idx < incomingBranches.length; idx++) {
       const b = incomingBranches[idx];
       const branchName = String(b?.name || (idx === 0 ? "Clinic 1" : `Branch ${idx + 1}`)).trim();
@@ -185,12 +191,16 @@ export async function POST(request: Request) {
       if (b?.postalCode?.trim()) addrJson.postal_code = b.postalCode.trim();
 
       const matchedByName = existingList.find(
-        (l) => String(l.name).trim().toLowerCase() === branchName.toLowerCase()
+        (l) => !claimedIds.has(l.id) && String(l.name).trim().toLowerCase() === branchName.toLowerCase()
       );
-      const targetRow = matchedByName || (idx === 0 ? existingList[0] : undefined);
+      const fallbackUnclaimed = existingList.find(
+        (l, eIdx) => eIdx === idx && !claimedIds.has(l.id) && /^(clinic|chamber|branch)\s+\d+$/i.test(String(l.name).trim())
+      );
+      const targetRow = matchedByName || fallbackUnclaimed || (idx === 0 ? existingList[0] : undefined);
 
       if (targetRow) {
-        await admin
+        claimedIds.add(targetRow.id);
+        const { error: updErr } = await admin
           .from("business_locations")
           .update({
             name: branchName,
@@ -202,20 +212,35 @@ export async function POST(request: Request) {
           })
           .eq("id", targetRow.id)
           .eq("organization_id", orgId);
+        if (updErr) branchSyncWarnings.push(updErr.message);
       } else {
-        await admin.from("business_locations").insert({
-          organization_id: orgId,
-          name: branchName,
-          location_type: idx === 0 ? "clinic" : "branch",
-          timezone: "Asia/Kolkata",
-          phone: body.primaryPhone?.trim() || null,
-          address: addrJson,
-          google_review_url: safeUrl,
-          google_maps_url: safeUrl,
-          created_by: user.id,
-          active: true,
-        });
+        const { data: insertedLoc, error: insErr } = await admin
+          .from("business_locations")
+          .insert({
+            organization_id: orgId,
+            name: branchName,
+            location_type: idx === 0 ? "clinic" : "branch",
+            timezone: "Asia/Kolkata",
+            phone: body.primaryPhone?.trim() || null,
+            address: addrJson,
+            google_review_url: safeUrl,
+            google_maps_url: safeUrl,
+            created_by: user.id,
+            active: true,
+          })
+          .select("id")
+          .maybeSingle();
+        if (insertedLoc?.id) claimedIds.add(insertedLoc.id);
+        // If branch limit applies pre-activation, branches are persisted in onboarding_state
+        // and auto-created by set_initial_trial_plan once the plan activates in Step 7.
+        if (insErr && !/Branch limit reached/i.test(insErr.message)) {
+          branchSyncWarnings.push(insErr.message);
+        }
       }
+    }
+
+    if (branchSyncWarnings.length > 0) {
+      console.warn("[onboarding/progress] Branch sync notes:", branchSyncWarnings);
     }
   }
 

@@ -20,7 +20,21 @@ export default function AuthConfirmPage() {
       ? `${nextPath}${nextPath.includes("?") ? "&" : "?"}_vercel_share=${encodeURIComponent(shareParam)}`
       : nextPath;
 
-    // 1. Check if token_hash is in query params (server OTP flow)
+    // 1. Check PKCE authorization code flow (if Supabase delivers ?code=... to /auth/confirm)
+    const authCode = urlParams.get("code");
+    if (authCode) {
+      supabase.auth.exchangeCodeForSession(authCode).then(({ data, error: codeErr }) => {
+        if (!active) return;
+        if (codeErr) {
+          setError(codeErr.message);
+        } else if (data.session) {
+          window.location.assign(nextUrl);
+        }
+      });
+      return;
+    }
+
+    // 1b. Check if token_hash is in query params (server OTP flow)
     const tokenHash = urlParams.get("token_hash");
     const type = (urlParams.get("type") as "magiclink" | "email" | "signup" | "invite" | "recovery") || "magiclink";
 

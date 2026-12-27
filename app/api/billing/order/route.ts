@@ -38,14 +38,38 @@ export async function POST(request: Request) {
   const isTrialMandate = Boolean(input.is_trial);
   const billingMode = isTrialMandate ? "autopay" : (input.billing_mode || "monthly");
   const firstChargeDate = isTrialMandate ? new Date(Date.now() + 7 * 24 * 60 * 60 * 1000) : null;
-  const appBaseUrl = (process.env.NEXT_PUBLIC_APP_URL || "https://care.synthycon.com").replace(/\/+$/, "");
+
+  // Keep return_url on the same allowlisted origin the clinic owner signed in on so
+  // Supabase host-only auth cookies remain valid across Cashfree redirect return.
+  let appBaseUrl = (process.env.NEXT_PUBLIC_APP_URL || "https://care.synthycon.com").replace(/\/+$/, "");
+  try {
+    const reqOrigin = new URL(request.url).origin;
+    const reqHost = new URL(reqOrigin).hostname.toLowerCase();
+    if (
+      reqHost === "synthycon.com" ||
+      reqHost === "www.synthycon.com" ||
+      reqHost === "care.synthycon.com" ||
+      reqHost === "localhost" ||
+      reqHost === "127.0.0.1" ||
+      reqHost.endsWith(".vercel.app")
+    ) {
+      appBaseUrl = reqOrigin;
+    }
+  } catch {
+    // keep env default
+  }
+
   const safeReturnUrl =
     typeof input.return_url === "string" && input.return_url.startsWith("/") && !input.return_url.startsWith("//")
       ? `${appBaseUrl}${input.return_url}`
       : `${appBaseUrl}/app/billing?subscription_id={subscription_id}`;
   const customerGstin = input.gstin?.trim().toUpperCase().slice(0, 20) || null;
   const admin = createAdminClient(supabaseUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
-  const { data: plan } = await admin.from("saas_plans").select("id,name,monthly_price_paise,currency,conversations_quota").eq("id", String(input.plan_id ?? "")).eq("active", true).maybeSingle();
+  const [{ data: plan }, { data: ownerProfile }] = await Promise.all([
+    admin.from("saas_plans").select("id,name,monthly_price_paise,currency,conversations_quota").eq("id", String(input.plan_id ?? "")).eq("active", true).maybeSingle(),
+    admin.from("onboarding_profiles").select("primary_phone").eq("organization_id", organization.id).maybeSingle(),
+  ]);
+  const ownerPhone = ownerProfile?.primary_phone || undefined;
   if (!plan) return NextResponse.json({ error: "Select an available plan." }, { status: 400 });
 
   const quote = calculateGeoBundleQuote({
@@ -112,7 +136,7 @@ export async function POST(request: Request) {
       try {
         const subId = `sub_${billingOrder.id.replace(/-/g, "").slice(0, 32)}`;
         const cfReturnUrl = safeReturnUrl.includes("{subscription_id}")
-          ? safeReturnUrl
+          ? safeReturnUrl.replaceAll("{subscription_id}", encodeURIComponent(subId))
           : `${safeReturnUrl}${safeReturnUrl.includes("?") ? "&" : "?"}subscription_id=${encodeURIComponent(subId)}`;
 
         const subResult = await createCashfreeSubscription({
@@ -122,9 +146,14 @@ export async function POST(request: Request) {
           customerId: user.id,
           customerName: organization.name || "Clinic Owner",
           customerEmail: user.email || "billing@synthycon.com",
+          customerPhone: ownerPhone,
           returnUrl: cfReturnUrl,
           firstChargeAt: firstChargeDate ? firstChargeDate.toISOString() : null,
         });
+
+        if (!subResult.authLink) {
+          throw new Error("Cashfree did not return an authorization link for AutoPay mandate.");
+        }
 
         await admin
           .from("saas_billing_orders")
@@ -163,26 +192,30 @@ export async function POST(request: Request) {
         }, { headers: { "Cache-Control": "no-store" } });
       } catch (subErr: any) {
         if (isTrialMandate) {
-          // NEVER silently fall back to charging the full monthly plan on Day 0 during a 7-day free trial
-          const errMsg = subErr?.message || "Card / UPI AutoPay trial mandate could not be initialized.";
-          await admin.from("saas_billing_orders").update({ status: "failed", failure_reason: errMsg }).eq("id", billingOrder.id);
-          return NextResponse.json({ error: errMsg }, { status: 502 });
+          // Allow seamless Razorpay trial-mandate fallback if Cashfree Subscriptions is unavailable
+          // on this merchant account; NEVER silently fall back to Day-0 full-price charge.
+          if (process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET) {
+            console.warn("[Cashfree Trial Mandate] Falling back to Razorpay trial subscription:", subErr?.message);
+          } else {
+            const errMsg = subErr?.message || "Card / UPI AutoPay trial mandate could not be initialized.";
+            await admin.from("saas_billing_orders").update({ status: "failed", failure_reason: errMsg }).eq("id", billingOrder.id);
+            return NextResponse.json({ error: errMsg }, { status: 502 });
+          }
+        } else {
+          console.warn("[Cashfree Subscriptions] Mandate creation unavailable on merchant profile, falling back to standard 1-month order:", subErr.message);
         }
-        console.warn("[Cashfree Subscriptions] Mandate creation unavailable on merchant profile, falling back to standard 1-month order:", subErr.message);
       }
     }
 
-    if (isTrialMandate) {
-      return NextResponse.json({ error: "7-day trial requires AutoPay mandate mode." }, { status: 400 });
-    }
-
-    try {
-      const cfOrder = await createCashfreeOrder({
-        orderId: `cf_${billingOrder.id.replace(/-/g, "").slice(0, 32)}`,
-        amountInr: totalAmountPaise / 100,
-        customerId: user.id,
-        customerEmail: user.email || "billing@synthycon.com",
-        customerName: organization.name || "Clinic Owner",
+    if (!isTrialMandate) {
+      try {
+        const cfOrder = await createCashfreeOrder({
+          orderId: `cf_${billingOrder.id.replace(/-/g, "").slice(0, 32)}`,
+          amountInr: totalAmountPaise / 100,
+          customerId: user.id,
+          customerEmail: user.email || "billing@synthycon.com",
+          customerPhone: ownerPhone,
+          customerName: organization.name || "Clinic Owner",
         notes: {
           billing_order_id: billingOrder.id,
           organization_id: organization.id,
@@ -208,6 +241,9 @@ export async function POST(request: Request) {
       const message = cfErr instanceof Error ? cfErr.message : "Cashfree order creation failed";
       await admin.from("saas_billing_orders").update({ status: "failed", failure_reason: message }).eq("id", billingOrder.id);
       return NextResponse.json({ error: message }, { status: 502 });
+    }
+    } else if (!process.env.RAZORPAY_KEY_ID || !process.env.RAZORPAY_KEY_SECRET) {
+      return NextResponse.json({ error: "7-day trial requires AutoPay mandate mode." }, { status: 400 });
     }
   }
 

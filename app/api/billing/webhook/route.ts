@@ -69,7 +69,7 @@ export async function POST(request: Request) {
           const orderMeta = (subOrder.data?.metadata || {}) as Record<string, unknown>;
           if (type === "SUBSCRIPTION_AUTH_STATUS" || type === "SUBSCRIPTION_ACTIVATED") {
             const st = String(payload.data?.subscription_status || payload.data?.status || "").toUpperCase();
-            if (["ACTIVE", "BANK_APPROVAL_PENDING", "AUTHENTICATED", "SUCCESS"].includes(st) || type === "SUBSCRIPTION_ACTIVATED") {
+            if (["ACTIVE", "AUTHENTICATED", "SUCCESS"].includes(st) || type === "SUBSCRIPTION_ACTIVATED") {
               if (orderMeta.trial_mandate === true) {
                 await adminSupabase.rpc("set_initial_trial_plan", {
                   p_organization_id: orgIdForSub,

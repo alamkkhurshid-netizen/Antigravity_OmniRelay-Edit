@@ -688,7 +688,7 @@ export function PricingPlansMatrix() {
 
                     <div className="mt-2.5 text-center">
                       <Link
-                        href={`/login?mode=signup&plan=${plan.id}&trial=7d${includeGeoAddon || segment === "chain" ? "&geo=1" : ""}`}
+                        href={`/login?mode=signup&plan=${plan.id}&trial=7d${includeGeoAddon || segment === "chain" ? "&geo=1" : ""}${segment === "chain" ? `&branches=${chainBranches}` : ""}`}
                         className="inline-flex items-center gap-1 text-[11.5px] font-medium text-gray-500 hover:text-[#4F46E5] underline decoration-gray-300 underline-offset-4 transition-colors"
                       >
                         7-day free trial
@@ -1021,7 +1021,7 @@ export function PricingPlansMatrix() {
             </div>
             <div className="mt-5">
               <Link
-                href="/login?next=/app/settings"
+                href="/login?mode=signup&plan=free"
                 className="inline-flex items-center gap-2 rounded-full border border-gray-300 bg-white hover:bg-gray-50 px-5 py-2.5 text-xs font-semibold text-gray-900 transition-colors"
               >
                 Claim DOC-ID Free
