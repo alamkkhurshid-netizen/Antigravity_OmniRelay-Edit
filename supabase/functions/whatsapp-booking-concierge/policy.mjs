@@ -1,3 +1,42 @@
+export function isCleanWaName(name) {
+  const clean = String(name ?? "").trim();
+  return clean.length >= 2 && !/^\+?[\d\s\-]{5,}$/.test(clean) && !/^(unknown|patient|user|guest)$/i.test(clean);
+}
+
+export function parseNameAndAge(rawInput) {
+  const raw = String(rawInput ?? "").trim().replace(/\s+/g, " ");
+  if (!raw) return { name: null, age: null };
+
+  const pureAge = raw.match(/^(\d{1,3})\s*(?:y|yr|yrs|years?)?$/i);
+  if (pureAge) {
+    const num = Number(pureAge[1]);
+    if (Number.isFinite(num) && num >= 0 && num <= 120) {
+      return { name: null, age: num };
+    }
+    return { name: null, age: null };
+  }
+
+  const trailing = raw.match(/^(.+?)\s*(?:[,/\-|(\s]+)\s*(\d{1,3})\s*(?:y|yr|yrs|years?)?\s*\)?$/i);
+  if (trailing) {
+    const candidateName = trailing[1].replace(/[,/\-|]+$/, "").trim();
+    const num = Number(trailing[2]);
+    if (candidateName.length >= 2 && Number.isFinite(num) && num >= 0 && num <= 120) {
+      return { name: candidateName, age: num };
+    }
+  }
+
+  const leading = raw.match(/^(\d{1,3})\s*(?:y|yr|yrs|years?)?\s*[,/\-|]\s*(.+)$/i);
+  if (leading) {
+    const num = Number(leading[1]);
+    const candidateName = leading[2].trim();
+    if (candidateName.length >= 2 && Number.isFinite(num) && num >= 0 && num <= 120) {
+      return { name: candidateName, age: num };
+    }
+  }
+
+  return { name: raw.length >= 2 ? raw : null, age: null };
+}
+
 export function bookingMenu(welcomeMessage, patientName = "", clinicName = "") {
   let greeting;
   if (patientName) {

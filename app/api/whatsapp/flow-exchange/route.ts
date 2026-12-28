@@ -29,6 +29,7 @@ type SnapshotDoctor = {
   doctor_name: string;
   qualifications?: string | null;
   specialization?: string | null;
+  department_ids?: string[];
   location_id: string;
   location_name?: string | null;
   service_id: string;
@@ -41,15 +42,32 @@ type SnapshotDoctor = {
   allowed_payment_modes?: string[];
   next_slot_starts_at: string;
   next_slot_label: string;
+  timezone?: string;
+};
+
+type SnapshotDateOption = {
+  date: string;
+  label: string;
+  short_label: string;
 };
 
 type SnapshotResponse = {
   ok: boolean;
   organization_id: string;
   clinic_name: string;
+  timezone?: string;
   express_lead_minutes: number;
   token_mode_enabled: boolean;
-  patient?: { id: string; full_name?: string | null; age?: number | null } | null;
+  is_solo_clinic?: boolean;
+  total_active_doctors?: number;
+  target_date?: string | null;
+  patient?: {
+    id?: string | null;
+    full_name?: string | null;
+    age?: number | null;
+    whatsapp_name?: string | null;
+  } | null;
+  date_options?: SnapshotDateOption[];
   branches: SnapshotBranch[];
   departments: SnapshotDept[];
   doctors: SnapshotDoctor[];
@@ -137,14 +155,55 @@ async function resolveSessionClaims(
   };
 }
 
+function formatFlowDateOptions(snap: SnapshotResponse) {
+  return (snap?.date_options || []).slice(0, 9).map((d) => ({
+    id: d.date,
+    title: d.label.slice(0, 24),
+  }));
+}
+
 function buildConfirmPayload(
   snap: SnapshotResponse,
-  matchedDoc: SnapshotDoctor,
+  matchedDoc: SnapshotDoctor | null,
   branchId: string,
-  errorMessage = ""
+  options?: {
+    showDatePicker?: boolean;
+    selectedDate?: string;
+    errorMessage?: string;
+  }
 ) {
+  const showDatePicker = Boolean(options?.showDatePicker);
+  const dateOptions = formatFlowDateOptions(snap);
+  const fallbackDate = dateOptions[0]?.id || new Date().toISOString().slice(0, 10);
+  const selectedDate = options?.selectedDate || snap?.target_date || fallbackDate;
+  const errorMessage = options?.errorMessage || "";
+
+  if (!matchedDoc) {
+    return {
+      screen: "CONFIRM_DETAILS",
+      data: {
+        branch_id: branchId || "default",
+        doctor_id: "none",
+        show_date_picker: showDatePicker,
+        date_options: dateOptions.length ? dateOptions : [{ id: fallbackDate, title: "Today" }],
+        selected_date: selectedDate,
+        summary_heading: snap?.clinic_name ? `${snap.clinic_name} — No Open Slots` : "No Open Slots",
+        summary_body: "No free slots remain on the selected date. Choose Tomorrow or another date above.",
+        default_patient_name: snap?.patient?.full_name || snap?.patient?.whatsapp_name || "",
+        default_patient_age: snap?.patient?.age ? String(snap.patient.age) : "",
+        show_payment_choice: false,
+        default_payment_choice: "PAY_AT_CLINIC",
+        payment_options: [{ id: "PAY_AT_CLINIC", title: "Pay at Clinic" }],
+        fee_note: "Pick an available date above to unlock the earliest slot.",
+        submit_label: "Confirm Booking",
+        has_error: true,
+        error_message: errorMessage || "No open slots on this date — please select another date above.",
+      },
+    };
+  }
+
   const cleanDoc = String(matchedDoc.doctor_name).replace(/^dr\.?\s*/i, "Dr. ");
-  const specLabel = matchedDoc.specialization || matchedDoc.service_name || "Consultation";
+  const specLabel = matchedDoc.qualifications || matchedDoc.specialization || matchedDoc.service_name || "Consultation";
   const feeText = matchedDoc.effective_fee_paise > 0 ? formatInr(matchedDoc.effective_fee_paise) : "Confirmed at Clinic";
   const followText = matchedDoc.is_followup ? " (Follow-up rate)" : "";
   const chamberText = matchedDoc.location_name ? `${matchedDoc.location_name} • ` : "";
@@ -154,19 +213,22 @@ function buildConfirmPayload(
 
   const feeNote =
     matchedDoc.payment_mode === "PAY_ONLINE"
-      ? `Online payment link (${feeText}) will be sent immediately upon confirming.`
+      ? `Online payment link (${feeText}) sent immediately upon confirming.`
       : matchedDoc.payment_mode === "HYBRID"
-        ? "Choose Pay Online Now to lock via instant UPI/Card, or Pay at Clinic counter."
-        : `Pay ${feeText} at reception 15 mins before your slot.`;
+        ? "Choose Pay Online Now (UPI/Card) or Pay at Clinic counter."
+        : `Pay ${feeText} at clinic reception 15 mins before slot.`;
 
   return {
     screen: "CONFIRM_DETAILS",
     data: {
       branch_id: branchId || "default",
       doctor_id: encodeDoctorKey(matchedDoc),
+      show_date_picker: showDatePicker,
+      date_options: dateOptions.length ? dateOptions : [{ id: fallbackDate, title: "Today" }],
+      selected_date: selectedDate,
       summary_heading: `${cleanDoc} — ${specLabel}`.slice(0, 60),
       summary_body: `Earliest Slot: ${matchedDoc.next_slot_label}\n${chamberText}Fee: ${feeText}${followText}${tokenNote}`,
-      default_patient_name: snap.patient?.full_name || "",
+      default_patient_name: snap.patient?.full_name || snap.patient?.whatsapp_name || "",
       default_patient_age: snap.patient?.age ? String(snap.patient.age) : "",
       show_payment_choice: showHybrid,
       default_payment_choice: defaultChoice,
@@ -256,6 +318,7 @@ export async function POST(request: Request) {
     const buildSelectScreenData = async (
       branchId?: string,
       departmentId?: string,
+      targetDate?: string,
       errorMsg = ""
     ) => {
       const { data: baseSnapRaw } = await admin.rpc("express_booking_snapshot", {
@@ -263,11 +326,14 @@ export async function POST(request: Request) {
         p_branch_id: branchId || null,
         p_department_id: departmentId || null,
         p_patient_phone: claims.phone,
+        p_target_date: targetDate || null,
       });
       const baseSnap = baseSnapRaw as SnapshotResponse;
       const branches = baseSnap?.branches || [];
       const departments = baseSnap?.departments || [];
+      const dateOpts = formatFlowDateOptions(baseSnap);
       const chosenBranchId = branchId || (branches.length >= 1 ? branches[0].id : "");
+      const chosenDate = targetDate || dateOpts[0]?.id || new Date().toISOString().slice(0, 10);
       const chosenDeptId = departmentId || (departments.length >= 1 ? departments[0].id : "");
 
       let doctors = baseSnap?.doctors || [];
@@ -277,6 +343,7 @@ export async function POST(request: Request) {
           p_branch_id: chosenBranchId || null,
           p_department_id: chosenDeptId,
           p_patient_phone: claims.phone,
+          p_target_date: targetDate || chosenDate,
         });
         doctors = ((deptSnapRaw as SnapshotResponse)?.doctors || []) as SnapshotDoctor[];
       }
@@ -308,6 +375,7 @@ export async function POST(request: Request) {
 
       return {
         baseSnap,
+        chosenDate,
         doctors,
         payload: {
           show_branch: showBranch,
@@ -315,6 +383,10 @@ export async function POST(request: Request) {
             ? branchOptions
             : [{ id: "default", title: String(baseSnap?.clinic_name || "Main Clinic").slice(0, 24), description: "" }],
           selected_branch: chosenBranchId || "default",
+
+          show_date_selector: dateOpts.length > 0,
+          date_options: dateOpts.length ? dateOpts : [{ id: chosenDate, title: "Today" }],
+          selected_date: chosenDate,
 
           show_speciality: showSpeciality,
           specialities: deptOptions.length
@@ -325,13 +397,13 @@ export async function POST(request: Request) {
           show_doctors: doctorOptions.length > 0,
           doctors: doctorOptions.length
             ? doctorOptions
-            : [{ id: "none", title: "No open slots", description: "Try another speciality" }],
+            : [{ id: "none", title: "No open slots", description: "Try Tomorrow or another date" }],
           selected_doctor: doctorOptions[0]?.id || "none",
 
           helper_note:
             doctorOptions.length > 0
-              ? `Slots require ≥${baseSnap?.express_lead_minutes ?? 30} min notice. Doctors on leave are hidden.`
-              : "No open slots in this speciality right now — choose another speciality above.",
+              ? `Earliest slots shown (${baseSnap?.express_lead_minutes ?? 30}m notice). Switch date or department anytime.`
+              : "No open slots on this date — try Tomorrow, Other Date, or another department.",
           has_error: Boolean(errorMsg),
           error_message: errorMsg,
         },
@@ -340,42 +412,89 @@ export async function POST(request: Request) {
 
     const flowSubAction = String(data.action || "").toUpperCase();
 
-    // 2. INIT: Evaluate Auto-Collapse Rules (Solo Clinic jumps straight to CONFIRM_DETAILS!)
+    // 2. INIT: Evaluate Auto-Collapse Rules (Solo Clinic jumps straight to CONFIRM_DETAILS with Today/Tomorrow/Week!)
     if (action === "init") {
-      const { baseSnap, doctors, payload } = await buildSelectScreenData(
-        claims.branchId,
-        claims.departmentId
-      );
+      // First query unfiltered date (p_target_date: null) to see if Solo Clinic & earliest available date
+      const { data: initialRaw } = await admin.rpc("express_booking_snapshot", {
+        p_organization_id: claims.orgId,
+        p_branch_id: claims.branchId || null,
+        p_department_id: claims.departmentId || null,
+        p_patient_phone: claims.phone,
+        p_target_date: null,
+      });
+      const initialSnap = initialRaw as SnapshotResponse;
+      const branches = initialSnap?.branches || [];
+      const firstDoc = initialSnap?.doctors?.[0] || null;
+      const tz = initialSnap?.timezone || firstDoc?.timezone || "Asia/Kolkata";
+      const bestDate = firstDoc
+        ? new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(new Date(firstDoc.next_slot_starts_at))
+        : (initialSnap?.date_options?.[0]?.date || new Date().toISOString().slice(0, 10));
 
-      // CASE 1 (Auto-Collapse Solo Clinic): 1 Branch + 1 Active Doctor -> Skip Screen 1 completely
-      const branches = baseSnap?.branches || [];
-      if (branches.length <= 1 && (baseSnap?.doctors || []).length === 1 && doctors.length === 1) {
-        const confirmPayload = buildConfirmPayload(baseSnap, doctors[0], branches[0]?.id || "default");
+      // CASE 1 (Auto-Collapse Solo Clinic): 1 Branch + 1 Active Doctor -> Skip Screen 1 completely with Date Picker on Screen 2
+      if (initialSnap?.is_solo_clinic) {
+        const confirmPayload = buildConfirmPayload(initialSnap, firstDoc, branches[0]?.id || "default", {
+          showDatePicker: true,
+          selectedDate: bestDate,
+        });
         const enc = encryptFlowResponse(confirmPayload, aesKey, iv);
         return new NextResponse(enc, { status: 200, headers: { "Content-Type": "text/plain" } });
       }
 
+      const { payload } = await buildSelectScreenData(claims.branchId, claims.departmentId, bestDate);
       const enc = encryptFlowResponse({ screen: "SELECT_DOCTOR", data: payload }, aesKey, iv);
       return new NextResponse(enc, { status: 200, headers: { "Content-Type": "text/plain" } });
     }
 
-    // 3. FILTER_CHANGED on Screen 1
+    // 3. FILTER_CHANGED on Screen 1 (Branch / Visit Date / Department)
     if (action === "data_exchange" && (flowSubAction === "FILTER_CHANGED" || flowSubAction === "FILTER")) {
       const rawBranch = String(data.branch_id || data.fallback_branch_id || claims.branchId || "");
+      const rawDate = String(data.booking_date || data.fallback_date || "");
       const rawDept = String(data.speciality_id || data.department_id || data.fallback_speciality_id || claims.departmentId || "");
       const reqBranchId = rawBranch && rawBranch !== "default" ? rawBranch : undefined;
+      const reqDate = /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : undefined;
       const reqDeptId = rawDept && rawDept !== "default" ? rawDept : undefined;
 
-      const { payload } = await buildSelectScreenData(reqBranchId, reqDeptId);
+      const { payload } = await buildSelectScreenData(reqBranchId, reqDeptId, reqDate);
       const enc = encryptFlowResponse({ screen: "SELECT_DOCTOR", data: payload }, aesKey, iv);
+      return new NextResponse(enc, { status: 200, headers: { "Content-Type": "text/plain" } });
+    }
+
+    // 3b. DATE_CHANGED on Screen 2 (Solo Clinic switching Today / Tomorrow / Next 7 days)
+    if (action === "data_exchange" && flowSubAction === "DATE_CHANGED") {
+      const rawBranch = String(data.branch_id || claims.branchId || "");
+      const reqBranchId = rawBranch && rawBranch !== "default" ? rawBranch : undefined;
+      const rawDate = String(data.booking_date || "");
+      const reqDate = /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : undefined;
+      const parsed = parseDoctorKey(String(data.doctor_id || ""));
+
+      const { data: dateSnapRaw } = await admin.rpc("express_booking_snapshot", {
+        p_organization_id: claims.orgId,
+        p_branch_id: reqBranchId || null,
+        p_department_id: null,
+        p_patient_phone: claims.phone,
+        p_target_date: reqDate || null,
+      });
+      const dateSnap = dateSnapRaw as SnapshotResponse;
+      const matchedDoc =
+        (parsed ? dateSnap?.doctors?.find((d) => d.resource_id === parsed.resourceId) : null) ||
+        dateSnap?.doctors?.[0] ||
+        null;
+
+      const confirmPayload = buildConfirmPayload(dateSnap, matchedDoc, reqBranchId || "default", {
+        showDatePicker: true,
+        selectedDate: reqDate || dateSnap?.date_options?.[0]?.date,
+      });
+      const enc = encryptFlowResponse(confirmPayload, aesKey, iv);
       return new NextResponse(enc, { status: 200, headers: { "Content-Type": "text/plain" } });
     }
 
     // 4. PROCEED_TO_CONFIRM (Screen 1 -> Screen 2 CONFIRM_DETAILS)
     if (action === "data_exchange" && (flowSubAction === "PROCEED_TO_CONFIRM" || flowSubAction === "PREVIEW")) {
       const rawBranch = String(data.branch_id || data.fallback_branch_id || claims.branchId || "");
+      const rawDate = String(data.booking_date || data.fallback_date || "");
       const rawDept = String(data.speciality_id || data.department_id || data.fallback_speciality_id || claims.departmentId || "");
       const reqBranchId = rawBranch && rawBranch !== "default" ? rawBranch : undefined;
+      const reqDate = /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : undefined;
       const reqDeptId = rawDept && rawDept !== "default" ? rawDept : undefined;
       const docKey = String(data.doctor_id || data.doctor_key || "");
       const parsed = parseDoctorKey(docKey);
@@ -384,13 +503,14 @@ export async function POST(request: Request) {
         const { payload } = await buildSelectScreenData(
           reqBranchId,
           reqDeptId,
+          reqDate,
           "Please select an available doctor with an open slot."
         );
         const enc = encryptFlowResponse({ screen: "SELECT_DOCTOR", data: payload }, aesKey, iv);
         return new NextResponse(enc, { status: 200, headers: { "Content-Type": "text/plain" } });
       }
 
-      const { baseSnap, doctors } = await buildSelectScreenData(reqBranchId, reqDeptId);
+      const { baseSnap, doctors, chosenDate } = await buildSelectScreenData(reqBranchId, reqDeptId, reqDate);
       const matchedDoc =
         doctors.find((d) => d.resource_id === parsed.resourceId) ||
         baseSnap.doctors.find((d) => d.resource_id === parsed.resourceId);
@@ -399,13 +519,17 @@ export async function POST(request: Request) {
         const { payload } = await buildSelectScreenData(
           reqBranchId,
           reqDeptId,
+          reqDate,
           "That slot was just taken. Please pick a refreshed doctor slot."
         );
         const enc = encryptFlowResponse({ screen: "SELECT_DOCTOR", data: payload }, aesKey, iv);
         return new NextResponse(enc, { status: 200, headers: { "Content-Type": "text/plain" } });
       }
 
-      const confirmPayload = buildConfirmPayload(baseSnap, matchedDoc, reqBranchId || "default");
+      const confirmPayload = buildConfirmPayload(baseSnap, matchedDoc, reqBranchId || "default", {
+        showDatePicker: false,
+        selectedDate: chosenDate,
+      });
       const enc = encryptFlowResponse(confirmPayload, aesKey, iv);
       return new NextResponse(enc, { status: 200, headers: { "Content-Type": "text/plain" } });
     }
@@ -414,18 +538,60 @@ export async function POST(request: Request) {
     if (action === "data_exchange" && (flowSubAction === "SUBMIT_BOOKING" || flowSubAction === "BOOK")) {
       const docKey = String(data.doctor_id || data.doctor_key || "");
       const parsed = parseDoctorKey(docKey);
-      if (!parsed) {
-        return NextResponse.json({ error: "Invalid doctor selection" }, { status: 400 });
-      }
-
       const rawBranch = String(data.branch_id || claims.branchId || "");
       const branchId = rawBranch && rawBranch !== "default" ? rawBranch : null;
+
+      if (!parsed || docKey === "none") {
+        const { data: snapRaw } = await admin.rpc("express_booking_snapshot", {
+          p_organization_id: claims.orgId,
+          p_branch_id: branchId,
+          p_department_id: null,
+          p_patient_phone: claims.phone,
+          p_target_date: null,
+        });
+        const snap = snapRaw as SnapshotResponse;
+        const enc = encryptFlowResponse(
+          buildConfirmPayload(snap, null, branchId || "default", {
+            showDatePicker: Boolean(snap?.is_solo_clinic),
+            errorMessage: "Please select a date with open slots above before confirming.",
+          }),
+          aesKey,
+          iv
+        );
+        return new NextResponse(enc, { status: 200, headers: { "Content-Type": "text/plain" } });
+      }
+
       const patientName = String(data.patient_name || "").trim();
-      const patientAgeNum = Number(data.patient_age);
+      const rawAgeStr = String(data.patient_age ?? "").trim();
+      const patientAgeNum = Number(rawAgeStr);
       const patientAge =
-        Number.isFinite(patientAgeNum) && patientAgeNum >= 0 && patientAgeNum <= 120
+        rawAgeStr.length > 0 && Number.isFinite(patientAgeNum) && patientAgeNum >= 0 && patientAgeNum <= 120
           ? Math.round(patientAgeNum)
           : null;
+      if (patientName.length < 2 || patientAge === null) {
+        const { data: snapRaw } = await admin.rpc("express_booking_snapshot", {
+          p_organization_id: claims.orgId,
+          p_branch_id: branchId,
+          p_department_id: null,
+          p_patient_phone: claims.phone,
+          p_target_date: parsed.startsAt.slice(0, 10),
+        });
+        const snap = snapRaw as SnapshotResponse;
+        const matchedDoc = snap?.doctors?.find((d) => d.resource_id === parsed.resourceId) || null;
+        const enc = encryptFlowResponse(
+          buildConfirmPayload(snap, matchedDoc, branchId || "default", {
+            showDatePicker: Boolean(snap?.is_solo_clinic),
+            selectedDate: parsed.startsAt.slice(0, 10),
+            errorMessage:
+              patientName.length < 2
+                ? "Please enter the patient's full name."
+                : "Please enter a valid patient age in years (e.g. 34).",
+          }),
+          aesKey,
+          iv
+        );
+        return new NextResponse(enc, { status: 200, headers: { "Content-Type": "text/plain" } });
+      }
       const rawPayChoice = String(data.payment_choice || data.fallback_payment_choice || "PAY_AT_CLINIC");
       const mappedPaymentMode = mapPaymentChoice(rawPayChoice);
 
@@ -453,13 +619,18 @@ export async function POST(request: Request) {
           p_branch_id: branchId,
           p_department_id: null,
           p_patient_phone: claims.phone,
+          p_target_date: parsed.startsAt.slice(0, 10),
         });
         const snap = snapRaw as SnapshotResponse;
-        const matchedDoc = snap?.doctors?.find((d) => d.resource_id === parsed.resourceId);
+        const matchedDoc = snap?.doctors?.find((d) => d.resource_id === parsed.resourceId) || null;
         const errText = booked?.message || bookErr?.message || "Could not reserve slot. Please try again.";
 
         const errPayload = matchedDoc
-          ? buildConfirmPayload(snap, matchedDoc, branchId || "default", errText)
+          ? buildConfirmPayload(snap, matchedDoc, branchId || "default", {
+              showDatePicker: Boolean(snap?.is_solo_clinic),
+              selectedDate: parsed.startsAt.slice(0, 10),
+              errorMessage: errText,
+            })
           : {
               screen: "CONFIRM_DETAILS",
               data: { has_error: true, error_message: errText },

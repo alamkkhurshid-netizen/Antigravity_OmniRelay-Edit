@@ -3,6 +3,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import {
   bookingMenu,
   choiceList,
+  isCleanWaName,
   isRepeatableAppointment,
   isResetCommand,
   isStopCommand,
@@ -11,6 +12,7 @@ import {
   matchDoctorChoice,
   nextSevenDates,
   nextWorkingDates,
+  parseNameAndAge,
   relationshipForChoice,
   replyButtons,
 } from "./policy.mjs";
@@ -589,11 +591,19 @@ Deno.serve(async (req) => {
   let { data: session } = await db.from("whatsapp_booking_sessions").select("*").eq("organization_id", message.organization_id).eq("conversation_id", message.conversation_id).maybeSingle();
   const recoveredExpiredSession = Boolean(session && new Date(session.expires_at) < now);
   if (!session || new Date(session.expires_at) < now) {
-    const [{ data: patient }, { data: lastAppointment }] = await Promise.all([
-      db.from("patient_profiles").select("id,full_name,phone,primary_contact_phone,identity_status").eq("organization_id", message.organization_id).or(`phone.eq.${contactPhone},primary_contact_phone.eq.${contactPhone}`).order("last_seen_at", { ascending: false }).limit(1).maybeSingle(),
+    const [{ data: patient }, { data: convRow }, { data: lastAppointment }] = await Promise.all([
+      db.from("patient_profiles").select("id,full_name,age,phone,primary_contact_phone,identity_status").eq("organization_id", message.organization_id).or(`phone.eq.${contactPhone},primary_contact_phone.eq.${contactPhone}`).order("last_seen_at", { ascending: false }).limit(1).maybeSingle(),
+      db.from("conversations").select("name").eq("id", message.conversation_id).maybeSingle(),
       db.from("appointments").select("id,customer_name,starts_at,status,service:organization_services(id,name,duration_minutes,price_paise),location:business_locations(id,name,address,timezone),resource:booking_resources(id,name,timezone)").eq("organization_id", message.organization_id).or(`customer_phone.eq.${contactPhone},booking_contact_phone.eq.${contactPhone}`).neq("status", "cancelled").order("starts_at", { ascending: false }).limit(1).maybeSingle(),
     ]);
-    const initialContext = { returning_patient: Boolean(patient), patient_profile: patient ? { id: patient.id, full_name: patient.full_name, identity_status: patient.identity_status } : null, last_appointment: isRepeatableAppointment(lastAppointment) ? lastAppointment : null };
+    const waName = isCleanWaName(convRow?.name) ? String(convRow.name).trim() : null;
+    const initialContext = {
+      returning_patient: Boolean(patient),
+      patient_profile: patient
+        ? { id: patient.id, full_name: patient.full_name, age: patient.age ?? null, whatsapp_name: waName, identity_status: patient.identity_status }
+        : (waName ? { id: null, full_name: null, age: null, whatsapp_name: waName, identity_status: null } : null),
+      last_appointment: isRepeatableAppointment(lastAppointment) ? lastAppointment : null,
+    };
     const { data } = await db.from("whatsapp_booking_sessions").upsert({ organization_id: message.organization_id, conversation_id: message.conversation_id, contact_address: message.contact_address, state: "welcome", context: initialContext, last_message_id: message.id, expires_at: expiry }, { onConflict: "organization_id,conversation_id" }).select().single();
     session = data;
   }
@@ -1073,7 +1083,7 @@ Deno.serve(async (req) => {
         p_starts_at: context.slot.starts_at,
         p_customer_name: context.patient_name,
         p_customer_phone: context.patient_phone,
-        p_customer_age: null,
+        p_customer_age: typeof context.patient_age === "number" ? context.patient_age : null,
         p_patient_relationship: context.patient_relationship || "self",
         p_payment_mode: selectedPaymentMode,
         p_conversation_id: message.conversation_id,
@@ -1142,6 +1152,70 @@ Deno.serve(async (req) => {
       const {error:requestError}=await db.from("whatsapp_booking_requests").insert({ organization_id:message.organization_id,session_id:session.id,conversation_id:message.conversation_id,patient_name:context.patient_name,patient_phone:context.patient_phone,service_id:context.service.id,location_id:context.location.id,resource_id:context.resource.id,starts_at:context.slot.starts_at,status:"pending_approval",booking_consent_evidence_id:context.consent_evidence_id });
       if(requestError){await send("We could not place this request safely. A clinic team member will assist you here.");return json({ok:false,error:requestError.message});}
       await send("Your pay-at-clinic booking request was sent to the clinic. You will receive confirmation after the doctor or assistant approves it.");
+    } else if (context.is_quick_booking && context.slot?.starts_at && context.resource?.id && context.location?.id && context.service?.id) {
+      const baseUrlCare = String(settings.patient_portal_base_url ?? "").replace(/\/$/, "");
+      const { data: bookRes, error: bookErr } = await db.rpc("book_express_slot", {
+        p_organization_id: message.organization_id,
+        p_branch_id: context.campus_location?.id || null,
+        p_resource_id: context.resource.id,
+        p_location_id: context.location.id,
+        p_service_id: context.service.id,
+        p_starts_at: context.slot.starts_at,
+        p_customer_name: context.patient_name,
+        p_customer_phone: context.patient_phone || contactPhone,
+        p_customer_age: typeof context.patient_age === "number" ? context.patient_age : null,
+        p_patient_relationship: context.patient_relationship || "self",
+        p_payment_mode: "pay_at_location",
+        p_conversation_id: message.conversation_id,
+        p_allow_fall_forward: true,
+        p_source: "whatsapp",
+      });
+      if (bookErr || !bookRes?.ok) {
+        if (bookRes?.message) {
+          await send(`${bookRes.message}\n\nReply MENU anytime to start over.`);
+          await update("welcome", identityContext());
+          return json({ ok: false, error: bookRes.error_code || "express_book_failed" });
+        }
+        await send("We could not lock that slot right now. Reply MENU to choose another date.");
+        await update("welcome", identityContext());
+        return json({ ok: false, error: bookErr?.message || "express_book_failed" });
+      }
+      const doc = String(bookRes.doctor_name || context.resource?.name || "Doctor").replace(/^dr\.?\s*/i, "Dr. ");
+      const dept = context.department?.name ? ` · ${context.department.name}` : "";
+      const timeStr = fullAppointment(bookRes.starts_at, String(bookRes.timezone || chamberTimeZone(context)));
+      const ref = bookRes.booking_reference;
+      const ageTag = typeof context.patient_age === "number" ? ` (${context.patient_age} yrs)` : "";
+      const feePaise = Number(bookRes.fee_paise ?? context.fee_paise ?? 0);
+      const feeStr = feePaise > 0 ? `\nFee: ${inr(feePaise)} — *PAY AT CLINIC*` : "\nPayment: *PAY AT CLINIC*";
+      const tokenLine = bookRes.token_number ? `\nOPD Token: #${bookRes.token_number}` : "";
+      const branchLine = bookRes.branch_name ? `\nBranch: ${bookRes.branch_name}` : "";
+      const chamberLine = bookRes.chamber_name && bookRes.chamber_name !== bookRes.branch_name ? `\nChamber: ${bookRes.chamber_name}` : "";
+      const addrLine = bookRes.branch_address ? `\nAddress: ${bookRes.branch_address}` : "";
+      const mapsLine = bookRes.google_maps_url ? `\nGoogle Location: ${bookRes.google_maps_url}` : "";
+      const carePassLine = bookRes.care_pass_token ? `\n\nView Booking & Care Pass: ${baseUrlCare}/patient?token=${bookRes.care_pass_token}` : "";
+      const fallFwdNote = bookRes.fell_forward ? "\n_(Earlier slot was just taken — assigned the very next available slot automatically.)_" : "";
+
+      await sendButtons(
+        `✅ *Booking Confirmed* — ${context.patient_name}${ageTag}\n${timeStr}${tokenLine}\n${doc}${dept}${branchLine}${chamberLine}${addrLine}${mapsLine}\nBooking reference: ${ref}${feeStr}${fallFwdNote}${carePassLine}\n\nPlease arrive 10 minutes early.`,
+        [
+          { id: "1", title: "Reschedule" },
+          { id: "2", title: "Cancel booking" },
+          { id: "3", title: "Main menu" },
+        ],
+        "Reply 1, 2, or MENU anytime"
+      );
+      context.managed_appointment = {
+        id: bookRes.appointment_id,
+        starts_at: bookRes.starts_at,
+        service_id: context.service.id,
+        location_id: context.location?.id,
+        resource_id: context.resource.id,
+        service: context.service,
+        location: context.location,
+        resource: context.resource,
+      };
+      await update("manage_booking_action", context);
+      return json({ ok: true, booking_confirmed: true, express: true, reference: ref, payment_mode: selectedPaymentMode });
     } else {
       const {data:handoff,error:handoffError}=await db.rpc("create_whatsapp_booking_handoff",{p_organization_id:message.organization_id,p_session_id:session.id,p_conversation_id:message.conversation_id,p_source_message_id:context.consent_source_message_id,p_consent_evidence_id:context.consent_evidence_id,p_context:context});
       if(handoffError||!handoff?.token){await send("We could not secure this booking. A clinic team member will assist you.");return json({ok:false,error:handoffError?.message});}
@@ -1282,6 +1356,327 @@ Deno.serve(async (req) => {
     await send(phone?`${profile?.business_name??"Clinic"} front desk: ${phone}\n\nPlease call during clinic hours. Reply MENU to return to patient services.`:"The clinic front-desk number has not been recorded yet. Reply 9 and the clinic team will assist you here.");
   };
 
+  // Universal Express Helpers (Today / Tomorrow / Week + Solo Shortcut + Option B Name & Age)
+  const runExpressSnapshot = async (branchId?: string | null, deptId?: string | null, targetDate?: string | null) => {
+    const { data, error } = await db.rpc("express_booking_snapshot", {
+      p_organization_id: message.organization_id,
+      p_branch_id: branchId || null,
+      p_department_id: deptId || null,
+      p_patient_phone: message.contact_address,
+      p_target_date: targetDate || null,
+    });
+    if (error) console.error("[Concierge] express_booking_snapshot error:", error);
+    return (data || null) as any;
+  };
+
+  const mapDocPaymentModes = (doc: any): string[] => {
+    if (doc?.payment_mode === "PAY_ONLINE") return ["full_online"];
+    if (doc?.payment_mode === "HYBRID") return ["pay_at_location", "full_online"];
+    return ["pay_at_location"];
+  };
+
+  const sendOptionBNameAgePrompt = async (forceAskInput = false) => {
+    const timeZone = chamberTimeZone(context);
+    const timeFormatted = fullAppointment(context.slot.starts_at, timeZone);
+    const doctorLabel = String(context.resource?.name ?? "Doctor").replace(/^dr\.?\s*/i, "Dr. ");
+    const qualLabel = context.express_doc_qual ? ` (${context.express_doc_qual})` : "";
+    const deptLabel = context.department?.name ? ` • ${context.department.name}` : "";
+    const branchLabel = context.campus_location?.name ? `\n🏥 Branch: ${context.campus_location.name}` : "";
+    const feePaise = Number(context.fee_paise ?? 0);
+    const modes: string[] = Array.isArray(context.quick_payment_modes) ? context.quick_payment_modes : ["pay_at_location"];
+    const paySummaryLabel = modes.every((m: string) => m !== "pay_at_location")
+      ? "Online Payment Link"
+      : modes.length > 1
+        ? "Pay at Clinic or Online"
+        : "Pay at Clinic";
+    const feeLine = feePaise > 0 ? `\n💰 Fee: ${inr(feePaise)} · ${paySummaryLabel}` : `\n💳 Payment: ${paySummaryLabel}`;
+
+    const summaryBlock = `⏳ *Earliest Slot Locked*\n📅 ${timeFormatted}\n👨‍⚕️ ${doctorLabel}${qualLabel}${deptLabel}${branchLabel}${feeLine}`;
+
+    const savedName = String(context.patient_profile?.full_name || "").trim();
+    const savedAge = context.patient_profile?.age;
+    if (!forceAskInput && savedName.length >= 2 && typeof savedAge === "number" && savedAge >= 0) {
+      const firstWord = savedName.split(/\s+/)[0] || savedName;
+      const btnTitle = `${firstWord}, ${savedAge}y`.length <= 20 ? `${firstWord}, ${savedAge}y` : "Confirm Saved Name";
+      await sendButtons(
+        `${summaryBlock}\n\nConfirm for *${savedName} (${savedAge} yrs)*, or reply with *Patient Full Name, Age* (e.g. \`Anita Sen, 34\`) if booking for someone else:`,
+        [
+          { id: "confirm_saved_profile", title: btnTitle },
+          { id: "edit_name_age", title: "Other Patient" },
+        ],
+        "We use your number for booking & updates only"
+      );
+      await update("quick_name", context);
+      return json({ ok: true, option_b_saved_profile_prompt: true });
+    }
+
+    const waName = !forceAskInput && isCleanWaName(context.patient_profile?.whatsapp_name)
+      ? String(context.patient_profile.whatsapp_name).trim()
+      : "";
+    const bodyText = `${summaryBlock}\n\nPlease reply with *Patient Full Name & Age* together to confirm:\n👉 Example: \`Rahul Sen, 34\``;
+    if (waName) {
+      const firstWa = waName.split(/\s+/)[0] || waName;
+      await sendButtons(
+        bodyText,
+        [{ id: "use_wa_profile_name", title: `Book as ${firstWa}`.slice(0, 20) }],
+        "Or type any patient Name & Age (e.g. Anita Sen, 34)"
+      );
+    } else {
+      await send(`${bodyText}\n\n_(Reply MENU anytime to restart)_`);
+    }
+    await update("quick_name", context);
+    return json({ ok: true, option_b_name_age_prompt: true });
+  };
+
+  const lockExpressDoctorAndPromptNameAge = async (doc: any, targetDate: string) => {
+    context.resource = { id: doc.resource_id, name: doc.doctor_name, timezone: doc.timezone || "Asia/Kolkata" };
+    context.express_doc_qual = doc.qualifications || doc.specialization || "";
+    context.location = { id: doc.location_id, name: doc.location_name || context.campus_location?.name || "Clinic", timezone: doc.timezone || "Asia/Kolkata" };
+    context.service = { id: doc.service_id, name: doc.service_name || "Doctor Consultation", price_paise: doc.fee_paise || 0 };
+    context.slot = { starts_at: doc.next_slot_starts_at, date: targetDate };
+    context.date = targetDate;
+    context.target_date = targetDate;
+    context.fee_paise = doc.effective_fee_paise ?? doc.fee_paise ?? 0;
+    context.quick_payment_modes = mapDocPaymentModes(doc);
+    context.is_quick_booking = true;
+    delete context.express_doctors;
+    delete context.express_doc_page;
+    return await sendOptionBNameAgePrompt(false);
+  };
+
+  const completeQuickBooking = async () => {
+    context.booking_contact_name = context.patient_name;
+    context.patient_relationship = "self";
+    context.booking_contact_phone = digits(message.contact_address);
+    context.patient_phone = context.booking_contact_phone;
+
+    const { data: consentId } = await db.rpc("record_whatsapp_booking_consent", {
+      p_organization_id: message.organization_id,
+      p_conversation_id: message.conversation_id,
+      p_session_id: session.id,
+      p_source_message_id: message.id,
+      p_channel_identity: message.contact_address,
+      p_notice_version: "whatsapp-booking-v1",
+      p_notice_text: consentNotice,
+      p_action: "accepted",
+    });
+    context.consent_evidence_id = consentId;
+    context.consent_source_message_id = message.id;
+
+    await db.from("communication_opt_outs").delete()
+      .eq("organization_id", message.organization_id)
+      .eq("channel", "whatsapp")
+      .eq("address", contactPhone)
+      .in("scope", ["all", "care"]);
+
+    const modes = Array.isArray(context.quick_payment_modes) && context.quick_payment_modes.length
+      ? context.quick_payment_modes
+      : ["pay_at_location"];
+
+    if (modes.length === 1) {
+      return await finishBooking(modes[0]);
+    }
+
+    context.payment_modes = modes;
+    const fullFee = Number(context.fee_paise ?? context.service?.price_paise ?? 0);
+    await sendButtons(
+      `Choose payment method for *${context.patient_name}*${typeof context.patient_age === "number" ? ` (${context.patient_age} yrs)` : ""}:\n${modes.map((m: string, idx: number) => `${idx + 1}. ${paymentModeLabel(m)}${fullFee > 0 ? ` — ${inr(fullFee)}` : ""}`).join("\n")}`,
+      modes.map((m: string, idx: number) => ({ id: String(idx + 1), title: paymentModeLabel(m) })),
+      "Online payments open a secure checkout link"
+    );
+    await update("payment", context);
+    return json({ ok: true, express_payment_choice: true });
+  };
+
+  const sendExpressDatePicker = async (customHeading?: string) => {
+    const opts: any[] = Array.isArray(context.date_options) ? context.date_options : [];
+    const todayOpt = opts[0];
+    const tomorrowOpt = opts[1];
+    const branchNote = context.campus_location?.name ? ` at *${context.campus_location.name}*` : "";
+    const heading = customHeading || `When would you like to visit${branchNote}?\n\n• *Today* (${todayOpt?.short_label === "Today" ? todayOpt.label.replace(/^Today\s*/i, "") : "Earliest today"})\n• *Tomorrow* (${tomorrowOpt?.short_label === "Tomorrow" ? tomorrowOpt.label.replace(/^Tomorrow\s*/i, "") : "Earliest tomorrow"})\n• *Other Date* (Browse next 7 days)\n\n_Earliest available slot will be booked automatically:_`;
+    await sendButtons(
+      heading,
+      [
+        { id: "express_today", title: "Today" },
+        { id: "express_tomorrow", title: "Tomorrow" },
+        { id: "express_other_date", title: "📅 Other Date" },
+      ],
+      "Reply MENU anytime"
+    );
+    await update("express_date", context);
+    return json({ ok: true, express_date_picker: true });
+  };
+
+  const sendExpressWeekPicker = async (isSolo = false) => {
+    const opts: any[] = Array.isArray(context.date_options) ? context.date_options.slice(2, 9) : [];
+    const fallbackDates = nextSevenDates().slice(1).map((d: string) => ({ date: d, label: fullDate(d).slice(0, 24) }));
+    const weekRows = (opts.length ? opts : fallbackDates).slice(0, 8).map((d: any) => ({
+      id: `express_week_${d.date}`,
+      title: String(d.label || d.date).slice(0, 24),
+      description: "Earliest available slot on this date",
+    }));
+    await sendList(
+      "Choose a date from the upcoming week:\n_After selecting your date, we'll show available doctors immediately._",
+      "Choose date",
+      weekRows,
+      "Upcoming week",
+      "Tap a day to continue"
+    );
+    await update(isSolo ? "solo_date" : "express_date", context);
+    return json({ ok: true, express_week_picker: true });
+  };
+
+  const sendExpressDoctorList = async (doctors: any[], deptName: string, requestedPage = 0, showChangeDept = true) => {
+    const pageSize = 7;
+    const pageCount = Math.max(1, Math.ceil(doctors.length / pageSize));
+    const page = Math.min(Math.max(0, requestedPage), pageCount - 1);
+    const start = page * pageSize;
+    const visible = doctors.slice(start, start + pageSize);
+
+    context.express_doctors = doctors;
+    context.express_doc_page = page;
+    context.express_doc_show_dept_back = showChangeDept;
+
+    const dateLabel = (context.date_options || []).find((d: any) => d.date === context.target_date)?.label || context.target_date || "Selected date";
+    const rows = visible.map((doc: any, idx: number) => {
+      const qual = String(doc.qualifications || doc.specialization || "Consultant").trim();
+      const feeStr = Number(doc.effective_fee_paise || 0) > 0 ? inr(doc.effective_fee_paise) : "Consult";
+      const timeOnly = String(doc.next_slot_label || "").replace(/^(Today|Tomorrow|^[A-Za-z]{3}\s+\d{1,2}\s+[A-Za-z]{3})\s+/i, "");
+      const desc = `${qual} · ${feeStr} · Next: ${timeOnly}`.slice(0, 72);
+      return {
+        id: `exp_doc_${start + idx}`,
+        title: String(doc.doctor_name || "Doctor").replace(/^dr\.?\s*/i, "Dr. ").slice(0, 24),
+        description: desc,
+      };
+    });
+
+    if (page > 0) rows.push({ id: "exp_doc_prev", title: "« Previous doctors", description: "View previous doctors" });
+    if (page < pageCount - 1) rows.push({ id: "exp_doc_next", title: "More doctors »", description: `View remaining (${doctors.length - (start + visible.length)})` });
+    rows.push({ id: "exp_change_date", title: "📅 Change Date", description: "Switch Today / Tomorrow / Week" });
+    if (showChangeDept && rows.length < 10) {
+      rows.push({ id: "exp_change_dept", title: "« All Departments", description: "Pick another speciality" });
+    }
+
+    const lines = visible.map((doc: any, i: number) => {
+      const qual = doc.qualifications || doc.specialization || "";
+      const feeStr = Number(doc.effective_fee_paise || 0) > 0 ? ` · ${inr(doc.effective_fee_paise)}` : "";
+      return `${start + i + 1}. *${String(doc.doctor_name).replace(/^dr\.?\s*/i, "Dr. ")}*${qual ? ` (${qual})` : ""}${feeStr} — Next: ${doc.next_slot_label}`;
+    }).join("\n");
+
+    await sendList(
+      `🩺 *${deptName}* · ${dateLabel}\n\n${lines}\n\nTap a doctor to lock their earliest slot immediately:`,
+      "Choose doctor",
+      rows.slice(0, 10),
+      deptName.slice(0, 24),
+      "Instant express confirmation after patient details"
+    );
+    await update("express_doctor", context);
+    return json({ ok: true, express_doctor_list: true, count: doctors.length });
+  };
+
+  const advanceAfterDateSelection = async (targetDate: string) => {
+    context.target_date = targetDate;
+    const snap = await runExpressSnapshot(context.campus_location?.id || null, null, targetDate);
+    if (!snap?.ok) {
+      await send("Could not load clinic availability right now. Reply MENU to retry.");
+      await update("welcome", identityContext());
+      return json({ ok: false, error: "snapshot_failed" });
+    }
+    if (snap.date_options) context.date_options = snap.date_options;
+    if (snap.patient) context.patient_profile = { ...(context.patient_profile || {}), ...snap.patient };
+
+    const openDocs: any[] = Array.isArray(snap.doctors) ? snap.doctors : [];
+    const dateOpt = (snap.date_options || []).find((d: any) => d.date === targetDate);
+    const dateText = dateOpt?.label || targetDate;
+
+    if (openDocs.length === 0) {
+      return await sendExpressDatePicker(`No doctors have open slots on *${dateText}*.\nPlease pick another date:`);
+    }
+
+    // Solo Clinic direct shortcut
+    if (snap.is_solo_clinic && openDocs.length === 1) {
+      return await lockExpressDoctorAndPromptNameAge(openDocs[0], targetDate);
+    }
+
+    // Symptom-preselected department shortcut
+    if (context.preselected_department?.id) {
+      const deptDocs = openDocs.filter((d: any) =>
+        Array.isArray(d.department_ids) && d.department_ids.includes(context.preselected_department.id)
+      );
+      if (deptDocs.length > 0) {
+        context.department = context.preselected_department;
+        delete context.preselected_department;
+        return await sendExpressDoctorList(deptDocs, context.department.name, 0, true);
+      }
+    }
+
+    const allDepts: any[] = Array.isArray(snap.departments) ? snap.departments : [];
+    const deptsWithOpenDocs = allDepts.filter((dept: any) =>
+      openDocs.some((doc: any) => Array.isArray(doc.department_ids) && doc.department_ids.includes(dept.id))
+    );
+    const displayDepts = deptsWithOpenDocs.length > 0 ? deptsWithOpenDocs : allDepts;
+
+    if (displayDepts.length > 1) {
+      context.departments = displayDepts.map((dept: any) => {
+        const count = openDocs.filter((doc: any) => Array.isArray(doc.department_ids) && doc.department_ids.includes(dept.id)).length;
+        return {
+          ...dept,
+          description: count > 0 ? `${count} doctor${count > 1 ? "s" : ""} open on ${dateOpt?.short_label || targetDate}` : (dept.description || "Clinic department"),
+        };
+      });
+      context.dept_page = await sendDepartmentPage(context.departments, 0);
+      await update("department", context);
+      return json({ ok: true, express_departments: true, target_date: targetDate });
+    }
+
+    const singleDeptName = displayDepts[0]?.name || context.clinic_name || "Available Doctors";
+    if (displayDepts[0]) context.department = displayDepts[0];
+    return await sendExpressDoctorList(openDocs, singleDeptName, 0, false);
+  };
+
+  const sendSoloClinicWelcome = async (snap: any) => {
+    const clinicName = snap.clinic_name || "the clinic";
+    const opts: any[] = Array.isArray(snap.date_options) ? snap.date_options : [];
+    const todayDate = opts[0]?.date;
+    const tomorrowDate = opts[1]?.date;
+
+    const [todaySnap, tomorrowSnap] = await Promise.all([
+      todayDate ? runExpressSnapshot(snap.branches?.[0]?.id || null, null, todayDate) : Promise.resolve(null),
+      tomorrowDate ? runExpressSnapshot(snap.branches?.[0]?.id || null, null, tomorrowDate) : Promise.resolve(null),
+    ]);
+
+    const todayDoc = todaySnap?.doctors?.[0] || null;
+    const tomorrowDoc = tomorrowSnap?.doctors?.[0] || null;
+    const baseDoc = todayDoc || tomorrowDoc || snap.doctors?.[0] || null;
+
+    if (!baseDoc) {
+      return false;
+    }
+
+    const docLabel = String(baseDoc.doctor_name).replace(/^dr\.?\s*/i, "Dr. ");
+    const qual = baseDoc.qualifications || baseDoc.specialization || "";
+    const feeStr = Number(baseDoc.effective_fee_paise || 0) > 0 ? inr(baseDoc.effective_fee_paise) : "Confirmed at Clinic";
+    const todayTime = todayDoc ? String(todayDoc.next_slot_label).replace(/^Today\s+/i, "") : "No slots left";
+    const tomorrowTime = tomorrowDoc ? String(tomorrowDoc.next_slot_label).replace(/^Tomorrow\s+/i, "") : "Not open";
+
+    context.is_quick_booking = true;
+    context.is_solo_clinic = true;
+    context.date_options = opts;
+    context.campus_location = snap.branches?.[0] || null;
+    if (snap.patient) context.patient_profile = { ...(context.patient_profile || {}), ...snap.patient };
+
+    const buttons: Array<{ id: string; title: string }> = [];
+    if (todayDoc) buttons.push({ id: "solo_date_today", title: `Today · ${todayTime}`.slice(0, 20) });
+    if (tomorrowDoc) buttons.push({ id: "solo_date_tomorrow", title: `Tomorrow · ${tomorrowTime}`.slice(0, 20) });
+    buttons.push({ id: "solo_date_other", title: "📅 Other Date" });
+    if (buttons.length < 3) buttons.push({ id: "main_menu", title: "📋 Main Menu" });
+
+    const body = `Welcome to *${clinicName}*.\n\n👨‍⚕️ *${docLabel}*${qual ? ` (${qual})` : ""}\n💰 Consultation Fee: ${feeStr}\n\n• *Today:* ${todayTime}\n• *Tomorrow:* ${tomorrowTime}\n\nTap a day to book the earliest available slot:`;
+    await sendButtons(body, buttons.slice(0, 3), "Reply MENU anytime for Main Menu or Reception");
+    await update("solo_date", context);
+    return true;
+  };
+
   if (state === "welcome") {
     const isMainMenuTrigger = lower === "menu" || lower === "main menu" || inbound === "main_menu" || (!reset && context.welcome_choice_shown && (inbound === "2" || lower === "more"));
     const wantsBooking = !reset && (inbound === "1" || lower === "book" || lower === "quick" || lower === "express" || inbound === "quick_booking" || inbound === "express_booking");
@@ -1332,6 +1727,37 @@ Deno.serve(async (req) => {
         return typeof addr === "object" && addr ? `${addr.line1 || ""}|${addr.city || ""}`.toLowerCase().trim() : String(addr || "").toLowerCase().trim();
       }));
       const isSingleCampus = branchChoices.length <= 1 || (branchChoices.length === 2 && distinctAddresses.size === 1 && !distinctAddresses.values().next().value);
+
+      if (isExpress) {
+        context.service = activeServices[0] ?? { id: "default", name: "Consultation", duration_minutes: 30, price_paise: 0 };
+        const snap = await runExpressSnapshot(context.campus_location?.id || null, context.preselected_department?.id || null, null);
+        if (snap?.ok) {
+          context.clinic_name = snap.clinic_name || profile?.business_name || "Clinic";
+          context.date_options = snap.date_options || [];
+          if (snap.patient) context.patient_profile = { ...(context.patient_profile || {}), ...snap.patient };
+
+          // Case A: Simple Solo Clinic -> Today / Tomorrow / Other Date straight away
+          if (snap.is_solo_clinic) {
+            const soloSent = await sendSoloClinicWelcome(snap);
+            if (soloSent) return json({ ok: true, solo_clinic_date_prompt: true });
+          }
+
+          // Case B: Multi-Branch Chain (unless already locked via Branch QR) -> Ask Branch first, then Date
+          if (!isSingleCampus && !context.campus_location && branchChoices.length > 1) {
+            context.locations = branchChoices;
+            const body = `Choose a clinic branch:\n${branchChoices.map((x: any, i: number) => `${i + 1}. ${x.name}${addressText(x.address) ? ` — ${addressText(x.address)}` : ""}`).join("\n")}`;
+            await sendList(body, "Choose branch", branchChoices.map((x: any, i: number) => ({ id: String(i + 1), title: x.name.slice(0, 24), description: addressText(x.address).slice(0, 72) })), "Branches");
+            await update("location", context);
+            return json({ ok: true, express_branches: true });
+          }
+
+          // Case C: Single Branch / Branch QR already chosen -> Quick 3-option Date Picker
+          if (!context.campus_location && branchChoices.length === 1) {
+            context.campus_location = branchChoices[0];
+          }
+          return await sendExpressDatePicker();
+        }
+      }
 
       if (!isExpress && activeServices.length > 1) {
         context.services = activeServices;
@@ -1443,14 +1869,17 @@ Deno.serve(async (req) => {
     else if (!reset && inbound === "7") { await sendFrontDesk(); await update("welcome",identityContext()); return json({ok:true,front_desk:true}); }
     else if (!reset && inbound === "9") { await db.from("conversations").update({ ai_paused: true, paused_at: new Date().toISOString() }).eq("id", message.conversation_id); await send("A clinic team member will assist you here. The automated concierge is now paused."); await update("human", {}); return json({ ok: true }); }
     else {
-      const [{ data: clinicProfile }, { data: branches }, { data: depts }] = await Promise.all([
+      const [{ data: clinicProfile }, { data: branches }, { data: depts }, expressSnap] = await Promise.all([
         db.from("onboarding_profiles").select("business_name,clinic_mode,primary_phone").eq("organization_id", message.organization_id).maybeSingle(),
         db.from("business_locations").select("id,name,location_type,address,google_maps_url,google_review_url").eq("organization_id", message.organization_id).eq("active", true).neq("location_type", "chamber").order("created_at"),
         db.from("clinic_departments").select("id,name,description").eq("organization_id", message.organization_id).order("sort_order", { ascending: true }).order("name", { ascending: true }),
+        runExpressSnapshot(null, null, null),
       ]);
-      const clinicName = clinicProfile?.business_name || "the clinic";
+      const clinicName = clinicProfile?.business_name || expressSnap?.clinic_name || "the clinic";
       context.welcome_choice_shown = true;
       delete context.viewing_main_menu;
+      if (expressSnap?.date_options) context.date_options = expressSnap.date_options;
+      if (expressSnap?.patient) context.patient_profile = { ...(context.patient_profile || {}), ...expressSnap.patient };
 
       const qrBranch = extractBranchQrTrigger(inbound, branches ?? []);
       if (qrBranch) {
@@ -1484,6 +1913,13 @@ Deno.serve(async (req) => {
           "Reply MENU anytime"
         );
         return json({ ok: true, symptom_triage: symMatch.department.name, emergency: symMatch.emergency });
+      }
+
+      // Simple Solo Clinic (1 Branch · 1 Speciality · 1 Doctor) immediate Today/Tomorrow/Other Date card
+      const flowStatus = String(settings.whatsapp_flow_status || "").toLowerCase();
+      if (expressSnap?.is_solo_clinic && (!settings.whatsapp_flow_id || flowStatus !== "published")) {
+        const soloSent = await sendSoloClinicWelcome(expressSnap);
+        if (soloSent) return json({ ok: true, solo_clinic_welcome: true });
       }
 
       const qrHeading = qrBranch
@@ -1639,6 +2075,11 @@ Deno.serve(async (req) => {
     const selected = context.locations?.[choice(inbound)]; if (!selected) { await send("Please reply with a valid branch number."); return json({ ok: true }); }
     context.campus_location = selected;
     context.location = selected; delete context.locations;
+
+    if (context.is_quick_booking) {
+      return await sendExpressDatePicker();
+    }
+
     const [{data:directAssignments},{data:profile}]=await Promise.all([
       db.from("provider_location_assignments").select("resource_id,location_id,location:business_locations(id,name,location_type,address,timezone),resource:booking_resources(id,name,timezone)").eq("organization_id",message.organization_id).eq("location_id",selected.id).eq("active",true),
       db.from("onboarding_profiles").select("clinic_mode").eq("organization_id",message.organization_id).maybeSingle(),
@@ -1684,6 +2125,62 @@ Deno.serve(async (req) => {
     return json({ ok: true });
   }
 
+  if (state === "solo_date" || state === "express_date") {
+    if (inbound === "main_menu" || lower === "main menu") {
+      context.viewing_main_menu = true;
+      await send("Opening Main Menu...");
+      const [{ data: clinicProfile }] = await Promise.all([
+        db.from("onboarding_profiles").select("business_name").eq("organization_id", message.organization_id).maybeSingle(),
+      ]);
+      const clinicName = clinicProfile?.business_name || context.clinic_name || "the clinic";
+      const menuBody = bookingMenu(`Welcome to ${clinicName}.`, context.patient_profile?.full_name, clinicName);
+      const menuRows = [
+        { id: "1", title: "Choose appointment", description: "Recommended" },
+        { id: "2", title: "My bookings" },
+        { id: "3", title: "Last visit / prescription" },
+        ...(context.returning_patient ? [{ id: "4", title: "Repeat appointment" }] : []),
+        { id: "5", title: "Doctor directory & PDF", description: "Doctors and clinic brochure" },
+        { id: "6", title: "Timings & location", description: "Clinic details" },
+        { id: "7", title: "Speak to front desk", description: "Clinic phone number" },
+        { id: "9", title: "Human assistance" },
+      ];
+      await sendList(menuBody, "Open menu", menuRows, "Patient services", "Type MENU anytime to restart");
+      await update("welcome", context);
+      return json({ ok: true });
+    }
+
+    if (inbound === "9" || lower === "talk to reception") {
+      await db.from("conversations").update({ ai_paused: true, paused_at: new Date().toISOString() }).eq("id", message.conversation_id);
+      await send("A clinic team member will assist you here. The automated concierge is now paused.");
+      await update("human", {});
+      return json({ ok: true });
+    }
+
+    if (inbound === "express_other_date" || inbound === "solo_date_other" || lower === "other" || lower === "other date") {
+      return await sendExpressWeekPicker(state === "solo_date");
+    }
+
+    const opts: any[] = Array.isArray(context.date_options) ? context.date_options : [];
+    let pickedDate: string | null = null;
+    if (inbound === "express_today" || inbound === "solo_date_today" || lower === "today" || inbound === "1") {
+      pickedDate = opts[0]?.date || new Date().toISOString().slice(0, 10);
+    } else if (inbound === "express_tomorrow" || inbound === "solo_date_tomorrow" || lower === "tomorrow" || inbound === "2") {
+      pickedDate = opts[1]?.date || new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+    } else if (inbound.startsWith("express_week_")) {
+      pickedDate = inbound.replace("express_week_", "").trim();
+    } else {
+      const weekDates = opts.slice(2, 9).map((d: any) => d.date);
+      pickedDate = matchDateChoice(inbound, weekDates.length ? weekDates : opts.map((d: any) => d.date));
+    }
+
+    if (!pickedDate || !/^\d{4}-\d{2}-\d{2}$/.test(pickedDate)) {
+      await send("Please tap Today, Tomorrow, or choose a valid date from the list.");
+      return json({ ok: true });
+    }
+
+    return await advanceAfterDateSelection(pickedDate);
+  }
+
   if (state === "department") {
     if (inbound === "dept_next" || inbound === "dept_prev") {
       const delta = inbound === "dept_next" ? 1 : -1;
@@ -1701,6 +2198,21 @@ Deno.serve(async (req) => {
     context.department = department;
     delete context.departments;
     delete context.dept_page;
+
+    if (context.is_quick_booking) {
+      const snap = await runExpressSnapshot(
+        context.campus_location?.id || null,
+        department.id,
+        context.target_date || null
+      );
+      const deptDoctors: any[] = Array.isArray(snap?.doctors) ? snap.doctors : [];
+      if (deptDoctors.length === 0) {
+        return await sendExpressDatePicker(
+          `No open slots remain in *${department.name}* for that date.\nPlease pick another date:`
+        );
+      }
+      return await sendExpressDoctorList(deptDoctors, department.name, 0, true);
+    }
 
     const { data: deptLinks } = await db.from("provider_departments").select("department_id,resource_id,resource:booking_resources(id,name,timezone)").eq("organization_id", message.organization_id).eq("department_id", department.id);
     const resources = (deptLinks ?? []).map((l: any) => l.resource).filter(Boolean);
@@ -1727,9 +2239,60 @@ Deno.serve(async (req) => {
       ...resources.map((item: any, index: number) => ({ id: String(index + 1), title: item.name.slice(0, 24) })),
     ];
     const body = `Choose a doctor in ${department.name}:\n${resources.length > 1 ? "Any available doctor — earliest suitable availability\n" : ""}${resources.map((item: any, index: number) => `${index + 1}. ${item.name}`).join("\n")}`;
-    await sendList(body, "Choose doctor", rows, "Providers");
+    await sendList(`Choose a doctor in ${department.name}:\n${resources.length > 1 ? "Any available doctor — earliest suitable availability\n" : ""}${resources.map((item: any, index: number) => `${index + 1}. ${item.name}`).join("\n")}`, "Choose doctor", rows, "Providers");
     await update("resource", context);
     return json({ ok: true });
+  }
+
+  if (state === "express_doctor") {
+    if (inbound === "exp_change_date") {
+      return await sendExpressDatePicker();
+    }
+    if (inbound === "exp_change_dept") {
+      const snap = await runExpressSnapshot(context.campus_location?.id || null, null, context.target_date || null);
+      const depts: any[] = Array.isArray(snap?.departments) ? snap.departments : [];
+      if (depts.length > 1) {
+        context.departments = depts;
+        context.dept_page = await sendDepartmentPage(depts, 0);
+        await update("department", context);
+        return json({ ok: true });
+      }
+      return await sendExpressDatePicker();
+    }
+    if (inbound === "exp_doc_next" || inbound === "exp_doc_prev") {
+      const delta = inbound === "exp_doc_next" ? 1 : -1;
+      return await sendExpressDoctorList(
+        context.express_doctors || [],
+        context.department?.name || "Doctors",
+        Math.max(0, Number(context.express_doc_page ?? 0) + delta),
+        Boolean(context.express_doc_show_dept_back)
+      );
+    }
+
+    const docsList: any[] = Array.isArray(context.express_doctors) ? context.express_doctors : [];
+    let matchedDoc: any = null;
+    if (inbound.startsWith("exp_doc_")) {
+      const idx = Number(inbound.replace("exp_doc_", ""));
+      matchedDoc = docsList[idx];
+    } else {
+      const numIdx = choice(inbound);
+      if (numIdx >= 0 && numIdx < docsList.length) {
+        matchedDoc = docsList[numIdx];
+      } else {
+        matchedDoc = docsList.find((d: any) =>
+          String(d.doctor_name || "").toLowerCase().includes(lower) ||
+          lower.includes(String(d.doctor_name || "").replace(/^dr\.?\s*/i, "").toLowerCase())
+        );
+      }
+    }
+
+    if (!matchedDoc) {
+      await send("Please tap a valid doctor from the list to lock the earliest available slot.");
+      return json({ ok: true });
+    }
+
+    const fallbackDate = context.target_date || new Date(matchedDoc.next_slot_starts_at).toISOString().slice(0, 10);
+    return await lockExpressDoctorAndPromptNameAge(matchedDoc, fallbackDate);
   }
 
   if (state === "resource") {
@@ -1901,13 +2464,8 @@ Deno.serve(async (req) => {
     delete context.slot_page;
 
     if (context.is_quick_booking) {
-      const timeFormatted = fullAppointment(context.slot.starts_at, timeZone);
-      const doctorLabel = String(context.resource?.name ?? "Doctor").replace(/^dr\.?\s*/i, "Dr. ");
-      const deptLabel = context.department?.name ? ` (${context.department.name})` : "";
-      const locLabel = context.location?.name ? `\nChamber: ${context.location.name}` : "";
       const docFeePaise = await getConsultationFee(context.resource?.id, context.location?.id, context.service?.id);
       context.fee_paise = docFeePaise;
-      const feeFormatted = docFeePaise > 0 ? inr(docFeePaise) : "";
 
       const [{ data: gw }, { data: visitingLink }, { data: assignRow }] = await Promise.all([
         db.from("payment_gateway_connections").select("id,provider,status").eq("organization_id", message.organization_id).in("status", ["live", "test", "connected"]).limit(1).maybeSingle(),
@@ -1921,16 +2479,7 @@ Deno.serve(async (req) => {
       const canUseOnline = Boolean(gw?.id) && visitingLink?.payment_mode !== "pay_at_clinic" && docFeePaise > 0;
       const resolvedModes = [...new Set(rawModes.filter((m: string) => m === "pay_at_location" || canUseOnline))];
       context.quick_payment_modes = resolvedModes.length ? resolvedModes : ["pay_at_location"];
-      const paySummaryLabel = context.quick_payment_modes.every((m: string) => m !== "pay_at_location")
-        ? "Online checkout link after name"
-        : context.quick_payment_modes.length > 1
-          ? "Online or Pay at clinic"
-          : "Pay at clinic";
-
-      const promptBody = `${timeFormatted}\n${doctorLabel}${deptLabel}${locLabel}${feeFormatted ? `\nFee: ${feeFormatted} · ${paySummaryLabel}` : `\nPayment: ${paySummaryLabel}`}\n\nReply with the patient's full name to confirm.\nWe use your number for booking & reminders only. Reply STOP anytime.`;
-      await send(promptBody);
-      await update("quick_name", context);
-      return json({ ok: true, express_name_prompt: true });
+      return await sendOptionBNameAgePrompt(false);
     }
 
     const body = "Who is this appointment for?\n1. Myself\n2. Child\n3. Parent\n4. Spouse\n5. Other family member / dependant\n\nOr reply with the patient's full name:";
@@ -1946,55 +2495,84 @@ Deno.serve(async (req) => {
   }
 
   if (state === "quick_name") {
-    const patientName = inbound.trim();
-    if (patientName.length < 2) {
-      await send("Please reply with the patient's full name to confirm this booking.");
+    if (inbound === "confirm_saved_profile" && context.patient_profile?.full_name) {
+      context.patient_name = String(context.patient_profile.full_name).trim();
+      context.patient_age = typeof context.patient_profile.age === "number" ? context.patient_profile.age : null;
+      return await completeQuickBooking();
+    }
+
+    if (inbound === "edit_name_age") {
+      return await sendOptionBNameAgePrompt(true);
+    }
+
+    if (inbound === "use_wa_profile_name" && isCleanWaName(context.patient_profile?.whatsapp_name)) {
+      const waName = String(context.patient_profile.whatsapp_name).trim();
+      context.pending_patient_name = waName;
+      await sendButtons(
+        `Patient: *${waName}*\n\nNow please reply with the patient's *Age in years* (e.g. \`34\`) to confirm booking:`,
+        [{ id: "skip_age", title: "Skip Age" }],
+        "Or type any different Name, Age (e.g. Anita Sen, 29)"
+      );
+      await update("quick_age", context);
+      return json({ ok: true, option_b_age_prompt: true });
+    }
+
+    const parsed = parseNameAndAge(inbound);
+    if (!parsed.name) {
+      await send("Please reply with *Patient Full Name & Age* together (e.g. `Rahul Sen, 34`).");
       return json({ ok: true });
     }
 
-    context.patient_name = patientName;
-    context.booking_contact_name = patientName;
-    context.patient_relationship = "self";
-    context.booking_contact_phone = digits(message.contact_address);
-    context.patient_phone = context.booking_contact_phone;
-
-    // Record DPDP compliance consent in database
-    const { data: consentId } = await db.rpc("record_whatsapp_booking_consent", {
-      p_organization_id: message.organization_id,
-      p_conversation_id: message.conversation_id,
-      p_session_id: session.id,
-      p_source_message_id: message.id,
-      p_channel_identity: message.contact_address,
-      p_notice_version: "whatsapp-booking-v1",
-      p_notice_text: consentNotice,
-      p_action: "accepted",
-    });
-    context.consent_evidence_id = consentId;
-    context.consent_source_message_id = message.id;
-
-    await db.from("communication_opt_outs").delete()
-      .eq("organization_id", message.organization_id)
-      .eq("channel", "whatsapp")
-      .eq("address", contactPhone)
-      .in("scope", ["all", "care"]);
-
-    const modes = Array.isArray(context.quick_payment_modes) && context.quick_payment_modes.length
-      ? context.quick_payment_modes
-      : ["pay_at_location"];
-
-    if (modes.length === 1) {
-      return await finishBooking(modes[0]);
+    if (parsed.age !== null) {
+      context.patient_name = parsed.name;
+      context.patient_age = parsed.age;
+      return await completeQuickBooking();
     }
 
-    context.payment_modes = modes;
-    const fullFee = Number(context.fee_paise ?? context.service?.price_paise ?? 0);
+    context.pending_patient_name = parsed.name;
     await sendButtons(
-      `Choose payment method for ${context.patient_name}:\n${modes.map((m: string, idx: number) => `${idx + 1}. ${paymentModeLabel(m)}${fullFee > 0 ? ` — ${inr(fullFee)}` : ""}`).join("\n")}`,
-      modes.map((m: string, idx: number) => ({ id: String(idx + 1), title: paymentModeLabel(m) })),
-      "Online payments open a secure checkout link"
+      `Patient: *${parsed.name}*\n\nPlease reply with the patient's *Age in years* (e.g. \`34\`) to confirm booking:`,
+      [{ id: "skip_age", title: "Skip Age" }],
+      "Reply with a number like 34 or tap Skip Age"
     );
-    await update("payment", context);
-    return json({ ok: true, express_payment_choice: true });
+    await update("quick_age", context);
+    return json({ ok: true, option_b_age_followup: true });
+  }
+
+  if (state === "quick_age") {
+    if (inbound === "skip_age") {
+      context.patient_name = context.pending_patient_name || context.patient_profile?.full_name || "Patient";
+      context.patient_age = null;
+      delete context.pending_patient_name;
+      return await completeQuickBooking();
+    }
+
+    const parsed = parseNameAndAge(inbound);
+    if (parsed.name && parsed.age !== null) {
+      context.patient_name = parsed.name;
+      context.patient_age = parsed.age;
+      delete context.pending_patient_name;
+      return await completeQuickBooking();
+    }
+    if (parsed.age !== null) {
+      context.patient_name = context.pending_patient_name || context.patient_profile?.full_name || "Patient";
+      context.patient_age = parsed.age;
+      delete context.pending_patient_name;
+      return await completeQuickBooking();
+    }
+    if (parsed.name) {
+      context.pending_patient_name = parsed.name;
+      await sendButtons(
+        `Updated patient name to *${parsed.name}*.\nNow please reply with their *Age in years* (e.g. \`34\`):`,
+        [{ id: "skip_age", title: "Skip Age" }],
+        "Reply with a number like 34 or tap Skip Age"
+      );
+      await update("quick_age", context);
+      return json({ ok: true });
+    }
+
+    await send("Please reply with the patient's *Age in years* (e.g. `34`), or tap Skip Age.");
+    return json({ ok: true });
   }
 
   if (state === "relationship") {

@@ -12,6 +12,10 @@ import {
   detectSymptomDepartment,
   extractBranchQrTrigger,
 } from "../supabase/functions/_shared/symptom_router.ts";
+import {
+  isCleanWaName,
+  parseNameAndAge,
+} from "../supabase/functions/whatsapp-booking-concierge/policy.mjs";
 
 test("WhatsApp Flows RSA-OAEP + AES-128-GCM decrypt/encrypt roundtrip with flipped IV succeeds", () => {
   const { publicKey, privateKey } = crypto.generateKeyPairSync("rsa", {
@@ -89,13 +93,16 @@ test("Signed Flow token rejects tampering and preserves org/branch/dept claims",
   assert.equal(verifyFlowToken(token + "tamper"), null);
 });
 
-test("EXPRESS_BOOKING_FLOW_DEFINITION defines terminal auto-collapsing SELECT_DOCTOR -> CONFIRM_DETAILS screens cleanly", () => {
+test("EXPRESS_BOOKING_FLOW_DEFINITION defines terminal auto-collapsing SELECT_DOCTOR -> CONFIRM_DETAILS with date selectors and Name+Age fields", () => {
   const screenIds = EXPRESS_BOOKING_FLOW_DEFINITION.screens.map((s) => s.id);
   assert.deepEqual(screenIds, ["SELECT_DOCTOR", "CONFIRM_DETAILS"]);
   const s1 = EXPRESS_BOOKING_FLOW_DEFINITION.screens[0];
   const s2 = EXPRESS_BOOKING_FLOW_DEFINITION.screens[1];
-  assert.equal(Boolean(s1.data.show_branch && s1.data.show_speciality && s1.data.show_doctors), true);
-  assert.equal(Boolean(s2.terminal), true);
+  assert.equal(Boolean(s1.data.show_branch && s1.data.show_date_selector && s1.data.show_speciality && s1.data.show_doctors), true);
+  assert.equal(Boolean(s2.data.show_date_picker && s2.terminal), true);
+  const s2FormChildren = s2.layout.children[0].children;
+  const ageInput = s2FormChildren.find((c) => c.name === "patient_age");
+  assert.equal(ageInput?.required, true);
 });
 
 test("Branch QR extractor and Symptom-to-Specialty router match branches and clinical symptoms accurately", () => {
@@ -119,4 +126,15 @@ test("Branch QR extractor and Symptom-to-Specialty router match branches and cli
   const chestMatch = detectSymptomDepartment("severe chest pain and trouble breathing", depts);
   assert.equal(chestMatch?.department.id, "d-cardio");
   assert.equal(chestMatch?.emergency, true);
+});
+
+test("Option B patient Name & Age parser cleanly handles combined and split formats", () => {
+  assert.deepEqual(parseNameAndAge("Rahul Sen, 34"), { name: "Rahul Sen", age: 34 });
+  assert.deepEqual(parseNameAndAge("Rahul Sen 34"), { name: "Rahul Sen", age: 34 });
+  assert.deepEqual(parseNameAndAge("Anita Roy - 29 yrs"), { name: "Anita Roy", age: 29 });
+  assert.deepEqual(parseNameAndAge("34, Rahul Sen"), { name: "Rahul Sen", age: 34 });
+  assert.deepEqual(parseNameAndAge("34"), { name: null, age: 34 });
+  assert.deepEqual(parseNameAndAge("Rahul Sen"), { name: "Rahul Sen", age: null });
+  assert.equal(isCleanWaName("Khurshid Alam"), true);
+  assert.equal(isCleanWaName("+919330483304"), false);
 });

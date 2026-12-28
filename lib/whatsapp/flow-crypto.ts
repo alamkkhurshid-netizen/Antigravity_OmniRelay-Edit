@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 
-export const EXPRESS_BOOKING_FLOW_NAME = "synthycon_express_booking_v1";
+export const EXPRESS_BOOKING_FLOW_NAME = "synthycon_express_booking_v2";
 
 export interface FlowTokenClaims {
   orgId: string;
@@ -159,6 +159,20 @@ export const EXPRESS_BOOKING_FLOW_DEFINITION = {
         },
         selected_branch: { type: "string", __example__: "br_1" },
 
+        show_date_selector: { type: "boolean", __example__: true },
+        date_options: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: { id: { type: "string" }, title: { type: "string" } },
+          },
+          __example__: [
+            { id: "2026-12-28", title: "Today (28 Dec)" },
+            { id: "2026-12-29", title: "Tomorrow (29 Dec)" },
+          ],
+        },
+        selected_date: { type: "string", __example__: "2026-12-28" },
+
         show_speciality: { type: "boolean", __example__: true },
         specialities: {
           type: "array",
@@ -182,7 +196,7 @@ export const EXPRESS_BOOKING_FLOW_DEFINITION = {
             },
           },
           __example__: [
-            { id: "doc_1", title: "Dr. Alam", description: "MD, DM • ₹1,000 • Next: Today 4:20 PM" },
+            { id: "doc_1", title: "Dr. Alam", description: "MD, DM • ₹1,000 • Today 4:20 PM" },
           ],
         },
         selected_doctor: { type: "string", __example__: "doc_1" },
@@ -212,6 +226,29 @@ export const EXPRESS_BOOKING_FLOW_DEFINITION = {
                     action: "FILTER_CHANGED",
                     branch_id: "${form.branch_id}",
                     fallback_branch_id: "${data.selected_branch}",
+                    booking_date: "${form.booking_date}",
+                    fallback_date: "${data.selected_date}",
+                    speciality_id: "${form.speciality_id}",
+                    fallback_speciality_id: "${data.selected_speciality}",
+                  },
+                },
+              },
+              {
+                type: "Dropdown",
+                name: "booking_date",
+                label: "Visit Date (Today / Tomorrow / Week)",
+                visible: "${data.show_date_selector}",
+                required: "${data.show_date_selector}",
+                "init-value": "${data.selected_date}",
+                "data-source": "${data.date_options}",
+                "on-select-action": {
+                  name: "data_exchange",
+                  payload: {
+                    action: "FILTER_CHANGED",
+                    branch_id: "${form.branch_id}",
+                    fallback_branch_id: "${data.selected_branch}",
+                    booking_date: "${form.booking_date}",
+                    fallback_date: "${data.selected_date}",
                     speciality_id: "${form.speciality_id}",
                     fallback_speciality_id: "${data.selected_speciality}",
                   },
@@ -220,7 +257,7 @@ export const EXPRESS_BOOKING_FLOW_DEFINITION = {
               {
                 type: "Dropdown",
                 name: "speciality_id",
-                label: "Select Speciality",
+                label: "Select Department",
                 visible: "${data.show_speciality}",
                 required: "${data.show_speciality}",
                 "init-value": "${data.selected_speciality}",
@@ -231,6 +268,8 @@ export const EXPRESS_BOOKING_FLOW_DEFINITION = {
                     action: "FILTER_CHANGED",
                     branch_id: "${form.branch_id}",
                     fallback_branch_id: "${data.selected_branch}",
+                    booking_date: "${form.booking_date}",
+                    fallback_date: "${data.selected_date}",
                     speciality_id: "${form.speciality_id}",
                     fallback_speciality_id: "${data.selected_speciality}",
                   },
@@ -239,7 +278,7 @@ export const EXPRESS_BOOKING_FLOW_DEFINITION = {
               {
                 type: "RadioButtonsGroup",
                 name: "doctor_id",
-                label: "Choose Doctor (Earliest Slot Shown)",
+                label: "Choose Doctor (Earliest Slot Booked)",
                 visible: "${data.show_doctors}",
                 required: "${data.show_doctors}",
                 "init-value": "${data.selected_doctor}",
@@ -248,13 +287,15 @@ export const EXPRESS_BOOKING_FLOW_DEFINITION = {
               { type: "TextCaption", text: "${data.helper_note}" },
               {
                 type: "Footer",
-                label: "Review Earliest Slot",
+                label: "Continue to Patient Details",
                 "on-click-action": {
                   name: "data_exchange",
                   payload: {
                     action: "PROCEED_TO_CONFIRM",
                     branch_id: "${form.branch_id}",
                     fallback_branch_id: "${data.selected_branch}",
+                    booking_date: "${form.booking_date}",
+                    fallback_date: "${data.selected_date}",
                     speciality_id: "${form.speciality_id}",
                     fallback_speciality_id: "${data.selected_speciality}",
                     doctor_id: "${form.doctor_id}",
@@ -268,11 +309,24 @@ export const EXPRESS_BOOKING_FLOW_DEFINITION = {
     },
     {
       id: "CONFIRM_DETAILS",
-      title: "Confirm Express Slot",
+      title: "Patient & Confirm Slot",
       terminal: true,
       data: {
         branch_id: { type: "string", __example__: "br_1" },
         doctor_id: { type: "string", __example__: "doc_1" },
+        show_date_picker: { type: "boolean", __example__: true },
+        date_options: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: { id: { type: "string" }, title: { type: "string" } },
+          },
+          __example__: [
+            { id: "2026-12-28", title: "Today (28 Dec)" },
+            { id: "2026-12-29", title: "Tomorrow (29 Dec)" },
+          ],
+        },
+        selected_date: { type: "string", __example__: "2026-12-28" },
         summary_heading: { type: "string", __example__: "Dr. Alam — Cardiology" },
         summary_body: {
           type: "string",
@@ -306,12 +360,30 @@ export const EXPRESS_BOOKING_FLOW_DEFINITION = {
             name: "confirm_form",
             children: [
               { type: "TextBody", text: "${data.error_message}", visible: "${data.has_error}" },
+              {
+                type: "Dropdown",
+                name: "booking_date",
+                label: "Visit Date (Today / Tomorrow / Week)",
+                visible: "${data.show_date_picker}",
+                required: "${data.show_date_picker}",
+                "init-value": "${data.selected_date}",
+                "data-source": "${data.date_options}",
+                "on-select-action": {
+                  name: "data_exchange",
+                  payload: {
+                    action: "DATE_CHANGED",
+                    branch_id: "${data.branch_id}",
+                    doctor_id: "${data.doctor_id}",
+                    booking_date: "${form.booking_date}",
+                  },
+                },
+              },
               { type: "TextHeading", text: "${data.summary_heading}" },
               { type: "TextBody", text: "${data.summary_body}" },
               {
                 type: "TextInput",
                 name: "patient_name",
-                label: "Patient Name (Edit if booking for family)",
+                label: "Patient Full Name",
                 required: true,
                 "init-value": "${data.default_patient_name}",
               },
@@ -320,7 +392,7 @@ export const EXPRESS_BOOKING_FLOW_DEFINITION = {
                 name: "patient_age",
                 label: "Patient Age (Years)",
                 "input-type": "number",
-                required: false,
+                required: true,
                 "init-value": "${data.default_patient_age}",
               },
               {
