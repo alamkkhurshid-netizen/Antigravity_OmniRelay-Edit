@@ -182,7 +182,7 @@ export async function POST(request: Request) {
     const clinicName = org?.name || "Synthycon Clinic";
     const resolvedVoiceId =
       voiceInput.voice_id?.trim() ||
-      (voiceInput.preset === "aarav_male" ? "694f9389-aac1-45b6-b726-9d9369183238" : "sonic-english-indian-1");
+      (voiceInput.preset === "aarav_male" ? "694f9389-aac1-45b6-b726-9d9369183238" : "47f3bbb1-2085-4f86-9955-261529f51946");
     const botName = (voiceInput.bot_name || (voiceInput.preset === "aarav_male" ? "Aarav" : "Maya")).trim();
     const rawLangs = Array.isArray(voiceInput.enabled_languages) && voiceInput.enabled_languages.length
       ? voiceInput.enabled_languages
@@ -207,36 +207,45 @@ export async function POST(request: Request) {
         ? (prevHours._persona_settings as Record<string, unknown>)
         : {};
 
-    const { error: voiceErr } = await admin.from("voice_agent_configs").upsert(
+    const baseVoicePayload = {
+      org_id: organization.id,
+      clinic_name: clinicName,
+      virtual_number: assignedDid,
+      emergency_fallback_number: receptionistPhone,
+      forwarding_phone_number: forwardingPhone,
+      telephony_mode: "smart_forwarding",
+      forwarding_carrier: voiceInput.forwarding_carrier || "airtel",
+      operating_hours: {
+        ...prevHours,
+        _persona_settings: {
+          ...prevPersona,
+          bot_name: botName,
+          voice_id: resolvedVoiceId,
+          primary_language: primaryLang,
+          receptionist_phone: receptionistPhone,
+          greeting_message: greeting,
+          auto_language_switch: true,
+          enabled_languages: langs,
+          onboarding_completed: true,
+        },
+      },
+      is_active: true,
+      updated_at: new Date().toISOString(),
+    };
+
+    let { error: voiceErr } = await admin.from("voice_agent_configs").upsert(
       {
-        org_id: organization.id,
-        clinic_name: clinicName,
-        virtual_number: assignedDid,
+        ...baseVoicePayload,
         primary_language: primaryLang,
         auto_detect_language: true,
         supported_languages: langs,
-        emergency_fallback_number: receptionistPhone,
-        forwarding_phone_number: forwardingPhone,
-        telephony_mode: "smart_forwarding",
-        forwarding_carrier: voiceInput.forwarding_carrier || "airtel",
-        operating_hours: {
-          ...prevHours,
-          _persona_settings: {
-            ...prevPersona,
-            bot_name: botName,
-            voice_id: resolvedVoiceId,
-            receptionist_phone: receptionistPhone,
-            greeting_message: greeting,
-            auto_language_switch: true,
-            enabled_languages: langs,
-            onboarding_completed: true,
-          },
-        },
-        is_active: true,
-        updated_at: new Date().toISOString(),
       },
       { onConflict: "org_id" }
     );
+    if (voiceErr && /column|PGRST204|42703/i.test(voiceErr.message || "")) {
+      const retry = await admin.from("voice_agent_configs").upsert(baseVoicePayload, { onConflict: "org_id" });
+      voiceErr = retry.error;
+    }
     if (voiceErr) {
       return NextResponse.json({ error: `Trial activated, but voice config failed to save: ${voiceErr.message}` }, { status: 500 });
     }

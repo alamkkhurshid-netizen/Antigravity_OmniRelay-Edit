@@ -408,7 +408,7 @@ export function VoiceStep({
           onClick={() => {
             stopSample();
             const chosenVoiceId =
-              voicePreset === "aarav_male" ? "694f9389-aac1-45b6-b726-9d9369183238" : "sonic-english-indian-1";
+              voicePreset === "aarav_male" ? "694f9389-aac1-45b6-b726-9d9369183238" : "47f3bbb1-2085-4f86-9955-261529f51946";
             onSave({
               bot_name: botName.trim() || (voicePreset === "aarav_male" ? "Aarav" : "Maya"),
               preset: voicePreset,

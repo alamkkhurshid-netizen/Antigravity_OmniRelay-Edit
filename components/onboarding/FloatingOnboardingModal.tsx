@@ -717,16 +717,23 @@ export function FloatingOnboardingModal({
                       const idx = steps.indexOf("doctors");
                       const next = steps[idx + 1] || "activation";
                       if (selectedPlan === "free" && idx === steps.length - 1) {
-                        await fetch("/api/onboarding/trial-plan", {
+                        const freeRes = await fetch("/api/onboarding/trial-plan", {
                           method: "POST",
                           headers: { "Content-Type": "application/json" },
                           body: JSON.stringify({ planId: "free" }),
                         });
-                        await persistProgress({ completedPatch: ["doctors"], status: "completed", pendingActivation: false });
+                        if (!freeRes.ok) {
+                          const errJson = (await freeRes.json().catch(() => ({}))) as { error?: string };
+                          setGlobalError(errJson.error || "Could not activate Free workspace. Please retry.");
+                          return;
+                        }
+                        const savedFree = await persistProgress({ completedPatch: ["doctors"], status: "completed", pendingActivation: false });
+                        if (!savedFree) return;
                         window.location.assign("/app");
                         return;
                       }
-                      await persistProgress({ completedPatch: ["doctors"], nextStep: next });
+                      const savedDoc = await persistProgress({ completedPatch: ["doctors"], nextStep: next });
+                      if (!savedDoc) return;
                       advanceFrom("doctors");
                     }}
                   />
@@ -741,7 +748,8 @@ export function FloatingOnboardingModal({
                       setPaymentSummary(summaryLabel);
                       const idx = steps.indexOf("payments");
                       const next = steps[idx + 1] || "activation";
-                      await persistProgress({ completedPatch: ["payments"], nextStep: next });
+                      const savedPay = await persistProgress({ completedPatch: ["payments"], nextStep: next });
+                      if (!savedPay) return;
                       advanceFrom("payments");
                     }}
                   />
@@ -759,11 +767,12 @@ export function FloatingOnboardingModal({
                       setVoiceReady(true);
                       const idx = steps.indexOf("voice");
                       const next = steps[idx + 1] || "activation";
-                      await persistProgress({
+                      const savedVoice = await persistProgress({
                         completedPatch: ["voice"],
                         nextStep: next,
                         overrideDraftVoice: voiceDraft,
                       });
+                      if (!savedVoice) return;
                       advanceFrom("voice");
                     }}
                   />
@@ -784,11 +793,12 @@ export function FloatingOnboardingModal({
                       setWhatsappConnected(true);
                       setWhatsappSkipped(false);
                       if (mode === "resume_overlay") {
-                        await persistProgress({
+                        const savedWa = await persistProgress({
                           completedPatch: ["whatsapp"],
                           status: "completed",
                           pendingActivation: false,
                         });
+                        if (!savedWa) return;
                         try { window.localStorage.removeItem(draftStorageKey); } catch { /* ignore */ }
                         onCloseOverlay?.();
                         router.refresh();
@@ -796,28 +806,31 @@ export function FloatingOnboardingModal({
                       }
                       const idx = steps.indexOf("whatsapp");
                       const next = steps[idx + 1] || "activation";
-                      await persistProgress({ completedPatch: ["whatsapp"], nextStep: next });
+                      const savedWa = await persistProgress({ completedPatch: ["whatsapp"], nextStep: next });
+                      if (!savedWa) return;
                       advanceFrom("whatsapp");
                     }}
                     onDefer={async () => {
                       setWhatsappSkipped(true);
                       if (mode === "resume_overlay") {
                         const dismissedUntil = new Date(Date.now() + 12 * 3600 * 1000).toISOString();
-                        await persistProgress({
+                        const savedDefer = await persistProgress({
                           dismissedUntil,
                           status: "deferred_integrations",
                           pendingActivation: false,
                         });
+                        if (!savedDefer) return;
                         onCloseOverlay?.();
                         return;
                       }
                       const idx = steps.indexOf("whatsapp");
                       const next = steps[idx + 1] || "activation";
-                      await persistProgress({
+                      const savedDefer = await persistProgress({
                         skippedPatch: ["whatsapp"],
                         nextStep: next,
                         status: "deferred_integrations",
                       });
+                      if (!savedDefer) return;
                       advanceFrom("whatsapp");
                     }}
                   />
@@ -839,13 +852,14 @@ export function FloatingOnboardingModal({
                     onChangeBillingChoice={setBillingChoice}
                     onBack={() => stepBackFrom("activation")}
                     onActivated={async ({ subscriptionId }) => {
-                      await persistProgress({
+                      const savedFinal = await persistProgress({
                         completedPatch: ["activation"],
                         status: whatsappSkipped ? "deferred_integrations" : "completed",
                         pendingActivation: false,
                         mandateVerified: true,
                         mandateSubscriptionId: subscriptionId ?? null,
                       });
+                      if (!savedFinal) return;
                       try { window.localStorage.removeItem(draftStorageKey); } catch { /* ignore */ }
                       if (mode === "resume_overlay") {
                         onCloseOverlay?.();

@@ -63,8 +63,11 @@ export function isWhatsAppStagingAllowed(env?: WhatsAppRouteGuardEnv): boolean {
     return true;
   }
 
-  // Production: TARGET_ENV must be production AND hostname must match production Supabase
-  if (targetEnv === "production" && parsedHostname === `${PROD_PROJECT_REF}.supabase.co`) {
+  // Production: TARGET_ENV must be production AND hostname must match production Supabase or auth.synthycon.com proxy
+  if (
+    targetEnv === "production" &&
+    (parsedHostname === `${PROD_PROJECT_REF}.supabase.co` || parsedHostname === "auth.synthycon.com")
+  ) {
     return true;
   }
 

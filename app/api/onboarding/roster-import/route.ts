@@ -197,11 +197,26 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: resultObj.errors?.[0]?.message || "Doctor schedule validation failed.", details: resultObj.errors }, { status: 400 });
   }
 
-  // Persist consultation fees & extra doctor metadata in parallel
+  // Persist consultation fees & extra doctor metadata in parallel (both provider_profiles AND provider_location_services)
+  const { data: activeGateway } = await admin
+    .from("payment_gateway_connections")
+    .select("settlement_mode")
+    .eq("organization_id", organization.id)
+    .in("status", ["live", "test", "connected"])
+    .order("updated_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  const resolvedPaymentMode =
+    activeGateway?.settlement_mode === "full_online" || activeGateway?.settlement_mode === "deposit_online"
+      ? activeGateway.settlement_mode
+      : "pay_at_location";
+
   const profileWarnings: string[] = [];
   await Promise.all(
     newRowsOnly.map(async (row) => {
       const hasFee = typeof row.consultation_fee === "number" && row.consultation_fee >= 0;
+      const feePaise = hasFee ? Math.round(Number(row.consultation_fee) * 100) : null;
       if (hasFee || row.qualifications || row.registration_number || row.biography || row.experience_years || (row.languages && row.languages.length)) {
         const { data: resRow } = await admin
           .from("booking_resources")
@@ -212,8 +227,8 @@ export async function POST(request: Request) {
 
         if (resRow?.id) {
           const updatePayload: Record<string, unknown> = {};
-          if (hasFee) {
-            updatePayload.consultation_fee_paise = Math.round(Number(row.consultation_fee) * 100);
+          if (feePaise !== null) {
+            updatePayload.consultation_fee_paise = feePaise;
           }
           if (row.qualifications) updatePayload.qualifications = row.qualifications;
           if (row.registration_number) updatePayload.registration_number = row.registration_number;
@@ -237,6 +252,32 @@ export async function POST(request: Request) {
               }
             } else if (profErr) {
               profileWarnings.push(profErr.message);
+            }
+          }
+
+          if (feePaise !== null) {
+            const { data: assignRows } = await admin
+              .from("provider_location_assignments")
+              .select("id")
+              .eq("organization_id", organization.id)
+              .eq("resource_id", resRow.id)
+              .eq("active", true);
+            const assignIds = (assignRows ?? []).map((a) => a.id);
+            if (assignIds.length > 0) {
+              const { error: svcFeeErr } = await admin
+                .from("provider_location_services")
+                .update({
+                  price_paise: feePaise,
+                  payment_mode: resolvedPaymentMode,
+                  allowed_payment_modes:
+                    resolvedPaymentMode === "pay_at_location"
+                      ? ["pay_at_location"]
+                      : ["pay_at_location", resolvedPaymentMode],
+                  updated_at: new Date().toISOString(),
+                })
+                .eq("organization_id", organization.id)
+                .in("assignment_id", assignIds);
+              if (svcFeeErr) profileWarnings.push(svcFeeErr.message);
             }
           }
         }

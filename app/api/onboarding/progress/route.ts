@@ -62,10 +62,25 @@ export async function GET() {
       .maybeSingle(),
     admin
       .from("voice_agent_configs")
-      .select("bot_name, primary_language, enabled_languages, greeting_message, forwarding_carrier, receptionist_phone, onboarding_completed")
+      .select("org_id, clinic_name, virtual_number, vmn_number, emergency_fallback_number, forwarding_phone_number, forwarding_carrier, operating_hours, is_active")
       .eq("org_id", organization.id)
       .maybeSingle(),
   ]);
+
+  const rawHours = (voiceCfg?.operating_hours as Record<string, unknown> | null) ?? {};
+  const persona = (rawHours._persona_settings as Record<string, unknown> | null) ?? {};
+  const normalizedVoiceConfig = voiceCfg
+    ? {
+        ...voiceCfg,
+        bot_name: (persona.bot_name as string) || "Maya",
+        voice_id: (persona.voice_id as string) || "47f3bbb1-2085-4f86-9955-261529f51946",
+        primary_language: (persona.primary_language as string) || "en-IN",
+        enabled_languages: Array.isArray(persona.enabled_languages) ? persona.enabled_languages : ["en-IN", "hi-IN"],
+        greeting_message: (persona.greeting_message as string) || "",
+        receptionist_phone: (persona.receptionist_phone as string) || voiceCfg.emergency_fallback_number || "",
+        onboarding_completed: Boolean(persona.onboarding_completed),
+      }
+    : null;
 
   return NextResponse.json({
     hasWorkspace: true,
@@ -83,7 +98,7 @@ export async function GET() {
       waChannel && ["live", "connected", "acceptance_testing", "test"].includes(String(waChannel.status || ""))
     ),
     whatsappChannel: waChannel ?? null,
-    voiceConfig: voiceCfg ?? null,
+    voiceConfig: normalizedVoiceConfig,
   }, { headers: { "Cache-Control": "no-store" } });
 }
 
@@ -162,6 +177,16 @@ export async function POST(request: Request) {
 
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 400 });
+  }
+
+  // Ensure onboarding_profiles.email is synced cleanly for Dashboard checklist & billing notices
+  if (user.email) {
+    const adminEmailSync = createAdminClient();
+    await adminEmailSync
+      .from("onboarding_profiles")
+      .update({ email: user.email, updated_at: new Date().toISOString() })
+      .eq("organization_id", orgId)
+      .is("email", null);
   }
 
   if (incomingBranches.length > 0) {

@@ -14,6 +14,7 @@ import {
   UsersRound,
 } from "lucide-react";
 import { getWorkspace } from "@/lib/workspace";
+import { SAAS_PLANS, normalizePlanId } from "@/lib/billing/subscription";
 import { WorkspaceHero } from "@/components/workspace-hero";
 import { RoiHeroBanner, RoiMetrics } from "@/components/dashboard/roi-hero-banner";
 import {
@@ -244,7 +245,8 @@ export default async function DashboardPage() {
   const totalVoiceMinutes = (voiceRows?.reduce((acc, c) => acc + (c.duration_seconds || 0), 0) ?? 0) / 60;
   const hoursSaved = Math.round(((effectiveCompleted + effectiveConfirmed) * 12 + totalVoiceMinutes) / 60);
 
-  const monthlySubscriptionInr = 4999;
+  const planDef = SAAS_PLANS[normalizePlanId(entitlements?.plan_id)];
+  const monthlySubscriptionInr = Math.max(1, planDef?.monthlyPriceInr || 4999);
   const netRoiMultiplier = (revenueBookedInr + noShowsPreventedInr) / monthlySubscriptionInr;
 
   const roiMetrics: RoiMetrics = {

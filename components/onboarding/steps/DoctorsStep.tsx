@@ -344,6 +344,13 @@ export function DoctorsStep({
                   placeholder="OPD Fee (₹)"
                   className="h-9 rounded-lg border border-slate-300 bg-white px-2.5 text-xs text-slate-900"
                 />
+                <input
+                  type="tel"
+                  value={row.contact_phone}
+                  onChange={(e) => updateManualRow(idx, { contact_phone: e.target.value })}
+                  placeholder="Doctor Mobile / WhatsApp (Optional)"
+                  className="h-9 rounded-lg border border-slate-300 bg-white px-2.5 text-xs text-slate-900"
+                />
                 {branchOptions && branchOptions.length > 1 ? (
                   <select
                     value={row.chamber}

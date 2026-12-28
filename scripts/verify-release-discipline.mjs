@@ -123,6 +123,16 @@ check(
   /auth\.synthycon\.com/.test(guardLib) && /targetEnv\s*===\s*"production"/.test(guardLib),
   "lib/whatsapp-staging-guard.ts must route custom domain / TARGET_ENV=production callbacks to PROD_CALLBACK_URL."
 );
+check(
+  /isWhatsAppStagingAllowed[\s\S]{0,1200}auth\.synthycon\.com/.test(guardLib),
+  "isWhatsAppStagingAllowed() must allow auth.synthycon.com alongside dwkwxrcuycsqiviozgtl.supabase.co in production."
+);
+
+const progressRoute = read("app/api/onboarding/progress/route.ts");
+check(
+  !progressRoute.includes('select("bot_name, primary_language'),
+  "app/api/onboarding/progress/route.ts must not query dropped top-level voice_agent_configs columns."
+);
 
 for (const waRoute of ["app/api/whatsapp/embedded-signup/route.ts", "app/api/whatsapp/register/route.ts"]) {
   const src = read(waRoute);

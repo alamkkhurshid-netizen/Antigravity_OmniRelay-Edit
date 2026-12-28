@@ -236,8 +236,8 @@ async function main() {
 
     await client.query(
       `INSERT INTO public.saas_billing_orders (
-         organization_id, plan_id, provider, created_by, amount_paise, currency, receipt, provider_order_id, status, metadata
-       ) VALUES ($1, 'pro_growth', 'cashfree', $2, 100, 'INR', 'rcpt_e2e_1', $3, 'pending', '{"trial_mandate":true,"branch_count":2}'::jsonb);`,
+         organization_id, plan_id, provider, created_by, amount_paise, currency, receipt, provider_order_id, status, customer_gstin, metadata
+       ) VALUES ($1, 'pro_growth', 'cashfree', $2, 100, 'INR', 'rcpt_e2e_1', $3, 'pending', '19AABCS1234F1Z5', '{"trial_mandate":true,"branch_count":2}'::jsonb);`,
       [orgId, userId, testSubId]
     );
 
@@ -250,6 +250,12 @@ async function main() {
       `SELECT public.set_initial_trial_plan($1, 'pro_growth', 'cashfree', $2, 2, false);`,
       [orgId, testSubId]
     );
+
+    const { rows: orgExtraRows } = await client.query(
+      `SELECT extra->'billing'->>'gstin' AS gstin FROM public.organizations WHERE id = $1;`,
+      [orgId]
+    );
+    assert.equal(orgExtraRows[0]?.gstin, "19AABCS1234F1Z5", "Trial mandate GSTIN must sync into organizations.extra.billing.gstin");
 
     const { rows: entRows } = await client.query(
       `SELECT plan_id, status, max_workspaces, mandate_status, channels FROM public.entitlements WHERE organization_id = $1;`,

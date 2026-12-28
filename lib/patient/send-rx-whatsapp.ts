@@ -108,9 +108,12 @@ export async function dispatchPatientVaultWhatsapp({
       .select("external_phone_number_id,status")
       .eq("organization_id", organizationId)
       .eq("channel", "whatsapp")
+      .in("status", ["live", "connected", "acceptance_testing", "test"])
+      .order("updated_at", { ascending: false })
+      .limit(1)
       .maybeSingle();
 
-    const phoneId = connection?.external_phone_number_id || process.env.WHATSAPP_PHONE_ID || "";
+    const phoneId = connection?.external_phone_number_id || "";
     if (phoneId) {
       let accessToken: string | null = null;
       try {
@@ -120,10 +123,6 @@ export async function dispatchPatientVaultWhatsapp({
         });
         if (typeof vaultToken === "string" && vaultToken.length > 0) accessToken = vaultToken;
       } catch {}
-
-      if (!accessToken) {
-        accessToken = process.env.META_SYSTEM_USER_ACCESS_TOKEN || process.env.WHATSAPP_SYSTEM_TOKEN || null;
-      }
 
       if (accessToken) {
         const graphVersion = process.env.WHATSAPP_CLOUD_API_VERSION || "v24.0";
