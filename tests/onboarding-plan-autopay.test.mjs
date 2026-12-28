@@ -279,4 +279,9 @@ test("Synthycon +91 93304 83304 synthycon_auth_otp gates signup, forgot-password
   const onbPage = readRel("app/onboarding/page.tsx");
   assert.match(onbPage, /recoveredSubscriptionId/);
   assert.match(onbPage, /getCashfreeSubscription/);
+  assert.doesNotMatch(onbPage, /!\["active",\s*"trialing"\]\.includes\(String\(ent\?\.status[\s\S]{0,40}isCashfreeConfigured/);
+
+  const trialSql = readRel("supabase/migrations/20261231080000_fix_trial_mandate_attach_and_order_sync.sql");
+  assert.match(trialSql, /v_ent\.mandate_status = 'authorized'/);
+  assert.match(trialSql, /UPDATE public\.saas_billing_orders/);
 });

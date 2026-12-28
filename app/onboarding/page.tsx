@@ -141,7 +141,7 @@ export default async function OnboardingPage({
     if (
       !returnSubscriptionId &&
       !hydratedMandateVerified &&
-      !["active", "trialing"].includes(String(ent?.status || "")) &&
+      !ent?.mandate_subscription_id &&
       isCashfreeConfigured()
     ) {
       const sinceIso = new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString();
