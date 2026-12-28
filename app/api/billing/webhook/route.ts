@@ -614,7 +614,7 @@ export async function POST(request: Request) {
         const branchLine = bp.branch_name ? `\nBranch: ${bp.branch_name}` : "";
         const compactAddr = formatCompactBranchAddress(bp.branch_address);
         const addrLine = compactAddr ? `\nAddress: ${compactAddr}` : "";
-        const mapsLine = bp.google_maps_url && bp.branch_id ? `\nDirections: ${siteOrigin}/m/${bp.branch_id}` : "";
+        const mapsLine = bp.google_maps_url && bp.branch_id ? `\nGoogle Directions: ${siteOrigin}/m/${bp.branch_id}` : "";
         const shortCareUrl = bp.care_pass_short_code
           ? `${siteOrigin}/p/${encodeURIComponent(String(bp.care_pass_short_code))}`
           : await createShortCarePassLink(adminSupabase, {

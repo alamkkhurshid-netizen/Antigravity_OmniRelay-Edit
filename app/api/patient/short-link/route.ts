@@ -68,7 +68,7 @@ export async function POST(request: Request) {
     response.cookies.set(PATIENT_COOKIE_NAME, accessToken, {
       httpOnly: true,
       secure: true,
-      sameSite: "strict",
+      sameSite: "lax",
       path: "/",
       expires: expiry,
     });
@@ -76,7 +76,7 @@ export async function POST(request: Request) {
       response.cookies.set(CARE_DEVICE_COOKIE_NAME, res.device_token, {
         httpOnly: true,
         secure: true,
-        sameSite: "strict",
+        sameSite: "lax",
         path: "/",
         expires: expiry,
       });

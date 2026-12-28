@@ -651,7 +651,7 @@ export async function POST(request: Request) {
       const branchLine = booked.branch_name ? `\nBranch: ${booked.branch_name}` : "";
       const compactAddr = formatCompactBranchAddress(booked.branch_address);
       const addrLine = compactAddr ? `\nAddress: ${compactAddr}` : "";
-      const mapsLine = booked.google_maps_url && booked.branch_id ? `\nDirections: ${siteOrigin}/m/${booked.branch_id}` : "";
+      const mapsLine = booked.google_maps_url && booked.branch_id ? `\nGoogle Directions: ${siteOrigin}/m/${booked.branch_id}` : "";
       const shortCareUrl = booked.care_pass_short_code
         ? `${siteOrigin}/p/${encodeURIComponent(String(booked.care_pass_short_code))}`
         : await createShortCarePassLink(admin, {

@@ -1,11 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import { HeartPulse, ShieldCheck } from "lucide-react";
 
 export function ShortLinkClient({ shortCode }: { shortCode: string }) {
-  const router = useRouter();
   const submittedRef = useRef(false);
   const [status, setStatus] = useState<"loading" | "error">("loading");
   const [errorMsg, setErrorMsg] = useState("");
@@ -17,6 +15,7 @@ export function ShortLinkClient({ shortCode }: { shortCode: string }) {
       const res = await fetch("/api/patient/short-link", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
         body: JSON.stringify({ shortCode }),
       });
       const data = (await res.json().catch(() => ({}))) as {
@@ -30,11 +29,7 @@ export function ShortLinkClient({ shortCode }: { shortCode: string }) {
         setErrorMsg(data.error || "This link is invalid or expired.");
         return;
       }
-      if (data.requiresOtp) {
-        router.replace("/patient");
-        return;
-      }
-      router.replace(data.redirectTo || "/patient");
+      window.location.replace(data.redirectTo || "/patient");
     } catch {
       setStatus("error");
       setErrorMsg("Could not reach Synthycon right now. Tap Open Booking Card to retry.");

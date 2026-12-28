@@ -4,6 +4,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 const ALLOWED_GOOGLE_MAPS_HOSTS = new Set([
   "maps.app.goo.gl",
   "goo.gl",
+  "share.google",
+  "g.page",
   "google.com",
   "www.google.com",
   "maps.google.com",

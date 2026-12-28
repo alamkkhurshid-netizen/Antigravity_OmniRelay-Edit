@@ -1616,7 +1616,7 @@ export function PatientPortal({ token }: { token: string }) {
                 <p className="text-xs text-[#555555]">
                   {token
                     ? error
-                    : "For DPDP patient privacy, live health vaults open via a clinic-issued WhatsApp link (?token=...)."}
+                    : "For DPDP patient privacy, live health vaults open via a clinic-issued WhatsApp Booking Card link or OTP."}
                 </p>
               </div>
               <div className="rounded-2xl border border-[#E8F3F1] bg-[#FBFBFB] p-4 space-y-2.5 text-left">

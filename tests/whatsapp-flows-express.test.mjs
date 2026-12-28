@@ -182,8 +182,10 @@ test("Build 1 confirmation card formatting, Google Maps SSRF guard, >=128-bit sh
   assert.equal(paidOnlineLine.includes("700/- Paid Online"), true);
   assert.equal(paidOnlineLine.includes("4 hrs"), true);
 
-  // Google Maps allowlist prevents open redirects
+  // Google Maps allowlist prevents open redirects while allowing share.google and maps links
   assert.equal(isSafeGoogleMapsUrl("https://maps.app.goo.gl/abc123"), true);
+  assert.equal(isSafeGoogleMapsUrl("https://share.google/VBIGRdeSp1PgcEvoC"), true);
+  assert.equal(isSafeGoogleMapsUrl("https://g.page/r/CdE123"), true);
   assert.equal(isSafeGoogleMapsUrl("https://www.google.com/maps/place/Kolkata"), true);
   assert.equal(isSafeGoogleMapsUrl("https://evil.example.com/?next=maps"), false);
   assert.equal(isSafeGoogleMapsUrl("javascript:alert(1)"), false);

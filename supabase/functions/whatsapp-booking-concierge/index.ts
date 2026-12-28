@@ -1140,7 +1140,7 @@ Deno.serve(async (req) => {
         const branchLine = bookRes.branch_name ? `\nBranch: ${bookRes.branch_name}` : "";
         const compactAddr = formatCompactAddress(bookRes.branch_address);
         const addrLine = compactAddr ? `\nAddress: ${compactAddr}` : "";
-        const mapsLine = bookRes.google_maps_url && bookRes.branch_id ? `\nDirections: ${getSiteBaseUrl(settings)}/m/${bookRes.branch_id}` : "";
+        const mapsLine = bookRes.google_maps_url && bookRes.branch_id ? `\nGoogle Directions: ${getSiteBaseUrl(settings)}/m/${bookRes.branch_id}` : "";
         const holdAmtRs = Math.max(0, Math.round(Number(bookRes.amount_paise ?? 0) / 100));
         await send(
           `⏳ *Slot Reserved for 15 Mins* — ${context.patient_name}\n${timeStr}\n${docLabel}${branchLine}${addrLine}${mapsLine}\n\nRef: ${bookRes.booking_reference}\nAmount: ${holdAmtRs}/-\n\nTap below to complete ${paymentModeLabel(selectedPaymentMode).toLowerCase()}:\n${payUrl}\n\nConfirmation card & Care Pass will arrive right here once paid.`
@@ -1213,7 +1213,7 @@ Deno.serve(async (req) => {
       const compactAddr = formatCompactAddress(bookRes.branch_address);
       const addrLine = compactAddr ? `\nAddress: ${compactAddr}` : "";
       const siteOrigin = getSiteBaseUrl(settings);
-      const mapsLine = bookRes.google_maps_url && bookRes.branch_id ? `\nDirections: ${siteOrigin}/m/${bookRes.branch_id}` : "";
+      const mapsLine = bookRes.google_maps_url && bookRes.branch_id ? `\nGoogle Directions: ${siteOrigin}/m/${bookRes.branch_id}` : "";
       const careUrl = bookRes.care_pass_short_code
         ? `${siteOrigin}/p/${encodeURIComponent(String(bookRes.care_pass_short_code))}`
         : bookRes.care_pass_token
@@ -1291,7 +1291,7 @@ Deno.serve(async (req) => {
       const branchAddrStr = formatCompactAddress(campusLoc?.address);
       const addrLine = branchAddrStr ? `\nAddress: ${branchAddrStr}` : "";
       const mapsUrl = String(campusLoc?.google_maps_url || campusLoc?.google_review_url || "").trim();
-      const mapsLine = /^https:\/\//i.test(mapsUrl) && campusLoc?.id ? `\nDirections: ${siteOrigin}/m/${campusLoc.id}` : "";
+      const mapsLine = /^https:\/\//i.test(mapsUrl) && campusLoc?.id ? `\nGoogle Directions: ${siteOrigin}/m/${campusLoc.id}` : "";
 
       const { data: careAccess } = await db.rpc("create_patient_portal_session", {
         p_organization_id: message.organization_id,

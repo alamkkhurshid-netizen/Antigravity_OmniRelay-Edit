@@ -253,61 +253,26 @@ export async function createAndSendPlatformOtp({
   | { ok: true; challengeId: string; maskedPhone: string }
   | { ok: false; status: number; error: string }
 > {
-  const sixtySecAgo = new Date(Date.now() - 60 * 1000).toISOString();
-  const fifteenMinAgo = new Date(Date.now() - 15 * 60 * 1000).toISOString();
-
-  const [{ data: recentPhone }, { count: recentIpCount }] = await Promise.all([
-    admin
-      .schema("private")
-      .from("platform_whatsapp_otp_challenges")
-      .select("id")
-      .eq("purpose", purpose)
-      .eq("phone_digits", phoneDigits)
-      .gte("created_at", sixtySecAgo)
-      .limit(1)
-      .maybeSingle(),
-    admin
-      .schema("private")
-      .from("platform_whatsapp_otp_challenges")
-      .select("id", { count: "exact", head: true })
-      .eq("ip_hash", ipHash)
-      .gte("created_at", fifteenMinAgo),
-  ]);
-
-  if (recentPhone) {
-    return {
-      ok: false,
-      status: 429,
-      error: "Please wait 60 seconds before requesting another WhatsApp OTP.",
-    };
-  }
-  if ((recentIpCount ?? 0) >= 8) {
-    return {
-      ok: false,
-      status: 429,
-      error: "Too many OTP requests from this network. Please retry after 15 minutes.",
-    };
-  }
-
   const challengeId = crypto.randomUUID();
   const otpCode = String(crypto.randomInt(100000, 1000000));
   const codeHash = hashChallengeValue("otp", `${challengeId}:${otpCode}`);
   const expiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
 
-  const { error: insertErr } = await admin
-    .schema("private")
-    .from("platform_whatsapp_otp_challenges")
-    .insert({
-      id: challengeId,
-      purpose,
-      phone_digits: phoneDigits,
-      email_lower: emailLower ? emailLower.trim().toLowerCase() : null,
-      ip_hash: ipHash,
-      code_hash: codeHash,
-      expires_at: expiresAt,
-    });
+  const { data: createRaw, error: rpcErr } = await admin.rpc("create_platform_otp_challenge", {
+    p_challenge_id: challengeId,
+    p_purpose: purpose,
+    p_phone_digits: phoneDigits,
+    p_email_lower: emailLower ? emailLower.trim().toLowerCase() : null,
+    p_ip_hash: ipHash,
+    p_code_hash: codeHash,
+    p_expires_at: expiresAt,
+  });
 
-  if (insertErr) {
+  const createRes = (createRaw || {}) as { ok?: boolean; status?: number; error?: string; challenge_id?: string };
+  if (rpcErr || !createRes.ok || !createRes.challenge_id) {
+    if (createRes.status === 429 && createRes.error) {
+      return { ok: false, status: 429, error: createRes.error };
+    }
     return { ok: false, status: 500, error: "Unable to initialize WhatsApp verification." };
   }
 
@@ -356,13 +321,11 @@ export async function verifyPlatformOtp({
     return { ok: false, status: 400, error: "Enter the 6-digit WhatsApp OTP." };
   }
 
-  const { data: row } = await admin
-    .schema("private")
-    .from("platform_whatsapp_otp_challenges")
-    .select("*")
-    .eq("id", challengeId)
-    .eq("purpose", purpose)
-    .maybeSingle();
+  const { data: rowRaw } = await admin.rpc("get_platform_otp_challenge", {
+    p_challenge_id: challengeId,
+    p_purpose: purpose,
+  });
+  const row = (rowRaw && (rowRaw as Record<string, unknown>).found ? rowRaw : null) as Record<string, any> | null;
 
   if (!row || row.consumed_at) {
     return { ok: false, status: 400, error: "Verification code expired or already used." };
@@ -393,14 +356,10 @@ export async function verifyPlatformOtp({
   const verificationToken = crypto.randomBytes(24).toString("hex");
   const tokenHash = hashChallengeValue("vtok", `${challengeId}:${verificationToken}`);
 
-  await admin
-    .schema("private")
-    .from("platform_whatsapp_otp_challenges")
-    .update({
-      verified_at: new Date().toISOString(),
-      verification_token_hash: tokenHash,
-    })
-    .eq("id", challengeId);
+  await admin.rpc("mark_platform_otp_verified", {
+    p_challenge_id: challengeId,
+    p_verification_token_hash: tokenHash,
+  });
 
   return {
     ok: true,
@@ -430,13 +389,11 @@ export async function consumePlatformOtp({
   }
 
   const expectedTokHash = hashChallengeValue("vtok", `${challengeId}:${verificationToken}`);
-  const { data: row } = await admin
-    .schema("private")
-    .from("platform_whatsapp_otp_challenges")
-    .select("*")
-    .eq("id", challengeId)
-    .eq("purpose", purpose)
-    .maybeSingle();
+  const { data: rowRaw } = await admin.rpc("get_platform_otp_challenge", {
+    p_challenge_id: challengeId,
+    p_purpose: purpose,
+  });
+  const row = (rowRaw && (rowRaw as Record<string, unknown>).found ? rowRaw : null) as Record<string, any> | null;
 
   if (!row || !row.verified_at || row.consumed_at || new Date(row.expires_at).getTime() <= Date.now()) {
     return { ok: false, error: "WhatsApp OTP session expired. Please verify again." };
@@ -454,16 +411,12 @@ export async function consumePlatformOtp({
     return { ok: false, error: "Invalid WhatsApp verification token." };
   }
 
-  const { data: consumed } = await admin
-    .schema("private")
-    .from("platform_whatsapp_otp_challenges")
-    .update({ consumed_at: new Date().toISOString() })
-    .eq("id", challengeId)
-    .is("consumed_at", null)
-    .select("phone_digits, email_lower")
-    .maybeSingle();
+  const { data: consumedRaw } = await admin.rpc("consume_platform_otp_challenge", {
+    p_challenge_id: challengeId,
+  });
+  const consumed = (consumedRaw || {}) as { consumed?: boolean; phone_digits?: string; email_lower?: string | null };
 
-  if (!consumed) {
+  if (!consumed?.consumed) {
     return { ok: false, error: "WhatsApp verification already consumed." };
   }
 

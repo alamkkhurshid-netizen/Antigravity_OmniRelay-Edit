@@ -22,13 +22,21 @@ export async function GET(
   const admin = createAdminClient();
   const { data: loc } = await admin
     .from("business_locations")
-    .select("google_maps_url, google_review_url, location_type, active")
+    .select("google_maps_url, google_review_url, location_type, parent_branch_id, active")
     .eq("id", branchId)
     .eq("active", true)
-    .neq("location_type", "chamber")
     .maybeSingle();
 
-  const candidateUrl = loc?.google_maps_url || loc?.google_review_url || "";
+  let candidateUrl = loc?.google_maps_url || loc?.google_review_url || "";
+  if (!isSafeGoogleMapsUrl(candidateUrl) && loc?.parent_branch_id) {
+    const { data: parentLoc } = await admin
+      .from("business_locations")
+      .select("google_maps_url, google_review_url")
+      .eq("id", loc.parent_branch_id)
+      .eq("active", true)
+      .maybeSingle();
+    candidateUrl = parentLoc?.google_maps_url || parentLoc?.google_review_url || "";
+  }
   if (!isSafeGoogleMapsUrl(candidateUrl)) {
     return NextResponse.json(
       { error: "Verified Google Maps location is not configured for this branch." },
