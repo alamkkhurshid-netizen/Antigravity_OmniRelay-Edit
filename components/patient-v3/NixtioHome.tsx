@@ -13,6 +13,7 @@ import {
   Droplets,
   HeartPulse,
   Loader2,
+  MapPin,
   PhoneCall,
   Pill,
   Stethoscope,
@@ -63,6 +64,7 @@ export function NixtioHome({
   onOpenHealth,
   onToggleDose,
   onRescheduleAppt,
+  onCancelAppt,
   onBookNewVisit,
 }: {
   patientName: string;
@@ -90,6 +92,7 @@ export function NixtioHome({
   onOpenHealth: () => void;
   onToggleDose: (id: string, name: string) => void;
   onRescheduleAppt: (appt: PortalAppointment) => void;
+  onCancelAppt?: (appt: PortalAppointment) => void;
   onBookNewVisit: () => void;
 }) {
   const [nowMs] = useState(() => Date.now());
@@ -273,21 +276,33 @@ export function NixtioHome({
       <div className="relative z-10 space-y-3.5 pb-4">
         {/* Card 1: Next Appointment (Clickable Doctor Name + Clear Clinic Name) */}
         <section className="rounded-[28px] bg-white/97 p-5 shadow-[0_22px_44px_-18px_rgba(34,30,120,0.28)] ring-1 ring-white">
-          {nextAppt ? (
+          {nextAppt ? (() => {
+            const feePaise = Number(nextAppt.payment?.amount_paise ?? nextAppt.price_paise ?? 0);
+            const feeRs = feePaise > 0 ? Math.round(feePaise / 100) : 0;
+            const isPaid = nextAppt.payment?.status === "paid" || nextAppt.payment_status === "paid";
+            const isPayPending = nextAppt.status === "payment_pending" || nextAppt.payment_status === "pending";
+            const paymentBadge = isPaid
+              ? `Paid Online${feeRs > 0 ? ` · ₹${feeRs}` : ""}`
+              : isPayPending
+                ? `Payment Pending${feeRs > 0 ? ` · ₹${feeRs}` : ""}`
+                : `${feeRs > 0 ? `₹${feeRs} · ` : ""}Pay at Clinic`;
+            const refCode = nextAppt.booking_reference || `OMNI-${String(nextAppt.id).replace(/-/g, "").slice(0, 8).toUpperCase()}`;
+            return (
             <>
               <div className="flex items-center justify-between gap-2 mb-3.5">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#EEF0FF] px-3 py-1.5 text-[12px] font-bold text-[#4442C9]">
-                  <Clock className="size-3.5 text-[#4442C9]" />
-                  {daysUntil === 0 ? "Today" : `In ${daysUntil} day${daysUntil > 1 ? "s" : ""}`} ·{" "}
-                  {nextAppt.payment?.status === "paid" ? "Prepaid" : "₹0 due now"}
+                <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] font-bold ${
+                  isPaid
+                    ? "bg-emerald-50 text-emerald-700"
+                    : isPayPending
+                      ? "bg-amber-50 text-amber-800"
+                      : "bg-[#EEF0FF] text-[#4442C9]"
+                }`}>
+                  <Clock className="size-3.5" />
+                  {daysUntil === 0 ? "Today" : `In ${daysUntil} day${daysUntil > 1 ? "s" : ""}`} · {paymentBadge}
                 </span>
-                <button
-                  type="button"
-                  onClick={() => onRescheduleAppt(nextAppt)}
-                  className="text-[12px] font-bold text-[#4442C9] hover:underline cursor-pointer"
-                >
-                  Change time
-                </button>
+                <span className="text-[11px] font-mono font-bold text-slate-400">
+                  {refCode}
+                </span>
               </div>
 
               <div className="flex items-center justify-between gap-3 pb-4 border-b border-slate-100">
@@ -315,7 +330,7 @@ export function NixtioHome({
                     </span>
                   </button>
                   <p className="text-[12px] font-medium text-slate-500 truncate">
-                    {nextAppt.service}
+                    {nextAppt.service}{nextAppt.token_number ? ` · Token #${nextAppt.token_number}` : ""}
                   </p>
                 </div>
 
@@ -348,8 +363,47 @@ export function NixtioHome({
                   }).format(new Date(nextAppt.starts_at))}
                 </span>
               </div>
+
+              <div className="mt-3.5 pt-3 border-t border-slate-100 flex flex-wrap items-center gap-2">
+                {isPayPending && nextAppt.booking_reference && (
+                  <a
+                    href={`/booking/pay/${encodeURIComponent(nextAppt.booking_reference)}`}
+                    className="rounded-xl bg-[#4442C9] text-white px-3 py-1.5 text-[12px] font-bold inline-flex items-center gap-1 hover:bg-[#3735B0]"
+                  >
+                    Pay Online Now{feeRs > 0 ? ` · ₹${feeRs}` : ""}
+                  </a>
+                )}
+                <button
+                  type="button"
+                  onClick={() => onRescheduleAppt(nextAppt)}
+                  className="rounded-xl bg-[#EEF0FF] text-[#4442C9] px-3 py-1.5 text-[12px] font-bold hover:bg-[#E0E4FF] cursor-pointer"
+                >
+                  Reschedule
+                </button>
+                {onCancelAppt && (
+                  <button
+                    type="button"
+                    onClick={() => onCancelAppt(nextAppt)}
+                    className="rounded-xl bg-rose-50 text-rose-700 px-3 py-1.5 text-[12px] font-bold hover:bg-rose-100 cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                )}
+                {nextAppt.google_maps_url && (
+                  <a
+                    href={nextAppt.google_maps_url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="rounded-xl bg-slate-100 text-slate-700 px-3 py-1.5 text-[12px] font-bold inline-flex items-center gap-1 hover:bg-slate-200 ml-auto"
+                  >
+                    <MapPin className="size-3.5" />
+                    Directions
+                  </a>
+                )}
+              </div>
             </>
-          ) : (
+            );
+          })() : (
             <div className="flex items-center justify-between gap-3">
               <div>
                 <h2 className="text-[17px] font-extrabold text-[#0F172A]">No Upcoming Visits</h2>

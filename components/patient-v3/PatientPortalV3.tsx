@@ -1230,6 +1230,7 @@ export function PatientPortalV3({ token }: { token: string }) {
             onOpenHealth={() => setActiveTab("health")}
             onToggleDose={(id, name) => void toggleDose(id, name)}
             onRescheduleAppt={(appt) => setMovingAppt(appt)}
+            onCancelAppt={(appt) => void handleAppointmentAction("cancel", appt)}
             onBookNewVisit={() => openPrimaryBookingSheet(null)}
           />
           </>

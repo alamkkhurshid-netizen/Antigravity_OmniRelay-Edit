@@ -15,6 +15,10 @@ export type PaymentInfo = {
 
 export type PortalAppointment = {
   id: string;
+  booking_reference?: string | null;
+  price_paise?: number | null;
+  google_maps_url?: string | null;
+  token_number?: number | null;
   starts_at: string;
   ends_at: string;
   status: string;
