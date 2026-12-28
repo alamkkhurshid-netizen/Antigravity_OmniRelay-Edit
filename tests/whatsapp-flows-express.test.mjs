@@ -13,6 +13,7 @@ import {
   extractBranchQrTrigger,
 } from "../supabase/functions/_shared/symptom_router.ts";
 import {
+  compactBranchButtonTitle,
   isCleanWaName,
   parseNameAndAge,
 } from "../supabase/functions/whatsapp-booking-concierge/policy.mjs";
@@ -137,4 +138,7 @@ test("Option B patient Name & Age parser cleanly handles combined and split form
   assert.deepEqual(parseNameAndAge("Rahul Sen"), { name: "Rahul Sen", age: null });
   assert.equal(isCleanWaName("Khurshid Alam"), true);
   assert.equal(isCleanWaName("+919330483304"), false);
+  assert.equal(compactBranchButtonTitle("Cure Clinic - Santoshpur", "Cure Clinic"), "Santoshpur");
+  assert.equal(compactBranchButtonTitle("Cure Clinic - Panihati", "Cure Clinic"), "Panihati");
+  assert.equal(compactBranchButtonTitle("Salt Lake Very Long Campus Name", "Other").length <= 20, true);
 });

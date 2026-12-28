@@ -3,6 +3,16 @@ export function isCleanWaName(name) {
   return clean.length >= 2 && !/^\+?[\d\s\-]{5,}$/.test(clean) && !/^(unknown|patient|user|guest)$/i.test(clean);
 }
 
+export function compactBranchButtonTitle(branchName, clinicName = "", fallbackIndex = 1) {
+  let clean = String(branchName ?? "").trim();
+  const clinic = String(clinicName ?? "").trim();
+  if (clinic && clean.toLowerCase().startsWith(clinic.toLowerCase())) {
+    clean = clean.slice(clinic.length).replace(/^[\s\-–—:|/]+/, "").trim();
+  }
+  if (!clean) clean = String(branchName ?? "").trim() || `Branch ${fallbackIndex}`;
+  return clean.slice(0, 20);
+}
+
 export function parseNameAndAge(rawInput) {
   const raw = String(rawInput ?? "").trim().replace(/\s+/g, " ");
   if (!raw) return { name: null, age: null };

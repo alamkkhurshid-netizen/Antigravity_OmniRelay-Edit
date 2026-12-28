@@ -3,6 +3,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import {
   bookingMenu,
   choiceList,
+  compactBranchButtonTitle,
   isCleanWaName,
   isRepeatableAppointment,
   isResetCommand,
@@ -501,8 +502,12 @@ Deno.serve(async (req) => {
     return page;
   };
 
-  const sendDepartmentPage = async (departments: any[], requestedPage = 0) => {
-    const pageSize = 8;
+  const sendDepartmentPage = async (
+    departments: any[],
+    requestedPage = 0,
+    options?: { showChangeDate?: boolean; showMainMenu?: boolean; branchName?: string; dateLabel?: string }
+  ) => {
+    const pageSize = 6;
     const pageCount = Math.max(1, Math.ceil(departments.length / pageSize));
     const page = Math.min(Math.max(0, requestedPage), pageCount - 1);
     const start = page * pageSize;
@@ -514,8 +519,15 @@ Deno.serve(async (req) => {
     }));
     if (page > 0) rows.unshift({ id: "dept_prev", title: "« Previous page", description: "View previous departments" });
     if (page < pageCount - 1) rows.push({ id: "dept_next", title: "More departments »", description: `View more (${departments.length - (start + visible.length)} remaining)` });
-    const body = `Choose a department${pageCount > 1 ? ` · page ${page + 1} of ${pageCount}` : ""}:\n${visible.map((dept: any, index: number) => `${start + index + 1}. ${dept.name}`).join("\n")}`;
-    await sendList(body, "Choose department", rows, "Departments", pageCount > 1 ? "Use More/Previous or reply with specialty name" : "");
+    if (options?.showChangeDate && rows.length < 10) {
+      rows.push({ id: "exp_change_date", title: "📅 Change Date", description: "Switch Today / Tomorrow / Week" });
+    }
+    if (options?.showMainMenu && rows.length < 10) {
+      rows.push({ id: "main_menu", title: "📋 Menu / Reception", description: "Bookings, timings & help" });
+    }
+    const headerScope = [options?.branchName, options?.dateLabel].filter(Boolean).join(" · ");
+    const body = `Choose a department${headerScope ? ` (${headerScope})` : ""}${pageCount > 1 ? ` · page ${page + 1} of ${pageCount}` : ""}:\n${visible.map((dept: any, index: number) => `${start + index + 1}. ${dept.name}`).join("\n")}`;
+    await sendList(body, "Choose department", rows.slice(0, 10), "Departments", pageCount > 1 ? "Use More/Previous or reply with specialty name" : "Instant booking after doctor selection");
     return page;
   };
 
@@ -1529,6 +1541,34 @@ Deno.serve(async (req) => {
     return json({ ok: true, express_week_picker: true });
   };
 
+  const openMainMenu = async (prefixNotice = "") => {
+    delete context.welcome_choice_shown;
+    context.viewing_main_menu = true;
+    const [{ data: clinicProfile }] = await Promise.all([
+      db.from("onboarding_profiles").select("business_name,clinic_mode,primary_phone").eq("organization_id", message.organization_id).maybeSingle(),
+    ]);
+    const clinicName = clinicProfile?.business_name || context.clinic_name || "the clinic";
+    const recoveryNotice = recoveredExpiredSession ? "Your previous booking session expired, so I started a fresh secure session.\n\n" : "";
+    const startNotice = lower === "start" ? "Clinic booking and care messages are active again. Marketing remains off unless you separately opt in.\n\n" : "";
+    const customWelcome = settings.welcome_message && settings.welcome_message !== "Welcome. I can help you book an appointment, view an existing booking, or speak with our team."
+      ? settings.welcome_message
+      : `Welcome to ${clinicName}. I can help you book an appointment, view an existing booking, or speak with our team.`;
+    const menuBody = `${prefixNotice}${recoveryNotice}${startNotice}${bookingMenu(customWelcome, context.patient_profile?.full_name, clinicName)}`;
+    const menuRows = [
+      { id: "1", title: "Choose appointment", description: "Recommended" },
+      { id: "2", title: "My bookings" },
+      { id: "3", title: "Last visit / prescription" },
+      ...(context.returning_patient ? [{ id: "4", title: "Repeat appointment" }] : []),
+      { id: "5", title: "Doctor directory & PDF", description: "Doctors and clinic brochure" },
+      { id: "6", title: "Timings & location", description: "Clinic details" },
+      { id: "7", title: "Speak to front desk", description: "Clinic phone number" },
+      { id: "9", title: "Human assistance" },
+    ];
+    await sendList(menuBody, "Open menu", menuRows, "Patient services", "Type MENU anytime to restart");
+    await update("welcome", context);
+    return json({ ok: true, main_menu: true });
+  };
+
   const sendExpressDoctorList = async (doctors: any[], deptName: string, requestedPage = 0, showChangeDept = true) => {
     const pageSize = 7;
     const pageCount = Math.max(1, Math.ceil(doctors.length / pageSize));
@@ -1540,12 +1580,18 @@ Deno.serve(async (req) => {
     context.express_doc_page = page;
     context.express_doc_show_dept_back = showChangeDept;
 
-    const dateLabel = (context.date_options || []).find((d: any) => d.date === context.target_date)?.label || context.target_date || "Selected date";
+    const explicitDate = context.target_date;
+    const dateOpt = explicitDate ? (context.date_options || []).find((d: any) => d.date === explicitDate) : null;
+    const dateHeading = explicitDate ? (dateOpt?.label || explicitDate) : "Earliest Available";
+
     const rows = visible.map((doc: any, idx: number) => {
       const qual = String(doc.qualifications || doc.specialization || "Consultant").trim();
       const feeStr = Number(doc.effective_fee_paise || 0) > 0 ? inr(doc.effective_fee_paise) : "Consult";
-      const timeOnly = String(doc.next_slot_label || "").replace(/^(Today|Tomorrow|^[A-Za-z]{3}\s+\d{1,2}\s+[A-Za-z]{3})\s+/i, "");
-      const desc = `${qual} · ${feeStr} · Next: ${timeOnly}`.slice(0, 72);
+      // When browsing across Today+Tomorrow (explicitDate is null), keep full day label so Today vs Tomorrow is crystal clear
+      const slotText = explicitDate
+        ? String(doc.next_slot_label || "").replace(/^(Today|Tomorrow|[A-Za-z]{3}\s+\d{1,2}\s+[A-Za-z]{3})\s+/i, "")
+        : String(doc.next_slot_label || "");
+      const desc = `${qual} · ${feeStr} · Next: ${slotText}`.slice(0, 72);
       return {
         id: `exp_doc_${start + idx}`,
         title: String(doc.doctor_name || "Doctor").replace(/^dr\.?\s*/i, "Dr. ").slice(0, 24),
@@ -1553,11 +1599,13 @@ Deno.serve(async (req) => {
       };
     });
 
-    if (page > 0) rows.push({ id: "exp_doc_prev", title: "« Previous doctors", description: "View previous doctors" });
-    if (page < pageCount - 1) rows.push({ id: "exp_doc_next", title: "More doctors »", description: `View remaining (${doctors.length - (start + visible.length)})` });
-    rows.push({ id: "exp_change_date", title: "📅 Change Date", description: "Switch Today / Tomorrow / Week" });
+    if (page > 0 && rows.length < 10) rows.push({ id: "exp_doc_prev", title: "« Previous doctors", description: "View previous doctors" });
+    if (page < pageCount - 1 && rows.length < 10) rows.push({ id: "exp_doc_next", title: "More doctors »", description: `View remaining (${doctors.length - (start + visible.length)})` });
+    if (rows.length < 10) rows.push({ id: "exp_change_date", title: "📅 Change Date", description: "Switch Today / Tomorrow / Week" });
     if (showChangeDept && rows.length < 10) {
       rows.push({ id: "exp_change_dept", title: "« All Departments", description: "Pick another speciality" });
+    } else if (!showChangeDept && rows.length < 10) {
+      rows.push({ id: "main_menu", title: "📋 Menu / Reception", description: "Bookings, timings & help" });
     }
 
     const lines = visible.map((doc: any, i: number) => {
@@ -1566,18 +1614,19 @@ Deno.serve(async (req) => {
       return `${start + i + 1}. *${String(doc.doctor_name).replace(/^dr\.?\s*/i, "Dr. ")}*${qual ? ` (${qual})` : ""}${feeStr} — Next: ${doc.next_slot_label}`;
     }).join("\n");
 
+    const branchPrefix = context.campus_location?.name ? `${context.campus_location.name} · ` : "";
     await sendList(
-      `🩺 *${deptName}* · ${dateLabel}\n\n${lines}\n\nTap a doctor to lock their earliest slot immediately:`,
+      `🩺 *${deptName}* (${branchPrefix}${dateHeading})\n\n${lines}\n\nTap a doctor to lock their earliest slot immediately:`,
       "Choose doctor",
       rows.slice(0, 10),
       deptName.slice(0, 24),
-      "Instant express confirmation after patient details"
+      "Instant confirmation after patient Name & Age"
     );
     await update("express_doctor", context);
     return json({ ok: true, express_doctor_list: true, count: doctors.length });
   };
 
-  const advanceAfterDateSelection = async (targetDate: string) => {
+  const advanceAfterDateSelection = async (targetDate: string | null, openingOnGreeting = false) => {
     context.target_date = targetDate;
     const snap = await runExpressSnapshot(context.campus_location?.id || null, null, targetDate);
     if (!snap?.ok) {
@@ -1585,20 +1634,22 @@ Deno.serve(async (req) => {
       await update("welcome", identityContext());
       return json({ ok: false, error: "snapshot_failed" });
     }
+    if (snap.clinic_name) context.clinic_name = snap.clinic_name;
     if (snap.date_options) context.date_options = snap.date_options;
     if (snap.patient) context.patient_profile = { ...(context.patient_profile || {}), ...snap.patient };
 
     const openDocs: any[] = Array.isArray(snap.doctors) ? snap.doctors : [];
-    const dateOpt = (snap.date_options || []).find((d: any) => d.date === targetDate);
-    const dateText = dateOpt?.label || targetDate;
+    const dateOpt = targetDate ? (snap.date_options || []).find((d: any) => d.date === targetDate) : null;
+    const dateText = targetDate ? (dateOpt?.label || targetDate) : "Earliest Open";
 
     if (openDocs.length === 0) {
-      return await sendExpressDatePicker(`No doctors have open slots on *${dateText}*.\nPlease pick another date:`);
+      return await sendExpressDatePicker(`No doctors have open slots ${targetDate ? `on *${dateText}*` : "right now"}.\nPlease pick another date:`);
     }
 
-    // Solo Clinic direct shortcut
-    if (snap.is_solo_clinic && openDocs.length === 1) {
-      return await lockExpressDoctorAndPromptNameAge(openDocs[0], targetDate);
+    // Solo Clinic direct shortcut (1 Branch, 1 Dept, 1 Doctor -> Today / Tomorrow / Other Date buttons)
+    if (snap.is_solo_clinic) {
+      const soloSent = await sendSoloClinicWelcome(snap);
+      if (soloSent) return json({ ok: true, solo_clinic_welcome: true });
     }
 
     // Symptom-preselected department shortcut
@@ -1624,17 +1675,137 @@ Deno.serve(async (req) => {
         const count = openDocs.filter((doc: any) => Array.isArray(doc.department_ids) && doc.department_ids.includes(dept.id)).length;
         return {
           ...dept,
-          description: count > 0 ? `${count} doctor${count > 1 ? "s" : ""} open on ${dateOpt?.short_label || targetDate}` : (dept.description || "Clinic department"),
+          description: count > 0
+            ? `${count} doctor${count > 1 ? "s" : ""} open${targetDate ? ` on ${dateOpt?.short_label || targetDate}` : ""}`
+            : (dept.description || "Clinic department"),
         };
       });
-      context.dept_page = await sendDepartmentPage(context.departments, 0);
+      context.dept_page = await sendDepartmentPage(context.departments, 0, {
+        showChangeDate: true,
+        showMainMenu: openingOnGreeting,
+        branchName: context.campus_location?.name || context.clinic_name,
+        dateLabel: dateText,
+      });
       await update("department", context);
       return json({ ok: true, express_departments: true, target_date: targetDate });
     }
 
+    // Single-Speciality Multi-Doctor Clinic -> skip Dept and open Doctors directly!
     const singleDeptName = displayDepts[0]?.name || context.clinic_name || "Available Doctors";
     if (displayDepts[0]) context.department = displayDepts[0];
     return await sendExpressDoctorList(openDocs, singleDeptName, 0, false);
+  };
+
+  const launchFlashEntry = async (snap: any, clinicName: string, qrBranch: any = null, symMatch: any = null) => {
+    context.is_quick_booking = true;
+    context.clinic_name = clinicName;
+    if (snap?.date_options) context.date_options = snap.date_options;
+    if (snap?.patient) context.patient_profile = { ...(context.patient_profile || {}), ...snap.patient };
+    if (!context.service?.id) {
+      const { data: firstSvc } = await db
+        .from("organization_services")
+        .select("id,name,duration_minutes,price_paise")
+        .eq("organization_id", message.organization_id)
+        .eq("active", true)
+        .eq("booking_enabled", true)
+        .order("name")
+        .limit(1)
+        .maybeSingle();
+      context.service = firstSvc ?? { id: "default", name: "Consultation", duration_minutes: 30, price_paise: 0 };
+    }
+
+    if (qrBranch) {
+      context.campus_location = qrBranch;
+    }
+
+    if (symMatch) {
+      context.flow_department_id = symMatch.department.id;
+      context.preselected_department = symMatch.department;
+      if (symMatch.emergency) {
+        await send("⚠️ *If this is a medical emergency, please visit the nearest hospital emergency desk or call 112 immediately.*\n\nShowing urgent consultation availability:");
+      }
+      if (snap?.branches?.length > 1 && !qrBranch) {
+        // Multi-branch symptom triage: let them tap branch in 1 click, then open that dept's doctors directly
+        const branches: any[] = snap.branches;
+        context.flash_branches = branches;
+        if (branches.length === 2) {
+          const b0Title = compactBranchButtonTitle(branches[0].name, clinicName, 1);
+          const b1Title = compactBranchButtonTitle(branches[1].name, clinicName, 2);
+          await sendButtons(
+            `Based on your message, *${symMatch.department.name}* at *${clinicName}* is the best fit.\nSelect your preferred branch:`,
+            [
+              { id: "flash_branch_0", title: b0Title },
+              { id: "flash_branch_1", title: b1Title },
+              { id: "9", title: "Talk to Reception" },
+            ],
+            "Reply MENU anytime"
+          );
+          await update("location", context);
+          return json({ ok: true, symptom_flash_branch: symMatch.department.name });
+        }
+      }
+      return await advanceAfterDateSelection(null, true);
+    }
+
+    if (snap?.is_solo_clinic) {
+      const soloSent = await sendSoloClinicWelcome(snap);
+      if (soloSent) return json({ ok: true, solo_clinic_welcome: true });
+    }
+
+    const branches: any[] = Array.isArray(snap?.branches) ? snap.branches : [];
+    const distinctAddresses = new Set(branches.map((loc: any) => {
+      const addr = loc.address;
+      return typeof addr === "object" && addr ? `${addr.line1 || ""}|${addr.city || ""}`.toLowerCase().trim() : String(addr || "").toLowerCase().trim();
+    }));
+    const isSingleCampus = branches.length <= 1 || (branches.length === 2 && distinctAddresses.size === 1 && !distinctAddresses.values().next().value);
+
+    if (!isSingleCampus && !context.campus_location && branches.length >= 2) {
+      context.flash_branches = branches;
+      if (branches.length === 2) {
+        const b0Label = compactBranchButtonTitle(branches[0].name, clinicName, 1);
+        const b1Label = compactBranchButtonTitle(branches[1].name, clinicName, 2);
+        const b0Addr = addressText(branches[0].address);
+        const b1Addr = addressText(branches[1].address);
+        const addrLines = [
+          b0Addr ? `• *${b0Label}:* ${b0Addr}` : null,
+          b1Addr ? `• *${b1Label}:* ${b1Addr}` : null,
+        ].filter(Boolean).join("\n");
+        await sendButtons(
+          `Welcome to *${clinicName}*!\nSelect a branch for instant appointment booking (earliest slot):${addrLines ? `\n\n${addrLines}` : ""}`,
+          [
+            { id: "flash_branch_0", title: b0Label },
+            { id: "flash_branch_1", title: b1Label },
+            { id: "main_menu", title: "Menu / Reception" },
+          ],
+          "Tap branch to book or Menu for bookings & timings"
+        );
+        await update("location", context);
+        return json({ ok: true, flash_2branch_buttons: true });
+      }
+
+      const branchRows = [
+        ...branches.slice(0, 9).map((x: any, i: number) => ({
+          id: `flash_branch_${i}`,
+          title: x.name.slice(0, 24),
+          description: addressText(x.address).slice(0, 72) || "Clinic branch",
+        })),
+        { id: "main_menu", title: "📋 Menu / Reception", description: "Bookings, timings & help" },
+      ];
+      await sendList(
+        `Welcome to *${clinicName}*!\nChoose your branch to book the earliest available slot:\n${branches.slice(0, 9).map((x: any, i: number) => `${i + 1}. ${x.name}`).join("\n")}`,
+        "Choose branch",
+        branchRows,
+        "Clinic branches",
+        "Instant booking in 3 taps"
+      );
+      await update("location", context);
+      return json({ ok: true, flash_branch_list: true });
+    }
+
+    if (!context.campus_location && branches.length === 1) {
+      context.campus_location = branches[0];
+    }
+    return await advanceAfterDateSelection(null, true);
   };
 
   const sendSoloClinicWelcome = async (snap: any) => {
@@ -1685,29 +1856,7 @@ Deno.serve(async (req) => {
     const wantsBooking = !reset && (inbound === "1" || lower === "book" || lower === "quick" || lower === "express" || inbound === "quick_booking" || inbound === "express_booking");
 
     if (isMainMenuTrigger) {
-      delete context.welcome_choice_shown;
-      context.viewing_main_menu = true;
-      const [{ data: clinicProfile }] = await Promise.all([
-        db.from("onboarding_profiles").select("business_name,clinic_mode,primary_phone").eq("organization_id", message.organization_id).maybeSingle(),
-      ]);
-      const clinicName = clinicProfile?.business_name || "the clinic";
-      const recoveryNotice = recoveredExpiredSession ? "Your previous booking session expired, so I started a fresh secure session.\n\n" : "";
-      const startNotice = lower === "start" ? "Clinic booking and care messages are active again. Marketing remains off unless you separately opt in.\n\n" : "";
-      const customWelcome = settings.welcome_message && settings.welcome_message !== "Welcome. I can help you book an appointment, view an existing booking, or speak with our team." ? settings.welcome_message : `Welcome to ${clinicName}. I can help you book an appointment, view an existing booking, or speak with our team.`;
-      const menuBody = `${recoveryNotice}${startNotice}${bookingMenu(customWelcome, context.patient_profile?.full_name, clinicName)}`;
-      const menuRows = [
-        { id: "1", title: "Choose appointment", description: "Recommended" },
-        { id: "2", title: "My bookings" },
-        { id: "3", title: "Last visit / prescription" },
-        ...(context.returning_patient ? [{ id: "4", title: "Repeat appointment" }] : []),
-        {id:"5",title:"Doctor directory & PDF",description:"Doctors and clinic brochure"},
-        {id:"6",title:"Timings & location",description:"Clinic details"},
-        {id:"7",title:"Speak to front desk",description:"Clinic phone number"},
-        { id: "9", title: "Human assistance" },
-      ];
-      await sendList(menuBody, "Open menu", menuRows, "Patient services", "Type MENU anytime to restart");
-      await update("welcome", context);
-      return json({ ok: true });
+      return await openMainMenu();
     }
 
     if (wantsBooking) {
@@ -1735,30 +1884,7 @@ Deno.serve(async (req) => {
         context.service = activeServices[0] ?? { id: "default", name: "Consultation", duration_minutes: 30, price_paise: 0 };
         const snap = await runExpressSnapshot(context.campus_location?.id || null, context.preselected_department?.id || null, null);
         if (snap?.ok) {
-          context.clinic_name = snap.clinic_name || profile?.business_name || "Clinic";
-          context.date_options = snap.date_options || [];
-          if (snap.patient) context.patient_profile = { ...(context.patient_profile || {}), ...snap.patient };
-
-          // Case A: Simple Solo Clinic -> Today / Tomorrow / Other Date straight away
-          if (snap.is_solo_clinic) {
-            const soloSent = await sendSoloClinicWelcome(snap);
-            if (soloSent) return json({ ok: true, solo_clinic_date_prompt: true });
-          }
-
-          // Case B: Multi-Branch Chain (unless already locked via Branch QR) -> Ask Branch first, then Date
-          if (!isSingleCampus && !context.campus_location && branchChoices.length > 1) {
-            context.locations = branchChoices;
-            const body = `Choose a clinic branch:\n${branchChoices.map((x: any, i: number) => `${i + 1}. ${x.name}${addressText(x.address) ? ` — ${addressText(x.address)}` : ""}`).join("\n")}`;
-            await sendList(body, "Choose branch", branchChoices.map((x: any, i: number) => ({ id: String(i + 1), title: x.name.slice(0, 24), description: addressText(x.address).slice(0, 72) })), "Branches");
-            await update("location", context);
-            return json({ ok: true, express_branches: true });
-          }
-
-          // Case C: Single Branch / Branch QR already chosen -> Quick 3-option Date Picker
-          if (!context.campus_location && branchChoices.length === 1) {
-            context.campus_location = branchChoices[0];
-          }
-          return await sendExpressDatePicker();
+          return await launchFlashEntry(snap, snap.clinic_name || profile?.business_name || "the clinic", context.campus_location || null, context.preselected_department ? { department: context.preselected_department, emergency: false } : null);
         }
       }
 
@@ -1900,39 +2026,53 @@ Deno.serve(async (req) => {
       context.flow_token = flowToken;
       await update("welcome", context);
 
-      if (symMatch) {
-        const emergencyPrefix = symMatch.emergency
-          ? "⚠️ *If this is a medical emergency, please visit the nearest hospital emergency desk or call 112 immediately.*\n\n"
-          : "";
-        const symBody = `${emergencyPrefix}Based on your message, our *${symMatch.department.name}* department is the best fit at ${clinicName}${qrBranch ? ` (${qrBranch.name})` : ""}.\n\nTap below to book the earliest available specialist or speak with Reception:`;
+      // Try Native WhatsApp Flow when published cleanly on Meta; otherwise launch True 3-Tap Flash Booking directly on "Hi"
+      const flowStatus = String(settings.whatsapp_flow_status || "").toLowerCase();
+      if (settings.whatsapp_flow_id && flowStatus === "published") {
+        if (symMatch) {
+          const emergencyPrefix = symMatch.emergency
+            ? "⚠️ *If this is a medical emergency, please visit the nearest hospital emergency desk or call 112 immediately.*\n\n"
+            : "";
+          const symBody = `${emergencyPrefix}Based on your message, our *${symMatch.department.name}* department is the best fit at ${clinicName}${qrBranch ? ` (${qrBranch.name})` : ""}.\n\nTap below to book the earliest available specialist or speak with Reception:`;
+          await sendFlowOrButtons(
+            symBody,
+            "⚡ Express Book",
+            flowToken,
+            [
+              { id: "quick_booking", title: `⚡ Book ${symMatch.department.name}`.slice(0, 20) },
+              { id: "9", title: "Talk to Reception" },
+            ],
+            "Reply MENU anytime"
+          );
+          return json({ ok: true, symptom_triage: symMatch.department.name, emergency: symMatch.emergency });
+        }
+
+        const qrHeading = qrBranch
+          ? `Welcome to *${qrBranch.name}*.\nTap below to book the earliest available slot:`
+          : (depts ?? []).length <= 1
+            ? `Welcome to *${clinicName}*.\nTap below to book the earliest available slot:`
+            : `Welcome to *${clinicName}*.\nTap below to book, or type your symptom (e.g., chest pain, skin rash) if you aren't sure which department to choose.`;
+
         await sendFlowOrButtons(
-          symBody,
+          qrHeading,
           "⚡ Express Book",
           flowToken,
           [
-            { id: "quick_booking", title: `⚡ Book ${symMatch.department.name}`.slice(0, 20) },
+            { id: "quick_booking", title: "⚡ Express Book" },
             { id: "9", title: "Talk to Reception" },
+            { id: "main_menu", title: "📋 Main Menu" },
           ],
-          "Reply MENU anytime"
+          "Reply MENU anytime for all clinic services"
         );
-        return json({ ok: true, symptom_triage: symMatch.department.name, emergency: symMatch.emergency });
+        return json({ ok: true, welcome_flow_cta: true, qr_branch: qrBranch?.name ?? null });
       }
 
-      // Simple Solo Clinic (1 Branch · 1 Speciality · 1 Doctor) immediate Today/Tomorrow/Other Date card
-      const flowStatus = String(settings.whatsapp_flow_status || "").toLowerCase();
-      if (expressSnap?.is_solo_clinic && (!settings.whatsapp_flow_id || flowStatus !== "published")) {
-        const soloSent = await sendSoloClinicWelcome(expressSnap);
-        if (soloSent) return json({ ok: true, solo_clinic_welcome: true });
+      if (expressSnap?.ok) {
+        return await launchFlashEntry(expressSnap, clinicName, qrBranch, symMatch);
       }
-
-      const qrHeading = qrBranch
-        ? `Welcome to *${qrBranch.name}*.\nTap below to book the earliest available slot:`
-        : (depts ?? []).length <= 1
-          ? `Welcome to *${clinicName}*.\nTap below to book the earliest available slot:`
-          : `Welcome to *${clinicName}*.\nTap below to book, or type your symptom (e.g., chest pain, skin rash) if you aren't sure which department to choose.`;
 
       await sendFlowOrButtons(
-        qrHeading,
+        `Welcome to *${clinicName}*.\nTap below to book the earliest available slot:`,
         "⚡ Express Book",
         flowToken,
         [
@@ -2075,12 +2215,38 @@ Deno.serve(async (req) => {
   }
 
   if (state === "location") {
-    const selected = context.locations?.[choice(inbound)]; if (!selected) { await send("Please reply with a valid branch number."); return json({ ok: true }); }
+    if (inbound === "main_menu" || lower === "main menu" || lower === "menu / reception") {
+      delete context.flash_branches;
+      delete context.locations;
+      return await openMainMenu();
+    }
+    if (inbound === "9" || lower === "talk to reception") {
+      await db.from("conversations").update({ ai_paused: true, paused_at: new Date().toISOString() }).eq("id", message.conversation_id);
+      await send("A clinic team member will assist you here. The automated concierge is now paused.");
+      await update("human", {});
+      return json({ ok: true });
+    }
+
+    const branchList: any[] = Array.isArray(context.flash_branches) && context.flash_branches.length
+      ? context.flash_branches
+      : (Array.isArray(context.locations) ? context.locations : []);
+    let selected: any = null;
+    if (inbound.startsWith("flash_branch_")) {
+      selected = branchList[Number(inbound.replace("flash_branch_", ""))];
+    } else {
+      selected = branchList[choice(inbound)] || branchList.find((b: any) =>
+        String(b.name || "").toLowerCase().includes(lower) ||
+        compactBranchButtonTitle(b.name, context.clinic_name || "").toLowerCase() === lower
+      );
+    }
+    if (!selected) { await send("Please tap a valid branch button or reply with the branch number."); return json({ ok: true }); }
     context.campus_location = selected;
-    context.location = selected; delete context.locations;
+    context.location = selected;
+    delete context.locations;
+    delete context.flash_branches;
 
     if (context.is_quick_booking) {
-      return await sendExpressDatePicker();
+      return await advanceAfterDateSelection(null, false);
     }
 
     const [{data:directAssignments},{data:profile}]=await Promise.all([
@@ -2130,26 +2296,7 @@ Deno.serve(async (req) => {
 
   if (state === "solo_date" || state === "express_date") {
     if (inbound === "main_menu" || lower === "main menu") {
-      context.viewing_main_menu = true;
-      await send("Opening Main Menu...");
-      const [{ data: clinicProfile }] = await Promise.all([
-        db.from("onboarding_profiles").select("business_name").eq("organization_id", message.organization_id).maybeSingle(),
-      ]);
-      const clinicName = clinicProfile?.business_name || context.clinic_name || "the clinic";
-      const menuBody = bookingMenu(`Welcome to ${clinicName}.`, context.patient_profile?.full_name, clinicName);
-      const menuRows = [
-        { id: "1", title: "Choose appointment", description: "Recommended" },
-        { id: "2", title: "My bookings" },
-        { id: "3", title: "Last visit / prescription" },
-        ...(context.returning_patient ? [{ id: "4", title: "Repeat appointment" }] : []),
-        { id: "5", title: "Doctor directory & PDF", description: "Doctors and clinic brochure" },
-        { id: "6", title: "Timings & location", description: "Clinic details" },
-        { id: "7", title: "Speak to front desk", description: "Clinic phone number" },
-        { id: "9", title: "Human assistance" },
-      ];
-      await sendList(menuBody, "Open menu", menuRows, "Patient services", "Type MENU anytime to restart");
-      await update("welcome", context);
-      return json({ ok: true });
+      return await openMainMenu();
     }
 
     if (inbound === "9" || lower === "talk to reception") {
@@ -2185,9 +2332,30 @@ Deno.serve(async (req) => {
   }
 
   if (state === "department") {
+    if (inbound === "main_menu" || lower === "main menu") {
+      return await openMainMenu();
+    }
+    if (inbound === "9" || lower === "talk to reception") {
+      await db.from("conversations").update({ ai_paused: true, paused_at: new Date().toISOString() }).eq("id", message.conversation_id);
+      await send("A clinic team member will assist you here. The automated concierge is now paused.");
+      await update("human", {});
+      return json({ ok: true });
+    }
+    if (inbound === "exp_change_date") {
+      return await sendExpressDatePicker();
+    }
     if (inbound === "dept_next" || inbound === "dept_prev") {
       const delta = inbound === "dept_next" ? 1 : -1;
-      context.dept_page = await sendDepartmentPage(context.departments, Math.max(0, Number(context.dept_page ?? 0) + delta));
+      const dateOpt = context.target_date ? (context.date_options || []).find((d: any) => d.date === context.target_date) : null;
+      context.dept_page = await sendDepartmentPage(
+        context.departments,
+        Math.max(0, Number(context.dept_page ?? 0) + delta),
+        {
+          showChangeDate: Boolean(context.is_quick_booking),
+          branchName: context.campus_location?.name || context.clinic_name,
+          dateLabel: context.target_date ? (dateOpt?.label || context.target_date) : "Earliest Open",
+        }
+      );
       await update("department", context);
       return json({ ok: true, dept_page: context.dept_page });
     }
@@ -2241,26 +2409,26 @@ Deno.serve(async (req) => {
       ...(resources.length > 1 ? [{id:"any_provider",title:"Any available doctor",description:"Earliest suitable availability"}] : []),
       ...resources.map((item: any, index: number) => ({ id: String(index + 1), title: item.name.slice(0, 24) })),
     ];
-    const body = `Choose a doctor in ${department.name}:\n${resources.length > 1 ? "Any available doctor — earliest suitable availability\n" : ""}${resources.map((item: any, index: number) => `${index + 1}. ${item.name}`).join("\n")}`;
     await sendList(`Choose a doctor in ${department.name}:\n${resources.length > 1 ? "Any available doctor — earliest suitable availability\n" : ""}${resources.map((item: any, index: number) => `${index + 1}. ${item.name}`).join("\n")}`, "Choose doctor", rows, "Providers");
     await update("resource", context);
     return json({ ok: true });
   }
 
   if (state === "express_doctor") {
+    if (inbound === "main_menu" || lower === "main menu") {
+      return await openMainMenu();
+    }
+    if (inbound === "9" || lower === "talk to reception") {
+      await db.from("conversations").update({ ai_paused: true, paused_at: new Date().toISOString() }).eq("id", message.conversation_id);
+      await send("A clinic team member will assist you here. The automated concierge is now paused.");
+      await update("human", {});
+      return json({ ok: true });
+    }
     if (inbound === "exp_change_date") {
       return await sendExpressDatePicker();
     }
     if (inbound === "exp_change_dept") {
-      const snap = await runExpressSnapshot(context.campus_location?.id || null, null, context.target_date || null);
-      const depts: any[] = Array.isArray(snap?.departments) ? snap.departments : [];
-      if (depts.length > 1) {
-        context.departments = depts;
-        context.dept_page = await sendDepartmentPage(depts, 0);
-        await update("department", context);
-        return json({ ok: true });
-      }
-      return await sendExpressDatePicker();
+      return await advanceAfterDateSelection(context.target_date || null, false);
     }
     if (inbound === "exp_doc_next" || inbound === "exp_doc_prev") {
       const delta = inbound === "exp_doc_next" ? 1 : -1;
@@ -2294,7 +2462,7 @@ Deno.serve(async (req) => {
       return json({ ok: true });
     }
 
-    const fallbackDate = context.target_date || new Date(matchedDoc.next_slot_starts_at).toISOString().slice(0, 10);
+    const fallbackDate = context.target_date || new Intl.DateTimeFormat("en-CA", { timeZone: matchedDoc.timezone || "Asia/Kolkata" }).format(new Date(matchedDoc.next_slot_starts_at));
     return await lockExpressDoctorAndPromptNameAge(matchedDoc, fallbackDate);
   }
 
