@@ -14,7 +14,7 @@ CREATE OR REPLACE FUNCTION public.set_initial_trial_plan(
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
-AS $$
+AS $fn$
 DECLARE
   v_ent public.entitlements%rowtype;
   v_plan public.saas_plans%rowtype;
@@ -35,6 +35,8 @@ DECLARE
   v_raw_url text;
   v_safe_url text;
   v_idx integer := 0;
+  v_clinic_name text;
+  v_primary_phone text;
 BEGIN
   v_norm_plan := CASE
     WHEN v_raw_plan IN ('clinic_crm', 'plan_launchpad', 'launchpad', 'launch') THEN 'starter'
@@ -189,24 +191,35 @@ BEGIN
   END IF;
 
   IF v_voice_enabled THEN
-    INSERT INTO public.voice_agent_configs (
-      org_id, clinic_name, virtual_number, emergency_fallback_number, forwarding_phone_number, operating_hours, is_active
-    )
     SELECT
-      o.id,
       coalesce(nullif(trim(o.name), ''), 'Synthycon Clinic'),
+      coalesce(op.primary_phone, '')
+    INTO v_clinic_name, v_primary_phone
+    FROM public.organizations o
+    LEFT JOIN public.onboarding_profiles op ON op.organization_id = o.id
+    WHERE o.id = p_organization_id;
+
+    INSERT INTO public.voice_agent_configs (
+      org_id,
+      clinic_name,
+      virtual_number,
+      emergency_fallback_number,
+      forwarding_phone_number,
+      operating_hours,
+      is_active
+    ) VALUES (
+      p_organization_id,
+      coalesce(v_clinic_name, 'Synthycon Clinic'),
       '',
-      coalesce(op.primary_phone, ''),
-      coalesce(op.primary_phone, ''),
+      coalesce(v_primary_phone, ''),
+      coalesce(v_primary_phone, ''),
       jsonb_build_object(
         'mon_sat', '09:00 - 19:00',
         'sunday', 'closed',
         '_persona_settings', jsonb_build_object('bot_name', 'Maya', 'onboarding_completed', false)
       ),
       true
-    FROM public.organizations o
-    LEFT JOIN public.onboarding_profiles op ON op.organization_id = o.id
-    WHERE o.id = p_organization_id
+    )
     ON CONFLICT (org_id) DO NOTHING;
   END IF;
 
@@ -219,7 +232,7 @@ BEGIN
     'mandate_status', v_mandate_status
   );
 END;
-$$;
+$fn$;
 
 REVOKE ALL ON FUNCTION public.set_initial_trial_plan(uuid, text, text, text, integer, boolean) FROM public, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.set_initial_trial_plan(uuid, text, text, text, integer, boolean) TO service_role;
@@ -231,7 +244,7 @@ CREATE OR REPLACE FUNCTION public.activate_saas_subscription(
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
-AS $$
+AS $fn$
 DECLARE
   v_order public.saas_billing_orders%rowtype;
   v_ent public.entitlements%rowtype;
@@ -402,7 +415,7 @@ BEGIN
     'period_end', v_end
   );
 END;
-$$;
+$fn$;
 
 REVOKE ALL ON FUNCTION public.activate_saas_subscription(text, text) FROM public, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.activate_saas_subscription(text, text) TO service_role;
@@ -419,7 +432,7 @@ CREATE OR REPLACE FUNCTION public.upsert_onboarding_state(
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
-AS $$
+AS $fn$
 DECLARE
   v_user_id uuid := auth.uid();
   v_next_state jsonb;
@@ -536,7 +549,7 @@ BEGIN
 
   RETURN coalesce(v_next_state, '{}'::jsonb);
 END;
-$$;
+$fn$;
 
 REVOKE ALL ON FUNCTION public.upsert_onboarding_state(uuid, jsonb, text, text, text, text, jsonb) FROM public, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.upsert_onboarding_state(uuid, jsonb, text, text, text, text, jsonb) TO authenticated, service_role;
