@@ -865,6 +865,16 @@ export function AppShell({
                     Business setup
                   </Link>
                   {!isVisitingDoctorOnly && (
+                    <Link
+                      className="rounded-lg px-2.5 py-2 font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2"
+                      href="/app/billing"
+                      onClick={() => setAccountOpen(false)}
+                    >
+                      <CreditCard className="size-3.5 text-[#0F766E]" />
+                      Manage subscription
+                    </Link>
+                  )}
+                  {!isVisitingDoctorOnly && (
                     <button
                       type="button"
                       className="rounded-lg px-2.5 py-2 text-left font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer flex items-center gap-2"

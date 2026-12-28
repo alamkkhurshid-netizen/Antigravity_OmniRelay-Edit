@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Bell, BellRing, Menu, Search, Sparkles } from "lucide-react";
+import { Bell, BellRing, CreditCard, Menu, Search, Sparkles } from "lucide-react";
 import { Brand } from "../brand";
 import { QuickBookingCalendar } from "../quick-booking-calendar";
 import { WhatsAppCostCalculator } from "../whatsapp-cost-calculator";
@@ -240,6 +240,14 @@ export function TopBar({
                 onClick={() => setAccountOpen(false)}
               >
                 Business setup
+              </Link>
+              <Link
+                className="flex min-h-10 items-center gap-2 rounded-lg px-2 py-2.5 font-semibold text-slate-700 hover:bg-slate-50"
+                href="/app/billing"
+                onClick={() => setAccountOpen(false)}
+              >
+                <CreditCard className="size-3.5 text-[#0F766E]" />
+                Manage subscription
               </Link>
               <button
                 className="min-h-10 rounded-lg px-2 py-2.5 text-left font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-60 cursor-pointer"
