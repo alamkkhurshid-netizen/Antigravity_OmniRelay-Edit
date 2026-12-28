@@ -114,18 +114,19 @@ export const SEO_SOLUTIONS: Record<string, SolutionPageData> = {
   },
   "vaccination-followup-automation": {
     slug: "vaccination-followup-automation",
-    title: "Patient Follow-Up & Vaccination Reminder Software",
-    metaTitle: "Automated Patient Follow-Up & Vaccination Reminder Software",
+    title: "Vaccination Tracking Software & Follow-Up Automation",
+    metaTitle: "Vaccination Tracking Software & Patient Follow-Ups",
     metaDescription:
-      "Never lose a follow-up visit or pediatric vaccine dose. Calendar-aware AI voice calls, 1-month revisit scheduling, and forward revenue forecasting for Indian clinics.",
+      "Real time vaccination tracking software & patient follow-up automation. Track vaccine doses, calendar-aware AI calls & 1-month revisits for clinics.",
     keywords: [
+      "vaccination tracking software",
       "clinic follow-up and vaccination reminder software",
       "pediatric vaccination reminder India",
       "patient revisit tracking dashboard",
       "hospital follow-up automation",
     ],
     eyebrow: "FOLLOW-UP & REVENUE FORECAST",
-    heroHeading: "Automated Patient Follow-Ups, Vaccination Reminders & Revenue Forecasting",
+    heroHeading: "Vaccination Tracking Software & Automated Patient Follow-Ups",
     heroSubheading:
       "Doctors schedule a 1-week, 2-week, 1-month, or vaccination revisit right inside the patient profile. Synthycon checks the doctor's real future availability, calls or messages the patient when due, and projects expected clinic visits and revenue by date.",
     highlights: [
@@ -364,18 +365,19 @@ export const SEO_SOLUTIONS: Record<string, SolutionPageData> = {
   },
   "dental-clinic-automation": {
     slug: "dental-clinic-automation",
-    title: "Dental Clinic & Implant Chain AI Voice & Recall Automation",
-    metaTitle: "Dental Clinic Automation — AI Booking, Recalls & 5★ Reviews",
+    title: "Dental Office Automation & Implant Recall AI",
+    metaTitle: "Dental Office Automation — AI Booking & Chair Recalls",
     metaDescription:
-      "Turn dental implant calls into booked chair slots, automate 6-month hygiene & aligner recalls on WhatsApp, and grow local Google Maps rankings for multi-chair practices.",
+      "Complete dental office automation & practice management: 24/7 AI call pickup, WhatsApp appointment scheduling, 6-month hygiene recalls & 5★ reviews.",
     keywords: [
+      "dental office automation",
       "dental clinic automation software",
       "dental WhatsApp appointment booking",
       "dental clinic AI receptionist",
       "dental patient recall automation",
     ],
     eyebrow: "DENTAL & IMPLANT CLINICS",
-    heroHeading: "Fill Every Dental Chair with 24/7 AI Call Pickup & 6-Month Recalls",
+    heroHeading: "Dental Office Automation: 24/7 AI Call Pickup & 6-Month Recalls",
     heroSubheading:
       "Dentists and front-desk staff stay chairside while Synthycon answers implant, ortho, and emergency toothache calls, books multi-chair slots, automates 6-month checkup recalls, and drives verified Google reviews.",
     audience: ["Dental Implant Centres", "Orthodontic Chains", "Multi-Chair Dental Clinics"],

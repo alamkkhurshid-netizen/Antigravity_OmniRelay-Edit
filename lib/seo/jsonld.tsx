@@ -64,7 +64,6 @@ export const inrOffer = (price: string, name?: string): Node => ({
     price,
     priceCurrency: "INR",
     unitText: "MONTH",
-    billingDuration: 1,
     valueAddedTaxIncluded: false,
   },
 });
@@ -85,14 +84,9 @@ export const clinicService = (opts: {
   url: `${SITE}${opts.path}`,
   provider: orgRef(),
   areaServed: [{ "@type": "Country", name: "India" }],
-  availableLanguage: [
-    { "@type": "Language", name: "English", alternateName: "en-IN" },
-    { "@type": "Language", name: "Hindi", alternateName: "hi-IN" },
-    { "@type": "Language", name: "Bengali", alternateName: "bn-IN" },
-  ],
+  availableLanguage: ["en-IN", "hi-IN", "bn-IN"],
   audience: opts.audience.map((a) => ({ "@type": "BusinessAudience", name: a })),
   offers: inrOffer(opts.price),
-  isRelatedTo: ref(SOFTWARE_ID),
 });
 
 export const graph = (nodes: Node[]) => ({

@@ -64,8 +64,7 @@ export default async function SolutionDetailPage({
   );
   const path = `/solutions/${page.slug}`;
   const relatedSolutions = Object.values(SEO_SOLUTIONS)
-    .filter((item) => item.slug !== page.slug)
-    .slice(0, 6);
+    .filter((item) => item.slug !== page.slug);
   const solutionGraph = graph([
     orgStub(),
     webPage({

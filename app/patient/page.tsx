@@ -12,6 +12,7 @@ export const viewport: Viewport = {
 
 export const metadata: Metadata = {
   title: "Synthycon Care Pass",
+  alternates: { canonical: "/patient" },
   manifest: "/patient-manifest.webmanifest",
   appleWebApp: {
     capable: true,
