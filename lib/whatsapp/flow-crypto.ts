@@ -125,19 +125,26 @@ export function encryptFlowResponse(
   return encrypted.toString("base64");
 }
 
+/**
+ * Single Universal WhatsApp Flow JSON (v6.0) with Dynamic Auto-Collapse:
+ * - Solo doctor clinics skip SELECT_DOCTOR entirely on INIT -> CONFIRM_DETAILS
+ * - Polyclinics hide Branch selector (`show_branch = false`)
+ * - 1-Speciality or Symptom-triaged chats hide Speciality selector (`show_speciality = false`)
+ * - CONFIRM_DETAILS is terminal: closes seamlessly on SUBMIT_BOOKING into chat card
+ */
 export const EXPRESS_BOOKING_FLOW_DEFINITION = {
   version: "6.0",
   data_api_version: "3.0",
   routing_model: {
     SELECT_DOCTOR: ["CONFIRM_DETAILS"],
-    CONFIRM_DETAILS: ["SUCCESS"],
-    SUCCESS: [],
+    CONFIRM_DETAILS: [],
   },
   screens: [
     {
       id: "SELECT_DOCTOR",
-      title: "Book Appointment",
+      title: "Express Booking",
       data: {
+        show_branch: { type: "boolean", __example__: true },
         branches: {
           type: "array",
           items: {
@@ -148,19 +155,22 @@ export const EXPRESS_BOOKING_FLOW_DEFINITION = {
               description: { type: "string" },
             },
           },
-          __example__: [{ id: "b1", title: "Main Branch", description: "Kolkata" }],
+          __example__: [{ id: "br_1", title: "Branch 1", description: "Kolkata" }],
         },
-        departments: {
+        selected_branch: { type: "string", __example__: "br_1" },
+
+        show_speciality: { type: "boolean", __example__: true },
+        specialities: {
           type: "array",
           items: {
             type: "object",
-            properties: {
-              id: { type: "string" },
-              title: { type: "string" },
-            },
+            properties: { id: { type: "string" }, title: { type: "string" } },
           },
-          __example__: [{ id: "d1", title: "ENT" }],
+          __example__: [{ id: "ent", title: "ENT" }],
         },
+        selected_speciality: { type: "string", __example__: "ent" },
+
+        show_doctors: { type: "boolean", __example__: true },
         doctors: {
           type: "array",
           items: {
@@ -171,13 +181,14 @@ export const EXPRESS_BOOKING_FLOW_DEFINITION = {
               description: { type: "string" },
             },
           },
-          __example__: [{ id: "doc1", title: "Dr. Basu", description: "ENT • ₹750 • Next: Today 4:20 PM" }],
+          __example__: [
+            { id: "doc_1", title: "Dr. Alam", description: "MD, DM • ₹1,000 • Next: Today 4:20 PM" },
+          ],
         },
-        show_branches: { type: "boolean", __example__: true },
-        selected_branch_id: { type: "string", __example__: "b1" },
-        selected_department_id: { type: "string", __example__: "d1" },
-        selected_doctor_key: { type: "string", __example__: "doc1" },
+        selected_doctor: { type: "string", __example__: "doc_1" },
         helper_note: { type: "string", __example__: "Only live available doctors & earliest slots are shown." },
+        has_error: { type: "boolean", __example__: false },
+        error_message: { type: "string", __example__: "" },
       },
       layout: {
         type: "SingleColumnLayout",
@@ -185,61 +196,68 @@ export const EXPRESS_BOOKING_FLOW_DEFINITION = {
           {
             type: "Form",
             name: "select_doctor_form",
-            "init-values": {
-              branch_id: "${data.selected_branch_id}",
-              department_id: "${data.selected_department_id}",
-              doctor_key: "${data.selected_doctor_key}",
-            },
             children: [
+              { type: "TextBody", text: "${data.error_message}", visible: "${data.has_error}" },
               {
                 type: "RadioButtonsGroup",
                 name: "branch_id",
-                label: "Clinic Branch",
-                required: false,
-                visible: "${data.show_branches}",
+                label: "Select Branch",
+                visible: "${data.show_branch}",
+                required: "${data.show_branch}",
+                "init-value": "${data.selected_branch}",
                 "data-source": "${data.branches}",
                 "on-select-action": {
                   name: "data_exchange",
                   payload: {
-                    action: "FILTER",
+                    action: "FILTER_CHANGED",
                     branch_id: "${form.branch_id}",
-                    department_id: "${form.department_id}",
+                    fallback_branch_id: "${data.selected_branch}",
+                    speciality_id: "${form.speciality_id}",
+                    fallback_speciality_id: "${data.selected_speciality}",
                   },
                 },
               },
               {
                 type: "Dropdown",
-                name: "department_id",
-                label: "Speciality",
-                required: true,
-                "data-source": "${data.departments}",
+                name: "speciality_id",
+                label: "Select Speciality",
+                visible: "${data.show_speciality}",
+                required: "${data.show_speciality}",
+                "init-value": "${data.selected_speciality}",
+                "data-source": "${data.specialities}",
                 "on-select-action": {
                   name: "data_exchange",
                   payload: {
-                    action: "FILTER",
+                    action: "FILTER_CHANGED",
                     branch_id: "${form.branch_id}",
-                    department_id: "${form.department_id}",
+                    fallback_branch_id: "${data.selected_branch}",
+                    speciality_id: "${form.speciality_id}",
+                    fallback_speciality_id: "${data.selected_speciality}",
                   },
                 },
               },
               {
                 type: "RadioButtonsGroup",
-                name: "doctor_key",
-                label: "Available Doctors",
-                required: true,
+                name: "doctor_id",
+                label: "Choose Doctor (Earliest Slot Shown)",
+                visible: "${data.show_doctors}",
+                required: "${data.show_doctors}",
+                "init-value": "${data.selected_doctor}",
                 "data-source": "${data.doctors}",
               },
               { type: "TextCaption", text: "${data.helper_note}" },
               {
                 type: "Footer",
-                label: "Continue",
+                label: "Review Earliest Slot",
                 "on-click-action": {
                   name: "data_exchange",
                   payload: {
-                    action: "PREVIEW",
+                    action: "PROCEED_TO_CONFIRM",
                     branch_id: "${form.branch_id}",
-                    department_id: "${form.department_id}",
-                    doctor_key: "${form.doctor_key}",
+                    fallback_branch_id: "${data.selected_branch}",
+                    speciality_id: "${form.speciality_id}",
+                    fallback_speciality_id: "${data.selected_speciality}",
+                    doctor_id: "${form.doctor_id}",
                   },
                 },
               },
@@ -250,121 +268,88 @@ export const EXPRESS_BOOKING_FLOW_DEFINITION = {
     },
     {
       id: "CONFIRM_DETAILS",
-      title: "Confirm Express Booking",
+      title: "Confirm Express Slot",
+      terminal: true,
       data: {
-        branch_id: { type: "string", __example__: "b1" },
-        doctor_key: { type: "string", __example__: "doc1" },
-        doctor_summary: { type: "string", __example__: "Dr. Basu (ENT)" },
-        slot_preview: { type: "string", __example__: "Next Slot: Tomorrow 2:30 PM • Fee: ₹750" },
-        patient_name_default: { type: "string", __example__: "Khurshid Alam" },
-        patient_age_default: { type: "string", __example__: "38" },
-        patient_type_default: { type: "string", __example__: "self" },
+        branch_id: { type: "string", __example__: "br_1" },
+        doctor_id: { type: "string", __example__: "doc_1" },
+        summary_heading: { type: "string", __example__: "Dr. Alam — Cardiology" },
+        summary_body: {
+          type: "string",
+          __example__: "Earliest Slot: Today 4:20 PM\nChamber 4 • Fee: ₹1,000",
+        },
+        default_patient_name: { type: "string", __example__: "Khurshid Alam" },
+        default_patient_age: { type: "string", __example__: "38" },
         show_payment_choice: { type: "boolean", __example__: true },
-        payment_choice_default: { type: "string", __example__: "pay_at_location" },
-        payment_note: { type: "string", __example__: "Payable at clinic desk" },
-        patient_types: {
+        default_payment_choice: { type: "string", __example__: "PAY_AT_CLINIC" },
+        payment_options: {
           type: "array",
           items: { type: "object", properties: { id: { type: "string" }, title: { type: "string" } } },
           __example__: [
-            { id: "self", title: "Self" },
-            { id: "other", title: "Family / Dependant" },
+            { id: "PAY_ONLINE", title: "Pay Online Now (UPI / Card)" },
+            { id: "PAY_AT_CLINIC", title: "Pay at Clinic Counter" },
           ],
         },
-        payment_choices: {
-          type: "array",
-          items: { type: "object", properties: { id: { type: "string" }, title: { type: "string" } } },
-          __example__: [
-            { id: "full_online", title: "Pay Online Now" },
-            { id: "pay_at_location", title: "Pay at Clinic" },
-          ],
+        fee_note: {
+          type: "string",
+          __example__: "Pay at clinic 15 mins before slot.",
         },
+        submit_label: { type: "string", __example__: "Confirm Booking" },
+        has_error: { type: "boolean", __example__: false },
+        error_message: { type: "string", __example__: "" },
       },
       layout: {
         type: "SingleColumnLayout",
         children: [
           {
             type: "Form",
-            name: "confirm_booking_form",
-            "init-values": {
-              patient_type: "${data.patient_type_default}",
-              patient_name: "${data.patient_name_default}",
-              patient_age: "${data.patient_age_default}",
-              payment_choice: "${data.payment_choice_default}",
-            },
+            name: "confirm_form",
             children: [
-              { type: "TextHeading", text: "${data.doctor_summary}" },
-              { type: "TextBody", text: "${data.slot_preview}" },
-              {
-                type: "RadioButtonsGroup",
-                name: "patient_type",
-                label: "Booking For",
-                required: true,
-                "data-source": "${data.patient_types}",
-              },
+              { type: "TextBody", text: "${data.error_message}", visible: "${data.has_error}" },
+              { type: "TextHeading", text: "${data.summary_heading}" },
+              { type: "TextBody", text: "${data.summary_body}" },
               {
                 type: "TextInput",
                 name: "patient_name",
-                label: "Patient Full Name",
+                label: "Patient Name (Edit if booking for family)",
                 required: true,
-                "input-type": "text",
+                "init-value": "${data.default_patient_name}",
               },
               {
                 type: "TextInput",
                 name: "patient_age",
-                label: "Age (years, optional)",
-                required: false,
+                label: "Patient Age (Years)",
                 "input-type": "number",
+                required: false,
+                "init-value": "${data.default_patient_age}",
               },
               {
                 type: "RadioButtonsGroup",
                 name: "payment_choice",
-                label: "Payment Option",
-                required: false,
+                label: "Payment Method",
                 visible: "${data.show_payment_choice}",
-                "data-source": "${data.payment_choices}",
+                required: "${data.show_payment_choice}",
+                "init-value": "${data.default_payment_choice}",
+                "data-source": "${data.payment_options}",
               },
-              { type: "TextCaption", text: "${data.payment_note}" },
+              { type: "TextCaption", text: "${data.fee_note}" },
               {
                 type: "Footer",
-                label: "Confirm Express Booking",
+                label: "${data.submit_label}",
                 "on-click-action": {
                   name: "data_exchange",
                   payload: {
-                    action: "BOOK",
+                    action: "SUBMIT_BOOKING",
                     branch_id: "${data.branch_id}",
-                    doctor_key: "${data.doctor_key}",
-                    patient_type: "${form.patient_type}",
+                    doctor_id: "${data.doctor_id}",
                     patient_name: "${form.patient_name}",
                     patient_age: "${form.patient_age}",
                     payment_choice: "${form.payment_choice}",
+                    fallback_payment_choice: "${data.default_payment_choice}",
                   },
                 },
               },
             ],
-          },
-        ],
-      },
-    },
-    {
-      id: "SUCCESS",
-      title: "Booking Sent",
-      terminal: true,
-      success: true,
-      data: {
-        booking_reference: { type: "string", __example__: "OMNI-12345678" },
-      },
-      layout: {
-        type: "SingleColumnLayout",
-        children: [
-          { type: "TextHeading", text: "Request Confirmed" },
-          { type: "TextBody", text: "Check your WhatsApp chat for your Care Pass & Clinic Google Location." },
-          {
-            type: "Footer",
-            label: "Done",
-            "on-click-action": {
-              name: "complete",
-              payload: { booking_reference: "${data.booking_reference}" },
-            },
           },
         ],
       },

@@ -3,10 +3,10 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import {
   decryptFlowRequest,
   encryptFlowResponse,
-  getOrCreatePlatformFlowKeys,
   verifyFlowToken,
   verifyMetaFlowSignature,
-} from "@/lib/whatsapp/flows";
+} from "@/lib/whatsapp/flow-crypto";
+import { getOrCreatePlatformFlowKeys } from "@/lib/whatsapp/flows";
 import {
   createExpressBookingPaymentLink,
   dispatchWhatsAppMessageForOrg,
@@ -97,6 +97,14 @@ function parseDoctorKey(key: string): {
   };
 }
 
+function mapPaymentChoice(rawChoice: string): "full_online" | "pay_at_location" {
+  const clean = String(rawChoice || "").toUpperCase();
+  if (clean === "PAY_ONLINE" || clean === "FULL_ONLINE" || clean === "DEPOSIT_ONLINE") {
+    return "full_online";
+  }
+  return "pay_at_location";
+}
+
 async function resolveSessionClaims(
   admin: ReturnType<typeof createAdminClient>,
   flowToken: string
@@ -126,6 +134,51 @@ async function resolveSessionClaims(
     conversationId: session.conversation_id,
     branchId: typeof ctx.flow_branch_id === "string" ? ctx.flow_branch_id : undefined,
     departmentId: typeof ctx.flow_department_id === "string" ? ctx.flow_department_id : undefined,
+  };
+}
+
+function buildConfirmPayload(
+  snap: SnapshotResponse,
+  matchedDoc: SnapshotDoctor,
+  branchId: string,
+  errorMessage = ""
+) {
+  const cleanDoc = String(matchedDoc.doctor_name).replace(/^dr\.?\s*/i, "Dr. ");
+  const specLabel = matchedDoc.specialization || matchedDoc.service_name || "Consultation";
+  const feeText = matchedDoc.effective_fee_paise > 0 ? formatInr(matchedDoc.effective_fee_paise) : "Confirmed at Clinic";
+  const followText = matchedDoc.is_followup ? " (Follow-up rate)" : "";
+  const chamberText = matchedDoc.location_name ? `${matchedDoc.location_name} • ` : "";
+  const tokenNote = snap.token_mode_enabled ? "\nOPD Token # assigned upon confirmation." : "";
+  const showHybrid = matchedDoc.payment_mode === "HYBRID";
+  const defaultChoice = matchedDoc.payment_mode === "PAY_ONLINE" ? "PAY_ONLINE" : "PAY_AT_CLINIC";
+
+  const feeNote =
+    matchedDoc.payment_mode === "PAY_ONLINE"
+      ? `Online payment link (${feeText}) will be sent immediately upon confirming.`
+      : matchedDoc.payment_mode === "HYBRID"
+        ? "Choose Pay Online Now to lock via instant UPI/Card, or Pay at Clinic counter."
+        : `Pay ${feeText} at reception 15 mins before your slot.`;
+
+  return {
+    screen: "CONFIRM_DETAILS",
+    data: {
+      branch_id: branchId || "default",
+      doctor_id: encodeDoctorKey(matchedDoc),
+      summary_heading: `${cleanDoc} — ${specLabel}`.slice(0, 60),
+      summary_body: `Earliest Slot: ${matchedDoc.next_slot_label}\n${chamberText}Fee: ${feeText}${followText}${tokenNote}`,
+      default_patient_name: snap.patient?.full_name || "",
+      default_patient_age: snap.patient?.age ? String(snap.patient.age) : "",
+      show_payment_choice: showHybrid,
+      default_payment_choice: defaultChoice,
+      payment_options: [
+        { id: "PAY_ONLINE", title: `Pay Online (${feeText})`.slice(0, 24) },
+        { id: "PAY_AT_CLINIC", title: `Pay at Clinic (${feeText})`.slice(0, 24) },
+      ],
+      fee_note: feeNote,
+      submit_label: defaultChoice === "PAY_ONLINE" && !showHybrid ? "Reserve & Pay Now" : "Confirm Booking",
+      has_error: Boolean(errorMessage),
+      error_message: errorMessage,
+    },
   };
 }
 
@@ -171,7 +224,6 @@ export async function POST(request: Request) {
       aesKey = out.aesKeyBuffer;
       iv = out.initialVectorBuffer;
     } catch {
-      // Meta expects HTTP 421 if encryption key validation fails so it refreshes public key
       return NextResponse.json({ error: "Decryption failed" }, { status: 421 });
     }
 
@@ -191,6 +243,7 @@ export async function POST(request: Request) {
         {
           screen: "SELECT_DOCTOR",
           data: {
+            has_error: true,
             error_message: "Your booking session expired. Reply MENU in WhatsApp to restart.",
           },
         },
@@ -200,22 +253,25 @@ export async function POST(request: Request) {
       return new NextResponse(errEnc, { status: 200, headers: { "Content-Type": "text/plain" } });
     }
 
-    // Helper: Build Screen 1 (SELECT_DOCTOR) data payload
-    const buildSelectScreenData = async (branchId?: string, departmentId?: string) => {
-      const { data: snapRaw } = await admin.rpc("express_booking_snapshot", {
+    const buildSelectScreenData = async (
+      branchId?: string,
+      departmentId?: string,
+      errorMsg = ""
+    ) => {
+      const { data: baseSnapRaw } = await admin.rpc("express_booking_snapshot", {
         p_organization_id: claims.orgId,
         p_branch_id: branchId || null,
         p_department_id: departmentId || null,
         p_patient_phone: claims.phone,
       });
-      const snap = snapRaw as SnapshotResponse;
-      const branches = snap?.branches || [];
-      const departments = snap?.departments || [];
-      const chosenDeptId = departmentId || departments[0]?.id || "";
-      const chosenBranchId = branchId || branches[0]?.id || "";
+      const baseSnap = baseSnapRaw as SnapshotResponse;
+      const branches = baseSnap?.branches || [];
+      const departments = baseSnap?.departments || [];
+      const chosenBranchId = branchId || (branches.length >= 1 ? branches[0].id : "");
+      const chosenDeptId = departmentId || (departments.length >= 1 ? departments[0].id : "");
 
-      let doctors = snap?.doctors || [];
-      if (chosenDeptId && !departmentId) {
+      let doctors = baseSnap?.doctors || [];
+      if (chosenDeptId && !departmentId && departments.length > 1) {
         const { data: deptSnapRaw } = await admin.rpc("express_booking_snapshot", {
           p_organization_id: claims.orgId,
           p_branch_id: chosenBranchId || null,
@@ -231,153 +287,147 @@ export async function POST(request: Request) {
         const followTag = doc.is_followup ? " (Follow-up)" : "";
         return {
           id: encodeDoctorKey(doc),
-          title: String(doc.doctor_name).replace(/^dr\.?\s*/i, "Dr. ").slice(0, 30),
+          title: String(doc.doctor_name).replace(/^dr\.?\s*/i, "Dr. ").slice(0, 24),
           description: `${qual} • ${feeText}${followTag} • ${doc.next_slot_label}`.slice(0, 72),
         };
       });
 
       const branchOptions = branches.slice(0, 20).map((b) => ({
         id: b.id,
-        title: b.name.slice(0, 30),
+        title: b.name.slice(0, 24),
         description: branchAddrSummary(b.address).slice(0, 72) || "Clinic Branch",
       }));
 
       const deptOptions = departments.slice(0, 50).map((d) => ({
         id: d.id,
-        title: d.name.slice(0, 30),
+        title: d.name.slice(0, 24),
       }));
 
+      const showBranch = branches.length > 1 && !claims.branchId;
+      const showSpeciality = departments.length > 1 && !claims.departmentId;
+
       return {
-        snap,
+        baseSnap,
+        doctors,
         payload: {
-          branches: branchOptions.length ? branchOptions : [{ id: "default", title: snap?.clinic_name || "Main Clinic", description: "" }],
-          departments: deptOptions.length ? deptOptions : [{ id: "default", title: "General Consultation" }],
+          show_branch: showBranch,
+          branches: branchOptions.length
+            ? branchOptions
+            : [{ id: "default", title: String(baseSnap?.clinic_name || "Main Clinic").slice(0, 24), description: "" }],
+          selected_branch: chosenBranchId || "default",
+
+          show_speciality: showSpeciality,
+          specialities: deptOptions.length
+            ? deptOptions
+            : [{ id: "default", title: "General Consultation" }],
+          selected_speciality: chosenDeptId || "default",
+
+          show_doctors: doctorOptions.length > 0,
           doctors: doctorOptions.length
             ? doctorOptions
-            : [{ id: "none", title: "No live slots right now", description: "Try another speciality or branch" }],
-          show_branches: branches.length > 1,
-          selected_branch_id: chosenBranchId || "default",
-          selected_department_id: chosenDeptId || "default",
-          selected_doctor_key: doctorOptions[0]?.id || "none",
+            : [{ id: "none", title: "No open slots", description: "Try another speciality" }],
+          selected_doctor: doctorOptions[0]?.id || "none",
+
           helper_note:
             doctorOptions.length > 0
-              ? `Next slots require ≥${snap?.express_lead_minutes ?? 30} min notice. Doctors on leave are hidden.`
+              ? `Slots require ≥${baseSnap?.express_lead_minutes ?? 30} min notice. Doctors on leave are hidden.`
               : "No open slots in this speciality right now — choose another speciality above.",
+          has_error: Boolean(errorMsg),
+          error_message: errorMsg,
         },
       };
     };
 
     const flowSubAction = String(data.action || "").toUpperCase();
 
-    // 2. INIT or FILTER on Screen 1
-    if (action === "init" || (action === "data_exchange" && flowSubAction === "FILTER")) {
-      const reqBranchId =
-        typeof data.branch_id === "string" && data.branch_id !== "default"
-          ? data.branch_id
-          : claims.branchId;
-      const reqDeptId =
-        typeof data.department_id === "string" && data.department_id !== "default"
-          ? data.department_id
-          : claims.departmentId;
+    // 2. INIT: Evaluate Auto-Collapse Rules (Solo Clinic jumps straight to CONFIRM_DETAILS!)
+    if (action === "init") {
+      const { baseSnap, doctors, payload } = await buildSelectScreenData(
+        claims.branchId,
+        claims.departmentId
+      );
 
-      const { payload: screenData } = await buildSelectScreenData(reqBranchId, reqDeptId);
-      const enc = encryptFlowResponse({ screen: "SELECT_DOCTOR", data: screenData }, aesKey, iv);
+      // CASE 1 (Auto-Collapse Solo Clinic): 1 Branch + 1 Active Doctor -> Skip Screen 1 completely
+      const branches = baseSnap?.branches || [];
+      if (branches.length <= 1 && (baseSnap?.doctors || []).length === 1 && doctors.length === 1) {
+        const confirmPayload = buildConfirmPayload(baseSnap, doctors[0], branches[0]?.id || "default");
+        const enc = encryptFlowResponse(confirmPayload, aesKey, iv);
+        return new NextResponse(enc, { status: 200, headers: { "Content-Type": "text/plain" } });
+      }
+
+      const enc = encryptFlowResponse({ screen: "SELECT_DOCTOR", data: payload }, aesKey, iv);
       return new NextResponse(enc, { status: 200, headers: { "Content-Type": "text/plain" } });
     }
 
-    // 3. PREVIEW Screen 1 -> Screen 2 (CONFIRM_DETAILS)
-    if (action === "data_exchange" && flowSubAction === "PREVIEW") {
-      const reqBranchId = typeof data.branch_id === "string" && data.branch_id !== "default" ? data.branch_id : claims.branchId;
-      const reqDeptId = typeof data.department_id === "string" && data.department_id !== "default" ? data.department_id : claims.departmentId;
-      const docKey = String(data.doctor_key || "");
+    // 3. FILTER_CHANGED on Screen 1
+    if (action === "data_exchange" && (flowSubAction === "FILTER_CHANGED" || flowSubAction === "FILTER")) {
+      const rawBranch = String(data.branch_id || data.fallback_branch_id || claims.branchId || "");
+      const rawDept = String(data.speciality_id || data.department_id || data.fallback_speciality_id || claims.departmentId || "");
+      const reqBranchId = rawBranch && rawBranch !== "default" ? rawBranch : undefined;
+      const reqDeptId = rawDept && rawDept !== "default" ? rawDept : undefined;
+
+      const { payload } = await buildSelectScreenData(reqBranchId, reqDeptId);
+      const enc = encryptFlowResponse({ screen: "SELECT_DOCTOR", data: payload }, aesKey, iv);
+      return new NextResponse(enc, { status: 200, headers: { "Content-Type": "text/plain" } });
+    }
+
+    // 4. PROCEED_TO_CONFIRM (Screen 1 -> Screen 2 CONFIRM_DETAILS)
+    if (action === "data_exchange" && (flowSubAction === "PROCEED_TO_CONFIRM" || flowSubAction === "PREVIEW")) {
+      const rawBranch = String(data.branch_id || data.fallback_branch_id || claims.branchId || "");
+      const rawDept = String(data.speciality_id || data.department_id || data.fallback_speciality_id || claims.departmentId || "");
+      const reqBranchId = rawBranch && rawBranch !== "default" ? rawBranch : undefined;
+      const reqDeptId = rawDept && rawDept !== "default" ? rawDept : undefined;
+      const docKey = String(data.doctor_id || data.doctor_key || "");
       const parsed = parseDoctorKey(docKey);
 
       if (!parsed || docKey === "none") {
-        const { payload: screenData } = await buildSelectScreenData(reqBranchId, reqDeptId);
-        const enc = encryptFlowResponse(
-          {
-            screen: "SELECT_DOCTOR",
-            data: { ...screenData, error_message: "Please select an available doctor with an open slot." },
-          },
-          aesKey,
-          iv
+        const { payload } = await buildSelectScreenData(
+          reqBranchId,
+          reqDeptId,
+          "Please select an available doctor with an open slot."
         );
+        const enc = encryptFlowResponse({ screen: "SELECT_DOCTOR", data: payload }, aesKey, iv);
         return new NextResponse(enc, { status: 200, headers: { "Content-Type": "text/plain" } });
       }
 
-      const { snap } = await buildSelectScreenData(reqBranchId, reqDeptId);
-      const matchedDoc = snap.doctors.find((d) => d.resource_id === parsed.resourceId);
+      const { baseSnap, doctors } = await buildSelectScreenData(reqBranchId, reqDeptId);
+      const matchedDoc =
+        doctors.find((d) => d.resource_id === parsed.resourceId) ||
+        baseSnap.doctors.find((d) => d.resource_id === parsed.resourceId);
+
       if (!matchedDoc) {
-        const { payload: screenData } = await buildSelectScreenData(reqBranchId, reqDeptId);
-        const enc = encryptFlowResponse(
-          {
-            screen: "SELECT_DOCTOR",
-            data: { ...screenData, error_message: "That slot was just taken. Please pick a refreshed doctor slot." },
-          },
-          aesKey,
-          iv
+        const { payload } = await buildSelectScreenData(
+          reqBranchId,
+          reqDeptId,
+          "That slot was just taken. Please pick a refreshed doctor slot."
         );
+        const enc = encryptFlowResponse({ screen: "SELECT_DOCTOR", data: payload }, aesKey, iv);
         return new NextResponse(enc, { status: 200, headers: { "Content-Type": "text/plain" } });
       }
 
-      const cleanDoc = String(matchedDoc.doctor_name).replace(/^dr\.?\s*/i, "Dr. ");
-      const feeText = matchedDoc.effective_fee_paise > 0 ? formatInr(matchedDoc.effective_fee_paise) : "Confirmed at Clinic";
-      const followText = matchedDoc.is_followup ? " (Follow-up rate applied)" : "";
-      const tokenText = snap.token_mode_enabled ? "\nOPD Token # will be assigned on confirmation." : "";
-      const showHybrid = matchedDoc.payment_mode === "HYBRID";
-      const defaultPayChoice =
-        matchedDoc.payment_mode === "PAY_ONLINE" ? "full_online" : "pay_at_location";
-
-      const paymentNote =
-        matchedDoc.payment_mode === "PAY_ONLINE"
-          ? `Online checkout link (${feeText}) will be sent immediately after confirmation.`
-          : matchedDoc.payment_mode === "HYBRID"
-            ? "Choose Pay Online Now to lock via instant payment, or Pay at Clinic desk."
-            : `${feeText} payable at clinic desk upon arrival.`;
-
-      const enc = encryptFlowResponse(
-        {
-          screen: "CONFIRM_DETAILS",
-          data: {
-            branch_id: reqBranchId || "default",
-            doctor_key: encodeDoctorKey(matchedDoc),
-            doctor_summary: `${cleanDoc}${matchedDoc.qualifications ? ` · ${matchedDoc.qualifications}` : ""}`,
-            slot_preview: `Slot: ${matchedDoc.next_slot_label}\nFee: ${feeText}${followText}${tokenText}`,
-            patient_name_default: snap.patient?.full_name || "",
-            patient_age_default: snap.patient?.age ? String(snap.patient.age) : "",
-            patient_type_default: "self",
-            show_payment_choice: showHybrid,
-            payment_choice_default: defaultPayChoice,
-            payment_note: paymentNote,
-            patient_types: [
-              { id: "self", title: snap.patient?.full_name ? `Self (${snap.patient.full_name})` : "Self" },
-              { id: "other", title: "Family / Dependant" },
-            ],
-            payment_choices: [
-              { id: "full_online", title: `Pay Online Now (${feeText})` },
-              { id: "pay_at_location", title: `Pay at Clinic (${feeText})` },
-            ],
-          },
-        },
-        aesKey,
-        iv
-      );
+      const confirmPayload = buildConfirmPayload(baseSnap, matchedDoc, reqBranchId || "default");
+      const enc = encryptFlowResponse(confirmPayload, aesKey, iv);
       return new NextResponse(enc, { status: 200, headers: { "Content-Type": "text/plain" } });
     }
 
-    // 4. BOOK Screen 2 submission (`book_express_slot` atomic lock)
-    if (action === "data_exchange" && flowSubAction === "BOOK") {
-      const parsed = parseDoctorKey(String(data.doctor_key || ""));
+    // 5. SUBMIT_BOOKING (Terminal Screen 2 -> Atomic book_express_slot() + WhatsApp Msg 2)
+    if (action === "data_exchange" && (flowSubAction === "SUBMIT_BOOKING" || flowSubAction === "BOOK")) {
+      const docKey = String(data.doctor_id || data.doctor_key || "");
+      const parsed = parseDoctorKey(docKey);
       if (!parsed) {
         return NextResponse.json({ error: "Invalid doctor selection" }, { status: 400 });
       }
 
-      const branchId = typeof data.branch_id === "string" && data.branch_id !== "default" ? data.branch_id : claims.branchId || null;
+      const rawBranch = String(data.branch_id || claims.branchId || "");
+      const branchId = rawBranch && rawBranch !== "default" ? rawBranch : null;
       const patientName = String(data.patient_name || "").trim();
       const patientAgeNum = Number(data.patient_age);
-      const patientAge = Number.isFinite(patientAgeNum) && patientAgeNum >= 0 && patientAgeNum <= 120 ? Math.round(patientAgeNum) : null;
-      const patientType = String(data.patient_type || "self").toLowerCase() === "self" ? "self" : "other";
-      const paymentChoice = String(data.payment_choice || "pay_at_location");
+      const patientAge =
+        Number.isFinite(patientAgeNum) && patientAgeNum >= 0 && patientAgeNum <= 120
+          ? Math.round(patientAgeNum)
+          : null;
+      const rawPayChoice = String(data.payment_choice || data.fallback_payment_choice || "PAY_AT_CLINIC");
+      const mappedPaymentMode = mapPaymentChoice(rawPayChoice);
 
       const { data: bookRaw, error: bookErr } = await admin.rpc("book_express_slot", {
         p_organization_id: claims.orgId,
@@ -389,8 +439,8 @@ export async function POST(request: Request) {
         p_customer_name: patientName,
         p_customer_phone: claims.phone,
         p_customer_age: patientAge,
-        p_patient_relationship: patientType,
-        p_payment_mode: paymentChoice,
+        p_patient_relationship: "self",
+        p_payment_mode: mappedPaymentMode,
         p_conversation_id: claims.conversationId || null,
         p_allow_fall_forward: true,
         p_source: "whatsapp",
@@ -398,16 +448,23 @@ export async function POST(request: Request) {
 
       const booked = (bookRaw || {}) as Record<string, any>;
       if (bookErr || !booked.ok) {
-        const enc = encryptFlowResponse(
-          {
-            screen: "CONFIRM_DETAILS",
-            data: {
-              error_message: booked?.message || bookErr?.message || "Could not reserve slot. Please try again.",
-            },
-          },
-          aesKey,
-          iv
-        );
+        const { data: snapRaw } = await admin.rpc("express_booking_snapshot", {
+          p_organization_id: claims.orgId,
+          p_branch_id: branchId,
+          p_department_id: null,
+          p_patient_phone: claims.phone,
+        });
+        const snap = snapRaw as SnapshotResponse;
+        const matchedDoc = snap?.doctors?.find((d) => d.resource_id === parsed.resourceId);
+        const errText = booked?.message || bookErr?.message || "Could not reserve slot. Please try again.";
+
+        const errPayload = matchedDoc
+          ? buildConfirmPayload(snap, matchedDoc, branchId || "default", errText)
+          : {
+              screen: "CONFIRM_DETAILS",
+              data: { has_error: true, error_message: errText },
+            };
+        const enc = encryptFlowResponse(errPayload, aesKey, iv);
         return new NextResponse(enc, { status: 200, headers: { "Content-Type": "text/plain" } });
       }
 
@@ -454,6 +511,7 @@ export async function POST(request: Request) {
         });
       }
 
+      // Complete terminal Flow cleanly without an extra Done tap
       const enc = encryptFlowResponse(
         {
           screen: "SUCCESS",
@@ -464,7 +522,6 @@ export async function POST(request: Request) {
                 status: String(booked.status || "confirmed"),
               },
             },
-            booking_reference: String(booked.booking_reference || ""),
           },
         },
         aesKey,

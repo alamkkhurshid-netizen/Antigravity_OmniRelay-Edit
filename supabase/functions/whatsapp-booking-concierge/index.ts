@@ -1487,18 +1487,21 @@ Deno.serve(async (req) => {
       }
 
       const qrHeading = qrBranch
-        ? `Welcome to *${qrBranch.name}*.\nTap Express Book to see live doctors & earliest slots:`
-        : `Welcome to *${clinicName}*.\nHow can we help you today?\n\n1. ⚡ Express Book (Doctors, Slots & Confirm in 1 card)\n2. 📋 Main Menu (All clinic services)`;
+        ? `Welcome to *${qrBranch.name}*.\nTap below to book the earliest available slot:`
+        : (depts ?? []).length <= 1
+          ? `Welcome to *${clinicName}*.\nTap below to book the earliest available slot:`
+          : `Welcome to *${clinicName}*.\nTap below to book, or type your symptom (e.g., chest pain, skin rash) if you aren't sure which department to choose.`;
 
       await sendFlowOrButtons(
         qrHeading,
         "⚡ Express Book",
         flowToken,
         [
-          { id: "quick_booking", title: "⚡ Express Booking" },
+          { id: "quick_booking", title: "⚡ Express Book" },
+          { id: "9", title: "Talk to Reception" },
           { id: "main_menu", title: "📋 Main Menu" },
         ],
-        "Reply 1 or 2, or type MENU anytime"
+        "Reply MENU anytime for all clinic services"
       );
       return json({ ok: true, welcome_options: true, qr_branch: qrBranch?.name ?? null });
     }

@@ -89,9 +89,13 @@ test("Signed Flow token rejects tampering and preserves org/branch/dept claims",
   assert.equal(verifyFlowToken(token + "tamper"), null);
 });
 
-test("EXPRESS_BOOKING_FLOW_DEFINITION defines SELECT_DOCTOR -> CONFIRM_DETAILS -> SUCCESS screens cleanly", () => {
+test("EXPRESS_BOOKING_FLOW_DEFINITION defines terminal auto-collapsing SELECT_DOCTOR -> CONFIRM_DETAILS screens cleanly", () => {
   const screenIds = EXPRESS_BOOKING_FLOW_DEFINITION.screens.map((s) => s.id);
-  assert.deepEqual(screenIds, ["SELECT_DOCTOR", "CONFIRM_DETAILS", "SUCCESS"]);
+  assert.deepEqual(screenIds, ["SELECT_DOCTOR", "CONFIRM_DETAILS"]);
+  const s1 = EXPRESS_BOOKING_FLOW_DEFINITION.screens[0];
+  const s2 = EXPRESS_BOOKING_FLOW_DEFINITION.screens[1];
+  assert.equal(Boolean(s1.data.show_branch && s1.data.show_speciality && s1.data.show_doctors), true);
+  assert.equal(Boolean(s2.terminal), true);
 });
 
 test("Branch QR extractor and Symptom-to-Specialty router match branches and clinical symptoms accurately", () => {

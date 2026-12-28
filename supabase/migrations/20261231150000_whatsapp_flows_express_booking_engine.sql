@@ -10,7 +10,8 @@ ALTER TABLE public.whatsapp_booking_settings
   ADD COLUMN IF NOT EXISTS followup_fee_discount_pct integer NOT NULL DEFAULT 0 CHECK (followup_fee_discount_pct BETWEEN 0 AND 100),
   ADD COLUMN IF NOT EXISTS whatsapp_flow_id text,
   ADD COLUMN IF NOT EXISTS whatsapp_flow_status text NOT NULL DEFAULT 'not_configured',
-  ADD COLUMN IF NOT EXISTS whatsapp_flow_endpoint_version text DEFAULT 'v1';
+  ADD COLUMN IF NOT EXISTS whatsapp_flow_endpoint_version text DEFAULT 'v1',
+  ADD COLUMN IF NOT EXISTS walkin_every_nth_slot integer NOT NULL DEFAULT 0 CHECK (walkin_every_nth_slot >= 0);
 
 ALTER TABLE public.provider_profiles
   ADD COLUMN IF NOT EXISTS follow_up_fee_paise integer CHECK (follow_up_fee_paise IS NULL OR follow_up_fee_paise >= 0);
@@ -65,6 +66,8 @@ DECLARE
   v_next_slot timestamptz;
   v_next_label text;
   v_min_ts timestamptz;
+  v_slot_idx integer := 0;
+  v_walkin_nth integer := 0;
 BEGIN
   IF coalesce((select auth.jwt()->>'role'), '') <> 'service_role' THEN
     RAISE EXCEPTION 'service role required' USING errcode = '42501';
@@ -82,6 +85,7 @@ BEGIN
   v_followup_days := coalesce(v_settings.followup_window_days, 7);
   v_followup_discount_pct := coalesce(v_settings.followup_fee_discount_pct, 0);
   v_token_mode := coalesce(v_settings.token_mode_enabled, false);
+  v_walkin_nth := greatest(0, coalesce(v_settings.walkin_every_nth_slot, 0));
   v_min_ts := now() + make_interval(mins => v_lead_minutes);
 
   SELECT exists(
@@ -264,9 +268,12 @@ BEGIN
       LOOP
         v_cur := v_day + v_rule.start_time;
         v_end_local := v_day + v_rule.end_time;
+        v_slot_idx := 0;
         WHILE v_cur + make_interval(mins => v_dur + v_buf) <= v_end_local LOOP
+          v_slot_idx := v_slot_idx + 1;
           v_slot_ts := v_cur AT TIME ZONE v_tz;
-          IF v_slot_ts >= v_min_ts
+          IF (v_walkin_nth = 0 OR mod(v_slot_idx, v_walkin_nth) <> 0)
+             AND v_slot_ts >= v_min_ts
              AND NOT EXISTS (
                SELECT 1 FROM public.appointments a
                WHERE a.resource_id = v_res_id
@@ -415,6 +422,13 @@ DECLARE
   v_branch_addr text;
   v_maps_url text;
   v_safe_source text := CASE WHEN lower(trim(coalesce(p_source, 'whatsapp'))) IN ('whatsapp','web','voice') THEN lower(trim(p_source)) ELSE 'whatsapp' END;
+  v_followup_days integer := 7;
+  v_followup_discount_pct integer := 0;
+  v_doc_followup_paise integer;
+  v_is_followup boolean := false;
+  v_effective_fee integer := 0;
+  v_walkin_nth integer := 0;
+  v_slot_idx integer := 0;
 BEGIN
   IF coalesce((select auth.jwt()->>'role'), '') <> 'service_role' THEN
     RAISE EXCEPTION 'service role required' USING errcode = '42501';
@@ -439,6 +453,9 @@ BEGIN
   SELECT * INTO v_profile FROM public.onboarding_profiles WHERE organization_id = p_organization_id;
   SELECT * INTO v_settings FROM public.whatsapp_booking_settings WHERE organization_id = p_organization_id;
   v_lead_minutes := coalesce(v_settings.express_lead_minutes, 30);
+  v_followup_days := coalesce(v_settings.followup_window_days, 7);
+  v_followup_discount_pct := coalesce(v_settings.followup_fee_discount_pct, 0);
+  v_walkin_nth := greatest(0, coalesce(v_settings.walkin_every_nth_slot, 0));
 
   SELECT * INTO v_doc FROM public.booking_resources WHERE id = p_resource_id AND organization_id = p_organization_id AND active = true;
   IF v_doc.id IS NULL THEN
@@ -511,6 +528,31 @@ BEGIN
     RETURN jsonb_build_object('ok', false, 'error_code', 'INVALID_SERVICE', 'message', 'Consultation service is not enabled for this doctor.');
   END IF;
 
+  -- Apply returning-patient follow-up fee discount identically to preview
+  IF v_followup_days > 0 THEN
+    SELECT pp.follow_up_fee_paise INTO v_doc_followup_paise
+    FROM public.provider_profiles pp
+    WHERE pp.resource_id = p_resource_id;
+
+    SELECT EXISTS (
+      SELECT 1 FROM public.appointments a
+      WHERE a.organization_id = p_organization_id
+        AND a.resource_id = p_resource_id
+        AND a.status IN ('confirmed', 'completed')
+        AND a.starts_at >= now() - make_interval(days => v_followup_days)
+        AND a.starts_at <= now()
+        AND private.normalize_phone_identity(coalesce(a.customer_phone, a.booking_contact_phone)) = v_norm_phone
+    ) INTO v_is_followup;
+  END IF;
+
+  IF v_is_followup AND v_doc_followup_paise IS NOT NULL THEN
+    v_effective_fee := v_doc_followup_paise;
+  ELSIF v_is_followup AND v_followup_discount_pct > 0 THEN
+    v_effective_fee := greatest(0, round(v_fee_paise * (100 - v_followup_discount_pct)::numeric / 100.0)::integer);
+  ELSE
+    v_effective_fee := v_fee_paise;
+  END IF;
+
   -- Check online payment eligibility if requested
   IF v_mode IN ('full_online', 'deposit_online') THEN
     SELECT * INTO v_gw FROM public.payment_gateway_connections
@@ -529,7 +571,7 @@ BEGIN
     ) THEN
       v_mode := 'pay_at_location';
     ELSE
-      v_amount_paise := CASE WHEN v_mode = 'deposit_online' AND v_deposit_paise > 0 THEN v_deposit_paise ELSE v_fee_paise END;
+      v_amount_paise := CASE WHEN v_mode = 'deposit_online' AND v_deposit_paise > 0 THEN v_deposit_paise ELSE v_effective_fee END;
       IF v_amount_paise <= 0 THEN
         v_mode := 'pay_at_location';
       END IF;
@@ -556,9 +598,12 @@ BEGIN
       LOOP
         v_cur := (v_target_date + i) + v_rule.start_time;
         v_end_local := (v_target_date + i) + v_rule.end_time;
+        v_slot_idx := 0;
         WHILE v_cur + make_interval(mins => v_dur + v_buf) <= v_end_local LOOP
+          v_slot_idx := v_slot_idx + 1;
           v_slot_ts := v_cur AT TIME ZONE v_tz;
-          IF v_slot_ts >= greatest(coalesce(p_starts_at, now()), now() + make_interval(mins => v_lead_minutes))
+          IF (v_walkin_nth = 0 OR mod(v_slot_idx, v_walkin_nth) <> 0)
+             AND v_slot_ts >= greatest(coalesce(p_starts_at, now()), now() + make_interval(mins => v_lead_minutes))
              AND NOT (v_slot_ts = ANY(v_candidates))
              AND NOT EXISTS (
                SELECT 1 FROM public.appointments a
@@ -715,8 +760,9 @@ BEGIN
     'care_pass_token', v_care_token,
     'status', v_appt_status,
     'payment_mode', v_mode,
-    'amount_paise', CASE WHEN v_mode IN ('full_online', 'deposit_online') THEN v_amount_paise ELSE v_fee_paise END,
-    'fee_paise', v_fee_paise,
+    'amount_paise', CASE WHEN v_mode IN ('full_online', 'deposit_online') THEN v_amount_paise ELSE v_effective_fee END,
+    'fee_paise', v_effective_fee,
+    'is_followup', v_is_followup,
     'starts_at', v_booked_start,
     'ends_at', v_booked_end,
     'hold_expires_at', v_hold_expires,
