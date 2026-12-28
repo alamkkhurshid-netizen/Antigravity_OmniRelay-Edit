@@ -14,6 +14,7 @@ export interface OnboardingDoctorRow {
   consultation_fee?: number;
   contact_phone?: string;
   contact_email?: string;
+  branch_name?: string;
   chamber: string;
   weekdays: number[];
   start_time: string;
@@ -64,8 +65,8 @@ export async function POST(request: Request) {
   };
 
   const rows = Array.isArray(body.rows) ? body.rows : [];
-  if (rows.length === 0 || rows.length > 200) {
-    return NextResponse.json({ error: "Provide between 1 and 200 doctor schedule rows." }, { status: 400 });
+  if (rows.length === 0 || rows.length > 1000) {
+    return NextResponse.json({ error: "Provide between 1 and 1000 doctor schedule rows per batch." }, { status: 400 });
   }
 
   const organization = { id: organizationId };
@@ -104,86 +105,48 @@ export async function POST(request: Request) {
       .eq("name", "Primary provider");
   }
 
-  // Ensure every referenced chamber exists as an active business_location (up to cap)
+  // Normalize rows and resolve branch/chamber cleanly (supporting multi-branch hospitals + visiting doctors)
   const { data: existingLocs } = await admin
     .from("business_locations")
-    .select("id, name")
+    .select("id, name, location_type, parent_branch_id")
     .eq("organization_id", organization.id)
     .eq("active", true)
     .order("created_at", { ascending: true });
 
-  const existingByLower = new Map<string, string>();
-  for (const loc of existingLocs ?? []) {
-    existingByLower.set(String(loc.name).trim().toLowerCase(), loc.name);
+  const physicalBranches = (existingLocs ?? []).filter((l) => String(l.location_type || "clinic") !== "chamber");
+  const branchByName = new Map<string, string>();
+  for (const b of physicalBranches) {
+    branchByName.set(String(b.name).trim().toLowerCase(), b.id);
   }
-  const defaultChamber = existingLocs?.[0]?.name || "Clinic 1";
+  const primaryBranch = physicalBranches[0] ?? existingLocs?.[0];
+  const defaultChamber = primaryBranch?.name || "Clinic 1";
 
-  const requestedChambers = new Set<string>();
-  const normalizedRows = rows.map((r) => {
-    const rawChamber = String(r.chamber || "").trim() || defaultChamber;
-    requestedChambers.add(rawChamber);
-    return {
-      ...r,
-      doctor_name: String(r.doctor_name || "").trim(),
-      specialization: String(r.specialization || "General Medicine").trim() || "General Medicine",
-      department: String(r.department || r.specialization || "General OPD").trim(),
-      chamber: existingByLower.get(rawChamber.toLowerCase()) || rawChamber,
-      weekdays: Array.isArray(r.weekdays) && r.weekdays.length > 0 ? r.weekdays.map(Number) : [1, 2, 3, 4, 5, 6],
-      start_time: /^\d{2}:\d{2}$/.test(String(r.start_time || "")) ? String(r.start_time) : "09:00",
-      end_time: /^\d{2}:\d{2}$/.test(String(r.end_time || "")) ? String(r.end_time) : "17:00",
-      slot_duration_minutes: Math.max(5, Math.min(240, Number(r.slot_duration_minutes || 15))),
-    };
-  });
-
-  const remappedChambers: string[] = [];
-  for (const ch of requestedChambers) {
-    if (!existingByLower.has(ch.toLowerCase())) {
-      if (existingByLower.size < maxAllowedLocations) {
-        const { error: locErr } = await admin.from("business_locations").insert({
-          organization_id: organization.id,
-          name: ch,
-          location_type: "chamber",
-          timezone: "Asia/Kolkata",
-          created_by: user.id,
-          active: true,
-        });
-        if (!locErr) {
-          existingByLower.set(ch.toLowerCase(), ch);
-        } else {
-          remappedChambers.push(ch);
-        }
-      } else {
-        remappedChambers.push(ch);
-      }
-    }
-  }
-
-  // Fallback any uncreated chamber to primary active location so RPC validates cleanly
-  const rpcRows = normalizedRows.map((r) => ({
-    ...r,
-    chamber: existingByLower.get(r.chamber.toLowerCase()) || defaultChamber,
-  }));
-
-  // Filter out doctors already existing in DB to avoid duplicate error on repeat/edit saves
-  const { data: existingDocs } = await admin
-    .from("booking_resources")
-    .select("name")
-    .eq("organization_id", organization.id);
-  const existingDocNames = new Set((existingDocs ?? []).map((d) => String(d.name).trim().toLowerCase()));
-
-  const newRowsOnly = rpcRows.filter((r) => r.doctor_name.length >= 2 && !existingDocNames.has(r.doctor_name.toLowerCase()));
-  if (newRowsOnly.length === 0) {
-    return NextResponse.json({
-      ok: true,
-      imported_count: 0,
-      already_present: existingDocNames.size,
-      total_doctors: existingDocNames.size,
+  const rpcRows = rows
+    .filter((r) => String(r.doctor_name || "").trim().length >= 2)
+    .map((r) => {
+      const rawBranch = String(r.branch_name || "").trim();
+      const rawChamber = String(r.chamber || "").trim() || "Chamber 1";
+      return {
+        ...r,
+        doctor_name: String(r.doctor_name || "").trim(),
+        specialization: String(r.specialization || "General Medicine").trim() || "General Medicine",
+        department: String(r.department || r.specialization || "General OPD").trim(),
+        branch_name: rawBranch || undefined,
+        chamber: rawChamber || defaultChamber,
+        weekdays: Array.isArray(r.weekdays) && r.weekdays.length > 0 ? r.weekdays.map(Number) : [1, 2, 3, 4, 5, 6],
+        start_time: /^\d{2}:\d{2}$/.test(String(r.start_time || "")) ? String(r.start_time) : "09:00",
+        end_time: /^\d{2}:\d{2}$/.test(String(r.end_time || "")) ? String(r.end_time) : "17:00",
+        slot_duration_minutes: Math.max(5, Math.min(240, Number(r.slot_duration_minutes || 15))),
+      };
     });
+
+  if (rpcRows.length === 0) {
+    return NextResponse.json({ error: "Provide at least one valid doctor row." }, { status: 400 });
   }
 
   const { data: rpcResult, error: rpcErr } = await supabase.rpc("import_doctor_roster_v2", {
     p_organization_id: organization.id,
-    p_rows: newRowsOnly,
+    p_rows: rpcRows,
     p_commit: true,
     p_source_format: body.sourceFormat === "csv" ? "csv" : "json",
   });
@@ -196,6 +159,9 @@ export async function POST(request: Request) {
   if (resultObj.valid === false) {
     return NextResponse.json({ error: resultObj.errors?.[0]?.message || "Doctor schedule validation failed.", details: resultObj.errors }, { status: 400 });
   }
+
+  const newRowsOnly = rpcRows;
+  const remappedChambers: string[] = [];
 
   // Persist consultation fees & extra doctor metadata in parallel (both provider_profiles AND provider_location_services)
   const { data: activeGateway } = await admin
@@ -264,10 +230,11 @@ export async function POST(request: Request) {
               .eq("active", true);
             const assignIds = (assignRows ?? []).map((a) => a.id);
             if (assignIds.length > 0) {
+              // Note: per-branch consultation fees (price_paise) are set per assignment inside import_doctor_roster_v2.
+              // Here we only align payment_mode defaults cleanly for rows matching resolvedPaymentMode.
               const { error: svcFeeErr } = await admin
                 .from("provider_location_services")
                 .update({
-                  price_paise: feePaise,
                   payment_mode: resolvedPaymentMode,
                   allowed_payment_modes:
                     resolvedPaymentMode === "pay_at_location"

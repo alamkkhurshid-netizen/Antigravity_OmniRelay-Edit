@@ -12,6 +12,7 @@ export type ParsedDoctorRow = {
   biography?: string;
   contact_phone: string;
   contact_email: string;
+  branch_name?: string;
   chamber: string;
   weekdays: number[];
   weekdaysLabel: string;
@@ -148,10 +149,123 @@ export const SAMPLE_CSV_CONTENT = `doctor_name,specialization,department,qualifi
 "Dr Priyanka Das","Dermatology","Dermatology","MBBS, MD (Dermatology)","WBMC-83015",9,"English, Bengali, Hindi",800,"+919900001105","priyanka.das@example.com","Chamber 5","3|6","11:00","15:00",20,"Clinical and aesthetic dermatologist specializing in eczema, psoriasis, acne therapy, and laser skincare."
 `;
 
-export async function downloadSampleXlsx() {
+export type SampleTemplateOptions = {
+  branches?: string[];
+  clinicMode?: "solo_practitioner" | "multi_doctor_clinic" | "diagnostic_centre";
+  planId?: string;
+};
+
+export function buildSampleDoctorRows(options?: SampleTemplateOptions) {
+  const cleanBranches = (options?.branches ?? [])
+    .map((b) => String(b || "").trim())
+    .filter(Boolean);
+  const branches = cleanBranches.length > 0 ? cleanBranches : ["Main Clinic"];
+
+  if (options?.clinicMode === "solo_practitioner" && branches.length === 1) {
+    return [
+      {
+        doctor_name: SAMPLE_DOCTOR_DATA[0].doctor_name,
+        specialization: "General Medicine",
+        department: "General Medicine",
+        qualifications: "MBBS, MD (General Medicine)",
+        registration_number: "WBMC-68421",
+        experience_years: 12,
+        languages: "English, Hindi",
+        consultation_fee: 700,
+        contact_phone: "+919900001101",
+        contact_email: "doctor@example.com",
+        branch_name: branches[0],
+        chamber: "Chamber 1",
+        weekdays: "1|2|3|4|5|6",
+        start_time: "10:00",
+        end_time: "18:00",
+        slot_duration_minutes: 15,
+        biography: SAMPLE_DOCTOR_DATA[0].biography,
+      },
+    ];
+  }
+
+  if (branches.length === 1) {
+    return SAMPLE_DOCTOR_DATA.map((row) => ({
+      doctor_name: row.doctor_name,
+      specialization: row.specialization,
+      department: row.department,
+      qualifications: row.qualifications,
+      registration_number: row.registration_number,
+      experience_years: row.experience_years,
+      languages: row.languages,
+      consultation_fee: row.consultation_fee,
+      contact_phone: row.contact_phone,
+      contact_email: row.contact_email,
+      branch_name: branches[0],
+      chamber: row.chamber,
+      weekdays: row.weekdays,
+      start_time: row.start_time,
+      end_time: row.end_time,
+      slot_duration_minutes: row.slot_duration_minutes,
+      biography: row.biography,
+    }));
+  }
+
+  // Multi-branch / Hospital template: emit realistic doctor rows distributed across every entered branch
+  const rows: Array<Record<string, unknown>> = [];
+  branches.forEach((branchName, bIdx) => {
+    const baseA = SAMPLE_DOCTOR_DATA[bIdx % SAMPLE_DOCTOR_DATA.length];
+    const baseB = SAMPLE_DOCTOR_DATA[(bIdx + 1) % SAMPLE_DOCTOR_DATA.length];
+    rows.push({
+      doctor_name: bIdx === 0 ? baseA.doctor_name : `${baseA.doctor_name} (${branchName.split(" ")[0]})`,
+      specialization: baseA.specialization,
+      department: baseA.department,
+      qualifications: baseA.qualifications,
+      registration_number: baseA.registration_number,
+      experience_years: baseA.experience_years,
+      languages: baseA.languages,
+      consultation_fee: baseA.consultation_fee,
+      contact_phone: baseA.contact_phone,
+      contact_email: baseA.contact_email,
+      branch_name: branchName,
+      chamber: "Chamber 1",
+      weekdays: "1|3|5",
+      start_time: "09:00",
+      end_time: "13:00",
+      slot_duration_minutes: 15,
+      biography: baseA.biography,
+    });
+    if (branches.length <= 10 || bIdx < 5) {
+      rows.push({
+        doctor_name: bIdx === 1 ? baseA.doctor_name : `${baseB.doctor_name} (${branchName.split(" ")[0]})`,
+        specialization: baseB.specialization,
+        department: baseB.department,
+        qualifications: baseB.qualifications,
+        registration_number: baseB.registration_number,
+        experience_years: baseB.experience_years,
+        languages: baseB.languages,
+        consultation_fee: baseB.consultation_fee,
+        contact_phone: baseB.contact_phone,
+        contact_email: baseB.contact_email,
+        branch_name: branchName,
+        chamber: "Chamber 2",
+        weekdays: bIdx === 1 ? "2|4|6" : "2|4|6",
+        start_time: "15:00",
+        end_time: "19:00",
+        slot_duration_minutes: 20,
+        biography: baseB.biography,
+      });
+    }
+  });
+  return rows;
+}
+
+function escapeCsvCell(val: unknown): string {
+  const s = String(val ?? "");
+  return `"${s.replace(/"/g, '""')}"`;
+}
+
+export async function downloadSampleXlsx(options?: SampleTemplateOptions) {
   const XLSX = await import("xlsx");
   const wb = XLSX.utils.book_new();
-  const wsDoctorData = XLSX.utils.json_to_sheet(SAMPLE_DOCTOR_DATA);
+  const sampleRows = buildSampleDoctorRows(options);
+  const wsDoctorData = XLSX.utils.json_to_sheet(sampleRows);
   XLSX.utils.book_append_sheet(wb, wsDoctorData, "Doctor Data");
 
   const notesData = [
@@ -162,10 +276,11 @@ export async function downloadSampleXlsx() {
     { Column: "registration_number", Required: "Optional", Description: "Medical council registration number (e.g. WBMC-68421)" },
     { Column: "experience_years", Required: "Optional", Description: "Years of clinical practice as a number (e.g. 14)" },
     { Column: "languages", Required: "Optional", Description: "Languages spoken separated by commas (e.g. English, Bengali, Hindi)" },
-    { Column: "consultation_fee", Required: "Optional", Description: "OPD consultation fee in INR/Rupees (e.g. 900)" },
+    { Column: "consultation_fee", Required: "Optional", Description: "OPD consultation fee in INR/Rupees for this branch (e.g. 900)" },
     { Column: "contact_phone", Required: "Optional", Description: "Doctor mobile/WhatsApp with country code (e.g. +919900001101)" },
     { Column: "contact_email", Required: "Optional", Description: "Doctor official email (e.g. ananya.bose@example.com)" },
-    { Column: "chamber", Required: "Yes", Description: "Chamber or room name (e.g. Chamber 1). Auto-created if missing." },
+    { Column: "branch_name", Required: "Recommended", Description: "Exact Clinic / Hospital Branch Name from Step 2 (allows reusing Chamber 1 per branch & visiting doctors across branches)" },
+    { Column: "chamber", Required: "Yes", Description: "Chamber or room name inside the branch (e.g. Chamber 1, Room 102). Auto-created if missing." },
     { Column: "weekdays", Required: "Yes", Description: "Shift days: 1=Mon, 2=Tue, 3=Wed, 4=Thu, 5=Fri, 6=Sat, 0 or 7=Sun. Pipe-separated for multiple days (e.g. 1|3|5)" },
     { Column: "start_time", Required: "Yes", Description: "Shift start time in 24h format HH:MM (e.g. 09:00)" },
     { Column: "end_time", Required: "Yes", Description: "Shift end time in 24h format HH:MM (e.g. 13:00)" },
@@ -177,8 +292,19 @@ export async function downloadSampleXlsx() {
   XLSX.writeFile(wb, "Doctor_Roster_Template.xlsx");
 }
 
-export function downloadSampleCsv() {
-  const blob = new Blob([SAMPLE_CSV_CONTENT], { type: "text/csv;charset=utf-8;" });
+export function downloadSampleCsv(options?: SampleTemplateOptions) {
+  const sampleRows = buildSampleDoctorRows(options);
+  const cols = [
+    "doctor_name", "specialization", "department", "qualifications",
+    "registration_number", "experience_years", "languages", "consultation_fee",
+    "contact_phone", "contact_email", "branch_name", "chamber", "weekdays",
+    "start_time", "end_time", "slot_duration_minutes", "biography",
+  ];
+  const lines = [
+    cols.join(","),
+    ...sampleRows.map((row) => cols.map((c) => escapeCsvCell(row[c])).join(",")),
+  ];
+  const blob = new Blob([lines.join("\n") + "\n"], { type: "text/csv;charset=utf-8;" });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
@@ -252,6 +378,7 @@ export async function parseRosterBuffer(buffer: ArrayBuffer): Promise<ParsedDoct
     }
 
     const contactEmail = (row.contact_email || row.email || "").toLowerCase();
+    const branchName = row.branch_name || row.branch || row.campus || row.clinic_branch || "";
     const chamber = row.chamber || row.chamber_name || row.room || row.location || "Chamber 1";
 
     const rawWeekdaysStr = row.weekdays || row.days || row.day || "1|2|3|4|5";
@@ -315,6 +442,7 @@ export async function parseRosterBuffer(buffer: ArrayBuffer): Promise<ParsedDoct
       biography,
       contact_phone: contactPhone,
       contact_email: contactEmail,
+      branch_name: branchName,
       chamber,
       weekdays,
       weekdaysLabel,

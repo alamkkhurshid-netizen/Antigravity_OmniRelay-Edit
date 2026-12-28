@@ -53,7 +53,7 @@ export function IdentityStep({
   busy: boolean;
 }) {
   const planCard = ONBOARDING_PLAN_CARDS.find((p) => p.id === planId);
-  const maxBranches = Math.max(1, Math.min(10, planCard?.maxBranches ?? 1));
+  const maxBranches = Math.max(1, Math.min(25, planCard?.maxBranches ?? 1));
   const showGoogleReview = planSupportsGoogleReviewOrGeo(planId, includeGeoAddon);
 
   const [activeBranchIdx, setActiveBranchIdx] = useState(0);

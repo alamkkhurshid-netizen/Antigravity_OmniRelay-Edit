@@ -5,7 +5,7 @@ import { checkFeatureEntitlement } from "@/lib/billing/subscription";
 import { dispatchPatientVaultWhatsapp } from "@/lib/patient/send-rx-whatsapp";
 import { resolveClinicWhatsAppCredentials } from "@/lib/whatsapp/meta-template-sync";
 import { createShortCarePassLink } from "@/lib/whatsapp/short-links";
-import { GET as runDoctorShiftAlerts } from "../doctor-shift-alerts/route";
+import { notifyStaffAndDoctorBookingEmail } from "@/lib/email/booking-notifications";
 import { runAdminScanForOrg } from "@/lib/agents/admin-scanner";
 import { runGrowthScanForOrg } from "@/lib/agents/growth-scanner";
 
@@ -253,6 +253,11 @@ async function handleReminderDispatch(request: Request) {
           let templatePayload: Record<string, unknown> | null = null;
 
           if (item.event_type === "confirmation") {
+            void notifyStaffAndDoctorBookingEmail(admin, {
+              organizationId: appt.organization_id,
+              appointmentId: appt.id,
+              action: "confirmed",
+            }).catch(() => null);
             const siteBaseUrl = (process.env.NEXT_PUBLIC_SITE_URL || process.env.NEXT_PUBLIC_APP_URL || "https://synthycon.com").replace(/\/$/, "");
             const [shortCareUrl, { data: v2Tpl }] = await Promise.all([
               createShortCarePassLink(admin, {
@@ -485,28 +490,6 @@ async function handleReminderDispatch(request: Request) {
     }
   } catch (qErr) {
     console.error("[Doctor Queue Cron] Unexpected error in doctor queue pipeline:", qErr);
-  }
-
-  // Trigger 8:00 AM IST sitting-day doctor shift alerts (without adding a 5th vercel.json cron)
-  try {
-    const [istHour, istMinute] = new Intl.DateTimeFormat("en-GB", {
-      timeZone: "Asia/Kolkata",
-      hour: "2-digit",
-      minute: "2-digit",
-      hour12: false,
-    })
-      .format(new Date())
-      .split(":")
-      .map(Number);
-    if (istHour === 8 && istMinute < 15) {
-      await runDoctorShiftAlerts(
-        new Request("https://internal/api/cron/doctor-shift-alerts", {
-          headers: process.env.CRON_SECRET ? { authorization: `Bearer ${process.env.CRON_SECRET}` } : {},
-        })
-      ).catch((e) => console.error("[Doctor Shift Alerts 8AM]", e));
-    }
-  } catch (shiftErr) {
-    console.error("[Doctor Shift Alerts 8AM] Error:", shiftErr);
   }
 
   // PART 3: AUTOMATED VACCINATION FOLLOW-UP CADENCE (T-5d / Due / Overdue)

@@ -3,6 +3,7 @@ import { after } from "next/server";
 import { redirect } from "next/navigation";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getWorkspace } from "@/lib/workspace";
+import { resolveActiveBranch } from "@/lib/workspace-branch";
 import { refreshSystemNotifications, shouldRunOrgSync } from "@/lib/system-notifications";
 import { AppShell } from "@/components/app-shell";
 import { buildTrialBanner } from "@/lib/billing/subscription";
@@ -100,6 +101,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
     { data: waConn },
     { data: voiceCfg },
     { data: branchLocs },
+    branchContext,
   ] = await Promise.all([
     supabase.rpc("is_oem_operator"),
     runInviteSync ? supabase.rpc("accept_workspace_invitations") : Promise.resolve({ data: null }),
@@ -137,6 +139,9 @@ export default async function DashboardLayout({ children }: { children: React.Re
     organization?.id
       ? supabase.from("business_locations").select("name,address,google_review_url,google_maps_url").eq("organization_id", organization.id).eq("active", true).order("created_at", { ascending: true })
       : Promise.resolve({ data: null }),
+    organization?.id
+      ? resolveActiveBranch(organization.id, supabase)
+      : Promise.resolve({ activeBranchId: null, defaultBranchId: null, activeBranchName: null, branches: [], expandedLocationIds: null }),
   ]);
 
   if (!workspace?.organization_id && !isOperator) redirect("/onboarding");
@@ -339,6 +344,9 @@ export default async function DashboardLayout({ children }: { children: React.Re
       criticalNotifications={criticalNotifications ?? []}
       recentNotifications={recentNotifications ?? []}
       whatsappRates={whatsappRates ?? []}
+      branches={branchContext.branches}
+      activeBranchId={branchContext.activeBranchId}
+      defaultBranchId={branchContext.defaultBranchId}
     >
       {children}
     </AppShell>

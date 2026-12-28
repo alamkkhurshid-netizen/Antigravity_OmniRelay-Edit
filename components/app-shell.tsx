@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import dynamic from "next/dynamic";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
   Bell,
@@ -291,6 +291,9 @@ export function AppShell({
   criticalNotifications,
   recentNotifications,
   whatsappRates,
+  branches = [],
+  activeBranchId = null,
+  defaultBranchId = null,
 }: {
   children: React.ReactNode;
   email: string;
@@ -324,9 +327,31 @@ export function AppShell({
   criticalNotifications: NotificationItem[];
   recentNotifications: NotificationItem[];
   whatsappRates: WhatsAppRate[];
+  branches?: Array<{ id: string; name: string; location_type: string }>;
+  activeBranchId?: string | null;
+  defaultBranchId?: string | null;
 }) {
   const pathname = usePathname();
+  const router = useRouter();
   const title = resolveAppTitle(pathname);
+  const [branchSwitching, setBranchSwitching] = useState(false);
+
+  async function handleSelectBranch(nextBranchId: string, persistDefault = false) {
+    setBranchSwitching(true);
+    try {
+      await fetch("/api/workspace/active-branch", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          branchId: nextBranchId === "all" ? null : nextBranchId,
+          persistDefault,
+        }),
+      });
+      router.refresh();
+    } finally {
+      setBranchSwitching(false);
+    }
+  }
   const [accountOpen, setAccountOpen] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
@@ -722,10 +747,40 @@ export function AppShell({
               <Menu className="size-4" />
             </button>
             <Brand compact href="/app" className="lg:hidden shrink-0" />
-            <div className="min-w-0 flex items-baseline gap-2.5">
+            <div className="min-w-0 flex items-center gap-2.5">
               <small className="hidden sm:inline text-xs font-bold uppercase tracking-wider text-[#2E37A4]">WORKSPACE</small>
               <span className="hidden sm:inline text-slate-300">/</span>
               <h1 className="truncate text-base sm:text-lg font-bold tracking-tight text-slate-900">{title}</h1>
+              {!isVisitingDoctorOnly && branches.length > 1 && (
+                <div className="hidden md:flex items-center gap-1 ml-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1">
+                  <Building2 className="size-3.5 text-[#0F766E] shrink-0" />
+                  <select
+                    aria-label="Active workspace branch"
+                    disabled={branchSwitching}
+                    value={activeBranchId || "all"}
+                    onChange={(e) => void handleSelectBranch(e.target.value, false)}
+                    className="bg-transparent text-xs font-semibold text-slate-800 outline-none cursor-pointer max-w-[170px]"
+                  >
+                    <option value="all">All Branches ({branches.length})</option>
+                    {branches.map((b) => (
+                      <option key={b.id} value={b.id}>
+                        {b.name}{b.id === defaultBranchId ? " ★" : ""}
+                      </option>
+                    ))}
+                  </select>
+                  {activeBranchId && activeBranchId !== defaultBranchId && (
+                    <button
+                      type="button"
+                      disabled={branchSwitching}
+                      onClick={() => void handleSelectBranch(activeBranchId, true)}
+                      title="Set as default branch for team logins"
+                      className="text-[10px] font-bold text-[#2E37A4] hover:underline px-1 cursor-pointer"
+                    >
+                      Set default
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
           </div>
           <div className="flex items-center gap-2">

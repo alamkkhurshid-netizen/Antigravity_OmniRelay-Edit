@@ -1,5 +1,10 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import {
+  notifyUnbookedCustomersOnReleasedSlot,
+  processBookingRefundForAppointment,
+} from "@/lib/billing/cashfree-refunds";
+import { notifyStaffAndDoctorBookingEmail } from "@/lib/email/booking-notifications";
 
 type Action="lookup"|"identity"|"cancel"|"reschedule";
 type Input={
@@ -63,7 +68,27 @@ export async function POST(request:Request){
       if(error)return response("Unable to update booking identity.",400);
     }else if(action==="cancel"){
       const {error}=await admin.rpc("cancel_customer_booking",{p_booking_reference:reference,p_manage_token:token});
-      if(error)return response("Unable to cancel this booking.",400);
+      if(error)return response(error.message || "Unable to cancel this booking.",400);
+      const {data:accessRow}=await admin.schema("private").from("customer_booking_access").select("appointment_id").eq("booking_reference",reference).maybeSingle();
+      if(accessRow?.appointment_id){
+        const {data:cancelledAppt}=await admin.from("appointments").select("organization_id").eq("id",accessRow.appointment_id).maybeSingle();
+        await Promise.allSettled([
+          processBookingRefundForAppointment(admin, accessRow.appointment_id),
+          ...(cancelledAppt?.organization_id
+            ? [
+                notifyUnbookedCustomersOnReleasedSlot(admin, {
+                  organizationId: cancelledAppt.organization_id,
+                  appointmentId: accessRow.appointment_id,
+                }),
+                notifyStaffAndDoctorBookingEmail(admin, {
+                  organizationId: cancelledAppt.organization_id,
+                  appointmentId: accessRow.appointment_id,
+                  action: "cancelled",
+                }),
+              ]
+            : []),
+        ]);
+      }
     }else{
       if(!input.starts_at||Number.isNaN(Date.parse(input.starts_at)))return response("Choose a valid appointment time.",400);
       const {error}=await admin.rpc("reschedule_customer_booking",{p_booking_reference:reference,p_manage_token:token,p_starts_at:input.starts_at});

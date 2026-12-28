@@ -16,6 +16,7 @@ import {
   formatCompactBranchAddress,
   formatWhatsappFeeLine,
 } from "@/lib/whatsapp/short-links";
+import { notifyStaffAndDoctorBookingEmail } from "@/lib/email/booking-notifications";
 
 type SnapshotBranch = {
   id: string;
@@ -698,6 +699,12 @@ export async function POST(request: Request) {
           footer: "Reply MENU anytime",
           source: "whatsapp_flow_confirmed",
         });
+
+        void notifyStaffAndDoctorBookingEmail(admin, {
+          organizationId: claims.orgId,
+          appointmentId: String(booked.appointment_id),
+          action: "confirmed",
+        }).catch(() => null);
       }
 
       // Complete terminal Flow cleanly without an extra Done tap

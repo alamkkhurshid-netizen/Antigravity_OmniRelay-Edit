@@ -189,14 +189,14 @@ export function DoctorRosterImportModal({
                 <div className="flex items-center gap-2 shrink-0">
                   <button
                     type="button"
-                    onClick={downloadSampleXlsx}
+                    onClick={() => void downloadSampleXlsx()}
                     className="inline-flex items-center gap-1.5 rounded-lg bg-teal-700 px-3.5 py-2 text-xs font-bold text-white shadow-sm hover:bg-teal-800 transition-colors cursor-pointer"
                   >
                     <Download className="size-3.5" /> Download Excel (.xlsx)
                   </button>
                   <button
                     type="button"
-                    onClick={downloadSampleCsv}
+                    onClick={() => downloadSampleCsv()}
                     className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-2 text-xs font-bold text-teal-800 shadow-sm ring-1 ring-inset ring-teal-200 hover:bg-teal-50 transition-colors cursor-pointer"
                   >
                     <FileText className="size-3.5" /> CSV

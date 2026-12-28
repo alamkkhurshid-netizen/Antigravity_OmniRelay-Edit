@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getWorkspace } from "@/lib/workspace";
+import { resolveActiveBranch } from "@/lib/workspace-branch";
 
 const datePattern = /^\d{4}-\d{2}-\d{2}$/;
 type AvailabilityRecord = {
@@ -60,12 +61,41 @@ export async function GET(request: Request) {
       { error: "Invalid roster date." },
       { status: 400 },
     );
+  const activeBranch = await resolveActiveBranch(organization.id, supabase);
+  const branchScopeIds = activeBranch.expandedLocationIds;
   const localNoon = new Date(`${requested}T12:00:00+05:30`);
   const weekday = localNoon.getUTCDay();
   const dayStart = new Date(`${requested}T00:00:00+05:30`).toISOString();
   const dayEnd = new Date(
     new Date(`${requested}T00:00:00+05:30`).getTime() + 86400000,
   ).toISOString();
+
+  let rulesQ = supabase
+    .from("availability_rules")
+    .select(
+      "id,resource_id,location_id,start_time,end_time,slot_interval_minutes,resource:booking_resources(id,name,active,provider_profiles(specialization,contact_phone,queue_notifications_enabled,whatsapp_queue_consent_at)),location:business_locations(id,name)",
+    )
+    .eq("organization_id", organization.id)
+    .eq("weekday", weekday)
+    .eq("active", true)
+    .or(`effective_from.is.null,effective_from.lte.${requested}`)
+    .or(`effective_to.is.null,effective_to.gte.${requested}`)
+    .order("start_time");
+  if (branchScopeIds && branchScopeIds.length > 0) {
+    rulesQ = rulesQ.in("location_id", branchScopeIds);
+  }
+
+  let apptsQ = supabase
+    .from("appointments")
+    .select("id,resource_id,status,starts_at")
+    .eq("organization_id", organization.id)
+    .gte("starts_at", dayStart)
+    .lt("starts_at", dayEnd)
+    .neq("status", "cancelled");
+  if (branchScopeIds && branchScopeIds.length > 0) {
+    apptsQ = apptsQ.in("location_id", branchScopeIds);
+  }
+
   const [
     { data: rules },
     { data: appointments },
@@ -75,24 +105,8 @@ export async function GET(request: Request) {
     { data: allResources },
     { data: allLocations },
   ] = await Promise.all([
-    supabase
-      .from("availability_rules")
-      .select(
-        "id,resource_id,location_id,start_time,end_time,slot_interval_minutes,resource:booking_resources(id,name,active,provider_profiles(specialization,contact_phone,queue_notifications_enabled,whatsapp_queue_consent_at)),location:business_locations(id,name)",
-      )
-      .eq("organization_id", organization.id)
-      .eq("weekday", weekday)
-      .eq("active", true)
-      .or(`effective_from.is.null,effective_from.lte.${requested}`)
-      .or(`effective_to.is.null,effective_to.gte.${requested}`)
-      .order("start_time"),
-    supabase
-      .from("appointments")
-      .select("id,resource_id,status,starts_at")
-      .eq("organization_id", organization.id)
-      .gte("starts_at", dayStart)
-      .lt("starts_at", dayEnd)
-      .neq("status", "cancelled"),
+    rulesQ,
+    apptsQ,
     supabase
       .from("doctor_queue_dispatches")
       .select(

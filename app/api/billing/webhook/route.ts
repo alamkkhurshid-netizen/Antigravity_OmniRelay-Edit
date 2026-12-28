@@ -11,6 +11,11 @@ import {
   formatCompactBranchAddress,
   formatWhatsappFeeLine,
 } from "@/lib/whatsapp/short-links";
+import {
+  notifyStaffAndDoctorBookingEmail,
+  recordOnlineBookingPaymentAlerts,
+} from "@/lib/email/booking-notifications";
+import { processBookingRefundForAppointment } from "@/lib/billing/cashfree-refunds";
 
 export async function POST(request: Request) {
   try {
@@ -29,7 +34,12 @@ export async function POST(request: Request) {
     if (cfSignature) {
       let verified = verifyCashfreeWebhookSignature(rawBody, cfTimestamp, cfSignature);
       if (!verified) {
-        const candidateOrderId = String(payload?.data?.order?.order_id || "").trim();
+        const candidateOrderId = String(
+          payload?.data?.order?.order_id ||
+            payload?.data?.refund?.order_id ||
+            payload?.data?.link_id ||
+            ""
+        ).trim();
         if (candidateOrderId && cfTimestamp) {
           const tsNum = Number(cfTimestamp);
           const tsMs = tsNum > 1e12 ? tsNum : tsNum * 1000;
@@ -303,6 +313,32 @@ export async function POST(request: Request) {
         return NextResponse.json({ received: true, event: type });
       }
 
+      if (type === "REFUND_STATUS_WEBHOOK" || type === "refund.processed" || type === "refund.failed") {
+        const refundData = payload.data?.refund || payload.data || {};
+        const cfRefundId = String(refundData.cf_refund_id || refundData.refund_id || "").trim();
+        const cfOrderId = String(refundData.order_id || payload.data?.order?.order_id || "").trim();
+        const cfRefundStatus = String(refundData.refund_status || (type === "refund.processed" ? "SUCCESS" : "FAILED")).toUpperCase();
+        const cfReason = String(refundData.status_description || refundData.refund_note || "");
+        const { data: refRes } = await adminSupabase.rpc("process_booking_refund_webhook", {
+          p_provider_refund_id: cfRefundId || null,
+          p_provider_order_id: cfOrderId || null,
+          p_status: cfRefundStatus,
+          p_failure_reason: cfReason || null,
+        });
+        const rr = (refRes || {}) as Record<string, any>;
+        if (rr.found && rr.customer_phone && cfRefundStatus === "SUCCESS") {
+          const rs = Math.max(0, Math.round(Number(rr.amount_paise || 0) / 100));
+          await dispatchWhatsAppMessageForOrg(adminSupabase, {
+            organizationId: String(rr.organization_id),
+            recipientPhone: String(rr.customer_phone),
+            bodyText: `✅ *Refund Processed* — ${rr.customer_name || "Patient"}\nBooking Ref: ${rr.booking_reference}\nAmount Refunded: ${rs}/-\n\nCredited back to your original UPI/card account within 3–5 bank days.`,
+            source: "booking_refund_confirmed",
+          }).catch(() => {});
+        }
+        await markWebhookStatus("processed");
+        return NextResponse.json({ received: true, refund: rr });
+      }
+
       if (type !== "PAYMENT_SUCCESS_WEBHOOK" && type !== "payment.success" && type !== "PAYMENT_LINK_EVENT") {
         await markWebhookStatus("ignored");
         return NextResponse.json({ received: true, ignored_type: type });
@@ -532,21 +568,21 @@ export async function POST(request: Request) {
 
       const bp = (bpConfirm || {}) as Record<string, any>;
       if (bp.refund_required === true) {
-        // Late webhook on expired hold with no same-doctor fallback slots -> alert clinic desk & notify patient
+        const refundOutcome = await processBookingRefundForAppointment(adminSupabase, String(bp.appointment_id));
         await adminSupabase.from("operational_events").insert({
           organization_id: bookingPayOrder.organization_id,
           event_source: "booking_payment_webhook",
           severity: "critical",
           error_code: "LATE_PAYMENT_SLOT_CONFLICT_REFUND",
-          safe_message: `Patient payment ${paymentId} arrived after 15-min hold expired and all near-term slots for ${bp.doctor_name || "doctor"} were booked. Auto-refund initiated.`,
-          metadata: { booking_reference: bp.booking_reference, payment_id: paymentId, order_id: orderId },
+          safe_message: `Patient payment ${paymentId} arrived after 15-min hold expired and all near-term slots for ${bp.doctor_name || "doctor"} were booked. Refund status: ${refundOutcome.status}.`,
+          metadata: { booking_reference: bp.booking_reference, payment_id: paymentId, order_id: orderId, refund: refundOutcome },
         });
         await adminSupabase.from("app_notifications").insert({
           organization_id: bookingPayOrder.organization_id,
           notification_type: "serious_action",
           priority: "high",
-          title: `Refund / Desk Follow-Up Needed (${bp.booking_reference || orderId})`,
-          body: `Online payment arrived after hold expiry for ${bp.customer_name || "patient"} (${bp.customer_phone || ""}) with no open slot remaining.`,
+          title: `Refund ${refundOutcome.status === "manual_desk_required" ? "Action" : "Initiated"} (${bp.booking_reference || orderId})`,
+          body: `Online payment arrived after hold expiry for ${bp.customer_name || "patient"} (${bp.customer_phone || ""}) with no open slot remaining. Status: ${refundOutcome.status}.`,
           href: "/app/appointments",
           entity_type: "appointment",
           entity_id: bookingPayOrder.appointment_id,
@@ -606,6 +642,24 @@ export async function POST(request: Request) {
           ],
           source: "booking_payment_confirmed",
         }).catch(() => {});
+
+        await Promise.all([
+          notifyStaffAndDoctorBookingEmail(adminSupabase, {
+            organizationId: bookingPayOrder.organization_id,
+            appointmentId: String(bp.appointment_id),
+            action: "paid",
+          }),
+          recordOnlineBookingPaymentAlerts(adminSupabase, {
+            organizationId: bookingPayOrder.organization_id,
+            appointmentId: String(bp.appointment_id),
+            paymentId: paymentId || orderId,
+            orderId,
+            amountPaise: Number(bp.amount_paise || bookingPayOrder.amount_paise || 0),
+            bookingReference: String(bp.booking_reference || ""),
+            patientName: String(bp.customer_name || "Patient"),
+            doctorName: docLabel,
+          }),
+        ]).catch(() => {});
       }
 
       await markWebhookStatus("processed");

@@ -14,6 +14,7 @@ import {
   UsersRound,
 } from "lucide-react";
 import { getWorkspace } from "@/lib/workspace";
+import { resolveActiveBranch } from "@/lib/workspace-branch";
 import { SAAS_PLANS, normalizePlanId } from "@/lib/billing/subscription";
 import { WorkspaceHero } from "@/components/workspace-hero";
 import { RoiHeroBanner, RoiMetrics } from "@/components/dashboard/roi-hero-banner";
@@ -56,6 +57,20 @@ export default async function DashboardPage() {
   const todayIst = istKey(now);
   const monthStartIso = new Date(`${todayIst.slice(0, 7)}-01T00:00:00+05:30`).toISOString();
   const ninetyDaysAgoIso = new Date(now.getTime() - 90 * 24 * 60 * 60 * 1000).toISOString();
+
+  const activeBranch = await resolveActiveBranch(organization.id, supabase);
+  const branchScopeIds = activeBranch.expandedLocationIds;
+
+  let apptDashboardQ = supabase
+    .from("appointments")
+    .select("id,status,starts_at,payment_status,source,resource:booking_resources(name),service:organization_services(price_paise),payment:booking_payments(payment_mode,amount_paise,status)")
+    .eq("organization_id", organization.id)
+    .gte("starts_at", ninetyDaysAgoIso)
+    .order("starts_at", { ascending: false })
+    .limit(5000);
+  if (branchScopeIds && branchScopeIds.length > 0) {
+    apptDashboardQ = apptDashboardQ.in("location_id", branchScopeIds);
+  }
 
   const [
     { data: entitlements },
@@ -110,13 +125,7 @@ export default async function DashboardPage() {
       .eq("recipient_user_id", user.id)
       .eq("notification_type", "serious_action")
       .is("read_at", null),
-    supabase
-      .from("appointments")
-      .select("id,status,starts_at,payment_status,source,resource:booking_resources(name),service:organization_services(price_paise),payment:booking_payments(payment_mode,amount_paise,status)")
-      .eq("organization_id", organization.id)
-      .gte("starts_at", ninetyDaysAgoIso)
-      .order("starts_at", { ascending: false })
-      .limit(1000),
+    apptDashboardQ,
     supabase
       .from("voice_call_logs")
       .select("id,direction,duration_seconds,outcome,created_at")

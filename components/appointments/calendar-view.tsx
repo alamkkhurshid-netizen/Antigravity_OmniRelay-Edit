@@ -1,5 +1,7 @@
 "use client";
 
+import { useState } from "react";
+import { ChevronDown, ChevronRight, Stethoscope } from "lucide-react";
 import { Appointment, Location, Resource } from "@/app/app/appointments/types";
 import { dateKey, timeLabel } from "@/app/app/appointments/utils";
 
@@ -37,6 +39,10 @@ export function CalendarView({
   filteredAppointments, weekDates, weekAppointments,
   setActiveAppointment, setRescheduleDate, setRescheduleSlot, setRescheduling
 }: CalendarViewProps) {
+  const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({});
+  const toggleGroup = (key: string) =>
+    setExpandedGroups((prev) => ({ ...prev, [key]: !prev[key] }));
+
   return (
     <section className="operations-calendar">
       <header>
@@ -98,15 +104,64 @@ export function CalendarView({
                   <b>{Number(key.slice(8, 10))}</b>
                 </header>
                 <div>
-                  {dayItems.map((item) => (
-                    <button className={`calendar-event status-${item.status}`} onClick={() => { setActiveAppointment(item); setRescheduleDate(dateKey(new Date(item.starts_at))); setRescheduleSlot(""); setRescheduling(false); }} key={item.id}>
-                      <time>{timeLabel(new Date(item.starts_at))}</time>
-                      <b>{item.customer_name}</b>
-                      <span>{item.service?.name}</span>
-                      <small>{item.location?.name}</small>
-                    </button>
-                  ))}
-                  {dayItems.length === 0 && <span className="calendar-free">No bookings</span>}
+                  {(() => {
+                    const byDoctor = new Map<string, { docName: string; items: Appointment[] }>();
+                    for (const item of dayItems) {
+                      const docKey = item.resource_id || "unassigned";
+                      const docName = item.resource?.name || "Clinic Doctor";
+                      const bucket = byDoctor.get(docKey) || { docName, items: [] };
+                      bucket.items.push(item);
+                      byDoctor.set(docKey, bucket);
+                    }
+                    const groups = Array.from(byDoctor.entries());
+                    if (groups.length === 0) {
+                      return <span className="calendar-free">No bookings</span>;
+                    }
+                    return groups.map(([docKey, group]) => {
+                      const groupId = `${key}:${docKey}`;
+                      const isExpanded = Boolean(expandedGroups[groupId]) || groups.length === 1 && group.items.length === 1;
+                      return (
+                        <div key={groupId} className="rounded-lg border border-slate-200/80 bg-white/95 overflow-hidden">
+                          <button
+                            type="button"
+                            onClick={() => toggleGroup(groupId)}
+                            className="w-full flex items-center justify-between gap-1.5 px-2.5 py-2 text-left text-xs font-semibold text-slate-900 hover:bg-slate-50 transition cursor-pointer"
+                          >
+                            <span className="flex items-center gap-1.5 min-w-0 truncate">
+                              <Stethoscope className="size-3.5 text-[#199A8E] shrink-0" />
+                              <span className="truncate">{group.docName}</span>
+                            </span>
+                            <span className="inline-flex items-center gap-1 shrink-0 rounded-full bg-[#EEF0FA] px-2 py-0.5 text-[10px] font-bold text-[#2E37A4]">
+                              {group.items.length} pt{group.items.length === 1 ? "" : "s"}
+                              {isExpanded ? <ChevronDown className="size-3" /> : <ChevronRight className="size-3" />}
+                            </span>
+                          </button>
+                          {isExpanded && (
+                            <div className="border-t border-slate-100 divide-y divide-slate-100">
+                              {group.items.map((item) => (
+                                <button
+                                  type="button"
+                                  className={`calendar-event status-${item.status} w-full rounded-none border-0 text-left px-2.5 py-1.5 hover:bg-slate-50 cursor-pointer`}
+                                  onClick={() => {
+                                    setActiveAppointment(item);
+                                    setRescheduleDate(dateKey(new Date(item.starts_at)));
+                                    setRescheduleSlot("");
+                                    setRescheduling(false);
+                                  }}
+                                  key={item.id}
+                                >
+                                  <time>{timeLabel(new Date(item.starts_at))}</time>
+                                  <b>{item.customer_name}</b>
+                                  <span>{item.service?.name}</span>
+                                  <small>{item.location?.name}</small>
+                                </button>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    });
+                  })()}
                 </div>
               </section>
             );

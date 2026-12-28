@@ -117,8 +117,15 @@ export function useAppointments(
   async function createAppointment(e: FormEvent) {
     e.preventDefault(); setBusy(true); setMessage("");
     const supabase = createClient();
-    const { error } = await supabase.rpc("create_appointment", { p_organization_id: organizationId, p_resource_id: resourceId, p_location_id: locationId, p_service_id: serviceId, p_customer_name: customerName, p_customer_phone: customerPhone, p_customer_email: customerEmail, p_starts_at: selectedSlot, p_notes: notes });
+    const { data: createdId, error } = await supabase.rpc("create_appointment", { p_organization_id: organizationId, p_resource_id: resourceId, p_location_id: locationId, p_service_id: serviceId, p_customer_name: customerName, p_customer_phone: customerPhone, p_customer_email: customerEmail, p_starts_at: selectedSlot, p_notes: notes });
     if (error) { setMessage(error.message); setBusy(false); return; }
+    if (createdId) {
+      void fetch("/api/appointments/notify-booking", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ appointmentId: String(createdId), action: "confirmed" }),
+      }).catch(() => null);
+    }
     router.refresh();
   }
 
@@ -183,7 +190,14 @@ export function useAppointments(
     setBusy(true); setMessage("");
     const { error } = await createClient().rpc("reschedule_appointment", { p_organization_id: organizationId, p_appointment_id: activeAppointment.id, p_starts_at: rescheduleSlot });
     if (error) { setMessage(error.message); setBusy(false); }
-    else { setRescheduling(false); setActiveAppointment(null); setBusy(false); router.refresh(); }
+    else {
+      void fetch("/api/appointments/notify-booking", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ appointmentId: activeAppointment.id, action: "rescheduled" }),
+      }).catch(() => null);
+      setRescheduling(false); setActiveAppointment(null); setBusy(false); router.refresh();
+    }
   }
 
   async function assignSubstitute() {

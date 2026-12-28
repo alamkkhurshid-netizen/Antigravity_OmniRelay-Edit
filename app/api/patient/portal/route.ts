@@ -2,6 +2,11 @@ import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { supabaseUrl } from "@/lib/supabase/config";
 import { signClinicalObjectUrl } from "@/lib/storage/clinical-vault";
+import {
+  notifyUnbookedCustomersOnReleasedSlot,
+  processBookingRefundForAppointment,
+} from "@/lib/billing/cashfree-refunds";
+import { notifyStaffAndDoctorBookingEmail } from "@/lib/email/booking-notifications";
 
 function adminClient() {
   const secret = process.env.SUPABASE_SECRET_KEY;
@@ -496,8 +501,16 @@ export async function POST(request: Request) {
     : { p_token: sessionToken, p_appointment_id: body.appointmentId, p_starts_at: body.startsAt };
   const { error } = await admin.rpc(requestName, args);
   if (error) return NextResponse.json({ error: error.message }, { status: 409, headers });
+  let refundResult: Record<string, unknown> | null = null;
   if (requestName === "patient_portal_cancel" && body.appointmentId) {
     const nowIso = new Date().toISOString();
+    const { data: cancelledAppt } = await admin
+      .from("appointments")
+      .select("organization_id")
+      .eq("id", body.appointmentId)
+      .maybeSingle();
+
+    refundResult = (await processBookingRefundForAppointment(admin, body.appointmentId)) as unknown as Record<string, unknown>;
     await Promise.allSettled([
       admin
         .from("immunization_records")
@@ -509,9 +522,22 @@ export async function POST(request: Request) {
         .update({ status: "pending", appointment_id: null, updated_at: nowIso })
         .eq("appointment_id", body.appointmentId)
         .eq("status", "booked"),
+      ...(cancelledAppt?.organization_id
+        ? [
+            notifyUnbookedCustomersOnReleasedSlot(admin, {
+              organizationId: cancelledAppt.organization_id,
+              appointmentId: body.appointmentId,
+            }),
+            notifyStaffAndDoctorBookingEmail(admin, {
+              organizationId: cancelledAppt.organization_id,
+              appointmentId: body.appointmentId,
+              action: "cancelled",
+            }),
+          ]
+        : []),
     ]);
   }
-  return NextResponse.json({ ok: true }, { headers });
+  return NextResponse.json({ ok: true, ...(refundResult ? { refund: refundResult } : {}) }, { headers });
 }
 
 export async function DELETE(request: Request) {

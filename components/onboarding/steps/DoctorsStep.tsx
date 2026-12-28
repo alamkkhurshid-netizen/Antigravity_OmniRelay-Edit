@@ -128,7 +128,8 @@ export function DoctorsStep({
           consultation_fee: r.consultation_fee ?? undefined,
           contact_phone: r.contact_phone,
           contact_email: r.contact_email,
-          chamber: r.chamber || primaryChamber || "Clinic 1",
+          branch_name: r.branch_name || undefined,
+          chamber: r.chamber || primaryChamber || "Chamber 1",
           weekdays: r.weekdays,
           start_time: r.start_time,
           end_time: r.end_time,
@@ -146,51 +147,63 @@ export function DoctorsStep({
           setBusy(false);
           return;
         }
-        rowsToImport = filled.map((r) => ({
-          doctor_name: r.doctor_name.trim(),
-          specialization: r.specialization.trim() || "General Medicine",
-          department: r.specialization.trim() || "General OPD",
-          consultation_fee: Number(r.consultation_fee) || 500,
-          contact_phone: r.contact_phone.trim() || undefined,
-          chamber: r.chamber.trim() || primaryChamber || "Clinic 1",
-          weekdays: r.weekdays,
-          start_time: r.start_time,
-          end_time: r.end_time,
-          slot_duration_minutes: 15,
-        }));
+        rowsToImport = filled.map((r) => {
+          const pickedBranch = branchOptions && branchOptions.length > 0 ? r.chamber.trim() : "";
+          return {
+            doctor_name: r.doctor_name.trim(),
+            specialization: r.specialization.trim() || "General Medicine",
+            department: r.specialization.trim() || "General OPD",
+            consultation_fee: Number(r.consultation_fee) || 500,
+            contact_phone: r.contact_phone.trim() || undefined,
+            branch_name: pickedBranch || undefined,
+            chamber: pickedBranch ? "Chamber 1" : (r.chamber.trim() || primaryChamber || "Clinic 1"),
+            weekdays: r.weekdays,
+            start_time: r.start_time,
+            end_time: r.end_time,
+            slot_duration_minutes: 15,
+          };
+        });
       }
 
-      const res = await fetch("/api/onboarding/roster-import", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          rows: rowsToImport,
-          sourceFormat: tab === "csv" ? "csv" : "json",
-          selectedPlan,
-          branchCount,
-        }),
-      });
-      const data = (await res.json().catch(() => ({}))) as {
-        error?: string;
-        code?: string;
-        total_doctors?: number;
-        imported_count?: number;
-      };
-      if (res.status === 401 || data.code === "SESSION_EXPIRED") {
-        setError("Your sign-in session expired — redirecting to Sign In to resume your clinic setup…");
-        window.setTimeout(() => {
-          window.location.assign(`/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
-        }, 1200);
-        setBusy(false);
-        return;
-      }
-      if (!res.ok) {
-        setError(data.error || "Could not import doctor schedules.");
-        setBusy(false);
-        return;
+      const chunkSize = 200;
+      let latestTotal = existingDoctorCount;
+      for (let i = 0; i < rowsToImport.length; i += chunkSize) {
+        const batch = rowsToImport.slice(i, i + chunkSize);
+        const res = await fetch("/api/onboarding/roster-import", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            rows: batch,
+            sourceFormat: tab === "csv" ? "csv" : "json",
+            selectedPlan,
+            branchCount,
+          }),
+        });
+        const data = (await res.json().catch(() => ({}))) as {
+          error?: string;
+          code?: string;
+          total_doctors?: number;
+          imported_count?: number;
+        };
+        if (res.status === 401 || data.code === "SESSION_EXPIRED") {
+          setError("Your sign-in session expired — redirecting to Sign In to resume your clinic setup…");
+          window.setTimeout(() => {
+            window.location.assign(`/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
+          }, 1200);
+          setBusy(false);
+          return;
+        }
+        if (!res.ok) {
+          setError(data.error || "Could not import doctor schedules.");
+          setBusy(false);
+          return;
+        }
+        if (typeof data.total_doctors === "number") {
+          latestTotal = data.total_doctors;
+        }
       }
 
-      const total = data.total_doctors ?? Math.max(existingDoctorCount, rowsToImport.length);
+      const total = Math.max(latestTotal, existingDoctorCount);
       setSuccessMsg(`${total} doctor${total === 1 ? "" : "s"} synced cleanly!`);
       onImported(total);
     } catch (err) {
@@ -248,18 +261,22 @@ export function DoctorsStep({
       {tab === "csv" ? (
         <div className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs">
-            <span className="font-medium text-slate-700">Need the exact column format?</span>
+            <span className="font-medium text-slate-700">
+              {branchOptions && branchOptions.length > 1
+                ? `Pre-filled for your ${branchOptions.length} branches:`
+                : "Need the exact column format?"}
+            </span>
             <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={downloadSampleCsv}
+                onClick={() => downloadSampleCsv({ branches: branchOptions, clinicMode, planId: selectedPlan })}
                 className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-800 hover:bg-slate-100 cursor-pointer"
               >
                 <Download className="size-3" /> Sample CSV
               </button>
               <button
                 type="button"
-                onClick={() => void downloadSampleXlsx()}
+                onClick={() => void downloadSampleXlsx({ branches: branchOptions, clinicMode, planId: selectedPlan })}
                 className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-800 hover:bg-slate-100 cursor-pointer"
               >
                 <Download className="size-3" /> Sample Excel

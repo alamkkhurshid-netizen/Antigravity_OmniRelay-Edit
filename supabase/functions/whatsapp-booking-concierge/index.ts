@@ -2125,9 +2125,30 @@ Deno.serve(async (req) => {
   if(state==="manage_cancel_confirm"){
     if(inbound==="2"){await send("Your appointment remains confirmed. Reply MENU for patient services.");await update("welcome",identityContext());return json({ok:true});}
     if(inbound!=="1"){await send("Reply 1 to confirm cancellation or 2 to keep the booking.");return json({ok:true});}
-    const {error}=await db.rpc("manage_whatsapp_appointment",{p_organization_id:message.organization_id,p_conversation_id:message.conversation_id,p_contact_address:message.contact_address,p_appointment_id:context.managed_appointment.id,p_action:"cancel",p_starts_at:null});
-    if(error){await send("We could not cancel that appointment safely. Reply 9 for clinic assistance.");return json({ok:false,error:error.message});}
-    await send("Your appointment has been cancelled. Reply MENU whenever you need another booking.");await update("welcome",identityContext());return json({ok:true});
+    const {data:cancelRes,error}=await db.rpc("manage_whatsapp_appointment",{p_organization_id:message.organization_id,p_conversation_id:message.conversation_id,p_contact_address:message.contact_address,p_appointment_id:context.managed_appointment.id,p_action:"cancel",p_starts_at:null});
+    if(error){
+      const errText = /4 hours/i.test(error.message || "")
+        ? "Online-paid appointments can only be auto-cancelled up to 4 hours before your scheduled slot.\n\nReply 9 to speak with our clinic desk."
+        : "We could not cancel that appointment safely. Reply 9 for clinic assistance.";
+      await send(errText);
+      return json({ok:false,error:error.message});
+    }
+    const appOrigin = getSiteBaseUrl(settings);
+    const cronSecret = Deno.env.get("CRON_SECRET") || "";
+    if (appOrigin && cronSecret) {
+      fetch(`${appOrigin}/api/bookings/refund-trigger`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", authorization: `Bearer ${cronSecret}` },
+        body: JSON.stringify({ organizationId: message.organization_id, appointmentId: context.managed_appointment.id }),
+      }).catch(() => null);
+    }
+    const refAmtRs = cancelRes?.refund_required ? Math.max(0, Math.round(Number(cancelRes.refund_amount_paise ?? 0) / 100)) : 0;
+    const refundNote = cancelRes?.refund_required
+      ? `\n\nYour refund${refAmtRs > 0 ? ` of ${refAmtRs}/-` : ""} has been initiated automatically and will reflect in 3–5 bank days.`
+      : "";
+    await send(`Your appointment has been cancelled.${refundNote}\n\nReply MENU whenever you need another booking.`);
+    await update("welcome",identityContext());
+    return json({ok:true,cancelled:true,refund_required:Boolean(cancelRes?.refund_required)});
   }
 
   if(state==="manage_reschedule_date"){
