@@ -38,6 +38,9 @@ jobs:
       - name: Validate Database Migrations (S9-09)
         run: npm run validate:migrations
 
+      - name: Enforce Release Discipline Contracts
+        run: npm run verify:discipline
+
       - name: Verify Knowledge Release Gate
         run: npm run knowledge:release-gate
 

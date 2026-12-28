@@ -44,6 +44,9 @@ jobs:
       - name: Validate SQL Migrations
         run: npm run validate:migrations
 
+      - name: Enforce Release Discipline Contracts
+        run: npm run verify:discipline
+
       - name: Product Knowledge Release Gate
         run: npm run knowledge:release-gate
 
