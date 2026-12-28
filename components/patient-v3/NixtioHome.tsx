@@ -13,6 +13,7 @@ import {
   Droplets,
   HeartPulse,
   Loader2,
+  Lock,
   MapPin,
   PhoneCall,
   Pill,
@@ -42,6 +43,7 @@ export function NixtioHome({
   patientName,
   clinicName,
   isDemo = false,
+  isPreVisitLocked = false,
   upcomingAppointments,
   documents,
   doses,
@@ -70,6 +72,7 @@ export function NixtioHome({
   patientName: string;
   clinicName: string;
   isDemo?: boolean;
+  isPreVisitLocked?: boolean;
   upcomingAppointments: PortalAppointment[];
   documents: PortalVaultDocument[];
   doses: DoseItemV2[];
@@ -160,6 +163,10 @@ export function NixtioHome({
   function handleMascotTap() {
     setCompanionBouncing(true);
     window.setTimeout(() => setCompanionBouncing(false), 650);
+    if (isPreVisitLocked) {
+      onNotifyBanner("AI Voice Coach & Care Hub unlock automatically after your clinic visit.");
+      return;
+    }
     onOpenAiDialer();
   }
 
@@ -238,7 +245,9 @@ export function NixtioHome({
             {firstName}!
           </h1>
           <p className="text-[13px] font-medium leading-snug text-white/85">
-            Your animated AI Coach &amp; {clinicName} pass are live
+            {isPreVisitLocked
+              ? `Your ${clinicName} booking pass is active`
+              : `Your animated AI Coach & ${clinicName} pass are live`}
           </p>
         </div>
 
@@ -264,13 +273,15 @@ export function NixtioHome({
         </button>
       </section>
 
-      {/* Single 1-Message-at-a-Time Speech Bubble from the Animated AI Character */}
-      <NixtioCompanionPrompt
-        mode="hero"
-        patientName={patientName}
-        onTriggerAction={onTriggerPromptAction}
-        onNotifyStatusChange={onNotifyBanner}
-      />
+      {/* Single 1-Message-at-a-Time Speech Bubble from the Animated AI Character (post-visit only) */}
+      {!isPreVisitLocked && (
+        <NixtioCompanionPrompt
+          mode="hero"
+          patientName={patientName}
+          onTriggerAction={onTriggerPromptAction}
+          onNotifyStatusChange={onNotifyBanner}
+        />
+      )}
 
       {/* Primary Two-Card Foreground Stack + Inline Quick Vitals Logbook */}
       <div className="relative z-10 space-y-3.5 pb-4">
@@ -336,8 +347,8 @@ export function NixtioHome({
 
                 <button
                   type="button"
-                  onClick={onOpenVisits}
-                  aria-label="Open Visits & Directions"
+                  onClick={() => (isPreVisitLocked ? onRescheduleAppt(nextAppt) : onOpenVisits())}
+                  aria-label={isPreVisitLocked ? "Reschedule Visit" : "Open Visits & Directions"}
                   className="relative size-14 rounded-2xl bg-gradient-to-br from-slate-100 to-slate-200 border border-slate-200 overflow-hidden flex items-center justify-center shrink-0 cursor-pointer"
                 >
                   <svg viewBox="0 0 60 60" className="absolute inset-0 opacity-70" aria-hidden="true">
@@ -401,6 +412,11 @@ export function NixtioHome({
                   </a>
                 )}
               </div>
+              {isPaid && (
+                <p className="mt-2.5 text-[11px] font-medium text-emerald-700 bg-emerald-50/70 rounded-xl px-3 py-1.5">
+                  Prepaid online · Free cancellation &amp; automatic refund up to 4 hours before your slot.
+                </p>
+              )}
             </>
             );
           })() : (
@@ -422,6 +438,21 @@ export function NixtioHome({
           )}
         </section>
 
+        {/* Pre-Visit Lock Notice OR Full Post-Visit Care Pass Home Tools */}
+        {isPreVisitLocked ? (
+          <section className="rounded-[28px] bg-white/97 p-5 shadow-[0_20px_40px_-18px_rgba(34,30,120,0.2)] ring-1 ring-white text-center space-y-2.5">
+            <div className="size-11 rounded-2xl bg-[#EEF0FF] text-[#4442C9] flex items-center justify-center mx-auto">
+              <Lock className="size-5" />
+            </div>
+            <h2 className="text-[15.5px] font-extrabold text-[#0F172A]">
+              Other Features Unlock Post Visit
+            </h2>
+            <p className="text-[12.5px] leading-relaxed text-slate-600">
+              Right now you can view your booking, pay online (if enabled), reschedule, or cancel. Digital Prescriptions, Lab AI Read, Quick Vitals, AI Medicine Calls &amp; Doctor Chat will unlock automatically after your clinic visit.
+            </p>
+          </section>
+        ) : (
+        <>
         {/* Card 2: Blood Report & AI Lab Summary */}
         <section className="rounded-[28px] bg-white/97 p-5 shadow-[0_20px_40px_-18px_rgba(34,30,120,0.2)] ring-1 ring-white">
           <div className="flex items-center justify-between mb-3.5">
@@ -722,6 +753,8 @@ export function NixtioHome({
           </span>
           <ChevronRight className="size-4 text-slate-400 shrink-0" />
         </button>
+        </>
+        )}
       </div>
     </div>
   );

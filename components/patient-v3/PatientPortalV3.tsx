@@ -1193,6 +1193,7 @@ export function PatientPortalV3({ token }: { token: string }) {
             patientName={data.patient.full_name}
             clinicName={clinicTitle}
             isDemo={isDemo}
+            isPreVisitLocked={isPreVisitLocked}
             upcomingAppointments={upcomingAppts}
             documents={data.documents || []}
             doses={currentDoses}
@@ -1219,8 +1220,20 @@ export function PatientPortalV3({ token }: { token: string }) {
               setAiPresetRequest({ templateId: "wakeup_beast", scheduleTime: "05:30", nonce: Date.now() });
               setAiDialerOpen(true);
             }}
-            onOpenDoctor={(name) => openDoctorProfile(name)}
-            onOpenClinic={(slugOrNm) => openPrimaryBookingSheet(null, slugOrNm)}
+            onOpenDoctor={(name) => {
+              if (isPreVisitLocked) {
+                showToast("Only Reschedule and Cancel are available before your visit. Full doctor profile unlocks post visit.");
+                return;
+              }
+              openDoctorProfile(name);
+            }}
+            onOpenClinic={(slugOrNm) => {
+              if (isPreVisitLocked) {
+                showToast("Other clinic tools unlock automatically after your clinic visit.");
+                return;
+              }
+              openPrimaryBookingSheet(null, slugOrNm);
+            }}
             onOpenVisits={() => setActiveTab("visits")}
             onOpenRecords={() => {
               setRecordFilter("reports");
