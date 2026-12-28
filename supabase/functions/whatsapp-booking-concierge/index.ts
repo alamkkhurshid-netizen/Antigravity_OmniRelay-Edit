@@ -1009,6 +1009,31 @@ Deno.serve(async (req) => {
       const ref = appointment.booking_reference;
       const feePaise = context.fee_paise ?? (await getConsultationFee(context.resource?.id, context.location?.id, context.service?.id));
       const feeStr = feePaise > 0 ? `\nFee: ${inr(feePaise)} — Confirmed via Pay at Clinic (Payable at clinic desk)` : "\nPayment: Confirmed via Pay at Clinic (Payable at clinic desk)";
+
+      // Resolve Google Maps Location + address from selected campus or clinic branch
+      let campusLoc: any = context.campus_location || null;
+      if (!campusLoc?.google_maps_url && !campusLoc?.google_review_url) {
+        const { data: locRows } = await db
+          .from("business_locations")
+          .select("id,name,location_type,address,google_maps_url,google_review_url")
+          .eq("organization_id", message.organization_id)
+          .eq("active", true)
+          .order("created_at", { ascending: true })
+          .limit(10);
+        const rows = locRows ?? [];
+        campusLoc =
+          rows.find((r: any) => r.id === context.campus_location?.id) ||
+          rows.find((r: any) => r.id === context.location?.id && (r.google_maps_url || r.google_review_url)) ||
+          rows.find((r: any) => r.location_type !== "chamber" && (r.google_maps_url || r.google_review_url)) ||
+          rows.find((r: any) => r.location_type !== "chamber") ||
+          campusLoc;
+      }
+      const branchTitle = campusLoc?.name && campusLoc.name !== context.location?.name ? `\nBranch: ${campusLoc.name}` : "";
+      const branchAddrStr = addressText(campusLoc?.address);
+      const addrLine = branchAddrStr ? `\nAddress: ${branchAddrStr}` : "";
+      const mapsUrl = String(campusLoc?.google_maps_url || campusLoc?.google_review_url || "").trim();
+      const mapsLine = /^https:\/\//i.test(mapsUrl) ? `\nGoogle Location: ${mapsUrl}` : "";
+
       const baseUrlCare = String(settings.patient_portal_base_url ?? "").replace(/\/$/, "");
       const { data: careAccess } = await db.rpc("create_patient_portal_session", {
         p_organization_id: message.organization_id,
@@ -1019,7 +1044,7 @@ Deno.serve(async (req) => {
       const carePassLine = careAccess?.token ? `\n\nView Booking & Care Pass: ${baseUrlCare}/patient?token=${careAccess.token}` : "";
 
       await sendButtons(
-        `✅ Booked — ${context.patient_name}\n${timeStr}\n${doc}${dept}${loc}\nBooking reference: ${ref}${feeStr}${carePassLine}\n\nPlease arrive 10 minutes early.`,
+        `✅ Booked — ${context.patient_name}\n${timeStr}\n${doc}${dept}${branchTitle}${loc}${addrLine}${mapsLine}\nBooking reference: ${ref}${feeStr}${carePassLine}\n\nPlease arrive 10 minutes early.`,
         [
           { id: "1", title: "Reschedule" },
           { id: "2", title: "Cancel booking" },
