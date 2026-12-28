@@ -1171,6 +1171,7 @@ Deno.serve(async (req) => {
         p_source: "whatsapp",
       });
       if (bookErr || !bookRes?.ok) {
+        if (bookErr) console.error("[Concierge] book_express_slot RPC error:", bookErr);
         if (bookRes?.message) {
           await send(`${bookRes.message}\n\nReply MENU anytime to start over.`);
           await update("welcome", identityContext());
@@ -1492,8 +1493,10 @@ Deno.serve(async (req) => {
     const opts: any[] = Array.isArray(context.date_options) ? context.date_options : [];
     const todayOpt = opts[0];
     const tomorrowOpt = opts[1];
+    const todayText = todayOpt?.short_label === "Today" ? todayOpt.label.replace(/^Today\s*/i, "").replace(/^\((.*)\)$/, "$1") : "Earliest today";
+    const tomorrowText = tomorrowOpt?.short_label === "Tomorrow" ? tomorrowOpt.label.replace(/^Tomorrow\s*/i, "").replace(/^\((.*)\)$/, "$1") : "Earliest tomorrow";
     const branchNote = context.campus_location?.name ? ` at *${context.campus_location.name}*` : "";
-    const heading = customHeading || `When would you like to visit${branchNote}?\n\n• *Today* (${todayOpt?.short_label === "Today" ? todayOpt.label.replace(/^Today\s*/i, "") : "Earliest today"})\n• *Tomorrow* (${tomorrowOpt?.short_label === "Tomorrow" ? tomorrowOpt.label.replace(/^Tomorrow\s*/i, "") : "Earliest tomorrow"})\n• *Other Date* (Browse next 7 days)\n\n_Earliest available slot will be booked automatically:_`;
+    const heading = customHeading || `When would you like to visit${branchNote}?\n\n• *Today* (${todayText})\n• *Tomorrow* (${tomorrowText})\n• *Other Date* (Browse next 7 days)\n\n_Earliest available slot will be booked automatically:_`;
     await sendButtons(
       heading,
       [
