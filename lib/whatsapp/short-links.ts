@@ -9,6 +9,9 @@ const ALLOWED_GOOGLE_MAPS_HOSTS = new Set([
   "google.com",
   "www.google.com",
   "maps.google.com",
+  "google.co.in",
+  "www.google.co.in",
+  "maps.google.co.in",
   "search.google.com",
 ]);
 
@@ -26,10 +29,10 @@ export function isSafeGoogleMapsUrl(rawUrl: string | null | undefined): boolean 
     const host = parsed.hostname.toLowerCase();
     if (!ALLOWED_GOOGLE_MAPS_HOSTS.has(host)) return false;
     if (host === "goo.gl" && !parsed.pathname.toLowerCase().startsWith("/maps")) return false;
-    if ((host === "google.com" || host === "www.google.com") && !parsed.pathname.toLowerCase().startsWith("/maps")) {
+    if ((host === "google.com" || host === "www.google.com" || host === "google.co.in" || host === "www.google.co.in") && !parsed.pathname.toLowerCase().startsWith("/maps")) {
       return false;
     }
-    if (host === "search.google.com" && !parsed.pathname.toLowerCase().startsWith("/local/writereview")) {
+    if (host === "search.google.com" && !parsed.pathname.toLowerCase().startsWith("/local/")) {
       return false;
     }
     return true;

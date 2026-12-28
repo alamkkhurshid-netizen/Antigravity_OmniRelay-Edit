@@ -20,6 +20,7 @@ export interface OnboardingDoctorRow {
   start_time: string;
   end_time: string;
   slot_duration_minutes: number;
+  display_priority?: number;
   biography?: string;
 }
 
@@ -137,6 +138,7 @@ export async function POST(request: Request) {
         start_time: /^\d{2}:\d{2}$/.test(String(r.start_time || "")) ? String(r.start_time) : "09:00",
         end_time: /^\d{2}:\d{2}$/.test(String(r.end_time || "")) ? String(r.end_time) : "17:00",
         slot_duration_minutes: Math.max(5, Math.min(240, Number(r.slot_duration_minutes || 15))),
+        ...(typeof r.display_priority === "number" ? { display_priority: r.display_priority } : {}),
       };
     });
 

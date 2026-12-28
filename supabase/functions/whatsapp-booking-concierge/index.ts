@@ -149,6 +149,69 @@ function constantTimeEqual(a: string, b: string): boolean {
   return diff === 0;
 }
 
+async function signInternalEdgeHeaders(
+  organizationId: string,
+  appointmentId: string
+): Promise<Record<string, string>> {
+  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  const secret = (
+    Deno.env.get("WHATSAPP_APP_SECRET") ||
+    Deno.env.get("META_APP_SECRET") ||
+    Deno.env.get("CRON_SECRET") ||
+    ""
+  ).split("|")[0]?.trim();
+  if (secret) {
+    const ts = String(Math.floor(Date.now() / 1000));
+    const key = await crypto.subtle.importKey(
+      "raw",
+      new TextEncoder().encode(secret),
+      { name: "HMAC", hash: "SHA-256" },
+      false,
+      ["sign"]
+    );
+    const sigBuf = await crypto.subtle.sign(
+      "HMAC",
+      key,
+      new TextEncoder().encode(`${ts}.${organizationId}.${appointmentId}`)
+    );
+    const sigHex = Array.from(new Uint8Array(sigBuf))
+      .map((b) => b.toString(16).padStart(2, "0"))
+      .join("");
+    headers["x-omnirelay-notify-ts"] = ts;
+    headers["x-omnirelay-notify-sig"] = sigHex;
+  } else if (Deno.env.get("CRON_SECRET")) {
+    headers["authorization"] = `Bearer ${Deno.env.get("CRON_SECRET")}`;
+  }
+  return headers;
+}
+
+function runInBackground(promise: Promise<unknown>) {
+  const rt = (globalThis as { EdgeRuntime?: { waitUntil?: (p: Promise<unknown>) => void } }).EdgeRuntime;
+  if (rt && typeof rt.waitUntil === "function") {
+    rt.waitUntil(promise.catch(() => null));
+  }
+}
+
+async function postInternalNextApi(
+  appOrigin: string,
+  path: string,
+  organizationId: string,
+  appointmentId: string,
+  extraPayload: Record<string, unknown> = {}
+) {
+  if (!appOrigin || !organizationId || !appointmentId) return;
+  try {
+    const headers = await signInternalEdgeHeaders(organizationId, appointmentId);
+    await fetch(`${appOrigin.replace(/\/+$/, "")}${path}`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ organizationId, appointmentId, ...extraPayload }),
+    });
+  } catch (err) {
+    console.warn(`[Concierge] Internal call ${path} non-blocking error:`, err);
+  }
+}
+
 Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
@@ -347,28 +410,35 @@ Deno.serve(async (req) => {
     }
 
     const nowIso = new Date().toISOString();
-    if (messageRowId) {
-      if (delivered) {
-        await db.from("messages").update({
-          external_id: metaResult?.messages?.[0]?.id ?? null,
-          status: {
-            accepted: true,
-            sent: nowIso,
-            source: "booking_concierge",
-            provider_response: metaResult,
-          },
-        }).eq("id", messageRowId);
-      } else {
-        await db.from("messages").update({
-          status: {
-            failed: true,
-            failed_at: nowIso,
-            source: "booking_concierge",
-            errors: [metaResult?.error || { message: "Meta API delivery failed" }],
-          },
-        }).eq("id", messageRowId);
-      }
-    }
+    const msgUpdatePromise = messageRowId
+      ? delivered
+        ? db.from("messages").update({
+            external_id: metaResult?.messages?.[0]?.id ?? null,
+            status: {
+              accepted: true,
+              sent: nowIso,
+              source: "booking_concierge",
+              provider_response: metaResult,
+            },
+          }).eq("id", messageRowId)
+        : db.from("messages").update({
+            status: {
+              failed: true,
+              failed_at: nowIso,
+              source: "booking_concierge",
+              errors: [metaResult?.error || { message: "Meta API delivery failed" }],
+            },
+          }).eq("id", messageRowId)
+      : Promise.resolve(null);
+
+    const dispatchDonePromise = db.from("whatsapp_concierge_dispatches").update({
+      status: "processed",
+      processed_at: nowIso,
+      last_error: null,
+      updated_at: nowIso,
+    }).eq("message_id", message.id);
+
+    await Promise.all([msgUpdatePromise, dispatchDonePromise]);
   };
 
   const send = async (body: string, interactive: any = null) => {
@@ -388,20 +458,8 @@ Deno.serve(async (req) => {
     }).select("id").single();
     if (error) console.error("Message insert error:", error);
 
-    // Direct Meta WhatsApp Cloud API dispatch
+    // Direct Meta WhatsApp Cloud API dispatch (+ concurrent message/dispatch status update)
     await dispatchToMeta(insertedMsg?.id, body, interactive);
-
-    // Mark concierge dispatch row as processed
-    try {
-      await db.from("whatsapp_concierge_dispatches").update({
-        status: "processed",
-        processed_at: new Date().toISOString(),
-        last_error: null,
-        updated_at: new Date().toISOString(),
-      }).eq("message_id", message.id);
-    } catch {
-      // Non-critical
-    }
   };
 
   const sendButtons = async (body: string, buttons: Array<{id:string,title:string}>, footer = "") =>
@@ -1231,6 +1289,18 @@ Deno.serve(async (req) => {
         ],
         "Reply 1, 2, or MENU anytime"
       );
+      if (bookRes.appointment_id) {
+        runInBackground(
+          postInternalNextApi(
+            siteOrigin,
+            "/api/appointments/notify-booking",
+            message.organization_id,
+            String(bookRes.appointment_id),
+            { action: "confirmed" }
+          )
+        );
+      }
+
       context.managed_appointment = {
         id: bookRes.appointment_id,
         starts_at: bookRes.starts_at,
@@ -1312,6 +1382,18 @@ Deno.serve(async (req) => {
         "Reply 1, 2, or MENU anytime"
       );
 
+      if (appointment?.id) {
+        runInBackground(
+          postInternalNextApi(
+            siteOrigin,
+            "/api/appointments/notify-booking",
+            message.organization_id,
+            String(appointment.id),
+            { action: "confirmed" }
+          )
+        );
+      }
+
       context.managed_appointment = {
         id: appointment.id,
         starts_at: context.slot.starts_at,
@@ -1384,13 +1466,19 @@ Deno.serve(async (req) => {
   };
 
   // Universal Express Helpers (Today / Tomorrow / Week + Solo Shortcut + Option B Name & Age)
-  const runExpressSnapshot = async (branchId?: string | null, deptId?: string | null, targetDate?: string | null) => {
+  const runExpressSnapshot = async (
+    branchId?: string | null,
+    deptId?: string | null,
+    targetDate?: string | null,
+    includeSlots = true
+  ) => {
     const { data, error } = await db.rpc("express_booking_snapshot", {
       p_organization_id: message.organization_id,
       p_branch_id: branchId || null,
       p_department_id: deptId || null,
       p_patient_phone: message.contact_address,
       p_target_date: targetDate || null,
+      p_include_slots: includeSlots,
     });
     if (error) console.error("[Concierge] express_booking_snapshot error:", error);
     return (data || null) as any;
@@ -1596,11 +1684,13 @@ Deno.serve(async (req) => {
     const rows = visible.map((doc: any, idx: number) => {
       const qual = String(doc.qualifications || doc.specialization || "Consultant").trim();
       const feeStr = Number(doc.effective_fee_paise || 0) > 0 ? inr(doc.effective_fee_paise) : "Consult";
+      const isFeatured = Number(doc.display_priority ?? 100) <= 20;
+      const featuredTag = isFeatured ? "⭐ Recommended · " : "";
       // When browsing across Today+Tomorrow (explicitDate is null), keep full day label so Today vs Tomorrow is crystal clear
       const slotText = explicitDate
         ? String(doc.next_slot_label || "").replace(/^(Today|Tomorrow|[A-Za-z]{3}\s+\d{1,2}\s+[A-Za-z]{3})\s+/i, "")
         : String(doc.next_slot_label || "");
-      const desc = `${qual} · ${feeStr} · Next: ${slotText}`.slice(0, 72);
+      const desc = `${featuredTag}${qual} · ${feeStr} · Next: ${slotText}`.slice(0, 72);
       return {
         id: `exp_doc_${start + idx}`,
         title: String(doc.doctor_name || "Doctor").replace(/^dr\.?\s*/i, "Dr. ").slice(0, 24),
@@ -1620,7 +1710,8 @@ Deno.serve(async (req) => {
     const lines = visible.map((doc: any, i: number) => {
       const qual = doc.qualifications || doc.specialization || "";
       const feeStr = Number(doc.effective_fee_paise || 0) > 0 ? ` · ${inr(doc.effective_fee_paise)}` : "";
-      return `${start + i + 1}. *${String(doc.doctor_name).replace(/^dr\.?\s*/i, "Dr. ")}*${qual ? ` (${qual})` : ""}${feeStr} — Next: ${doc.next_slot_label}`;
+      const star = Number(doc.display_priority ?? 100) <= 20 ? " ⭐" : "";
+      return `${start + i + 1}. *${String(doc.doctor_name).replace(/^dr\.?\s*/i, "Dr. ")}*${star}${qual ? ` (${qual})` : ""}${feeStr} — Next: ${doc.next_slot_label}`;
     }).join("\n");
 
     const branchPrefix = context.campus_location?.name ? `${context.campus_location.name} · ` : "";
@@ -1637,7 +1728,7 @@ Deno.serve(async (req) => {
 
   const advanceAfterDateSelection = async (targetDate: string | null, openingOnGreeting = false) => {
     context.target_date = targetDate;
-    const snap = await runExpressSnapshot(context.campus_location?.id || null, null, targetDate);
+    const snap = await runExpressSnapshot(context.campus_location?.id || null, null, targetDate, false);
     if (!snap?.ok) {
       await send("Could not load clinic availability right now. Reply MENU to retry.");
       await update("welcome", identityContext());
@@ -1661,11 +1752,10 @@ Deno.serve(async (req) => {
       if (soloSent) return json({ ok: true, solo_clinic_welcome: true });
     }
 
-    // Symptom-preselected department shortcut
+    // Symptom-preselected department shortcut -> fetch live slots ONLY for that department
     if (context.preselected_department?.id) {
-      const deptDocs = openDocs.filter((d: any) =>
-        Array.isArray(d.department_ids) && d.department_ids.includes(context.preselected_department.id)
-      );
+      const deptSnap = await runExpressSnapshot(context.campus_location?.id || null, context.preselected_department.id, targetDate, true);
+      const deptDocs = Array.isArray(deptSnap?.doctors) ? deptSnap.doctors : [];
       if (deptDocs.length > 0) {
         context.department = context.preselected_department;
         delete context.preselected_department;
@@ -1699,10 +1789,17 @@ Deno.serve(async (req) => {
       return json({ ok: true, express_departments: true, target_date: targetDate });
     }
 
-    // Single-Speciality Multi-Doctor Clinic -> skip Dept and open Doctors directly!
+    // Single-Speciality Multi-Doctor Clinic -> compute live slots and open Doctors directly!
+    const slotSnap = await runExpressSnapshot(
+      context.campus_location?.id || null,
+      displayDepts[0]?.id || null,
+      targetDate,
+      true
+    );
+    const slottedDocs = Array.isArray(slotSnap?.doctors) && slotSnap.doctors.length > 0 ? slotSnap.doctors : openDocs;
     const singleDeptName = displayDepts[0]?.name || context.clinic_name || "Available Doctors";
     if (displayDepts[0]) context.department = displayDepts[0];
-    return await sendExpressDoctorList(openDocs, singleDeptName, 0, false);
+    return await sendExpressDoctorList(slottedDocs, singleDeptName, 0, false);
   };
 
   const launchFlashEntry = async (snap: any, clinicName: string, qrBranch: any = null, symMatch: any = null) => {
@@ -1891,7 +1988,7 @@ Deno.serve(async (req) => {
 
       if (isExpress) {
         context.service = activeServices[0] ?? { id: "default", name: "Consultation", duration_minutes: 30, price_paise: 0 };
-        const snap = await runExpressSnapshot(context.campus_location?.id || null, context.preselected_department?.id || null, null);
+        const snap = await runExpressSnapshot(context.campus_location?.id || null, context.preselected_department?.id || null, null, false);
         if (snap?.ok) {
           return await launchFlashEntry(snap, snap.clinic_name || profile?.business_name || "the clinic", context.campus_location || null, context.preselected_department ? { department: context.preselected_department, emergency: false } : null);
         }
@@ -2011,7 +2108,7 @@ Deno.serve(async (req) => {
         db.from("onboarding_profiles").select("business_name,clinic_mode,primary_phone").eq("organization_id", message.organization_id).maybeSingle(),
         db.from("business_locations").select("id,name,location_type,address,google_maps_url,google_review_url").eq("organization_id", message.organization_id).eq("active", true).neq("location_type", "chamber").order("created_at"),
         db.from("clinic_departments").select("id,name,description").eq("organization_id", message.organization_id).order("sort_order", { ascending: true }).order("name", { ascending: true }),
-        runExpressSnapshot(null, null, null),
+        runExpressSnapshot(null, null, null, false),
       ]);
       const clinicName = clinicProfile?.business_name || expressSnap?.clinic_name || "the clinic";
       context.welcome_choice_shown = true;
@@ -2077,12 +2174,14 @@ Deno.serve(async (req) => {
       }
 
       if (expressSnap?.ok) {
-        if (!symMatch && !reset) {
+        if (!symMatch && !reset && !/^(hi|hello|hey|hii|hy|namaste|good\s+(morning|afternoon|evening)|start|menu|book)$/i.test(inbound.trim())) {
           const docMatches = searchDoctorsByPartialName(inbound, expressSnap.doctors ?? []);
           if (docMatches.length > 0) {
             context.is_quick_booking = true;
             if (expressSnap.date_options) context.date_options = expressSnap.date_options;
-            return await sendExpressDoctorList(docMatches, "Doctor Search", 0, true);
+            const slotSnap = await runExpressSnapshot(null, null, null, true);
+            const matchedWithSlots = searchDoctorsByPartialName(inbound, slotSnap?.doctors ?? []);
+            return await sendExpressDoctorList(matchedWithSlots.length > 0 ? matchedWithSlots : docMatches, "Doctor Search", 0, true);
           }
         }
         return await launchFlashEntry(expressSnap, clinicName, qrBranch, symMatch);
@@ -2134,14 +2233,14 @@ Deno.serve(async (req) => {
       return json({ok:false,error:error.message});
     }
     const appOrigin = getSiteBaseUrl(settings);
-    const cronSecret = Deno.env.get("CRON_SECRET") || "";
-    if (appOrigin && cronSecret) {
-      fetch(`${appOrigin}/api/bookings/refund-trigger`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", authorization: `Bearer ${cronSecret}` },
-        body: JSON.stringify({ organizationId: message.organization_id, appointmentId: context.managed_appointment.id }),
-      }).catch(() => null);
-    }
+    runInBackground(
+      postInternalNextApi(
+        appOrigin,
+        "/api/bookings/refund-trigger",
+        message.organization_id,
+        context.managed_appointment.id
+      )
+    );
     const refAmtRs = cancelRes?.refund_required ? Math.max(0, Math.round(Number(cancelRes.refund_amount_paise ?? 0) / 100)) : 0;
     const refundNote = cancelRes?.refund_required
       ? `\n\nYour refund${refAmtRs > 0 ? ` of ${refAmtRs}/-` : ""} has been initiated automatically and will reflect in 3–5 bank days.`
@@ -2166,6 +2265,15 @@ Deno.serve(async (req) => {
     const slot=context.slots?.[choice(inbound)];if(!slot){await send("Please choose a valid available time.");return json({ok:true});}
     const {error}=await db.rpc("manage_whatsapp_appointment",{p_organization_id:message.organization_id,p_conversation_id:message.conversation_id,p_contact_address:message.contact_address,p_appointment_id:context.managed_appointment.id,p_action:"reschedule",p_starts_at:slot.starts_at});
     if(error){await send(error.message.includes("just booked")?"That time was just booked. Reply MENU and choose another slot.":"We could not reschedule safely. Reply 9 for clinic assistance.");return json({ok:false,error:error.message});}
+    runInBackground(
+      postInternalNextApi(
+        getSiteBaseUrl(settings),
+        "/api/appointments/notify-booking",
+        message.organization_id,
+        String(context.managed_appointment.id),
+        { action: "rescheduled" }
+      )
+    );
     await send(`Your appointment is rescheduled to ${fullAppointment(slot.starts_at,chamberTimeZone({location:context.managed_appointment.location,resource:context.managed_appointment.resource}))}. Reply MENU for patient services.`);await update("welcome",identityContext());return json({ok:true});
   }
 
@@ -2279,7 +2387,7 @@ Deno.serve(async (req) => {
     }
     if (!selected) {
       if (inbound.trim().length >= 3) {
-        const docSnap = await runExpressSnapshot(null, null, null);
+        const docSnap = await runExpressSnapshot(null, null, null, true);
         const docMatches = searchDoctorsByPartialName(inbound, docSnap?.doctors ?? []);
         if (docMatches.length > 0) {
           context.is_quick_booking = true;
@@ -2413,7 +2521,7 @@ Deno.serve(async (req) => {
     const department = matchDepartmentChoice(inbound, context.departments);
     if (!department) {
       if (inbound.trim().length >= 3) {
-        const docSnap = await runExpressSnapshot(context.campus_location?.id || null, null, context.target_date || null);
+        const docSnap = await runExpressSnapshot(context.campus_location?.id || null, null, context.target_date || null, true);
         const docMatches = searchDoctorsByPartialName(inbound, docSnap?.doctors ?? []);
         if (docMatches.length > 0) {
           context.is_quick_booking = true;

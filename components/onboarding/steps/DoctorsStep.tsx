@@ -137,6 +137,7 @@ export function DoctorsStep({
           start_time: r.start_time,
           end_time: r.end_time,
           slot_duration_minutes: r.slot_duration_minutes,
+          ...(typeof r.display_priority === "number" ? { display_priority: r.display_priority } : {}),
           biography: r.biography,
         }));
       } else {

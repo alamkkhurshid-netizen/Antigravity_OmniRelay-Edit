@@ -131,11 +131,12 @@ export async function GET(request: Request) {
     supabase
       .from("booking_resources")
       .select(
-        "id,name,active,location:business_locations(id,name),provider_profiles(specialization,qualifications,registration_number,experience_years,languages,biography,contact_phone,contact_email,queue_notifications_enabled),availability_rules(id,location_id,weekday,start_time,end_time,slot_interval_minutes,location:business_locations(id,name))",
+        "id,name,active,display_priority,location:business_locations(id,name),provider_profiles(specialization,qualifications,registration_number,experience_years,languages,biography,contact_phone,contact_email,queue_notifications_enabled),availability_rules(id,location_id,weekday,start_time,end_time,slot_interval_minutes,location:business_locations(id,name))",
       )
       .eq("organization_id", organization.id)
       .eq("resource_type", "doctor")
       .eq("active", true)
+      .order("display_priority", { ascending: true })
       .order("name"),
     supabase
       .from("business_locations")
@@ -295,6 +296,7 @@ export async function GET(request: Request) {
       phone: profile?.contact_phone ?? "",
       email: profile?.contact_email ?? "",
       queueEnabled: Boolean(profile?.queue_notifications_enabled),
+      displayPriority: typeof res.display_priority === "number" ? res.display_priority : 100,
       active: res.active,
       chambers: chambers.length > 0 ? chambers : [res.location?.name ?? "Main Clinic"],
       shifts,

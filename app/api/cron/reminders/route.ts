@@ -6,6 +6,7 @@ import { dispatchPatientVaultWhatsapp } from "@/lib/patient/send-rx-whatsapp";
 import { resolveClinicWhatsAppCredentials } from "@/lib/whatsapp/meta-template-sync";
 import { createShortCarePassLink } from "@/lib/whatsapp/short-links";
 import { notifyStaffAndDoctorBookingEmail } from "@/lib/email/booking-notifications";
+import { runAbandonedBookingRecovery } from "@/lib/whatsapp/abandoned-recovery";
 import { runAdminScanForOrg } from "@/lib/agents/admin-scanner";
 import { runGrowthScanForOrg } from "@/lib/agents/growth-scanner";
 
@@ -590,9 +591,19 @@ async function handleReminderDispatch(request: Request) {
     console.error("[Agent Morning Scan Cron] Error:", agentCronErr);
   }
 
+  // PART 5: 15-MIN ABANDONED BOOKING RECOVERY (piggybacks on 2-min cron-job.org sweep)
+  // ==========================================
+  let abandonedRecovery = null;
+  try {
+    abandonedRecovery = await runAbandonedBookingRecovery(admin);
+  } catch (abErr) {
+    console.error("[Abandoned Recovery Cron] Non-blocking error:", abErr);
+  }
+
   return NextResponse.json({
     success: true,
     timestamp: new Date().toISOString(),
-    results
+    results,
+    abandonedRecovery,
   });
 }

@@ -83,6 +83,16 @@ export function VisitingConsultants({
                         <span className="inline-block rounded-md bg-teal-50 px-2.5 py-0.5 text-xs font-bold text-teal-700 border border-teal-200">
                           {doc.specialization}
                         </span>
+                        {typeof doc.displayPriority === "number" && doc.displayPriority <= 25 && (
+                          <span className="inline-block rounded-md bg-amber-50 px-2 py-0.5 text-xs font-bold text-amber-800 border border-amber-200">
+                            {doc.displayPriority <= 10 ? "⭐ Featured #1" : "⬆️ Promoted OPD"}
+                          </span>
+                        )}
+                        {typeof doc.displayPriority === "number" && doc.displayPriority >= 300 && (
+                          <span className="inline-block rounded-md bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-500">
+                            Overflow Rank
+                          </span>
+                        )}
                         {doc.experienceYears !== null && doc.experienceYears !== undefined && (
                           <span className="inline-block rounded-md bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600">
                             {doc.experienceYears} yrs exp

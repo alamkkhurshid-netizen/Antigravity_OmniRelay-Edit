@@ -19,6 +19,7 @@ export type ParsedDoctorRow = {
   start_time: string;
   end_time: string;
   slot_duration_minutes: number;
+  display_priority?: number | null;
 };
 
 export const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -426,9 +427,22 @@ export async function parseRosterBuffer(buffer: ArrayBuffer): Promise<ParsedDoct
     return fallback;
   };
 
-  const startTime = normalizeRosterTime(row.start_time || row.start || row.from, "09:00");
-  const endTime = normalizeRosterTime(row.end_time || row.end || row.to, "17:00");
+    const startTime = normalizeRosterTime(row.start_time || row.start || row.from, "09:00");
+    const endTime = normalizeRosterTime(row.end_time || row.end || row.to, "17:00");
     const slotDurationMinutes = parseInt(row.slot_duration_minutes || row.slot_duration || row.duration || "20", 10) || 20;
+    const rawPri = String(row.priority || row.display_priority || "").trim().toLowerCase();
+    const displayPriority =
+      rawPri === "top" || rawPri === "featured"
+        ? 10
+        : rawPri === "high" || rawPri === "promoted"
+          ? 25
+          : rawPri === "standard" || rawPri === "normal"
+            ? 100
+            : rawPri === "low" || rawPri === "overflow"
+              ? 500
+              : /^\d{1,3}$/.test(rawPri)
+                ? Math.min(999, Math.max(1, parseInt(rawPri, 10)))
+                : null;
 
     return {
       doctor_name: doctorName,
@@ -449,6 +463,7 @@ export async function parseRosterBuffer(buffer: ArrayBuffer): Promise<ParsedDoct
       start_time: startTime,
       end_time: endTime,
       slot_duration_minutes: slotDurationMinutes,
+      ...(displayPriority ? { display_priority: displayPriority } : {}),
     };
   });
 }

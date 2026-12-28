@@ -259,22 +259,22 @@ async function tryRouteDoctorWhatsAppReply(params: {
   const last10 = digits.length >= 10 ? digits.slice(-10) : digits;
   if (last10.length < 10) return false;
 
-  // Deduplicate Meta webhook retries within this tenant
-  const { data: dupMsg } = await client
-    .from("messages")
-    .select("id")
-    .eq("organization_id", organizationId)
-    .eq("external_id", providerMessageId)
-    .limit(1)
-    .maybeSingle();
+  // Deduplicate Meta webhook retries and check doctor phone links in parallel
+  const [{ data: dupMsg }, { data: docLinks }] = await Promise.all([
+    client
+      .from("messages")
+      .select("id")
+      .eq("organization_id", organizationId)
+      .eq("external_id", providerMessageId)
+      .limit(1)
+      .maybeSingle(),
+    client
+      .from("doctor_clinic_links")
+      .select("doctor_id, doctor:network_doctors(id, full_name, phone_e164)")
+      .eq("organization_id", organizationId)
+      .eq("status", "active"),
+  ]);
   if (dupMsg) return true;
-
-  // Check if sender belongs to a doctor actively linked to this organization
-  const { data: docLinks } = await client
-    .from("doctor_clinic_links")
-    .select("doctor_id, doctor:network_doctors(id, full_name, phone_e164)")
-    .eq("organization_id", organizationId)
-    .eq("status", "active");
 
   const matchedLink = (docLinks ?? []).find((row: Record<string, unknown>) => {
     const docObj = Array.isArray(row.doctor) ? row.doctor[0] : row.doctor;

@@ -52,6 +52,9 @@ export function EditDoctorModal({
   const [email, setEmail] = useState(doctor?.email || "");
   const [languages, setLanguages] = useState((doctor?.languages || []).join(", "));
   const [biography, setBiography] = useState(doctor?.biography || "");
+  const [displayPriority, setDisplayPriority] = useState<number>(
+    typeof doctor?.displayPriority === "number" ? doctor.displayPriority : 100
+  );
 
   // Shifts State
   const [shifts, setShifts] = useState(
@@ -133,6 +136,7 @@ export function EditDoctorModal({
         biography: biography.trim(),
         contact_phone: phone.trim(),
         contact_email: email.trim(),
+        display_priority: displayPriority,
         shifts: shifts.map((s) => ({
           weekday: s.weekday,
           start_time: s.start_time,
@@ -480,6 +484,45 @@ export function EditDoctorModal({
                     className="w-full text-xs rounded-lg border border-slate-200 px-3 py-2 text-slate-800 focus:outline-none focus:ring-1 focus:ring-teal-500"
                   />
                 </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  WhatsApp &amp; Online Booking Priority (OPD Promotion)
+                </label>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <select
+                    value={
+                      displayPriority <= 10
+                        ? "10"
+                        : displayPriority <= 25
+                          ? "25"
+                          : displayPriority >= 300
+                            ? "500"
+                            : "100"
+                    }
+                    onChange={(e) => setDisplayPriority(Number(e.target.value))}
+                    className="w-full text-xs font-semibold rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-800 focus:outline-none focus:ring-1 focus:ring-teal-500"
+                  >
+                    <option value="10">⭐ Featured / Top Priority (#1 on WhatsApp)</option>
+                    <option value="25">⬆️ High Priority (Shown Near Top)</option>
+                    <option value="100">Standard (Sorted by Earliest Slot)</option>
+                    <option value="500">⬇️ Overflow / Show Last (Senior/Full Fallback)</option>
+                  </select>
+                  <input
+                    type="number"
+                    min={1}
+                    max={999}
+                    value={displayPriority}
+                    onChange={(e) => setDisplayPriority(Math.min(999, Math.max(1, Number(e.target.value) || 100)))}
+                    placeholder="Rank 1-999"
+                    title="Lower number appears higher (e.g. 1 = Topmost, 100 = Standard)"
+                    className="w-full text-xs rounded-lg border border-slate-200 px-3 py-2 text-slate-800 focus:outline-none focus:ring-1 focus:ring-teal-500"
+                  />
+                </div>
+                <p className="mt-1 text-[11px] text-slate-500">
+                  Lower rank appears first in WhatsApp Express Booking. Use Featured (1–10) to promote an OPD doctor when another specialist is heavily booked.
+                </p>
               </div>
 
               <div>

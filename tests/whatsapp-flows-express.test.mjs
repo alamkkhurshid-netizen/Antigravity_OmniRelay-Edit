@@ -187,6 +187,7 @@ test("Build 1 confirmation card formatting, Google Maps SSRF guard, >=128-bit sh
   assert.equal(isSafeGoogleMapsUrl("https://share.google/VBIGRdeSp1PgcEvoC"), true);
   assert.equal(isSafeGoogleMapsUrl("https://g.page/r/CdE123"), true);
   assert.equal(isSafeGoogleMapsUrl("https://www.google.com/maps/place/Kolkata"), true);
+  assert.equal(isSafeGoogleMapsUrl("https://www.google.co.in/maps/place/Kolkata"), true);
   assert.equal(isSafeGoogleMapsUrl("https://evil.example.com/?next=maps"), false);
   assert.equal(isSafeGoogleMapsUrl("javascript:alert(1)"), false);
 

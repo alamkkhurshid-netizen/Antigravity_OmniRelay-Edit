@@ -10,6 +10,7 @@ export type RegisteredConsultant = {
   phone: string;
   email: string;
   queueEnabled: boolean;
+  displayPriority?: number;
   active: boolean;
   chambers: string[];
   shifts: Array<{

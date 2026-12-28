@@ -161,6 +161,7 @@ export async function PATCH(request: Request) {
       biography,
       contact_phone,
       contact_email,
+      display_priority,
       shifts,
     } = body;
 
@@ -180,11 +181,22 @@ export async function PATCH(request: Request) {
       return NextResponse.json({ error: "Doctor not found in this clinic." }, { status: 404 });
     }
 
-    // Update doctor resource name if provided
+    // Update doctor resource name and/or display priority if provided
+    const resourceUpdates: Record<string, unknown> = {};
     if (name && typeof name === "string" && name.trim()) {
+      resourceUpdates.name = name.trim();
+    }
+    if (display_priority !== undefined && display_priority !== null) {
+      const parsedPriority = Math.min(999, Math.max(1, Math.round(Number(display_priority))));
+      if (Number.isFinite(parsedPriority)) {
+        resourceUpdates.display_priority = parsedPriority;
+      }
+    }
+    if (Object.keys(resourceUpdates).length > 0) {
+      resourceUpdates.updated_at = new Date().toISOString();
       await supabase
         .from("booking_resources")
-        .update({ name: name.trim(), updated_at: new Date().toISOString() })
+        .update(resourceUpdates)
         .eq("id", id)
         .eq("organization_id", organization.id);
     }

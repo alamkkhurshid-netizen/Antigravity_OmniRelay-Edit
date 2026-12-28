@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { timingSafeTokenEqual } from "@/lib/voice/security";
+import { verifyInternalEdgeRequest } from "@/lib/email/internal-auth";
 import {
   notifyUnbookedCustomersOnReleasedSlot,
   processBookingRefundForAppointment,
@@ -8,12 +8,6 @@ import {
 import { notifyStaffAndDoctorBookingEmail } from "@/lib/email/booking-notifications";
 
 export async function POST(request: Request) {
-  const token = (request.headers.get("authorization") || "").replace(/^Bearer\s+/i, "").trim();
-  const cronSecret = process.env.CRON_SECRET;
-  if (!cronSecret || !timingSafeTokenEqual(token, cronSecret)) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
   const body = (await request.json().catch(() => ({}))) as {
     organizationId?: string;
     appointmentId?: string;
@@ -21,6 +15,10 @@ export async function POST(request: Request) {
 
   if (!body.organizationId || !body.appointmentId) {
     return NextResponse.json({ error: "organizationId and appointmentId required" }, { status: 400 });
+  }
+
+  if (!verifyInternalEdgeRequest(request, body.organizationId, body.appointmentId)) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
   const admin = createAdminClient();
