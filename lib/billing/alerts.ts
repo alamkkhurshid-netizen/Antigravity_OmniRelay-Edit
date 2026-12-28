@@ -144,7 +144,7 @@ export async function dispatchThresholdAlertIfNeeded(
     const extra = (org?.extra || {}) as Record<string, any>;
     const billingEmail = extra?.billing?.email || profile?.email;
     if (billingEmail && String(billingEmail).includes("@")) {
-      const appUrl = process.env.NEXT_PUBLIC_APP_URL || "https://care.synthycon.com";
+      const appUrl = process.env.NEXT_PUBLIC_APP_URL || "https://synthycon.com";
       const rendered = renderLowWalletAlertEmail({
         orgName: org?.name || "Synthycon Clinic",
         alertType,
@@ -232,7 +232,7 @@ export async function dispatchVoiceQuotaAlertIfNeeded(
     ]);
     const extra = (org?.extra || {}) as Record<string, any>;
     const billingEmail = extra?.billing?.email || profile?.email;
-    const appUrl = process.env.NEXT_PUBLIC_APP_URL || "https://care.synthycon.com";
+    const appUrl = process.env.NEXT_PUBLIC_APP_URL || "https://synthycon.com";
 
     if (billingEmail && String(billingEmail).includes("@")) {
       const safeOrgName = escapeHtml(org?.name || "Team");
@@ -323,7 +323,7 @@ export async function sendGstInvoiceEmailIfNeeded(params: {
   });
 
   const invoiceHtml = renderInvoiceHtml(invoiceData);
-  const appUrl = (process.env.NEXT_PUBLIC_APP_URL || "https://care.synthycon.com").replace(/\/+$/, "");
+  const appUrl = (process.env.NEXT_PUBLIC_APP_URL || "https://synthycon.com").replace(/\/+$/, "");
   const invoiceUrl = `${appUrl}/api/billing/invoices/${encodeURIComponent(params.referenceId)}`;
   const sender = resolveEmailSender({ orgName: "Synthycon Billing", orgExtra: null });
 

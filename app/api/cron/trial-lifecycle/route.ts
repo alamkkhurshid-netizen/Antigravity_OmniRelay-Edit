@@ -17,8 +17,8 @@ export async function runTrialLifecycleSweep(admin = createAdminClient()) {
   const { data: pendingNotices } = await admin
     .from("billing_notice_events")
     .select("id, organization_id, notice_type, metadata, scheduled_for")
-    .in("notice_type", ["trial_3_days", "trial_1_day", "trial_expired", "renewal_due"])
-    .eq("status", "pending")
+    .in("notice_type", ["trial_3_days", "trial_1_day", "trial_expired", "renewal_due", "payment_failed"])
+    .eq("status", "queued")
     .lte("scheduled_for", nowIso)
     .order("scheduled_for", { ascending: true })
     .limit(40);
@@ -41,22 +41,28 @@ export async function runTrialLifecycleSweep(admin = createAdminClient()) {
       const orgName = String(org?.name || "Synthycon Clinic");
       const extra = (org?.extra || {}) as Record<string, Record<string, unknown>>;
       const billingEmail = String(extra?.billing?.email || profile?.email || "");
-      const appUrl = process.env.NEXT_PUBLIC_APP_URL || "https://care.synthycon.com";
+      const appUrl = (process.env.NEXT_PUBLIC_APP_URL || "https://synthycon.com").replace(/\/+$/, "");
 
       const titleMap: Record<string, string> = {
         trial_3_days: "3 Days Left in Your 7-Day Free Trial",
         trial_1_day: "Final 24 Hours of Your 7-Day Free Trial",
         trial_expired: "Your 7-Day Free Trial Has Ended",
         renewal_due: "Subscription Renewal Due Soon",
+        payment_failed: "Action Required: Subscription Renewal Payment Failed",
       };
       const title = titleMap[notice.notice_type] || "Synthycon Billing Update";
-      const isUrgent = notice.notice_type === "trial_1_day" || notice.notice_type === "trial_expired";
+      const isUrgent =
+        notice.notice_type === "trial_1_day" ||
+        notice.notice_type === "trial_expired" ||
+        notice.notice_type === "payment_failed";
       const message =
-        notice.notice_type === "trial_expired"
-          ? `${orgName}'s 7-day trial has ended. Choose a monthly plan in Billing to keep patient bookings, WhatsApp reminders & AI workflows running.`
-          : notice.notice_type === "trial_1_day"
-            ? `Your 7-day free trial for ${orgName} ends in 24 hours. Activate your plan now to prevent any service pause.`
-            : `3 days remaining in ${orgName}'s 7-day free trial. Review your plan & top up your wallet anytime in Billing.`;
+        notice.notice_type === "payment_failed"
+          ? `${orgName}'s automatic subscription payment failed. Please update your payment method or clear dues within the grace window in Billing to avoid service interruption.`
+          : notice.notice_type === "trial_expired"
+            ? `${orgName}'s 7-day trial has ended. Choose a monthly plan in Billing to keep patient bookings, WhatsApp reminders & AI workflows running.`
+            : notice.notice_type === "trial_1_day"
+              ? `Your 7-day free trial for ${orgName} ends in 24 hours. Activate your plan now to prevent any service pause.`
+              : `3 days remaining in ${orgName}'s 7-day free trial. Review your plan & top up your wallet anytime in Billing.`;
 
       let emailOk = true;
       if (billingEmail.includes("@")) {

@@ -292,3 +292,54 @@ test("Synthycon +91 93304 83304 synthycon_auth_otp gates signup, forgot-password
   assert.match(trialRoute, /auto_detect_language/);
   assert.match(trialRoute, /supported_languages/);
 });
+
+test("360 subscription hardening: no false trial GST invoices, mandate-switch revocation after activation, period-end cancel grace, GST profile & webhook dedup", () => {
+  const sql360 = readRel("supabase/migrations/20261231090000_saas_subscription_360_hardening.sql");
+  assert.match(sql360, /AFTER INSERT OR UPDATE OF status, provider_payment_id ON public\.saas_billing_orders/);
+  assert.match(sql360, /v_is_trial_unpaid/);
+  assert.match(sql360, /SYN-/);
+  assert.match(sql360, /update_organization_billing_profile/);
+  assert.match(sql360, /v_is_trial_first_charge/);
+
+  const cleanupLib = readRel("lib/billing/mandate-cleanup.ts");
+  assert.match(cleanupLib, /revokeReplacedMandateIfNeeded/);
+  assert.match(cleanupLib, /notifyPaidSubscriptionInvoiceIfNeeded/);
+  assert.match(cleanupLib, /replaces_subscription_id/);
+
+  const webhookRoute = readRel("app/api/billing/webhook/route.ts");
+  assert.match(webhookRoute, /billing_webhook_events/);
+  assert.match(webhookRoute, /preserveUntilPeriodEnd:\s*transition === "cancelled"/);
+  assert.match(webhookRoute, /revokeReplacedMandateIfNeeded/);
+  assert.match(webhookRoute, /notifyPaidSubscriptionInvoiceIfNeeded/);
+
+  const verifyRoute = readRel("app/api/billing/verify/route.ts");
+  assert.match(verifyRoute, /revokeReplacedMandateIfNeeded/);
+  assert.match(verifyRoute, /notifyPaidSubscriptionInvoiceIfNeeded/);
+
+  const subLib = readRel("lib/billing/subscription.ts");
+  assert.match(subLib, /grace_ends_at:\s*gracePeriodEnd/);
+  assert.match(subLib, /preserveUntilPeriodEnd/);
+  assert.match(subLib, /level:\s*"past_due"/);
+  assert.match(subLib, /level:\s*"cancelling"/);
+
+  const cronRoute = readRel("app/api/cron/trial-lifecycle/route.ts");
+  assert.match(cronRoute, /\.eq\("status",\s*"queued"\)/);
+  assert.match(cronRoute, /"payment_failed"/);
+  assert.match(cronRoute, /https:\/\/synthycon\.com/);
+
+  const invoiceLib = readRel("lib/billing/invoice.ts");
+  assert.match(invoiceLib, /Synthy<span>con<\/span>/);
+  assert.doesNotMatch(invoiceLib, /Omni<span>Relay<\/span>/);
+
+  const gstCard = readRel("app/app/billing/gst-profile-card.tsx");
+  assert.match(gstCard, /\/api\/billing\/profile/);
+  assert.match(gstCard, /Place of Supply/);
+
+  const billingPage = readRel("app/app/billing/page.tsx");
+  assert.match(billingPage, /\/api\/billing\/invoices\//);
+  assert.match(billingPage, /GstProfileCard/);
+
+  const oemBilling = readRel("app/oem/billing/page.tsx");
+  assert.match(oemBilling, /Active SaaS MRR/);
+  assert.match(oemBilling, /Dunning Queue/);
+});

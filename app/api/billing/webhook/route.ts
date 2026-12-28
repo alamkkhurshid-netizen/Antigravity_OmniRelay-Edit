@@ -4,6 +4,7 @@ import { creditWallet } from "@/lib/billing/wallet";
 import { verifyCashfreeWebhookSignature } from "@/lib/billing/cashfree";
 import { sendGstInvoiceEmailIfNeeded } from "@/lib/billing/alerts";
 import { handleSubscriptionTransition } from "@/lib/billing/subscription";
+import { notifyPaidSubscriptionInvoiceIfNeeded, revokeReplacedMandateIfNeeded } from "@/lib/billing/mandate-cleanup";
 
 export async function POST(request: Request) {
   try {
@@ -78,6 +79,71 @@ export async function POST(request: Request) {
     let totalPaise = 0;
     let notesOrgId: string | undefined = undefined;
 
+    // 1b. Idempotent webhook event deduplication & audit ledger (billing_webhook_events)
+    const payloadDigest = crypto.createHash("sha256").update(rawBody).digest("hex");
+    const rawEventType = String(
+      isCashfree ? payload.type || payload.event || "cashfree.event" : payload.event || "razorpay.event"
+    );
+    const cfSubMeta = String(
+      payload.data?.subscription_details?.subscription_id ||
+        payload.data?.subscriptionDetails?.subscription_id ||
+        payload.data?.subscription_id ||
+        ""
+    );
+    const cfPayMeta = String(
+      payload.data?.payment?.cf_payment_id ||
+        payload.data?.payment_details?.cf_payment_id ||
+        payload.data?.payment_details?.payment_id ||
+        payload.data?.cf_payment_id ||
+        ""
+    );
+    const cfOrderMeta = String(payload.data?.order?.order_id || cfSubMeta || "");
+    const rzpHeaderId = request.headers.get("x-razorpay-event-id");
+    const rzpEntityPayId = String(payload.payload?.payment?.entity?.id || "");
+    const rzpEntityOrderId = String(
+      payload.payload?.payment?.entity?.order_id || payload.payload?.subscription?.entity?.id || ""
+    );
+
+    const providerEventId = isCashfree
+      ? `cf:${rawEventType}:${cfOrderMeta || "none"}:${cfPayMeta || String(payload.event_time || "") || payloadDigest.slice(0, 16)}`
+      : rzpHeaderId || `rzp:${rawEventType}:${rzpEntityOrderId || "none"}:${rzpEntityPayId || payloadDigest.slice(0, 16)}`;
+
+    const { data: existingWh } = await adminSupabase
+      .from("billing_webhook_events")
+      .select("id, status")
+      .eq("provider_event_id", providerEventId)
+      .maybeSingle();
+
+    if (existingWh?.status === "processed") {
+      return NextResponse.json({ received: true, duplicate: true, provider_event_id: providerEventId });
+    }
+
+    if (!existingWh) {
+      const { error: whInsertErr } = await adminSupabase.from("billing_webhook_events").insert({
+        provider: isCashfree ? "cashfree" : "razorpay",
+        provider_event_id: providerEventId,
+        event_type: rawEventType,
+        provider_order_id: (isCashfree ? cfOrderMeta : rzpEntityOrderId) || null,
+        provider_payment_id: (isCashfree ? cfPayMeta : rzpEntityPayId) || null,
+        payload_digest: payloadDigest,
+        status: "received",
+      });
+      if (whInsertErr && (whInsertErr as { code?: string }).code === "23505") {
+        return NextResponse.json({ received: true, duplicate: true, provider_event_id: providerEventId });
+      }
+    }
+
+    const markWebhookStatus = async (status: "processed" | "ignored" | "failed", failureReason?: string) => {
+      await adminSupabase
+        .from("billing_webhook_events")
+        .update({
+          status,
+          failure_reason: failureReason || null,
+          processed_at: new Date().toISOString(),
+        })
+        .eq("provider_event_id", providerEventId);
+    };
+
     // --- CASE A: CASHFREE WEBHOOK ---
     if (isCashfree) {
       const type = String(payload.type || payload.event || "");
@@ -115,6 +181,8 @@ export async function POST(request: Request) {
                 p_branch_count: Number(orderMeta.branch_count || 1),
                 p_include_geo_addon: Boolean(orderMeta.include_geo_addon),
               });
+              await revokeReplacedMandateIfNeeded(adminSupabase, orgIdForSub, subId);
+              await markWebhookStatus("processed");
               return NextResponse.json({ success: true, event: type, trial_mandate_authorized: true });
             }
             if (subStatus === "ACTIVE") {
@@ -123,6 +191,13 @@ export async function POST(request: Request) {
                 p_provider_order_id: subId,
                 p_provider_payment_id: cfAuthPayId,
               });
+              await revokeReplacedMandateIfNeeded(adminSupabase, orgIdForSub, subId);
+              await notifyPaidSubscriptionInvoiceIfNeeded(adminSupabase, {
+                organizationId: orgIdForSub,
+                providerOrderId: subId,
+                providerPaymentId: cfAuthPayId,
+              });
+              await markWebhookStatus("processed");
               return NextResponse.json({ success: true, event: type, organization_id: orgIdForSub });
             }
           }
@@ -135,16 +210,33 @@ export async function POST(request: Request) {
             if (renewErr) {
               await handleSubscriptionTransition(orgIdForSub, "payment_succeeded");
             }
+            await revokeReplacedMandateIfNeeded(adminSupabase, orgIdForSub, subId);
+            await notifyPaidSubscriptionInvoiceIfNeeded(adminSupabase, {
+              organizationId: orgIdForSub,
+              providerOrderId: subId,
+              providerPaymentId: cfPayId,
+            });
+            await markWebhookStatus("processed");
             return NextResponse.json({ success: true, event: type, organization_id: orgIdForSub });
           }
           if (type === "SUBSCRIPTION_PAYMENT_FAILED") {
+            const failReason = String(
+              payDetails.failure_reason ||
+                payload.data?.failure_details?.failure_reason ||
+                "Cashfree recurring charge failed"
+            );
             const dunning = await handleSubscriptionTransition(orgIdForSub, "payment_failed", {
-              failureReason: String(
-                payDetails.failure_reason ||
-                  payload.data?.failure_details?.failure_reason ||
-                  "Cashfree recurring charge failed"
-              ),
+              failureReason: failReason,
             });
+            await adminSupabase.from("billing_notice_events").insert({
+              organization_id: orgIdForSub,
+              notice_type: "payment_failed",
+              channel: "in_app",
+              status: "queued",
+              scheduled_for: new Date().toISOString(),
+              metadata: { subscription_id: subId, failure_reason: failReason },
+            });
+            await markWebhookStatus("processed");
             return NextResponse.json({ success: true, event: type, dunning });
           }
           if (
@@ -154,15 +246,20 @@ export async function POST(request: Request) {
           ) {
             if (["CANCELLED", "CUSTOMER_CANCELLED", "EXPIRED", "PAUSED", "ON_HOLD"].includes(subStatus) || type === "SUBSCRIPTION_CANCELLED") {
               const transition = subStatus === "ON_HOLD" ? "payment_failed" : "cancelled";
-              const dunning = await handleSubscriptionTransition(orgIdForSub, transition);
+              const dunning = await handleSubscriptionTransition(orgIdForSub, transition, {
+                preserveUntilPeriodEnd: transition === "cancelled",
+              });
+              await markWebhookStatus("processed");
               return NextResponse.json({ success: true, event: type, dunning });
             }
           }
         }
+        await markWebhookStatus("ignored");
         return NextResponse.json({ received: true, event: type });
       }
 
       if (type !== "PAYMENT_SUCCESS_WEBHOOK" && type !== "payment.success") {
+        await markWebhookStatus("ignored");
         return NextResponse.json({ received: true, ignored_type: type });
       }
       const orderData = payload.data?.order || {};
@@ -203,6 +300,8 @@ export async function POST(request: Request) {
               p_branch_count: Number(orderMeta.branch_count || 1),
               p_include_geo_addon: Boolean(orderMeta.include_geo_addon),
             });
+            await revokeReplacedMandateIfNeeded(adminSupabase, orgIdForSub, subId);
+            await markWebhookStatus("processed");
             return NextResponse.json({ success: true, event: rzpEvent, trial_mandate_authorized: true });
           }
 
@@ -215,9 +314,17 @@ export async function POST(request: Request) {
             if (actErr) {
               await handleSubscriptionTransition(orgIdForSub, "payment_succeeded");
             }
+            await revokeReplacedMandateIfNeeded(adminSupabase, orgIdForSub, subId);
+            await notifyPaidSubscriptionInvoiceIfNeeded(adminSupabase, {
+              organizationId: orgIdForSub,
+              providerOrderId: subId,
+              providerPaymentId: payId,
+            });
+            await markWebhookStatus("processed");
             return NextResponse.json({ success: true, event: rzpEvent, organization_id: orgIdForSub });
           }
         }
+        await markWebhookStatus("ignored");
         return NextResponse.json({ received: true, event: rzpEvent });
       }
       if (rzpEvent === "payment.failed" || rzpEvent === "subscription.halted" || rzpEvent === "subscription.cancelled") {
@@ -226,15 +333,19 @@ export async function POST(request: Request) {
         const noteKind = String(entity.notes?.kind || "");
         const noteSource = String(entity.notes?.source || "");
         if (noteKind === "wallet_topup" || (rzpEvent === "payment.failed" && noteSource !== "Synthycon SaaS")) {
+          await markWebhookStatus("ignored");
           return NextResponse.json({ received: true, ignored_non_saas_failure: true });
         }
         if (rzpOrgId) {
           const transition = rzpEvent === "subscription.cancelled" ? "cancelled" : "payment_failed";
           const dunning = await handleSubscriptionTransition(String(rzpOrgId), transition, {
             failureReason: String(entity.error_description || rzpEvent),
+            preserveUntilPeriodEnd: transition === "cancelled",
           });
+          await markWebhookStatus("processed");
           return NextResponse.json({ success: true, event: rzpEvent, dunning });
         }
+        await markWebhookStatus("ignored");
         return NextResponse.json({ received: true, ignored_event: rzpEvent });
       }
       if (rzpEvent !== "payment.captured") {
@@ -284,8 +395,16 @@ export async function POST(request: Request) {
       });
       if (actError) {
         console.error("[Billing Webhook] SaaS activation failed:", actError);
+        await markWebhookStatus("failed", actError.message);
         return NextResponse.json({ error: actError.message }, { status: 400 });
       }
+      await revokeReplacedMandateIfNeeded(adminSupabase, saasOrder.organization_id, orderId);
+      await notifyPaidSubscriptionInvoiceIfNeeded(adminSupabase, {
+        organizationId: saasOrder.organization_id,
+        providerOrderId: orderId,
+        providerPaymentId: paymentId,
+      });
+      await markWebhookStatus("processed");
       return NextResponse.json({ success: true, saas_subscription: activation });
     }
 
@@ -435,6 +554,7 @@ export async function POST(request: Request) {
       }).catch(() => {});
     }
 
+    await markWebhookStatus("processed");
     return NextResponse.json({
       success: true,
       credited: !creditResult.alreadyProcessed,

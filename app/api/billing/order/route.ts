@@ -65,10 +65,16 @@ export async function POST(request: Request) {
       : `${appBaseUrl}/app/billing?subscription_id={subscription_id}`;
   const customerGstin = input.gstin?.trim().toUpperCase().slice(0, 20) || null;
   const admin = createAdminClient(supabaseUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
-  const [{ data: plan }, { data: ownerProfile }] = await Promise.all([
+  const [{ data: plan }, { data: ownerProfile }, { data: existingEnt }] = await Promise.all([
     admin.from("saas_plans").select("id,name,monthly_price_paise,currency,conversations_quota").eq("id", String(input.plan_id ?? "")).eq("active", true).maybeSingle(),
     admin.from("onboarding_profiles").select("primary_phone").eq("organization_id", organization.id).maybeSingle(),
+    admin.from("entitlements").select("mandate_subscription_id,mandate_gateway,mandate_status").eq("organization_id", organization.id).maybeSingle(),
   ]);
+  const priorMandateId =
+    existingEnt?.mandate_subscription_id && existingEnt?.mandate_status !== "cancelled"
+      ? String(existingEnt.mandate_subscription_id)
+      : null;
+  const priorMandateGateway = existingEnt?.mandate_gateway ? String(existingEnt.mandate_gateway) : null;
   const ownerPhone = ownerProfile?.primary_phone || undefined;
   if (!plan) return NextResponse.json({ error: "Select an available plan." }, { status: 400 });
 
@@ -143,6 +149,8 @@ export async function POST(request: Request) {
       geo_addon_paise: quote.geoAddonPaise,
       extra_branch_paise: quote.extraBranchPaise,
       bundle_savings_paise: quote.bundleSavingsPaise,
+      replaces_subscription_id: priorMandateId,
+      replaces_gateway: priorMandateGateway,
     },
   }).select("id").single();
 
@@ -196,6 +204,8 @@ export async function POST(request: Request) {
               geo_addon_paise: quote.geoAddonPaise,
               extra_branch_paise: quote.extraBranchPaise,
               bundle_savings_paise: quote.bundleSavingsPaise,
+              replaces_subscription_id: priorMandateId,
+              replaces_gateway: priorMandateGateway,
             },
           })
           .eq("id", billingOrder.id);
@@ -316,6 +326,8 @@ export async function POST(request: Request) {
             geo_addon_paise: quote.geoAddonPaise,
             extra_branch_paise: quote.extraBranchPaise,
             bundle_savings_paise: quote.bundleSavingsPaise,
+            replaces_subscription_id: priorMandateId,
+            replaces_gateway: priorMandateGateway,
           },
         })
         .eq("id", billingOrder.id);

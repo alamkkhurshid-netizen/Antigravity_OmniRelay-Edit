@@ -303,7 +303,7 @@ export function AppShell({
   workspaceLogoUrl?: string | null;
   workspacePlanLabel?: string;
   copilotAllowed?: boolean;
-  trialBanner?: { level: "trial" | "expired"; title: string; detail: string; href: string } | null;
+  trialBanner?: { level: "trial" | "expired" | "past_due" | "cancelling"; title: string; detail: string; href: string } | null;
   voiceAlertBanner?: { level: "warning" | "critical"; title: string; detail: string; href: string } | null;
   resumeOnboarding?: {
     organizationId: string;
@@ -910,9 +910,11 @@ export function AppShell({
         {trialBanner && (
           <section
             className={`mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-4 py-3 shadow-xs ${
-              trialBanner.level === "expired"
+              trialBanner.level === "expired" || trialBanner.level === "past_due"
                 ? "border-rose-200 bg-rose-50/95 text-rose-950"
-                : "border-indigo-200 bg-indigo-50/90 text-indigo-950"
+                : trialBanner.level === "cancelling"
+                  ? "border-amber-200 bg-amber-50/95 text-amber-950"
+                  : "border-indigo-200 bg-indigo-50/90 text-indigo-950"
             }`}
             role="status"
           >
@@ -920,12 +922,20 @@ export function AppShell({
               <div className="flex flex-wrap items-center gap-2">
                 <span
                   className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider ${
-                    trialBanner.level === "expired"
+                    trialBanner.level === "expired" || trialBanner.level === "past_due"
                       ? "bg-rose-600 text-white"
-                      : "bg-[#2E37A4] text-white"
+                      : trialBanner.level === "cancelling"
+                        ? "bg-amber-600 text-white"
+                        : "bg-[#2E37A4] text-white"
                   }`}
                 >
-                  {trialBanner.level === "expired" ? "Trial Ended" : "7-Day Trial"}
+                  {trialBanner.level === "past_due"
+                    ? "Payment Due"
+                    : trialBanner.level === "expired"
+                      ? "Action Needed"
+                      : trialBanner.level === "cancelling"
+                        ? "Auto-Debit Off"
+                        : "7-Day Trial"}
                 </span>
                 <b className="text-sm font-bold">{trialBanner.title}</b>
               </div>
@@ -934,12 +944,20 @@ export function AppShell({
             <Link
               href={trialBanner.href}
               className={`shrink-0 rounded-xl px-4 py-2 text-xs font-bold text-white shadow-xs transition ${
-                trialBanner.level === "expired"
+                trialBanner.level === "expired" || trialBanner.level === "past_due"
                   ? "bg-rose-600 hover:bg-rose-700"
-                  : "bg-[#2E37A4] hover:bg-[#232a82]"
+                  : trialBanner.level === "cancelling"
+                    ? "bg-amber-600 hover:bg-amber-700"
+                    : "bg-[#2E37A4] hover:bg-[#232a82]"
               }`}
             >
-              {trialBanner.level === "expired" ? "Activate Plan" : "Choose / Activate Plan"}
+              {trialBanner.level === "past_due"
+                ? "Pay Now / Fix Mandate"
+                : trialBanner.level === "expired"
+                  ? "Activate Plan"
+                  : trialBanner.level === "cancelling"
+                    ? "View Billing"
+                    : "Choose / Activate Plan"}
             </Link>
           </section>
         )}

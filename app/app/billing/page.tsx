@@ -6,6 +6,7 @@ import { BillingControls } from "./billing-controls";
 import { ActiveWallet } from "./active-wallet";
 import { BillingTabs } from "./billing-tabs";
 import { CancelMandateCard } from "./cancel-mandate-card";
+import { GstProfileCard } from "./gst-profile-card";
 
 export default async function BillingPage({
   searchParams,
@@ -29,18 +30,26 @@ export default async function BillingPage({
     { data: usage }, 
     { data: rates },
     { data: wallet },
-    { data: tier }
+    { data: tier },
+    { data: orgProfile }
   ] = await Promise.all([
     supabase.from("entitlements").select("plan_id,status,trial_started_at,trial_ends_at,current_period_end,conversations_quota,mandate_status,mandate_gateway,cancel_at_period_end").eq("organization_id", organization.id).maybeSingle(),
     supabase.from("saas_plans").select("id,name,monthly_price_paise,max_locations,max_seats,conversations_quota,voice_minutes_quota,overage_rate_paise,features").eq("active",true).order("display_order"),
-    supabase.from("saas_billing_orders").select("id,plan_id,amount_paise,status,paid_at,created_at,period_end").eq("organization_id",organization.id).order("created_at",{ascending:false}).limit(8),
+    supabase.from("saas_billing_orders").select("id,plan_id,amount_paise,status,paid_at,created_at,period_end,provider_payment_id,metadata").eq("organization_id",organization.id).order("created_at",{ascending:false}).limit(8),
     supabase.from("billing_notice_events").select("id,notice_type,status,scheduled_for").eq("organization_id",organization.id).lte("scheduled_for",new Date().toISOString()).order("scheduled_for",{ascending:false}).limit(5),
-    supabase.from("saas_invoices").select("id,invoice_number,plan_id,total_paise,status,issued_at,period_start,period_end").eq("organization_id",organization.id).order("issued_at",{ascending:false}).limit(8),
+    supabase.from("saas_invoices").select("id,billing_order_id,invoice_number,plan_id,total_paise,status,issued_at,period_start,period_end").eq("organization_id",organization.id).order("issued_at",{ascending:false}).limit(8),
     supabase.from("operational_usage_events").select("id,source_type,message_category,delivery_status,estimated_total_paise,occurred_at,metadata").eq("organization_id",organization.id).order("occurred_at",{ascending:false}).limit(30),
     supabase.from("whatsapp_rate_cards").select("message_category,base_rate_paise,platform_fee_paise,source_version,verification_status").eq("channel","whatsapp").eq("country_code","IN").in("verification_status",["draft","verified"]),
     supabase.schema("billing").from("tenant_wallets").select("balance_paise,warning_threshold_paise").eq("organization_id",organization.id).maybeSingle(),
-    supabase.schema("billing").from("tenant_pricing_tiers").select("tier_name,markup_percentage").eq("organization_id",organization.id).maybeSingle()
+    supabase.schema("billing").from("tenant_pricing_tiers").select("tier_name,markup_percentage").eq("organization_id",organization.id).maybeSingle(),
+    supabase.from("onboarding_profiles").select("email,primary_phone").eq("organization_id",organization.id).maybeSingle()
   ]);
+  const orgBillingMeta = ((organization.extra as { billing?: Record<string, string> } | null)?.billing) || {};
+  const realPaidOrders = (orders ?? []).filter((o) => {
+    const meta = (o.metadata || {}) as Record<string, unknown>;
+    const isTrialAuthOnly = meta.trial_mandate === true && !o.provider_payment_id;
+    return !isTrialAuthOnly && o.status === "paid";
+  });
   const accessEnd=entitlement?.status==="active"?entitlement.current_period_end:entitlement?.trial_ends_at;
   const endLabel=accessEnd?new Intl.DateTimeFormat("en-IN",{day:"numeric",month:"long",year:"numeric"}).format(new Date(accessEnd)):null;
   const activePlanObj=(plans??[]).find((p)=>p.id===entitlement?.plan_id);
@@ -100,7 +109,7 @@ export default async function BillingPage({
     <BillingTabs
       defaultTab={defaultTab}
       plansCount={(plans ?? []).length}
-      invoicesCount={invoices?.length ?? orders?.length ?? 0}
+      invoicesCount={invoices?.length ?? realPaidOrders.length ?? 0}
       overviewContent={
         <ActiveWallet
           wallet={wallet ?? null}
@@ -128,17 +137,80 @@ export default async function BillingPage({
         </>
       }
       invoicesContent={
-        <div className="grid gap-5 md:grid-cols-2">
-          <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs space-y-3">
-            <span className="text-xs font-bold uppercase tracking-wider text-[#2E37A4]">INVOICES &amp; PAYMENTS</span>
-            <h3 className="text-lg font-bold text-slate-900">{invoices?.length??0} paid invoices</h3>
-            {invoices?.length?invoices.map(invoice=><div className="flex items-center justify-between gap-2 rounded-xl border border-slate-100 bg-slate-50/80 p-3" key={invoice.id}><div className="min-w-0"><b className="text-sm text-slate-900">{invoice.invoice_number}</b><small className="block text-xs text-slate-500">{invoice.plan_id.replaceAll("_"," ")} · {new Intl.DateTimeFormat("en-IN",{day:"numeric",month:"short",year:"numeric"}).format(new Date(invoice.issued_at))}</small></div><div className="flex items-center gap-3"><span className="font-bold text-slate-900">₹{invoice.total_paise/100}</span><i className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-bold not-italic uppercase text-emerald-800">{invoice.status}</i></div></div>):orders?.length?orders.map(order=><div className="flex items-center justify-between gap-2 rounded-xl border border-slate-100 bg-slate-50/80 p-3" key={order.id}><div className="min-w-0"><b className="text-sm text-slate-900">{order.plan_id.replaceAll("_"," ")}</b><small className="block text-xs text-slate-500">{new Intl.DateTimeFormat("en-IN",{day:"numeric",month:"short",year:"numeric"}).format(new Date(order.created_at))}</small></div><div className="flex items-center gap-3"><span className="font-bold text-slate-900">₹{order.amount_paise/100}</span><i className="rounded-full bg-slate-200 px-2.5 py-0.5 text-xs font-bold not-italic uppercase text-slate-700">{order.status}</i></div></div>):<p className="text-sm text-slate-500">No subscription payments recorded yet.</p>}
-          </article>
-          <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs space-y-3">
-            <span className="text-xs font-bold uppercase tracking-wider text-[#0F766E]">REMINDER CENTRE</span>
-            <h3 className="text-lg font-bold text-slate-900">{notices?.length??0} billing notices</h3>
-            {notices?.length?notices.map(notice=><div className="flex items-center justify-between gap-2 rounded-xl border border-slate-100 bg-slate-50/80 p-3" key={notice.id}><div className="min-w-0"><b className="text-sm text-slate-900">{notice.notice_type.replaceAll("_"," ")}</b><small className="block text-xs text-slate-500">{new Intl.DateTimeFormat("en-IN",{day:"numeric",month:"short"}).format(new Date(notice.scheduled_for))}</small></div><i className="rounded-full bg-slate-200 px-2.5 py-0.5 text-xs font-bold not-italic uppercase text-slate-700">{notice.status}</i></div>):<p className="text-sm text-slate-500">Nothing needs your attention.</p>}
-          </article>
+        <div className="space-y-5">
+          <GstProfileCard
+            initialGstin={orgBillingMeta.gstin || ""}
+            initialStateCode={orgBillingMeta.state_code || "19"}
+            initialEmail={orgBillingMeta.email || orgProfile?.email || ""}
+            initialAddress={orgBillingMeta.address || ""}
+            initialPhone={orgBillingMeta.phone || orgProfile?.primary_phone || ""}
+          />
+          <div className="grid gap-5 md:grid-cols-2">
+            <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs space-y-3">
+              <span className="text-xs font-bold uppercase tracking-wider text-[#2E37A4]">INVOICES &amp; PAYMENTS</span>
+              <h3 className="text-lg font-bold text-slate-900">{invoices?.length ?? realPaidOrders.length} paid invoices</h3>
+              {invoices?.length ? invoices.map((invoice) => (
+                <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-100 bg-slate-50/80 p-3" key={invoice.id}>
+                  <div className="min-w-0">
+                    <b className="text-sm text-slate-900">{invoice.invoice_number}</b>
+                    <small className="block text-xs text-slate-500">
+                      {invoice.plan_id.replaceAll("_", " ")} · {new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric" }).format(new Date(invoice.issued_at))}
+                    </small>
+                  </div>
+                  <div className="flex items-center gap-2.5">
+                    <span className="font-bold text-slate-900">₹{(invoice.total_paise / 100).toLocaleString("en-IN")}</span>
+                    <a
+                      href={`/api/billing/invoices/${encodeURIComponent(invoice.billing_order_id)}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-[#2E37A4] hover:bg-[#EEF0FA]"
+                    >
+                      Print / PDF
+                    </a>
+                  </div>
+                </div>
+              )) : realPaidOrders.length ? realPaidOrders.map((order) => (
+                <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-100 bg-slate-50/80 p-3" key={order.id}>
+                  <div className="min-w-0">
+                    <b className="text-sm text-slate-900">{order.plan_id.replaceAll("_", " ")}</b>
+                    <small className="block text-xs text-slate-500">
+                      {new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric" }).format(new Date(order.paid_at || order.created_at))}
+                    </small>
+                  </div>
+                  <div className="flex items-center gap-2.5">
+                    <span className="font-bold text-slate-900">₹{(order.amount_paise / 100).toLocaleString("en-IN")}</span>
+                    <a
+                      href={`/api/billing/invoices/${encodeURIComponent(order.id)}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-[#2E37A4] hover:bg-[#EEF0FA]"
+                    >
+                      Print / PDF
+                    </a>
+                  </div>
+                </div>
+              )) : (
+                <p className="text-sm text-slate-500">
+                  {entitlement?.status === "trialing"
+                    ? "Your 7-day free trial is active (₹0 billed). Your first GST Tax Invoice will appear here after Day 7."
+                    : "No subscription payments recorded yet."}
+                </p>
+              )}
+            </article>
+            <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs space-y-3">
+              <span className="text-xs font-bold uppercase tracking-wider text-[#0F766E]">REMINDER CENTRE</span>
+              <h3 className="text-lg font-bold text-slate-900">{notices?.length ?? 0} billing notices</h3>
+              {notices?.length ? notices.map((notice) => (
+                <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-100 bg-slate-50/80 p-3" key={notice.id}>
+                  <div className="min-w-0">
+                    <b className="text-sm text-slate-900">{notice.notice_type.replaceAll("_", " ")}</b>
+                    <small className="block text-xs text-slate-500">{new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short" }).format(new Date(notice.scheduled_for))}</small>
+                  </div>
+                  <i className="rounded-full bg-slate-200 px-2.5 py-0.5 text-xs font-bold not-italic uppercase text-slate-700">{notice.status}</i>
+                </div>
+              )) : <p className="text-sm text-slate-500">Nothing needs your attention.</p>}
+            </article>
+          </div>
         </div>
       }
     />

@@ -240,7 +240,7 @@ export function renderInvoiceHtml(inv: InvoiceData): string {
   <div class="invoice-box">
     <div class="header-row">
       <div>
-        <div class="brand">Omni<span>Relay</span></div>
+        <div class="brand">Synthy<span>con</span></div>
         <p style="margin: 4px 0 0; font-size: 12px; color: #64748b;">${esc(inv.supplier.legalName)}</p>
       </div>
       <div class="invoice-badge">

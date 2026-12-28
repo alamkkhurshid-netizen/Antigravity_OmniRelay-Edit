@@ -711,9 +711,37 @@ export async function consumeMonthlyFeatureQuota(params: {
 export function buildTrialBanner(params: {
   status?: string | null;
   trialEndsAt?: string | null;
+  currentPeriodEnd?: string | null;
+  graceEndsAt?: string | null;
+  cancelAtPeriodEnd?: boolean;
   planId: string;
   planLabel: string;
-}): { level: "trial" | "expired"; title: string; detail: string; href: string } | null {
+}): { level: "trial" | "expired" | "past_due" | "cancelling"; title: string; detail: string; href: string } | null {
+  if (params.status === "past_due") {
+    const graceMs = params.graceEndsAt ? new Date(params.graceEndsAt).getTime() : 0;
+    const daysLeft = graceMs > Date.now() ? Math.max(1, Math.ceil((graceMs - Date.now()) / 86_400_000)) : 0;
+    return {
+      level: "past_due",
+      title: `Renewal Payment Failed (${params.planLabel})`,
+      detail:
+        daysLeft > 0
+          ? `Grace window active for ${daysLeft} more day${daysLeft === 1 ? "" : "s"}. Complete payment or update your AutoPay mandate in Billing to prevent service pause.`
+          : "Grace window is ending. Complete payment immediately in Billing to keep Voice AI, WhatsApp & bookings running.",
+      href: `/app/billing?plan=${encodeURIComponent(params.planId)}`,
+    };
+  }
+  if (params.cancelAtPeriodEnd && (params.status === "trialing" || params.status === "active")) {
+    const endIso = params.status === "trialing" ? params.trialEndsAt : params.currentPeriodEnd;
+    const endLabel = endIso
+      ? new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric" }).format(new Date(endIso))
+      : "cycle end";
+    return {
+      level: "cancelling",
+      title: `Auto-Debit Cancelled · Access Open Until ${endLabel} (${params.planLabel})`,
+      detail: "₹0 future auto-debits will be charged. You can re-activate or switch plans anytime in Billing.",
+      href: `/app/billing?plan=${encodeURIComponent(params.planId)}`,
+    };
+  }
   if (params.status === "trialing" && params.trialEndsAt) {
     const msLeft = new Date(params.trialEndsAt).getTime() - Date.now();
     const daysLeft = Math.max(0, Math.ceil(msLeft / 86_400_000));
@@ -732,10 +760,10 @@ export function buildTrialBanner(params: {
       href: `/app/billing?plan=${encodeURIComponent(params.planId)}`,
     };
   }
-  if (params.status === "expired" || params.status === "suspended") {
+  if (params.status === "expired" || params.status === "suspended" || params.status === "cancelled") {
     return {
       level: "expired",
-      title: `Subscription ${params.status === "suspended" ? "Suspended" : "Expired"} (${params.planLabel})`,
+      title: `Subscription ${params.status === "suspended" ? "Suspended" : params.status === "cancelled" ? "Cancelled" : "Expired"} (${params.planLabel})`,
       detail: "Renew or select a monthly plan in Billing to restore full automations.",
       href: `/app/billing?plan=${encodeURIComponent(params.planId)}`,
     };
@@ -875,14 +903,14 @@ export type DunningTransition = "payment_failed" | "payment_succeeded" | "cancel
 export async function handleSubscriptionTransition(
   organizationId: string,
   event: DunningTransition,
-  metadata: { newPlanId?: SubscriptionPlanId; failureReason?: string } = {}
+  metadata: { newPlanId?: SubscriptionPlanId; failureReason?: string; preserveUntilPeriodEnd?: boolean } = {}
 ) {
   const { createAdminClient } = await import("../supabase/admin");
   const admin = createAdminClient();
 
   const { data: ent } = await admin
     .from("entitlements")
-    .select("status, plan_id, extra")
+    .select("status, plan_id, extra, trial_ends_at, current_period_end, mandate_subscription_id, mandate_status")
     .eq("organization_id", organizationId)
     .single();
 
@@ -944,6 +972,7 @@ export async function handleSubscriptionTransition(
       .from("entitlements")
       .update({
         status: newStatus,
+        grace_ends_at: gracePeriodEnd,
         extra: {
           ...extra,
           dunning: {
@@ -981,10 +1010,40 @@ export async function handleSubscriptionTransition(
   }
 
   if (event === "cancelled") {
+    const activeEndIso = ent?.status === "trialing" ? ent?.trial_ends_at : ent?.current_period_end;
+    const stillWithinPaidOrTrialWindow =
+      Boolean(metadata.preserveUntilPeriodEnd) &&
+      (ent?.status === "trialing" || ent?.status === "active") &&
+      Boolean(activeEndIso) &&
+      new Date(String(activeEndIso)).getTime() > now.getTime();
+
+    if (stillWithinPaidOrTrialWindow) {
+      await admin
+        .from("entitlements")
+        .update({
+          mandate_status: ent?.mandate_subscription_id ? "cancelled" : ent?.mandate_status,
+          cancel_at_period_end: true,
+          extra: {
+            ...extra,
+            cancelled_at: (extra as Record<string, unknown>).cancelled_at || now.toISOString(),
+          },
+        })
+        .eq("organization_id", organizationId);
+
+      return {
+        success: true,
+        status: ent?.status,
+        cancel_at_period_end: true,
+        access_until: activeEndIso,
+      };
+    }
+
     await admin
       .from("entitlements")
       .update({
         status: "cancelled",
+        mandate_status: ent?.mandate_subscription_id ? "cancelled" : ent?.mandate_status,
+        cancel_at_period_end: true,
         extra: {
           ...extra,
           cancelled_at: now.toISOString(),

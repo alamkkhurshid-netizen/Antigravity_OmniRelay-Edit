@@ -4,6 +4,7 @@ import { getWorkspace } from "@/lib/workspace";
 import { supabaseUrl } from "@/lib/supabase/config";
 import { getCashfreeOrder, getCashfreeOrderPayments, getCashfreeSubscription } from "@/lib/billing/cashfree";
 import { getRazorpaySubscription } from "@/lib/billing/razorpay";
+import { notifyPaidSubscriptionInvoiceIfNeeded, revokeReplacedMandateIfNeeded } from "@/lib/billing/mandate-cleanup";
 
 async function hmac(message: string, secret: string) {
   const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
@@ -67,6 +68,7 @@ export async function POST(request: Request) {
           p_include_geo_addon: Boolean(meta.include_geo_addon),
         });
         if (trialErr) return NextResponse.json({ error: trialErr.message }, { status: 400 });
+        await revokeReplacedMandateIfNeeded(admin, organization.id, cfSubId);
         return NextResponse.json({ ok: true, trial: trialData, mandate_status: "authorized" }, { headers: { "Cache-Control": "no-store" } });
       }
 
@@ -83,6 +85,12 @@ export async function POST(request: Request) {
         p_provider_payment_id: `cf_sub_${cfSubId}`,
       });
       if (actErr) return NextResponse.json({ error: actErr.message }, { status: 400 });
+      await revokeReplacedMandateIfNeeded(admin, organization.id, cfSubId);
+      await notifyPaidSubscriptionInvoiceIfNeeded(admin, {
+        organizationId: organization.id,
+        providerOrderId: cfSubId,
+        providerPaymentId: `cf_sub_${cfSubId}`,
+      });
       return NextResponse.json(actData, { headers: { "Cache-Control": "no-store" } });
     } catch (err) {
       return NextResponse.json({ error: err instanceof Error ? err.message : "Could not verify Cashfree mandate." }, { status: 502 });
@@ -129,6 +137,7 @@ export async function POST(request: Request) {
           p_include_geo_addon: Boolean(meta.include_geo_addon),
         });
         if (trialErr) return NextResponse.json({ error: trialErr.message }, { status: 400 });
+        await revokeReplacedMandateIfNeeded(admin, organization.id, rzpSubId);
         return NextResponse.json({ ok: true, trial: trialData, mandate_status: "authorized" }, { headers: { "Cache-Control": "no-store" } });
       }
 
@@ -149,6 +158,12 @@ export async function POST(request: Request) {
         p_provider_payment_id: paymentId,
       });
       if (actErr) return NextResponse.json({ error: actErr.message }, { status: 400 });
+      await revokeReplacedMandateIfNeeded(admin, organization.id, rzpSubId);
+      await notifyPaidSubscriptionInvoiceIfNeeded(admin, {
+        organizationId: organization.id,
+        providerOrderId: rzpSubId,
+        providerPaymentId: paymentId,
+      });
       return NextResponse.json(actData, { headers: { "Cache-Control": "no-store" } });
     } catch (err) {
       return NextResponse.json({ error: err instanceof Error ? err.message : "Could not verify Razorpay subscription." }, { status: 502 });
@@ -185,6 +200,12 @@ export async function POST(request: Request) {
       });
 
       if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+      await revokeReplacedMandateIfNeeded(admin, organization.id, cfOrderId);
+      await notifyPaidSubscriptionInvoiceIfNeeded(admin, {
+        organizationId: organization.id,
+        providerOrderId: cfOrderId,
+        providerPaymentId: paymentId,
+      });
       return NextResponse.json(data, { headers: { "Cache-Control": "no-store" } });
     } catch (cfErr) {
       const msg = cfErr instanceof Error ? cfErr.message : "Failed to verify Cashfree order";
@@ -221,5 +242,11 @@ export async function POST(request: Request) {
   }
   const { data, error } = await admin.rpc("activate_saas_subscription", { p_provider_order_id: orderId, p_provider_payment_id: paymentId });
   if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+  await revokeReplacedMandateIfNeeded(admin, organization.id, orderId);
+  await notifyPaidSubscriptionInvoiceIfNeeded(admin, {
+    organizationId: organization.id,
+    providerOrderId: orderId,
+    providerPaymentId: paymentId,
+  });
   return NextResponse.json(data, { headers: { "Cache-Control": "no-store" } });
 }

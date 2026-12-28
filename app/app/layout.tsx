@@ -113,7 +113,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
       ? supabase.from("onboarding_profiles").select("business_category,business_name,primary_phone,clinic_mode,onboarding_state,created_at").eq("organization_id", organization.id).maybeSingle()
       : Promise.resolve({ data: null }),
     organization?.id
-      ? supabase.from("entitlements").select("plan_id,status,trial_ends_at,voice_minutes_used,voice_minutes_quota_override,mandate_status").eq("organization_id", organization.id).maybeSingle()
+      ? supabase.from("entitlements").select("plan_id,status,trial_ends_at,current_period_end,grace_ends_at,cancel_at_period_end,voice_minutes_used,voice_minutes_quota_override,mandate_status").eq("organization_id", organization.id).maybeSingle()
       : Promise.resolve({ data: null }),
     cachedPlans !== null
       ? Promise.resolve({ data: cachedPlans })
@@ -207,6 +207,9 @@ export default async function DashboardLayout({ children }: { children: React.Re
       ? buildTrialBanner({
           status: entitlement.status,
           trialEndsAt: entitlement.trial_ends_at,
+          currentPeriodEnd: (entitlement as { current_period_end?: string | null }).current_period_end ?? null,
+          graceEndsAt: (entitlement as { grace_ends_at?: string | null }).grace_ends_at ?? null,
+          cancelAtPeriodEnd: Boolean((entitlement as { cancel_at_period_end?: boolean }).cancel_at_period_end),
           planId,
           planLabel: workspacePlanLabel,
         })
