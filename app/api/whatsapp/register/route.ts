@@ -491,6 +491,11 @@ export async function POST(request: Request) {
             active: true,
           });
         }
+
+        const { syncClinicStandardTemplates } = await import("@/lib/whatsapp/meta-template-sync");
+        await syncClinicStandardTemplates(adminClient, organization.id).catch((tplErr) => {
+          console.warn("Auto template sync after WhatsApp registration failed (non-fatal):", tplErr);
+        });
       } catch (provErr) {
         console.warn("Auto-provisioning concierge foundation error (non-fatal):", provErr);
       }

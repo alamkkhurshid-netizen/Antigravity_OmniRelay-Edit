@@ -20,7 +20,7 @@ import { createClient } from "@/lib/supabase/client";
 
 // --- Custom Nodes --- //
 
-function TriggerNode({ data }: { data: any }) {
+function TriggerNode() {
   return (
     <div className="flex w-64 flex-col rounded-xl border border-violet-200 bg-white shadow-sm overflow-hidden">
       <div className="bg-violet-50 px-3 py-2 flex items-center gap-2 border-b border-violet-100">
@@ -35,7 +35,7 @@ function TriggerNode({ data }: { data: any }) {
   );
 }
 
-function ActionNode({ data }: { data: any }) {
+function ActionNode() {
   return (
     <div className="flex w-64 flex-col rounded-xl border border-rose-200 bg-white shadow-sm overflow-hidden">
       <Handle type="target" position={Position.Left} className="w-2 h-4 bg-rose-400 rounded-sm" />
@@ -51,7 +51,7 @@ function ActionNode({ data }: { data: any }) {
   );
 }
 
-function MessageNode({ data }: { data: any }) {
+function MessageNode() {
   return (
     <div className="flex w-64 flex-col rounded-xl border border-sky-200 bg-white shadow-sm overflow-hidden">
       <Handle type="target" position={Position.Left} className="w-2 h-4 bg-sky-400 rounded-sm" />
@@ -86,7 +86,7 @@ const initialEdges: Edge[] = [
 ];
 
 export function FlowCanvas({ organizationId }: { organizationId: string }) {
-  const [nodes, setNodes, onNodesChange] = useNodesState(initialNodes);
+  const [nodes, , onNodesChange] = useNodesState(initialNodes);
   const [edges, setEdges, onEdgesChange] = useEdgesState(initialEdges);
   const [saving, setSaving] = useState(false);
   const supabase = createClient();

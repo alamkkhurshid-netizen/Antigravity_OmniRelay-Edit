@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
-import Link from "next/link";
 import { compressMedicalImageForUpload } from "@/lib/patient/compress-image";
 import { LabSummaryCard } from "@/components/ocr/lab-summary-card";
 import type { ParsedDocumentSummary } from "@/lib/ocr/types";
@@ -10,7 +9,6 @@ import {
   Send,
   CheckCircle2,
   Loader2,
-  ArrowRight,
   ExternalLink,
   PhoneCall,
   PhoneOutgoing,
@@ -19,12 +17,8 @@ import {
   Upload,
   RefreshCw,
   CheckCheck,
-  AlertCircle,
   FilePlus,
   Share2,
-  User,
-  Clock,
-  Sparkles,
   Eye
 } from "lucide-react";
 import { Appointment, Resource } from "@/app/app/appointments/types";
@@ -99,10 +93,8 @@ export function AppointmentDrawer({
   const [activeTab, setActiveTab] = useState<"details" | "vault" | "whatsapp">("details");
 
   // Quick preset chat & voice AI panels in Overview
-  const [quickChatOpen, setQuickChatOpen] = useState(false);
-  const [chatMessage, setChatMessage] = useState("");
-  const [chatSending, setChatSending] = useState(false);
-  const [chatFeedback, setChatFeedback] = useState<{ success: boolean; text: string; mode?: string } | null>(null);
+  const [, setQuickChatOpen] = useState(false);
+  const [, setChatFeedback] = useState<{ success: boolean; text: string; mode?: string } | null>(null);
 
   const [voiceCallOpen, setVoiceCallOpen] = useState(false);
   const [voiceCallRole, setVoiceCallRole] = useState<"reminder" | "marketing">("reminder");
@@ -134,7 +126,6 @@ export function AppointmentDrawer({
   const [doctorChatFeedback, setDoctorChatFeedback] = useState<string | null>(null);
   const chatScrollRef = useRef<HTMLDivElement>(null);
 
-  const cleanPhone = (activeAppointment.customer_phone || "").replace(/\D/g, "");
   const rawResourceDoc = (activeAppointment.resource?.name || "").trim();
   const doctorName = rawResourceDoc
     ? (rawResourceDoc.startsWith("Dr.") ? rawResourceDoc : `Dr. ${rawResourceDoc}`)
@@ -638,7 +629,7 @@ export function AppointmentDrawer({
                             callSid: data.call_sid,
                           });
                         }
-                      } catch (err: any) {
+                      } catch {
                         setVoiceCallFeedback({
                           success: false,
                           text: "Network error connecting to Voice AI cluster.",

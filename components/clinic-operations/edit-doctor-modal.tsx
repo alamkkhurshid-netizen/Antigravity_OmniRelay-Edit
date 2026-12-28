@@ -4,17 +4,12 @@ import React, { useState } from "react";
 import {
   X,
   Clock,
-  Calendar,
-  MapPin,
   Plus,
   Trash2,
   User,
-  Stethoscope,
-  Award,
   Loader2,
   CheckCircle2,
   AlertCircle,
-  ShieldCheck,
 } from "lucide-react";
 import { RegisteredConsultant, ClinicLocation } from "@/app/app/clinic-operations/types";
 

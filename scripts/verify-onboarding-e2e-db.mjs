@@ -282,7 +282,18 @@ async function main() {
       [orgId]
     );
     assert.ok(pageRows[0]?.slug, "Active booking_page slug must exist");
-    console.log("  [4/7] set_initial_trial_plan synced Voice AI DID (08031008500), WhatsApp booking settings, and booking page");
+
+    const { rows: aiAgentRows } = await client.query(
+      `SELECT name, role, status, channels FROM public.ai_agent_profiles WHERE organization_id = $1 AND role = 'booking_concierge';`,
+      [orgId]
+    );
+    assert.equal(aiAgentRows[0]?.status, "ready", "AI Appointment Concierge profile must auto-activate to 'ready'");
+    const { rows: faqRows } = await client.query(
+      `SELECT count(*)::int AS cnt FROM public.rag_knowledge_items WHERE organization_id = $1 AND status = 'approved';`,
+      [orgId]
+    );
+    assert.ok(Number(faqRows[0]?.cnt || 0) >= 5, "At least 5 approved Knowledge Concierge FAQs must seed automatically");
+    console.log("  [4/7] set_initial_trial_plan synced Voice AI DID (08031008500), WhatsApp booking settings, booking page, and AI Appointment Concierge");
 
     // 5. WhatsApp Cloud connection + inbound routing + public slot generation
     await client.query(

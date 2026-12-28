@@ -74,23 +74,20 @@ export function VoiceStep({
   const [clinicInboundPhone, setClinicInboundPhone] = useState(
     initialVoice?.forwarding_phone_number || primaryPhone || ""
   );
-  const [greeting, setGreeting] = useState(
-    initialVoice?.greeting_message || buildDefaultGreeting(clinicName, initialVoice?.bot_name || "Maya")
-  );
-  const [customEdited, setCustomEdited] = useState(false);
+  const [customGreeting, setCustomGreeting] = useState<string | null>(() => {
+    const initial = initialVoice?.greeting_message?.trim();
+    if (!initial) return null;
+    return initial === buildDefaultGreeting(clinicName, initialVoice?.bot_name || "Maya")
+      ? null
+      : initial;
+  });
+  const greeting = customGreeting ?? buildDefaultGreeting(clinicName, botName);
 
   const [playingSample, setPlayingSample] = useState(false);
   const [sampleLoading, setSampleLoading] = useState(false);
   const [sampleStatus, setSampleStatus] = useState("");
   const [copied, setCopied] = useState(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
-
-  // Sync clinic name / bot name automatically into greeting unless manually customized
-  useEffect(() => {
-    if (!customEdited) {
-      setGreeting(buildDefaultGreeting(clinicName, botName));
-    }
-  }, [clinicName, botName, customEdited]);
 
   useEffect(() => {
     return () => {
@@ -215,13 +212,10 @@ export function VoiceStep({
             <Sparkles className="size-3.5" /> Spoken Greeting ({clinicName || "Clinic"})
           </span>
           <div className="flex items-center gap-2">
-            {customEdited && (
+            {customGreeting !== null && (
               <button
                 type="button"
-                onClick={() => {
-                  setCustomEdited(false);
-                  setGreeting(buildDefaultGreeting(clinicName, botName));
-                }}
+                onClick={() => setCustomGreeting(null)}
                 className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-600 hover:text-slate-900 cursor-pointer"
               >
                 <RotateCcw className="size-3" /> Reset
@@ -237,10 +231,7 @@ export function VoiceStep({
           rows={2}
           maxLength={320}
           value={greeting}
-          onChange={(e) => {
-            setCustomEdited(true);
-            setGreeting(e.target.value);
-          }}
+          onChange={(e) => setCustomGreeting(e.target.value)}
           className="w-full rounded-lg border border-teal-200 bg-white px-2.5 py-1.5 text-xs text-slate-800 focus:border-[#0F766E] focus:outline-none"
         />
 
@@ -256,7 +247,7 @@ export function VoiceStep({
                 type="button"
                 onClick={() => {
                   setVoicePreset(v.id);
-                  if (!customEdited && botName === (v.id === "aarav_male" ? "Maya" : "Aarav")) {
+                  if (customGreeting === null && botName === (v.id === "aarav_male" ? "Maya" : "Aarav")) {
                     setBotName(v.id === "aarav_male" ? "Aarav" : "Maya");
                   }
                 }}

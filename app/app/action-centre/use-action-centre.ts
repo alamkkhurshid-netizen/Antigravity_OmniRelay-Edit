@@ -10,8 +10,8 @@ const when = (value:string) => new Intl.DateTimeFormat("en-IN", { day:"numeric",
 const clinicDay = (value:string) => new Intl.DateTimeFormat("en-CA", { timeZone:"Asia/Kolkata" }).format(new Date(value));
 
 export function useActionCentre({
-  careRuns, appointmentRuns, tasks, deployments, bookingRequests, waitlist, disruptions, emergencyRecipients,
-  assignments, readinessChecks, pilotControl, aiDrafts, carrierRecoveryEvents = [], currentUserId, nowIso
+  careRuns, appointmentRuns, tasks, bookingRequests, waitlist, disruptions, emergencyRecipients,
+  assignments, readinessChecks, pilotControl, aiDrafts, carrierRecoveryEvents = [], nowIso
 }: {
   careRuns:CareRun[]; appointmentRuns:AppointmentRun[]; tasks:Task[]; deployments:Deployment[];
   bookingRequests:BookingRequest[]; waitlist:WaitlistItem[]; disruptions:Disruption[]; emergencyRecipients:EmergencyRecipient[];
@@ -27,7 +27,7 @@ export function useActionCentre({
   const [result,setResult]=useState<{deployed_count:number;automatic_count:number;exception_count:number}|null>(null);
   
   const isDemo = aiDrafts.some(d => (d.draft_payload as any)?.metadata?.demo === true);
-  const [runTour, setRunTour] = useState(() => isDemo);
+  const [runTour] = useState(() => isDemo);
 
   const now=new Date(nowIso).getTime();
   const dueCare=careRuns.filter(r=>new Date(r.scheduled_for).getTime()<=now);

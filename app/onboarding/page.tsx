@@ -7,6 +7,10 @@ import { normalizeBranchDrafts, type OnboardingStatePayload } from "@/lib/onboar
 import { resolveClinicForwardingDid, resolveSharedPlivoDid } from "@/lib/voice/forwarding";
 import { getCashfreeSubscription, isCashfreeConfigured } from "@/lib/billing/cashfree";
 
+function getRecentPendingCutoffIso(hours = 48): string {
+  return new Date(Date.now() - hours * 60 * 60 * 1000).toISOString();
+}
+
 export default async function OnboardingPage({
   searchParams,
 }: {
@@ -144,7 +148,7 @@ export default async function OnboardingPage({
       !ent?.mandate_subscription_id &&
       isCashfreeConfigured()
     ) {
-      const sinceIso = new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString();
+      const sinceIso = getRecentPendingCutoffIso(48);
       const { data: pendingSubOrder } = await admin
         .from("saas_billing_orders")
         .select("provider_order_id")

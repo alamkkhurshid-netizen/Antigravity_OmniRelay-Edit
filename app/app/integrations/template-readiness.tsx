@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Copy, Check, Sparkles, AlertCircle, ArrowUpRight, MessageSquare, Bot, BellRing, ChevronDown, ChevronUp } from "lucide-react";
+import { Copy, Check, Sparkles, AlertCircle, ArrowUpRight, Bot, BellRing, ChevronDown, ChevronUp } from "lucide-react";
 
 type Template = {
   id: string;
@@ -275,24 +275,30 @@ export function TemplateReadiness({
   templates,
   reminders,
   doctorDispatches,
-  organizationId,
   bookingEnabled = true,
+  allowedEventTypes,
 }: {
   templates: Template[];
   reminders: Reminder[];
   doctorDispatches: DoctorDispatch[];
   organizationId?: string;
   bookingEnabled?: boolean;
+  allowedEventTypes?: string[];
 }) {
   const router = useRouter();
-  const [confirmed, setConfirmed] = useState<Record<string, boolean>>({});
   const [busy, setBusy] = useState("");
   const [notice, setNotice] = useState<{ type: "success" | "error"; text: string } | null>(null);
   const [expandedSpec, setExpandedSpec] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
+  const visibleSpecs = useMemo(() => {
+    if (!allowedEventTypes || allowedEventTypes.length === 0) return lifecycleSpecs;
+    const allowedSet = new Set(allowedEventTypes);
+    return lifecycleSpecs.filter((spec) => spec.events.some((ev) => allowedSet.has(ev)));
+  }, [allowedEventTypes]);
+
   const groups = useMemo(() => {
-    return lifecycleSpecs.map((spec) => {
+    return visibleSpecs.map((spec) => {
       const rows = templates.filter((template) => spec.events.includes(template.event_type));
       const doctorGroup = spec.key === "doctor-queue";
       const deliveryRows = doctorGroup
@@ -303,6 +309,13 @@ export function TemplateReadiness({
         rows.length > 0 &&
         rows.length === spec.events.length &&
         rows.every((row) => row.status === "approved");
+      const isSubmitted =
+        !isApproved &&
+        rows.length > 0 &&
+        rows.some((row) => row.status === "submitted");
+      const isRejected =
+        !isApproved &&
+        rows.some((row) => row.status === "rejected" || row.status === "paused");
 
       const isLiveVerified = deliveryRows.some(
         (row) => row.status==="sent"||row.status==="delivered"||row.status==="read"
@@ -318,15 +331,17 @@ export function TemplateReadiness({
         rows,
         templateName,
         approved: isApproved,
+        submitted: isSubmitted,
+        rejected: isRejected,
         liveVerified: isLiveVerified,
         queued: deliveryRows.filter((row) => row.status === "scheduled" || row.status === "queued").length,
         failed: deliveryRows.filter((row) => row.status === "failed").length,
         variableEntries,
       };
     });
-  }, [templates, reminders, doctorDispatches]);
+  }, [templates, reminders, doctorDispatches, visibleSpecs]);
 
-  const allApproved = groups.every((g) => g.approved);
+  const allApproved = groups.length > 0 && groups.every((g) => g.approved);
 
   async function activateGroup(key: string) {
     setBusy(key);
@@ -338,35 +353,35 @@ export function TemplateReadiness({
         body: JSON.stringify({ action: "activate_group", group_key: key }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Failed to activate template in Synthycon");
-      setNotice({ type: "success", text: `Template "${key}" activated in Synthycon.` });
+      if (!res.ok) throw new Error(data.error || "Failed to sync template with Meta");
+      setNotice({ type: "success", text: data.message || `Synced "${key}" with Meta.` });
       router.refresh();
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Error activating template";
+      const msg = err instanceof Error ? err.message : "Error syncing template";
       setNotice({ type: "error", text: msg });
     } finally {
       setBusy("");
     }
   }
 
-  async function activateAll() {
-    setBusy("all");
+  async function syncTemplatesWithMeta(action: "activate_all" | "sync_status" = "activate_all") {
+    setBusy(action);
     setNotice(null);
     try {
       const res = await fetch("/api/integrations/templates", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "activate_all" }),
+        body: JSON.stringify({ action }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Failed to activate templates");
+      if (!res.ok) throw new Error(data.error || "Failed to sync templates with Meta");
       setNotice({
         type: "success",
-        text: "All 5 standard templates activated in Synthycon & WhatsApp Booking Concierge verified active!",
+        text: data.message || "Synced templates with Meta & verified WhatsApp Booking Concierge active.",
       });
       router.refresh();
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Error activating templates";
+      const msg = err instanceof Error ? err.message : "Error syncing templates";
       setNotice({ type: "error", text: msg });
     } finally {
       setBusy("");
@@ -401,14 +416,14 @@ export function TemplateReadiness({
           <div className="rounded-xl border border-sky-200/80 bg-sky-50/50 p-3.5 shadow-2xs">
             <div className="flex items-center gap-2 text-sky-900 font-bold text-xs uppercase tracking-wider">
               <BellRing className="size-4 text-sky-700" />
-              <span>2. Outbound Scheduled Alerts (Requires 5 Templates)</span>
+              <span>2. Outbound Scheduled Alerts (Plan-Scoped Templates)</span>
             </div>
             <p className="mt-1.5 text-xs text-slate-700 leading-relaxed font-medium">
-              When Synthycon sends scheduled alerts <strong className="text-slate-900">outside the 24h window</strong> (e.g. 24h & 2h before the visit, doctor shift queue), Meta requires pre-approved templates. Once created in WhatsApp Manager, confirm each card below to enable automated dispatch.
+              When Synthycon sends scheduled alerts <strong className="text-slate-900">outside the 24h window</strong> (e.g. 24h & 2h before the visit, doctor shift queue), Meta requires pre-approved templates. Synthycon auto-submits the templates included in your plan right after WhatsApp connection and syncs approval status automatically.
             </p>
             <div className="mt-2.5 flex items-center gap-2 text-xs font-semibold text-sky-800">
               <span className="size-2 rounded-full bg-sky-500" />
-              <span>5 Standard Synthycon Templates Configured</span>
+              <span>{groups.length} Plan-Included Template Groups Active</span>
             </div>
           </div>
         </div>
@@ -420,19 +435,28 @@ export function TemplateReadiness({
           <span className="text-xs font-bold uppercase tracking-widest text-teal-800">PRODUCTION TEMPLATE HEALTH</span>
           <h3 className="mt-0.5 text-base font-bold text-slate-900 leading-snug">Meta Utility Templates & Dispatch Status</h3>
           <p className="mt-1 max-w-2xl text-xs font-medium text-slate-600 leading-relaxed">
-            Click <strong className="text-slate-800">&quot;Open WhatsApp Manager ↗&quot;</strong> to review or create templates on Meta, or use <strong className="text-slate-800">&quot;1-Click Activate&quot;</strong> once created in Meta to enable Synthycon delivery.
+            Templates included in your plan are auto-submitted to Meta during WhatsApp onboarding. Use <strong className="text-slate-800">&quot;Refresh Meta Status&quot;</strong> anytime to pull live approvals or <strong className="text-slate-800">&quot;Submit & Sync All&quot;</strong> to re-submit missing ones.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           {!allApproved && (
-            <button
-              onClick={activateAll}
-              disabled={busy === "all"}
-              className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg bg-teal-700 px-3.5 text-xs font-bold text-white hover:bg-teal-800 shadow-2xs transition disabled:opacity-50"
-            >
-              <Sparkles size={13} />
-              {busy === "all" ? "Activating all…" : "⚡ 1-Click Activate All in Synthycon"}
-            </button>
+            <>
+              <button
+                onClick={() => syncTemplatesWithMeta("sync_status")}
+                disabled={busy === "sync_status" || busy === "activate_all"}
+                className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg border border-teal-300 bg-teal-50 px-3 text-xs font-bold text-teal-900 hover:bg-teal-100 shadow-2xs transition disabled:opacity-50"
+              >
+                {busy === "sync_status" ? "Checking Meta…" : "Refresh Meta Status"}
+              </button>
+              <button
+                onClick={() => syncTemplatesWithMeta("activate_all")}
+                disabled={busy === "activate_all" || busy === "sync_status"}
+                className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg bg-teal-700 px-3.5 text-xs font-bold text-white hover:bg-teal-800 shadow-2xs transition disabled:opacity-50"
+              >
+                <Sparkles size={13} />
+                {busy === "activate_all" ? "Syncing with Meta…" : "Submit & Sync All to Meta"}
+              </button>
+            </>
           )}
           <a
             href="https://business.facebook.com/wa/manage/message-templates/"
@@ -485,10 +509,14 @@ export function TemplateReadiness({
                           ? "bg-emerald-100 text-emerald-800 border border-emerald-300/50"
                           : group.approved
                           ? "bg-sky-100 text-sky-800 border border-sky-300/50"
+                          : group.rejected
+                          ? "bg-rose-100 text-rose-800 border border-rose-300/50"
+                          : group.submitted
+                          ? "bg-sky-100 text-sky-800 border border-sky-300/50"
                           : "bg-amber-100 text-amber-800 border border-amber-300/50"
                       }`}
                     >
-                      {group.liveVerified ? "✓" : group.approved ? "•" : "!"}
+                      {group.liveVerified ? "✓" : group.approved ? "✓" : group.rejected ? "!" : group.submitted ? "•" : "!"}
                     </span>
                     <b className="text-xs font-bold text-slate-900 leading-snug">{group.title}</b>
                   </div>
@@ -499,14 +527,22 @@ export function TemplateReadiness({
                         ? "bg-emerald-50 text-emerald-800 border border-emerald-200"
                         : group.approved
                         ? "bg-sky-50 text-sky-800 border border-sky-200"
+                        : group.rejected
+                        ? "bg-rose-50 text-rose-800 border border-rose-200"
+                        : group.submitted
+                        ? "bg-sky-50 text-sky-800 border border-sky-200"
                         : "bg-amber-50 text-amber-800 border border-amber-200"
                     }`}
                   >
                     {group.liveVerified
                       ? "Live delivery verified"
                       : group.approved
-                      ? "Configured · test pending"
-                      : "Blocked by approval"}
+                      ? "Approved on Meta"
+                      : group.rejected
+                      ? "Rejected by Meta"
+                      : group.submitted
+                      ? "Submitted · Meta reviewing"
+                      : "Not submitted yet"}
                   </strong>
                 </div>
 
@@ -579,26 +615,26 @@ export function TemplateReadiness({
                 </div>
 
                 {!group.approved && (
-                  <div className="mt-2.5 rounded-lg border border-amber-200 bg-amber-50/70 p-2 text-xs">
-                    <label className="flex items-start gap-1.5 cursor-pointer text-xs font-medium text-amber-950">
-                      <input
-                        type="checkbox"
-                        className="size-3.5 mt-0.5 rounded border-amber-300 text-teal-600"
-                        checked={Boolean(confirmed[group.key])}
-                        onChange={(event) =>
-                          setConfirmed({ ...confirmed, [group.key]: event.target.checked })
-                        }
-                      />
-                      <span>
-                        I confirm this exact template shows <strong className="font-bold text-slate-900">Active</strong> in WhatsApp Manager.
-                      </span>
-                    </label>
+                  <div className="mt-2.5 rounded-lg border border-slate-200 bg-slate-50 p-2 text-xs">
+                    <p className="text-xs font-medium text-slate-600">
+                      {group.rejected
+                        ? "Meta rejected this template. Re-submit our updated compliant template or check WhatsApp Manager."
+                        : group.submitted
+                        ? "Already submitted to Meta (approval usually takes 1–2 mins). Click below to check live status."
+                        : "Ready to submit automatically to your connected Meta WABA."}
+                    </p>
                     <button
                       onClick={() => activateGroup(group.key)}
-                      disabled={!confirmed[group.key] || busy === group.key}
+                      disabled={busy === group.key}
                       className="mt-2 w-full inline-flex h-7.5 items-center justify-center rounded-md bg-slate-900 px-2.5 text-xs font-bold text-white shadow-2xs transition hover:bg-slate-800 disabled:opacity-40"
                     >
-                      {busy === group.key ? "Activating…" : "Activate in Synthycon"}
+                      {busy === group.key
+                        ? "Checking Meta…"
+                        : group.rejected
+                        ? "Resubmit to Meta"
+                        : group.submitted
+                        ? "Refresh Meta Approval Status"
+                        : "Submit to Meta"}
                     </button>
                   </div>
                 )}

@@ -44,13 +44,13 @@ export async function GET(req: Request) {
 
     // 2. Aggregate Data Metrics
     // Get total number of autonomous AI code patches
-    const { count: ctoFixesCount, error: err1 } = await supabase
+    const { count: ctoFixesCount } = await supabase
       .from('ai_governance_queue')
       .select('*', { count: 'exact', head: true })
       .eq('status', 'approved');
 
     // Get total number of AI customer support interactions (Action Centre Drafts)
-    const { count: supportDraftsCount, error: err2 } = await supabase
+    const { count: supportDraftsCount } = await supabase
       .from('ai_agent_drafts')
       .select('*', { count: 'exact', head: true });
 

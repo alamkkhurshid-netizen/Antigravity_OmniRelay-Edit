@@ -55,7 +55,6 @@ export async function POST(request: Request) {
     draftVoice?: DraftVoicePayload;
   };
   const normalizedPlan = normalizePlanId(body.planId || "starter");
-  const planDef = SAAS_PLANS[normalizedPlan];
 
   const admin = createAdminClient();
   const { data: ent } = await admin
@@ -169,6 +168,9 @@ export async function POST(request: Request) {
           active: true,
         });
       }
+
+      const { syncClinicStandardTemplates } = await import("@/lib/whatsapp/meta-template-sync");
+      await syncClinicStandardTemplates(admin, organization.id).catch(() => {});
     } catch {
       // Non-fatal: SQL foundation sync also backs up WhatsApp concierge settings
     }

@@ -57,8 +57,19 @@ export function MetaBillingStatusCard({
   }, []);
 
   useEffect(() => {
-    void runCheck();
-  }, [runCheck]);
+    let active = true;
+    fetch("/api/whatsapp/billing-check", { method: "POST" })
+      .then((res) => (res.ok ? (res.json() as Promise<BillingCheckState>) : null))
+      .then((json) => {
+        if (active && json) setState(json);
+      })
+      .catch(() => {
+        // Non-fatal check
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   async function markConfirmed() {
     setConfirming(true);

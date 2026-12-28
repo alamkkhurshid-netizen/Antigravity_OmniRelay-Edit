@@ -851,6 +851,88 @@ Deno.serve(async (request: Request) => {
         continue;
       }
 
+      // Handle Meta template approval / rejection status updates in real time
+      if (field === "message_template_status_update") {
+        const metaEvent = String(val.event || "").trim().toUpperCase();
+        const templateName = String(
+          val.message_template_name ||
+            (val.message_template as { name?: string } | undefined)?.name ||
+            "",
+        ).trim();
+        const templateLang = String(
+          val.message_template_language ||
+            val.language ||
+            (val.message_template as { language?: string } | undefined)?.language ||
+            "",
+        ).trim();
+        const mappedStatus =
+          metaEvent === "APPROVED"
+            ? "approved"
+            : metaEvent === "REJECTED" ||
+                metaEvent === "DISABLED" ||
+                metaEvent === "LIMIT_EXCEEDED"
+              ? "rejected"
+              : metaEvent === "PAUSED"
+                ? "paused"
+                : "submitted";
+
+        log.info("Received WhatsApp message_template_status_update event", {
+          wabaId,
+          templateName,
+          templateLang,
+          metaEvent,
+          mappedStatus,
+        });
+
+        if (templateName && wabaId) {
+          const { data: wabaConns } = await client
+            .from("channel_connections")
+            .select("organization_id")
+            .eq("external_account_id", wabaId)
+            .eq("channel", "whatsapp");
+
+          const orgIds = Array.from(
+            new Set((wabaConns ?? []).map((c: { organization_id?: string }) => c.organization_id).filter(Boolean)),
+          ) as string[];
+
+          if (orgIds.length > 0) {
+            let tplQuery = client
+              .from("channel_message_templates")
+              .update({
+                status: mappedStatus,
+                updated_at: new Date().toISOString(),
+              })
+              .in("organization_id", orgIds)
+              .eq("channel", "whatsapp")
+              .eq("provider_template_name", templateName);
+            if (templateLang) {
+              tplQuery = tplQuery.eq("language_code", templateLang);
+            }
+            await tplQuery;
+
+            if (mappedStatus === "rejected") {
+              await client.from("operational_events").insert(
+                orgIds.map((orgId) => ({
+                  organization_id: orgId,
+                  event_source: "whatsapp_webhook",
+                  severity: "warning",
+                  error_code: "META_TEMPLATE_REJECTED",
+                  safe_message: `Meta rejected WhatsApp template '${templateName}' (${String(val.reason || metaEvent)}).`,
+                  metadata: {
+                    waba_id: wabaId,
+                    template_name: templateName,
+                    language: templateLang || null,
+                    reason: val.reason || null,
+                    event: metaEvent,
+                  },
+                })),
+              );
+            }
+          }
+        }
+        continue;
+      }
+
       // Boundary 3: Recipient phone_number_id extraction
       const metadata = val.metadata as
         | { phone_number_id?: string; display_phone_number?: string }
@@ -994,6 +1076,40 @@ Deno.serve(async (request: Request) => {
               .eq("organization_id", tenant.organization_id)
               .eq("phone_number_id", phoneNumberId)
               .in("status", ["connected", "acceptance_testing"]);
+          }
+
+          // Invoke booking concierge directly using live runtime service key so inbound
+          // replies never stall if pg_net / Vault edge_functions_token is misaligned.
+          const edgeBaseUrl = Deno.env.get("SUPABASE_URL");
+          const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+          if (edgeBaseUrl && serviceRoleKey && ingestResult.message_id) {
+            try {
+              const conciergeRes = await fetch(
+                `${edgeBaseUrl.replace(/\/+$/, "")}/functions/v1/whatsapp-booking-concierge`,
+                {
+                  method: "POST",
+                  headers: {
+                    Authorization: `Bearer ${serviceRoleKey}`,
+                    "Content-Type": "application/json",
+                  },
+                  body: JSON.stringify({ message_id: ingestResult.message_id }),
+                },
+              );
+              if (!conciergeRes.ok) {
+                const errText = await conciergeRes.text().catch(() => "");
+                log.warn("Direct concierge invocation returned non-OK status", {
+                  status: conciergeRes.status,
+                  messageId: ingestResult.message_id,
+                  organizationId: tenant.organization_id,
+                  detail: errText.slice(0, 300),
+                });
+              }
+            } catch (conciergeErr) {
+              log.warn("Direct concierge invocation failed; DB retry queue will handle", {
+                messageId: ingestResult.message_id,
+                error: conciergeErr instanceof Error ? conciergeErr.message : String(conciergeErr),
+              });
+            }
           }
         } else {
           log.info("Duplicate or existing incoming message skipped", {

@@ -16,7 +16,6 @@ import {
   ChevronDown, 
   ChevronUp,
   Sparkles,
-  Smartphone,
   CheckCircle2,
   AlertCircle
 } from "lucide-react";
@@ -63,9 +62,6 @@ export function VoiceDashboard({
     vmn_number: config?.vmn_number,
     virtual_number: config?.virtual_number,
   }).did;
-
-  const totalMinutes = callLogs.reduce((acc, log) => acc + (log.duration_seconds || 0), 0) / 60;
-  const totalCost = callLogs.reduce((acc, log) => acc + (log.cost_inr || 0), 0);
 
   // Time-windowed minutes calculations
   const now = new Date();

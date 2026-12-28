@@ -29,7 +29,8 @@ function LoginFormInner() {
     maskedPhone: string;
   } | null>(null);
   const [otpCode, setOtpCode] = useState("");
-  const [message, setMessage] = useState("");
+  const urlErrorParam = searchParams.get("error");
+  const [message, setMessage] = useState(urlErrorParam || "");
   const [successNotice, setSuccessNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const showGoogleAuth = process.env.NEXT_PUBLIC_ENABLE_GOOGLE_AUTH === "true" || process.env.NODE_ENV === "test";
@@ -38,7 +39,6 @@ function LoginFormInner() {
   const geoParam = searchParams.get("geo");
   const branchesParam = searchParams.get("branches");
   const trialParam = searchParams.get("trial");
-  const urlErrorParam = searchParams.get("error");
   const onboardingParams = new URLSearchParams();
   if (planParam) onboardingParams.set("plan", planParam);
   if (geoParam) onboardingParams.set("geo", geoParam);
@@ -60,12 +60,6 @@ function LoginFormInner() {
     : onboardingQuery
       ? `/onboarding?${onboardingQuery}`
       : "/onboarding";
-
-  useEffect(() => {
-    if (urlErrorParam) {
-      setMessage(urlErrorParam);
-    }
-  }, [urlErrorParam]);
 
   useEffect(() => {
     // If redirected with an access token in the hash, establish session and redirect

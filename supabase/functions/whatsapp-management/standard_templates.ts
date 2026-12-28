@@ -380,8 +380,8 @@ export const STANDARD_WHATSAPP_TEMPLATES: StandardTemplateSpec[] = [
       "5": "claim_url",
     },
     body_text:
-      "Hello Dr. {{1}}, {{2}} ({{3}}) has added your OPD schedule on Synthycon. Your portable Doctor ID is {{4}}. Claim & sync all your clinics here: {{5}}. Thanks You.",
-    sample_values: ["Aarav Sengupta", "Synthycon Clinic", "CLN-8821", "DOC-1082", "https://care.synthycon.com/onboarding?doc=DOC-1042"],
+      "Hello Dr. {{1}}, {{2}} ({{3}}) has added your OPD schedule on Synthycon. Your portable Doctor ID is {{4}}. Claim & sync all your clinics here: {{5}}. Thank you.",
+    sample_values: ["Aarav Sengupta", "Synthycon Clinic", "CLN-8821", "DOC-1082", "https://care.synthycon.com/onboarding"],
   },
   {
     event_type: "doctor_daily_roster_summary",
@@ -398,8 +398,8 @@ export const STANDARD_WHATSAPP_TEMPLATES: StandardTemplateSpec[] = [
       "7": "action_url",
     },
     body_text:
-      "Hello Dr. {{1}}, your OPD summary for {{2}} at {{3}}: {{4}} patient(s) scheduled ({{5}} confirmed). Your Synthycon Doctor ID: {{6}}. Manage your schedule at {{7}} or contact the clinic desk for updates.",
-    sample_values: ["Aarav Sengupta", "08 Dec 2026", "Synthycon Clinic", "10", "9", "DOC-1042", "https://care.synthycon.com/onboarding?doc=DOC-1042"],
+      "Hello Dr. {{1}}, your OPD summary for {{2}} at {{3}}: {{4}} patient(s) scheduled ({{5}} confirmed). Your Synthycon Doctor ID: {{6}}. View your schedule at {{7}} or contact the clinic desk for updates.",
+    sample_values: ["Aarav Sengupta", "08 Dec 2026", "Synthycon Clinic", "10", "9", "DOC-1042", "https://care.synthycon.com/login"],
   },
   {
     event_type: "doctor_patient_message_alert",
@@ -556,6 +556,42 @@ export async function syncStandardTemplatesForWaba(
       "";
   }
 
+  const { data: ent } = await client
+    .from("entitlements")
+    .select("plan_id, features, channels")
+    .eq("organization_id", params.organization_id)
+    .maybeSingle();
+
+  const planId = String(ent?.plan_id || "starter").trim().toLowerCase();
+  const entFeatures = (ent?.features as Record<string, unknown> | null) ?? {};
+  const hasFeature = (key: string, plansWithDefault: string[]) => {
+    if (typeof entFeatures[key] === "boolean") return entFeatures[key] === true;
+    return plansWithDefault.includes(planId);
+  };
+  const voicePlans = ["payg", "voice_starter", "pro_growth", "hospital", "specialty_flagship", "network_chain"];
+  const growthPlans = ["pro_growth", "hospital", "specialty_flagship", "network_chain"];
+  const waPlans = ["starter", ...voicePlans];
+  const hasWhatsappSuite =
+    waPlans.includes(planId) ||
+    (Array.isArray(ent?.channels) && ent.channels.includes("whatsapp")) ||
+    entFeatures.whatsapp_concierge === true;
+
+  const scopedTemplates = !hasWhatsappSuite
+    ? []
+    : STANDARD_WHATSAPP_TEMPLATES.filter((spec) => {
+        if (spec.event_type === "marketing_campaign") {
+          return hasFeature("campaigns_broadcast", growthPlans);
+        }
+        if (spec.event_type === "payment_options_voice") {
+          return hasFeature("voice_ai_agent", voicePlans) || hasFeature("ai_voice_enabled", voicePlans);
+        }
+        return true;
+      });
+
+  if (scopedTemplates.length === 0) {
+    return { submitted: 0, existing: 0, failed: 0 };
+  }
+
   const metaStatusByKey = new Map<string, "draft" | "submitted" | "approved" | "rejected" | "paused">();
   let submitted = 0;
   let existing = 0;
@@ -583,7 +619,7 @@ export async function syncStandardTemplatesForWaba(
     }
 
     const submittedKeys = new Set<string>();
-    for (const spec of STANDARD_WHATSAPP_TEMPLATES) {
+    for (const spec of scopedTemplates) {
       const key = `${spec.provider_template_name}::${spec.language_code}`;
       if (metaStatusByKey.has(key) || submittedKeys.has(key)) continue;
       submittedKeys.add(key);
@@ -653,7 +689,7 @@ export async function syncStandardTemplatesForWaba(
     }
   }
 
-  const rows = STANDARD_WHATSAPP_TEMPLATES.map((spec) => ({
+  const rows = scopedTemplates.map((spec) => ({
       organization_id: params.organization_id,
       channel: "whatsapp",
       event_type: spec.event_type,

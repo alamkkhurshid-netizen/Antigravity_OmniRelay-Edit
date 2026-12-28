@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getWorkspace } from "@/lib/workspace";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { syncClinicStandardTemplates } from "@/lib/whatsapp/meta-template-sync";
+import { filterSpecsForPlan } from "@/lib/whatsapp/plan-templates";
 
 export const STANDARD_TEMPLATES = [
   {
@@ -360,8 +361,8 @@ export const STANDARD_TEMPLATES = [
       "4": "doc_code",
       "5": "claim_url"
     },
-    body_text: "Hello Dr. {{1}}, {{2}} ({{3}}) has added your OPD schedule on Synthycon. Your portable Doctor ID is {{4}}. Claim & sync all your clinics here: {{5}}. Thanks You.",
-    sample_values: ["Khurshid Alam", "Neoclinic", "CLN-8821", "DOC-1082", "https://care.synthycon.com/onboarding?doc=DOC-1042"]
+    body_text: "Hello Dr. {{1}}, {{2}} ({{3}}) has added your OPD schedule on Synthycon. Your portable Doctor ID is {{4}}. Claim & sync all your clinics here: {{5}}. Thank you.",
+    sample_values: ["Khurshid Alam", "Neoclinic", "CLN-8821", "DOC-1082", "https://care.synthycon.com/onboarding"]
   },
   {
     event_type: "doctor_daily_roster_summary",
@@ -378,8 +379,8 @@ export const STANDARD_TEMPLATES = [
       "6": "doc_code",
       "7": "action_url"
     },
-    body_text: "Hello Dr. {{1}}, your OPD summary for {{2}} at {{3}}: {{4}} patient(s) scheduled ({{5}} confirmed). Your Synthycon Doctor ID: {{6}}. Manage your schedule at {{7}} or contact the clinic desk for updates.",
-    sample_values: ["Khurshid Alam", "08 Dec 2026", "Neoclinic", "10", "9", "DOC-1042", "https://care.synthycon.com/onboarding?doc=DOC-1042"]
+    body_text: "Hello Dr. {{1}}, your OPD summary for {{2}} at {{3}}: {{4}} patient(s) scheduled ({{5}} confirmed). Your Synthycon Doctor ID: {{6}}. View your schedule at {{7}} or contact the clinic desk for updates.",
+    sample_values: ["Khurshid Alam", "08 Dec 2026", "Neoclinic", "10", "9", "DOC-1042", "https://care.synthycon.com/login"]
   },
   {
     event_type: "doctor_patient_message_alert",
@@ -439,15 +440,24 @@ export async function GET() {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const [{ data: templates }, { data: settings }] = await Promise.all([
+    const [{ data: templates }, { data: settings }, { data: ent }, { data: waConn }] = await Promise.all([
       supabase.from("channel_message_templates").select("*").eq("organization_id", organization.id).eq("channel", "whatsapp"),
       supabase.from("whatsapp_booking_settings").select("*").eq("organization_id", organization.id).maybeSingle(),
+      supabase.from("entitlements").select("plan_id, features, channels").eq("organization_id", organization.id).maybeSingle(),
+      supabase.from("channel_connections").select("status").eq("organization_id", organization.id).eq("channel", "whatsapp").maybeSingle(),
     ]);
+
+    const scopedSpecs = filterSpecsForPlan(STANDARD_TEMPLATES, {
+      planId: ent?.plan_id,
+      entitlementFeatures: (ent?.features as Record<string, unknown> | null) ?? null,
+      hasWhatsappChannel: Boolean(waConn) || (Array.isArray(ent?.channels) && ent.channels.includes("whatsapp")),
+    });
 
     return NextResponse.json({
       templates: templates ?? [],
       bookingSettings: settings ?? null,
-      specs: STANDARD_TEMPLATES,
+      specs: scopedSpecs,
+      planId: ent?.plan_id ?? "starter",
     });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : "Internal error";
@@ -536,8 +546,8 @@ export async function POST(request: Request) {
         count: refreshed?.length ?? targetSpecs.length,
         sync: syncResult,
         message: syncResult.metaConnected
-          ? `Synced ${refreshed?.length ?? targetSpecs.length} templates with Meta (${syncResult.approvedCount} approved, ${syncResult.pendingCount} pending review).`
-          : `Prepared ${refreshed?.length ?? targetSpecs.length} draft templates. Connect WhatsApp to auto-submit to Meta.`,
+          ? `Synced with Meta: ${syncResult.approvedCount} approved, ${syncResult.pendingCount} pending review${syncResult.rejectedCount > 0 ? `, ${syncResult.rejectedCount} rejected` : ""}.`
+          : `Prepared ${refreshed?.length ?? targetSpecs.length} draft templates for your plan. Connect WhatsApp to auto-submit to Meta.`,
       });
     }
 

@@ -74,6 +74,10 @@ if (latestSyncFoundation) {
     /'08031008500'/.test(fnBody),
     `Latest sync_onboarding_foundation (${latestSyncFoundation.file}) must preserve shared Plivo DID '08031008500'.`
   );
+  check(
+    /ai_agent_profiles/i.test(fnBody) && /rag_knowledge_items/i.test(fnBody),
+    `Latest sync_onboarding_foundation (${latestSyncFoundation.file}) must auto-activate AI Appointment Concierge and starter FAQs.`
+  );
 }
 
 // Guard against writing non-existent top-level voice_agent_configs columns in new migrations (>= 2026123108)
@@ -138,6 +142,22 @@ const stdTemplates = read("supabase/functions/whatsapp-management/standard_templ
 check(
   !/whatsapp_booking_settings"[\s\S]{0,350}ignoreDuplicates:\s*true/.test(stdTemplates),
   "standard_templates.ts seedDefaultBookingConcierge must not skip enabling existing whatsapp_booking_settings rows via ignoreDuplicates."
+);
+check(
+  /campaigns_broadcast/.test(stdTemplates) && /payment_options_voice/.test(stdTemplates),
+  "standard_templates.ts must gate marketing & voice templates by clinic plan/features."
+);
+
+const waWebhook = read("supabase/functions/whatsapp-webhook/index.ts");
+check(
+  /whatsapp-booking-concierge/.test(waWebhook) && /message_template_status_update/.test(waWebhook),
+  "whatsapp-webhook/index.ts must invoke whatsapp-booking-concierge directly and handle message_template_status_update."
+);
+
+const registerRoute = read("app/api/whatsapp/register/route.ts");
+check(
+  /syncClinicStandardTemplates/.test(registerRoute),
+  "app/api/whatsapp/register/route.ts must call syncClinicStandardTemplates after Meta number registration."
 );
 
 const liveCard = read("components/onboarding/LiveClinicSuiteCard.tsx");

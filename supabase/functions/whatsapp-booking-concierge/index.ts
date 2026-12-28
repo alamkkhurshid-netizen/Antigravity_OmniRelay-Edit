@@ -160,7 +160,51 @@ Deno.serve(async (req) => {
   const { data: message, error: messageError } = await db.from("messages").select("id,organization_id,conversation_id,organization_address,contact_address,content,direction,service").eq("id", message_id).single();
   if (messageError || !message || message.direction !== "incoming" || message.service !== "whatsapp") return json({ ok: true, ignored: true });
   const { data: settings } = await db.from("whatsapp_booking_settings").select("*").eq("organization_id", message.organization_id).maybeSingle();
-  if (!settings?.enabled) return json({ ok: true, ignored: true, reason: "disabled" });
+  if (!settings?.enabled) {
+    await db.from("whatsapp_concierge_dispatches").update({
+      status: "processed",
+      processed_at: new Date().toISOString(),
+      last_error: "disabled",
+      updated_at: new Date().toISOString(),
+    }).eq("message_id", message.id).eq("status", "pending");
+    return json({ ok: true, ignored: true, reason: "disabled" });
+  }
+
+  // Atomic deduplication guard: prevents double replies if both whatsapp-webhook
+  // direct invocation and pg_net trigger fire for the same inbound message.
+  const { data: existingDispatch } = await db
+    .from("whatsapp_concierge_dispatches")
+    .select("id,status,last_error,updated_at")
+    .eq("message_id", message.id)
+    .maybeSingle();
+
+  if (existingDispatch) {
+    if (existingDispatch.status === "processed") {
+      return json({ ok: true, already_processed: true });
+    }
+    const staleThresholdIso = new Date(Date.now() - 45_000).toISOString();
+    const isLockedBySibling =
+      existingDispatch.last_error === "__processing__" &&
+      String(existingDispatch.updated_at || "") > staleThresholdIso;
+    if (isLockedBySibling) {
+      return json({ ok: true, deduplicated: true });
+    }
+    const claimIso = new Date().toISOString();
+    const { data: claimedRows } = await db
+      .from("whatsapp_concierge_dispatches")
+      .update({
+        last_error: "__processing__",
+        next_attempt_at: new Date(Date.now() + 45_000).toISOString(),
+        updated_at: claimIso,
+      })
+      .eq("id", existingDispatch.id)
+      .eq("status", "pending")
+      .or(`last_error.is.null,last_error.neq.__processing__,updated_at.lt.${staleThresholdIso}`)
+      .select("id");
+    if (!claimedRows || claimedRows.length === 0) {
+      return json({ ok: true, deduplicated: true });
+    }
+  }
 
   // Outbound Meta WhatsApp Cloud API credentials resolver
   let resolvedPhoneId = message.organization_address;
@@ -1740,5 +1784,11 @@ Deno.serve(async (req) => {
     if(!selected){await send("Please reply with a valid payment option number.");return json({ok:true});}
     return await finishBooking(selected);
   }
+  await db.from("whatsapp_concierge_dispatches").update({
+    status: "processed",
+    processed_at: new Date().toISOString(),
+    last_error: null,
+    updated_at: new Date().toISOString(),
+  }).eq("message_id", message.id).eq("status", "pending");
   return json({ ok: true, ignored: true, state });
 });

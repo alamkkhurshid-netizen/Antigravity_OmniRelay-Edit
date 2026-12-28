@@ -155,36 +155,39 @@ export function FloatingOnboardingModal({
   const draftStorageKey = `synthycon_onboarding_draft_${orgId || "anon"}`;
 
   useEffect(() => {
-    try {
-      const raw = window.localStorage.getItem(draftStorageKey);
-      if (!raw) return;
-      const saved = JSON.parse(raw) as OnboardingStatePayload;
-      if (saved.status === "completed") return;
-      if (saved.selected_plan && !initialState?.selected_plan && !planWasPreselected) setSelectedPlan(saved.selected_plan);
-      if (saved.billing_mode && !initialState?.billing_mode) setBillingChoice(saved.billing_mode);
-      if (saved.draft_clinic?.clinicName && !clinicName) setClinicName(saved.draft_clinic.clinicName);
-      if (saved.draft_clinic?.primaryPhone && !primaryPhone) setPrimaryPhone(saved.draft_clinic.primaryPhone);
-      if (saved.draft_clinic?.branches?.length && (!initialState?.draft_clinic?.branches || initialState.draft_clinic.branches.length === 0)) {
-        setBranches(saved.draft_clinic.branches);
-        setBranchCount(saved.draft_clinic.branches.length);
+    const timer = window.setTimeout(() => {
+      try {
+        const raw = window.localStorage.getItem(draftStorageKey);
+        if (!raw) return;
+        const saved = JSON.parse(raw) as OnboardingStatePayload;
+        if (saved.status === "completed") return;
+        if (saved.selected_plan && !initialState?.selected_plan && !planWasPreselected) setSelectedPlan(saved.selected_plan);
+        if (saved.billing_mode && !initialState?.billing_mode) setBillingChoice(saved.billing_mode);
+        if (saved.draft_clinic?.clinicName && !clinicName) setClinicName(saved.draft_clinic.clinicName);
+        if (saved.draft_clinic?.primaryPhone && !primaryPhone) setPrimaryPhone(saved.draft_clinic.primaryPhone);
+        if (saved.draft_clinic?.branches?.length && (!initialState?.draft_clinic?.branches || initialState.draft_clinic.branches.length === 0)) {
+          setBranches(saved.draft_clinic.branches);
+          setBranchCount(saved.draft_clinic.branches.length);
+        }
+        if (saved.completed_steps?.length && (!initialState?.completed_steps || initialState.completed_steps.length === 0)) {
+          setCompletedSteps(saved.completed_steps);
+          const resumed = computeNextResumeStep({
+            state: saved,
+            steps: getOnboardingStepsForPlan({
+              planId: saved.selected_plan || selectedPlan,
+              hasPreselectedPlan: planWasPreselected,
+            }),
+            paymentConnected: Boolean(paymentSummary),
+            whatsappConnected,
+            doctorCount,
+          });
+          setCurrentStep(resumed);
+        }
+      } catch {
+        // ignore localStorage restrictions
       }
-      if (saved.completed_steps?.length && (!initialState?.completed_steps || initialState.completed_steps.length === 0)) {
-        setCompletedSteps(saved.completed_steps);
-        const resumed = computeNextResumeStep({
-          state: saved,
-          steps: getOnboardingStepsForPlan({
-            planId: saved.selected_plan || selectedPlan,
-            hasPreselectedPlan: planWasPreselected,
-          }),
-          paymentConnected: Boolean(paymentSummary),
-          whatsappConnected,
-          doctorCount,
-        });
-        setCurrentStep(resumed);
-      }
-    } catch {
-      // ignore localStorage restrictions
-    }
+    }, 0);
+    return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [draftStorageKey]);
 

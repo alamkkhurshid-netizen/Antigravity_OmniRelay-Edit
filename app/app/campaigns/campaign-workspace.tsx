@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { parseCampaignCsv, generateSampleCampaignCsv, ParsedContact } from "@/lib/campaign-csv";
 import { CampaignList } from "./campaign-list";
-import { Check, Send, AlertCircle, Users, FileSpreadsheet, Sparkles, PhoneCall, Calendar, Upload, X, Trash2, Paperclip, FileText } from "lucide-react";
+import { Users, FileSpreadsheet, PhoneCall, Calendar, Upload, Paperclip } from "lucide-react";
 
 type P = { id: string; full_name: string; phone: string | null; health_concern: string | null; care_communications_consent: boolean; marketing_consent: boolean; last_seen_at?: string | null };
 type C = { id: string; name: string; campaign_type: string; status: string; scheduled_for: string | null; eligible_count: number; sent_count: number; delivered_count: number; read_count: number; failed_count: number; skipped_count: number; audience_filter?: { dailyBatchLimit?: number | null; totalWaves?: number | null } | null };
@@ -203,11 +203,6 @@ export function CampaignWorkspace({
   const [csvContacts, setCsvContacts] = useState<ParsedContact[]>([]);
   const [csvMeta, setCsvMeta] = useState<{ invalidCount: number; duplicateCount: number; totalRows: number } | null>(null);
   const [csvFileName, setCsvFileName] = useState("");
-
-  // Test Message State
-  const [testPhone, setTestPhone] = useState("+919831582626");
-  const [testBusy, setTestBusy] = useState(false);
-  const [testFeedback, setTestFeedback] = useState<string | null>(null);
 
   // Extract distinct departments from appointments
   const availableDepartments = useMemo(() => {

@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { STANDARD_TEMPLATES } from "@/app/api/integrations/templates/route";
+import { filterSpecsForPlan } from "@/lib/whatsapp/plan-templates";
 
 export type CanonicalTemplateStatus =
   | "draft"
@@ -102,19 +103,47 @@ export async function resolveClinicWhatsAppCredentials(
 export async function syncClinicStandardTemplates(
   admin: SupabaseClient,
   organizationId: string,
-  specs: ReadonlyArray<StandardTemplateSpec> = STANDARD_TEMPLATES,
+  specs?: ReadonlyArray<StandardTemplateSpec>,
 ): Promise<TemplateSyncSummary> {
-  const { data: existingRows } = await admin
-    .from("channel_message_templates")
-    .select("event_type, provider_template_name, language_code, status")
-    .eq("organization_id", organizationId)
-    .eq("channel", "whatsapp");
+  const [{ data: existingRows }, { data: ent }] = await Promise.all([
+    admin
+      .from("channel_message_templates")
+      .select("event_type, provider_template_name, language_code, status")
+      .eq("organization_id", organizationId)
+      .eq("channel", "whatsapp"),
+    admin
+      .from("entitlements")
+      .select("plan_id, features, channels")
+      .eq("organization_id", organizationId)
+      .maybeSingle(),
+  ]);
+
+  const creds = await resolveClinicWhatsAppCredentials(admin, organizationId);
+  const hasWhatsappChannel =
+    Boolean(creds) ||
+    (Array.isArray(ent?.channels) && ent.channels.includes("whatsapp"));
+
+  const scopedSpecs = filterSpecsForPlan(specs ?? STANDARD_TEMPLATES, {
+    planId: ent?.plan_id,
+    entitlementFeatures: (ent?.features as Record<string, unknown> | null) ?? null,
+    hasWhatsappChannel,
+  });
+
+  if (scopedSpecs.length === 0) {
+    return {
+      metaConnected: Boolean(creds),
+      submittedCount: 0,
+      approvedCount: 0,
+      pendingCount: 0,
+      rejectedCount: 0,
+      failedSubmissions: [],
+    };
+  }
 
   const existingByEvent = new Map(
     (existingRows ?? []).map((r) => [String(r.event_type), String(r.status || "draft")]),
   );
 
-  const creds = await resolveClinicWhatsAppCredentials(admin, organizationId);
   const metaStatusByKey = new Map<string, CanonicalTemplateStatus>();
   const failedSubmissions: Array<{ name: string; error: string }> = [];
   let submittedCount = 0;
@@ -146,7 +175,7 @@ export async function syncClinicStandardTemplates(
     }
 
     const attemptedTemplates = new Set<string>();
-    for (const spec of specs) {
+    for (const spec of scopedSpecs) {
       const key = `${spec.provider_template_name}::${spec.language_code}`;
       if (metaStatusByKey.has(key) || attemptedTemplates.has(key)) continue;
       attemptedTemplates.add(key);
@@ -234,7 +263,7 @@ export async function syncClinicStandardTemplates(
   let pendingCount = 0;
   let rejectedCount = 0;
 
-  const upsertRows = specs.map((spec) => {
+  const upsertRows = scopedSpecs.map((spec) => {
     const key = `${spec.provider_template_name}::${spec.language_code}`;
     const metaStatus = metaStatusByKey.get(key);
     const prevStatus = existingByEvent.get(spec.event_type) as CanonicalTemplateStatus | undefined;
@@ -252,6 +281,21 @@ export async function syncClinicStandardTemplates(
       variable_map: spec.variable_map,
     };
   });
+
+  if (failedSubmissions.length > 0) {
+    try {
+      await admin.from("operational_events").insert({
+        organization_id: organizationId,
+        event_source: "whatsapp_template_sync",
+        severity: "warning",
+        error_code: "META_TEMPLATE_SUBMIT_FAILED",
+        safe_message: `Failed to auto-submit ${failedSubmissions.length} WhatsApp template(s) to Meta.`,
+        metadata: { failed_submissions: failedSubmissions.slice(0, 10) },
+      });
+    } catch {
+      // non-fatal diagnostics
+    }
+  }
 
   const { error: upsertErr } = await admin
     .from("channel_message_templates")

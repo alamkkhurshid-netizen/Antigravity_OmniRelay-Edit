@@ -60,11 +60,13 @@ export function ActivationStep({
   const baseInr = quote.totalBasePaise / 100;
   const gstInr = Math.round(quote.totalBasePaise * 0.18) / 100;
   const totalInr = Math.round((quote.totalBasePaise * 1.18) / 100);
-  const chargeDateLabel = new Intl.DateTimeFormat("en-IN", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  }).format(new Date(Date.now() + 7 * 86_400_000));
+  const [chargeDateLabel] = useState(() =>
+    new Intl.DateTimeFormat("en-IN", {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+    }).format(new Date(Date.now() + 7 * 86_400_000))
+  );
 
   async function loadRazorpay(): Promise<void> {
     if (window.Razorpay) return;

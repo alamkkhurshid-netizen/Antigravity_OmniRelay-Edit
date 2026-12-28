@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import {
-  Activity,
   ArrowRight,
   ArrowUpRight,
   Building2,
@@ -9,11 +8,9 @@ import {
   CheckCircle2,
   CircleAlert,
   Clock,
-  ExternalLink,
   MessageSquare,
   ShieldCheck,
   Sparkles,
-  Stethoscope,
   UsersRound,
 } from "lucide-react";
 import { getWorkspace } from "@/lib/workspace";

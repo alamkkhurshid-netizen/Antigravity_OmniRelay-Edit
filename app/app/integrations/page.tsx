@@ -7,13 +7,14 @@ import { CheckCircle2, Clock3, FileCheck2, PlugZap } from "lucide-react";
 import { STANDARD_TEMPLATES } from "@/app/api/integrations/templates/route";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { syncClinicStandardTemplates } from "@/lib/whatsapp/meta-template-sync";
+import { filterSpecsForPlan } from "@/lib/whatsapp/plan-templates";
 import { MetaBillingStatusCard } from "@/components/whatsapp/MetaBillingStatusCard";
 
 export default async function IntegrationsPage() {
   const {supabase,organization,isVisitingDoctorOnly}=await getWorkspace();
   if(isVisitingDoctorOnly)redirect("/app/my-chambers");
   if(!organization)redirect("/onboarding");
-  const [{data:connection},{data:templates},{data:reminders},{data:doctorDispatches},{count:queued},{count:sent},{count:failed},{data:bookingSettings},{data:billingIssueEvent}]=await Promise.all([
+  const [{data:connection},{data:templates},{data:reminders},{data:doctorDispatches},{count:queued},{count:sent},{count:failed},{data:bookingSettings},{data:billingIssueEvent},{data:entitlement}]=await Promise.all([
     supabase.from("channel_connections").select("status,provider,display_name,display_address,external_account_id,external_phone_number_id,capabilities,last_verified_at,last_error").eq("organization_id",organization.id).eq("channel","whatsapp").eq("provider","meta_cloud").maybeSingle(),
     supabase.from("channel_message_templates").select("id,event_type,provider_template_name,language_code,status,variable_map").eq("organization_id",organization.id).eq("channel","whatsapp").order("event_type"),
     supabase.from("reminder_events").select("event_type,status").eq("organization_id",organization.id).eq("channel","whatsapp").limit(500),
@@ -23,6 +24,7 @@ export default async function IntegrationsPage() {
     supabase.from("reminder_events").select("id",{count:"exact",head:true}).eq("organization_id",organization.id).eq("channel","whatsapp").eq("status","failed"),
     supabase.from("whatsapp_booking_settings").select("enabled").eq("organization_id",organization.id).maybeSingle(),
     supabase.from("operational_events").select("id,occurred_at").eq("organization_id",organization.id).eq("error_code","META_131042_PAYMENT_ISSUE").order("occurred_at",{ascending:false}).limit(1).maybeSingle(),
+    supabase.from("entitlements").select("plan_id,features,channels").eq("organization_id",organization.id).maybeSingle(),
   ]);
 
   let templateList = templates ?? [];
@@ -32,7 +34,15 @@ export default async function IntegrationsPage() {
     connection?.status === "acceptance_testing" ||
     connection?.status === "test";
 
-  const hasMissingTemplates = STANDARD_TEMPLATES.some((spec) => {
+  const scopedPlanSpecs = filterSpecsForPlan(STANDARD_TEMPLATES, {
+    planId: entitlement?.plan_id,
+    entitlementFeatures: (entitlement?.features as Record<string, unknown> | null) ?? null,
+    hasWhatsappChannel:
+      isWhatsAppConnectedNow ||
+      (Array.isArray(entitlement?.channels) && entitlement.channels.includes("whatsapp")),
+  });
+
+  const hasMissingTemplates = scopedPlanSpecs.some((spec) => {
     const existing = templateList.find((t) => t.event_type === spec.event_type);
     return !existing || existing.provider_template_name !== spec.provider_template_name;
   });
@@ -110,7 +120,7 @@ export default async function IntegrationsPage() {
   }
   const callbackUrl = isStaging
     ? `https://${stagingProjectRef}.supabase.co/functions/v1/whatsapp-webhook`
-    : `${supabaseUrl || "https://bywsjwpaezdlicsbujbk.supabase.co"}/functions/v1/whatsapp-webhook`;
+    : `${supabaseUrl || "https://dwkwxrcuycsqiviozgtl.supabase.co"}/functions/v1/whatsapp-webhook`;
 
   return (
     <section className="mx-auto grid max-w-7xl gap-3.5 pb-12 pt-1">
@@ -299,6 +309,7 @@ export default async function IntegrationsPage() {
         doctorDispatches={doctorDispatches ?? []}
         organizationId={organization.id}
         bookingEnabled={Boolean(bookingSettings?.enabled ?? true)}
+        allowedEventTypes={scopedPlanSpecs.map((s) => s.event_type)}
       />
 
       {/* 6. CONNECTION FOUNDATION & WEBHOOK */}

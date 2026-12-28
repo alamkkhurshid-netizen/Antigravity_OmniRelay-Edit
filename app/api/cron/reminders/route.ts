@@ -8,9 +8,6 @@ import { GET as runDoctorShiftAlerts } from "../doctor-shift-alerts/route";
 import { runAdminScanForOrg } from "@/lib/agents/admin-scanner";
 import { runGrowthScanForOrg } from "@/lib/agents/growth-scanner";
 
-const WHATSAPP_PHONE_ID = process.env.WHATSAPP_PHONE_ID || "";
-const WHATSAPP_SYSTEM_TOKEN = process.env.WHATSAPP_SYSTEM_TOKEN || "";
-
 interface AppointmentRow {
   id: string;
   organization_id: string;

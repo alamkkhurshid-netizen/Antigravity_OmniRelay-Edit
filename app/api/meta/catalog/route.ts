@@ -1,6 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
-import { z } from "zod";
 
 // Create an admin client because this route is accessed anonymously by Meta
 export async function GET(request: Request) {
