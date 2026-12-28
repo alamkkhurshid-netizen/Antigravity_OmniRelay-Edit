@@ -1650,7 +1650,7 @@ Deno.serve(async (req) => {
     const customWelcome = settings.welcome_message && settings.welcome_message !== "Welcome. I can help you book an appointment, view an existing booking, or speak with our team."
       ? settings.welcome_message
       : `Welcome to ${clinicName}. I can help you book an appointment, view an existing booking, or speak with our team.`;
-    const menuBody = `${prefixNotice}${recoveryNotice}${startNotice}${bookingMenu(customWelcome, context.patient_profile?.full_name, clinicName)}`;
+    const menuBody = `${prefixNotice}${recoveryNotice}${startNotice}${bookingMenu(customWelcome, context.patient_profile?.full_name, clinicName)}\n\n_By booking, you consent to appointment updates & Care Pass reminders via WhatsApp & voice._`;
     const menuRows = [
       { id: "1", title: "Choose appointment", description: "Recommended" },
       { id: "2", title: "My bookings" },

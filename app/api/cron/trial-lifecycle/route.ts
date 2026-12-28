@@ -125,7 +125,57 @@ export async function runTrialLifecycleSweep(admin = createAdminClient()) {
     }
   }
 
-  return { lifecycle, notices_dispatched: dispatched };
+  // Soft 7-day KYC document reminders (Day 1, 3, 5, 6) — non-blocking & deduplicated
+  let kycRemindersSent = 0;
+  try {
+    const { data: pendingKycs } = await admin
+      .from("organization_kyc_verifications")
+      .select("organization_id, status, created_at, due_at, reminder_days_sent")
+      .in("status", ["not_submitted", "rejected"])
+      .limit(50);
+
+    const appUrl = (process.env.NEXT_PUBLIC_APP_URL || "https://synthycon.com").replace(/\/+$/, "");
+    for (const kyc of pendingKycs ?? []) {
+      const createdMs = new Date(kyc.created_at).getTime();
+      if (!Number.isFinite(createdMs)) continue;
+      const daysElapsed = Math.floor((Date.now() - createdMs) / 86_400_000);
+      const sentDays = Array.isArray(kyc.reminder_days_sent) ? (kyc.reminder_days_sent as number[]) : [];
+      const dueMilestones = [1, 3, 5, 6].filter((d) => daysElapsed >= d && !sentDays.includes(d));
+      if (dueMilestones.length === 0) continue;
+      const milestone = dueMilestones[dueMilestones.length - 1];
+
+      const { data: profile } = await admin
+        .from("onboarding_profiles")
+        .select("business_name, email")
+        .eq("organization_id", kyc.organization_id)
+        .maybeSingle();
+
+      if (profile?.email) {
+        const clinicName = profile.business_name || "Your Clinic";
+        const daysLeft = Math.max(0, Math.ceil((new Date(kyc.due_at).getTime() - Date.now()) / 86_400_000));
+        await sendEmail({
+          to: profile.email,
+          from: process.env.BOOKINGS_FROM_EMAIL || "Synthycon Compliance <bookings@synthycon.com>",
+          subject:
+            daysLeft <= 1
+              ? `${clinicName}: Final Day to Submit Clinic KYC Documents`
+              : `${clinicName}: Complete Clinic Verification (${daysLeft} days left)`,
+          html: `<p>Hello ${clinicName} team,</p><p>Your inbound AI Voice and WhatsApp bookings remain active. To unlock Bulk WhatsApp Campaigns &amp; Outbound Voice sweeps and stay Meta/TRAI compliant, please upload your clinic verification documents (PAN, Medical Council Registration, Clinical License, and Address Proof) within <strong>${daysLeft} day(s)</strong>.</p><p><a href="${appUrl}/app/settings/kyc">Upload Verification Documents →</a></p>`,
+        }).catch(() => null);
+        kycRemindersSent += 1;
+      }
+
+      const nextSent = Array.from(new Set([...sentDays, ...dueMilestones]));
+      await admin
+        .from("organization_kyc_verifications")
+        .update({ reminder_days_sent: nextSent, updated_at: new Date().toISOString() })
+        .eq("organization_id", kyc.organization_id);
+    }
+  } catch (kycErr) {
+    console.warn("[TrialLifecycle] KYC reminder sweep error:", kycErr);
+  }
+
+  return { lifecycle, notices_dispatched: dispatched, kyc_reminders_sent: kycRemindersSent };
 }
 
 export async function GET(request: Request) {

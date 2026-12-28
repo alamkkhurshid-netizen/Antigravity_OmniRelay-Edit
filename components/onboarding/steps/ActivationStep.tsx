@@ -50,6 +50,8 @@ export function ActivationStep({
 }) {
   const [gstin, setGstin] = useState("");
   const [showGstin, setShowGstin] = useState(false);
+  const [dpaAccepted, setDpaAccepted] = useState(true);
+  const [showDpaTerms, setShowDpaTerms] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [autopayInactive, setAutopayInactive] = useState(false);
@@ -84,10 +86,19 @@ export function ActivationStep({
     setError("");
     setAutopayInactive(false);
     setStatusNote("");
+    if (!dpaAccepted) {
+      setError("Please accept the Data Processing Agreement (DPDP Act) & Transactional Messaging Pledge to activate.");
+      return;
+    }
     setBusy(true);
     const isTrial = billingChoice === "trial_7d";
 
     try {
+      void fetch("/api/kyc", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "accept_dpa" }),
+      }).catch(() => null);
       setStatusNote(isTrial ? "Initializing ₹1 refundable UPI / Card AutoPay mandate…" : "Creating secure checkout order…");
       const orderRes = await fetch("/api/billing/order", {
         method: "POST",
@@ -437,6 +448,41 @@ export function ActivationStep({
             placeholder="Optional GSTIN (e.g. 19AABCU9603R1ZM)"
             className="h-9 w-full rounded-lg border border-slate-300 bg-white px-3 text-xs uppercase"
           />
+        )}
+      </div>
+
+      {/* B2B Clickwrap DPA & Anti-Spam Pledge (Zero Day-1 Friction) */}
+      <div className="rounded-xl border border-slate-200 bg-white p-3.5 text-xs space-y-2">
+        <label className="flex items-start gap-2.5 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={dpaAccepted}
+            onChange={(e) => {
+              setDpaAccepted(e.target.checked);
+              if (e.target.checked) setError("");
+            }}
+            className="mt-0.5 size-4 rounded border-slate-300 text-[#2E37A4] focus:ring-[#2E37A4]"
+          />
+          <span className="text-[11px] leading-relaxed text-slate-700">
+            I accept the <b className="text-slate-900">Synthycon Data Processing Agreement (DPDP Act)</b> &amp; confirm transactional/utility WhatsApp &amp; Voice use only (no unsolicited spam). I&apos;ll upload Clinic KYC docs within 7 days to unlock bulk campaigns.{" "}
+            <button
+              type="button"
+              onClick={(e) => {
+                e.preventDefault();
+                setShowDpaTerms((v) => !v);
+              }}
+              className="font-semibold text-[#2E37A4] hover:underline cursor-pointer"
+            >
+              {showDpaTerms ? "Hide Summary" : "View DPA Summary"}
+            </button>
+          </span>
+        </label>
+        {showDpaTerms && (
+          <div className="rounded-lg bg-slate-50 p-2.5 text-[10.5px] text-slate-600 space-y-1 border border-slate-200/80">
+            <p>• <b>Roles (DPDP Act, India):</b> Your clinic is the Data Fiduciary; Synthycon acts strictly as Data Processor.</p>
+            <p>• <b>Zero Data Ownership/Trading:</b> Synthycon never sells, shares, or trains public models on your patient records.</p>
+            <p>• <b>7-Day KYC Window:</b> Bookings go live immediately; PAN, Medical Council Reg, License &amp; Address Proof unlock bulk outreach.</p>
+          </div>
         )}
       </div>
 

@@ -57,6 +57,11 @@ const getCachedSaasPlans = unstable_cache(
   { revalidate: 3600 }
 );
 
+function getRemainingKycDays(dueAt: string): number {
+  const diff = new Date(dueAt).getTime() - Date.now();
+  return Math.max(0, Math.ceil(diff / 86_400_000));
+}
+
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const { supabase, organization, user, workspace, isVisitingDoctorOnly, doctorProfile } = await getWorkspace();
   if (!user) redirect("/login");
@@ -101,6 +106,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
     { data: waConn },
     { data: voiceCfg },
     { data: branchLocs },
+    { data: kycRow },
     branchContext,
   ] = await Promise.all([
     supabase.rpc("is_oem_operator"),
@@ -138,6 +144,9 @@ export default async function DashboardLayout({ children }: { children: React.Re
       : Promise.resolve({ data: null }),
     organization?.id
       ? supabase.from("business_locations").select("name,address,google_review_url,google_maps_url").eq("organization_id", organization.id).eq("active", true).order("created_at", { ascending: true })
+      : Promise.resolve({ data: null }),
+    organization?.id
+      ? supabase.from("organization_kyc_verifications").select("status, due_at, rejection_reason").eq("organization_id", organization.id).maybeSingle()
       : Promise.resolve({ data: null }),
     organization?.id
       ? resolveActiveBranch(organization.id, supabase)
@@ -323,6 +332,32 @@ export default async function DashboardLayout({ children }: { children: React.Re
       }
     : null;
 
+  const kycStatus = kycRow?.status || null;
+  const kycDaysLeft = kycRow?.due_at ? getRemainingKycDays(kycRow.due_at) : 7;
+  const kycBanner =
+    !isVisitingDoctorOnly &&
+    !isOperator &&
+    Boolean(organization?.id) &&
+    kycStatus &&
+    kycStatus !== "approved"
+      ? {
+          level: (kycStatus === "rejected" || kycDaysLeft <= 1 ? "critical" : "warning") as "warning" | "critical",
+          title:
+            kycStatus === "submitted"
+              ? "Clinic KYC Under Review (Within 24 Hours)"
+              : kycStatus === "rejected"
+                ? "Action Needed: Update Clinic Verification Documents"
+                : `Complete Clinic KYC (${kycDaysLeft} day${kycDaysLeft === 1 ? "" : "s"} left)`,
+          detail:
+            kycStatus === "submitted"
+              ? "Your documents are uploaded. Inbound Voice & WhatsApp remain active while we verify for Bulk Campaigns."
+              : kycStatus === "rejected"
+                ? kycRow?.rejection_reason || "Please re-upload a clear copy of your clinic verification documents."
+                : "Inbound Voice & WhatsApp bookings are active. Upload PAN, Medical Reg, License & Address Proof to unlock Bulk Campaigns.",
+          href: "/app/settings/kyc",
+        }
+      : null;
+
   return (
     <AppShell
       email={user.email ?? "member"}
@@ -339,6 +374,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
       }
       trialBanner={trialBanner}
       voiceAlertBanner={voiceAlertBanner}
+      kycBanner={kycBanner}
       resumeOnboarding={resumeOnboarding}
       unreadNotifications={unreadNotifications ?? 0}
       criticalNotifications={criticalNotifications ?? []}

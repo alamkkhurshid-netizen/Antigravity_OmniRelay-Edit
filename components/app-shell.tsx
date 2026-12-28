@@ -286,6 +286,7 @@ export function AppShell({
   copilotAllowed = true,
   trialBanner = null,
   voiceAlertBanner = null,
+  kycBanner = null,
   resumeOnboarding = null,
   unreadNotifications,
   criticalNotifications,
@@ -308,6 +309,7 @@ export function AppShell({
   copilotAllowed?: boolean;
   trialBanner?: { level: "trial" | "expired" | "past_due" | "cancelling"; title: string; detail: string; href: string } | null;
   voiceAlertBanner?: { level: "warning" | "critical"; title: string; detail: string; href: string } | null;
+  kycBanner?: { level: "warning" | "critical"; title: string; detail: string; href: string } | null;
   resumeOnboarding?: {
     organizationId: string;
     initialState: Record<string, unknown>;
@@ -1050,6 +1052,39 @@ export function AppShell({
               }`}
             >
               Recharge Wallet
+            </Link>
+          </section>
+        )}
+
+        {kycBanner && (
+          <section
+            className={`mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-4 py-3 shadow-xs ${
+              kycBanner.level === "critical"
+                ? "border-rose-200 bg-rose-50/95 text-rose-950"
+                : "border-teal-200 bg-teal-50/90 text-teal-950"
+            }`}
+            role="status"
+          >
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-2">
+                <span
+                  className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
+                    kycBanner.level === "critical" ? "bg-rose-600 text-white" : "bg-[#0F766E] text-white"
+                  }`}
+                >
+                  KYC Compliance
+                </span>
+                <b className="text-sm font-bold">{kycBanner.title}</b>
+              </div>
+              <p className="mt-0.5 text-xs leading-relaxed opacity-90">{kycBanner.detail}</p>
+            </div>
+            <Link
+              href={kycBanner.href}
+              className={`shrink-0 rounded-xl px-4 py-2 text-xs font-bold text-white shadow-xs transition ${
+                kycBanner.level === "critical" ? "bg-rose-600 hover:bg-rose-700" : "bg-[#0F766E] hover:bg-[#0b5c55]"
+              }`}
+            >
+              Verify Clinic →
             </Link>
           </section>
         )}
