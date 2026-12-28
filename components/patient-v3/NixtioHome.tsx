@@ -341,6 +341,7 @@ export function NixtioHome({
                     </span>
                   </button>
                   <p className="text-[12px] font-medium text-slate-500 truncate">
+                    {nextAppt.patient_name ? `For: ${nextAppt.patient_name} · ` : ""}
                     {nextAppt.service}{nextAppt.token_number ? ` · Token #${nextAppt.token_number}` : ""}
                   </p>
                 </div>
@@ -416,6 +417,53 @@ export function NixtioHome({
                 <p className="mt-2.5 text-[11px] font-medium text-emerald-700 bg-emerald-50/70 rounded-xl px-3 py-1.5">
                   Prepaid online · Free cancellation &amp; automatic refund up to 4 hours before your slot.
                 </p>
+              )}
+              {upcomingAppointments.length > 1 && (
+                <div className="mt-3.5 pt-3 border-t border-slate-100 space-y-2">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                    Other Upcoming Bookings on This Number ({upcomingAppointments.length - 1})
+                  </p>
+                  {upcomingAppointments.slice(1).map((extraAppt) => {
+                    const extraFeePaise = Number(extraAppt.payment?.amount_paise ?? extraAppt.price_paise ?? 0);
+                    const extraFeeRs = extraFeePaise > 0 ? Math.round(extraFeePaise / 100) : 0;
+                    return (
+                      <div key={extraAppt.id} className="rounded-2xl border border-slate-100 bg-slate-50/80 p-3 flex items-center justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="text-[13px] font-extrabold text-[#0F172A] truncate">
+                            {extraAppt.provider}
+                            {extraAppt.patient_name ? (
+                              <span className="ml-1.5 text-[11px] font-semibold text-[#4442C9]">
+                                ({extraAppt.patient_name})
+                              </span>
+                            ) : null}
+                          </p>
+                          <p className="text-[11px] font-medium text-slate-500 truncate">
+                            {formatInIst(extraAppt.starts_at, true)} · {extraAppt.location}
+                            {extraFeeRs > 0 ? ` · ₹${extraFeeRs}` : ""}
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => onRescheduleAppt(extraAppt)}
+                            className="rounded-lg bg-[#EEF0FF] text-[#4442C9] px-2.5 py-1 text-[11px] font-bold cursor-pointer"
+                          >
+                            Reschedule
+                          </button>
+                          {onCancelAppt && (
+                            <button
+                              type="button"
+                              onClick={() => onCancelAppt(extraAppt)}
+                              className="rounded-lg bg-rose-50 text-rose-700 px-2.5 py-1 text-[11px] font-bold cursor-pointer"
+                            >
+                              Cancel
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
               )}
             </>
             );
