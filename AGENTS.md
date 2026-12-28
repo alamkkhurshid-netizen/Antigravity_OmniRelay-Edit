@@ -28,3 +28,7 @@ Do NOT rely solely on file-regex tests (`assert.match` on source text). Before f
    npm run verify:db-e2e
    ```
 3. Run the affected unit tests and `npm run typecheck`. Only report tests as passing after running them on the final code.
+
+## 5. Token & Context Hygiene (No Full-Repo Scans)
+- Never scan the entire repository or run recursive searches across `node_modules/`, `.next/`, `dist/`, `build/`, `.turbo/`, `.vercel/`, `coverage/`, `*.tsbuildinfo`, or hidden directories (enforced via `.geminiignore`).
+- Rely on the session summary and only read the exact files and line ranges needed for the active task (`StartLine`/`EndLine` slices). Use targeted symbol searches inside specific subdirectories, or ask the user if context from an outside file is needed.
