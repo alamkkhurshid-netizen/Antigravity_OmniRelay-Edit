@@ -61,7 +61,7 @@ export async function POST(request: Request) {
     }
 
     const response = NextResponse.json(
-      { ok: true, requiresOtp: false, redirectTo: "/patient" },
+      { ok: true, requiresOtp: false, redirectTo: "/patient/v3" },
       { headers: NO_STORE_HEADERS }
     );
     const expiry = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);

@@ -11,6 +11,7 @@ import {
   ChevronDown,
   FileText,
   Home,
+  Lock,
   MessageSquare,
   Plus,
   Search,
@@ -31,6 +32,7 @@ export function NixtioShell({
   onOpenClinic,
   unreadMessagesCount,
   isDemo,
+  isPreVisitLocked = false,
   onOpenSearch,
   onOpenEmergency,
   onOpenProfile,
@@ -48,6 +50,7 @@ export function NixtioShell({
   onOpenClinic: () => void;
   unreadMessagesCount: number;
   isDemo: boolean;
+  isPreVisitLocked?: boolean;
   onOpenSearch: () => void;
   onOpenEmergency: () => void;
   onOpenProfile: () => void;
@@ -243,6 +246,7 @@ export function NixtioShell({
             {navItems.map((item) => {
               const Icon = item.icon;
               const active = activeTab === item.id;
+              const locked = isPreVisitLocked && item.id !== "home";
               return (
                 <button
                   key={item.id}
@@ -252,15 +256,21 @@ export function NixtioShell({
                   className={`relative flex flex-col items-center justify-center h-12 rounded-full transition cursor-pointer ${
                     active
                       ? "text-[#4442C9] bg-[#EEF0FF]"
-                      : "text-slate-400 hover:text-slate-700"
+                      : locked
+                        ? "text-slate-300 hover:text-slate-500"
+                        : "text-slate-400 hover:text-slate-700"
                   }`}
                 >
                   <div className="relative">
                     <Icon className="size-[18px]" />
-                    {Boolean(item.badge && item.badge > 0) && (
-                      <span className="absolute -top-1 -right-2 min-w-[15px] h-[15px] px-1 rounded-full bg-rose-500 text-white text-[9px] font-extrabold flex items-center justify-center">
-                        {item.badge! > 9 ? "9+" : item.badge}
-                      </span>
+                    {locked ? (
+                      <Lock className="size-2.5 text-amber-500 absolute -top-1 -right-2" />
+                    ) : (
+                      Boolean(item.badge && item.badge > 0) && (
+                        <span className="absolute -top-1 -right-2 min-w-[15px] h-[15px] px-1 rounded-full bg-rose-500 text-white text-[9px] font-extrabold flex items-center justify-center">
+                          {item.badge! > 9 ? "9+" : item.badge}
+                        </span>
+                      )
                     )}
                   </div>
                   <span className="mt-0.5 text-[10px] font-bold leading-none">{item.label}</span>

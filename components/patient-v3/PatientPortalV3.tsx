@@ -8,6 +8,7 @@ import {
   Camera,
   Download,
   Loader2,
+  Lock,
   MessageSquare,
   PhoneCall,
   Plus,
@@ -1073,6 +1074,7 @@ export function PatientPortalV3({ token }: { token: string }) {
   const clinicSlug = data.organization?.slug || upcomingAppts[0]?.slug || "aurelia-medicity";
   const primaryDoctor = data.primary_doctor || upcomingAppts[0]?.provider || "Dr. Aarav Sengupta (MD)";
   const unreadCount = (data.doctor_messages || []).filter((m) => !m.is_read).length;
+  const isPreVisitLocked = !isDemo && data.care_pass_stage === "pre_visit";
 
   const latestRxMedicines = (data.prescriptions || [])
     .flatMap((rx) => rx.items || [])
@@ -1134,13 +1136,60 @@ export function PatientPortalV3({ token }: { token: string }) {
         onOpenClinic={() => openPrimaryBookingSheet(null, clinicSlug)}
         unreadMessagesCount={unreadCount}
         isDemo={isDemo}
-        onOpenSearch={() => setSearchOpen(true)}
+        isPreVisitLocked={isPreVisitLocked}
+        onOpenSearch={() => {
+          if (isPreVisitLocked) {
+            showToast("Other features will unlock automatically after your clinic visit.");
+            return;
+          }
+          setSearchOpen(true);
+        }}
         onOpenEmergency={() => setEmergencyOpen(true)}
         onOpenProfile={() => setProfileOpen(true)}
-        onOpenQuickMenu={() => setQuickMenuOpen(true)}
+        onOpenQuickMenu={() => {
+          if (isPreVisitLocked) {
+            showToast("Other features will unlock automatically after your clinic visit.");
+            return;
+          }
+          setQuickMenuOpen(true);
+        }}
       >
+        {isPreVisitLocked && activeTab !== "home" ? (
+          <div className="pt-8 px-1">
+            <div className="rounded-[28px] bg-white border border-slate-200/90 p-6 text-center space-y-4 shadow-sm">
+              <div className="size-14 rounded-2xl bg-[#EEF0FF] text-[#4442C9] flex items-center justify-center mx-auto">
+                <Lock className="size-7" />
+              </div>
+              <div className="space-y-1.5">
+                <h2 className="text-[17px] font-extrabold text-[#0F172A]">
+                  Unlocks Post Clinic Visit
+                </h2>
+                <p className="text-[13px] leading-relaxed text-slate-600">
+                  Your booking is confirmed on the Home screen. Other features — Digital Prescriptions, Reports, Doctor Chat &amp; Health Hub — will unlock automatically after your clinic visit.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActiveTab("home")}
+                className="w-full rounded-2xl bg-[#4442C9] hover:bg-[#3735B0] text-white py-3 text-[13px] font-extrabold transition cursor-pointer"
+              >
+                Back to Home &amp; Booking Card
+              </button>
+            </div>
+          </div>
+        ) : (
+        <>
         {activeTab === "home" && (
-          <NixtioHome
+          <>
+            {isPreVisitLocked && (
+              <div className="mt-2 mb-1 rounded-2xl bg-white/15 border border-white/25 backdrop-blur-md px-3.5 py-2.5 text-[11.5px] text-white flex items-center gap-2">
+                <Lock className="size-3.5 shrink-0 text-amber-300" />
+                <span>
+                  <strong>Booking Confirmed:</strong> Other Care Pass features will unlock automatically post visit.
+                </span>
+              </div>
+            )}
+            <NixtioHome
             patientName={data.patient.full_name}
             clinicName={clinicTitle}
             isDemo={isDemo}
@@ -1183,6 +1232,7 @@ export function PatientPortalV3({ token }: { token: string }) {
             onRescheduleAppt={(appt) => setMovingAppt(appt)}
             onBookNewVisit={() => openPrimaryBookingSheet(null)}
           />
+          </>
         )}
 
         {activeTab === "visits" && (
@@ -1356,6 +1406,8 @@ export function PatientPortalV3({ token }: { token: string }) {
               demoMode={isDemo}
             />
           </div>
+        )}
+        </>
         )}
       </NixtioShell>
 

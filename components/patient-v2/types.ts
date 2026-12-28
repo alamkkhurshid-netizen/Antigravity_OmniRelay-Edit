@@ -113,6 +113,7 @@ export type PortalCarePlan = {
 
 export type PortalDataV2 = {
   scope: "bookings" | "records" | "all";
+  care_pass_stage?: "pre_visit" | "active_care_pass";
   expires_at: string;
   business: string;
   organization?: {

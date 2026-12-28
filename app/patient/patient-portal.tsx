@@ -634,7 +634,7 @@ export function PatientPortal({ token }: { token: string }) {
       });
       const json = await res.json();
       if (!res.ok || !json?.ok) throw new Error(json?.error || "Incorrect OTP.");
-      window.location.replace("/patient");
+      window.location.replace("/patient/v3");
     } catch (e: any) {
       setDirectFeedback(e?.message || "OTP verification failed.");
     } finally {
