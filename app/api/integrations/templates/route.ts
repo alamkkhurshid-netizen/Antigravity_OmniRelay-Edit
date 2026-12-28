@@ -3,6 +3,7 @@ import { getWorkspace } from "@/lib/workspace";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { syncClinicStandardTemplates } from "@/lib/whatsapp/meta-template-sync";
 import { filterSpecsForPlan } from "@/lib/whatsapp/plan-templates";
+import { provisionWhatsAppBookingFlowForOrg } from "@/lib/whatsapp/flows";
 
 export const STANDARD_TEMPLATES = [
   {
@@ -534,6 +535,12 @@ export async function POST(request: Request) {
         });
       }
 
+      const flowResult = await provisionWhatsAppBookingFlowForOrg(supabase, organization.id).catch((e) => ({
+        provisioned: false,
+        status: "fallback_interactive",
+        reason: e instanceof Error ? e.message : String(e),
+      }));
+
       const { data: refreshed } = await supabase
         .from("channel_message_templates")
         .select("*")
@@ -545,6 +552,7 @@ export async function POST(request: Request) {
         action,
         count: refreshed?.length ?? targetSpecs.length,
         sync: syncResult,
+        flow: flowResult,
         message: syncResult.metaConnected
           ? `Synced with Meta: ${syncResult.approvedCount} approved, ${syncResult.pendingCount} pending review${syncResult.rejectedCount > 0 ? `, ${syncResult.rejectedCount} rejected` : ""}.`
           : `Prepared ${refreshed?.length ?? targetSpecs.length} draft templates for your plan. Connect WhatsApp to auto-submit to Meta.`,

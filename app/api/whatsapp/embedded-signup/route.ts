@@ -4,6 +4,7 @@ import { supabaseUrl } from "@/lib/supabase/config";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isWhatsAppStagingAllowed } from "@/lib/whatsapp-staging-guard";
 import { syncClinicStandardTemplates } from "@/lib/whatsapp/meta-template-sync";
+import { provisionWhatsAppBookingFlowForOrg } from "@/lib/whatsapp/flows";
 
 type SignupPayload = {
   token?: string;
@@ -224,8 +225,11 @@ export async function POST(request: Request) {
       });
     }
 
-    // Auto-submit & sync standard Meta message templates for zero-touch readiness
+    // Auto-submit & sync standard Meta message templates + publish Express Booking Flow
     await syncClinicStandardTemplates(adminClient, organization.id);
+    await provisionWhatsAppBookingFlowForOrg(adminClient, organization.id).catch((flowErr) =>
+      console.warn("WhatsApp Flow auto-provisioning skipped (non-fatal):", flowErr)
+    );
   } catch (provErr) {
     console.warn("Auto-provisioning concierge foundation error (non-fatal):", provErr);
   }

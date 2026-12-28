@@ -5,6 +5,7 @@ import { verifyCashfreeWebhookSignature } from "@/lib/billing/cashfree";
 import { sendGstInvoiceEmailIfNeeded } from "@/lib/billing/alerts";
 import { handleSubscriptionTransition } from "@/lib/billing/subscription";
 import { notifyPaidSubscriptionInvoiceIfNeeded, revokeReplacedMandateIfNeeded } from "@/lib/billing/mandate-cleanup";
+import { dispatchWhatsAppMessageForOrg } from "@/lib/billing/booking-payment-link";
 
 export async function POST(request: Request) {
   try {
@@ -97,7 +98,7 @@ export async function POST(request: Request) {
         payload.data?.cf_payment_id ||
         ""
     );
-    const cfOrderMeta = String(payload.data?.order?.order_id || cfSubMeta || "");
+    const cfOrderMeta = String(payload.data?.order?.order_id || payload.data?.link_id || cfSubMeta || "");
     const rzpHeaderId = request.headers.get("x-razorpay-event-id");
     const rzpEntityPayId = String(payload.payload?.payment?.entity?.id || "");
     const rzpEntityOrderId = String(
@@ -297,21 +298,29 @@ export async function POST(request: Request) {
         return NextResponse.json({ received: true, event: type });
       }
 
-      if (type !== "PAYMENT_SUCCESS_WEBHOOK" && type !== "payment.success") {
+      if (type !== "PAYMENT_SUCCESS_WEBHOOK" && type !== "payment.success" && type !== "PAYMENT_LINK_EVENT") {
         await markWebhookStatus("ignored");
         return NextResponse.json({ received: true, ignored_type: type });
       }
       const orderData = payload.data?.order || {};
       const paymentData = payload.data?.payment || {};
 
-      orderId = String(orderData.order_id || "");
-      paymentId = String(paymentData.cf_payment_id || orderData.cf_order_id || orderId);
-      const cfCurrency = String(orderData.order_currency || paymentData.payment_currency || "INR").toUpperCase();
+      if (type === "PAYMENT_LINK_EVENT") {
+        const linkStatus = String(payload.data?.link_status || payload.data?.order?.transaction_status || "").toUpperCase();
+        if (!["PAID", "SUCCESS", "PARTIALLY_PAID"].includes(linkStatus)) {
+          await markWebhookStatus("ignored");
+          return NextResponse.json({ received: true, ignored_link_status: linkStatus });
+        }
+      }
+
+      orderId = String(orderData.order_id || payload.data?.link_id || "");
+      paymentId = String(paymentData.cf_payment_id || orderData.transaction_id || orderData.cf_order_id || orderId);
+      const cfCurrency = String(orderData.order_currency || paymentData.payment_currency || payload.data?.link_currency || "INR").toUpperCase();
       if (cfCurrency !== "INR") {
         await markWebhookStatus("failed", `Unsupported currency: ${cfCurrency}`);
         return NextResponse.json({ error: "Unsupported currency" }, { status: 400 });
       }
-      const amountInr = Number(orderData.order_amount ?? paymentData.payment_amount ?? 0);
+      const amountInr = Number(orderData.order_amount ?? paymentData.payment_amount ?? payload.data?.link_amount_paid ?? payload.data?.link_amount ?? 0);
       totalPaise = Math.round(amountInr * 100);
       notesOrgId = orderData.order_tags?.organization_id;
     }
@@ -515,6 +524,73 @@ export async function POST(request: Request) {
         await markWebhookStatus("failed", bpErr.message);
         return NextResponse.json({ error: bpErr.message }, { status: 400 });
       }
+
+      const bp = (bpConfirm || {}) as Record<string, any>;
+      if (bp.refund_required === true) {
+        // Late webhook on expired hold with no same-doctor fallback slots -> alert clinic desk & notify patient
+        await adminSupabase.from("operational_events").insert({
+          organization_id: bookingPayOrder.organization_id,
+          event_source: "booking_payment_webhook",
+          severity: "critical",
+          error_code: "LATE_PAYMENT_SLOT_CONFLICT_REFUND",
+          safe_message: `Patient payment ${paymentId} arrived after 15-min hold expired and all near-term slots for ${bp.doctor_name || "doctor"} were booked. Auto-refund initiated.`,
+          metadata: { booking_reference: bp.booking_reference, payment_id: paymentId, order_id: orderId },
+        });
+        await adminSupabase.from("app_notifications").insert({
+          organization_id: bookingPayOrder.organization_id,
+          notification_type: "serious_action",
+          priority: "high",
+          title: `Refund / Desk Follow-Up Needed (${bp.booking_reference || orderId})`,
+          body: `Online payment arrived after hold expiry for ${bp.customer_name || "patient"} (${bp.customer_phone || ""}) with no open slot remaining.`,
+          href: "/app/appointments",
+          entity_type: "appointment",
+          entity_id: bookingPayOrder.appointment_id,
+          escalation_level: 2,
+        });
+        if (bp.customer_phone) {
+          await dispatchWhatsAppMessageForOrg(adminSupabase, {
+            organizationId: bookingPayOrder.organization_id,
+            recipientPhone: String(bp.customer_phone),
+            bodyText: `We received your payment for Ref ${bp.booking_reference || orderId}, however the reserved 15-minute slot hold had already expired and the doctor's schedule filled up.\n\nOur clinic desk has been alerted for immediate refund/rescheduling. Reply MENU anytime to pick a new time.`,
+            source: "late_payment_conflict_notice",
+          }).catch(() => {});
+        }
+      } else if (bp.found && !bp.already_paid && bp.customer_phone) {
+        const siteOrigin = (process.env.NEXT_PUBLIC_SITE_URL || "https://synthycon.com").replace(/\/+$/, "");
+        const tz = String(bp.timezone || "Asia/Kolkata");
+        const slotFmt = bp.starts_at
+          ? new Intl.DateTimeFormat("en-IN", {
+              weekday: "long",
+              day: "numeric",
+              month: "long",
+              hour: "numeric",
+              minute: "2-digit",
+              hour12: true,
+              timeZone: tz,
+            }).format(new Date(String(bp.starts_at)))
+          : "";
+        const docLabel = String(bp.doctor_name || "Doctor").replace(/^dr\.?\s*/i, "Dr. ");
+        const branchLine = bp.branch_name ? `\nBranch: ${bp.branch_name}` : "";
+        const addrLine = bp.branch_address ? `\nAddress: ${bp.branch_address}` : "";
+        const mapsLine = bp.google_maps_url ? `\nGoogle Location: ${bp.google_maps_url}` : "";
+        const careLine = bp.care_pass_token ? `\n\nView Booking & Care Pass: ${siteOrigin}/patient?token=${bp.care_pass_token}` : "";
+        const reassignedNote = bp.reassigned
+          ? "\n_(Your original 15-min hold expired before payment completed, so we auto-assigned the next free slot with the same doctor.)_"
+          : "";
+        const paidInr = Math.round(Number(bp.amount_paise || bookingPayOrder.amount_paise || 0) / 100);
+
+        await dispatchWhatsAppMessageForOrg(adminSupabase, {
+          organizationId: bookingPayOrder.organization_id,
+          recipientPhone: String(bp.customer_phone),
+          bodyText: `✅ *Booking Confirmed (PAID ₹${paidInr})* — ${bp.customer_name || "Patient"}\n${slotFmt}\n${docLabel}${branchLine}${addrLine}${mapsLine}\nBooking reference: ${bp.booking_reference}${reassignedNote}${careLine}\n\nPlease arrive 10 minutes early.`,
+          buttons: [
+            { id: "2", title: "My bookings" },
+            { id: "main_menu", title: "Main menu" },
+          ],
+          source: "booking_payment_confirmed",
+        }).catch(() => {});
+      }
+
       await markWebhookStatus("processed");
       return NextResponse.json({ success: true, booking_payment: bpConfirm });
     }

@@ -460,9 +460,19 @@ function parseMessageContent(msg: Record<string, unknown>): {
 
     case "interactive": {
       const interactive = msg.interactive as {
+        type?: string;
         button_reply?: { title?: string; id?: string };
         list_reply?: { title?: string; id?: string };
+        nfm_reply?: { response_json?: string; body?: string; name?: string };
       };
+      if (interactive?.type === "nfm_reply" || interactive?.nfm_reply) {
+        return {
+          type: "data",
+          kind: "nfm_reply",
+          text: interactive?.nfm_reply?.body || "[WhatsApp Flow Completed]",
+          data: interactive,
+        };
+      }
       const title =
         interactive?.button_reply?.title ||
         interactive?.list_reply?.title ||

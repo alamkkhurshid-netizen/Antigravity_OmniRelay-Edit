@@ -14,6 +14,7 @@ import {
   relationshipForChoice,
   replyButtons,
 } from "./policy.mjs";
+import { detectSymptomDepartment, extractBranchQrTrigger } from "../_shared/symptom_router.ts";
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 const digits = (value: string | null | undefined) => (value ?? "").replace(/\D/g, "");
@@ -62,7 +63,8 @@ async function collectEarliestSlots(
   resources: any[],
   assignments: any[],
   timeZone = "Asia/Kolkata",
-  limit = 6
+  limit = 6,
+  leadMinutes = 30
 ) {
   if (!resources?.length || !slug) return { slots: [], dates: [] };
 
@@ -111,9 +113,9 @@ async function collectEarliestSlots(
   const allSlotArrays = await Promise.all(slotPromises);
   const allSlots = allSlotArrays.flat();
 
-  const nowIso = new Date().toISOString();
+  const minAllowedIso = new Date(Date.now() + Math.max(0, leadMinutes) * 60_000).toISOString();
   const validFutureSlots = allSlots
-    .filter((s: any) => s.starts_at > nowIso)
+    .filter((s: any) => s.starts_at >= minAllowedIso)
     .sort((a: any, b: any) => a.starts_at.localeCompare(b.starts_at));
 
   const uniqueSlots: any[] = [];
@@ -398,6 +400,90 @@ Deno.serve(async (req) => {
     await send(body, replyButtons(body, buttons, footer));
   const sendList = async (body: string, buttonText: string, rows: Array<{id:string,title:string,description?:string}>, sectionTitle = "Options", footer = "") =>
     await send(body, choiceList(body, buttonText, rows, sectionTitle, footer));
+  const sendFlowOrButtons = async (
+    body: string,
+    ctaLabel: string,
+    flowToken: string,
+    fallbackButtons: Array<{ id: string; title: string }>,
+    footer = ""
+  ) => {
+    const flowId = String(settings.whatsapp_flow_id || "").trim();
+    const flowStatus = String(settings.whatsapp_flow_status || "").toLowerCase();
+    if (flowId && flowStatus === "published") {
+      const { phoneId, token: waToken } = await resolveCredentials();
+      const graphVersion = Deno.env.get("WHATSAPP_CLOUD_API_VERSION") || "v24.0";
+      const recipientPhone = digits(message.contact_address);
+      if (phoneId && waToken) {
+        const flowInteractive = {
+          type: "flow",
+          body: { text: body.slice(0, 1024) },
+          ...(footer ? { footer: { text: footer.slice(0, 60) } } : {}),
+          action: {
+            name: "flow",
+            parameters: {
+              flow_message_version: "3",
+              flow_token: flowToken,
+              flow_id: flowId,
+              flow_cta: ctaLabel.slice(0, 20),
+              flow_action: "data_exchange",
+              flow_action_payload: {
+                screen: "SELECT_DOCTOR",
+              },
+            },
+          },
+        };
+        try {
+          const flowRes = await fetch(
+            `https://graph.facebook.com/${graphVersion}/${encodeURIComponent(phoneId)}/messages`,
+            {
+              method: "POST",
+              headers: { Authorization: `Bearer ${waToken}`, "Content-Type": "application/json" },
+              body: JSON.stringify({
+                messaging_product: "whatsapp",
+                recipient_type: "individual",
+                to: recipientPhone,
+                type: "interactive",
+                interactive: flowInteractive,
+              }),
+            }
+          );
+          const flowJson = await flowRes.json().catch(() => ({}));
+          if (flowRes.ok && flowJson?.messages?.[0]?.id) {
+            const nowIso = new Date().toISOString();
+            await db.from("messages").insert({
+              organization_id: message.organization_id,
+              conversation_id: message.conversation_id,
+              organization_address: message.organization_address,
+              contact_address: message.contact_address,
+              service: "whatsapp",
+              direction: "outgoing",
+              external_id: flowJson.messages[0].id,
+              content: { version: "1", type: "data", kind: "interactive", text: body, data: flowInteractive },
+              status: { accepted: true, sent: nowIso, source: "booking_concierge_flow", provider_response: flowJson },
+              timestamp: nowIso,
+            });
+            try {
+              await db.from("whatsapp_concierge_dispatches").update({
+                status: "processed",
+                processed_at: nowIso,
+                last_error: null,
+                updated_at: nowIso,
+              }).eq("message_id", message.id);
+            } catch {
+              // ignore
+            }
+            return true;
+          }
+          console.warn("WhatsApp Flow CTA rejected by Meta, falling back to interactive buttons:", flowJson);
+        } catch (err) {
+          console.warn("WhatsApp Flow CTA network error, falling back to interactive buttons:", err);
+        }
+      }
+    }
+    await sendButtons(body, fallbackButtons, footer);
+    return false;
+  };
+
   const sendSlotPage = async (slots: any[], requestedPage = 0) => {
     const pageSize=8;
     const pageCount=Math.max(1,Math.ceil(slots.length/pageSize));
@@ -449,6 +535,7 @@ Deno.serve(async (req) => {
     context.slug = page?.slug;
 
     const timeZone = chamberTimeZone(context);
+    const leadMins = Number(settings.express_lead_minutes ?? 30);
     const { slots: quickSlots, dates: workingDates } = await collectEarliestSlots(
       db,
       context.slug,
@@ -457,7 +544,8 @@ Deno.serve(async (req) => {
       resources,
       context.assignments ?? [],
       timeZone,
-      6
+      6,
+      leadMins
     );
 
     context.dates = workingDates;
@@ -514,6 +602,17 @@ Deno.serve(async (req) => {
   let state = session.state;
   let context = session.context ?? {};
   const identityContext = () => ({ returning_patient: Boolean(context.returning_patient), patient_profile: context.patient_profile ?? null, last_appointment: context.last_appointment ?? null });
+
+  // Flow completion submissions are already confirmed atomically inside /api/whatsapp/flow-exchange
+  if (message.content?.kind === "nfm_reply") {
+    await db.from("whatsapp_concierge_dispatches").update({
+      status: "processed",
+      processed_at: new Date().toISOString(),
+      last_error: null,
+      updated_at: new Date().toISOString(),
+    }).eq("message_id", message.id);
+    return json({ ok: true, nfm_reply_acknowledged: true });
+  }
 
   if(isStopCommand(inbound)){
     await send("You are opted out of OmniRelay WhatsApp messages for this clinic. Reply START whenever you want to reopen the booking menu. Marketing remains off unless you give separate consent.");
@@ -965,6 +1064,65 @@ Deno.serve(async (req) => {
     context.payment_mode=selectedPaymentMode;
     if(selectedPaymentMode==="deposit_online"||selectedPaymentMode==="full_online"){
       const baseUrl=String(settings.patient_portal_base_url??"").replace(/\/$/,"");
+      const { data: bookRes, error: bookErr } = await db.rpc("book_express_slot", {
+        p_organization_id: message.organization_id,
+        p_branch_id: context.campus_location?.id || null,
+        p_resource_id: context.resource.id,
+        p_location_id: context.location.id,
+        p_service_id: context.service.id,
+        p_starts_at: context.slot.starts_at,
+        p_customer_name: context.patient_name,
+        p_customer_phone: context.patient_phone,
+        p_customer_age: null,
+        p_patient_relationship: context.patient_relationship || "self",
+        p_payment_mode: selectedPaymentMode,
+        p_conversation_id: message.conversation_id,
+        p_allow_fall_forward: true,
+        p_source: "whatsapp",
+      });
+      if (!bookErr && bookRes?.ok) {
+        let payUrl = `${baseUrl}/booking/pay/${encodeURIComponent(bookRes.booking_reference)}?token=${encodeURIComponent(bookRes.manage_token)}`;
+        try {
+          const linkApi = await fetch(`${baseUrl}/api/payments/whatsapp-link`, {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${serviceKey}`,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              organization_id: message.organization_id,
+              booking_reference: bookRes.booking_reference,
+              manage_token: bookRes.manage_token,
+              amount_paise: bookRes.amount_paise,
+              customer_name: context.patient_name,
+              customer_phone: context.patient_phone,
+              doctor_name: bookRes.doctor_name || context.resource?.name,
+              payment_mode: selectedPaymentMode,
+            }),
+          });
+          if (linkApi.ok) {
+            const linkJson = await linkApi.json().catch(() => null);
+            if (linkJson?.paymentUrl) payUrl = linkJson.paymentUrl;
+          }
+        } catch {
+          // fallback cleanly to pre-authenticated booking/pay URL
+        }
+        const docLabel = String(bookRes.doctor_name || context.resource?.name || "Doctor").replace(/^dr\.?\s*/i, "Dr. ");
+        const timeStr = fullAppointment(bookRes.starts_at, String(bookRes.timezone || chamberTimeZone(context)));
+        const branchLine = bookRes.branch_name ? `\nBranch: ${bookRes.branch_name}` : "";
+        const addrLine = bookRes.branch_address ? `\nAddress: ${bookRes.branch_address}` : "";
+        const mapsLine = bookRes.google_maps_url ? `\nGoogle Location: ${bookRes.google_maps_url}` : "";
+        await send(
+          `⏳ *Slot Reserved for 15 Mins* — ${context.patient_name}\n${timeStr}\n${docLabel}${branchLine}${addrLine}${mapsLine}\nRef: ${bookRes.booking_reference}\nAmount: ${inr(bookRes.amount_paise)}\n\nTap below to complete ${paymentModeLabel(selectedPaymentMode).toLowerCase()}:\n${payUrl}\n\nConfirmation card & Care Pass will arrive right here once paid.`
+        );
+        await update("welcome", identityContext());
+        return json({ ok: true, payment_link_sent: true, reference: bookRes.booking_reference, payment_mode: selectedPaymentMode });
+      }
+      if (bookRes && !bookRes.ok && bookRes.message) {
+        await send(`${bookRes.message} Reply MENU anytime.`);
+        await update("welcome", identityContext());
+        return json({ ok: false, error: bookRes.error_code });
+      }
       const checkout=new URL(`${baseUrl}/book/${context.slug}`);
       checkout.searchParams.set("source","whatsapp");checkout.searchParams.set("service",context.service.id);
       checkout.searchParams.set("location",context.location.id);checkout.searchParams.set("provider",context.resource.id);
@@ -1198,6 +1356,21 @@ Deno.serve(async (req) => {
         const { data: depts } = await db.from("clinic_departments").select("id,name,description,sort_order").eq("organization_id", message.organization_id).order("sort_order", { ascending: true }).order("name", { ascending: true });
         if (depts && depts.length > 0) {
           context.departments = depts;
+          if (isExpress && context.preselected_department) {
+            const matchedPreDept = depts.find((d: any) => d.id === context.preselected_department.id) || context.preselected_department;
+            context.department = matchedPreDept;
+            delete context.preselected_department;
+            const { data: deptLinks } = await db.from("provider_departments").select("department_id,resource_id,resource:booking_resources(id,name,timezone)").eq("organization_id", message.organization_id).eq("department_id", matchedPreDept.id);
+            const deptRes = (deptLinks ?? []).map((l: any) => l.resource).filter(Boolean);
+            if (deptRes.length > 0) {
+              const { data: deptAssigns } = await db.from("provider_location_assignments").select("resource_id,location_id,location:business_locations(id,name,address,timezone)").eq("organization_id", message.organization_id).in("resource_id", deptRes.map((r: any) => r.id)).eq("active", true);
+              context.resources = deptRes;
+              context.assignments = deptAssigns ?? [];
+              context.resource_mode = "any";
+              const sentPre = await sendQuickSlots(deptRes, `Earliest available slots in ${matchedPreDept.name}`);
+              if (sentPre) return json({ ok: true, symptom_preselected_quick: true });
+            }
+          }
           if (isExpress) {
             context.is_quick_booking = true;
             context.dept_page = await sendDepartmentPage(depts, 0);
@@ -1270,23 +1443,64 @@ Deno.serve(async (req) => {
     else if (!reset && inbound === "7") { await sendFrontDesk(); await update("welcome",identityContext()); return json({ok:true,front_desk:true}); }
     else if (!reset && inbound === "9") { await db.from("conversations").update({ ai_paused: true, paused_at: new Date().toISOString() }).eq("id", message.conversation_id); await send("A clinic team member will assist you here. The automated concierge is now paused."); await update("human", {}); return json({ ok: true }); }
     else {
-      const [{ data: clinicProfile }] = await Promise.all([
+      const [{ data: clinicProfile }, { data: branches }, { data: depts }] = await Promise.all([
         db.from("onboarding_profiles").select("business_name,clinic_mode,primary_phone").eq("organization_id", message.organization_id).maybeSingle(),
+        db.from("business_locations").select("id,name,location_type,address,google_maps_url,google_review_url").eq("organization_id", message.organization_id).eq("active", true).neq("location_type", "chamber").order("created_at"),
+        db.from("clinic_departments").select("id,name,description").eq("organization_id", message.organization_id).order("sort_order", { ascending: true }).order("name", { ascending: true }),
       ]);
       const clinicName = clinicProfile?.business_name || "the clinic";
       context.welcome_choice_shown = true;
       delete context.viewing_main_menu;
 
-      await sendButtons(
-        `Welcome to ${clinicName}.\nHow can we help you today?\n\n1. ⚡ Express Booking (Earliest open slots)\n2. 📋 Main Menu (All clinic services)`,
+      const qrBranch = extractBranchQrTrigger(inbound, branches ?? []);
+      if (qrBranch) {
+        context.flow_branch_id = qrBranch.id;
+        context.campus_location = qrBranch;
+      }
+
+      const symMatch = !reset ? detectSymptomDepartment(inbound, depts ?? []) : null;
+      if (symMatch) {
+        context.flow_department_id = symMatch.department.id;
+        context.preselected_department = symMatch.department;
+      }
+
+      const flowToken = crypto.randomUUID().replaceAll("-", "");
+      context.flow_token = flowToken;
+      await update("welcome", context);
+
+      if (symMatch) {
+        const emergencyPrefix = symMatch.emergency
+          ? "⚠️ *If this is a medical emergency, please visit the nearest hospital emergency desk or call 112 immediately.*\n\n"
+          : "";
+        const symBody = `${emergencyPrefix}Based on your message, our *${symMatch.department.name}* department is the best fit at ${clinicName}${qrBranch ? ` (${qrBranch.name})` : ""}.\n\nTap below to book the earliest available specialist or speak with Reception:`;
+        await sendFlowOrButtons(
+          symBody,
+          "⚡ Express Book",
+          flowToken,
+          [
+            { id: "quick_booking", title: `⚡ Book ${symMatch.department.name}`.slice(0, 20) },
+            { id: "9", title: "Talk to Reception" },
+          ],
+          "Reply MENU anytime"
+        );
+        return json({ ok: true, symptom_triage: symMatch.department.name, emergency: symMatch.emergency });
+      }
+
+      const qrHeading = qrBranch
+        ? `Welcome to *${qrBranch.name}*.\nTap Express Book to see live doctors & earliest slots:`
+        : `Welcome to *${clinicName}*.\nHow can we help you today?\n\n1. ⚡ Express Book (Doctors, Slots & Confirm in 1 card)\n2. 📋 Main Menu (All clinic services)`;
+
+      await sendFlowOrButtons(
+        qrHeading,
+        "⚡ Express Book",
+        flowToken,
         [
           { id: "quick_booking", title: "⚡ Express Booking" },
           { id: "main_menu", title: "📋 Main Menu" },
         ],
         "Reply 1 or 2, or type MENU anytime"
       );
-      await update("welcome", context);
-      return json({ ok: true, welcome_options: true });
+      return json({ ok: true, welcome_options: true, qr_branch: qrBranch?.name ?? null });
     }
   }
 

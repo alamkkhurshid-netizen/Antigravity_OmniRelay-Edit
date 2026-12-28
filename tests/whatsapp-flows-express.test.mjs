@@ -1,0 +1,118 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import crypto from "node:crypto";
+import {
+  decryptFlowRequest,
+  encryptFlowResponse,
+  EXPRESS_BOOKING_FLOW_DEFINITION,
+  signFlowToken,
+  verifyFlowToken,
+} from "../lib/whatsapp/flow-crypto.ts";
+import {
+  detectSymptomDepartment,
+  extractBranchQrTrigger,
+} from "../supabase/functions/_shared/symptom_router.ts";
+
+test("WhatsApp Flows RSA-OAEP + AES-128-GCM decrypt/encrypt roundtrip with flipped IV succeeds", () => {
+  const { publicKey, privateKey } = crypto.generateKeyPairSync("rsa", {
+    modulusLength: 2048,
+    publicKeyEncoding: { type: "spki", format: "pem" },
+    privateKeyEncoding: { type: "pkcs8", format: "pem" },
+  });
+
+  const aesKey = crypto.randomBytes(16);
+  const iv = crypto.randomBytes(16);
+  const requestPayload = {
+    action: "data_exchange",
+    flow_token: "test_token_123",
+    data: { action: "PREVIEW", doctor_key: "doc1" },
+  };
+
+  const encryptedAesKey = crypto.publicEncrypt(
+    {
+      key: crypto.createPublicKey(publicKey),
+      padding: crypto.constants.RSA_PKCS1_OAEP_PADDING,
+      oaepHash: "sha256",
+    },
+    aesKey
+  );
+
+  const reqCipher = crypto.createCipheriv("aes-128-gcm", aesKey, iv);
+  const encryptedFlowData = Buffer.concat([
+    reqCipher.update(JSON.stringify(requestPayload), "utf8"),
+    reqCipher.final(),
+    reqCipher.getAuthTag(),
+  ]);
+
+  const decrypted = decryptFlowRequest(
+    {
+      encrypted_aes_key: encryptedAesKey.toString("base64"),
+      encrypted_flow_data: encryptedFlowData.toString("base64"),
+      initial_vector: iv.toString("base64"),
+    },
+    privateKey
+  );
+
+  assert.equal(decrypted.decryptedBody.action, "data_exchange");
+  assert.equal(decrypted.decryptedBody.data.action, "PREVIEW");
+
+  const responsePayload = { screen: "CONFIRM_DETAILS", data: { ok: true } };
+  const encryptedRespB64 = encryptFlowResponse(
+    responsePayload,
+    decrypted.aesKeyBuffer,
+    decrypted.initialVectorBuffer
+  );
+
+  const respBuf = Buffer.from(encryptedRespB64, "base64");
+  const flippedIv = Buffer.from(iv.map((b) => ~b & 0xff));
+  const decipher = crypto.createDecipheriv("aes-128-gcm", aesKey, flippedIv);
+  decipher.setAuthTag(respBuf.subarray(-16));
+  const plain = JSON.parse(
+    Buffer.concat([decipher.update(respBuf.subarray(0, -16)), decipher.final()]).toString("utf8")
+  );
+
+  assert.equal(plain.screen, "CONFIRM_DETAILS");
+  assert.equal(plain.data.ok, true);
+});
+
+test("Signed Flow token rejects tampering and preserves org/branch/dept claims", () => {
+  const token = signFlowToken({
+    orgId: "b7b19ab3-03bc-4e5c-986a-997ef80614cd",
+    phone: "919681582626",
+    branchId: "cc99a13d-86a2-4dcb-b3db-f441045ae7b2",
+    departmentId: "dept-ent",
+  });
+  const verified = verifyFlowToken(token);
+  assert.ok(verified);
+  assert.equal(verified.orgId, "b7b19ab3-03bc-4e5c-986a-997ef80614cd");
+  assert.equal(verified.branchId, "cc99a13d-86a2-4dcb-b3db-f441045ae7b2");
+  assert.equal(verifyFlowToken(token + "tamper"), null);
+});
+
+test("EXPRESS_BOOKING_FLOW_DEFINITION defines SELECT_DOCTOR -> CONFIRM_DETAILS -> SUCCESS screens cleanly", () => {
+  const screenIds = EXPRESS_BOOKING_FLOW_DEFINITION.screens.map((s) => s.id);
+  assert.deepEqual(screenIds, ["SELECT_DOCTOR", "CONFIRM_DETAILS", "SUCCESS"]);
+});
+
+test("Branch QR extractor and Symptom-to-Specialty router match branches and clinical symptoms accurately", () => {
+  const branches = [
+    { id: "b-santoshpur", name: "Cure Clinic - Santoshpur" },
+    { id: "b-panihati", name: "Cure Clinic - Panihati" },
+  ];
+  const depts = [
+    { id: "d-ped", name: "Pediatrics" },
+    { id: "d-cardio", name: "Cardiology" },
+    { id: "d-ent", name: "ENT" },
+  ];
+
+  const qrMatched = extractBranchQrTrigger("Book - Cure Clinic - Panihati", branches);
+  assert.equal(qrMatched?.id, "b-panihati");
+
+  const feverMatch = detectSymptomDepartment("my child has high fever since morning", depts);
+  assert.equal(feverMatch?.department.id, "d-ped");
+  assert.equal(feverMatch?.emergency, false);
+
+  const chestMatch = detectSymptomDepartment("severe chest pain and trouble breathing", depts);
+  assert.equal(chestMatch?.department.id, "d-cardio");
+  assert.equal(chestMatch?.emergency, true);
+});
