@@ -14,9 +14,18 @@ import {
 } from "../supabase/functions/_shared/symptom_router.ts";
 import {
   compactBranchButtonTitle,
+  formatCompactAddress,
+  formatConciergeFeeLine,
   isCleanWaName,
   parseNameAndAge,
+  searchDoctorsByPartialName,
 } from "../supabase/functions/whatsapp-booking-concierge/policy.mjs";
+import {
+  formatCompactBranchAddress,
+  formatWhatsappFeeLine,
+  generateShortCode,
+  isSafeGoogleMapsUrl,
+} from "../lib/whatsapp/short-links.ts";
 
 test("WhatsApp Flows RSA-OAEP + AES-128-GCM decrypt/encrypt roundtrip with flipped IV succeeds", () => {
   const { publicKey, privateKey } = crypto.generateKeyPairSync("rsa", {
@@ -141,4 +150,55 @@ test("Option B patient Name & Age parser cleanly handles combined and split form
   assert.equal(compactBranchButtonTitle("Cure Clinic - Santoshpur", "Cure Clinic"), "Santoshpur");
   assert.equal(compactBranchButtonTitle("Cure Clinic - Panihati", "Cure Clinic"), "Panihati");
   assert.equal(compactBranchButtonTitle("Salt Lake Very Long Campus Name", "Other").length <= 20, true);
+});
+
+test("Build 1 confirmation card formatting, Google Maps SSRF guard, >=128-bit short links, and Doctor Name search", () => {
+  // Compact address omits country/state noise and retains Area, City - PIN
+  assert.equal(
+    formatCompactAddress({
+      line1: "28B, Santoshpur East Road, Bidhangarh",
+      city: "Kolkata",
+      state: "WEST BENGAL",
+      postal_code: "700066",
+    }),
+    "Bidhangarh, Kolkata - 700066"
+  );
+  assert.equal(
+    formatCompactBranchAddress("28B, Santoshpur East Road, Kolkata, WEST BENGAL, 700066"),
+    "28B, Santoshpur East Road, Kolkata, 700066"
+  );
+
+  // Pay-at-clinic never includes currency symbol ₹ that WhatsApp linkifies to UPI
+  const payClinicLine = formatWhatsappFeeLine({
+    feePaise: 70000,
+    status: "confirmed",
+    paymentMode: "pay_at_location",
+  });
+  assert.equal(payClinicLine.includes("₹"), false);
+  assert.equal(payClinicLine.includes("700/-"), true);
+  assert.equal(payClinicLine.includes("4 hrs"), false);
+
+  const paidOnlineLine = formatConciergeFeeLine(70000, "full_online", true);
+  assert.equal(paidOnlineLine.includes("700/- Paid Online"), true);
+  assert.equal(paidOnlineLine.includes("4 hrs"), true);
+
+  // Google Maps allowlist prevents open redirects
+  assert.equal(isSafeGoogleMapsUrl("https://maps.app.goo.gl/abc123"), true);
+  assert.equal(isSafeGoogleMapsUrl("https://www.google.com/maps/place/Kolkata"), true);
+  assert.equal(isSafeGoogleMapsUrl("https://evil.example.com/?next=maps"), false);
+  assert.equal(isSafeGoogleMapsUrl("javascript:alert(1)"), false);
+
+  // >= 128-bit base64url short code (>= 22 chars)
+  const sc = generateShortCode();
+  assert.equal(sc.rawCode.length >= 22, true);
+
+  // Partial doctor name search ignores greetings and finds Dr. Alam / Shreya cleanly
+  const sampleDocs = [
+    { resource_id: "r1", location_id: "l1", doctor_name: "Dr. Amitava Nandi" },
+    { resource_id: "r2", location_id: "l1", doctor_name: "Dr. Shreya Chakraborty" },
+    { resource_id: "r3", location_id: "l2", doctor_name: "Dr. Alam" },
+  ];
+  assert.equal(searchDoctorsByPartialName("Hi", sampleDocs).length, 0);
+  assert.equal(searchDoctorsByPartialName("dr. shreya", sampleDocs).length, 1);
+  assert.equal(searchDoctorsByPartialName("alam", sampleDocs)[0].resource_id, "r3");
 });

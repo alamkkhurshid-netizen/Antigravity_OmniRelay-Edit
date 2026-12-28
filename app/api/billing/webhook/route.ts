@@ -6,6 +6,11 @@ import { sendGstInvoiceEmailIfNeeded } from "@/lib/billing/alerts";
 import { handleSubscriptionTransition } from "@/lib/billing/subscription";
 import { notifyPaidSubscriptionInvoiceIfNeeded, revokeReplacedMandateIfNeeded } from "@/lib/billing/mandate-cleanup";
 import { dispatchWhatsAppMessageForOrg } from "@/lib/billing/booking-payment-link";
+import {
+  createShortCarePassLink,
+  formatCompactBranchAddress,
+  formatWhatsappFeeLine,
+} from "@/lib/whatsapp/short-links";
 
 export async function POST(request: Request) {
   try {
@@ -571,18 +576,30 @@ export async function POST(request: Request) {
           : "";
         const docLabel = String(bp.doctor_name || "Doctor").replace(/^dr\.?\s*/i, "Dr. ");
         const branchLine = bp.branch_name ? `\nBranch: ${bp.branch_name}` : "";
-        const addrLine = bp.branch_address ? `\nAddress: ${bp.branch_address}` : "";
-        const mapsLine = bp.google_maps_url ? `\nGoogle Location: ${bp.google_maps_url}` : "";
-        const careLine = bp.care_pass_token ? `\n\nView Booking & Care Pass: ${siteOrigin}/patient?token=${bp.care_pass_token}` : "";
+        const compactAddr = formatCompactBranchAddress(bp.branch_address);
+        const addrLine = compactAddr ? `\nAddress: ${compactAddr}` : "";
+        const mapsLine = bp.google_maps_url && bp.branch_id ? `\nDirections: ${siteOrigin}/m/${bp.branch_id}` : "";
+        const shortCareUrl = bp.care_pass_short_code
+          ? `${siteOrigin}/p/${encodeURIComponent(String(bp.care_pass_short_code))}`
+          : await createShortCarePassLink(adminSupabase, {
+              organizationId: bookingPayOrder.organization_id,
+              phone: String(bp.customer_phone),
+              scope: "bookings",
+            });
+        const careLine = shortCareUrl ? `\nYour Booking Card: ${shortCareUrl}` : "";
         const reassignedNote = bp.reassigned
           ? "\n_(Your original 15-min hold expired before payment completed, so we auto-assigned the next free slot with the same doctor.)_"
           : "";
-        const paidInr = Math.round(Number(bp.amount_paise || bookingPayOrder.amount_paise || 0) / 100);
+        const feeLine = formatWhatsappFeeLine({
+          feePaise: Number(bp.amount_paise || bookingPayOrder.amount_paise || 0),
+          status: "paid",
+          paymentMode: String(bp.payment_mode || "full_online"),
+        });
 
         await dispatchWhatsAppMessageForOrg(adminSupabase, {
           organizationId: bookingPayOrder.organization_id,
           recipientPhone: String(bp.customer_phone),
-          bodyText: `✅ *Booking Confirmed (PAID ₹${paidInr})* — ${bp.customer_name || "Patient"}\n${slotFmt}\n${docLabel}${branchLine}${addrLine}${mapsLine}\nBooking reference: ${bp.booking_reference}${reassignedNote}${careLine}\n\nPlease arrive 10 minutes early.`,
+          bodyText: `✅ *Booking Confirmed* — ${bp.customer_name || "Patient"}\n${slotFmt}\n${docLabel}${branchLine}${addrLine}${mapsLine}\n\nBooking Ref: ${bp.booking_reference}\n${feeLine}${reassignedNote}${careLine}\n\nPlease arrive 10 minutes early.`,
           buttons: [
             { id: "2", title: "My bookings" },
             { id: "main_menu", title: "Main menu" },

@@ -1,3 +1,4 @@
+import crypto from "crypto";
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { CARE_DEVICE_COOKIE_NAME, NO_STORE_HEADERS, PATIENT_COOKIE_NAME } from "@/lib/patient/security";
@@ -54,12 +55,11 @@ export async function POST(request: Request) {
       ]);
 
       if (!profileHit?.id && !apptHit?.id) {
+        const tail4 = phoneNorm.digits.slice(-4);
+        const masked = `+${phoneNorm.digits.slice(0, 2)} ••••••${tail4}`;
         return NextResponse.json(
-          {
-            error:
-              "No clinic booking or Care Pass record found for this WhatsApp number yet. Book a clinic visit first to unlock Care Pass.",
-          },
-          { status: 404, headers: NO_STORE_HEADERS }
+          { ok: true, challengeId: crypto.randomUUID(), maskedPhone: masked },
+          { headers: NO_STORE_HEADERS }
         );
       }
 
@@ -118,16 +118,18 @@ export async function POST(request: Request) {
       }
 
       const response = NextResponse.json(
-        { ok: true, token: String(passRes.token) },
+        { ok: true },
         { headers: NO_STORE_HEADERS }
       );
-      const longExpiry = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000);
+      const sessionExpiry = passRes.expires_at
+        ? new Date(String(passRes.expires_at))
+        : new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
       response.cookies.set(PATIENT_COOKIE_NAME, String(passRes.token), {
         httpOnly: true,
         secure: true,
         sameSite: "strict",
         path: "/",
-        expires: longExpiry,
+        expires: sessionExpiry,
       });
       if (passRes.device_token) {
         response.cookies.set(CARE_DEVICE_COOKIE_NAME, String(passRes.device_token), {
@@ -135,7 +137,7 @@ export async function POST(request: Request) {
           secure: true,
           sameSite: "strict",
           path: "/",
-          expires: longExpiry,
+          expires: sessionExpiry,
         });
       }
       return response;

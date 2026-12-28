@@ -4,6 +4,8 @@ import {
   bookingMenu,
   choiceList,
   compactBranchButtonTitle,
+  formatCompactAddress,
+  formatConciergeFeeLine,
   isCleanWaName,
   isRepeatableAppointment,
   isResetCommand,
@@ -16,6 +18,7 @@ import {
   parseNameAndAge,
   relationshipForChoice,
   replyButtons,
+  searchDoctorsByPartialName,
 } from "./policy.mjs";
 import { detectSymptomDepartment, extractBranchQrTrigger } from "../_shared/symptom_router.ts";
 
@@ -32,6 +35,8 @@ const slotTime=(slot:any,timeZone="Asia/Kolkata")=>new Intl.DateTimeFormat("en-I
 const supportedPaymentModes=["pay_at_location","deposit_online","full_online"] as const;
 const paymentModeLabel=(mode:string)=>({pay_at_location:"Pay at clinic",deposit_online:"Pay deposit",full_online:"Pay now"}[mode]??mode);
 const inr=(paise:number|null|undefined)=>`₹${Math.max(0,Number(paise??0))/100}`.replace(/\.0+$/,"" );
+const getSiteBaseUrl=(settings:any)=>String(settings?.patient_portal_base_url||"https://synthycon.com").replace(/\/+$/,"");
+const formatCareCardUrl=(baseUrl:string,access:any)=>access?.short_code?`${baseUrl}/p/${encodeURIComponent(String(access.short_code))}`:access?.token?`${baseUrl}/patient?token=${access.token}`:"";
 
 function formatQuickSlotTitle(startsAt: string, dateIso: string, timeZone = "Asia/Kolkata") {
   const d = new Date(startsAt);
@@ -773,14 +778,15 @@ Deno.serve(async (req) => {
           p_organization_id: message.organization_id,
           p_phone: contactPhone,
           p_conversation_id: message.conversation_id,
-          p_scope: "all",
+          p_scope: "bookings",
         });
-        const careUrl = careAccess?.token ? `\n\nView Booking & Care Pass: ${baseUrl}/patient?token=${careAccess.token}` : "";
+        const careUrlStr = formatCareCardUrl(baseUrl || "https://synthycon.com", careAccess);
+        const careUrl = careUrlStr ? `\nYour Booking Card: ${careUrlStr}` : "";
         const docLabel = String((pendingVoiceAppt as any).resource?.name || "Doctor").replace(/^dr\.?\s*/i, "Dr. ");
-        const locLabel = (pendingVoiceAppt as any).location?.name ? `\nChamber: ${(pendingVoiceAppt as any).location.name}` : "";
         const feeVal = Number((pendingVoiceAppt as any).metadata?.fee_paise ?? (pendingVoiceAppt as any).service?.price_paise ?? 0);
+        const feeStr = formatConciergeFeeLine(feeVal, "pay_at_location", false);
         const timeStr = fullAppointment(pendingVoiceAppt.starts_at, chamberTimeZone(pendingVoiceAppt));
-        await send(`✅ Confirmed — Pay at Clinic\nPatient: ${pendingVoiceAppt.customer_name}\n${timeStr}\n${docLabel}${locLabel}\nFee: ${feeVal > 0 ? inr(feeVal) : "Standard OPD"} (Payable at clinic desk)\nRef: ${targetRef}${careUrl}`);
+        await send(`✅ *Booking Confirmed* — ${pendingVoiceAppt.customer_name}\n${timeStr}\n${docLabel}\n\nBooking Ref: ${targetRef}\n${feeStr}${careUrl}\n\nPlease arrive 10 minutes early.`);
         await update("welcome", identityContext());
         return json({ ok: true, voice_pay_resolved: "pay_at_clinic", reference: targetRef });
       } else {
@@ -994,7 +1000,7 @@ Deno.serve(async (req) => {
     const slotLabel = fullAppointment(targetIst.toISOString(), String(defaultLoc?.timezone || "Asia/Kolkata"));
     const prepNoteLine = pkgInfo.fastingNote || "Please arrive 10 minutes early for your appointment.";
     await sendButtons(
-      `✅ Package Slot Confirmed — ${patientName}\n*${pkgInfo.name}* (₹${pkgInfo.priceInr})\n${slotLabel}${defaultLoc?.name ? `\nChamber: ${defaultLoc.name}` : ""}\nRef: ${pkgRef}\n\nNote: ${prepNoteLine}`,
+      `✅ *Package Slot Confirmed* — ${patientName}\n*${pkgInfo.name}* (${pkgInfo.priceInr}/-)\n${slotLabel}\n\nBooking Ref: ${pkgRef}\n\nNote: ${prepNoteLine}`,
       [
         { id: "main_menu", title: "Main menu" },
         { id: "9", title: "Speak to team" },
@@ -1132,10 +1138,12 @@ Deno.serve(async (req) => {
         const docLabel = String(bookRes.doctor_name || context.resource?.name || "Doctor").replace(/^dr\.?\s*/i, "Dr. ");
         const timeStr = fullAppointment(bookRes.starts_at, String(bookRes.timezone || chamberTimeZone(context)));
         const branchLine = bookRes.branch_name ? `\nBranch: ${bookRes.branch_name}` : "";
-        const addrLine = bookRes.branch_address ? `\nAddress: ${bookRes.branch_address}` : "";
-        const mapsLine = bookRes.google_maps_url ? `\nGoogle Location: ${bookRes.google_maps_url}` : "";
+        const compactAddr = formatCompactAddress(bookRes.branch_address);
+        const addrLine = compactAddr ? `\nAddress: ${compactAddr}` : "";
+        const mapsLine = bookRes.google_maps_url && bookRes.branch_id ? `\nDirections: ${getSiteBaseUrl(settings)}/m/${bookRes.branch_id}` : "";
+        const holdAmtRs = Math.max(0, Math.round(Number(bookRes.amount_paise ?? 0) / 100));
         await send(
-          `⏳ *Slot Reserved for 15 Mins* — ${context.patient_name}\n${timeStr}\n${docLabel}${branchLine}${addrLine}${mapsLine}\nRef: ${bookRes.booking_reference}\nAmount: ${inr(bookRes.amount_paise)}\n\nTap below to complete ${paymentModeLabel(selectedPaymentMode).toLowerCase()}:\n${payUrl}\n\nConfirmation card & Care Pass will arrive right here once paid.`
+          `⏳ *Slot Reserved for 15 Mins* — ${context.patient_name}\n${timeStr}\n${docLabel}${branchLine}${addrLine}${mapsLine}\n\nRef: ${bookRes.booking_reference}\nAmount: ${holdAmtRs}/-\n\nTap below to complete ${paymentModeLabel(selectedPaymentMode).toLowerCase()}:\n${payUrl}\n\nConfirmation card & Care Pass will arrive right here once paid.`
         );
         await update("welcome", identityContext());
         return json({ ok: true, payment_link_sent: true, reference: bookRes.booking_reference, payment_mode: selectedPaymentMode });
@@ -1199,17 +1207,23 @@ Deno.serve(async (req) => {
       const ref = bookRes.booking_reference;
       const ageTag = typeof context.patient_age === "number" ? ` (${context.patient_age} yrs)` : "";
       const feePaise = Number(bookRes.fee_paise ?? context.fee_paise ?? 0);
-      const feeStr = feePaise > 0 ? `\nFee: ${inr(feePaise)} — *PAY AT CLINIC*` : "\nPayment: *PAY AT CLINIC*";
+      const feeStr = `\n${formatConciergeFeeLine(feePaise, "pay_at_location", false)}`;
       const tokenLine = bookRes.token_number ? `\nOPD Token: #${bookRes.token_number}` : "";
       const branchLine = bookRes.branch_name ? `\nBranch: ${bookRes.branch_name}` : "";
-      const chamberLine = bookRes.chamber_name && bookRes.chamber_name !== bookRes.branch_name ? `\nChamber: ${bookRes.chamber_name}` : "";
-      const addrLine = bookRes.branch_address ? `\nAddress: ${bookRes.branch_address}` : "";
-      const mapsLine = bookRes.google_maps_url ? `\nGoogle Location: ${bookRes.google_maps_url}` : "";
-      const carePassLine = bookRes.care_pass_token ? `\n\nView Booking & Care Pass: ${baseUrlCare}/patient?token=${bookRes.care_pass_token}` : "";
+      const compactAddr = formatCompactAddress(bookRes.branch_address);
+      const addrLine = compactAddr ? `\nAddress: ${compactAddr}` : "";
+      const siteOrigin = getSiteBaseUrl(settings);
+      const mapsLine = bookRes.google_maps_url && bookRes.branch_id ? `\nDirections: ${siteOrigin}/m/${bookRes.branch_id}` : "";
+      const careUrl = bookRes.care_pass_short_code
+        ? `${siteOrigin}/p/${encodeURIComponent(String(bookRes.care_pass_short_code))}`
+        : bookRes.care_pass_token
+          ? `${baseUrlCare || siteOrigin}/patient?token=${bookRes.care_pass_token}`
+          : "";
+      const carePassLine = careUrl ? `\nYour Booking Card: ${careUrl}` : "";
       const fallFwdNote = bookRes.fell_forward ? "\n_(Earlier slot was just taken — assigned the very next available slot automatically.)_" : "";
 
       await sendButtons(
-        `✅ *Booking Confirmed* — ${context.patient_name}${ageTag}\n${timeStr}${tokenLine}\n${doc}${dept}${branchLine}${chamberLine}${addrLine}${mapsLine}\nBooking reference: ${ref}${feeStr}${fallFwdNote}${carePassLine}\n\nPlease arrive 10 minutes early.`,
+        `✅ *Booking Confirmed* — ${context.patient_name}${ageTag}\n${timeStr}${tokenLine}\n${doc}${dept}${branchLine}${addrLine}${mapsLine}\n\nBooking Ref: ${ref}${feeStr}${fallFwdNote}${carePassLine}\n\nPlease arrive 10 minutes early.`,
         [
           { id: "1", title: "Reschedule" },
           { id: "2", title: "Cancel booking" },
@@ -1249,11 +1263,10 @@ Deno.serve(async (req) => {
 
       const doc = String(context.resource?.name ?? "Doctor").replace(/^dr\.?\s*/i, "Dr. ");
       const dept = context.department?.name ? ` · ${context.department.name}` : "";
-      const loc = context.location?.name ? `\nChamber: ${context.location.name}` : "";
       const timeStr = fullAppointment(context.slot.starts_at, chamberTimeZone(context));
       const ref = appointment.booking_reference;
       const feePaise = context.fee_paise ?? (await getConsultationFee(context.resource?.id, context.location?.id, context.service?.id));
-      const feeStr = feePaise > 0 ? `\nFee: ${inr(feePaise)} — Confirmed via Pay at Clinic (Payable at clinic desk)` : "\nPayment: Confirmed via Pay at Clinic (Payable at clinic desk)";
+      const feeStr = `\n${formatConciergeFeeLine(feePaise, "pay_at_location", false)}`;
 
       // Resolve Google Maps Location + address from selected campus or clinic branch
       let campusLoc: any = context.campus_location || null;
@@ -1273,23 +1286,24 @@ Deno.serve(async (req) => {
           rows.find((r: any) => r.location_type !== "chamber") ||
           campusLoc;
       }
-      const branchTitle = campusLoc?.name && campusLoc.name !== context.location?.name ? `\nBranch: ${campusLoc.name}` : "";
-      const branchAddrStr = addressText(campusLoc?.address);
+      const siteOrigin = getSiteBaseUrl(settings);
+      const branchTitle = campusLoc?.name ? `\nBranch: ${campusLoc.name}` : "";
+      const branchAddrStr = formatCompactAddress(campusLoc?.address);
       const addrLine = branchAddrStr ? `\nAddress: ${branchAddrStr}` : "";
       const mapsUrl = String(campusLoc?.google_maps_url || campusLoc?.google_review_url || "").trim();
-      const mapsLine = /^https:\/\//i.test(mapsUrl) ? `\nGoogle Location: ${mapsUrl}` : "";
+      const mapsLine = /^https:\/\//i.test(mapsUrl) && campusLoc?.id ? `\nDirections: ${siteOrigin}/m/${campusLoc.id}` : "";
 
-      const baseUrlCare = String(settings.patient_portal_base_url ?? "").replace(/\/$/, "");
       const { data: careAccess } = await db.rpc("create_patient_portal_session", {
         p_organization_id: message.organization_id,
         p_phone: context.patient_phone || contactPhone,
         p_conversation_id: message.conversation_id,
-        p_scope: "all",
+        p_scope: "bookings",
       });
-      const carePassLine = careAccess?.token ? `\n\nView Booking & Care Pass: ${baseUrlCare}/patient?token=${careAccess.token}` : "";
+      const careUrl = formatCareCardUrl(siteOrigin, careAccess);
+      const carePassLine = careUrl ? `\nYour Booking Card: ${careUrl}` : "";
 
       await sendButtons(
-        `✅ Booked — ${context.patient_name}\n${timeStr}\n${doc}${dept}${branchTitle}${loc}${addrLine}${mapsLine}\nBooking reference: ${ref}${feeStr}${carePassLine}\n\nPlease arrive 10 minutes early.`,
+        `✅ *Booking Confirmed* — ${context.patient_name}\n${timeStr}\n${doc}${dept}${branchTitle}${addrLine}${mapsLine}\n\nBooking Ref: ${ref}${feeStr}${carePassLine}\n\nPlease arrive 10 minutes early.`,
         [
           { id: "1", title: "Reschedule" },
           { id: "2", title: "Cancel booking" },
@@ -1402,7 +1416,8 @@ Deno.serve(async (req) => {
       : modes.length > 1
         ? "Pay at Clinic or Online"
         : "Pay at Clinic";
-    const feeLine = feePaise > 0 ? `\n💰 Fee: ${inr(feePaise)} · ${paySummaryLabel}` : `\n💳 Payment: ${paySummaryLabel}`;
+    const rsAmt = feePaise > 0 ? Math.max(0, Math.round(feePaise / 100)) : 0;
+    const feeLine = rsAmt > 0 ? `\n💰 Fee: ${rsAmt}/- · ${paySummaryLabel}` : `\n💳 Payment: ${paySummaryLabel}`;
 
     const summaryBlock = `⏳ *Earliest Slot Locked*\n📅 ${timeFormatted}\n👨‍⚕️ ${doctorLabel}${qualLabel}${deptLabel}${branchLabel}${feeLine}`;
 
@@ -1475,12 +1490,6 @@ Deno.serve(async (req) => {
     });
     context.consent_evidence_id = consentId;
     context.consent_source_message_id = message.id;
-
-    await db.from("communication_opt_outs").delete()
-      .eq("organization_id", message.organization_id)
-      .eq("channel", "whatsapp")
-      .eq("address", contactPhone)
-      .in("scope", ["all", "care"]);
 
     const modes = Array.isArray(context.quick_payment_modes) && context.quick_payment_modes.length
       ? context.quick_payment_modes
@@ -1860,8 +1869,8 @@ Deno.serve(async (req) => {
     }
 
     if (wantsBooking) {
-      const isExpress = !context.viewing_main_menu || lower === "quick" || lower === "express" || inbound === "quick_booking" || inbound === "express_booking";
-      context.is_quick_booking = isExpress;
+      const isExpress = true;
+      context.is_quick_booking = true;
 
       const [{ data: services }, { data: locations }, { data: profile }] = await Promise.all([
         db.from("organization_services").select("id,name,duration_minutes,price_paise").eq("organization_id", message.organization_id).eq("active", true).eq("booking_enabled", true).order("name"),
@@ -2068,6 +2077,14 @@ Deno.serve(async (req) => {
       }
 
       if (expressSnap?.ok) {
+        if (!symMatch && !reset) {
+          const docMatches = searchDoctorsByPartialName(inbound, expressSnap.doctors ?? []);
+          if (docMatches.length > 0) {
+            context.is_quick_booking = true;
+            if (expressSnap.date_options) context.date_options = expressSnap.date_options;
+            return await sendExpressDoctorList(docMatches, "Doctor Search", 0, true);
+          }
+        }
         return await launchFlashEntry(expressSnap, clinicName, qrBranch, symMatch);
       }
 
@@ -2239,7 +2256,19 @@ Deno.serve(async (req) => {
         compactBranchButtonTitle(b.name, context.clinic_name || "").toLowerCase() === lower
       );
     }
-    if (!selected) { await send("Please tap a valid branch button or reply with the branch number."); return json({ ok: true }); }
+    if (!selected) {
+      if (inbound.trim().length >= 3) {
+        const docSnap = await runExpressSnapshot(null, null, null);
+        const docMatches = searchDoctorsByPartialName(inbound, docSnap?.doctors ?? []);
+        if (docMatches.length > 0) {
+          context.is_quick_booking = true;
+          if (docSnap?.date_options) context.date_options = docSnap.date_options;
+          return await sendExpressDoctorList(docMatches, "Doctor Search", 0, true);
+        }
+      }
+      await send("Please tap a valid branch button or reply with the branch number.");
+      return json({ ok: true });
+    }
     context.campus_location = selected;
     context.location = selected;
     delete context.locations;
@@ -2362,6 +2391,15 @@ Deno.serve(async (req) => {
 
     const department = matchDepartmentChoice(inbound, context.departments);
     if (!department) {
+      if (inbound.trim().length >= 3) {
+        const docSnap = await runExpressSnapshot(context.campus_location?.id || null, null, context.target_date || null);
+        const docMatches = searchDoctorsByPartialName(inbound, docSnap?.doctors ?? []);
+        if (docMatches.length > 0) {
+          context.is_quick_booking = true;
+          if (docSnap?.date_options) context.date_options = docSnap.date_options;
+          return await sendExpressDoctorList(docMatches, "Doctor Search", 0, true);
+        }
+      }
       await send("Please choose a valid department number or reply with the department name.");
       return json({ ok: true });
     }
@@ -2814,8 +2852,6 @@ Deno.serve(async (req) => {
     if(consentError||!consentId){await send("We could not record consent safely. A clinic team member will assist you.");return json({ok:false,error:consentError?.message});}
     context.consent_evidence_id=consentId;
     context.consent_source_message_id=message.id;
-    const {error:optInError}=await db.from("communication_opt_outs").delete().eq("organization_id",message.organization_id).eq("channel","whatsapp").eq("address",contactPhone).in("scope",["all","care"]);
-    if(optInError){await send("Your consent was recorded, but communication preferences need clinic review before booking can continue.");return json({ok:false,error:optInError.message});}
     const { data: paymentPolicy } = await db.from("provider_location_services")
       .select("allowed_payment_modes,price_paise,deposit_paise")
       .eq("organization_id",message.organization_id)

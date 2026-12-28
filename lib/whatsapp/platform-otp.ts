@@ -384,11 +384,9 @@ export async function verifyPlatformOtp({
   const a = Buffer.from(String(row.code_hash));
   const b = Buffer.from(expectedHash);
   if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
-    await admin
-      .schema("private")
-      .from("platform_whatsapp_otp_challenges")
-      .update({ attempt_count: Number(row.attempt_count ?? 0) + 1 })
-      .eq("id", challengeId);
+    await admin.rpc("record_platform_otp_failed_attempt", {
+      p_challenge_id: challengeId,
+    });
     return { ok: false, status: 401, error: "Incorrect WhatsApp OTP. Please check your message." };
   }
 

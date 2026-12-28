@@ -498,12 +498,7 @@ export function PatientPortal({ token }: { token: string }) {
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
-      if (token) {
-        void load();
-        return;
-      }
-      setError("This secure link is incomplete.");
-      setBusy(false);
+      void load();
     }, 0);
     return () => window.clearTimeout(timer);
   }, [isDemoPortal, load, token]);
@@ -638,8 +633,8 @@ export function PatientPortal({ token }: { token: string }) {
         }),
       });
       const json = await res.json();
-      if (!res.ok || !json?.token) throw new Error(json?.error || "Incorrect OTP.");
-      window.location.replace(`/patient?token=${encodeURIComponent(String(json.token))}`);
+      if (!res.ok || !json?.ok) throw new Error(json?.error || "Incorrect OTP.");
+      window.location.replace("/patient");
     } catch (e: any) {
       setDirectFeedback(e?.message || "OTP verification failed.");
     } finally {
@@ -1689,20 +1684,6 @@ export function PatientPortal({ token }: { token: string }) {
                 )}
               </div>
 
-              <div className="space-y-2 pt-1">
-                <a
-                  href="/patient?demo=portal"
-                  className="w-full inline-flex items-center justify-center gap-2 h-11 rounded-full bg-[#199A8E] hover:bg-[#148278] text-white text-xs font-semibold shadow-sm transition"
-                >
-                  Open Interactive Patient Portal Preview →
-                </a>
-                <a
-                  href="/patient?demo=1"
-                  className="w-full inline-flex items-center justify-center gap-2 h-10 rounded-full border border-[#E8F3F1] bg-white hover:bg-[#FBFBFB] text-[#101623] text-xs font-semibold transition"
-                >
-                  Quick Care Pass Summary Card
-                </a>
-              </div>
               <p className="text-[11px] text-[#5A6270]">
                 Registered patients: send any message on your clinic’s WhatsApp to receive a fresh 1-tap vault link.
               </p>

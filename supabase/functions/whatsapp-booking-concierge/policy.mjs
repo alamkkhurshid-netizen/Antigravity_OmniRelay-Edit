@@ -47,6 +47,69 @@ export function parseNameAndAge(rawInput) {
   return { name: raw.length >= 2 ? raw : null, age: null };
 }
 
+export function formatCompactAddress(address) {
+  if (!address) return "";
+  if (typeof address === "string") {
+    return address
+      .replace(/,\s*(west bengal|maharashtra|karnataka|delhi|tamil nadu|telangana|gujarat|kerala|india)\b/gi, "")
+      .trim()
+      .slice(0, 64);
+  }
+  if (typeof address === "object" && address !== null) {
+    const line1 = String(address.line1 ?? address.area ?? address.street ?? "").trim();
+    const city = String(address.city ?? "").trim();
+    const pin = String(address.postal_code ?? address.postalCode ?? address.pincode ?? address.pin ?? "").trim();
+    const areaChunk = line1
+      ? line1.split(",").map((s) => s.trim()).filter(Boolean).slice(-1)[0] || line1
+      : "";
+    const parts = [areaChunk, city].filter((v, idx, arr) => v && arr.findIndex((x) => x.toLowerCase() === v.toLowerCase()) === idx);
+    const base = parts.join(", ");
+    if (!base && !pin) return "";
+    return pin ? `${base}${base ? " - " : ""}${pin}`.slice(0, 64) : base.slice(0, 64);
+  }
+  return "";
+}
+
+export function formatConciergeFeeLine(feePaise = 0, paymentMode = "pay_at_location", paidOnline = false) {
+  const rs = Math.max(0, Math.round(Number(feePaise ?? 0) / 100));
+  if (paidOnline) {
+    const amtText = rs > 0 ? `${rs}/- Paid Online` : "Paid Online";
+    return `Fee: ${amtText}\nFree cancellation & automatic refund up to 4 hrs before slot.`;
+  }
+  return rs > 0 ? `Fee: ${rs}/- (*PAY AT CLINIC*)` : "Payment: *PAY AT CLINIC*";
+}
+
+const NON_SEARCH_KEYWORDS = new Set([
+  "hi", "hello", "hey", "hii", "hiii", "namaste", "menu", "main menu", "start", "stop",
+  "book", "quick", "express", "help", "cancel", "reschedule", "today", "tomorrow", "other",
+  "other date", "more", "back", "yes", "no", "accept", "decline", "ok", "okay", "great",
+]);
+
+export function searchDoctorsByPartialName(queryText, doctors) {
+  if (!Array.isArray(doctors) || doctors.length === 0) return [];
+  const raw = String(queryText ?? "").trim().toLowerCase();
+  if (!raw || /^\d+$/.test(raw) || NON_SEARCH_KEYWORDS.has(raw)) return [];
+  const stripped = raw
+    .replace(/^(dr\.?|doctor)\s+/i, "")
+    .replace(/[^a-z\s]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (stripped.length < 3 || NON_SEARCH_KEYWORDS.has(stripped)) return [];
+
+  const seen = new Set();
+  const matches = [];
+  for (const d of doctors) {
+    const docName = String(d.doctor_name || d.name || "").trim();
+    const docNorm = docName.toLowerCase().replace(/^dr\.?\s+/i, "").replace(/[^a-z\s]/g, " ").replace(/\s+/g, " ").trim();
+    if (!docNorm.includes(stripped)) continue;
+    const dedupeKey = `${d.resource_id || d.id}:${d.location_id || ""}`;
+    if (seen.has(dedupeKey)) continue;
+    seen.add(dedupeKey);
+    matches.push(d);
+  }
+  return matches;
+}
+
 export function bookingMenu(welcomeMessage, patientName = "", clinicName = "") {
   let greeting;
   if (patientName) {

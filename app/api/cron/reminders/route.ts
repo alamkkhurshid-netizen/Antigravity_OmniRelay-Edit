@@ -4,6 +4,7 @@ import { timingSafeTokenEqual } from "@/lib/voice/security";
 import { checkFeatureEntitlement } from "@/lib/billing/subscription";
 import { dispatchPatientVaultWhatsapp } from "@/lib/patient/send-rx-whatsapp";
 import { resolveClinicWhatsAppCredentials } from "@/lib/whatsapp/meta-template-sync";
+import { createShortCarePassLink } from "@/lib/whatsapp/short-links";
 import { GET as runDoctorShiftAlerts } from "../doctor-shift-alerts/route";
 import { runAdminScanForOrg } from "@/lib/agents/admin-scanner";
 import { runGrowthScanForOrg } from "@/lib/agents/growth-scanner";
@@ -228,17 +229,18 @@ async function handleReminderDispatch(request: Request) {
           const rawDocName = appt.resource?.name || "Clinic Doctor";
           const cleanDoc = rawDocName.replace(/^Dr\.?\s+/i, "");
           const clinicName = appt.organization?.name || "Your Clinic";
-          const chamberName = appt.location?.name || "Main Chamber";
+          const chamberName = clinicName;
           const serviceName = appt.service?.name || "OPD Consultation";
-          const rawFeeLabel = appt.service?.price_paise ? `₹${Math.round(appt.service.price_paise / 100)}` : "Standard OPD";
+          const rsAmount = appt.service?.price_paise ? Math.round(appt.service.price_paise / 100) : 0;
+          const rawFeeLabel = rsAmount > 0 ? `${rsAmount}/-` : "Standard OPD";
           const payModeMeta = String((appt.metadata as Record<string, unknown> | null)?.confirmed_payment_mode ?? "").toLowerCase();
           const payStat = String(appt.payment_status ?? "").toLowerCase();
           const feeLabel = payStat === "paid"
             ? `${rawFeeLabel} — Paid Online`
             : payModeMeta === "deposit_online"
               ? `${rawFeeLabel} — Deposit Paid · Balance at clinic`
-              : `${rawFeeLabel} — Confirmed via Pay at Clinic (Payable at clinic desk)`;
-          const ref = `OR-${appt.id.replace(/-/g, "").slice(0, 6).toUpperCase()}`;
+              : `${rawFeeLabel} — Pay at Clinic`;
+          const ref = `OMNI-${appt.id.replace(/-/g, "").slice(0, 8).toUpperCase()}`;
 
           const apptDate = new Date(appt.starts_at);
           const dateStr = new Intl.DateTimeFormat("en-IN", {
@@ -252,11 +254,11 @@ async function handleReminderDispatch(request: Request) {
 
           if (item.event_type === "confirmation") {
             const siteBaseUrl = (process.env.NEXT_PUBLIC_SITE_URL || process.env.NEXT_PUBLIC_APP_URL || "https://synthycon.com").replace(/\/$/, "");
-            const [{ data: careAccess }, { data: v2Tpl }] = await Promise.all([
-              admin.rpc("create_patient_portal_session", {
-                p_organization_id: appt.organization_id,
-                p_phone: item.recipient || appt.customer_phone || "",
-                p_scope: "all",
+            const [shortCareUrl, { data: v2Tpl }] = await Promise.all([
+              createShortCarePassLink(admin, {
+                organizationId: appt.organization_id,
+                phone: item.recipient || appt.customer_phone || "",
+                scope: "bookings",
               }),
               admin.from("channel_message_templates")
                 .select("provider_template_name")
@@ -265,7 +267,7 @@ async function handleReminderDispatch(request: Request) {
                 .eq("status", "approved")
                 .maybeSingle(),
             ]);
-            const carePassUrl = careAccess?.token ? `${siteBaseUrl}/patient?token=${careAccess.token}` : `${siteBaseUrl}/patient`;
+            const carePassUrl = shortCareUrl || `${siteBaseUrl}/patient`;
             if (v2Tpl?.provider_template_name) {
               templatePayload = {
                 name: "omnirelay_booking_confirmation_v2",

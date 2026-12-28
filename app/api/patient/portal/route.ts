@@ -256,7 +256,7 @@ export async function GET(request: Request) {
           maskedPhone: String(exchange.masked_phone ?? ""),
           clinicName: String(exchange.clinic_name ?? "Clinic"),
           bookingSlug: exchange.booking_slug ? String(exchange.booking_slug) : null,
-          error: "Verify the 4-digit WhatsApp OTP sent to the registered patient number to open Care Pass on this new device.",
+          error: "Verify the 6-digit WhatsApp OTP sent to the registered patient number to open Care Pass on this new device.",
         },
         { status: 401, headers }
       );
@@ -274,13 +274,14 @@ export async function GET(request: Request) {
   const { data, error } = await admin.rpc("get_patient_portal", { p_token: sessionToken });
   if (error || !data) return NextResponse.json({ error: "This secure link is invalid or has expired." }, { status: 403, headers });
   const portalScope = String((data as Record<string, any>)?.scope ?? "all");
+  const deviceTrusted = Boolean((data as Record<string, any>)?.device_trusted);
   const { data: dataRequests } = await admin.rpc("get_patient_data_requests_from_portal", { p_token: sessionToken });
   const patientId = String((data as Record<string, any>)?.patient?.id ?? "");
   const patientOrgId = String((data as Record<string, any>)?.organization?.id ?? "");
   const patientPhoneRaw = String((data as Record<string, any>)?.patient?.phone ?? "");
   const phoneDigits = patientPhoneRaw.replace(/\D/g, "");
   const patientLast10 = phoneDigits.length >= 10 ? phoneDigits.slice(-10) : "";
-  const canReadRecords = portalScope === "records" || portalScope === "all";
+  const canReadRecords = deviceTrusted && (portalScope === "records" || portalScope === "all");
   let enrichedDocs = canReadRecords ? ((data as Record<string, any>)?.documents ?? []) : [];
   let doctorMessages: Array<Record<string, unknown>> = [];
   let consultationMoms: Array<Record<string, unknown>> = [];
@@ -524,6 +525,9 @@ export async function DELETE(request: Request) {
   }
   const response = NextResponse.json({ ok: true }, { headers });
   response.cookies.set(cookieName, "", {
+    httpOnly: true, secure: true, sameSite: "strict", path: "/", expires: new Date(0),
+  });
+  response.cookies.set(deviceCookieName, "", {
     httpOnly: true, secure: true, sameSite: "strict", path: "/", expires: new Date(0),
   });
   return response;

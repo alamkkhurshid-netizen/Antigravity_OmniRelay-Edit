@@ -11,6 +11,11 @@ import {
   createExpressBookingPaymentLink,
   dispatchWhatsAppMessageForOrg,
 } from "@/lib/billing/booking-payment-link";
+import {
+  createShortCarePassLink,
+  formatCompactBranchAddress,
+  formatWhatsappFeeLine,
+} from "@/lib/whatsapp/short-links";
 
 type SnapshotBranch = {
   id: string;
@@ -643,10 +648,17 @@ export async function POST(request: Request) {
       const docLabel = String(booked.doctor_name || "Doctor").replace(/^dr\.?\s*/i, "Dr. ");
       const timeLabel = formatFullSlot(String(booked.starts_at), String(booked.timezone || "Asia/Kolkata"));
       const branchLine = booked.branch_name ? `\nBranch: ${booked.branch_name}` : "";
-      const chamberLine = booked.chamber_name && booked.chamber_name !== booked.branch_name ? `\nChamber: ${booked.chamber_name}` : "";
-      const addrLine = booked.branch_address ? `\nAddress: ${booked.branch_address}` : "";
-      const mapsLine = booked.google_maps_url ? `\nGoogle Location: ${booked.google_maps_url}` : "";
-      const careLine = booked.care_pass_token ? `\n\nView Booking & Care Pass: ${siteOrigin}/patient?token=${booked.care_pass_token}` : "";
+      const compactAddr = formatCompactBranchAddress(booked.branch_address);
+      const addrLine = compactAddr ? `\nAddress: ${compactAddr}` : "";
+      const mapsLine = booked.google_maps_url && booked.branch_id ? `\nDirections: ${siteOrigin}/m/${booked.branch_id}` : "";
+      const shortCareUrl = booked.care_pass_short_code
+        ? `${siteOrigin}/p/${encodeURIComponent(String(booked.care_pass_short_code))}`
+        : await createShortCarePassLink(admin, {
+            organizationId: claims.orgId,
+            phone: claims.phone,
+            scope: "bookings",
+          });
+      const careLine = shortCareUrl ? `\nYour Booking Card: ${shortCareUrl}` : "";
       const tokenLine = booked.token_number ? `\nOPD Token: #${booked.token_number}` : "";
       const fallFwdNote = booked.fell_forward ? "\n_(Earlier slot was just taken — assigned the very next available slot automatically.)_" : "";
 
@@ -661,18 +673,24 @@ export async function POST(request: Request) {
           doctorName: docLabel,
           paymentMode: String(booked.payment_mode || "full_online"),
         });
+        const holdAmtRs = Math.max(0, Math.round(Number(booked.amount_paise || 0) / 100));
 
         await dispatchWhatsAppMessageForOrg(admin, {
           organizationId: claims.orgId,
           recipientPhone: claims.phone,
-          bodyText: `⏳ *Slot Reserved for 15 Mins* — ${patientName}\n${timeLabel}${tokenLine}\n${docLabel}${branchLine}${chamberLine}${addrLine}${mapsLine}\nRef: ${booked.booking_reference}\nAmount: ${formatInr(Number(booked.amount_paise || 0))}${fallFwdNote}\n\nTap below to complete secure payment:\n${linkRes.paymentUrl}\n\nConfirmation card & Care Pass will arrive automatically once paid.`,
+          bodyText: `⏳ *Slot Reserved for 15 Mins* — ${patientName}\n${timeLabel}${tokenLine}\n${docLabel}${branchLine}${addrLine}${mapsLine}\n\nRef: ${booked.booking_reference}\nAmount: ${holdAmtRs}/-${fallFwdNote}\n\nTap below to complete secure payment:\n${linkRes.paymentUrl}\n\nConfirmation card & Care Pass will arrive automatically once paid.`,
           source: "whatsapp_flow_hold",
         });
       } else {
+        const feeLine = formatWhatsappFeeLine({
+          feePaise: Number(booked.fee_paise || 0),
+          status: String(booked.status || "confirmed"),
+          paymentMode: String(booked.payment_mode || "pay_at_location"),
+        });
         await dispatchWhatsAppMessageForOrg(admin, {
           organizationId: claims.orgId,
           recipientPhone: claims.phone,
-          bodyText: `✅ *Booking Confirmed* — ${patientName}\n${timeLabel}${tokenLine}\n${docLabel}${branchLine}${chamberLine}${addrLine}${mapsLine}\nBooking reference: ${booked.booking_reference}\nPayment: *PAY AT CLINIC* (${formatInr(Number(booked.fee_paise || 0))})${fallFwdNote}${careLine}\n\nPlease arrive 10 minutes early.`,
+          bodyText: `✅ *Booking Confirmed* — ${patientName}\n${timeLabel}${tokenLine}\n${docLabel}${branchLine}${addrLine}${mapsLine}\n\nBooking Ref: ${booked.booking_reference}\n${feeLine}${fallFwdNote}${careLine}\n\nPlease arrive 10 minutes early.`,
           buttons: [
             { id: "manage_bookings", title: "Change Time / Cancel" },
             { id: "main_menu", title: "Main Menu" },
