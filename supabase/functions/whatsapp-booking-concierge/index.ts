@@ -988,7 +988,12 @@ Deno.serve(async (req) => {
       const {data:handoff,error:handoffError}=await db.rpc("create_whatsapp_booking_handoff",{p_organization_id:message.organization_id,p_session_id:session.id,p_conversation_id:message.conversation_id,p_source_message_id:context.consent_source_message_id,p_consent_evidence_id:context.consent_evidence_id,p_context:context});
       if(handoffError||!handoff?.token){await send("We could not secure this booking. A clinic team member will assist you.");return json({ok:false,error:handoffError?.message});}
       const { data: appointment, error } = await db.rpc("create_whatsapp_handoff_appointment", { p_handoff_token:handoff.token,p_slug:context.slug,p_resource_id:context.resource.id,p_location_id:context.location.id,p_service_id:context.service.id,p_customer_name:context.patient_name,p_customer_phone:context.patient_phone,p_customer_email:"",p_starts_at:context.slot.starts_at,p_booking_contact_name:context.booking_contact_name,p_booking_contact_phone:context.booking_contact_phone,p_patient_relationship:context.patient_relationship,p_patient_date_of_birth:null,p_notes:"WhatsApp Booking Concierge",p_intake:{care_communications_consent:true,marketing_consent:false} });
-      if (error) { await send(`That slot is no longer available. Reply MENU to choose another time.`); await update("welcome",identityContext()); return json({ok:false,error:error.message}); }
+      if (error) {
+        console.error("[Concierge] create_whatsapp_handoff_appointment failed:", error);
+        await send("We could not lock that slot right now. Reply MENU to choose another time.");
+        await update("welcome",identityContext());
+        return json({ok:false,error:error.message});
+      }
       let {error:completeError}=await db.rpc("complete_whatsapp_booking_handoff",{p_handoff_token:handoff.token,p_booking_reference:appointment.booking_reference,p_manage_token:appointment.manage_token});
       if(completeError){
         const {data:recovered,error:recoveryError}=await db.rpc("create_whatsapp_handoff_appointment",{p_handoff_token:handoff.token,p_slug:context.slug,p_resource_id:context.resource.id,p_location_id:context.location.id,p_service_id:context.service.id,p_customer_name:context.patient_name,p_customer_phone:context.patient_phone,p_customer_email:"",p_starts_at:context.slot.starts_at,p_booking_contact_name:context.booking_contact_name,p_booking_contact_phone:context.booking_contact_phone,p_patient_relationship:context.patient_relationship,p_patient_date_of_birth:null,p_notes:"WhatsApp Booking Concierge",p_intake:{care_communications_consent:true,marketing_consent:false}});
@@ -1068,11 +1073,13 @@ Deno.serve(async (req) => {
   };
 
   const sendClinicInfo = async () => {
-    const [{data:profile},{data:locations},{data:rules}]=await Promise.all([
+    const [{data:profile},{data:allLocations},{data:rules}]=await Promise.all([
       db.from("onboarding_profiles").select("business_name,primary_phone").eq("organization_id",message.organization_id).maybeSingle(),
-      db.from("business_locations").select("id,name,address,phone,google_maps_url").eq("organization_id",message.organization_id).eq("active",true).order("created_at").limit(5),
+      db.from("business_locations").select("id,name,location_type,address,phone,google_maps_url").eq("organization_id",message.organization_id).eq("active",true).order("created_at").limit(35),
       db.from("availability_rules").select("location_id,weekday,start_time,end_time,resource:booking_resources(name)").eq("organization_id",message.organization_id).eq("active",true).order("weekday").limit(10),
     ]);
+    const branchLocations = (allLocations ?? []).filter((l: any) => l.location_type !== "chamber");
+    const locations = (branchLocations.length > 0 ? branchLocations : (allLocations ?? [])).slice(0, 10);
     const days=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
     const formatTime=(value:string)=>{const [hour,minute]=String(value).slice(0,5).split(":").map(Number);const suffix=hour>=12?"pm":"am";const twelve=hour%12||12;return `${twelve}:${String(minute).padStart(2,"0")} ${suffix}`};
     const locationLines=(locations??[]).map((location:any,index:number)=>{
@@ -1134,13 +1141,14 @@ Deno.serve(async (req) => {
 
       const activeServices = services ?? [];
       const activeLocations = locations ?? [];
+      const activeBranches = activeLocations.filter((loc: any) => loc.location_type !== "chamber");
+      const branchChoices = activeBranches.length > 0 ? activeBranches : [];
 
-      const isChamberOnly = activeLocations.length > 0 && activeLocations.every((loc: any) => loc.location_type === "chamber");
-      const distinctAddresses = new Set(activeLocations.map((loc: any) => {
+      const distinctAddresses = new Set(branchChoices.map((loc: any) => {
         const addr = loc.address;
         return typeof addr === "object" && addr ? `${addr.line1 || ""}|${addr.city || ""}`.toLowerCase().trim() : String(addr || "").toLowerCase().trim();
       }));
-      const isSingleCampus = activeLocations.length <= 1 || isChamberOnly || distinctAddresses.size <= 1;
+      const isSingleCampus = branchChoices.length <= 1 || (branchChoices.length === 2 && distinctAddresses.size === 1 && !distinctAddresses.values().next().value);
 
       if (!isExpress && activeServices.length > 1) {
         context.services = activeServices;
@@ -1154,9 +1162,9 @@ Deno.serve(async (req) => {
       context.service = activeServices[0] ?? { id: "default", name: "Consultation", duration_minutes: 30, price_paise: 0 };
 
       if (!isExpress && !isSingleCampus) {
-        context.locations = activeLocations;
-        const body = `Choose a chamber/location:\n${activeLocations.map((x: any, i: number) => `${i + 1}. ${x.name}${addressText(x.address) ? ` — ${addressText(x.address)}` : ""}`).join("\n")}`;
-        await sendList(body, "Choose chamber", activeLocations.map((x: any, i: number) => ({ id: String(i + 1), title: x.name, description: addressText(x.address) })), "Locations");
+        context.locations = branchChoices;
+        const body = `Choose a clinic branch:\n${branchChoices.map((x: any, i: number) => `${i + 1}. ${x.name}${addressText(x.address) ? ` — ${addressText(x.address)}` : ""}`).join("\n")}`;
+        await sendList(body, "Choose branch", branchChoices.map((x: any, i: number) => ({ id: String(i + 1), title: x.name.slice(0, 24), description: addressText(x.address).slice(0, 72) })), "Branches");
         await update("location", context);
         return json({ ok: true });
       }
@@ -1347,17 +1355,18 @@ Deno.serve(async (req) => {
     ]);
 
     const activeLocations = locations ?? [];
-    const isChamberOnly = activeLocations.length > 0 && activeLocations.every((loc: any) => loc.location_type === "chamber");
-    const distinctAddresses = new Set(activeLocations.map((loc: any) => {
+    const activeBranches = activeLocations.filter((loc: any) => loc.location_type !== "chamber");
+    const branchChoices = activeBranches.length > 0 ? activeBranches : [];
+    const distinctAddresses = new Set(branchChoices.map((loc: any) => {
       const addr = loc.address;
       return typeof addr === "object" && addr ? `${addr.line1 || ""}|${addr.city || ""}`.toLowerCase().trim() : String(addr || "").toLowerCase().trim();
     }));
-    const isSingleCampus = activeLocations.length <= 1 || isChamberOnly || distinctAddresses.size <= 1;
+    const isSingleCampus = branchChoices.length <= 1 || (branchChoices.length === 2 && distinctAddresses.size === 1 && !distinctAddresses.values().next().value);
 
     if (!isSingleCampus) {
-      context.locations = activeLocations;
-      const body = `Choose a chamber/location:\n${activeLocations.map((x: any, i: number) => `${i + 1}. ${x.name}${addressText(x.address) ? ` — ${addressText(x.address)}` : ""}`).join("\n")}`;
-      await sendList(body, "Choose chamber", activeLocations.map((x: any, i: number) => ({ id: String(i + 1), title: x.name, description: addressText(x.address) })), "Locations");
+      context.locations = branchChoices;
+      const body = `Choose a clinic branch:\n${branchChoices.map((x: any, i: number) => `${i + 1}. ${x.name}${addressText(x.address) ? ` — ${addressText(x.address)}` : ""}`).join("\n")}`;
+      await sendList(body, "Choose branch", branchChoices.map((x: any, i: number) => ({ id: String(i + 1), title: x.name.slice(0, 24), description: addressText(x.address).slice(0, 72) })), "Branches");
       await update("location", context);
       return json({ ok: true });
     }
@@ -1386,13 +1395,25 @@ Deno.serve(async (req) => {
 
   if (state === "location") {
     const selected = context.locations?.[choice(inbound)]; if (!selected) { await send("Please reply with a valid branch number."); return json({ ok: true }); }
+    context.campus_location = selected;
     context.location = selected; delete context.locations;
-    const [{data:assignments},{data:profile}]=await Promise.all([
-      db.from("provider_location_assignments").select("resource_id,location_id,location:business_locations(id,name,address,timezone),resource:booking_resources(id,name,timezone)").eq("organization_id",message.organization_id).eq("location_id",selected.id).eq("active",true),
+    const [{data:directAssignments},{data:profile}]=await Promise.all([
+      db.from("provider_location_assignments").select("resource_id,location_id,location:business_locations(id,name,location_type,address,timezone),resource:booking_resources(id,name,timezone)").eq("organization_id",message.organization_id).eq("location_id",selected.id).eq("active",true),
       db.from("onboarding_profiles").select("clinic_mode").eq("organization_id",message.organization_id).maybeSingle(),
     ]);
-    context.assignments = assignments ?? [];
-    const resourceIds = (assignments ?? []).map((x: any) => x.resource_id);
+    let assignments = directAssignments ?? [];
+    if (assignments.length === 0) {
+      // Multi-branch clinics with CSV-imported OPD chambers assign doctors to 'chamber' locations.
+      const { data: allAssigns } = await db
+        .from("provider_location_assignments")
+        .select("resource_id,location_id,location:business_locations(id,name,location_type,address,timezone),resource:booking_resources(id,name,timezone)")
+        .eq("organization_id", message.organization_id)
+        .eq("active", true);
+      const chamberAssigns = (allAssigns ?? []).filter((a: any) => a.location?.location_type === "chamber");
+      assignments = chamberAssigns.length > 0 ? chamberAssigns : (allAssigns ?? []);
+    }
+    context.assignments = assignments;
+    const resourceIds = [...new Set(assignments.map((x: any) => x.resource_id))];
 
     if (profile?.clinic_mode==="multi_doctor_clinic") {
       const { data: links } = resourceIds.length
@@ -1407,9 +1428,16 @@ Deno.serve(async (req) => {
       }
     }
 
-    context.resources = (assignments ?? []).map((x: any) => x.resource).filter(Boolean);
-    const rows = context.resources.map((x: any, i: number) => ({ id: String(i + 1), title: x.name.slice(0, 24) }));
-    await sendList(`Choose a doctor/provider:\n${context.resources.map((x: any, i: number) => `${i + 1}. ${x.name}`).join("\n")}`, "Choose doctor", rows, "Providers");
+    const uniqueResources = new Map<string, any>();
+    for (const a of assignments) if (a.resource && !uniqueResources.has(a.resource_id)) uniqueResources.set(a.resource_id, a.resource);
+    context.resources = [...uniqueResources.values()];
+    if (context.resources.length === 0) {
+      await send("No active doctor schedule is mapped to this branch yet. Reply MENU to start again or 9 for clinic assistance.");
+      await update("welcome", identityContext());
+      return json({ ok: true });
+    }
+    const rows = context.resources.slice(0, 10).map((x: any, i: number) => ({ id: String(i + 1), title: x.name.slice(0, 24) }));
+    await sendList(`Choose a doctor/provider:\n${context.resources.slice(0, 10).map((x: any, i: number) => `${i + 1}. ${x.name}`).join("\n")}`, "Choose doctor", rows, "Providers");
     await update("resource", context);
     return json({ ok: true });
   }
@@ -1639,7 +1667,25 @@ Deno.serve(async (req) => {
       context.fee_paise = docFeePaise;
       const feeFormatted = docFeePaise > 0 ? inr(docFeePaise) : "";
 
-      const promptBody = `${timeFormatted}\n${doctorLabel}${deptLabel}${locLabel}${feeFormatted ? `\nFee: ${feeFormatted} · Pay at clinic` : "\nPayment: Pay at clinic"}\n\nReply with the patient's full name to confirm.\nWe use your number for booking & reminders only. Reply STOP anytime.`;
+      const [{ data: gw }, { data: visitingLink }, { data: assignRow }] = await Promise.all([
+        db.from("payment_gateway_connections").select("id,provider,status").eq("organization_id", message.organization_id).in("status", ["live", "test", "connected"]).limit(1).maybeSingle(),
+        db.from("doctor_clinic_links").select("payment_mode").eq("organization_id", message.organization_id).eq("resource_id", context.resource?.id).eq("status", "active").maybeSingle(),
+        db.from("provider_location_assignments").select("id").eq("organization_id", message.organization_id).eq("resource_id", context.resource?.id).eq("location_id", context.location?.id).eq("active", true).maybeSingle(),
+      ]);
+      const { data: plsPay } = assignRow?.id
+        ? await db.from("provider_location_services").select("allowed_payment_modes,payment_mode,price_paise,deposit_paise").eq("organization_id", message.organization_id).eq("assignment_id", assignRow.id).eq("service_id", context.service?.id).eq("active", true).maybeSingle()
+        : { data: null };
+      const rawModes = (plsPay?.allowed_payment_modes ?? [plsPay?.payment_mode || "pay_at_location"]).filter((m: string) => supportedPaymentModes.includes(m as any));
+      const canUseOnline = Boolean(gw?.id) && visitingLink?.payment_mode !== "pay_at_clinic" && docFeePaise > 0;
+      const resolvedModes = [...new Set(rawModes.filter((m: string) => m === "pay_at_location" || canUseOnline))];
+      context.quick_payment_modes = resolvedModes.length ? resolvedModes : ["pay_at_location"];
+      const paySummaryLabel = context.quick_payment_modes.every((m: string) => m !== "pay_at_location")
+        ? "Online checkout link after name"
+        : context.quick_payment_modes.length > 1
+          ? "Online or Pay at clinic"
+          : "Pay at clinic";
+
+      const promptBody = `${timeFormatted}\n${doctorLabel}${deptLabel}${locLabel}${feeFormatted ? `\nFee: ${feeFormatted} · ${paySummaryLabel}` : `\nPayment: ${paySummaryLabel}`}\n\nReply with the patient's full name to confirm.\nWe use your number for booking & reminders only. Reply STOP anytime.`;
       await send(promptBody);
       await update("quick_name", context);
       return json({ ok: true, express_name_prompt: true });
@@ -1690,7 +1736,23 @@ Deno.serve(async (req) => {
       .eq("address", contactPhone)
       .in("scope", ["all", "care"]);
 
-    return await finishBooking("pay_at_location");
+    const modes = Array.isArray(context.quick_payment_modes) && context.quick_payment_modes.length
+      ? context.quick_payment_modes
+      : ["pay_at_location"];
+
+    if (modes.length === 1) {
+      return await finishBooking(modes[0]);
+    }
+
+    context.payment_modes = modes;
+    const fullFee = Number(context.fee_paise ?? context.service?.price_paise ?? 0);
+    await sendButtons(
+      `Choose payment method for ${context.patient_name}:\n${modes.map((m: string, idx: number) => `${idx + 1}. ${paymentModeLabel(m)}${fullFee > 0 ? ` — ${inr(fullFee)}` : ""}`).join("\n")}`,
+      modes.map((m: string, idx: number) => ({ id: String(idx + 1), title: paymentModeLabel(m) })),
+      "Online payments open a secure checkout link"
+    );
+    await update("payment", context);
+    return json({ ok: true, express_payment_choice: true });
   }
 
   if (state === "relationship") {
@@ -1776,7 +1838,7 @@ Deno.serve(async (req) => {
     const deposit=Number(paymentPolicy?.deposit_paise??0);
     const providerName=String(context.resource?.name??"Your doctor");
     const paymentDetail=(mode:string)=>mode==="pay_at_location"?`${paymentModeLabel(mode)} — ${inr(fullFee)} after visit`:mode==="deposit_online"?`${paymentModeLabel(mode)} — ${inr(deposit)} online`:`${paymentModeLabel(mode)} — ${inr(fullFee)} online`;
-    await sendButtons(`${providerName}'s consultation fee: ${inr(fullFee)}.\n\nChoose payment method:\n${context.payment_modes.map((mode:string,index:number)=>`${index+1}. ${paymentDetail(mode)}`).join("\n")}`,context.payment_modes.map((mode:string,index:number)=>({id:String(index+1),title:paymentModeLabel(mode)})),"Online payments open a secure Razorpay page");
+    await sendButtons(`${providerName}'s consultation fee: ${inr(fullFee)}.\n\nChoose payment method:\n${context.payment_modes.map((mode:string,index:number)=>`${index+1}. ${paymentDetail(mode)}`).join("\n")}`,context.payment_modes.map((mode:string,index:number)=>({id:String(index+1),title:paymentModeLabel(mode)})),"Online payments open a secure checkout link");
     await update("payment",context);return json({ok:true,payment_selection:true});
   }
   if(state==="payment"){

@@ -348,7 +348,7 @@ export async function sendGstInvoiceEmailIfNeeded(params: {
     templateId: "gst_invoice",
   });
 
-  if (mail.success) {
+  if (mail.success && !mail.simulated) {
     await admin.from("operational_events").insert({
       organization_id: params.organizationId,
       event_source: "billing_invoice_mailer",
@@ -359,6 +359,17 @@ export async function sendGstInvoiceEmailIfNeeded(params: {
     });
     return { sent: true };
   }
+
+  await admin.from("operational_events").insert({
+    organization_id: params.organizationId,
+    event_source: "billing_invoice_mailer",
+    severity: "warning",
+    error_code: "INVOICE_EMAIL_NOT_DELIVERED",
+    safe_message: mail.simulated
+      ? `Email delivery skipped for invoice ${params.invoiceNumber} because RESEND_API_KEY is missing.`
+      : `Could not email invoice ${params.invoiceNumber}: ${mail.error || "Unknown email error"}`,
+    metadata: { invoice_number: params.invoiceNumber, reference_id: params.referenceId, simulated: Boolean(mail.simulated) },
+  });
 
   return { sent: false };
 }

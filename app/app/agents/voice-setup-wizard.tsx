@@ -1114,13 +1114,19 @@ export function VoiceSetupWizard({
                             <code className="text-emerald-600 dark:text-emerald-400 font-bold text-base block">
                               {activationCode}
                             </code>
-                            {carrier === "jio" && (
+                            {carrier === "jio" ? (
                               <div className="text-xs font-sans text-amber-600 dark:text-amber-400 space-y-1 pt-1">
                                 <p>
-                                  ⚠️ <strong>For Jio SIMs:</strong> If <code>*401*{targetNumber}</code> says <em>&quot;number is invalid&quot;</em>, try 10 digits without leading 0: <code>*401*{digits10}</code>.
+                                  ⚠️ <strong>If Jio/iPhone shows &quot;Call forwarding service not successful&quot;:</strong> Turn <strong>Wi-Fi Calling OFF</strong> temporarily or try 10 digits without leading 0: <code>*401*{digits10}</code>.
                                 </p>
                                 <p className="text-foreground/80 dark:text-foreground/70">
-                                  💡 <strong>Most Reliable on Jio:</strong> Phone app &rarr; Settings &rarr; Call Forwarding &rarr; Always forward &rarr; Enter <code>{targetNumber}</code>.
+                                  💡 <strong>Most Reliable on iPhone &amp; Android:</strong> Phone Settings &rarr; Call Forwarding &rarr; Always / No Answer &rarr; Enter <code>{targetNumber}</code>.
+                                </p>
+                              </div>
+                            ) : (
+                              <div className="text-xs font-sans text-amber-600 dark:text-amber-400 space-y-1 pt-1">
+                                <p>
+                                  💡 <strong>If carrier shows &quot;Call forwarding service not successful&quot;:</strong> Turn <strong>Wi-Fi Calling OFF</strong> temporarily, or configure via Phone Settings &rarr; Call Forwarding &rarr; <code>{targetNumber}</code>.
                                 </p>
                               </div>
                             )}

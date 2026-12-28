@@ -203,6 +203,36 @@ export async function POST(request: Request) {
           }
           if (type === "SUBSCRIPTION_PAYMENT_SUCCESS") {
             const cfPayId = String(payDetails.cf_payment_id || payDetails.payment_id || payload.data?.payment_id || payload.data?.cf_payment_id || `${subId}_${Date.now()}`);
+            const paymentType = String(payDetails.payment_type || payload.data?.payment_type || "").toUpperCase();
+            const paymentAmountInr = Number(payDetails.payment_amount ?? payload.data?.payment_amount ?? 0);
+            const firstChargeAtMs = Date.parse(String(orderMeta.first_charge_at || ""));
+            const isTrialAuthPayment =
+              orderMeta.trial_mandate === true &&
+              (paymentType === "AUTH" ||
+                (Number.isFinite(paymentAmountInr) && paymentAmountInr > 0 && paymentAmountInr <= 5) ||
+                (Number.isFinite(firstChargeAtMs) &&
+                  Date.now() < firstChargeAtMs - 12 * 3600_000 &&
+                  (!Number.isFinite(paymentAmountInr) || paymentAmountInr <= 0 || paymentAmountInr < 50)));
+
+            if (isTrialAuthPayment) {
+              await adminSupabase.rpc("set_initial_trial_plan", {
+                p_organization_id: orgIdForSub,
+                p_plan_id: subOrder.data?.plan_id || "starter",
+                p_mandate_gateway: "cashfree",
+                p_mandate_subscription_id: subId,
+                p_branch_count: Number(orderMeta.branch_count || 1),
+                p_include_geo_addon: Boolean(orderMeta.include_geo_addon),
+              });
+              await revokeReplacedMandateIfNeeded(adminSupabase, orgIdForSub, subId);
+              await markWebhookStatus("processed");
+              return NextResponse.json({
+                success: true,
+                event: type,
+                trial_mandate_authorized: true,
+                auth_charge_ignored: true,
+              });
+            }
+
             const { error: renewErr } = await adminSupabase.rpc("activate_saas_subscription", {
               p_provider_order_id: subId,
               p_provider_payment_id: cfPayId,

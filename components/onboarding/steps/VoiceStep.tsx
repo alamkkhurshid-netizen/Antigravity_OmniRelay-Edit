@@ -386,10 +386,10 @@ export function VoiceStep({
 
         <p className="text-[11px] text-slate-500 leading-relaxed">
           {carrier === "jio"
-            ? `Jio tip: If *401*${cleanAssignedDid} fails, try without leading 0 (*401*${cleanAssignedDid.replace(/^0/, "")}) or Phone App -> Settings -> Call Forwarding -> Always / Unanswered -> ${cleanAssignedDid}. `
+            ? `Jio / iPhone note: If *401*${cleanAssignedDid} returns "Call forwarding service not successful", turn Wi-Fi Calling OFF temporarily or try *401*${cleanAssignedDid.replace(/^0/, "")}, or set it in Phone App -> Settings -> Call Forwarding -> Always -> ${cleanAssignedDid}. `
             : carrier === "bsnl"
-              ? `Forwards incoming calls on ${clinicInboundPhone || "your BSNL line"} to SynthyCon Plivo (${cleanAssignedDid}) -> Maya answers as ${clinicName || "your clinic"}.`
-              : `Forwards unanswered calls on ${clinicInboundPhone || "your clinic SIM"} to SynthyCon Plivo (${cleanAssignedDid}) -> Maya answers as ${clinicName || "your clinic"}.`}
+              ? `Forwards incoming calls on ${clinicInboundPhone || "your BSNL line"} to SynthyCon Plivo (${cleanAssignedDid}) -> Maya answers as ${clinicName || "your clinic"}. If dialer code fails on iPhone/VoLTE, use Phone -> Settings -> Call Forwarding -> ${cleanAssignedDid}. `
+              : `Forwards unanswered calls on ${clinicInboundPhone || "your clinic SIM"} to SynthyCon Plivo (${cleanAssignedDid}) -> Maya answers as ${clinicName || "your clinic"}. If dialer MMI says "service not successful", turn Wi-Fi Calling OFF temporarily or set it in Phone -> Settings -> Call Forwarding -> ${cleanAssignedDid}. `}
           {!isDedicatedDid &&
             ` Ensure "Clinic Number Forwarding to AI" matches the SIM forwarding to ${cleanAssignedDid} for exact clinic routing.`}
         </p>
