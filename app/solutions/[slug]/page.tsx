@@ -43,6 +43,20 @@ export async function generateMetadata({
       description: page.metaDescription,
       url: `/solutions/${page.slug}`,
       type: "website",
+      images: [
+        {
+          url: "/og-synthycon-home.png",
+          width: 1200,
+          height: 630,
+          alt: page.metaTitle,
+        },
+      ],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: page.metaTitle,
+      description: page.metaDescription,
+      images: ["/og-synthycon-home.png"],
     },
   };
 }
@@ -96,7 +110,7 @@ export default async function SolutionDetailPage({
     }),
     {
       "@type": "SoftwareApplication",
-      "@id": SOFTWARE_ID,
+      "@id": `${SITE}${path}#software`,
       name: `Synthycon — ${page.title}`,
       applicationCategory: "BusinessApplication",
       operatingSystem: "Web, Android, iOS",

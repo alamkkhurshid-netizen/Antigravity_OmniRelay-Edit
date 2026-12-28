@@ -32,7 +32,7 @@ export const webPage = (opts: {
   description: opts.description,
   isPartOf: ref(SITE_ID),
   inLanguage: "en-IN",
-  dateModified: opts.dateModified ?? new Date().toISOString().slice(0, 10),
+  dateModified: opts.dateModified ?? "2026-12-28",
   breadcrumb: ref(`${SITE}${opts.path}#breadcrumb`),
 });
 
@@ -98,7 +98,7 @@ export function JsonLd({ data }: { data: unknown }) {
   return (
     <script
       type="application/ld+json"
-      dangerouslySetInnerHTML={{ __html: JSON.stringify(data) }}
+      dangerouslySetInnerHTML={{ __html: JSON.stringify(data).replace(/</g, "\\u003c") }}
     />
   );
 }

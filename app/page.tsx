@@ -57,10 +57,10 @@ const homeGraph = graph([
     "@id": ORG_ID,
     name: "Synthycon",
     legalName: "THERASYNERGY BIOMEDEX LLP",
-    identifier: "LLPIN: ACJ-4420",
-    parentOrganization: {
-      "@type": "Organization",
-      name: "THERASYNERGY BIOMEDEX LLP",
+    identifier: {
+      "@type": "PropertyValue",
+      propertyID: "LLPIN",
+      value: "ACJ-4420",
     },
     url: SITE,
     logo: {
@@ -92,7 +92,7 @@ const homeGraph = graph([
       { "@type": "Country", name: "Singapore" },
       { "@type": "Country", name: "Bangladesh" },
     ],
-    knowsLanguage: ["en-IN", "hi-IN", "bn-IN", "ta-IN", "te-IN", "mr-IN", "kn-IN", "gu-IN", "ar"],
+    knowsLanguage: ["en-IN", "hi-IN", "bn-IN"],
     knowsAbout: [
       "AI Voice Agent",
       "Voice & WhatsApp Business Automation",
@@ -121,7 +121,6 @@ const homeGraph = graph([
       },
     ],
     sameAs: [
-      SITE,
       "https://care.synthycon.com",
       "https://www.linkedin.com/company/synthycon/",
       "https://x.com/synthycon",
@@ -135,8 +134,6 @@ const homeGraph = graph([
     jobTitle: "Founder",
     worksFor: ref(ORG_ID),
     url: `${SITE}/about`,
-    image: `${SITE}/og-synthycon-home.png`,
-    sameAs: [`${SITE}/about`, `${SITE}/contact`],
   },
   {
     "@type": "WebSite",

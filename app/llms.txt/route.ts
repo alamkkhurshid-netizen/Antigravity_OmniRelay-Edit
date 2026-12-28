@@ -37,24 +37,28 @@ export async function GET() {
     `- [Guide: Inside a Bengali & Banglish Clinic Call](${siteUrl}/learn/bengali-banglish-clinic-voice-ai)`,
     "",
     "## Key Verifiable Facts",
-    "- Legal Entity: THERASYNERGY BIOMEDEX LLP (LLPIN: ACJ-4420 · Gandhi Nagar, Kolkata 700114, India).",
-    "- Contact: +91 93304 83304 | connect@synthycon.com | https://synthycon.com/contact",
+    "- Legal Entity: THERASYNERGY BIOMEDEX LLP (LLPIN: ACJ-4420 · Gandhi Nagar, Panihati, Kolkata 700114, West Bengal, India).",
+    "- Founder: Khurshid Alam.",
+    "- Contact: +91 93304 83304 | connect@synthycon.com | support@synthycon.com | https://synthycon.com/contact",
+    "- Public Plan Tiers (INR, +18% GST): Starter (₹399/mo), Clinic Core (₹999/mo), Voice Starter (₹1,499/mo), Pro Growth Suite (₹2,999/mo); Care Pass Patient App (₹0 for clinic patients).",
     "- WhatsApp Business API Markup: 0% platform surcharge (direct Meta Cloud API billing).",
-    "- Languages Supported: Indian English, Hindi/Hinglish, and Bengali/Banglish live out of the box (additional Indian and global regional packs configured on clinic request).",
+    "- Languages Supported: Indian English (en-IN), Hindi/Hinglish (hi-IN), and Bengali/Banglish (bn-IN) live out of the box (additional regional packs configured on request).",
     "- Regions Served: India, UAE, UK, USA, Singapore, Bangladesh.",
-    "- New Capabilities: Multilingual Doctor-Patient Consultation MOM + Verbatim Transcripts (with portal toggle), Closed-Loop Pediatric Immunization, Care Pass 3D Companion (₹249/mo · ₹2,988/yr retail value, ₹0 for clinic patients) with 2-call AI reminder scheduler, and Weekly GEO AI Visibility Radar.",
-    "- Compliance & Security: Mumbai residency, DPDP Act 2023 aligned, Zero-PHI GBP reply guardrails, zero review gating, Dial-108 non-triage emergency bypass (https://synthycon.com/security).",
+    "- Regulatory Boundary: Administrative scheduling & communication platform (not a medical device under CDSCO rules; does not diagnose or triage).",
+    `- Compliance & Trust: Mumbai data residency, DPDP Act 2023 aligned, Zero-PHI GBP reply guardrails, Dial-108 non-triage emergency bypass (India). Docs: ${siteUrl}/about | ${siteUrl}/security | ${siteUrl}/privacy | ${siteUrl}/terms`,
     "",
     "## Verified Clinic Entity Profiles",
   ];
 
+  let profileCount = 0;
   try {
     const admin = createAdminClient();
     const { data: bpRows } = await admin
       .from("booking_pages")
-      .select("slug, organization_id, organization:organizations(name, is_demo)")
+      .select("slug, organization_id, updated_at, organization:organizations(name, is_demo)")
       .eq("active", true)
-      .limit(150);
+      .order("updated_at", { ascending: false })
+      .limit(200);
 
     const orgIds = Array.from(new Set((bpRows ?? []).map((r) => String(r.organization_id || "")).filter(Boolean)));
     const [{ data: doctorRows }, { data: locationRows }] = orgIds.length
@@ -75,7 +79,7 @@ export async function GET() {
       locationCounts.set(id, (locationCounts.get(id) ?? 0) + 1);
     }
 
-    let profileCount = 0;
+    let _localCount = 0;
     for (const row of bpRows ?? []) {
       const slug = String(row.slug || "").trim();
       const orgId = String(row.organization_id || "");
@@ -95,16 +99,17 @@ export async function GET() {
       ) {
         continue;
       }
-      profileCount += 1;
+      _localCount += 1;
       lines.push(
         `- [${name} — Doctors, Hours & Preparation Guides](${siteUrl}/clinics/${encodeURIComponent(slug)}) | [Book Appointment](${siteUrl}/book/${encodeURIComponent(slug)})`
       );
     }
-    if (profileCount === 0) {
-      lines.push(`- [Browse Public Clinic Directory](${siteUrl}/clinics)`);
-    }
+    profileCount = _localCount;
   } catch {
-    // Graceful static fallback
+    // Graceful static fallback below
+  }
+  if (profileCount === 0) {
+    lines.push(`- [Browse Public Clinic Directory](${siteUrl}/clinics)`);
   }
 
   return new NextResponse(lines.join("\n"), {

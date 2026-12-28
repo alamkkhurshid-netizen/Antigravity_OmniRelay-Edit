@@ -1,5 +1,5 @@
 const TEST_CLINIC_PATTERN =
-  /(?:apollo[-_\s]?c[il]nic|b201c7|^demo[-_]|[-_]demo$|^test[-_]|[-_]test$|sandbox|dummy)/i;
+  /(?:apollo[-_\s]?cl?i?nic|b201c7|^demo[-_]|[-_]demo$|^test[-_]|[-_]test$|sandbox|dummy)/i;
 
 /**
  * Shared completeness and trademark/test-stub gate controlling whether a
