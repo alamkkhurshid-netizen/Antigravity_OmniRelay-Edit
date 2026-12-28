@@ -160,31 +160,49 @@ export async function syncClinicStandardTemplates(
               Authorization: `Bearer ${creds.accessToken}`,
               "Content-Type": "application/json",
             },
-            body: JSON.stringify({
-              name: spec.provider_template_name,
-              language: spec.language_code || "en",
-              category: spec.category,
-              components: [
-                {
-                  type: "BODY",
-                  text: spec.body_text,
-                  example: {
-                    body_text: [spec.sample_values],
-                  },
-                },
-                ...("buttons" in spec && Array.isArray((spec as { buttons?: unknown[] }).buttons) && (spec as { buttons?: Array<{ type: string; text: string }> }).buttons!.length
-                  ? [
+            body: JSON.stringify(
+              spec.category === "AUTHENTICATION"
+                ? {
+                    name: spec.provider_template_name,
+                    language: spec.language_code || "en",
+                    category: "AUTHENTICATION",
+                    components: [
+                      { type: "BODY", add_security_recommendation: true },
+                      { type: "FOOTER", code_expiration_minutes: 10 },
                       {
                         type: "BUTTONS",
-                        buttons: (spec as { buttons: Array<{ type: string; text: string }> }).buttons.map((b) => ({
-                          type: b.type,
-                          text: b.text,
-                        })),
+                        buttons: [{ type: "OTP", otp_type: "COPY_CODE", text: "Copy code" }],
                       },
-                    ]
-                  : []),
-              ],
-            }),
+                    ],
+                  }
+                : {
+                    name: spec.provider_template_name,
+                    language: spec.language_code || "en",
+                    category: spec.category,
+                    components: [
+                      {
+                        type: "BODY",
+                        text: spec.body_text,
+                        example: {
+                          body_text: [spec.sample_values],
+                        },
+                      },
+                      ...("buttons" in spec &&
+                      Array.isArray((spec as { buttons?: unknown[] }).buttons) &&
+                      (spec as { buttons?: Array<{ type: string; text: string }> }).buttons!.length
+                        ? [
+                            {
+                              type: "BUTTONS",
+                              buttons: (spec as { buttons: Array<{ type: string; text: string }> }).buttons.map((b) => ({
+                                type: b.type,
+                                text: b.text,
+                              })),
+                            },
+                          ]
+                        : []),
+                    ],
+                  },
+            ),
           },
         );
         const createJson = (await createRes.json().catch(() => ({}))) as {
@@ -216,9 +234,7 @@ export async function syncClinicStandardTemplates(
   let pendingCount = 0;
   let rejectedCount = 0;
 
-  const upsertRows = specs
-    .filter((spec) => spec.event_type !== "confirmation_v2")
-    .map((spec) => {
+  const upsertRows = specs.map((spec) => {
     const key = `${spec.provider_template_name}::${spec.language_code}`;
     const metaStatus = metaStatusByKey.get(key);
     const prevStatus = existingByEvent.get(spec.event_type) as CanonicalTemplateStatus | undefined;
@@ -244,6 +260,7 @@ export async function syncClinicStandardTemplates(
   if (upsertErr && upsertErr.message?.includes("channel_message_templates_event_type_check")) {
     const safeEventTypes = new Set([
       "confirmation",
+      "confirmation_v2",
       "reminder_24h",
       "reminder_2h",
       "follow_up",
@@ -253,6 +270,7 @@ export async function syncClinicStandardTemplates(
       "marketing_campaign",
       "emergency_notice",
       "booking_otp",
+      "booking_resume",
       "doctor_queue",
       "care_reminder",
       "payment_action",
@@ -264,6 +282,8 @@ export async function syncClinicStandardTemplates(
       "doctor_doc_id_welcome",
       "doctor_daily_roster_summary",
       "doctor_patient_message_alert",
+      "opd_delay_notice",
+      "queue_turn_alert",
     ]);
     await admin
       .from("channel_message_templates")

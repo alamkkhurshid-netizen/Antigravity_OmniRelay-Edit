@@ -252,4 +252,20 @@ test("Synthycon +91 93304 83304 synthycon_auth_otp gates signup, forgot-password
   const patientPortal = readRel("app/patient/patient-portal.tsx");
   assert.match(patientPortal, /\/api\/patient\/portal\/direct-otp/);
   assert.match(patientPortal, /Unlock Care Pass via WhatsApp OTP/);
+
+  const tplSql = readRel("supabase/migrations/20261231070000_fix_template_mapping_constraints.sql");
+  assert.match(tplSql, /'confirmation_v2'/);
+  assert.match(tplSql, /'opd_delay_notice'/);
+  assert.match(tplSql, /'queue_turn_alert'/);
+
+  const metaSync = readRel("lib/whatsapp/meta-template-sync.ts");
+  assert.doesNotMatch(metaSync, /spec\.event_type !== "confirmation_v2"/);
+  assert.match(metaSync, /category === "AUTHENTICATION"/);
+
+  const stdEdge = readRel("supabase/functions/whatsapp-management/standard_templates.ts");
+  assert.doesNotMatch(stdEdge, /spec\.event_type !== "confirmation_v2"/);
+  assert.match(stdEdge, /"booking_otp"/);
+
+  const otpReq = readRel("app/api/public-booking/otp/request/route.ts");
+  assert.match(otpReq, /"connected"/);
 });

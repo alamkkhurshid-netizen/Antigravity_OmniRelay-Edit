@@ -10,7 +10,7 @@ export async function POST(request:Request) {
     const challenge=data as Challenge;const phone=challenge.normalized_phone.replace(/\D/g,"");
     const [{data:template},{data:connection}]=await Promise.all([
       admin.from("channel_message_templates").select("provider_template_name,language_code").eq("organization_id",challenge.organization_id).eq("channel","whatsapp").eq("event_type","booking_otp").eq("status","approved").single(),
-      admin.from("channel_connections").select("external_phone_number_id").eq("organization_id",challenge.organization_id).eq("channel","whatsapp").in("status",["test","live"]).single(),
+      admin.from("channel_connections").select("external_phone_number_id").eq("organization_id",challenge.organization_id).eq("channel","whatsapp").in("status",["connected","live","acceptance_testing","test"]).single(),
     ]);
     if(!template||!connection)throw new Error("WhatsApp verification is not configured");
     let {data:conversation}=await admin.from("conversations").select("id").eq("organization_id",challenge.organization_id).eq("service","whatsapp").eq("organization_address",connection.external_phone_number_id).eq("contact_address",phone).eq("status","active").maybeSingle();

@@ -274,6 +274,18 @@ export const STANDARD_TEMPLATES = [
     sample_values: ["Rahul Sharma", "Neoclinic", "Regular blood sugar monitoring is recommended for diabetic care. Contact us to schedule your routine review."]
   },
   {
+    event_type: "booking_otp",
+    provider_template_name: "omnirelay_booking_otp",
+    language_code: "en",
+    group_key: "verification",
+    category: "AUTHENTICATION",
+    variable_map: {
+      "1": "otp_code"
+    },
+    body_text: "{{1}} is your verification code.",
+    sample_values: ["482910"]
+  },
+  {
     event_type: "care_pass_invite",
     provider_template_name: "synthycon_care_pass_invite",
     language_code: "en",
@@ -284,7 +296,7 @@ export const STANDARD_TEMPLATES = [
       "2": "clinic_name",
       "3": "care_pass_url"
     },
-    body_text: "Hi {{1}}, thank you for booking with {{2}}. Your permanent Synthycon Care Pass is ready — view booking details, chamber info & unlock Digital Rx after your visit: {{3}}",
+    body_text: "Hi {{1}}, thank you for booking with {{2}}. Your permanent Synthycon Care Pass is ready — view booking details, chamber info & unlock Digital Rx after your visit: {{3}} — Open anytime, no password needed.",
     sample_values: ["Somnath Das", "Neoclinic", "https://synthycon.com/patient?token=sample"]
   },
   {
@@ -305,7 +317,7 @@ export const STANDARD_TEMPLATES = [
       "9": "booking_reference",
       "10": "care_pass_url"
     },
-    body_text: "Hello {{1}}, your appointment with Dr {{2}} is confirmed.\nClinic: {{3}}\nService: {{4}}\nDate: {{5}}\nTime: {{6}}\nChamber: {{7}}\nPayment: {{8}}\nBooking reference: {{9}}\nCare Pass & Booking Details: {{10}}",
+    body_text: "Hello {{1}}, your appointment with Dr {{2}} is confirmed.\nClinic: {{3}}\nService: {{4}}\nDate: {{5}}\nTime: {{6}}\nChamber: {{7}}\nPayment: {{8}}\nBooking reference: {{9}}\nCare Pass & Booking Details: {{10}} — Powered by Synthycon.",
     sample_values: [
       "Rahul Sharma",
       "Ananya Sen",

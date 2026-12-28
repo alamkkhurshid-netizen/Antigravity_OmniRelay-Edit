@@ -295,6 +295,17 @@ export const STANDARD_WHATSAPP_TEMPLATES: StandardTemplateSpec[] = [
     sample_values: ["Rahul Sharma", "Synthycon Clinic", "Regular follow-up checkup reminder."],
   },
   {
+    event_type: "booking_otp",
+    provider_template_name: "omnirelay_booking_otp",
+    language_code: "en",
+    category: "AUTHENTICATION",
+    variable_map: {
+      "1": "otp_code",
+    },
+    body_text: "{{1}} is your verification code.",
+    sample_values: ["482910"],
+  },
+  {
     event_type: "care_pass_invite",
     provider_template_name: "synthycon_care_pass_invite",
     language_code: "en",
@@ -305,7 +316,7 @@ export const STANDARD_WHATSAPP_TEMPLATES: StandardTemplateSpec[] = [
       "3": "care_pass_url",
     },
     body_text:
-      "Hi {{1}}, thank you for booking with {{2}}. Your permanent Synthycon Care Pass is ready — view booking details, chamber info & unlock Digital Rx after your visit: {{3}}",
+      "Hi {{1}}, thank you for booking with {{2}}. Your permanent Synthycon Care Pass is ready — view booking details, chamber info & unlock Digital Rx after your visit: {{3}} — Open anytime, no password needed.",
     sample_values: ["Somnath Das", "Synthycon Clinic", "https://synthycon.com/patient?token=sample"],
   },
   {
@@ -326,7 +337,7 @@ export const STANDARD_WHATSAPP_TEMPLATES: StandardTemplateSpec[] = [
       "10": "care_pass_url",
     },
     body_text:
-      "Hello {{1}}, your appointment with Dr {{2}} is confirmed.\nClinic: {{3}}\nService: {{4}}\nDate: {{5}}\nTime: {{6}}\nChamber: {{7}}\nPayment: {{8}}\nBooking reference: {{9}}\nCare Pass & Booking Details: {{10}}",
+      "Hello {{1}}, your appointment with Dr {{2}} is confirmed.\nClinic: {{3}}\nService: {{4}}\nDate: {{5}}\nTime: {{6}}\nChamber: {{7}}\nPayment: {{8}}\nBooking reference: {{9}}\nCare Pass & Booking Details: {{10}} — Powered by Synthycon.",
     sample_values: [
       "Rahul Sharma",
       "Ananya Sen",
@@ -586,26 +597,42 @@ export async function syncStandardTemplatesForWaba(
               Authorization: `Bearer ${accessToken}`,
               "Content-Type": "application/json",
             },
-            body: JSON.stringify({
-              name: spec.provider_template_name,
-              language: spec.language_code,
-              category: spec.category,
-              components: [
-                {
-                  type: "BODY",
-                  text: spec.body_text,
-                  example: { body_text: [spec.sample_values] },
-                },
-                ...(spec.buttons?.length
-                  ? [
+            body: JSON.stringify(
+              spec.category === "AUTHENTICATION"
+                ? {
+                    name: spec.provider_template_name,
+                    language: spec.language_code,
+                    category: "AUTHENTICATION",
+                    components: [
+                      { type: "BODY", add_security_recommendation: true },
+                      { type: "FOOTER", code_expiration_minutes: 10 },
                       {
                         type: "BUTTONS",
-                        buttons: spec.buttons.map((b) => ({ type: b.type, text: b.text })),
+                        buttons: [{ type: "OTP", otp_type: "COPY_CODE", text: "Copy code" }],
                       },
-                    ]
-                  : []),
-              ],
-            }),
+                    ],
+                  }
+                : {
+                    name: spec.provider_template_name,
+                    language: spec.language_code,
+                    category: spec.category,
+                    components: [
+                      {
+                        type: "BODY",
+                        text: spec.body_text,
+                        example: { body_text: [spec.sample_values] },
+                      },
+                      ...(spec.buttons?.length
+                        ? [
+                            {
+                              type: "BUTTONS",
+                              buttons: spec.buttons.map((b) => ({ type: b.type, text: b.text })),
+                            },
+                          ]
+                        : []),
+                    ],
+                  },
+            ),
           },
         );
         const postData = (await postRes.json().catch(() => ({}))) as {
@@ -626,9 +653,7 @@ export async function syncStandardTemplatesForWaba(
     }
   }
 
-  const rows = STANDARD_WHATSAPP_TEMPLATES
-    .filter((spec) => spec.event_type !== "confirmation_v2")
-    .map((spec) => ({
+  const rows = STANDARD_WHATSAPP_TEMPLATES.map((spec) => ({
       organization_id: params.organization_id,
       channel: "whatsapp",
       event_type: spec.event_type,
@@ -645,6 +670,7 @@ export async function syncStandardTemplatesForWaba(
   if (error && error.message?.includes("channel_message_templates_event_type_check")) {
     const safeEventTypes = new Set([
       "confirmation",
+      "confirmation_v2",
       "reminder_24h",
       "reminder_2h",
       "follow_up",
@@ -654,6 +680,7 @@ export async function syncStandardTemplatesForWaba(
       "marketing_campaign",
       "emergency_notice",
       "booking_otp",
+      "booking_resume",
       "doctor_queue",
       "care_reminder",
       "payment_action",
@@ -665,6 +692,8 @@ export async function syncStandardTemplatesForWaba(
       "doctor_doc_id_welcome",
       "doctor_daily_roster_summary",
       "doctor_patient_message_alert",
+      "opd_delay_notice",
+      "queue_turn_alert",
     ]);
     await client
       .from("channel_message_templates")
