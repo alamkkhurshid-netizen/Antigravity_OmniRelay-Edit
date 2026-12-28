@@ -71,6 +71,7 @@ export function IdentityStep({
       city: existing?.city ?? "",
       state: existing?.state ?? "",
       postalCode: existing?.postalCode ?? "",
+      phone: existing?.phone ?? "",
       deskEmail: existing?.deskEmail ?? "",
       googleReviewUrl: existing?.googleReviewUrl ?? "",
     };
@@ -90,6 +91,7 @@ export function IdentityStep({
         city: "",
         state: "",
         postalCode: "",
+        phone: "",
         deskEmail: "",
         googleReviewUrl: "",
       });
@@ -132,6 +134,21 @@ export function IdentityStep({
         setActiveBranchIdx(idx);
         setValidationError(`Enter street address and city for ${bLabel} so patient confirmations and Google reviews route accurately.`);
         return;
+      }
+
+      if (visibleBranches.length > 1) {
+        const branchPhoneDigits = String(b.phone || "").replace(/\D/g, "");
+        if (branchPhoneDigits.length < 10) {
+          setActiveBranchIdx(idx);
+          setValidationError(`Enter a valid 10-digit branch phone / voice forwarding number for ${bLabel}.`);
+          return;
+        }
+        const branchEmail = String(b.deskEmail || "").trim();
+        if (!branchEmail.includes("@") || !branchEmail.includes(".")) {
+          setActiveBranchIdx(idx);
+          setValidationError(`Enter a dedicated desk email ID for ${bLabel} so booking alerts are clearly separated per branch.`);
+          return;
+        }
       }
 
       const rawUrl = (b.googleReviewUrl || "").trim();
@@ -286,7 +303,13 @@ export function IdentityStep({
           <div className="flex flex-wrap gap-1.5">
             {visibleBranches.map((b, idx) => {
               const isSelected = idx === safeIdx;
-              const isFilled = b.addressLine1.trim().length >= 2 && b.city.trim().length >= 2;
+              const isMulti = visibleBranches.length > 1;
+              const phoneDigits = String(b.phone || "").replace(/\D/g, "");
+              const emailVal = String(b.deskEmail || "").trim();
+              const isFilled =
+                b.addressLine1.trim().length >= 2 &&
+                b.city.trim().length >= 2 &&
+                (!isMulti || (phoneDigits.length >= 10 && emailVal.includes("@") && emailVal.includes(".")));
               const label = b.name.trim() || `Branch ${idx + 1}`;
               return (
                 <button
@@ -381,26 +404,28 @@ export function IdentityStep({
             </label>
           </div>
 
-          {maxBranches > 1 && (
+          {(maxBranches > 1 || visibleBranches.length > 1) && (
             <div className="grid gap-2 sm:grid-cols-2">
               <label className="block">
-                <span className="text-[11px] font-semibold text-slate-600">
-                  {activeLabel} Phone / Voice Forwarding <span className="font-normal text-slate-400">(optional · routes AI calls to this branch)</span>
+                <span className="text-[11px] font-semibold text-slate-700">
+                  {activeLabel} Phone / Voice Forwarding {visibleBranches.length > 1 ? "*" : <span className="font-normal text-slate-400">(optional)</span>}
                 </span>
                 <input
                   type="tel"
+                  required={visibleBranches.length > 1}
                   value={activeBranch.phone || ""}
                   onChange={(e) => updateBranch(safeIdx, { phone: e.target.value })}
-                  placeholder={`e.g. 9830012345 (branch number)`}
+                  placeholder={`e.g. 9830012345 (routes AI calls to ${activeLabel})`}
                   className="mt-0.5 h-8 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs text-slate-900"
                 />
               </label>
               <label className="block">
-                <span className="text-[11px] font-semibold text-slate-600">
-                  {activeLabel} Desk Email <span className="font-normal text-slate-400">(optional · branch booking alerts)</span>
+                <span className="text-[11px] font-semibold text-slate-700">
+                  {activeLabel} Desk Email {visibleBranches.length > 1 ? "*" : <span className="font-normal text-slate-400">(optional)</span>}
                 </span>
                 <input
                   type="email"
+                  required={visibleBranches.length > 1}
                   value={activeBranch.deskEmail || ""}
                   onChange={(e) => updateBranch(safeIdx, { deskEmail: e.target.value })}
                   placeholder={`e.g. ${activeLabel.toLowerCase().replace(/[^a-z0-9]+/g, "")}@yourhospital.com`}
