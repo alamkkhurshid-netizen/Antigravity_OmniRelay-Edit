@@ -146,6 +146,7 @@ export async function POST(request: Request) {
       city?: string;
       state?: string;
       postalCode?: string;
+      phone?: string;
       deskEmail?: string;
       googleReviewUrl?: string;
     }>;
@@ -161,6 +162,7 @@ export async function POST(request: Request) {
           city?: string;
           state?: string;
           postalCode?: string;
+          phone?: string;
           deskEmail?: string;
           googleReviewUrl?: string;
         }>)
@@ -239,12 +241,13 @@ export async function POST(request: Request) {
 
       if (targetRow) {
         claimedIds.add(targetRow.id);
+        const branchPhone = String(b?.phone || "").trim() || body.primaryPhone?.trim() || undefined;
         const deskEmail = String(b?.deskEmail || "").trim().toLowerCase();
         const { error: updErr } = await admin
           .from("business_locations")
           .update({
             name: branchName,
-            phone: body.primaryPhone?.trim() || undefined,
+            phone: branchPhone,
             ...(deskEmail && deskEmail.includes("@") ? { email: deskEmail } : {}),
             ...(Object.keys(addrJson).length > 0 ? { address: addrJson } : {}),
             ...(safeUrl ? { google_review_url: safeUrl, google_maps_url: safeUrl } : {}),
@@ -255,6 +258,7 @@ export async function POST(request: Request) {
           .eq("organization_id", orgId);
         if (updErr) branchSyncWarnings.push(updErr.message);
       } else {
+        const branchPhone = String(b?.phone || "").trim() || body.primaryPhone?.trim() || null;
         const deskEmail = String(b?.deskEmail || "").trim().toLowerCase();
         const { data: insertedLoc, error: insErr } = await admin
           .from("business_locations")
@@ -263,7 +267,7 @@ export async function POST(request: Request) {
             name: branchName,
             location_type: idx === 0 ? "clinic" : "branch",
             timezone: "Asia/Kolkata",
-            phone: body.primaryPhone?.trim() || null,
+            phone: branchPhone,
             ...(deskEmail && deskEmail.includes("@") ? { email: deskEmail } : {}),
             address: addrJson,
             google_review_url: safeUrl,

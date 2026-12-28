@@ -382,18 +382,32 @@ export function IdentityStep({
           </div>
 
           {maxBranches > 1 && (
-            <label className="block">
-              <span className="text-[11px] font-semibold text-slate-600">
-                {activeLabel} Desk Email <span className="font-normal text-slate-400">(optional · branch-specific booking alerts)</span>
-              </span>
-              <input
-                type="email"
-                value={activeBranch.deskEmail || ""}
-                onChange={(e) => updateBranch(safeIdx, { deskEmail: e.target.value })}
-                placeholder={`e.g. ${activeLabel.toLowerCase().replace(/[^a-z0-9]+/g, "")}@yourhospital.com`}
-                className="mt-0.5 h-8 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs text-slate-900"
-              />
-            </label>
+            <div className="grid gap-2 sm:grid-cols-2">
+              <label className="block">
+                <span className="text-[11px] font-semibold text-slate-600">
+                  {activeLabel} Phone / Voice Forwarding <span className="font-normal text-slate-400">(optional · routes AI calls to this branch)</span>
+                </span>
+                <input
+                  type="tel"
+                  value={activeBranch.phone || ""}
+                  onChange={(e) => updateBranch(safeIdx, { phone: e.target.value })}
+                  placeholder={`e.g. 9830012345 (branch number)`}
+                  className="mt-0.5 h-8 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs text-slate-900"
+                />
+              </label>
+              <label className="block">
+                <span className="text-[11px] font-semibold text-slate-600">
+                  {activeLabel} Desk Email <span className="font-normal text-slate-400">(optional · branch booking alerts)</span>
+                </span>
+                <input
+                  type="email"
+                  value={activeBranch.deskEmail || ""}
+                  onChange={(e) => updateBranch(safeIdx, { deskEmail: e.target.value })}
+                  placeholder={`e.g. ${activeLabel.toLowerCase().replace(/[^a-z0-9]+/g, "")}@yourhospital.com`}
+                  className="mt-0.5 h-8 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs text-slate-900"
+                />
+              </label>
+            </div>
           )}
 
           {showGoogleReview && (

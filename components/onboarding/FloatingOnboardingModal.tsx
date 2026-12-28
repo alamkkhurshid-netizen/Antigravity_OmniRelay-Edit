@@ -797,6 +797,7 @@ export function FloatingOnboardingModal({
                     displayAddress={initialWhatsappDisplayAddress}
                     phoneNumberId={initialWhatsappPhoneNumberId}
                     lastError={initialWhatsappLastError}
+                    branches={branches}
                     isLastStep={mode === "resume_overlay" || steps.indexOf("whatsapp") === steps.length - 1}
                     onBack={mode === "standalone" ? () => stepBackFrom("whatsapp") : undefined}
                     onConnectedContinue={async () => {

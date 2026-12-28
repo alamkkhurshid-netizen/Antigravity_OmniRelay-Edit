@@ -17,6 +17,7 @@ export interface OnboardingBranchDraft {
   city: string;
   state?: string;
   postalCode?: string;
+  phone?: string;
   deskEmail?: string;
   googleReviewUrl?: string;
 }
@@ -287,6 +288,7 @@ export function normalizeBranchDrafts(params: {
       city: src?.city ?? "",
       state: src?.state ?? "",
       postalCode: src?.postalCode ?? "",
+      phone: src?.phone ?? "",
       deskEmail: src?.deskEmail ?? "",
       googleReviewUrl: src?.googleReviewUrl ?? (i === 0 ? params.fallbackGoogleReviewUrl || "" : ""),
     });
