@@ -68,7 +68,7 @@ export const OMNIRELAY_SUPPLIER_DEFAULT: InvoiceSupplierInfo = {
   pincode: process.env.SUPPLIER_PINCODE || "700001",
   gstin: process.env.SUPPLIER_GSTIN || "Pending GSTIN",
   pan: process.env.SUPPLIER_PAN || "Pending PAN",
-  email: process.env.SUPPLIER_EMAIL || "billing@synthycon.com",
+  email: process.env.SUPPLIER_EMAIL || process.env.NOTIFICATION_FROM_EMAIL || "support@synthycon.com",
   website: "https://synthycon.com",
 };
 

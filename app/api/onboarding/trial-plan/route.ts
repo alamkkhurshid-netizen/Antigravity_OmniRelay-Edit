@@ -119,9 +119,10 @@ export async function POST(request: Request) {
     effectivePlan.features.includes("voice_ai_agent") ||
     effectivePlan.id === "payg";
   if (hasVoice) {
-    const [{ data: org }, { data: profile }] = await Promise.all([
+    const [{ data: org }, { data: profile }, { data: existingVoice }] = await Promise.all([
       admin.from("organizations").select("name").eq("id", organization.id).maybeSingle(),
       admin.from("onboarding_profiles").select("primary_phone, onboarding_state").eq("organization_id", organization.id).maybeSingle(),
+      admin.from("voice_agent_configs").select("operating_hours").eq("org_id", organization.id).maybeSingle(),
     ]);
     const stateDraft = ((profile?.onboarding_state as Record<string, unknown> | null)?.draft_voice || {}) as DraftVoicePayload;
     const voiceInput: DraftVoicePayload = { ...stateDraft, ...(body.draftVoice || {}) };
@@ -138,23 +139,42 @@ export async function POST(request: Request) {
     const greeting =
       (voiceInput.greeting_message || "").trim() ||
       `Namaste! Thank you for calling ${clinicName}. I am ${botName}, your automated assistant. How can I help you with an appointment today?`;
+    const receptionistPhone = (voiceInput.receptionist_phone || profile?.primary_phone || "").trim();
+    const forwardingPhone = (voiceInput.forwarding_phone_number || receptionistPhone).trim();
+    const prevHours =
+      existingVoice?.operating_hours && typeof existingVoice.operating_hours === "object"
+        ? (existingVoice.operating_hours as Record<string, unknown>)
+        : { mon_sat: "09:00 - 19:00", sunday: "closed" };
+    const prevPersona =
+      prevHours._persona_settings && typeof prevHours._persona_settings === "object"
+        ? (prevHours._persona_settings as Record<string, unknown>)
+        : {};
 
     const { error: voiceErr } = await admin.from("voice_agent_configs").upsert(
       {
         org_id: organization.id,
         clinic_name: clinicName,
-        bot_name: botName,
-        voice_id: resolvedVoiceId,
         primary_language: primaryLang,
-        auto_language_switch: true,
-        enabled_languages: langs,
-        greeting_message: greeting,
-        receptionist_phone: (voiceInput.receptionist_phone || profile?.primary_phone || "").trim(),
-        forwarding_phone_number: (voiceInput.forwarding_phone_number || voiceInput.receptionist_phone || profile?.primary_phone || "").trim(),
+        auto_detect_language: true,
+        supported_languages: langs,
+        emergency_fallback_number: receptionistPhone,
+        forwarding_phone_number: forwardingPhone,
         telephony_mode: "smart_forwarding",
         forwarding_carrier: voiceInput.forwarding_carrier || "airtel",
+        operating_hours: {
+          ...prevHours,
+          _persona_settings: {
+            ...prevPersona,
+            bot_name: botName,
+            voice_id: resolvedVoiceId,
+            receptionist_phone: receptionistPhone,
+            greeting_message: greeting,
+            auto_language_switch: true,
+            enabled_languages: langs,
+            onboarding_completed: true,
+          },
+        },
         is_active: true,
-        onboarding_completed: true,
         updated_at: new Date().toISOString(),
       },
       { onConflict: "org_id" }

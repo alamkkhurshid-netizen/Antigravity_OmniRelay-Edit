@@ -284,4 +284,11 @@ test("Synthycon +91 93304 83304 synthycon_auth_otp gates signup, forgot-password
   const trialSql = readRel("supabase/migrations/20261231080000_fix_trial_mandate_attach_and_order_sync.sql");
   assert.match(trialSql, /v_ent\.mandate_status = 'authorized'/);
   assert.match(trialSql, /UPDATE public\.saas_billing_orders/);
+  assert.match(trialSql, /emergency_fallback_number/);
+  assert.doesNotMatch(trialSql, /VALUES[^;]*receptionist_phone/);
+
+  const trialRoute = readRel("app/api/onboarding/trial-plan/route.ts");
+  assert.match(trialRoute, /emergency_fallback_number/);
+  assert.match(trialRoute, /auto_detect_language/);
+  assert.match(trialRoute, /supported_languages/);
 });
