@@ -233,10 +233,10 @@ export function useWorkspaceSettings(
     if (websiteError) { setMessage("Enter a complete website address beginning with https://."); return; }
     if (brochureUrlError) { setMessage("Use a complete https:// link for the custom brochure."); return; }
     
-    // Inherit missing fields on secondary chambers strictly from the clinic's own primary location (no synthetic fallbacks)
+    // Inherit missing fields on secondary chambers/branches strictly from the clinic's own primary location (no synthetic fallbacks)
     const primary = locations[0];
     const resolvedLocations = locations.map((loc, idx) => {
-      if (idx > 0 && primary?.address?.city) {
+      if (idx > 0 && primary) {
         return {
           ...loc,
           phone: loc.phone?.trim() ? loc.phone : (primary.phone || phone),
@@ -251,7 +251,22 @@ export function useWorkspaceSettings(
       return loc;
     });
 
-    const invalidLocation = resolvedLocations.find((location) => !location.name.trim() || !location.address?.line1?.trim() || !location.address?.city?.trim() || !location.address?.state?.trim() || !location.address?.postal_code?.trim() || !location.phone?.trim() || !validPhone(location.phone ?? "") || !validPostalCode(location.address?.postal_code ?? ""));
+    const invalidLocation = resolvedLocations.find((location, idx) => {
+      // CSV-imported OPD consultation rooms ('chamber') inherit clinic address; allow saving while primary clinic has address
+      if (idx > 0 && location.location_type === "chamber") {
+        return !location.name.trim();
+      }
+      return (
+        !location.name.trim() ||
+        !location.address?.line1?.trim() ||
+        !location.address?.city?.trim() ||
+        !location.address?.state?.trim() ||
+        !location.address?.postal_code?.trim() ||
+        !location.phone?.trim() ||
+        !validPhone(location.phone ?? "") ||
+        !validPostalCode(location.address?.postal_code ?? "")
+      );
+    });
     if (invalidLocation) { setMessage(`Complete ${invalidLocation.name || "this location"}: name, address, city, state, 6-digit postal code and a valid phone number are required.`); return; }
     
     if (resolvedLocations.some((location) => !validHttps(location.google_maps_url ?? ""))) { setMessage("Use a complete https:// Google Maps link for each location."); return; }

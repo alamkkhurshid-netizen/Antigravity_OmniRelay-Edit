@@ -4,6 +4,7 @@ import { getWorkspace } from "@/lib/workspace";
 import { normalizePlanId, SAAS_PLANS } from "@/lib/billing/subscription";
 import { cancelCashfreeSubscription } from "@/lib/billing/cashfree";
 import { cancelRazorpaySubscription } from "@/lib/billing/razorpay";
+import { resolveSharedPlivoDid, sanitizeClinicVirtualDid } from "@/lib/voice/forwarding";
 
 interface DraftVoicePayload {
   bot_name?: string;
@@ -111,19 +112,69 @@ export async function POST(request: Request) {
 
   const { data: refreshedEnt } = await admin
     .from("entitlements")
-    .select("plan_id, mandate_status")
+    .select("plan_id, mandate_status, channels")
     .eq("organization_id", organization.id)
     .maybeSingle();
   const effectivePlan = SAAS_PLANS[normalizePlanId(refreshedEnt?.plan_id || normalizedPlan)];
   const hasVoice =
     effectivePlan.features.includes("voice_ai_agent") ||
     effectivePlan.id === "payg";
+  const hasWhatsapp =
+    (Array.isArray(refreshedEnt?.channels) && refreshedEnt.channels.includes("whatsapp")) ||
+    effectivePlan.features.includes("whatsapp_concierge");
+
+  const [{ data: org }, { data: profile }, { data: existingVoice }] = await Promise.all([
+    admin.from("organizations").select("name").eq("id", organization.id).maybeSingle(),
+    admin.from("onboarding_profiles").select("primary_phone, onboarding_state").eq("organization_id", organization.id).maybeSingle(),
+    hasVoice
+      ? admin.from("voice_agent_configs").select("virtual_number, vmn_number, operating_hours").eq("org_id", organization.id).maybeSingle()
+      : Promise.resolve({ data: null }),
+  ]);
+
+  if (hasWhatsapp) {
+    try {
+      const nowIso = new Date().toISOString();
+      const rawPortalBase = (process.env.NEXT_PUBLIC_APP_URL || "https://care.synthycon.com").trim().replace(/\/+$/, "");
+      const safePortalBase = /^https:\/\/[^\s]+$/i.test(rawPortalBase) ? rawPortalBase : "https://care.synthycon.com";
+      await admin.from("whatsapp_booking_settings").upsert(
+        {
+          organization_id: organization.id,
+          enabled: true,
+          confirmation_mode: "instant",
+          allow_secure_history: true,
+          welcome_message: "Welcome. I can help you book an appointment, view an existing booking, or speak with our team.",
+          session_timeout_minutes: 30,
+          waitlist_offer_minutes: 30,
+          patient_portal_base_url: safePortalBase,
+          updated_at: nowIso,
+        },
+        { onConflict: "organization_id" }
+      );
+      const { data: existingPage } = await admin
+        .from("booking_pages")
+        .select("id")
+        .eq("organization_id", organization.id)
+        .maybeSingle();
+      if (!existingPage) {
+        const rawSlug = (org?.name || "clinic")
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, "-")
+          .replace(/^-+|-+$/g, "") || "clinic";
+        await admin.from("booking_pages").insert({
+          organization_id: organization.id,
+          slug: `${rawSlug}-${organization.id.slice(0, 6)}`,
+          headline: org?.name || "Clinic Appointments",
+          description: "Official Online & WhatsApp Booking Page",
+          accent_color: "#087fb9",
+          active: true,
+        });
+      }
+    } catch {
+      // Non-fatal: SQL foundation sync also backs up WhatsApp concierge settings
+    }
+  }
+
   if (hasVoice) {
-    const [{ data: org }, { data: profile }, { data: existingVoice }] = await Promise.all([
-      admin.from("organizations").select("name").eq("id", organization.id).maybeSingle(),
-      admin.from("onboarding_profiles").select("primary_phone, onboarding_state").eq("organization_id", organization.id).maybeSingle(),
-      admin.from("voice_agent_configs").select("operating_hours").eq("org_id", organization.id).maybeSingle(),
-    ]);
     const stateDraft = ((profile?.onboarding_state as Record<string, unknown> | null)?.draft_voice || {}) as DraftVoicePayload;
     const voiceInput: DraftVoicePayload = { ...stateDraft, ...(body.draftVoice || {}) };
     const clinicName = org?.name || "Synthycon Clinic";
@@ -141,6 +192,10 @@ export async function POST(request: Request) {
       `Namaste! Thank you for calling ${clinicName}. I am ${botName}, your automated assistant. How can I help you with an appointment today?`;
     const receptionistPhone = (voiceInput.receptionist_phone || profile?.primary_phone || "").trim();
     const forwardingPhone = (voiceInput.forwarding_phone_number || receptionistPhone).trim();
+    const assignedDid =
+      sanitizeClinicVirtualDid(existingVoice?.vmn_number) ||
+      sanitizeClinicVirtualDid(existingVoice?.virtual_number) ||
+      resolveSharedPlivoDid();
     const prevHours =
       existingVoice?.operating_hours && typeof existingVoice.operating_hours === "object"
         ? (existingVoice.operating_hours as Record<string, unknown>)
@@ -154,6 +209,7 @@ export async function POST(request: Request) {
       {
         org_id: organization.id,
         clinic_name: clinicName,
+        virtual_number: assignedDid,
         primary_language: primaryLang,
         auto_detect_language: true,
         supported_languages: langs,

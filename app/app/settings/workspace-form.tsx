@@ -15,9 +15,10 @@ import { RosterDispatchEditor } from "@/components/settings/roster-dispatch-edit
 import { EmailSenderEditor } from "@/components/settings/email-sender-editor";
 import { Department, Location, ProviderProfile, Resource, Service } from "./types";
 
-export function WorkspaceForm({ organization, profile, locations: initialLocations, services: initialServices, resources: initialResources, providerProfiles, assignments, assignmentServices, chamberRules, paymentGateway, departments: initialDepartments, providerDepartments, calendarConnections, channelsSlot }: {
+export function WorkspaceForm({ organization, profile, initialTab = "profile", locations: initialLocations, services: initialServices, resources: initialResources, providerProfiles, assignments, assignmentServices, chamberRules, paymentGateway, departments: initialDepartments, providerDepartments, calendarConnections, channelsSlot }: {
   organization: { id: string; name: string; extra: Record<string, unknown> | null };
   profile: Record<string, unknown> | null;
+  initialTab?: "profile" | "doctors" | "locations" | "channels" | "dispatch";
   locations: Location[];
   services: Service[];
   resources: Resource[];
@@ -31,7 +32,7 @@ export function WorkspaceForm({ organization, profile, locations: initialLocatio
   calendarConnections?: Array<{resource_id: string|null; expires_at: string}>;
   channelsSlot?: ReactNode;
 }) {
-  const [settingsTab, setSettingsTab] = useState<"profile" | "doctors" | "locations" | "channels" | "dispatch">("profile");
+  const [settingsTab, setSettingsTab] = useState<"profile" | "doctors" | "locations" | "channels" | "dispatch">(initialTab);
   const state = useWorkspaceSettings(
     organization, profile, initialLocations, initialServices,
     initialResources, providerProfiles, initialDepartments, providerDepartments
@@ -60,8 +61,8 @@ export function WorkspaceForm({ organization, profile, locations: initialLocatio
         {(
           [
             ["profile", "Profile & Departments"],
-            ["doctors", "Doctors & Schedules"],
-            ["locations", "Chambers & Services"],
+            ["doctors", `Doctors & Schedules (${state.resources.length})`],
+            ["locations", `Chambers & Services (${state.locations.length})`],
             ["channels", "Safety & Network"],
             ["dispatch", "Roster & Email Sender"],
           ] as const
@@ -100,6 +101,54 @@ export function WorkspaceForm({ organization, profile, locations: initialLocatio
           departments={state.departments} setDepartments={state.setDepartments}
           deleteDepartment={state.deleteDepartment}
         />
+
+        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <span className="text-xs font-bold uppercase tracking-wider text-[#0F766E]">CLINIC LOCATIONS &amp; CHAMBERS</span>
+              <h3 className="text-base font-bold text-slate-900">
+                {state.locations.length} {state.locations.length === 1 ? "location" : "locations"} synced from onboarding
+              </h3>
+            </div>
+            <button
+              type="button"
+              onClick={() => setSettingsTab("locations")}
+              className="rounded-xl bg-[#2E37A4] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#242c8a] cursor-pointer"
+            >
+              Manage Chambers &amp; Addresses →
+            </button>
+          </div>
+          {state.locations.length > 0 && (
+            <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+              {state.locations.map((loc, idx) => {
+                const addrParts = [
+                  loc.address?.line1,
+                  loc.address?.city,
+                  loc.address?.state,
+                  loc.address?.postal_code,
+                ].filter(Boolean);
+                return (
+                  <button
+                    key={loc.id || idx}
+                    type="button"
+                    onClick={() => setSettingsTab("locations")}
+                    className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-left hover:border-[#2E37A4]/40 hover:bg-[#EEF0FA]/40 transition cursor-pointer"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <b className="text-sm font-semibold text-slate-900 truncate">{loc.name}</b>
+                      <span className="rounded-md bg-white px-2 py-0.5 text-[10px] font-bold uppercase text-slate-600 border border-slate-200">
+                        {loc.location_type || "clinic"}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-xs text-slate-600 line-clamp-2">
+                      {addrParts.length > 0 ? addrParts.join(", ") : "Tap to complete full street address & PIN"}
+                    </p>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </section>
       </div>
 
       <div className={settingsTab === "doctors" ? "grid gap-5" : "hidden"}>

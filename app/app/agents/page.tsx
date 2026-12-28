@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { getWorkspace } from "@/lib/workspace";
 import { checkFeatureEntitlement } from "@/lib/billing/subscription";
+import { resolveSharedPlivoDid, sanitizeClinicVirtualDid } from "@/lib/voice/forwarding";
 import { AgentsClientView } from "./agents-client-view";
 
 export const dynamic = "force-dynamic";
@@ -35,13 +36,32 @@ export default async function AgentsPage() {
       }
     : null;
 
+  const persona =
+    voiceConfig?.operating_hours &&
+    typeof voiceConfig.operating_hours === "object" &&
+    (voiceConfig.operating_hours as Record<string, unknown>)._persona_settings &&
+    typeof (voiceConfig.operating_hours as Record<string, unknown>)._persona_settings === "object"
+      ? ((voiceConfig.operating_hours as Record<string, unknown>)._persona_settings as Record<string, unknown>)
+      : {};
+
+  const resolvedDid =
+    sanitizeClinicVirtualDid(voiceConfig?.vmn_number) ||
+    sanitizeClinicVirtualDid(voiceConfig?.virtual_number) ||
+    resolveSharedPlivoDid();
+
   const sanitizedConfig = voiceConfig
     ? {
+        ...persona,
         ...voiceConfig,
-        virtual_number:
-          voiceConfig.virtual_number === "08047283676"
-            ? ""
-            : voiceConfig.virtual_number || "",
+        virtual_number: resolvedDid,
+        receptionist_phone:
+          voiceConfig.receptionist_phone ||
+          (typeof persona.receptionist_phone === "string" ? persona.receptionist_phone : "") ||
+          voiceConfig.emergency_fallback_number ||
+          "",
+        onboarding_completed:
+          Boolean(persona.onboarding_completed) ||
+          Boolean(voiceConfig.is_active && (voiceConfig.forwarding_phone_number?.trim() || resolvedDid)),
       }
     : null;
 

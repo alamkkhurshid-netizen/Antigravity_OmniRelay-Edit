@@ -483,7 +483,7 @@ export async function seedDefaultBookingConcierge(
       patient_portal_base_url: "https://care.synthycon.com",
       updated_at: new Date().toISOString(),
     },
-    { onConflict: "organization_id", ignoreDuplicates: true },
+    { onConflict: "organization_id" },
   );
 
   const { data: existingPage } = await client

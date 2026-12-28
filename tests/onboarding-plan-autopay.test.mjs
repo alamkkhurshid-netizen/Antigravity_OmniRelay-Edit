@@ -401,3 +401,34 @@ test("Production release 360 fixes: self-reactivation lock, 0% WhatsApp guard, S
   const oemExport = readRel("app/api/oem/export/route.ts");
   assert.doesNotMatch(oemExport, /oem-test-secret-2026/);
 });
+
+test("Onboarding foundation sync activates Plivo 08031008500, WhatsApp booking concierge, and chambers in Business setup", () => {
+  const syncSql = readRel("supabase/migrations/20261231110000_fix_onboarding_voice_whatsapp_locations_sync.sql");
+  assert.match(syncSql, /private\.sync_onboarding_foundation/);
+  assert.match(syncSql, /'08031008500'/);
+  assert.match(syncSql, /whatsapp_booking_settings/);
+  assert.match(syncSql, /coalesce\(NEW\.location_type, 'clinic'\) = 'chamber'/);
+
+  const trialPlan = readRel("app/api/onboarding/trial-plan/route.ts");
+  assert.match(trialPlan, /resolveSharedPlivoDid/);
+  assert.match(trialPlan, /virtual_number: assignedDid/);
+  assert.match(trialPlan, /whatsapp_booking_settings/);
+
+  const agentsPage = readRel("app/app/agents/page.tsx");
+  assert.match(agentsPage, /resolveSharedPlivoDid/);
+  assert.match(agentsPage, /_persona_settings/);
+
+  const settingsPage = readRel("app/app/settings/page.tsx");
+  assert.match(settingsPage, /draftBranches/);
+  assert.match(settingsPage, /initialTab/);
+
+  const settingsForm = readRel("app/app/settings/workspace-form.tsx");
+  assert.match(settingsForm, /Manage Chambers &amp; Addresses/);
+
+  const guard = readRel("lib/whatsapp-staging-guard.ts");
+  assert.match(guard, /auth\.synthycon\.com/);
+
+  const concierge = readRel("supabase/functions/whatsapp-booking-concierge/index.ts");
+  assert.match(concierge, /headline:/);
+  assert.doesNotMatch(concierge, /booking_pages"\)\.upsert\(\{\s*organization_id:[^}]*title:/);
+});

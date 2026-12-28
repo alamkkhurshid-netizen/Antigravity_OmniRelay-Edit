@@ -395,7 +395,9 @@ Deno.serve(async (req) => {
       const { data: createdPage } = await db.from("booking_pages").upsert({
         organization_id: message.organization_id,
         slug: fallbackSlug,
-        title: prof?.business_name || "Clinic",
+        headline: prof?.business_name || "Clinic Appointments",
+        description: "Official Online & WhatsApp Booking Page",
+        accent_color: "#087fb9",
         active: true,
       }, { onConflict: "organization_id" }).select("slug").single();
       page = createdPage;
@@ -1442,7 +1444,9 @@ Deno.serve(async (req) => {
       const { data: createdPage } = await db.from("booking_pages").upsert({
         organization_id: message.organization_id,
         slug: fallbackSlug,
-        title: prof?.business_name || "Clinic",
+        headline: prof?.business_name || "Clinic Appointments",
+        description: "Official Online & WhatsApp Booking Page",
+        accent_color: "#087fb9",
         active: true,
       }, { onConflict: "organization_id" }).select("slug").single();
       page = createdPage;

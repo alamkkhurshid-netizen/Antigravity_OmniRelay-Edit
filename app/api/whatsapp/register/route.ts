@@ -453,6 +453,8 @@ export async function POST(request: Request) {
 
       // Auto-provision WhatsApp Booking Settings and Booking Page for zero-touch concierge activation
       try {
+        const rawPortalBase = (process.env.NEXT_PUBLIC_APP_URL || "https://care.synthycon.com").trim().replace(/\/+$/, "");
+        const safePortalBase = /^https:\/\/[^\s]+$/i.test(rawPortalBase) ? rawPortalBase : "https://care.synthycon.com";
         await adminClient.from("whatsapp_booking_settings").upsert(
           {
             organization_id: organization.id,
@@ -462,7 +464,7 @@ export async function POST(request: Request) {
             welcome_message: "Welcome. I can help you book an appointment, view an existing booking, or speak with our team.",
             session_timeout_minutes: 30,
             waitlist_offer_minutes: 30,
-            patient_portal_base_url: process.env.NEXT_PUBLIC_APP_URL || "https://care.synthycon.com",
+            patient_portal_base_url: safePortalBase,
             updated_at: nowIso,
           },
           { onConflict: "organization_id" }

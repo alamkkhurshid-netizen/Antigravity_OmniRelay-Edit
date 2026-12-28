@@ -138,7 +138,7 @@ export function LiveClinicSuiteCard({
                 </span>
                 {whatsappConnected ? (
                   <span className="inline-flex items-center gap-1 font-semibold text-emerald-300">
-                    <CheckCircle2 className="size-3.5" /> Live
+                    <CheckCircle2 className="size-3.5" /> Connected
                   </span>
                 ) : whatsappSkipped ? (
                   <span className="inline-flex items-center gap-1 font-semibold text-amber-300">

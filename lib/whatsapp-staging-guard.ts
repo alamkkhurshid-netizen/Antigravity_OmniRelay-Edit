@@ -4,6 +4,7 @@ export const STAGING_CALLBACK_URL = `https://${STAGING_PROJECT_REF}.supabase.co/
 export const PROD_CALLBACK_URL = `https://${PROD_PROJECT_REF}.supabase.co/functions/v1/whatsapp-webhook`;
 
 export function getWhatsAppWebhookCallbackUrl(rawUrl?: string): string {
+  const targetEnv = (process.env.TARGET_ENV || "").toLowerCase().trim();
   const currentUrl = rawUrl || process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL || "";
   let hostname = "";
   try {
@@ -11,7 +12,11 @@ export function getWhatsAppWebhookCallbackUrl(rawUrl?: string): string {
   } catch {
     hostname = "";
   }
-  if (hostname === `${PROD_PROJECT_REF}.supabase.co`) {
+  if (
+    hostname === `${PROD_PROJECT_REF}.supabase.co` ||
+    hostname === "auth.synthycon.com" ||
+    targetEnv === "production"
+  ) {
     return PROD_CALLBACK_URL;
   }
   return STAGING_CALLBACK_URL;
