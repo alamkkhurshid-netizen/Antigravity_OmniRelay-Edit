@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { buildCashfreeReturnBridgeUrl } from "@/lib/billing/cashfree";
 
 type PaymentIntent = {
   organization_id: string;
@@ -311,7 +312,7 @@ export async function POST(request: Request) {
             : "patient@synthycon.com",
         },
         order_meta: {
-          return_url: `${siteOrigin}/booking/pay/${encodeURIComponent(intent.booking_reference)}?token=${encodeURIComponent(intent.manage_token)}`,
+          return_url: buildCashfreeReturnBridgeUrl(`${siteOrigin}/booking/pay/${encodeURIComponent(intent.booking_reference)}?token=${encodeURIComponent(intent.manage_token)}`),
           notify_url: `${siteOrigin}/api/billing/webhook`,
         },
         ...(runtime.settlement_mode === "platform_split" && runtime.split_account_id

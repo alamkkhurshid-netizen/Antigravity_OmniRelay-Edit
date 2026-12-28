@@ -243,15 +243,28 @@ export function FloatingOnboardingModal({
     let cancelled = false;
     (async () => {
       try {
-        const res = await fetch("/api/billing/verify", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ subscription_id: returnSubscriptionId }),
-        });
-        const json = (await res.json().catch(() => ({}))) as { error?: string };
-        if (cancelled) return;
-        if (!res.ok) {
-          setGlobalError(json.error || "Could not verify AutoPay mandate from gateway.");
+        let verifiedJson: { error?: string } = {};
+        let verifiedOk = false;
+        for (let attempt = 0; attempt < 4; attempt++) {
+          const res = await fetch("/api/billing/verify", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ subscription_id: returnSubscriptionId }),
+          });
+          verifiedJson = (await res.json().catch(() => ({}))) as { error?: string };
+          if (cancelled) return;
+          if (res.ok) {
+            verifiedOk = true;
+            break;
+          }
+          if (res.status === 409 && attempt < 3) {
+            await new Promise((resolve) => setTimeout(resolve, 2500));
+            continue;
+          }
+          break;
+        }
+        if (!verifiedOk) {
+          setGlobalError(verifiedJson.error || "Could not verify AutoPay mandate from gateway.");
           setVerifyingReturn(false);
           return;
         }

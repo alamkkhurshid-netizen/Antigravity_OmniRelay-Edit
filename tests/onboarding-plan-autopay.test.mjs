@@ -268,4 +268,15 @@ test("Synthycon +91 93304 83304 synthycon_auth_otp gates signup, forgot-password
 
   const otpReq = readRel("app/api/public-booking/otp/request/route.ts");
   assert.match(otpReq, /"connected"/);
+
+  const cfBridge = readRel("app/api/billing/cashfree-return/route.ts");
+  assert.match(cfBridge, /export async function POST/);
+  assert.match(cfBridge, /status:\s*303/);
+
+  const cfLib = readRel("lib/billing/cashfree.ts");
+  assert.match(cfLib, /buildCashfreeReturnBridgeUrl/);
+
+  const onbPage = readRel("app/onboarding/page.tsx");
+  assert.match(onbPage, /recoveredSubscriptionId/);
+  assert.match(onbPage, /getCashfreeSubscription/);
 });

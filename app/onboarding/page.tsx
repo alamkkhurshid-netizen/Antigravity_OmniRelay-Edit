@@ -5,6 +5,7 @@ import { FloatingOnboardingModal } from "@/components/onboarding/FloatingOnboard
 import { normalizePlanId } from "@/lib/billing/subscription";
 import { normalizeBranchDrafts, type OnboardingStatePayload } from "@/lib/onboarding/plan-steps";
 import { resolveClinicForwardingDid, resolveSharedPlivoDid } from "@/lib/voice/forwarding";
+import { getCashfreeSubscription, isCashfreeConfigured } from "@/lib/billing/cashfree";
 
 export default async function OnboardingPage({
   searchParams,
@@ -51,6 +52,7 @@ export default async function OnboardingPage({
   let whatsappPhoneNumberId: string | null = null;
   let whatsappLastError: string | null = null;
   let assignedVirtualNumber: string | null = resolveSharedPlivoDid();
+  let recoveredSubscriptionId = "";
 
   if (existingOrgId && !rawDoc) {
     const admin = createAdminClient();
@@ -134,6 +136,43 @@ export default async function OnboardingPage({
     const hydratedMandateVerified =
       Boolean(savedState.mandate_verified) || String(ent?.mandate_verified || "") === "authorized";
 
+    // Auto-recover recently authorized Cashfree AutoPay mandate if browser return was interrupted
+    // (e.g., session re-login) so the owner is never asked to pay ₹1 twice.
+    if (
+      !returnSubscriptionId &&
+      !hydratedMandateVerified &&
+      !["active", "trialing"].includes(String(ent?.status || "")) &&
+      isCashfreeConfigured()
+    ) {
+      const sinceIso = new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString();
+      const { data: pendingSubOrder } = await admin
+        .from("saas_billing_orders")
+        .select("provider_order_id")
+        .eq("organization_id", existingOrgId)
+        .eq("provider", "cashfree")
+        .eq("status", "pending")
+        .like("provider_order_id", "sub_%")
+        .gte("created_at", sinceIso)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      if (pendingSubOrder?.provider_order_id) {
+        try {
+          const cfSub = await getCashfreeSubscription(pendingSubOrder.provider_order_id);
+          const subDetails = (cfSub.subscription_details || {}) as Record<string, unknown>;
+          const cfStatus = String(
+            subDetails.subscription_status || cfSub.subscription_status || cfSub.status || ""
+          ).toUpperCase();
+          if (["ACTIVE", "AUTHENTICATED", "BANK_APPROVAL_PENDING"].includes(cfStatus)) {
+            recoveredSubscriptionId = pendingSubOrder.provider_order_id;
+          }
+        } catch {
+          // Non-fatal: fall through to Step 7 cleanly
+        }
+      }
+    }
+
     const hydratedBranches = normalizeBranchDrafts({
       count: Math.max(savedState.branch_count || 1, (branchLocs || []).length || 1),
       branches: savedState.draft_clinic?.branches?.length
@@ -207,7 +246,7 @@ export default async function OnboardingPage({
       metaConfigId={process.env.META_EMBEDDED_SIGNUP_CONFIG_ID || ""}
       assignedVirtualNumber={assignedVirtualNumber}
       docCode={rawDoc}
-      returnSubscriptionId={returnSubscriptionId}
+      returnSubscriptionId={returnSubscriptionId || recoveredSubscriptionId}
     />
   );
 }

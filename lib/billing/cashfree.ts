@@ -31,6 +31,28 @@ export function getCashfreeBaseUrl(): string {
 }
 
 /**
+ * Wraps any return URL through /api/billing/cashfree-return so cross-site HTTP POST
+ * redirects from Cashfree are converted via HTTP 303 into same-origin GET requests
+ * (preventing Next.js HTTP 405 Method Not Allowed & preserving SameSite=Lax cookies).
+ */
+export function buildCashfreeReturnBridgeUrl(rawReturnUrl: string): string {
+  try {
+    const parsed = new URL(rawReturnUrl);
+    if (parsed.pathname === "/api/billing/cashfree-return") {
+      return parsed.toString();
+    }
+    const bridge = new URL("/api/billing/cashfree-return", parsed.origin);
+    bridge.searchParams.set("target", parsed.pathname || "/onboarding");
+    for (const [k, v] of parsed.searchParams.entries()) {
+      if (k !== "target") bridge.searchParams.set(k, v);
+    }
+    return bridge.toString();
+  } catch {
+    return rawReturnUrl;
+  }
+}
+
+/**
  * Creates an order directly with Cashfree PG
  */
 export async function createCashfreeOrder(params: CashfreeOrderParams): Promise<CashfreeOrderResult> {
@@ -49,7 +71,9 @@ export async function createCashfreeOrder(params: CashfreeOrderParams): Promise<
     : "billing@synthycon.com";
 
   const appBaseUrl = (process.env.NEXT_PUBLIC_APP_URL || "https://synthycon.com").replace(/\/+$/, "");
-  const resolvedReturnUrl = params.returnUrl || `${appBaseUrl}/app/billing?order_id=${encodeURIComponent(params.orderId)}`;
+  const resolvedReturnUrl = buildCashfreeReturnBridgeUrl(
+    params.returnUrl || `${appBaseUrl}/app/billing?order_id=${encodeURIComponent(params.orderId)}`
+  );
   const resolvedNotifyUrl = params.notifyUrl || `${appBaseUrl}/api/billing/webhook`;
 
   const payload = {
@@ -284,7 +308,7 @@ export async function createCashfreeSubscription(
       },
       ...(cleanFirstChargeTime ? { subscription_first_charge_time: cleanFirstChargeTime } : {}),
       subscription_meta: {
-        return_url: params.returnUrl || null,
+        return_url: params.returnUrl ? buildCashfreeReturnBridgeUrl(params.returnUrl) : null,
         notification_channel: ["EMAIL", "SMS"],
       },
     };
