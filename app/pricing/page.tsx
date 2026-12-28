@@ -70,7 +70,7 @@ const pricingGraph = graph([
       "@id": `${SITE}/pricing#aggregateoffer`,
       priceCurrency: "INR",
       lowPrice: "0",
-      highPrice: "14999",
+      highPrice: "44999",
       offerCount: ALL_OFFER_PLANS.length,
       availability: "https://schema.org/InStock",
       eligibleRegion: { "@type": "Country", name: "India" },

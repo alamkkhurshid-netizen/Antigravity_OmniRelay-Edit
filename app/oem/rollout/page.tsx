@@ -4,7 +4,6 @@ import React, { useState } from "react";
 import { CheckCircle2, AlertOctagon } from "lucide-react";
 
 export default function OemRolloutPage() {
-  const [canaryPercentage, setCanaryPercentage] = useState<number>(25);
   const [haltOutbound, setHaltOutbound] = useState(false);
   const [pauseWorkers, setPauseWorkers] = useState(false);
   const [voiceKillSwitch, setVoiceKillSwitch] = useState(false);
@@ -39,11 +38,6 @@ export default function OemRolloutPage() {
     } finally {
       setSavingKey(null);
     }
-  }
-
-  async function handleSaveRollout() {
-    setFeedback(`Canary rollout target set locally to ${canaryPercentage}%. Use global switches above to persist circuit breakers.`);
-    setTimeout(() => setFeedback(null), 4000);
   }
 
   async function toggleHaltOutbound() {
@@ -192,43 +186,6 @@ export default function OemRolloutPage() {
             </button>
           </div>
         </div>
-      </section>
-
-      {/* Canary Deployment Slider */}
-      <section className="rounded-2xl border border-slate-800 bg-slate-900/50 p-6 space-y-5">
-        <div className="flex items-center justify-between">
-          <div>
-            <h2 className="text-base font-bold text-white">Canary Deployment Percentage</h2>
-            <p className="text-xs text-slate-400 mt-0.5">
-              Determines what percentage of tenant clinics receive new experimental agent prompt layers.
-            </p>
-          </div>
-          <span className="text-xl font-black text-teal-400 font-mono">{canaryPercentage}%</span>
-        </div>
-
-        <div className="space-y-2">
-          <input
-            type="range"
-            min={0}
-            max={100}
-            step={5}
-            value={canaryPercentage}
-            onChange={(e) => setCanaryPercentage(Number(e.target.value))}
-            className="w-full accent-teal-400 bg-slate-800 h-2 rounded-lg cursor-pointer"
-          />
-          <div className="flex justify-between text-[10px] font-bold text-slate-500 uppercase tracking-wider">
-            <span>0% (Stable Production)</span>
-            <span>50% (Standard Canary)</span>
-            <span>100% (Full Rollout)</span>
-          </div>
-        </div>
-
-        <button
-          onClick={handleSaveRollout}
-          className="rounded-xl bg-teal-500 px-5 py-2.5 text-xs font-bold text-slate-950 hover:bg-teal-400 transition-colors shadow-lg shadow-teal-500/10"
-        >
-          Save Rollout Configuration
-        </button>
       </section>
     </div>
   );

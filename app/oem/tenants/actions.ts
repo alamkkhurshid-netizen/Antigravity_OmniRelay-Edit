@@ -100,6 +100,19 @@ export async function extendTenantTrial(organizationId: string, additionalDays =
   const { data: { user } } = await supabase.auth.getUser();
 
   const admin = createAdminClient();
+  const { data: ent } = await admin
+    .from("entitlements")
+    .select("status, mandate_subscription_id, mandate_status")
+    .eq("organization_id", organizationId)
+    .maybeSingle();
+
+  if (ent?.status === "active") {
+    return { error: "Cannot convert an already-active paid subscription back into a trial." };
+  }
+  if (ent?.mandate_subscription_id && ent?.mandate_status === "authorized") {
+    return { error: "Workspace has an active AutoPay mandate scheduled at gateway; cancel or update the mandate in Cashfree before extending trial." };
+  }
+
   const newTrialEnd = new Date(Date.now() + additionalDays * 24 * 60 * 60 * 1000).toISOString();
 
   const { error } = await admin
@@ -141,37 +154,24 @@ export async function resetTenantOnboarding(organizationId: string) {
   return { success: true };
 }
 
-export async function toggleSupportImpersonation(organizationId: string, active: boolean) {
+export async function toggleSupportImpersonation(organizationId: string, _active: boolean) {
   const supabase = await createClient();
   await verifyOperator(supabase);
-  const { data: { user } } = await supabase.auth.getUser();
 
   const cookieStore = await cookies();
-  if (active) {
-    cookieStore.set("omnirelay_impersonate_org", organizationId, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      path: "/",
-      maxAge: 3600, // 1 hour session
-    });
-  } else {
-    cookieStore.delete("omnirelay_impersonate_org");
-  }
-
-  if (user?.id) {
-    const admin = createAdminClient();
-    await recordOemAudit(admin, user.id, active ? "impersonation_started" : "impersonation_ended", {
-      organizationId,
-    });
-  }
-
-  revalidatePath("/app");
-  return { success: true, active };
+  cookieStore.delete("omnirelay_impersonate_org");
+  return {
+    success: false,
+    active: false,
+    organizationId,
+    error: "Support impersonation is disabled until full read-only session enforcement is enabled.",
+  };
 }
 
 export async function toggleGoogleCalendarSync(organizationId: string, enabled: boolean) {
   const supabase = await createClient();
   await verifyOperator(supabase);
+  const { data: { user } } = await supabase.auth.getUser();
 
   const admin = createAdminClient();
   const { data: org } = await admin.from("organizations").select("extra").eq("id", organizationId).single();
@@ -188,6 +188,10 @@ export async function toggleGoogleCalendarSync(organizationId: string, enabled: 
 
   if (error) return { error: error.message };
 
+  if (user?.id) {
+    await recordOemAudit(admin, user.id, "google_calendar_sync_toggled", { organizationId, enabled });
+  }
+
   revalidatePath("/oem/tenants");
   return { success: true };
 }
@@ -199,6 +203,7 @@ export async function togglePremiumAgent(
 ) {
   const supabase = await createClient();
   await verifyOperator(supabase);
+  const { data: { user } } = await supabase.auth.getUser();
 
   const columnMap = {
     support: "premium_support_agent_active",
@@ -213,6 +218,10 @@ export async function togglePremiumAgent(
   const { error } = await admin.from("organizations").update(updatePayload).eq("id", organizationId);
 
   if (error) return { error: error.message };
+
+  if (user?.id) {
+    await recordOemAudit(admin, user.id, "premium_agent_toggled", { organizationId, agentType, enabled });
+  }
 
   revalidatePath("/oem/tenants");
   return { success: true };

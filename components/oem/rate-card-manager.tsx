@@ -20,8 +20,8 @@ const DEFAULT_RATES: RateCardItem[] = [
     channel: "whatsapp",
     country_code: "IN",
     message_category: "utility",
-    base_rate_paise: 35, // ₹0.35
-    platform_fee_paise: 15, // ₹0.15
+    base_rate_paise: 12, // ₹0.12
+    platform_fee_paise: 0, // 0% markup
     active: true,
     verification_status: "verified",
   },
@@ -30,8 +30,8 @@ const DEFAULT_RATES: RateCardItem[] = [
     channel: "whatsapp",
     country_code: "IN",
     message_category: "marketing",
-    base_rate_paise: 82, // ₹0.82
-    platform_fee_paise: 28, // ₹0.28
+    base_rate_paise: 78, // ₹0.78
+    platform_fee_paise: 0, // 0% markup
     active: true,
     verification_status: "verified",
   },
@@ -40,8 +40,8 @@ const DEFAULT_RATES: RateCardItem[] = [
     channel: "whatsapp",
     country_code: "IN",
     message_category: "service",
-    base_rate_paise: 35, // ₹0.35
-    platform_fee_paise: 15, // ₹0.15
+    base_rate_paise: 29, // ₹0.29
+    platform_fee_paise: 0, // 0% markup
     active: true,
     verification_status: "verified",
   },
@@ -51,7 +51,7 @@ const DEFAULT_RATES: RateCardItem[] = [
     country_code: "IN",
     message_category: "authentication",
     base_rate_paise: 12, // ₹0.12
-    platform_fee_paise: 8, // ₹0.08
+    platform_fee_paise: 0, // 0% markup
     active: true,
     verification_status: "verified",
   },
@@ -81,7 +81,7 @@ export function RateCardManager({ initialRateCards }: { initialRateCards?: RateC
         <div>
           <h2 className="text-base font-bold text-white">WhatsApp Cloud Rate Cards (India Region)</h2>
           <p className="mt-1 text-xs text-slate-400">
-            Official Meta base rates + Synthycon platform processing fees per message category.
+            Official Meta Cloud direct-to-Meta base rates (0% Synthycon platform markup per message category).
           </p>
         </div>
         <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-3 py-1 text-xs font-bold text-emerald-400 ring-1 ring-inset ring-emerald-500/20">

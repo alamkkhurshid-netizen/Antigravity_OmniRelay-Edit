@@ -24,8 +24,8 @@ export default async function OemAlertsPage() {
     { data: lowWallets },
     { data: orgs }
   ] = await Promise.all([
-    supabase.from("security_incidents").select("id, incident_type, description, organization_id, created_at").order("created_at", { ascending: false }).limit(20),
-    supabase.from("automation_recovery_events").select("id, error_code, recovery_action, organization_id, created_at").order("created_at", { ascending: false }).limit(20),
+    supabase.from("security_incidents").select("id, category, severity, title, safe_summary, organization_id, created_at").order("created_at", { ascending: false }).limit(20),
+    supabase.from("automation_recovery_events").select("id, job_kind, action, reason, organization_id, created_at").order("created_at", { ascending: false }).limit(20),
     supabase.schema("billing").from("tenant_wallets").select("organization_id, balance_paise, warning_threshold_paise").lt("balance_paise", 5000).limit(20),
     supabase.from("organizations").select("id, name")
   ]);
@@ -54,9 +54,9 @@ export default async function OemAlertsPage() {
     const orgName = inc.organization_id ? orgMap.get(inc.organization_id) : "Platform System";
     alerts.push({
       id: inc.id,
-      severity: "critical",
-      title: `Security Incident: ${inc.incident_type}`,
-      description: inc.description || "Unusual security event flagged by guard layer.",
+      severity: inc.severity === "info" || inc.severity === "warning" ? inc.severity : "critical",
+      title: `Security Incident: ${inc.title || inc.category || "Alert"}`,
+      description: inc.safe_summary || "Unusual security event flagged by guard layer.",
       organizationId: inc.organization_id,
       organizationName: orgName,
       createdAt: inc.created_at,
@@ -70,8 +70,8 @@ export default async function OemAlertsPage() {
     alerts.push({
       id: rec.id,
       severity: "info",
-      title: `Automation Recovery: ${rec.error_code}`,
-      description: `Action taken: ${rec.recovery_action}`,
+      title: `Automation Recovery: ${rec.job_kind || "worker"}`,
+      description: `${rec.action || "Recovered"}${rec.reason ? ` — ${rec.reason}` : ""}`,
       organizationId: rec.organization_id,
       organizationName: orgName,
       createdAt: rec.created_at,

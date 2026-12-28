@@ -1,16 +1,13 @@
 import { NextResponse } from "next/server";
-import { getWorkspace } from "@/lib/workspace";
+import { requireClinicMember } from "@/lib/workspace";
 
 export async function DELETE(request: Request) {
   try {
-    const { supabase, organization, user } = await getWorkspace();
-
-    if (!user) {
-      return NextResponse.json({ error: "Sign in required." }, { status: 401 });
+    const gate = await requireClinicMember("admin");
+    if (!gate.ok) {
+      return NextResponse.json({ error: gate.error }, { status: gate.status });
     }
-    if (!organization) {
-      return NextResponse.json({ error: "Workspace not found." }, { status: 409 });
-    }
+    const { supabase, organization } = gate;
 
     const { searchParams } = new URL(request.url);
     const id = searchParams.get("id");
@@ -146,14 +143,11 @@ export async function DELETE(request: Request) {
 
 export async function PATCH(request: Request) {
   try {
-    const { supabase, organization, user } = await getWorkspace();
-
-    if (!user) {
-      return NextResponse.json({ error: "Sign in required." }, { status: 401 });
+    const gate = await requireClinicMember("admin");
+    if (!gate.ok) {
+      return NextResponse.json({ error: gate.error }, { status: gate.status });
     }
-    if (!organization) {
-      return NextResponse.json({ error: "Workspace not found." }, { status: 409 });
-    }
+    const { supabase, organization } = gate;
 
     const body = await request.json().catch(() => ({}));
     const {

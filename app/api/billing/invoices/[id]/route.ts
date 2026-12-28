@@ -75,10 +75,15 @@ export async function GET(
             gst_amount_paise: gstPaise,
             razorpay_payment_id: saasOrder.provider_payment_id || saasOrder.id,
             razorpay_order_id: saasOrder.provider_order_id,
-            invoice_number: `INV-PLAN-${new Date(saasOrder.paid_at || saasOrder.created_at).getFullYear()}-${saasOrder.id.slice(0, 8).toUpperCase()}`,
+            invoice_number: `SYN-${new Date(saasOrder.paid_at || saasOrder.created_at).getFullYear()}-${saasOrder.id.slice(0, 8).toUpperCase()}`,
             status: saasOrder.status,
             created_at: saasOrder.paid_at || saasOrder.created_at,
-            metadata: { customer_gstin: saasOrder.customer_gstin, plan_id: saasOrder.plan_id },
+            metadata: {
+              customer_gstin: saasOrder.customer_gstin,
+              plan_id: saasOrder.plan_id,
+              description: `Synthycon SaaS Subscription — ${String(saasOrder.plan_id || "Plan").replaceAll("_", " ").toUpperCase()}`,
+              sac_code: "998314",
+            },
           };
         }
       }
@@ -126,6 +131,8 @@ export async function GET(
       customerStateCode: billingMeta.state_code || "19",
       customerGstin: txMeta.customer_gstin || billingMeta.gstin,
       customerAddress: billingMeta.address,
+      description: txMeta.description,
+      sacCode: txMeta.sac_code,
       issuedAt: new Date(tx.created_at).toISOString().split("T")[0],
     });
 

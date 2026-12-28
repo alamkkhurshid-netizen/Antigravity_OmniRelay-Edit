@@ -1,13 +1,12 @@
 "use client";
 
 import React, { useState } from "react";
-import { PowerOff, CheckCircle, Calendar, UserCheck, RotateCcw } from "lucide-react";
+import { PowerOff, CheckCircle, Calendar, RotateCcw } from "lucide-react";
 import { 
   suspendTenant, 
   reactivateTenant, 
   extendTenantTrial, 
-  resetTenantOnboarding, 
-  toggleSupportImpersonation 
+  resetTenantOnboarding 
 } from "@/app/oem/tenants/actions";
 
 export function TenantDetailActions({
@@ -53,9 +52,13 @@ export function TenantDetailActions({
 
     setBusy(true);
     try {
-      await extendTenantTrial(organizationId, days);
-      alert(`Trial successfully extended by ${days} days.`);
-      window.location.reload();
+      const res = await extendTenantTrial(organizationId, days);
+      if (res && "error" in res && res.error) {
+        alert(`Could not extend trial: ${res.error}`);
+      } else {
+        alert(`Trial successfully extended by ${days} days.`);
+        window.location.reload();
+      }
     } finally {
       setBusy(false);
     }
@@ -72,28 +75,8 @@ export function TenantDetailActions({
     }
   }
 
-  async function handleImpersonate() {
-    if (!confirm(`Launch support impersonation mode for "${organizationName}"? You will view their workspace in read-only mode.`)) return;
-    setBusy(true);
-    try {
-      await toggleSupportImpersonation(organizationId, true);
-      window.location.assign("/app");
-    } finally {
-      setBusy(false);
-    }
-  }
-
   return (
     <div className="flex flex-wrap items-center gap-2.5">
-      <button
-        onClick={handleImpersonate}
-        disabled={busy}
-        className="inline-flex items-center gap-1.5 rounded-xl border border-blue-500/30 bg-blue-500/10 px-3.5 py-2 text-xs font-bold text-blue-400 hover:bg-blue-500/20 transition-all shadow-sm disabled:opacity-50"
-      >
-        <UserCheck className="size-3.5" />
-        Impersonate (Read-only)
-      </button>
-
       <button
         onClick={handleExtendTrial}
         disabled={busy}

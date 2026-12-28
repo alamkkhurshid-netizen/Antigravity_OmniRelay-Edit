@@ -19,7 +19,7 @@ export function ActiveWallet({ wallet, tier, organizationId, isTest = false }: A
 
   const balance = wallet ? wallet.balance_paise / 100 : 0;
   const isLow = balance < (wallet?.warning_threshold_paise || 50000) / 100;
-  const presetAmounts = isTest ? [10, 500, 1000, 5000] : [500, 1000, 5000];
+  const presetAmounts = isTest ? [10, 500, 600, 1000, 5000] : [500, 600, 1000, 5000];
 
   async function loadRazorpayScript(): Promise<void> {
     if ((window as unknown as { Razorpay?: unknown }).Razorpay) return;

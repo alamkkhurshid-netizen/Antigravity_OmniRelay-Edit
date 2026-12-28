@@ -208,7 +208,16 @@ export async function POST(request: Request) {
               p_provider_payment_id: cfPayId,
             });
             if (renewErr) {
-              await handleSubscriptionTransition(orgIdForSub, "payment_succeeded");
+              console.error("[Billing Webhook] Renewal RPC failed:", renewErr);
+              await markWebhookStatus("failed", renewErr.message);
+              await adminSupabase.from("operational_events").insert({
+                organization_id: orgIdForSub,
+                event_source: "billing_webhook",
+                severity: "critical",
+                error_code: "RENEWAL_ACTIVATION_FAILED",
+                safe_message: `Cashfree renewal ${subId} (${cfPayId}) failed activation RPC: ${renewErr.message}`,
+              });
+              return NextResponse.json({ error: renewErr.message }, { status: 500 });
             }
             await revokeReplacedMandateIfNeeded(adminSupabase, orgIdForSub, subId);
             await notifyPaidSubscriptionInvoiceIfNeeded(adminSupabase, {
@@ -269,6 +278,7 @@ export async function POST(request: Request) {
       paymentId = String(paymentData.cf_payment_id || orderData.cf_order_id || orderId);
       const cfCurrency = String(orderData.order_currency || paymentData.payment_currency || "INR").toUpperCase();
       if (cfCurrency !== "INR") {
+        await markWebhookStatus("failed", `Unsupported currency: ${cfCurrency}`);
         return NextResponse.json({ error: "Unsupported currency" }, { status: 400 });
       }
       const amountInr = Number(orderData.order_amount ?? paymentData.payment_amount ?? 0);
@@ -312,7 +322,9 @@ export async function POST(request: Request) {
               p_provider_payment_id: payId,
             });
             if (actErr) {
-              await handleSubscriptionTransition(orgIdForSub, "payment_succeeded");
+              console.error("[Billing Webhook] Razorpay renewal RPC failed:", actErr);
+              await markWebhookStatus("failed", actErr.message);
+              return NextResponse.json({ error: actErr.message }, { status: 500 });
             }
             await revokeReplacedMandateIfNeeded(adminSupabase, orgIdForSub, subId);
             await notifyPaidSubscriptionInvoiceIfNeeded(adminSupabase, {
@@ -349,10 +361,14 @@ export async function POST(request: Request) {
         return NextResponse.json({ received: true, ignored_event: rzpEvent });
       }
       if (rzpEvent !== "payment.captured") {
+        await markWebhookStatus("ignored");
         return NextResponse.json({ received: true, ignored_event: rzpEvent });
       }
       const payment = payload.payload?.payment?.entity;
-      if (!payment) return NextResponse.json({ error: "Missing payment entity" }, { status: 400 });
+      if (!payment) {
+        await markWebhookStatus("failed", "Missing payment entity");
+        return NextResponse.json({ error: "Missing payment entity" }, { status: 400 });
+      }
 
       paymentId = payment.id;
       orderId = payment.order_id;
@@ -362,11 +378,13 @@ export async function POST(request: Request) {
       const currency = (payment.currency || "INR").toUpperCase();
       if (currency !== "INR") {
         console.error(`[Billing Webhook] Currency mismatch: Received ${currency}, expected INR`);
+        await markWebhookStatus("failed", `Unsupported currency: ${currency}`);
         return NextResponse.json({ error: "Unsupported currency" }, { status: 400 });
       }
     }
 
     if (!paymentId || !orderId) {
+      await markWebhookStatus("failed", "Missing payment or order identifier");
       return NextResponse.json({ error: "Missing payment or order identifier" }, { status: 400 });
     }
 
@@ -381,11 +399,13 @@ export async function POST(request: Request) {
       // Exact paise equality verification (prevents <= 0 bypass or tolerance tampering)
       if (!Number.isFinite(totalPaise) || totalPaise <= 0 || totalPaise !== saasOrder.amount_paise) {
         console.error(`[Billing Webhook] SaaS Amount mismatch: Expected ${saasOrder.amount_paise}, received ${totalPaise}`);
+        await markWebhookStatus("failed", "PAYMENT_AMOUNT_MISMATCH");
         return NextResponse.json({ error: "PAYMENT_AMOUNT_MISMATCH" }, { status: 400 });
       }
 
       // Idempotency short-circuit: If order already active/paid, acknowledge webhook safely
       if (saasOrder.status === "paid") {
+        await markWebhookStatus("processed");
         return NextResponse.json({ success: true, message: "Order already fulfilled (idempotent)" });
       }
 
@@ -418,9 +438,11 @@ export async function POST(request: Request) {
     if (patientWalletTx) {
       if (!Number.isFinite(totalPaise) || totalPaise <= 0 || totalPaise !== patientWalletTx.total_paid_paise) {
         console.error(`[Billing Webhook] Patient Wallet Amount mismatch: Expected ${patientWalletTx.total_paid_paise}, received ${totalPaise}`);
+        await markWebhookStatus("failed", "PAYMENT_AMOUNT_MISMATCH");
         return NextResponse.json({ error: "PAYMENT_AMOUNT_MISMATCH" }, { status: 400 });
       }
       if (patientWalletTx.status === "completed") {
+        await markWebhookStatus("processed");
         return NextResponse.json({ success: true, message: "Patient wallet recharge already credited (idempotent)" });
       }
       const { data: creditedWallet, error: creditErr } = await adminSupabase.rpc("credit_patient_voice_wallet", {
@@ -429,8 +451,10 @@ export async function POST(request: Request) {
       });
       if (creditErr) {
         console.error("[Billing Webhook] Patient wallet credit failed:", creditErr);
+        await markWebhookStatus("failed", creditErr.message);
         return NextResponse.json({ error: creditErr.message }, { status: 400 });
       }
+      await markWebhookStatus("processed");
       return NextResponse.json({ success: true, patient_wallet: creditedWallet });
     }
 
@@ -444,9 +468,11 @@ export async function POST(request: Request) {
     if (bookingPayOrder) {
       if (!Number.isFinite(totalPaise) || totalPaise <= 0 || totalPaise !== bookingPayOrder.amount_paise) {
         console.error(`[Billing Webhook] Booking Payment mismatch: Expected ${bookingPayOrder.amount_paise}, received ${totalPaise}`);
+        await markWebhookStatus("failed", "PAYMENT_AMOUNT_MISMATCH");
         return NextResponse.json({ error: "PAYMENT_AMOUNT_MISMATCH" }, { status: 400 });
       }
       if (bookingPayOrder.status === "paid") {
+        await markWebhookStatus("processed");
         return NextResponse.json({ success: true, message: "Booking payment already confirmed (idempotent)" });
       }
       const { data: bpConfirm, error: bpErr } = await adminSupabase.rpc("confirm_public_payment_by_webhook", {
@@ -456,8 +482,10 @@ export async function POST(request: Request) {
       });
       if (bpErr) {
         console.error("[Billing Webhook] Booking payment confirmation failed:", bpErr);
+        await markWebhookStatus("failed", bpErr.message);
         return NextResponse.json({ error: bpErr.message }, { status: 400 });
       }
+      await markWebhookStatus("processed");
       return NextResponse.json({ success: true, booking_payment: bpConfirm });
     }
 
@@ -476,9 +504,11 @@ export async function POST(request: Request) {
 
       if (pendingOrder) {
         if (pendingOrder.status === "completed") {
+          await markWebhookStatus("processed");
           return NextResponse.json({ success: true, message: "Wallet top-up already processed (idempotent)" });
         }
         if (pendingOrder.status !== "pending") {
+          await markWebhookStatus("failed", `Wallet order not payable: ${pendingOrder.status}`);
           return NextResponse.json({ error: `Wallet order is not payable (${pendingOrder.status})` }, { status: 409 });
         }
         organizationId = pendingOrder.organization_id;

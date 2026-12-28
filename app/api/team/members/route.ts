@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getWorkspace } from "@/lib/workspace";
+import { checkOrganizationQuota } from "@/lib/billing/subscription";
 import { consumeRateLimit, recordOperationalError, recordTeamAudit } from "@/lib/operations";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -28,6 +29,12 @@ export async function PATCH(request: Request) {
   const { data: member } = await supabase.from("agents").select("id,user_id,extra").eq("id", id).eq("organization_id", organization.id).eq("ai", false).maybeSingle();
   if (!member) return NextResponse.json({ error: "Team member not found." }, { status: 404 });
   if (member.user_id === user.id || member.extra?.role === "owner") return NextResponse.json({ error: "The workspace owner role cannot be changed here." }, { status: 400 });
+  if (action === "reactivate") {
+    const seatCheck = await checkOrganizationQuota(organization.id, "seats");
+    if (!seatCheck.allowed) {
+      return NextResponse.json({ error: seatCheck.reason || "Staff seat limit reached.", code: "UPGRADE_REQUIRED" }, { status: 402 });
+    }
+  }
   const previousRole = String(member.extra?.role ?? "member");
   const previousClinicRole = String(member.extra?.clinic_role ?? "assistant");
   const extra = action === "reactivate"

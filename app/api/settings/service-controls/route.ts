@@ -1,16 +1,13 @@
 import { NextResponse } from "next/server";
-import { getWorkspace } from "@/lib/workspace";
+import { requireClinicMember } from "@/lib/workspace";
 import { parseServiceControls } from "@/lib/service-controls";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const { supabase, organization } = await getWorkspace();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
-  if (!organization) return NextResponse.json({ error: "Workspace not found." }, { status: 409 });
+  const gate = await requireClinicMember("member");
+  if (!gate.ok) return NextResponse.json({ error: gate.error }, { status: gate.status });
+  const { organization } = gate;
 
   return NextResponse.json({
     organization_id: organization.id,
@@ -19,12 +16,9 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  const { supabase, organization } = await getWorkspace();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
-  if (!organization) return NextResponse.json({ error: "Workspace not found." }, { status: 409 });
+  const gate = await requireClinicMember("admin");
+  if (!gate.ok) return NextResponse.json({ error: gate.error }, { status: gate.status });
+  const { supabase, organization } = gate;
 
   const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
   const current = parseServiceControls(organization.extra);

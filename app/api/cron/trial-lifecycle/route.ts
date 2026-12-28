@@ -58,11 +58,13 @@ export async function runTrialLifecycleSweep(admin = createAdminClient()) {
       const message =
         notice.notice_type === "payment_failed"
           ? `${orgName}'s automatic subscription payment failed. Please update your payment method or clear dues within the grace window in Billing to avoid service interruption.`
-          : notice.notice_type === "trial_expired"
-            ? `${orgName}'s 7-day trial has ended. Choose a monthly plan in Billing to keep patient bookings, WhatsApp reminders & AI workflows running.`
-            : notice.notice_type === "trial_1_day"
-              ? `Your 7-day free trial for ${orgName} ends in 24 hours. Activate your plan now to prevent any service pause.`
-              : `3 days remaining in ${orgName}'s 7-day free trial. Review your plan & top up your wallet anytime in Billing.`;
+          : notice.notice_type === "renewal_due"
+            ? `${orgName}'s monthly Synthycon subscription renews in 3 days. Ensure your UPI AutoPay / card mandate or billing details are up to date in Billing.`
+            : notice.notice_type === "trial_expired"
+              ? `${orgName}'s 7-day trial has ended. Choose a monthly plan in Billing to keep patient bookings, WhatsApp reminders & AI workflows running.`
+              : notice.notice_type === "trial_1_day"
+                ? `Your 7-day free trial for ${orgName} ends in 24 hours. Activate your plan now to prevent any service pause.`
+                : `3 days remaining in ${orgName}'s 7-day free trial. Review your plan & top up your wallet anytime in Billing.`;
 
       let emailOk = true;
       if (billingEmail.includes("@")) {

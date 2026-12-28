@@ -23,16 +23,28 @@ export default async function OemBillingPage() {
     supabase.from("whatsapp_rate_cards").select("id, channel, country_code, message_category, base_rate_paise, platform_fee_paise, active, verification_status"),
     supabase.from("entitlements").select("organization_id, plan_id, status, trial_ends_at, current_period_end, grace_ends_at, cancel_at_period_end, mandate_status, mandate_gateway"),
     supabase.from("saas_plans").select("id, name, monthly_price_paise"),
-    supabase.from("saas_billing_orders").select("id, organization_id, plan_id, amount_paise, status, paid_at, created_at, provider_payment_id, metadata").order("created_at", { ascending: false }).limit(50),
+    supabase.from("saas_billing_orders").select("id, organization_id, plan_id, amount_paise, base_amount_paise, status, paid_at, created_at, provider_payment_id, metadata").order("created_at", { ascending: false }).limit(500),
   ]);
 
   const orgMap = new Map((orgs || []).map((o) => [o.id, o.name]));
   const planMap = new Map((saasPlans || []).map((p) => [p.id, p]));
 
+  const latestPaidBaseByOrg = new Map<string, number>();
+  for (const o of saasOrders || []) {
+    const m = (o.metadata || {}) as Record<string, unknown>;
+    if (o.status === "paid" && !(m.trial_mandate === true && !o.provider_payment_id) && !latestPaidBaseByOrg.has(o.organization_id)) {
+      const base = Number(o.base_amount_paise ?? Math.round((o.amount_paise || 0) / 1.18));
+      if (base > 0) latestPaidBaseByOrg.set(o.organization_id, base);
+    }
+  }
+
   const activePaidEnts = (entitlements || []).filter((e) => e.status === "active" && e.plan_id !== "free" && e.plan_id !== "launch");
   const triallingEnts = (entitlements || []).filter((e) => e.status === "trialing");
   const dunningEnts = (entitlements || []).filter((e) => e.status === "past_due" || e.status === "suspended" || e.status === "expired");
-  const activeMrrPaise = activePaidEnts.reduce((sum, e) => sum + Number(planMap.get(e.plan_id)?.monthly_price_paise || 0), 0);
+  const activeMrrPaise = activePaidEnts.reduce(
+    (sum, e) => sum + (latestPaidBaseByOrg.get(e.organization_id) ?? Number(planMap.get(e.plan_id)?.monthly_price_paise || 0)),
+    0
+  );
   const collectedSaasPaise = (saasOrders || [])
     .filter((o) => {
       const m = (o.metadata || {}) as Record<string, unknown>;

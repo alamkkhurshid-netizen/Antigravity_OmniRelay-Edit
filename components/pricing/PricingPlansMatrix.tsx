@@ -50,8 +50,8 @@ const CORE_PLANS: CorePlanDef[] = [
     priceInr: 999,
     priceUsd: 12,
     billingNote: {
-      INR: "Billed monthly · +18% GST (2 mos free on annual)",
-      USD: "Billed monthly · Global USD",
+      INR: "Billed monthly · +18% GST (Annual via B2B Desk)",
+      USD: "USD reference · Global invoice via B2B Desk",
     },
     description:
       "Unlimited doctors, Live Queue, Quick Actions, Digital Rx, Vaccines & 0% markup WhatsApp CRM.",
@@ -78,8 +78,8 @@ const CORE_PLANS: CorePlanDef[] = [
     priceInr: 2999,
     priceUsd: 35,
     billingNote: {
-      INR: "Billed monthly · +18% GST (2 mos free on annual)",
-      USD: "Billed monthly · Global USD",
+      INR: "Billed monthly · +18% GST (Annual via B2B Desk)",
+      USD: "USD reference · Global invoice via B2B Desk",
     },
     description:
       "Everything in Clinic Core plus 150 Voice AI mins, Day-Before follow-ups, Morning Brief & Assistant.",
@@ -107,14 +107,14 @@ const CORE_PLANS: CorePlanDef[] = [
     priceInr: 4999,
     priceUsd: 59,
     billingNote: {
-      INR: "Billed monthly · +18% GST (2 mos free on annual)",
-      USD: "Billed monthly · Global USD",
+      INR: "Billed monthly · +18% GST (Annual via B2B Desk)",
+      USD: "USD reference · Global invoice via B2B Desk",
     },
     description:
       "Complete Autonomous Clinic Growth OS: 300 Voice mins, Full 13-Lang Scribe, Admin & Growth Agents.",
     includedLead: "Everything in Voice Starter, plus:",
     highlights: [
-      "300 included Voice AI mins/mo · ₹6/min (₹600 / 100m pack)",
+      "300 included Voice AI mins/mo · ₹6/min extra (₹600 top-up)",
       "Full 13-Language Visit Notes Scribe & Priority Report OCR",
       "Autonomous Admin Watchdog (leave collisions, nudges, labs)",
       "Growth Officer AI (Day 14/30/90/180 check-ins & 90d lab recall)",
@@ -137,7 +137,7 @@ const CORE_PLANS: CorePlanDef[] = [
     priceUsd: 179,
     billingNote: {
       INR: "Billed monthly · +18% GST (₹5.50/min extra)",
-      USD: "Billed monthly · Global USD",
+      USD: "USD reference · Global invoice via B2B Desk",
     },
     description:
       "Multi-department hospitals, 50+ synced doctors, multi-branch rollups & dedicated onboarding.",
@@ -204,7 +204,7 @@ const CHAIN_PLANS: CorePlanDef[] = [
       "1,500 Voice AI mins/mo + 3 full GEO/AEO branches",
       "Full 13-Language Visit Notes Scribe & Growth Officer AI",
       "Custom subdomain care.clinic.com + Meta CAPI Attribution",
-      "₹0 setup fee on Quarterly / Annual billing",
+      "₹0 setup fee on annual enterprise agreements",
     ],
     ctaLabel: "Choose Flagship",
     ctaHref: "/login?mode=signup&plan=specialty_flagship&geo=1&branches=3",
@@ -788,7 +788,7 @@ export function PricingPlansMatrix() {
               </p>
             </div>
             <span className="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-[11px] font-semibold text-emerald-800 self-start sm:self-auto">
-              Annual Billing: 2 Months Free (16.7% Off)
+              Annual &amp; USD Agreements via B2B Desk
             </span>
           </div>
           <div className="overflow-x-auto">

@@ -343,3 +343,61 @@ test("360 subscription hardening: no false trial GST invoices, mandate-switch re
   assert.match(oemBilling, /Active SaaS MRR/);
   assert.match(oemBilling, /Dunning Queue/);
 });
+
+test("Production release 360 fixes: self-reactivation lock, 0% WhatsApp guard, SAC 998314 invoices, webhook statuses, broken telemetry & RBAC gates", () => {
+  const sqlProd = readRel("supabase/migrations/20261231100000_production_release_360_fixes.sql");
+  assert.match(sqlProd, /coalesce\(extra->>'status', 'active'\) = coalesce\(p_extra->>'status', 'active'\)/);
+  assert.match(sqlProd, /lower\(coalesce\(p_channel, 'whatsapp'\)\) <> 'whatsapp'/);
+  assert.match(sqlProd, /interval '7 days' > now\(\)/);
+  assert.match(sqlProd, /mandate_subscription_id = NULL/);
+
+  const invoiceLib = readRel("lib/billing/invoice.ts");
+  assert.match(invoiceLib, /19AAWFT8498B1Z8/);
+  assert.match(invoiceLib, /sacCode\?: string/);
+
+  const alertsLib = readRel("lib/billing/alerts.ts");
+  assert.match(alertsLib, /sacCode: params\.sacCode/);
+  assert.match(alertsLib, /escapeHtml\(org\?\.name \|\| "Customer"\)/);
+
+  const invRoute = readRel("app/api/billing/invoices/[id]/route.ts");
+  assert.match(invRoute, /sac_code: "998314"/);
+  assert.match(invRoute, /sacCode: txMeta\.sac_code/);
+
+  const cronRoute = readRel("app/api/cron/trial-lifecycle/route.ts");
+  assert.match(cronRoute, /notice\.notice_type === "renewal_due"/);
+
+  const activityPage = readRel("app/app/activity/page.tsx");
+  assert.match(activityPage, /from\("operational_events"\)/);
+  assert.doesNotMatch(activityPage, /from\("operational_errors"\)/);
+
+  const oemAlerts = readRel("app/oem/alerts/page.tsx");
+  assert.match(oemAlerts, /safe_summary/);
+  assert.match(oemAlerts, /job_kind, action, reason/);
+  assert.doesNotMatch(oemAlerts, /incident_type/);
+
+  const oemAudit = readRel("app/oem/audit/page.tsx");
+  assert.doesNotMatch(oemAudit, /evt-001/);
+
+  const oemRollout = readRel("app/oem/rollout/page.tsx");
+  assert.doesNotMatch(oemRollout, /canaryPercentage/);
+
+  const oemActions = readRel("app/oem/tenants/actions.ts");
+  assert.match(oemActions, /google_calendar_sync_toggled/);
+  assert.match(oemActions, /premium_agent_toggled/);
+  assert.doesNotMatch(oemActions, /cookieStore\.set\("omnirelay_impersonate_org"/);
+
+  const serviceCtrl = readRel("app/api/settings/service-controls/route.ts");
+  assert.match(serviceCtrl, /requireClinicMember\("admin"\)/);
+
+  const doctorRoute = readRel("app/api/clinic-operations/doctor/route.ts");
+  assert.match(doctorRoute, /requireClinicMember\("admin"\)/);
+
+  const rosterDispatch = readRel("app/api/clinic-operations/roster/dispatch/route.ts");
+  assert.match(rosterDispatch, /requireClinicMember\("member"\)/);
+
+  const teamMembers = readRel("app/api/team/members/route.ts");
+  assert.match(teamMembers, /checkOrganizationQuota\(organization\.id, "seats"\)/);
+
+  const oemExport = readRel("app/api/oem/export/route.ts");
+  assert.doesNotMatch(oemExport, /oem-test-secret-2026/);
+});

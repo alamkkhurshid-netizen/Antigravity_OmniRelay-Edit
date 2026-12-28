@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getWorkspace } from "@/lib/workspace";
+import { requireClinicMember } from "@/lib/workspace";
 import {
   buildDailyRosterData,
   buildDoctorWhatsAppRosterText,
@@ -81,15 +81,11 @@ async function sendRosterEmail({
 }
 
 export async function POST(request: Request) {
-  const { supabase, organization, user } = await getWorkspace();
-
-  if (!user) {
-    return NextResponse.json({ error: "Sign in required." }, { status: 401 });
+  const gate = await requireClinicMember("member");
+  if (!gate.ok) {
+    return NextResponse.json({ error: gate.error }, { status: gate.status });
   }
-
-  if (!organization) {
-    return NextResponse.json({ error: "Workspace not found." }, { status: 409 });
-  }
+  const { supabase, organization } = gate;
 
   let body: { date?: string; force?: boolean; scope?: string } = {};
   try {

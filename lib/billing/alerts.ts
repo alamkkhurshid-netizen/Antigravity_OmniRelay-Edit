@@ -284,6 +284,7 @@ export async function sendGstInvoiceEmailIfNeeded(params: {
   orderId?: string | null;
   customerGstin?: string | null;
   description?: string;
+  sacCode?: string;
 }): Promise<{ sent: boolean }> {
   const admin = createAdminClient();
   const errorCode = `INVOICE_EMAILED_${params.referenceId}`;
@@ -319,6 +320,8 @@ export async function sendGstInvoiceEmailIfNeeded(params: {
     customerStateCode: billingMeta.state_code || "19",
     customerGstin: params.customerGstin || billingMeta.gstin,
     customerAddress: billingMeta.address,
+    description: params.description,
+    sacCode: params.sacCode,
     issuedAt: new Date().toISOString().split("T")[0],
   });
 
@@ -331,7 +334,7 @@ export async function sendGstInvoiceEmailIfNeeded(params: {
     to: toEmail,
     from: sender.from,
     subject: `Tax Invoice ${params.invoiceNumber} — ₹${invoiceData.grandTotalInr.toFixed(2)} (Synthycon)`,
-    html: `<p>Dear ${org?.name || "Customer"},</p><p>Thank you for your payment of <strong>₹${invoiceData.grandTotalInr.toFixed(2)}</strong> (incl. 18% GST). Your Tax Invoice (<strong>${params.invoiceNumber}</strong>) is attached and also available anytime at <a href="${invoiceUrl}">${invoiceUrl}</a>.</p>`,
+    html: `<p>Dear ${escapeHtml(org?.name || "Customer")},</p><p>Thank you for your payment of <strong>₹${invoiceData.grandTotalInr.toFixed(2)}</strong> (incl. 18% GST). Your Tax Invoice (<strong>${escapeHtml(params.invoiceNumber)}</strong>) is attached and also available anytime at <a href="${invoiceUrl}">${invoiceUrl}</a>.</p>`,
     text: `Tax Invoice ${params.invoiceNumber} for ₹${invoiceData.grandTotalInr.toFixed(2)} (incl. 18% GST). View/Print PDF: ${invoiceUrl}`,
     attachments: [
       {

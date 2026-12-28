@@ -61,13 +61,13 @@ export interface InvoiceData {
 export const OMNIRELAY_SUPPLIER_DEFAULT: InvoiceSupplierInfo = {
   legalName: process.env.SUPPLIER_LEGAL_NAME || "Therasynergy Biomedex LLP",
   tradeName: "Synthycon",
-  address: process.env.SUPPLIER_ADDRESS || "India",
+  address: process.env.SUPPLIER_ADDRESS || "283/202, B.T. Road, Viveknagar, 3rd Floor, Flat-3B, Baranagar",
   city: process.env.SUPPLIER_CITY || "Kolkata",
   state: process.env.SUPPLIER_STATE || "West Bengal",
   stateCode: process.env.SUPPLIER_STATE_CODE || "19",
-  pincode: process.env.SUPPLIER_PINCODE || "700001",
-  gstin: process.env.SUPPLIER_GSTIN || "Pending GSTIN",
-  pan: process.env.SUPPLIER_PAN || "Pending PAN",
+  pincode: process.env.SUPPLIER_PINCODE || "700036",
+  gstin: process.env.SUPPLIER_GSTIN || "19AAWFT8498B1Z8",
+  pan: process.env.SUPPLIER_PAN || "AAWFT8498B",
   email: process.env.SUPPLIER_EMAIL || process.env.NOTIFICATION_FROM_EMAIL || "support@synthycon.com",
   website: "https://synthycon.com",
 };
@@ -117,6 +117,7 @@ export function buildGstInvoiceData(params: {
   customerGstin?: string;
   customerAddress?: string;
   description?: string;
+  sacCode?: string;
   issuedAt?: string;
 }): InvoiceData {
   const baseInr = params.amountPaise / 100;
@@ -143,7 +144,7 @@ export function buildGstInvoiceData(params: {
     {
       slNo: 1,
       description: params.description || "Prepaid Operational Credits — WhatsApp Cloud API & Voice AI Dispatch",
-      sacCode: "998413",
+      sacCode: params.sacCode || "998413",
       taxableValueInr: baseInr,
       cgstRatePct: cgstRate,
       cgstAmountInr: cgstAmount,

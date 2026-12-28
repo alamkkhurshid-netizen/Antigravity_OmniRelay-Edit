@@ -8,15 +8,13 @@ import {
   Eye, 
   PowerOff, 
   CheckCircle, 
-  UserCheck,
   Building2,
   Calendar
 } from "lucide-react";
 import { 
   suspendTenant, 
   reactivateTenant, 
-  extendTenantTrial, 
-  toggleSupportImpersonation 
+  extendTenantTrial 
 } from "@/app/oem/tenants/actions";
 import { TenantFeaturesCell } from "@/app/oem/tenants/tenant-features-cell";
 
@@ -116,34 +114,31 @@ export function TenantDirectory({ initialTenants }: { initialTenants: TenantRow[
           prev.map((t) => (t.organization_id === tenant.organization_id ? { ...t, status: "trialing" } : t))
         );
         setActionNotice(`Extended trial for ${tenant.organization_name} by ${days} days`);
+      } else if (res.error) {
+        setActionNotice(`Blocked: ${res.error}`);
       }
     } finally {
       setBusyOrgId(null);
     }
   }
 
-  async function handleImpersonate(tenant: TenantRow) {
-    if (!confirm(`Launch support impersonation mode for "${tenant.organization_name}"? You will view their workspace in read-only mode.`)) return;
-    setBusyOrgId(tenant.organization_id);
-    try {
-      await toggleSupportImpersonation(tenant.organization_id, true);
-      window.location.assign("/app");
-    } finally {
-      setBusyOrgId(null);
-    }
+  function csvSafeCell(value: unknown): string {
+    let s = String(value ?? "");
+    if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+    return `"${s.replace(/"/g, '""')}"`;
   }
 
   function exportCsv() {
     const headers = ["Organization ID", "Name", "Category", "Plan", "Status", "Messages", "Estimated Spend (INR)", "Created Date"];
     const rows = filteredTenants.map((t) => [
-      `"${t.organization_id}"`,
-      `"${t.organization_name.replace(/"/g, '""')}"`,
-      `"${t.business_category || 'Healthcare'}"`,
-      `"${t.plan_id || 'Standard'}"`,
-      `"${t.status || 'trialing'}"`,
+      csvSafeCell(t.organization_id),
+      csvSafeCell(t.organization_name),
+      csvSafeCell(t.business_category || "Healthcare"),
+      csvSafeCell(t.plan_id || "Standard"),
+      csvSafeCell(t.status || "trialing"),
       t.total_messages || 0,
       ((t.estimated_revenue_paise || 0) / 100).toFixed(2),
-      `"${new Date(t.created_at).toISOString().split('T')[0]}"`,
+      csvSafeCell(new Date(t.created_at).toISOString().split("T")[0]),
     ]);
 
     const csvContent = [headers.join(","), ...rows.map((r) => r.join(","))].join("\n");
@@ -322,15 +317,6 @@ export function TenantDirectory({ initialTenants }: { initialTenants: TenantRow[
                           title="Extend Trial"
                         >
                           <Calendar className="size-4" />
-                        </button>
-
-                        <button
-                          onClick={() => handleImpersonate(t)}
-                          disabled={isBusy}
-                          className="rounded-lg p-2 text-slate-400 hover:bg-slate-800 hover:text-blue-400 transition-all"
-                          title="Support Impersonation (Read-only)"
-                        >
-                          <UserCheck className="size-4" />
                         </button>
 
                         <button

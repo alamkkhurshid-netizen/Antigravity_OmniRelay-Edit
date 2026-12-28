@@ -114,7 +114,8 @@ export async function notifyPaidSubscriptionInvoiceIfNeeded(
       paymentId: payId || paidOrder.id,
       orderId: paidOrder.provider_order_id,
       customerGstin: paidOrder.customer_gstin,
-      description: `Synthycon Subscription — ${String(paidOrder.plan_id || "SaaS Plan").replaceAll("_", " ").toUpperCase()}`,
+      description: `Synthycon SaaS Subscription — ${String(paidOrder.plan_id || "SaaS Plan").replaceAll("_", " ").toUpperCase()}`,
+      sacCode: "998314",
     });
   } catch {
     return { sent: false };

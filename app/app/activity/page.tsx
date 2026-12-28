@@ -16,8 +16,8 @@ export default async function ActivityPage() {
       .order("created_at", { ascending: false })
       .limit(50),
     supabase
-      .from("operational_errors")
-      .select("id,source,code,safe_message,created_at")
+      .from("operational_events")
+      .select("id,event_source,severity,error_code,safe_message,created_at")
       .eq("organization_id", organization.id)
       .order("created_at", { ascending: false })
       .limit(20),
@@ -31,8 +31,8 @@ export default async function ActivityPage() {
       tone: "audit" as const,
     })),
     ...(opErrors ?? []).map((item) => ({
-      name: `Operational notice (${item.code})`,
-      detail: `${item.source}: ${item.safe_message}`,
+      name: `Operational notice (${item.error_code})`,
+      detail: `${item.event_source}: ${item.safe_message}`,
       date: item.created_at,
       tone: "warning" as const,
     })),

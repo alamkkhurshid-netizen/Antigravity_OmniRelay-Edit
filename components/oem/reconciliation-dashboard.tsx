@@ -12,36 +12,7 @@ export interface ReconciliationCycle {
   totalMessages: number;
 }
 
-const RECONCILIATION_HISTORY: ReconciliationCycle[] = [
-  {
-    period: "October 2026 (MTD)",
-    metaBilledINR: 4250.0,
-    internalLedgerINR: 4210.0,
-    variancePercentage: 0.95,
-    status: "reconciled",
-    totalMessages: 12450,
-  },
-  {
-    period: "September 2026",
-    metaBilledINR: 18450.0,
-    internalLedgerINR: 18290.0,
-    variancePercentage: 0.87,
-    status: "reconciled",
-    totalMessages: 54100,
-  },
-  {
-    period: "August 2026",
-    metaBilledINR: 14200.0,
-    internalLedgerINR: 13850.0,
-    variancePercentage: 2.52, // > 2% flag
-    status: "discrepancy",
-    totalMessages: 41200,
-  },
-];
-
-export function ReconciliationDashboard() {
-  const [cycles] = useState<ReconciliationCycle[]>(RECONCILIATION_HISTORY);
-
+export function ReconciliationDashboard({ cycles = [] }: { cycles?: ReconciliationCycle[] }) {
   return (
     <div className="rounded-2xl border border-slate-800 bg-slate-900/50 p-6 space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-slate-800">
@@ -53,17 +24,18 @@ export function ReconciliationDashboard() {
             </span>
           </div>
           <p className="mt-1 text-xs text-slate-400">
-            Automated verification comparing Meta monthly invoice usage statements against Synthycon immutable ledger.
+            Automated verification comparing Meta monthly usage statements against Synthycon immutable ledger.
           </p>
         </div>
 
-        <button
-          onClick={() => alert("Reconciliation log downloaded.")}
+        <a
+          href="/api/oem/export?type=billing"
+          download
           className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-200 hover:bg-slate-700 hover:text-white transition-all shadow-sm"
         >
           <Download className="size-3.5 text-teal-400" />
           Export Audit Report
-        </button>
+        </a>
       </div>
 
       <div className="overflow-x-auto">
@@ -79,7 +51,13 @@ export function ReconciliationDashboard() {
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-800">
-            {cycles.map((cycle) => {
+            {cycles.length === 0 ? (
+              <tr>
+                <td colSpan={6} className="px-4 py-8 text-center text-xs text-slate-500">
+                  No reconciliation runs recorded yet. Automated ledger checks populate here after monthly settlement cycles.
+                </td>
+              </tr>
+            ) : cycles.map((cycle) => {
               const isFlagged = cycle.variancePercentage > 2.0;
 
               return (

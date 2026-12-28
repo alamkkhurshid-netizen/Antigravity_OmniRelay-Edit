@@ -31,14 +31,20 @@ export function OemAuditTable({ initialEvents }: { initialEvents: AuditEventRow[
 
   const uniqueEventTypes = Array.from(new Set(events.map((e) => e.event_type)));
 
+  function csvSafeCell(value: unknown): string {
+    let str = typeof value === "object" ? JSON.stringify(value) : String(value ?? "");
+    if (/^[=+\-@\t\r]/.test(str)) str = "'" + str;
+    return `"${str.replace(/"/g, '""')}"`;
+  }
+
   function exportAuditCsv() {
     const headers = ["Event ID", "Actor User ID", "Event Type", "Timestamp", "Metadata"];
     const rows = filteredEvents.map((e) => [
-      `"${e.id}"`,
-      `"${e.actor_user_id}"`,
-      `"${e.event_type}"`,
-      `"${e.created_at}"`,
-      `"${JSON.stringify(e.metadata).replace(/"/g, '""')}"`,
+      csvSafeCell(e.id),
+      csvSafeCell(e.actor_user_id),
+      csvSafeCell(e.event_type),
+      csvSafeCell(e.created_at),
+      csvSafeCell(e.metadata),
     ]);
 
     const csvContent = [headers.join(","), ...rows.map((r) => r.join(","))].join("\n");

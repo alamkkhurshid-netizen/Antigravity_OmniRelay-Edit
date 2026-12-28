@@ -28,8 +28,14 @@ export async function POST(request: Request) {
   if (!roles.has(accessRole) || !clinicRoles.has(clinicRole)) return NextResponse.json({ error: "Choose valid staff permissions." }, { status: 400 });
 
   const { data: existing } = await supabase.from("agents").select("id,user_id,extra").eq("organization_id", organization.id).eq("ai", false);
-  const duplicate = existing?.find((item) => String(item.extra?.invitation?.email ?? "").toLowerCase() === email);
-  if (duplicate) return NextResponse.json({ error: "This email already has a membership or pending invitation." }, { status: 409 });
+  const duplicate = existing?.find((item) => {
+    const emailMatch = String(item.extra?.invitation?.email ?? "").toLowerCase() === email;
+    if (!emailMatch) return false;
+    const invStatus = String(item.extra?.invitation?.status ?? "");
+    const memberStatus = String(item.extra?.status ?? "active");
+    return invStatus !== "revoked" && memberStatus !== "disabled";
+  });
+  if (duplicate) return NextResponse.json({ error: "This email already has an active membership or pending invitation." }, { status: 409 });
 
   const seatCheck = await checkOrganizationQuota(organization.id, "seats");
   if (!seatCheck.allowed) {

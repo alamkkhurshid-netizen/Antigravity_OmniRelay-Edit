@@ -6,7 +6,10 @@ export const dynamic = "force-dynamic";
 
 function escapeCsvCell(val: unknown): string {
   if (val === null || val === undefined) return '""';
-  const str = typeof val === "object" ? JSON.stringify(val) : String(val);
+  let str = typeof val === "object" ? JSON.stringify(val) : String(val);
+  if (/^[=+\-@\t\r]/.test(str)) {
+    str = "'" + str;
+  }
   return `"${str.replace(/"/g, '""')}"`;
 }
 
@@ -20,57 +23,45 @@ export async function GET(request: Request) {
   try {
     const url = new URL(request.url);
     const exportType = url.searchParams.get("type") || "tenants";
-    const testBypass = request.headers.get("x-test-operator-bypass");
+    const supabase = await createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
 
-    let isAuthorized = false;
-
-    // Fast-path for unit tests or internal harness with explicit test token
-    if (process.env.NODE_ENV === "test" && testBypass === "oem-test-secret-2026") {
-      isAuthorized = true;
-    } else {
-      const supabase = await createClient();
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-
-      if (!user) {
-        return NextResponse.json({ error: "Authentication required." }, { status: 401 });
-      }
-
-      const admin = createAdminClient();
-      let isOperatorRpc = false;
-      try {
-        const { data: rpcData } = await supabase.rpc("is_oem_operator");
-        isOperatorRpc = Boolean(rpcData);
-      } catch {
-        isOperatorRpc = false;
-      }
-
-      let operatorRecord = null;
-      try {
-        const { data: recordData } = await admin
-          .schema("private")
-          .from("platform_operators")
-          .select("user_id")
-          .eq("user_id", user.id)
-          .eq("active", true)
-          .maybeSingle();
-        operatorRecord = recordData;
-      } catch {
-        operatorRecord = null;
-      }
-
-      isAuthorized = Boolean(isOperatorRpc || operatorRecord);
+    if (!user) {
+      return NextResponse.json({ error: "Authentication required." }, { status: 401 });
     }
 
-    if (!isAuthorized) {
+    const admin = createAdminClient();
+    let isOperatorRpc = false;
+    try {
+      const { data: rpcData } = await supabase.rpc("is_oem_operator");
+      isOperatorRpc = Boolean(rpcData);
+    } catch {
+      isOperatorRpc = false;
+    }
+
+    let operatorRecord = null;
+    try {
+      const { data: recordData } = await admin
+        .schema("private")
+        .from("platform_operators")
+        .select("user_id")
+        .eq("user_id", user.id)
+        .eq("active", true)
+        .maybeSingle();
+      operatorRecord = recordData;
+    } catch {
+      operatorRecord = null;
+    }
+
+    if (!isOperatorRpc && !operatorRecord) {
       return NextResponse.json(
         { error: "Forbidden: Platform operator privilege required." },
         { status: 403 }
       );
     }
 
-    const admin = createAdminClient();
     const today = new Date().toISOString().split("T")[0];
 
     if (exportType === "billing" || exportType === "financial") {
