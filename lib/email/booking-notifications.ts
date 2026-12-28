@@ -44,7 +44,7 @@ export async function notifyStaffAndDoctorBookingEmail(
         starts_at, ends_at, status, payment_status, source, notes, metadata,
         resource_id, location_id, service_id,
         resource:booking_resources(id, name, timezone),
-        location:business_locations(id, name, location_type, parent_branch_id, address),
+        location:business_locations(id, name, location_type, parent_branch_id, address, email),
         service:organization_services(name, price_paise),
         organization:organizations(id, name, extra)
       `)
@@ -91,7 +91,7 @@ export async function notifyStaffAndDoctorBookingEmail(
       locObj?.parent_branch_id
         ? admin
             .from("business_locations")
-            .select("name, address")
+            .select("name, address, email")
             .eq("id", locObj.parent_branch_id)
             .maybeSingle()
         : Promise.resolve({ data: null }),
@@ -104,6 +104,8 @@ export async function notifyStaffAndDoctorBookingEmail(
     };
 
     addRecipient(docProfile?.contact_email);
+    addRecipient(locObj?.email);
+    addRecipient(branchRowRes?.data?.email);
     addRecipient(profile?.email);
 
     // Fallback to workspace owner email if clinic profile email wasn't set
@@ -255,11 +257,28 @@ export async function recordOnlineBookingPaymentAlerts(
   }
 ) {
   try {
-    const [{ data: appt }, { data: org }, { data: admins }] = await Promise.all([
-      admin.from("appointments").select("customer_email").eq("id", params.appointmentId).maybeSingle(),
+    const [{ data: appt }, { data: org }, { data: profile }, { data: admins }] = await Promise.all([
+      admin
+        .from("appointments")
+        .select("customer_email, customer_phone, location_id, starts_at, location:business_locations(name, email, parent_branch_id)")
+        .eq("id", params.appointmentId)
+        .maybeSingle(),
       admin.from("organizations").select("name, extra").eq("id", params.organizationId).maybeSingle(),
+      admin.from("onboarding_profiles").select("business_name, email").eq("organization_id", params.organizationId).maybeSingle(),
       admin.from("agents").select("user_id, extra").eq("organization_id", params.organizationId).eq("ai", false).not("user_id", "is", null),
     ]);
+
+    const orgName = profile?.business_name || org?.name || "Clinic";
+    const paymentFrom =
+      process.env.PAYMENT_FROM_EMAIL ||
+      process.env.NOTIFICATION_FROM_EMAIL ||
+      `Synthycon Payments <payments@synthycon.com>`;
+    const sender = resolveEmailSender({
+      orgName,
+      orgExtra: (org?.extra as Record<string, unknown> | null) ?? null,
+      fallbackReplyTo: profile?.email,
+      platformFromEmail: paymentFrom,
+    });
 
     const rs = Math.max(0, Math.round(params.amountPaise / 100));
     const userIds = (admins ?? [])
@@ -283,8 +302,8 @@ export async function recordOnlineBookingPaymentAlerts(
       );
     }
 
+    // 1. Send Patient Payment Receipt from payments@synthycon.com (if patient email known)
     if (appt?.customer_email && String(appt.customer_email).includes("@")) {
-      const orgName = org?.name || "Clinic";
       const receipt = renderPaymentReceiptEmail({
         vertical: "healthcare",
         orgName,
@@ -298,7 +317,8 @@ export async function recordOnlineBookingPaymentAlerts(
       });
       await sendEmail({
         to: String(appt.customer_email),
-        from: process.env.BOOKING_FROM_EMAIL || process.env.NOTIFICATION_FROM_EMAIL || "Synthycon Bookings <bookings@synthycon.com>",
+        from: sender.from,
+        replyTo: sender.replyTo,
         subject: receipt.subject,
         html: receipt.html,
         text: receipt.text,
@@ -306,6 +326,77 @@ export async function recordOnlineBookingPaymentAlerts(
         templateId: "payment_receipt",
         organizationId: params.organizationId,
       });
+    }
+
+    // 2. Send Clinic / Finance Payment Received Email from payments@synthycon.com (deduplicated)
+    const { data: existingPayMail } = await admin
+      .from("appointment_events")
+      .select("id")
+      .eq("appointment_id", params.appointmentId)
+      .eq("event_type", "staff_payment_email_received")
+      .limit(1)
+      .maybeSingle();
+
+    if (!existingPayMail?.id) {
+      const financeRecipients = new Set<string>();
+      const addFinance = (e?: string | null) => {
+        const clean = String(e ?? "").trim().toLowerCase();
+        if (clean && clean.includes("@")) financeRecipients.add(clean);
+      };
+      addFinance(profile?.email);
+      const apptLoc = Array.isArray(appt?.location) ? appt?.location[0] : appt?.location;
+      addFinance(apptLoc?.email);
+      if (apptLoc?.parent_branch_id) {
+        const { data: parentBr } = await admin
+          .from("business_locations")
+          .select("email, name")
+          .eq("id", apptLoc.parent_branch_id)
+          .maybeSingle();
+        addFinance(parentBr?.email);
+      }
+      if (financeRecipients.size === 0 && userIds[0]) {
+        const { data: ownerUser } = await admin.auth.admin.getUserById(String(userIds[0])).catch(() => ({ data: { user: null } }));
+        addFinance(ownerUser?.user?.email);
+      }
+
+      if (financeRecipients.size > 0) {
+        const paidAt = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" }).format(new Date());
+        const payReceiptForClinic = renderPaymentReceiptEmail({
+          vertical: "healthcare",
+          orgName,
+          customerName: `${params.patientName}${appt?.customer_phone ? ` (${appt.customer_phone})` : ""}`,
+          amountInr: params.amountPaise / 100,
+          paymentId: params.paymentId,
+          orderId: params.orderId,
+          bookingReference: params.bookingReference,
+          description: `Patient Online Payment Received — ${params.doctorName}`,
+          paidAtLabel: paidAt,
+        });
+        const clinicSend = await sendEmail({
+          to: Array.from(financeRecipients),
+          from: paymentFrom,
+          replyTo: sender.replyTo,
+          subject: `[${orgName}] Payment Received: INR ${rs} — ${params.patientName} (${params.bookingReference})`,
+          html: payReceiptForClinic.html,
+          text: payReceiptForClinic.text,
+          vertical: "healthcare",
+          templateId: "payment_receipt",
+          organizationId: params.organizationId,
+        });
+        if (clinicSend.success) {
+          try {
+            await admin.from("appointment_events").insert({
+              organization_id: params.organizationId,
+              appointment_id: params.appointmentId,
+              event_type: "staff_payment_email_received",
+              actor_type: "system",
+              details: { recipients: Array.from(financeRecipients), payment_id: params.paymentId, simulated: Boolean(clinicSend.simulated) },
+            });
+          } catch {
+            // Non-blocking audit log
+          }
+        }
+      }
     }
   } catch (err) {
     console.warn("[Online Booking Payment Alert] Non-blocking error:", err);

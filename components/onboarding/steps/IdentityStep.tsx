@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Building2, CheckCircle2, MapPin, Phone, Stethoscope } from "lucide-react";
+import { Building2, CheckCircle2, Mail, MapPin, Phone, Stethoscope } from "lucide-react";
 import {
   ONBOARDING_PLAN_CARDS,
   planSupportsGoogleReviewOrGeo,
@@ -24,6 +24,7 @@ export function IdentityStep({
   clinicName,
   businessCategory,
   primaryPhone,
+  clinicEmail = "",
   clinicMode,
   branchCount,
   branches,
@@ -37,6 +38,7 @@ export function IdentityStep({
   clinicName: string;
   businessCategory: string;
   primaryPhone: string;
+  clinicEmail?: string;
   clinicMode: "solo_practitioner" | "multi_doctor_clinic" | "diagnostic_centre";
   branchCount: number;
   branches: OnboardingBranchDraft[];
@@ -44,6 +46,7 @@ export function IdentityStep({
     clinicName?: string;
     businessCategory?: string;
     primaryPhone?: string;
+    clinicEmail?: string;
     clinicMode?: "solo_practitioner" | "multi_doctor_clinic" | "diagnostic_centre";
     branchCount?: number;
     branches?: OnboardingBranchDraft[];
@@ -68,6 +71,7 @@ export function IdentityStep({
       city: existing?.city ?? "",
       state: existing?.state ?? "",
       postalCode: existing?.postalCode ?? "",
+      deskEmail: existing?.deskEmail ?? "",
       googleReviewUrl: existing?.googleReviewUrl ?? "",
     };
   });
@@ -86,6 +90,7 @@ export function IdentityStep({
         city: "",
         state: "",
         postalCode: "",
+        deskEmail: "",
         googleReviewUrl: "",
       });
     }
@@ -185,6 +190,21 @@ export function IdentityStep({
               value={primaryPhone}
               onChange={(e) => onChange({ primaryPhone: e.target.value })}
               placeholder="+91 98300 00000"
+              className="h-9 w-full rounded-xl border border-slate-300 bg-white pl-9 pr-3 text-sm text-slate-900 focus:border-[#2E37A4] focus:outline-none focus:ring-2 focus:ring-[#2E37A4]/15"
+            />
+          </div>
+        </label>
+
+        <label className="block sm:col-span-2">
+          <span className="text-xs font-semibold text-slate-700">Clinic / Accounts Notification Email *</span>
+          <div className="relative mt-1">
+            <Mail className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
+            <input
+              type="email"
+              required
+              value={clinicEmail}
+              onChange={(e) => onChange({ clinicEmail: e.target.value })}
+              placeholder="desk@yourclinic.com (booking & payment alerts)"
               className="h-9 w-full rounded-xl border border-slate-300 bg-white pl-9 pr-3 text-sm text-slate-900 focus:border-[#2E37A4] focus:outline-none focus:ring-2 focus:ring-[#2E37A4]/15"
             />
           </div>
@@ -360,6 +380,21 @@ export function IdentityStep({
               />
             </label>
           </div>
+
+          {maxBranches > 1 && (
+            <label className="block">
+              <span className="text-[11px] font-semibold text-slate-600">
+                {activeLabel} Desk Email <span className="font-normal text-slate-400">(optional · branch-specific booking alerts)</span>
+              </span>
+              <input
+                type="email"
+                value={activeBranch.deskEmail || ""}
+                onChange={(e) => updateBranch(safeIdx, { deskEmail: e.target.value })}
+                placeholder={`e.g. ${activeLabel.toLowerCase().replace(/[^a-z0-9]+/g, "")}@yourhospital.com`}
+                className="mt-0.5 h-8 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs text-slate-900"
+              />
+            </label>
+          )}
 
           {showGoogleReview && (
             <label className="block pt-0.5">

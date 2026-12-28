@@ -100,6 +100,7 @@ export function FloatingOnboardingModal({
     initialState?.draft_clinic?.businessCategory || "Healthcare"
   );
   const [primaryPhone, setPrimaryPhone] = useState(initialState?.draft_clinic?.primaryPhone || "");
+  const [clinicEmail, setClinicEmail] = useState(initialState?.draft_clinic?.clinicEmail || "");
   const [clinicMode, setClinicMode] = useState<"solo_practitioner" | "multi_doctor_clinic" | "diagnostic_centre">(
     initialState?.draft_clinic?.clinicMode || "multi_doctor_clinic"
   );
@@ -165,6 +166,7 @@ export function FloatingOnboardingModal({
         if (saved.billing_mode && !initialState?.billing_mode) setBillingChoice(saved.billing_mode);
         if (saved.draft_clinic?.clinicName && !clinicName) setClinicName(saved.draft_clinic.clinicName);
         if (saved.draft_clinic?.primaryPhone && !primaryPhone) setPrimaryPhone(saved.draft_clinic.primaryPhone);
+        if (saved.draft_clinic?.clinicEmail && !clinicEmail) setClinicEmail(saved.draft_clinic.clinicEmail);
         if (saved.draft_clinic?.branches?.length && (!initialState?.draft_clinic?.branches || initialState.draft_clinic.branches.length === 0)) {
           setBranches(saved.draft_clinic.branches);
           setBranchCount(saved.draft_clinic.branches.length);
@@ -207,6 +209,7 @@ export function FloatingOnboardingModal({
             clinicName,
             businessCategory,
             primaryPhone,
+            clinicEmail,
             clinicMode,
             branchNames,
             branches,
@@ -230,6 +233,7 @@ export function FloatingOnboardingModal({
     clinicName,
     businessCategory,
     primaryPhone,
+    clinicEmail,
     clinicMode,
     branchNames,
     branches,
@@ -356,6 +360,7 @@ export function FloatingOnboardingModal({
         clinicName,
         businessCategory,
         primaryPhone,
+        clinicEmail,
         clinicMode,
         branchNames,
         branches,
@@ -374,6 +379,7 @@ export function FloatingOnboardingModal({
         clinicName: clinicName.trim() || undefined,
         businessCategory,
         primaryPhone: primaryPhone.trim() || undefined,
+        clinicEmail: clinicEmail.trim() || undefined,
         clinicMode,
         branchNames: branchNames.slice(0, branchCount),
         branches: branches.slice(0, branchCount),
@@ -463,6 +469,7 @@ export function FloatingOnboardingModal({
               clinicName: clinicName.trim(),
               businessCategory,
               primaryPhone: primaryPhone.trim(),
+              clinicEmail: clinicEmail.trim(),
               clinicMode,
               branchNames: branchNames.slice(0, branchCount),
               branches: branches.slice(0, branchCount),
@@ -472,6 +479,7 @@ export function FloatingOnboardingModal({
           clinicName: clinicName.trim(),
           businessCategory,
           primaryPhone: primaryPhone.trim(),
+          clinicEmail: clinicEmail.trim() || undefined,
           clinicMode,
           branchNames: branchNames.slice(0, branchCount),
           branches: branches.slice(0, branchCount),
@@ -686,6 +694,7 @@ export function FloatingOnboardingModal({
                     clinicName={clinicName}
                     businessCategory={businessCategory}
                     primaryPhone={primaryPhone}
+                    clinicEmail={clinicEmail}
                     clinicMode={clinicMode}
                     branchCount={branchCount}
                     branches={branches}
@@ -694,6 +703,7 @@ export function FloatingOnboardingModal({
                       if (patch.clinicName !== undefined) setClinicName(patch.clinicName);
                       if (patch.businessCategory !== undefined) setBusinessCategory(patch.businessCategory);
                       if (patch.primaryPhone !== undefined) setPrimaryPhone(patch.primaryPhone);
+                      if (patch.clinicEmail !== undefined) setClinicEmail(patch.clinicEmail);
                       if (patch.clinicMode !== undefined) setClinicMode(patch.clinicMode);
                       if (patch.branchCount !== undefined) setBranchCount(patch.branchCount);
                       if (patch.branches !== undefined) setBranches(patch.branches);

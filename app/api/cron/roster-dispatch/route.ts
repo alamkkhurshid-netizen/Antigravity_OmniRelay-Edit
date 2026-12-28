@@ -115,7 +115,7 @@ export async function GET(request: Request) {
     });
 
     const apiKey = process.env.RESEND_API_KEY;
-    const fromEmail = process.env.NOTIFICATION_FROM_EMAIL || "Synthycon <notifications@omnirelay.in>";
+    const fromEmail = process.env.BOOKING_FROM_EMAIL || process.env.NOTIFICATION_FROM_EMAIL || "Synthycon Bookings <bookings@synthycon.com>";
 
     // Send to clinic email
     const targetClinicEmail = dispatchConfig.clinic_email || onboardingProfile?.email;

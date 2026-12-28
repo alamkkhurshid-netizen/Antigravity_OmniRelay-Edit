@@ -65,7 +65,7 @@ export function resolveEmailSender(params: {
 }): { from: string; replyTo?: string; mode: EmailSenderMode } {
   const platformAddr =
     extractEmailAddress(params.platformFromEmail || process.env.NOTIFICATION_FROM_EMAIL) ||
-    "notifications@omnirelay.in";
+    "payments@synthycon.com";
 
   const cfg = ((params.orgExtra?.email_sender || {}) as Partial<EmailSenderConfig>) || {};
   const displayOrg = sanitizeDisplayName(cfg.senderName || params.orgName || "Synthycon");

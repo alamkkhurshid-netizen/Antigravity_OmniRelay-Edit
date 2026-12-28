@@ -17,6 +17,7 @@ export interface OnboardingBranchDraft {
   city: string;
   state?: string;
   postalCode?: string;
+  deskEmail?: string;
   googleReviewUrl?: string;
 }
 
@@ -38,6 +39,7 @@ export interface OnboardingStatePayload {
     clinicName?: string;
     businessCategory?: string;
     primaryPhone?: string;
+    clinicEmail?: string;
     clinicMode?: "solo_practitioner" | "multi_doctor_clinic" | "diagnostic_centre";
     branchNames?: string[];
     branches?: OnboardingBranchDraft[];
@@ -285,6 +287,7 @@ export function normalizeBranchDrafts(params: {
       city: src?.city ?? "",
       state: src?.state ?? "",
       postalCode: src?.postalCode ?? "",
+      deskEmail: src?.deskEmail ?? "",
       googleReviewUrl: src?.googleReviewUrl ?? (i === 0 ? params.fallbackGoogleReviewUrl || "" : ""),
     });
   }

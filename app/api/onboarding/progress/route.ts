@@ -137,6 +137,7 @@ export async function POST(request: Request) {
     clinicName?: string;
     businessCategory?: string;
     primaryPhone?: string;
+    clinicEmail?: string;
     clinicMode?: string;
     branchNames?: string[];
     branches?: Array<{
@@ -145,6 +146,7 @@ export async function POST(request: Request) {
       city?: string;
       state?: string;
       postalCode?: string;
+      deskEmail?: string;
       googleReviewUrl?: string;
     }>;
   };
@@ -159,6 +161,7 @@ export async function POST(request: Request) {
           city?: string;
           state?: string;
           postalCode?: string;
+          deskEmail?: string;
           googleReviewUrl?: string;
         }>)
       : [];
@@ -179,8 +182,19 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: error.message }, { status: 400 });
   }
 
-  // Ensure onboarding_profiles.email is synced cleanly for Dashboard checklist & billing notices
-  if (user.email) {
+  // Sync explicit clinic notification email (or fallback to owner login email) into onboarding_profiles.email
+  const draftClinicEmail = String(
+    body.clinicEmail ||
+      (nextState.draft_clinic as Record<string, unknown> | undefined)?.clinicEmail ||
+      ""
+  ).trim();
+  if (draftClinicEmail && draftClinicEmail.includes("@")) {
+    const adminEmailSync = createAdminClient();
+    await adminEmailSync
+      .from("onboarding_profiles")
+      .update({ email: draftClinicEmail, updated_at: new Date().toISOString() })
+      .eq("organization_id", orgId);
+  } else if (user.email) {
     const adminEmailSync = createAdminClient();
     await adminEmailSync
       .from("onboarding_profiles")
@@ -225,11 +239,13 @@ export async function POST(request: Request) {
 
       if (targetRow) {
         claimedIds.add(targetRow.id);
+        const deskEmail = String(b?.deskEmail || "").trim().toLowerCase();
         const { error: updErr } = await admin
           .from("business_locations")
           .update({
             name: branchName,
             phone: body.primaryPhone?.trim() || undefined,
+            ...(deskEmail && deskEmail.includes("@") ? { email: deskEmail } : {}),
             ...(Object.keys(addrJson).length > 0 ? { address: addrJson } : {}),
             ...(safeUrl ? { google_review_url: safeUrl, google_maps_url: safeUrl } : {}),
             active: true,
@@ -239,6 +255,7 @@ export async function POST(request: Request) {
           .eq("organization_id", orgId);
         if (updErr) branchSyncWarnings.push(updErr.message);
       } else {
+        const deskEmail = String(b?.deskEmail || "").trim().toLowerCase();
         const { data: insertedLoc, error: insErr } = await admin
           .from("business_locations")
           .insert({
@@ -247,6 +264,7 @@ export async function POST(request: Request) {
             location_type: idx === 0 ? "clinic" : "branch",
             timezone: "Asia/Kolkata",
             phone: body.primaryPhone?.trim() || null,
+            ...(deskEmail && deskEmail.includes("@") ? { email: deskEmail } : {}),
             address: addrJson,
             google_review_url: safeUrl,
             google_maps_url: safeUrl,

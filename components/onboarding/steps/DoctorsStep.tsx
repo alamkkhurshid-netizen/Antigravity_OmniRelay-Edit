@@ -16,6 +16,7 @@ interface ManualDoctorDraft {
   chamber: string;
   consultation_fee: string;
   contact_phone: string;
+  contact_email: string;
   start_time: string;
   end_time: string;
   weekdays: number[];
@@ -52,6 +53,7 @@ export function DoctorsStep({
       chamber: primaryChamber || "Clinic 1",
       consultation_fee: "500",
       contact_phone: "",
+      contact_email: "",
       start_time: "09:30",
       end_time: "17:30",
       weekdays: [1, 2, 3, 4, 5, 6],
@@ -85,6 +87,7 @@ export function DoctorsStep({
         chamber: primaryChamber || "Clinic 1",
         consultation_fee: "500",
         contact_phone: "",
+        contact_email: "",
         start_time: "09:30",
         end_time: "17:30",
         weekdays: [1, 2, 3, 4, 5, 6],
@@ -155,6 +158,7 @@ export function DoctorsStep({
             department: r.specialization.trim() || "General OPD",
             consultation_fee: Number(r.consultation_fee) || 500,
             contact_phone: r.contact_phone.trim() || undefined,
+            contact_email: r.contact_email.trim().toLowerCase() || undefined,
             branch_name: pickedBranch || undefined,
             chamber: pickedBranch ? "Chamber 1" : (r.chamber.trim() || primaryChamber || "Clinic 1"),
             weekdays: r.weekdays,
@@ -367,6 +371,13 @@ export function DoctorsStep({
                   onChange={(e) => updateManualRow(idx, { contact_phone: e.target.value })}
                   placeholder="Doctor Mobile / WhatsApp (Optional)"
                   className="h-9 rounded-lg border border-slate-300 bg-white px-2.5 text-xs text-slate-900"
+                />
+                <input
+                  type="email"
+                  value={row.contact_email}
+                  onChange={(e) => updateManualRow(idx, { contact_email: e.target.value })}
+                  placeholder="Doctor Email (booking alerts · optional)"
+                  className="h-9 rounded-lg border border-slate-300 bg-white px-2.5 text-xs text-slate-900 sm:col-span-2"
                 />
                 {branchOptions && branchOptions.length > 1 ? (
                   <select

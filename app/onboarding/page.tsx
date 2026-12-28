@@ -77,7 +77,7 @@ export default async function OnboardingPage({
         .maybeSingle(),
       admin
         .from("onboarding_profiles")
-        .select("business_name, business_category, primary_phone, clinic_mode, onboarding_state, created_at")
+        .select("business_name, business_category, primary_phone, email, clinic_mode, onboarding_state, created_at")
         .eq("organization_id", existingOrgId)
         .maybeSingle(),
       admin
@@ -112,7 +112,7 @@ export default async function OnboardingPage({
         .maybeSingle(),
       admin
         .from("business_locations")
-        .select("name, address, google_review_url, google_maps_url")
+        .select("name, address, email, google_review_url, google_maps_url")
         .eq("organization_id", existingOrgId)
         .eq("active", true)
         .order("created_at", { ascending: true }),
@@ -189,6 +189,7 @@ export default async function OnboardingPage({
               city: String(addr.city || ""),
               state: String(addr.state || ""),
               postalCode: String(addr.postal_code || ""),
+              deskEmail: String((l as { email?: string | null }).email || ""),
               googleReviewUrl: String(l.google_review_url || l.google_maps_url || ""),
             };
           }),
@@ -204,6 +205,7 @@ export default async function OnboardingPage({
         clinicName: savedState.draft_clinic?.clinicName || profile?.business_name || "",
         businessCategory: savedState.draft_clinic?.businessCategory || profile?.business_category || "Healthcare",
         primaryPhone: savedState.draft_clinic?.primaryPhone || profile?.primary_phone || "",
+        clinicEmail: savedState.draft_clinic?.clinicEmail || profile?.email || user?.email || "",
         clinicMode: savedState.draft_clinic?.clinicMode || (profile?.clinic_mode as "solo_practitioner" | "multi_doctor_clinic" | "diagnostic_centre") || "multi_doctor_clinic",
         branchNames: hydratedBranches.map((b) => b.name),
         branches: hydratedBranches,
