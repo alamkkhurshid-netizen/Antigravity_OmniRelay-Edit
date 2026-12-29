@@ -1193,4 +1193,58 @@ export const SEO_SOLUTIONS: Record<string, SolutionPageData> = {
       },
     ],
   },
+  "smart-blood-report-easy-view": {
+    slug: "smart-blood-report-easy-view",
+    title: "Smart Blood Report Easy View & Doctor Sync for Indian Clinics",
+    metaTitle: "Smart Blood Report Software for Clinics India | Synthycon",
+    metaDescription:
+      "Turn raw lab PDFs into a 90-second Doctor Smart Report View (Top-4, Sparklines) and a calm Patient Care Pass Easy View (Organ Scorecards, Lifestyle Tips, zero diagnosis).",
+    keywords: [
+      "smart blood report software for clinics India",
+      "AI lab report interpretation software",
+      "patient friendly blood report app India",
+      "doctor lab review OPD CRM",
+      "Care Pass blood report easy view",
+    ],
+    eyebrow: "DUAL-VIEW LAB INTELLIGENCE · DOCTOR + PATIENT SYNC",
+    heroHeading:
+      "90-second clinical review for doctors. Calm clarity for patients.",
+    heroSubheading:
+      "When a patient uploads a blood report in Care Pass, Synthycon runs instant OCR, groups markers by organ system, tracks 2nd-report sparklines automatically, and keeps booked-patient-only privacy across Patient Care Pass, Visiting Doctor Chambers, and Clinic CRM.",
+    audience: ["OPD Doctors & Polyclinics", "Diagnostic & Pathology Labs", "Visiting Consultants"],
+    highlights: [
+      {
+        title: "Doctor Smart View: OPD Mode, Top-4 First Look & Sparklines",
+        description:
+          "Skip squinting at 6-page PDFs during rush hours. See patient context beside Top-4 priority cards, visual range bars, automatic 2nd+ report sparklines, pattern clusters, and a pre-drafted 2–4 line message ready in 1 tap.",
+      },
+      {
+        title: "Patient Care Pass: Organ Health Scorecards & Lifestyle Tips",
+        description:
+          "Patients see calm Organ Scorecards (Steady / Slightly off / Worth discussing), clickable drill-downs, 'What to Do This Week' lifestyle habits, and an inline Original Report viewer—with zero diagnosis and zero panic.",
+      },
+      {
+        title: "Booked-Doctor-Only Privacy & 3-Way Live Sync",
+        description:
+          "Reports are strictly visible only to the booked doctor, clinic CRM, and patient. Opening or verifying a report flips Patient Care Pass from Pending to Reviewed automatically.",
+      },
+    ],
+    faqs: [
+      {
+        question: "Does Smart Blood Report replace the doctor or pathologist?",
+        answer:
+          "No. Under CDSCO non-device rules, Synthycon is strictly a readability and workflow tool. It never diagnoses or changes medicines—the licensed clinician always verifies and sends.",
+      },
+      {
+        question: "How does automatic comparison work on the 2nd test report?",
+        answer:
+          "Every extracted biomarker is normalized to a canonical Indian lab dictionary and stored chronologically, so uploading a 2nd report automatically plots real sparklines and flags >=20% shifts.",
+      },
+      {
+        question: "Do patients need to download an app to see their Easy View report?",
+        answer:
+          "No. Care Pass opens directly from WhatsApp in any mobile browser (without broken PDF iframes), with zoom, brighten, and 1-tap download controls.",
+      },
+    ],
+  },
 };
