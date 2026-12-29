@@ -132,6 +132,28 @@ export function SynthyconGuide({
   const [nudgeBubble, setNudgeBubble] = useState<string>("");
   const [nudgeCount, setNudgeCount] = useState(0);
   const greetedRef = useRef(false);
+  const reportedTurnsRef = useRef(0);
+
+  function flushAaravReport(msgs: Message[]) {
+    if (!isOnboardingPage) return;
+    const userCount = msgs.filter((m) => m.role === "user").length;
+    if (userCount === 0 || userCount <= reportedTurnsRef.current) return;
+    reportedTurnsRef.current = userCount;
+    const payload = JSON.stringify({
+      pathname,
+      messages: msgs.map((m) => ({ role: m.role, text: m.text })),
+    });
+    if (typeof navigator !== "undefined" && typeof navigator.sendBeacon === "function") {
+      navigator.sendBeacon("/api/onboarding/aarav-report", new Blob([payload], { type: "application/json" }));
+    } else {
+      void fetch("/api/onboarding/aarav-report", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: payload,
+        keepalive: true,
+      }).catch(() => null);
+    }
+  }
   const [busy, setBusy] = useState(false);
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
   const [error, setError] = useState("");
@@ -331,11 +353,14 @@ export function SynthyconGuide({
     resetTimer();
     const events = ["pointerdown", "keydown", "input", "focus"];
     for (const ev of events) window.addEventListener(ev, resetTimer, { passive: true });
+    const handleUnload = () => flushAaravReport(guideMessages);
+    window.addEventListener("pagehide", handleUnload);
     return () => {
       if (timerId) window.clearTimeout(timerId);
       for (const ev of events) window.removeEventListener(ev, resetTimer);
+      window.removeEventListener("pagehide", handleUnload);
     };
-  }, [isOnboardingPage, nudgeCount, busy, recording, voiceSpeak]);
+  }, [isOnboardingPage, nudgeCount, busy, recording, voiceSpeak, guideMessages]);
 
   async function handleConfirmProposal(msgIndex: number, proposal: PendingProposal) {
     if (confirmingId) return;
@@ -604,6 +629,7 @@ export function SynthyconGuide({
                 type="button"
                 className="grid size-8 place-items-center rounded-full text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
                 onClick={() => {
+                  flushAaravReport(guideMessages);
                   setOpen(false);
                   setTicketOpen(false);
                 }}
