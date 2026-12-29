@@ -328,7 +328,11 @@ BEGIN
     );
   END LOOP;
 
-  -- 12. 16 WhatsApp Conversations This Month
+  -- 12. 16 WhatsApp Conversations This Month (ensure organizations_addresses FK exists first)
+  INSERT INTO public.organizations_addresses (organization_id, service, address, status, created_at, updated_at)
+  VALUES (v_org_id, 'whatsapp', '+919330483304', 'connected', v_90d, v_now)
+  ON CONFLICT DO NOTHING;
+
   DELETE FROM public.conversations WHERE organization_id = v_org_id AND organization_address = '+919330483304';
   FOR v_i IN 1..16 LOOP
     INSERT INTO public.conversations (
