@@ -84,17 +84,21 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Authentication required." }, { status: 401, headers: NO_STORE_HEADERS });
   }
 
-  // Only consume capped staff OCR quota on explicit staff trigger or when full Pro+ report_ocr is active
+  const unlimitedPortalOcr = process.env.ENABLE_UNLIMITED_PATIENT_REPORT_OCR !== "false";
+
+  // Only consume capped staff OCR quota when unlimited mode is explicitly disabled
   if (!isClinicStaff) {
-    const { checkFeatureEntitlement } = await import("@/lib/billing/subscription");
-    const fullOcr = await checkFeatureEntitlement(String(doc.organization_id), "report_ocr");
-    if (!fullOcr.allowed) {
-      return NextResponse.json(
-        { ok: false, skipped: "patient_auto_ocr_requires_pro", error: "Staff OCR analysis available on clinic desk." },
-        { status: 402, headers: NO_STORE_HEADERS }
-      );
+    if (!unlimitedPortalOcr) {
+      const { checkFeatureEntitlement } = await import("@/lib/billing/subscription");
+      const fullOcr = await checkFeatureEntitlement(String(doc.organization_id), "report_ocr");
+      if (!fullOcr.allowed) {
+        return NextResponse.json(
+          { ok: false, skipped: "patient_auto_ocr_requires_pro", error: "Staff OCR analysis available on clinic desk." },
+          { status: 402, headers: NO_STORE_HEADERS }
+        );
+      }
     }
-  } else {
+  } else if (!unlimitedPortalOcr) {
     const ocrQuota = await consumeMonthlyFeatureQuota({
       organizationId: String(doc.organization_id),
       fullFeatureKey: "report_ocr",

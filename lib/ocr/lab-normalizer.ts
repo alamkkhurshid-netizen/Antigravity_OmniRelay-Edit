@@ -1,3 +1,4 @@
+import { buildSmartReportExtras, computePctOutOfRange } from "./smart-report-builder";
 import type {
   LabParameterItem,
   LabParameterStatus,
@@ -408,9 +409,10 @@ export function normalizeLabParameters(params: {
       else if (fh.includes("low")) status = "low";
     }
 
-    // Historical trend delta
+    // Historical trend delta + intra-normal >=20% shift detection
     let deltaFromPrevious: string | null = null;
     let deltaDirection: "up" | "down" | "same" | null = null;
+    let intraNormalDeltaFlag = false;
     const prior = priorMap.get(key.toLowerCase());
     if (num !== null && prior && prior.value_numeric !== null) {
       const diff = Number((num - prior.value_numeric).toFixed(2));
@@ -420,6 +422,9 @@ export function normalizeLabParameters(params: {
       } else {
         deltaDirection = diff > 0 ? "up" : "down";
         deltaFromPrevious = `${diff > 0 ? "+" : ""}${diff} vs last (${prior.value_numeric})`;
+        if (prior.value_numeric > 0 && Math.abs(diff) / prior.value_numeric >= 0.2) {
+          intraNormalDeltaFlag = true;
+        }
       }
     }
 
@@ -429,6 +434,10 @@ export function normalizeLabParameters(params: {
         : status === "low"
           ? rule?.patientHintLow ?? null
           : null;
+
+    const refLow = typeof minNormal === "number" ? minNormal : null;
+    const refHigh = typeof maxNormal === "number" ? maxNormal : null;
+    const pctOut = computePctOutOfRange(num, refLow, refHigh);
 
     normalized.push({
       key,
@@ -441,6 +450,10 @@ export function normalizeLabParameters(params: {
       delta_from_previous: deltaFromPrevious,
       delta_direction: deltaDirection,
       patient_note: patientNote,
+      pct_out_of_range: pctOut,
+      intra_normal_delta_flag: intraNormalDeltaFlag,
+      ref_low: refLow,
+      ref_high: refHigh,
     });
   }
 
@@ -483,6 +496,8 @@ export function normalizeLabParameters(params: {
     ])
   ).slice(0, 4);
 
+  const smart = buildSmartReportExtras(normalized);
+
   return {
     report_title: reportTitle,
     lab_name: labName,
@@ -490,9 +505,14 @@ export function normalizeLabParameters(params: {
     summary_headline: summaryHeadline,
     clinician_digest: clinicianDigest,
     patient_takeaways: takeaways,
-    parameters: normalized,
+    parameters: smart.enriched,
     abnormal_count: abnormal.length,
     critical_flag: criticalFlag,
     follow_up_cues: followUpCues.slice(0, 4),
+    first_look_top4: smart.first_look_top4,
+    organ_scorecards: smart.organ_scorecards,
+    pattern_clusters: smart.pattern_clusters,
+    lifestyle_recommendations: smart.lifestyle_recommendations,
+    pre_draft_patient_message: smart.pre_draft_patient_message,
   };
 }

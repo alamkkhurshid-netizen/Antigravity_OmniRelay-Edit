@@ -1,5 +1,6 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import crypto from "crypto";
+import { analyzeAndCacheDocument } from "@/lib/ocr/analyze-pipeline";
 import {
   NO_STORE_HEADERS,
   UUID_RE,
@@ -175,11 +176,16 @@ export async function POST(request: Request) {
 
     const title = customTitle.trim().slice(0, 140) || file.name.replace(/\.[^/.]+$/, "").slice(0, 140) || "Medical Report";
 
+    const docType = ["prescription", "lab_report", "imaging", "referral", "consent", "other"].includes(documentType)
+      ? documentType
+      : "lab_report";
+    const autoOcrEligible = docType === "lab_report" || docType === "imaging";
+
     const baseDocPayload = {
       id: docId,
       organization_id: targetOrganizationId,
       patient_id: targetPatientId,
-      document_type: ["prescription", "lab_report", "imaging", "referral", "consent", "other"].includes(documentType) ? documentType : "lab_report",
+      document_type: docType,
       title,
       storage_bucket: uploadRes.storageBucket,
       storage_path: storagePath,
@@ -187,6 +193,7 @@ export async function POST(request: Request) {
       mime_type: sniffed.mime,
       file_size_bytes: file.size,
       uploaded_by_patient: true,
+      ocr_status: autoOcrEligible ? "pending" : "none",
     };
 
     let docInsert = await admin
@@ -269,10 +276,20 @@ export async function POST(request: Request) {
       console.warn("[PATIENT_VAULT_UPLOAD] Non-blocking notification error:", notifErr);
     }
 
+    if (autoOcrEligible) {
+      after(async () => {
+        try {
+          await analyzeAndCacheDocument({ admin, documentId: docId });
+        } catch (bgErr) {
+          console.warn("[PATIENT_VAULT_UPLOAD] Async OCR error:", bgErr);
+        }
+      });
+    }
+
     return NextResponse.json(
       {
         ok: true,
-        document: { ...docRecord, file_url: signedUrl || null },
+        document: { ...docRecord, file_url: signedUrl || null, ocr_status: autoOcrEligible ? "pending" : "none" },
         message: "Medical record uploaded securely to your Health Vault.",
       },
       { headers: NO_STORE_HEADERS }

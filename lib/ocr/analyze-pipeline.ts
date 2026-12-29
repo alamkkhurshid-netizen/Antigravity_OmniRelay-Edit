@@ -5,7 +5,7 @@ import { normalizeLabParameters } from "./lab-normalizer";
 import { getClinicalOcrProvider } from "./provider";
 import type { ParsedDocumentSummary, ParsedLabResult } from "./types";
 
-const MAX_REMOTE_DOC_BYTES = 7 * 1024 * 1024;
+const MAX_REMOTE_DOC_BYTES = 10 * 1024 * 1024;
 
 export async function analyzeAndCacheDocument(params: {
   admin: SupabaseClient;
@@ -77,10 +77,39 @@ export async function analyzeAndCacheDocument(params: {
     base64Data = buf.toString("base64");
   }
 
-  await admin
-    .from("patient_documents")
-    .update({ ocr_status: "processing" })
-    .eq("id", doc.id);
+  // Atomic Compare-And-Swap (CAS) claim to prevent duplicate concurrent Gemini calls
+  if (!force) {
+    const staleCutoff = new Date(Date.now() - 90_000).toISOString();
+    const { data: claimed } = await admin
+      .from("patient_documents")
+      .update({ ocr_status: "processing", ocr_started_at: new Date().toISOString() })
+      .eq("id", doc.id)
+      .or(`ocr_status.is.null,ocr_status.in.(none,pending,failed),and(ocr_status.eq.processing,ocr_started_at.lt.${staleCutoff})`)
+      .select("id")
+      .maybeSingle();
+    if (!claimed) {
+      return {
+        ok: true,
+        cached: true,
+        summary: (doc.parsed_summary ?? {
+          version: 1,
+          kind: "lab_report",
+          headline: "Analysis already in progress.",
+          clinician_digest: "Analysis in progress.",
+          overall_confidence: 0,
+          provider: "pending",
+          analyzed_at: new Date().toISOString(),
+          follow_up_days: null,
+          allergies_detected: [],
+        }) as ParsedDocumentSummary,
+      };
+    }
+  } else {
+    await admin
+      .from("patient_documents")
+      .update({ ocr_status: "processing", ocr_started_at: new Date().toISOString() })
+      .eq("id", doc.id);
+  }
 
   try {
     const visionOut = await provider.extractClinicalDocument({
@@ -199,6 +228,54 @@ export async function analyzeAndCacheDocument(params: {
         parsed_at: summary.analyzed_at,
       })
       .eq("id", doc.id);
+
+    // Persist longitudinal lab observations & shadow AI usage ledger (non-blocking)
+    if (labResult && labResult.parameters.length > 0) {
+      try {
+        const obsRows = labResult.parameters.map((p) => ({
+          organization_id: doc.organization_id,
+          patient_id: doc.patient_id,
+          document_id: doc.id,
+          canonical_code: p.key,
+          raw_name_normalized: p.key,
+          system_group: p.system_group ?? "other",
+          value_numeric: p.value_numeric,
+          value_display: p.value_display,
+          unit_canonical: p.unit,
+          ref_low: p.ref_low ?? null,
+          ref_high: p.ref_high ?? null,
+          severity_tier: p.severity_tier ?? "normal",
+          pct_out_of_range: p.pct_out_of_range ?? null,
+          observed_at: labResult.report_date
+            ? new Date(labResult.report_date).toISOString()
+            : summary.analyzed_at,
+        }));
+        await admin
+          .from("patient_lab_observations")
+          .upsert(obsRows, { onConflict: "document_id,raw_name_normalized" });
+      } catch {
+        // Non-blocking if migration pending
+      }
+    }
+
+    try {
+      const billingPeriod = new Date().toISOString().slice(0, 7);
+      await admin.from("ai_usage_ledger").upsert(
+        {
+          organization_id: doc.organization_id,
+          patient_id: doc.patient_id,
+          document_id: doc.id,
+          event_type: "ocr_extract",
+          provider: visionOut.provider_used,
+          billable: true,
+          billing_period: billingPeriod,
+          idempotency_key: `ocr:${doc.id}:v1`,
+        },
+        { onConflict: "idempotency_key" }
+      );
+    } catch {
+      // Non-blocking if migration pending
+    }
 
     // Emit priority notification if critical out-of-range lab values detected
     if (criticalFlag && doc.organization_id) {

@@ -46,6 +46,8 @@ export type ParsedRxResult = {
 };
 
 export type LabParameterStatus = "normal" | "low" | "high" | "critical";
+export type LabSystemGroup = "kidney" | "blood" | "diabetes" | "lipids" | "liver" | "thyroid" | "other";
+export type LabSeverityTier = "critical" | "attention" | "borderline" | "normal";
 
 export type LabParameterItem = {
   key: string;
@@ -58,6 +60,37 @@ export type LabParameterItem = {
   delta_from_previous: string | null;
   delta_direction: "up" | "down" | "same" | null;
   patient_note: string | null;
+  system_group?: LabSystemGroup;
+  severity_tier?: LabSeverityTier;
+  pct_out_of_range?: number | null;
+  intra_normal_delta_flag?: boolean;
+  ref_low?: number | null;
+  ref_high?: number | null;
+  everyday_factors?: string | null;
+};
+
+export type LabFirstLookItem = {
+  key: string;
+  name: string;
+  system_group: LabSystemGroup;
+  value_display: string;
+  severity_tier: LabSeverityTier;
+  why: string;
+};
+
+export type LabOrganScorecard = {
+  system_group: LabSystemGroup;
+  label: string;
+  status: "steady" | "slight" | "discuss";
+  abnormal_count: number;
+  total_count: number;
+};
+
+export type LabPatternCluster = {
+  title: string;
+  summary: string;
+  supporting: string[];
+  missing_expected_tests: string[];
 };
 
 export type ParsedLabResult = {
@@ -71,6 +104,11 @@ export type ParsedLabResult = {
   abnormal_count: number;
   critical_flag: boolean;
   follow_up_cues: string[];
+  first_look_top4?: LabFirstLookItem[];
+  organ_scorecards?: LabOrganScorecard[];
+  pattern_clusters?: LabPatternCluster[];
+  lifestyle_recommendations?: string[];
+  pre_draft_patient_message?: string;
 };
 
 export type ParsedDischargeSummary = {
