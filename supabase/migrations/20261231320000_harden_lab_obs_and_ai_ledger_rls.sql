@@ -12,7 +12,8 @@ CREATE POLICY "lab_obs_select_org_members"
       WHERE a.organization_id = patient_lab_observations.organization_id
         AND a.user_id = auth.uid()
         AND a.ai = false
-        AND a.role IN ('owner', 'admin')
+        AND coalesce(a.extra->>'role', 'member') IN ('owner', 'admin')
+        AND coalesce(a.extra->>'status', 'active') <> 'inactive'
     )
     OR EXISTS (
       SELECT 1
@@ -46,6 +47,7 @@ CREATE POLICY "ai_usage_select_org_admins"
       WHERE a.organization_id = ai_usage_ledger.organization_id
         AND a.user_id = auth.uid()
         AND a.ai = false
-        AND a.role IN ('owner', 'admin')
+        AND coalesce(a.extra->>'role', 'member') IN ('owner', 'admin')
+        AND coalesce(a.extra->>'status', 'active') <> 'inactive'
     )
   );

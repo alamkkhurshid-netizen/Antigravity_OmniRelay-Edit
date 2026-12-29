@@ -58,13 +58,14 @@ export async function POST(request: Request) {
 
   const { data: agentRow } = await admin
     .from("agents")
-    .select("role")
+    .select("extra")
     .eq("organization_id", organization.id)
     .eq("user_id", user.id)
     .eq("ai", false)
     .maybeSingle();
 
-  const isClinicAdmin = agentRow?.role === "owner" || agentRow?.role === "admin";
+  const agentRole = String((agentRow?.extra as { role?: string } | null)?.role || "member");
+  const isClinicAdmin = agentRole === "owner" || agentRole === "admin";
   if (!isClinicAdmin) {
     if (!netDoc?.id) {
       return NextResponse.json(

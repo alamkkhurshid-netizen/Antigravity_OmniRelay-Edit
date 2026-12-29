@@ -36,19 +36,23 @@ function renderSparkline(points: TrendPoint[], p: LabParameterItem) {
   const rel = prev !== 0 ? Math.abs(diff / prev) : 0;
   let label: "Stable" | "Improving" | "Worsening" = "Stable";
   if (rel >= 0.03 && prev !== 0) {
-    const low = p.ref_low;
-    const high = p.ref_high;
-    if (low != null && high != null) {
-      const mid = (low + high) / 2;
-      const distPrev = Math.abs(prev - mid);
-      const distCurr = Math.abs(curr - mid);
-      label = distCurr < distPrev ? "Improving" : distCurr > distPrev ? "Worsening" : "Stable";
-    } else if (high != null) {
-      label = curr < prev ? "Improving" : "Worsening";
-    } else if (low != null) {
-      label = curr > prev ? "Improving" : "Worsening";
+    if (p.status === "normal") {
+      label = "Stable";
     } else {
-      label = p.status === "normal" ? "Improving" : "Worsening";
+      const low = p.ref_low;
+      const high = p.ref_high;
+      if (low != null && high != null) {
+        const mid = (low + high) / 2;
+        const distPrev = Math.abs(prev - mid);
+        const distCurr = Math.abs(curr - mid);
+        label = distCurr < distPrev ? "Improving" : distCurr > distPrev ? "Worsening" : "Stable";
+      } else if (high != null) {
+        label = curr < prev ? "Improving" : "Worsening";
+      } else if (low != null) {
+        label = curr > prev ? "Improving" : "Worsening";
+      } else {
+        label = "Worsening";
+      }
     }
   }
   const stroke = label === "Worsening" ? "#c92a1a" : "#0b6b62";
