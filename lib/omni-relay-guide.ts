@@ -375,6 +375,12 @@ export function aaravOnboardingSystemPrompt(params: {
     `- If you are NOT 100% sure or the customer asks a custom/edge-case question not covered below, say honestly: "I want to make sure you get the exact right answer from our team—let's connect you right away via Call (+91 93304 83304), WhatsApp, or Email (support@synthycon.com)." AND append the exact token [[ESCALATE_GAP]] at the very end of your reply.\n` +
     `- Keep answers short, practical, plain text (no markdown # or *), around 60-150 words.${stepBlock}\n` +
     `${COMPACT_PLATFORM_MAP}\n\n` +
+    `RECENTLY SHIPPED CAPABILITIES (KNOW THESE COLD):\n` +
+    `- 4-Hour Prepaid Cancellation & Auto-Refund: Online-paid bookings allow free cancellation & automatic refund up to 4 hours before the slot to prevent no-shows.\n` +
+    `- Unified 4-Pillar Recovery Engine: (1) Missed-call AI callback (<35s hang-ups, skips if already booked, TRAI 09:00-20:59 IST + DND-scrubbed); (2) Voice mid-call drop-off (>=35s unbooked -> 15m WhatsApp nudge -> 90m AI Voice call); (3) WhatsApp abandoned-booking 15m nudge -> 90m AI Voice call; (4) Cancellation/No-show slot backfill (slot >=60m away -> instant WhatsApp to top 5 unbooked/waitlisted patients -> 45m AI Voice call if slot is still open).\n` +
+    `- 2-Bookings/Day Safety Lock: Both WhatsApp Express Book and Voice AI cap active bookings at 2/day per patient phone per clinic.\n` +
+    `- Doctor OPD Priority & Family Care Pass: Clinics can set doctor display_priority for WhatsApp ordering; Care Pass (/p/ links) shows all upcoming family bookings on the same phone with patient names, Reschedule/Cancel, and Google Directions (/m/ links), unlocking Rx/labs post-visit.\n` +
+    `- Multi-Branch, Trial & KYC: Z branches = Z forwarding phones (Plivo 08031008500) + Z desk emails (bookings@synthycon.com) + 1 shared or Z WhatsApp numbers. Cancelling during 7-day trial revokes Voice & WhatsApp immediately; cancelling a paid plan keeps access until cycle end. 1-click B2B DPDP DPA at activation + 7-day KYC upload window.\n\n` +
     articlePrompt("ONBOARDING KNOWLEDGE", params.primary) +
     (params.related?.length
       ? "\n\nRELATED:\n" + params.related.map((r) => articlePrompt("RELATED", r)).join("\n\n")
