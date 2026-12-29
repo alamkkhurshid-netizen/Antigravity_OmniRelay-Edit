@@ -519,7 +519,72 @@ BEGIN
       '/app/appointments', 'demo_recovery', v_appt_cancelled, 0
     );
 
-  -- 15. Generate Rajeshwari Devi's live Care Pass URL
+  -- 15. Audio MoM Scribe Encounter + Digital Rx (Rajeshwari Devi)
+  INSERT INTO public.patient_encounters (
+    id, organization_id, patient_id, appointment_id, encounter_type, occurred_at,
+    diagnosis, clinical_note, treatment_plan, follow_up_at, follow_up_status,
+    mom_summary, transcript_text, transcript_duration_sec, share_mom_with_patient,
+    created_by, created_at, updated_at
+  ) VALUES (
+    '88888888-8888-4888-8888-888888888801',
+    v_org_id, v_pat_rajeshwari, v_appt_rajeshwari, 'consultation', v_now - interval '1 hour',
+    'T2DM, Hypertension, Mild Renal Drift (Creatinine 2.02)',
+    'Patient reports mild evening fatigue. Sugar improved (HbA1c 6.5%), Creatinine rose +26% vs 90 days ago.',
+    'Continue Metformin/Amlodipine under supervision; order Urine R/M + eGFR; avoid NSAIDs; review in 7 days.',
+    v_now + interval '7 days', 'scheduled',
+    jsonb_build_object(
+      'chief_complaint', 'Evening fatigue and 3-month renal/metabolic lab review',
+      'clinical_reasoning', 'HbA1c improved from 6.9% to 6.5%, while serum creatinine rose +26% (1.60 to 2.02 mg/dL) with Hb 9.7 g/dL.',
+      'verbal_advice_lifestyle', jsonb_build_array(
+        'Walk 15 minutes after dinner to steady post-meal sugar and triglycerides.',
+        'Pair rice or roti with extra dal, paneer, or green sabzi.',
+        'Stay hydrated as advised and avoid over-the-counter painkillers.'
+      ),
+      'warning_signs_explained', jsonb_build_array(
+        'Swelling in feet or ankles, reduced urine output, or sudden breathlessness',
+        'Persistent dizziness or severe weakness'
+      ),
+      'follow_up_plan', 'Complete Urine R/M & eGFR and return for OPD review in 7 days.',
+      'suggested_follow_up_days', 7,
+      'follow_up_case_type', 'lab_review',
+      'patient_spoken_language', 'en',
+      'recommended_tests', jsonb_build_array(
+        jsonb_build_object('test_name', 'Urine Routine & Microscopy', 'prep_days_before_visit', 1, 'prep_note', 'Morning mid-stream sample'),
+        jsonb_build_object('test_name', 'eGFR & Serum Electrolytes', 'prep_days_before_visit', 1, 'prep_note', 'Normal hydration before blood draw')
+      ),
+      'vitals_to_monitor', jsonb_build_array('Home Blood Pressure (morning & evening)', 'Fasting Blood Sugar'),
+      'sos_condition', 'Contact clinic or visit emergency if swelling, breathlessness, or severe dizziness occurs.',
+      'generated_at', to_char(v_now, 'YYYY-MM-DD"T"HH24:MI:SS"Z"'),
+      'model_used', 'gemini-2.5-flash'
+    ),
+    'Doctor: Rajeshwari ji, your HbA1c is better at 6.5%, which is encouraging. Your creatinine has drifted up to 2.02, so please avoid painkillers and do a urine routine test before next week.',
+    145, true, v_owner_id, v_now, v_now
+  )
+  ON CONFLICT (id) DO UPDATE
+    SET mom_summary = EXCLUDED.mom_summary,
+        transcript_text = EXCLUDED.transcript_text,
+        follow_up_status = EXCLUDED.follow_up_status,
+        updated_at = v_now;
+
+  INSERT INTO public.prescriptions (
+    id, organization_id, patient_id, encounter_id, appointment_id, prescription_number,
+    issued_at, status, diagnosis, advice, tests_requested, follow_up_at, version, created_by, created_at
+  ) VALUES (
+    '99999999-9999-4999-8999-999999999901',
+    v_org_id, v_pat_rajeshwari, '88888888-8888-4888-8888-888888888801', v_appt_rajeshwari, 'RX-DEMO-2026-001',
+    v_now, 'issued',
+    'T2DM, Hypertension, Mild Renal Drift',
+    'Avoid OTC NSAIDs/painkillers. Walk 15 min post-dinner. Keep hydration steady.',
+    'Urine Routine & Microscopy, eGFR, Iron Studies',
+    v_now + interval '7 days', 1, v_owner_id, v_now
+  )
+  ON CONFLICT (id) DO UPDATE
+    SET diagnosis = EXCLUDED.diagnosis,
+        advice = EXCLUDED.advice,
+        tests_requested = EXCLUDED.tests_requested,
+        follow_up_at = EXCLUDED.follow_up_at;
+
+  -- 16. Generate Rajeshwari Devi's live Care Pass URL
   v_care_session := public.create_patient_portal_session(v_org_id, '919330483304', NULL, 'all');
   RAISE NOTICE '3-MONTH POLYCLINIC DEMO SEEDED! Care Pass URL=https://synthycon.com/p/%', v_care_session->>'short_code';
 END $$;
