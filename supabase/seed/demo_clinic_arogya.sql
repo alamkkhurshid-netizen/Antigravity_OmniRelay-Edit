@@ -328,21 +328,71 @@ BEGIN
     );
   END LOOP;
 
-  -- 12. 16 WhatsApp Conversations This Month (ensure organizations_addresses FK exists first)
+  -- 12. WhatsApp Channel Live + 16 Conversations + 32 Outgoing Messages + 28 Reminder Events
+  INSERT INTO public.channel_connections (
+    organization_id, channel, provider, status, display_name, display_address, last_verified_at, created_at, updated_at
+  )
+  SELECT v_org_id, 'whatsapp', 'meta_cloud', 'live', 'Arogya Care Polyclinic', '+919330483304', v_now, v_90d, v_now
+  WHERE NOT EXISTS (
+    SELECT 1 FROM public.channel_connections WHERE organization_id = v_org_id AND channel = 'whatsapp'
+  );
+
   INSERT INTO public.organizations_addresses (organization_id, service, address, status, created_at, updated_at)
   VALUES (v_org_id, 'whatsapp', '+919330483304', 'connected', v_90d, v_now)
   ON CONFLICT DO NOTHING;
 
+  DELETE FROM public.messages WHERE organization_id = v_org_id AND organization_address = '+919330483304';
+  DELETE FROM public.reminder_events WHERE organization_id = v_org_id AND channel = 'whatsapp';
   DELETE FROM public.conversations WHERE organization_id = v_org_id AND organization_address = '+919330483304';
   FOR v_i IN 1..16 LOOP
     INSERT INTO public.conversations (
-      organization_id, service, organization_address, contact_address, name, status, extra, created_at, updated_at
+      id, organization_id, service, organization_address, contact_address, name, status, extra, created_at, updated_at
     ) VALUES (
+      ('66666666-6666-4666-8666-6666666666' || lpad(v_i::text, 2, '0'))::uuid,
       v_org_id, 'whatsapp', '+919330483304',
       CASE WHEN v_i = 1 THEN '+919330483304' ELSE '+9190000000' || lpad(v_i::text, 2, '0') END,
       v_pat_names[v_i], 'active',
       jsonb_build_object('last_intent', CASE WHEN v_i % 3 = 0 THEN 'lab_report_uploaded' WHEN v_i % 2 = 0 THEN 'appointment_confirmed' ELSE 'no_show_recovery' END),
       v_now - ((v_i % 20) || ' days')::interval, v_now - ((v_i * 3) || ' hours')::interval
+    );
+
+    -- 2 outgoing WhatsApp replies per conversation this month (32 total)
+    INSERT INTO public.messages (
+      external_id, service, organization_address, contact_address, direction, content, status, timestamp, conversation_id, organization_id, created_at, updated_at
+    ) VALUES
+      (
+        'demo_wamid_a_' || v_i, 'whatsapp', '+919330483304',
+        CASE WHEN v_i = 1 THEN '+919330483304' ELSE '+9190000000' || lpad(v_i::text, 2, '0') END,
+        'outgoing', jsonb_build_object('type','text','body','Your OPD booking at Arogya Care Polyclinic is confirmed.'),
+        jsonb_build_object('sent', v_now - (v_i || ' hours')::interval, 'delivered', v_now - (v_i || ' hours')::interval),
+        v_now - ((v_i % 15) || ' days')::interval,
+        ('66666666-6666-4666-8666-6666666666' || lpad(v_i::text, 2, '0'))::uuid, v_org_id, v_now, v_now
+      ),
+      (
+        'demo_wamid_b_' || v_i, 'whatsapp', '+919330483304',
+        CASE WHEN v_i = 1 THEN '+919330483304' ELSE '+9190000000' || lpad(v_i::text, 2, '0') END,
+        'outgoing', jsonb_build_object('type','text','body','Your Care Pass link & pre-visit instructions are ready.'),
+        jsonb_build_object('sent', v_now - (v_i || ' hours')::interval, 'read', v_now - (v_i || ' hours')::interval),
+        v_now - ((v_i % 12) || ' days')::interval,
+        ('66666666-6666-4666-8666-6666666666' || lpad(v_i::text, 2, '0'))::uuid, v_org_id, v_now, v_now
+      );
+  END LOOP;
+
+  -- 28 WhatsApp Reminders sent this month
+  FOR v_i IN 1..28 LOOP
+    INSERT INTO public.reminder_events (
+      organization_id, appointment_id, event_type, scheduled_for, channel, recipient, status, attempts, sent_at, delivered_at, created_at, updated_at
+    ) VALUES (
+      v_org_id,
+      ('55555555-5555-4555-8555-5555555555' || lpad(v_i::text, 2, '0'))::uuid,
+      CASE WHEN v_i % 2 = 0 THEN 't_minus_2h' ELSE 't_minus_24h' END,
+      v_now - ((v_i % 22) || ' days')::interval,
+      'whatsapp',
+      CASE WHEN v_i = 1 THEN '+919330483304' ELSE '+9190000000' || lpad(v_i::text, 2, '0') END,
+      'sent', 1,
+      v_now - ((v_i % 22) || ' days')::interval,
+      v_now - ((v_i % 22) || ' days')::interval,
+      v_now, v_now
     );
   END LOOP;
 
