@@ -79,12 +79,22 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Too many voice previews. Please wait a minute." }, { status: 429 });
   }
 
+  const spokenText = text.replace(/\b(?:synthycon|synthecon|synthia\s+corner)\b/gi, "Sin-thi-kon");
   const langCfg = LANG_MAP[langKey] || LANG_MAP.English;
   const preset = VOICE_PRESETS[presetKey] || VOICE_PRESETS.maya_female;
 
-  // 1. Try Cartesia Sonic-3 (live production voice engine)
-  const cartesiaKey = process.env.CARTESIA_API_KEY?.trim();
-  if (cartesiaKey) {
+  const cacheResult = (result: { audioDataUrl: string; engine: string }) => {
+    if (ttsPreviewCache.size >= 80) {
+      const oldest = ttsPreviewCache.keys().next().value;
+      if (oldest) ttsPreviewCache.delete(oldest);
+    }
+    ttsPreviewCache.set(cacheKey, result);
+    return NextResponse.json(result);
+  };
+
+  const tryCartesia = async () => {
+    const cartesiaKey = process.env.CARTESIA_API_KEY?.trim();
+    if (!cartesiaKey) return null;
     try {
       const cRes = await fetch("https://api.cartesia.ai/tts/bytes", {
         method: "POST",
@@ -96,7 +106,7 @@ export async function POST(request: Request) {
         },
         body: JSON.stringify({
           model_id: "sonic-3",
-          transcript: text,
+          transcript: spokenText,
           voice: { mode: "id", id: preset.cartesiaId },
           output_format: { container: "mp3", bit_rate: 128000, sample_rate: 44100 },
           language: langCfg.cartesia,
@@ -106,16 +116,7 @@ export async function POST(request: Request) {
       if (cRes.ok) {
         const buf = Buffer.from(await cRes.arrayBuffer());
         if (buf.byteLength > 256) {
-          const result = {
-            audioDataUrl: `data:audio/mp3;base64,${buf.toString("base64")}`,
-            engine: "cartesia",
-          };
-          if (ttsPreviewCache.size >= 80) {
-            const oldest = ttsPreviewCache.keys().next().value;
-            if (oldest) ttsPreviewCache.delete(oldest);
-          }
-          ttsPreviewCache.set(cacheKey, result);
-          return NextResponse.json(result);
+          return { audioDataUrl: `data:audio/mp3;base64,${buf.toString("base64")}`, engine: "cartesia" };
         }
       } else {
         console.warn("[voice-preview] Cartesia status:", cRes.status);
@@ -123,11 +124,12 @@ export async function POST(request: Request) {
     } catch (cErr) {
       console.warn("[voice-preview] Cartesia fallback triggered:", cErr instanceof Error ? cErr.message : String(cErr));
     }
-  }
+    return null;
+  };
 
-  // 2. Fallback: Sarvam bulbul:v3
-  const sarvamKey = process.env.SARVAM_API_KEY?.trim();
-  if (sarvamKey) {
+  const trySarvam = async () => {
+    const sarvamKey = process.env.SARVAM_API_KEY?.trim();
+    if (!sarvamKey) return null;
     try {
       const sRes = await fetch("https://api.sarvam.ai/text-to-speech", {
         method: "POST",
@@ -137,7 +139,7 @@ export async function POST(request: Request) {
           "api-subscription-key": sarvamKey,
         },
         body: JSON.stringify({
-          text,
+          text: spokenText,
           target_language_code: langCfg.sarvam,
           speaker: preset.sarvamSpeaker,
           model: "bulbul:v3",
@@ -151,16 +153,7 @@ export async function POST(request: Request) {
         const sJson = (await sRes.json().catch(() => ({}))) as { audios?: string[] };
         const b64 = sJson.audios?.[0];
         if (b64) {
-          const result = {
-            audioDataUrl: `data:audio/mp3;base64,${b64}`,
-            engine: "sarvam",
-          };
-          if (ttsPreviewCache.size >= 80) {
-            const oldest = ttsPreviewCache.keys().next().value;
-            if (oldest) ttsPreviewCache.delete(oldest);
-          }
-          ttsPreviewCache.set(cacheKey, result);
-          return NextResponse.json(result);
+          return { audioDataUrl: `data:audio/mp3;base64,${b64}`, engine: "sarvam" };
         }
       } else {
         console.warn("[voice-preview] Sarvam status:", sRes.status);
@@ -168,7 +161,15 @@ export async function POST(request: Request) {
     } catch (sErr) {
       console.warn("[voice-preview] Sarvam fallback triggered:", sErr instanceof Error ? sErr.message : String(sErr));
     }
-  }
+    return null;
+  };
+
+  // Aarav prefers native Indian English male (Sarvam bulbul:v3 en-IN / abhilash) first, Cartesia fallback
+  const primaryResult = presetKey === "aarav_male" ? await trySarvam() : await tryCartesia();
+  if (primaryResult) return cacheResult(primaryResult);
+
+  const fallbackResult = presetKey === "aarav_male" ? await tryCartesia() : await trySarvam();
+  if (fallbackResult) return cacheResult(fallbackResult);
 
   return NextResponse.json({ audioDataUrl: null, engine: "browser_speech" });
 }
