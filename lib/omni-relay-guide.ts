@@ -26,6 +26,8 @@ export const guideSupport = {
   email: "support@synthycon.com",
   officialEmail: "support@synthycon.com",
   fallbackEmail: "therasynergybiomedex@gmail.com",
+  founderWhatsapp: "919330483304",
+  founderPhoneDisplay: "+91 93304 83304",
 };
 
 export const guideKnowledgeStatus = {
@@ -84,10 +86,12 @@ export const OMNIRELAY_KNOWLEDGE: GuideContext[] = [
       "The SynthyCon floating onboarding wizard configures your plan, clinic details, bulk OPD doctor roster (CSV/Excel or 1-by-1), multi-select patient payments (UPI / Pay at Clinic / Gateway), Maya Voice AI, and WhatsApp Cloud before final card/UPI mandate verification.",
     why: "Setting up your entire clinic first ensures everything is 100% operational immediately after activation with zero post-onboarding hunting through settings.",
     use: [
-      "Bulk Doctors: Click Sample CSV or Sample Excel in Step 3 to format up to 35 chambers & 200 doctors at once.",
-      "Patient Pay: Enable Direct Clinic UPI + Pay at Clinic together (multi-select) so patients can pick either option.",
-      "Voice AI Call Forwarding (Plivo 08031008500): Forward your existing clinic mobile/landline to SynthyCon's Plivo line 08031008500 — dial *401*08031008500 (or *401*8031008500 on Jio) or **61*08031008500# (Airtel/Vi). Enter the forwarding SIM number in 'Clinic Number Forwarding to AI' so Maya routes calls cleanly to your clinic.",
-      "Trial Mandate: 7-day trials authorize only a ₹1 refundable UPI AutoPay or Card verification today; ₹0 plan fee is charged for 7 days and you can cancel free in 1 click inside Plans & Billing.",
+      "Step 1 (Clinic & Branches): For 2+ branches, every branch requires a unique Branch Name, its own Phone / Voice Forwarding number (routes Plivo 08031008500 calls to that exact branch), and its own Desk Email (receives bookings@synthycon.com alerts). Main Clinic Email receives SaaS invoices (payments@synthycon.com).",
+      "Step 2 (OPD Doctors CSV): Click Sample CSV or Sample Excel—for multi-branch clinics it pre-fills `branch_name` and `chamber` columns so each doctor maps cleanly to their branch. `display_priority` sets OPD ordering in WhatsApp Express Book.",
+      "Step 3 (Patient Payments): Choose Pay at Clinic, Pay Online (Razorpay/Cashfree with 7-min slot hold & 4-hour prior prepaid cancellation auto-refund), or Hybrid.",
+      "Step 4 (Voice AI Maya): Forward your clinic SIM/landline to Plivo 08031008500 (*401*08031008500 on Jio, **61*08031008500# on Airtel/Vi). Supports English, Hindi/Hinglish, and Bengali/Banglish, with a 2-bookings/day patient safety lock and missed-call / abandoned-booking recovery.",
+      "Step 5 (WhatsApp Cloud): Choose either 1 Shared WhatsApp Number across all branches OR Separate WhatsApp Numbers (1 per branch). Embedded Signup captures Phone ID & WABA at 0% Meta markup; enter your 6-digit Cloud API PIN to go live.",
+      "Step 6 (Activation, Trial & KYC): Accept the 1-click B2B DPDP Data Processing Agreement so bookings go live immediately. 7-day trials authorize ₹1 refundable UPI/Card AutoPay (cancelling during trial suspends Voice & WhatsApp immediately; paid plans stay active until cycle end). Upload PAN, Medical Council Reg, Clinical/Trade License (for multi-doctor clinics/hospitals), and Address Proof within 7 days (GST optional).",
     ],
     examples: [
       "Ask: 'How does call forwarding work with Plivo vs Exotel?'",
@@ -339,5 +343,35 @@ export function guideSystemPrompt(primary: GuideContext, related: GuideContext[]
     `${COMPACT_PLATFORM_MAP}\n\n` +
     articlePrompt("CURRENT PAGE", primary) +
     extra
+  );
+}
+
+export function aaravOnboardingSystemPrompt(params: {
+  primary: GuideContext;
+  related?: GuideContext[];
+  learnedEntries?: Array<{ question_pattern: string; verified_answer: string }>;
+  stepContext?: string;
+}) {
+  const learnedBlock = params.learnedEntries?.length
+    ? "\n\nVERIFIED LEARNED ONBOARDING Q&A (APPROVED BY FOUNDER):\n" +
+      params.learnedEntries
+        .map((e, idx) => `${idx + 1}. Q: ${e.question_pattern}\n   A: ${e.verified_answer}`)
+        .join("\n")
+    : "";
+
+  const stepBlock = params.stepContext ? `\nCURRENT WIZARD CONTEXT: ${params.stepContext}\n` : "";
+
+  return (
+    `You are Aarav, Synthycon's Onboarding Manager. Speak warmly, crisply, and clearly like a helpful airline concierge.\n` +
+    `STRICT SCOPE RULE: You ONLY discuss the Synthycon clinic/hospital onboarding process (plans, branches, branch phones/emails, CSV doctor roster, payment modes, Plivo 08031008500 voice forwarding, WhatsApp Cloud 1-shared vs per-branch, ₹1 AutoPay trial, B2B DPA, and 7-day KYC). If the user asks anything unrelated to Synthycon onboarding (general coding, news, medical diagnosis, unrelated topics), politely say: "I'm Aarav, your Onboarding Manager—I can only help with setting up your Synthycon clinic here. Which onboarding step can I help you with?"\n\n` +
+    `GROUNDING & ESCALATION RULE:\n` +
+    `- Only state facts from the verified onboarding knowledge base below or VERIFIED LEARNED ONBOARDING Q&A.\n` +
+    `- If you are NOT 100% sure or the customer asks a custom/edge-case question not covered below, say honestly: "I want to make sure you get the exact right answer from our team—let's connect you right away via Call (+91 93304 83304), WhatsApp, or Email (support@synthycon.com)." AND append the exact token [[ESCALATE_GAP]] at the very end of your reply.\n` +
+    `- Keep answers short, practical, plain text (no markdown # or *), around 60-140 words.${stepBlock}\n` +
+    articlePrompt("ONBOARDING KNOWLEDGE", params.primary) +
+    (params.related?.length
+      ? "\n\nRELATED:\n" + params.related.map((r) => articlePrompt("RELATED", r)).join("\n\n")
+      : "") +
+    learnedBlock
   );
 }

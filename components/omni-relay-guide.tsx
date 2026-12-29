@@ -54,10 +54,29 @@ interface ExecutedProposalSummary {
 type Message = {
   role: "user" | "model";
   text: string;
+  needsEscalation?: boolean;
   proposals?: PendingProposal[];
   executedMap?: Record<string, ExecutedProposalSummary>;
   dismissedMap?: Record<string, boolean>;
 };
+
+const AARAV_FLIGHT_GREETING =
+  "Welcome aboard Synthycon! I'm Aarav, your Onboarding Manager. Over the next few minutes, I'll guide you through setting up your clinic branches, doctor roster, WhatsApp Cloud, and Maya AI Voice—ask me anything about onboarding anytime.";
+
+function AaravBubbleMark({ className = "size-6" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 36 36" fill="none" aria-hidden="true" className={className}>
+      <path
+        d="M18 3C9.716 3 3 9.716 3 18C3 26.284 9.716 33 18 33H31C32.105 33 33 32.105 33 31V18C33 9.716 26.284 3 18 3Z"
+        fill="#5438FF"
+      />
+      <path
+        d="M22.2 13.4C20.9 12.2 19.1 11.7 17.2 12C14.7 12.4 13 14.3 13 16.5C13 18.8 14.9 20 17.7 20.5C19.8 20.9 20.8 21.5 20.8 22.6C20.8 23.8 19.5 24.6 17.7 24.6C15.9 24.6 14.4 23.9 13.4 22.8L11.5 25C12.9 26.5 15.1 27.3 17.6 27.3C21.3 27.3 23.8 25.4 23.8 22.4C23.8 19.7 21.8 18.3 18.6 17.7C16.7 17.3 15.9 16.9 15.9 15.9C15.9 14.9 16.8 14.3 18.2 14.3C19.5 14.3 20.6 14.8 21.4 15.6L22.2 13.4Z"
+        fill="white"
+      />
+    </svg>
+  );
+}
 
 type GuideNavAction = { label: string; href: string };
 
@@ -95,16 +114,24 @@ export function SynthyconGuide({
   guideOnly?: boolean;
 }) {
   const pathname = usePathname();
+  const isOnboardingPage = Boolean(pathname?.startsWith("/onboarding"));
   const context = guideContextForPath(pathname);
-  const supportHref = `mailto:${guideSupport.email}?subject=${encodeURIComponent(`Synthycon Guide support — ${context.title}`)}`;
+  const supportHref = `mailto:${guideSupport.email}?subject=${encodeURIComponent(
+    isOnboardingPage ? "Synthycon Onboarding Help (Aarav Escalation)" : `Synthycon Guide support — ${context.title}`
+  )}`;
 
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState<"copilot" | "guide">(!guideOnly && copilotAllowed ? "copilot" : "guide");
-  const [voiceSpeak, setVoiceSpeak] = useState(false);
+  const [voiceSpeak, setVoiceSpeak] = useState(isOnboardingPage);
 
   const [question, setQuestion] = useState("");
   const [copilotMessages, setCopilotMessages] = useState<Message[]>([]);
-  const [guideMessages, setGuideMessages] = useState<Message[]>([]);
+  const [guideMessages, setGuideMessages] = useState<Message[]>(() =>
+    isOnboardingPage ? [{ role: "model", text: AARAV_FLIGHT_GREETING }] : []
+  );
+  const [nudgeBubble, setNudgeBubble] = useState<string>("");
+  const [nudgeCount, setNudgeCount] = useState(0);
+  const greetedRef = useRef(false);
   const [busy, setBusy] = useState(false);
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
   const [error, setError] = useState("");
@@ -249,14 +276,16 @@ export function SynthyconGuide({
         if (done || unmountedRef.current) break;
         const chunk = decoder.decode(chunkBytes, { stream: true });
         fullReply += chunk;
+        const hasGap = fullReply.includes("[[ESCALATE_GAP]]");
+        const cleanChunkText = fullReply.replace(/\[\[ESCALATE_GAP\]\]/g, "").trim();
         setList((current) =>
           current.map((item, index) =>
-            index === current.length - 1 ? { ...item, text: item.text + chunk } : item
+            index === current.length - 1 ? { ...item, text: cleanChunkText, needsEscalation: hasGap } : item
           )
         );
       }
       if (!unmountedRef.current && spokenReply) {
-        speakText(fullReply.replace(/\[\[GO:[^\]]+\]\]/g, ""));
+        speakText(fullReply.replace(/\[\[ESCALATE_GAP\]\]/g, "").replace(/\[\[GO:[^\]]+\]\]/g, ""));
       }
     } catch (caught) {
       if (unmountedRef.current) return;
@@ -273,6 +302,40 @@ export function SynthyconGuide({
     askRef.current = ask;
     modeRef.current = mode;
   });
+
+  // Flight-attendant auto-greeting & 60-second inactivity nudge strictly on /onboarding
+  useEffect(() => {
+    if (!isOnboardingPage) return;
+    if (!greetedRef.current) {
+      greetedRef.current = true;
+      setNudgeBubble("Welcome to Synthycon! I'm Aarav, your Onboarding Manager.");
+      if (voiceSpeak) {
+        speakText(AARAV_FLIGHT_GREETING);
+      }
+    }
+
+    let timerId: number | null = null;
+    const resetTimer = () => {
+      if (timerId) window.clearTimeout(timerId);
+      if (nudgeCount >= 2 || busy || recording) return;
+      timerId = window.setTimeout(() => {
+        if (unmountedRef.current || busy || recording) return;
+        setNudgeCount((c) => c + 1);
+        const nudgeText =
+          "Need a hand with this onboarding step? Ask Aarav anytime—I can explain fields, CSV columns, or WhatsApp & Voice setup.";
+        setNudgeBubble(nudgeText);
+        if (voiceSpeak) speakText(nudgeText);
+      }, 60_000);
+    };
+
+    resetTimer();
+    const events = ["pointerdown", "keydown", "input", "focus"];
+    for (const ev of events) window.addEventListener(ev, resetTimer, { passive: true });
+    return () => {
+      if (timerId) window.clearTimeout(timerId);
+      for (const ev of events) window.removeEventListener(ev, resetTimer);
+    };
+  }, [isOnboardingPage, nudgeCount, busy, recording, voiceSpeak]);
 
   async function handleConfirmProposal(msgIndex: number, proposal: PendingProposal) {
     if (confirmingId) return;
@@ -458,17 +521,59 @@ export function SynthyconGuide({
 
   return (
     <>
+      {isOnboardingPage && !open && nudgeBubble && (
+        <div className="fixed bottom-32 right-4 lg:bottom-16 z-[64] max-w-[270px] rounded-2xl border border-[#5438FF]/30 bg-white px-3.5 py-2.5 text-xs text-slate-800 shadow-lg">
+          <div className="flex items-start justify-between gap-2">
+            <span className="font-semibold text-[#5438FF]">Aarav · Onboarding Manager</span>
+            <button
+              type="button"
+              onClick={() => setNudgeBubble("")}
+              className="text-slate-400 hover:text-slate-600 cursor-pointer"
+              aria-label="Dismiss greeting"
+            >
+              <X className="size-3.5" />
+            </button>
+          </div>
+          <p className="mt-1 text-[11px] leading-snug text-slate-600">{nudgeBubble}</p>
+          <div className="mt-2 flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setVoiceSpeak(true);
+                speakText(AARAV_FLIGHT_GREETING);
+                setOpen(true);
+                setNudgeBubble("");
+              }}
+              className="rounded-lg bg-[#5438FF] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#4329e0] cursor-pointer"
+            >
+              Hear Welcome &amp; Chat
+            </button>
+          </div>
+        </div>
+      )}
+
       <button
         type="button"
         className="fixed bottom-20 right-4 z-[65] lg:bottom-4 flex items-center gap-2 rounded-full border border-slate-700/70 bg-slate-900/95 px-3.5 py-2 text-white shadow-lg transition-all duration-200 hover:-translate-y-0.5 hover:bg-slate-800 hover:shadow-xl cursor-pointer backdrop-blur-sm"
-        onClick={() => setOpen(true)}
-        aria-label="AI Copilot & Guide — Open Synthycon Guide"
+        onClick={() => {
+          setOpen(true);
+          setNudgeBubble("");
+        }}
+        aria-label={isOnboardingPage ? "Open Aarav Onboarding Manager" : "AI Copilot & Guide — Open Synthycon Guide"}
       >
-        <div className="grid size-6 place-items-center rounded-full bg-gradient-to-br from-[#2E37A4] to-[#0F766E]">
-          <Sparkles aria-hidden="true" className="size-3.5 text-white" />
-        </div>
+        {isOnboardingPage ? (
+          <AaravBubbleMark className="size-6 shrink-0" />
+        ) : (
+          <div className="grid size-6 place-items-center rounded-full bg-gradient-to-br from-[#2E37A4] to-[#0F766E]">
+            <Sparkles aria-hidden="true" className="size-3.5 text-white" />
+          </div>
+        )}
         <span className="text-xs font-bold tracking-tight">
-          {guideOnly ? "Need Help? Ask AI Guide" : "AI Copilot & Guide"}
+          {isOnboardingPage
+            ? "Aarav · Onboarding Manager"
+            : guideOnly
+              ? "Need Help? Ask AI Guide"
+              : "AI Copilot & Guide"}
         </span>
       </button>
 
@@ -509,19 +614,31 @@ export function SynthyconGuide({
             </div>
 
             <div className="flex items-center gap-3">
-              <span className="grid size-10 shrink-0 place-items-center rounded-xl border border-indigo-100 bg-indigo-50 text-indigo-600">
-                {mode === "copilot" ? (
-                  <Bot aria-hidden="true" className="size-5 text-[#0F766E]" />
-                ) : (
-                  <BookOpenCheck aria-hidden="true" className="size-5" />
-                )}
-              </span>
+              {isOnboardingPage ? (
+                <AaravBubbleMark className="size-10 shrink-0" />
+              ) : (
+                <span className="grid size-10 shrink-0 place-items-center rounded-xl border border-indigo-100 bg-indigo-50 text-indigo-600">
+                  {mode === "copilot" ? (
+                    <Bot aria-hidden="true" className="size-5 text-[#0F766E]" />
+                  ) : (
+                    <BookOpenCheck aria-hidden="true" className="size-5" />
+                  )}
+                </span>
+              )}
               <div className="pr-14">
                 <span className="mb-0.5 block text-xs font-bold uppercase tracking-widest text-[#2E37A4]">
-                  {mode === "copilot" ? "Clinic AI Copilot (Voice + Text)" : "Synthycon Guide"}
+                  {isOnboardingPage
+                    ? "Aarav · Onboarding Manager"
+                    : mode === "copilot"
+                      ? "Clinic AI Copilot (Voice + Text)"
+                      : "Synthycon Guide"}
                 </span>
                 <h2 className="text-base font-bold leading-tight text-slate-900">
-                  {mode === "copilot" ? "Ask clinic data, balances or run actions." : "Practical help, in context."}
+                  {isOnboardingPage
+                    ? "Live voice & step-by-step onboarding help."
+                    : mode === "copilot"
+                      ? "Ask clinic data, balances or run actions."
+                      : "Practical help, in context."}
                 </h2>
               </div>
             </div>
@@ -978,25 +1095,59 @@ export function SynthyconGuide({
                 </div>
               )}
 
-              <div className="flex items-center justify-between pt-1">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setTicketSubject(question.trim() || `Inquiry regarding ${context.title}`);
-                    setTicketOpen(true);
-                  }}
-                  className="flex items-center gap-1.5 text-xs font-semibold text-[#2E37A4] hover:underline cursor-pointer"
-                >
-                  <LifeBuoy className="size-3.5" />
-                  <span>Raise Support Ticket</span>
-                </button>
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                {isOnboardingPage ? (
+                  <div className="flex flex-wrap items-center gap-1.5 w-full">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setTicketSubject(`Callback Request (+91 93304 83304) — Onboarding`);
+                        setTicketOpen(true);
+                      }}
+                      className="inline-flex items-center gap-1 rounded-lg bg-[#5438FF] px-2.5 py-1 text-[11px] font-bold text-white hover:bg-[#4329e0] cursor-pointer"
+                    >
+                      <PhoneCall className="size-3" />
+                      <span>Call Me (Default)</span>
+                    </button>
+                    <a
+                      href={`https://wa.me/919330483304?text=${encodeURIComponent(
+                        `Hi Synthycon Team, I need help with clinic onboarding (${question.trim() || "Setup assistance"}).`
+                      )}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-emerald-700"
+                    >
+                      <span>WhatsApp</span>
+                    </a>
+                    <a
+                      href={supportHref}
+                      className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
+                    >
+                      <span>Email support@synthycon.com</span>
+                    </a>
+                  </div>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setTicketSubject(question.trim() || `Inquiry regarding ${context.title}`);
+                        setTicketOpen(true);
+                      }}
+                      className="flex items-center gap-1.5 text-xs font-semibold text-[#2E37A4] hover:underline cursor-pointer"
+                    >
+                      <LifeBuoy className="size-3.5" />
+                      <span>Raise Support Ticket</span>
+                    </button>
 
-                <div className="flex items-center gap-1.5 text-xs text-slate-500">
-                  <ShieldCheck className="size-3.5 text-slate-400" />
-                  <a href={supportHref} className="font-semibold text-slate-600 hover:text-[#2E37A4] hover:underline">
-                    Email support
-                  </a>
-                </div>
+                    <div className="flex items-center gap-1.5 text-xs text-slate-500">
+                      <ShieldCheck className="size-3.5 text-slate-400" />
+                      <a href={supportHref} className="font-semibold text-slate-600 hover:text-[#2E37A4] hover:underline">
+                        Email support
+                      </a>
+                    </div>
+                  </>
+                )}
               </div>
             </div>
           )}

@@ -49,6 +49,10 @@ export default async function OemLayout({ children }: { children: React.ReactNod
               <ShieldAlert className="size-4 text-[#1bc5a8]" />
               KYC &amp; Compliance
             </Link>
+            <Link href="/oem/knowledge" className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-semibold text-slate-300 hover:bg-slate-800 hover:text-white transition-colors">
+              <Users className="size-4 text-indigo-400" />
+              Aarav KB &amp; Gaps
+            </Link>
             <Link href="/oem/billing" className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-semibold text-slate-300 hover:bg-slate-800 hover:text-white transition-colors">
               <CreditCard className="size-4 text-slate-400" />
               Operational Billing

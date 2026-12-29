@@ -1,6 +1,11 @@
 import { NextResponse } from "next/server";
 import { getWorkspace } from "@/lib/workspace";
-import { guideContextForConversation, guideSystemPrompt } from "@/lib/omni-relay-guide";
+import { createAdminClient } from "@/lib/supabase/admin";
+import {
+  aaravOnboardingSystemPrompt,
+  guideContextForConversation,
+  guideSystemPrompt,
+} from "@/lib/omni-relay-guide";
 import { fetchWithGeminiFallback } from "@/lib/ai/model-resolver";
 
 type ChatTurn = { role?: string; text?: string };
@@ -46,6 +51,7 @@ export async function POST(request: Request) {
   const payload = (await request.json().catch(() => ({}))) as {
     question?: string;
     pathname?: string;
+    stepContext?: string;
     history?: ChatTurn[];
   };
   const question = String(payload.question ?? "").trim();
@@ -61,12 +67,41 @@ export async function POST(request: Request) {
     );
   }
 
+  const pathname = String(payload.pathname ?? "");
+  const isOnboarding = pathname.startsWith("/onboarding");
   const history = Array.isArray(payload.history) ? payload.history.slice(-6).map(cleanTurn).filter(Boolean) : [];
   const guide = guideContextForConversation(
-    String(payload.pathname ?? ""),
+    pathname,
     question,
     Array.isArray(payload.history) ? payload.history.slice(-6) : []
   );
+
+  let learnedEntries: Array<{ question_pattern: string; verified_answer: string }> = [];
+  if (isOnboarding) {
+    try {
+      const admin = createAdminClient();
+      const { data: kbRows } = await admin
+        .from("onboarding_agent_kb")
+        .select("question_pattern, verified_answer")
+        .eq("status", "approved")
+        .not("verified_answer", "is", null)
+        .order("asked_count", { ascending: false })
+        .limit(40);
+      learnedEntries = (kbRows ?? []) as Array<{ question_pattern: string; verified_answer: string }>;
+    } catch {
+      // Non-blocking if migration pending
+    }
+  }
+
+  const systemText = isOnboarding
+    ? aaravOnboardingSystemPrompt({
+        primary: guide.primary,
+        related: guide.related,
+        learnedEntries,
+        stepContext: typeof payload.stepContext === "string" ? payload.stepContext.slice(0, 300) : undefined,
+      })
+    : guideSystemPrompt(guide.primary, guide.related);
+
   const contents = [...history, { role: "user", parts: [{ text: question }] }];
 
   const { response: upstream } = await fetchWithGeminiFallback({
@@ -75,7 +110,7 @@ export async function POST(request: Request) {
     buildUrl: (m) =>
       `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:streamGenerateContent?alt=sse`,
     body: {
-      systemInstruction: { parts: [{ text: guideSystemPrompt(guide.primary, guide.related) }] },
+      systemInstruction: { parts: [{ text: systemText }] },
       contents,
       generationConfig: { temperature: 0.1, maxOutputTokens: 900 },
     },
@@ -88,6 +123,7 @@ export async function POST(request: Request) {
   const reader = upstream.body.getReader();
   const decoder = new TextDecoder();
   let buffer = "";
+  let fullReply = "";
 
   const emitEvents = (controller: ReadableStreamDefaultController<Uint8Array>, final = false) => {
     const events = buffer.split(/\r?\n\r?\n/);
@@ -98,7 +134,10 @@ export async function POST(request: Request) {
         if (!line.startsWith("data:")) continue;
         try {
           const text = textFromGeminiEvent(JSON.parse(line.slice(5).trim()));
-          if (text) controller.enqueue(encoder.encode(text));
+          if (text) {
+            fullReply += text;
+            controller.enqueue(encoder.encode(text));
+          }
         } catch {
           /* Ignore malformed upstream event. */
         }
@@ -113,6 +152,21 @@ export async function POST(request: Request) {
         buffer += decoder.decode();
         emitEvents(controller, true);
         controller.close();
+        if (isOnboarding && fullReply.includes("[[ESCALATE_GAP]]")) {
+          void (async () => {
+            try {
+              const admin = createAdminClient();
+              await admin.from("onboarding_agent_kb").insert({
+                question_pattern: question.slice(0, 500),
+                step_id: typeof payload.stepContext === "string" ? payload.stepContext.slice(0, 80) : "onboarding",
+                status: "gap_pending",
+                sample_user_phone: user?.phone || user?.email || null,
+              });
+            } catch {
+              // Non-blocking knowledge gap capture
+            }
+          })();
+        }
         return;
       }
       buffer += decoder.decode(value, { stream: true });

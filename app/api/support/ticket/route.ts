@@ -70,10 +70,11 @@ export async function POST(request: Request) {
       }
     }
 
-    // Dispatch email notification to founder / support inbox if Resend is configured
+    // Dispatch email notification to support@synthycon.com + founder inbox
     const supportInbox = process.env.FOUNDER_ALERT_EMAIL || "connect@synthycon.com";
+    const recipients = Array.from(new Set(["support@synthycon.com", supportInbox]));
     await sendEmail({
-      to: [supportInbox],
+      to: recipients,
       replyTo: email || undefined,
       subject: `[Synthycon Support ${ticketNumber}] ${subject} (${priority.toUpperCase()})`,
       templateId: "support_ticket",
@@ -91,6 +92,29 @@ export async function POST(request: Request) {
         </div>
       `,
     });
+
+    // Send instant WhatsApp alert to founder/onboarding desk (+91 93304 83304)
+    const waToken = (process.env.META_SYSTEM_USER_ACCESS_TOKEN || process.env.WHATSAPP_SYSTEM_TOKEN || "").trim();
+    const waPhoneId = (process.env.SYNTHYCON_WABA_PHONE_NUMBER_ID || process.env.META_WA_PHONE_NUMBER_ID || "").trim();
+    if (waToken && waPhoneId) {
+      const founderWa = (process.env.FOUNDER_ALERT_WHATSAPP || "919330483304").replace(/\D/g, "");
+      await fetch(`https://graph.facebook.com/v21.0/${waPhoneId}/messages`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${waToken}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          messaging_product: "whatsapp",
+          recipient_type: "individual",
+          to: founderWa,
+          type: "text",
+          text: {
+            body: `🚨 *${ticketNumber}* (${pathname})\nClinic: ${organization?.name || "New Clinic"}\nUser: ${name || email} ${phone ? `(${phone})` : ""}\nIssue: ${message.slice(0, 350)}`,
+          },
+        }),
+      }).catch(() => null);
+    }
 
     return NextResponse.json({
       success: true,
