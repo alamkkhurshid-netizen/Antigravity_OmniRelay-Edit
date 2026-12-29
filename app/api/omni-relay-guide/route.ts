@@ -6,6 +6,7 @@ import {
   guideContextForConversation,
   guideSystemPrompt,
 } from "@/lib/omni-relay-guide";
+import { retrieveAaravTrainingMatches } from "@/lib/aarav-training-150";
 import { fetchWithGeminiFallback } from "@/lib/ai/model-resolver";
 
 type ChatTurn = { role?: string; text?: string };
@@ -93,12 +94,24 @@ export async function POST(request: Request) {
     }
   }
 
+  const rawHistory = Array.isArray(payload.history) ? payload.history.slice(-6) : [];
+  const stepContext = typeof payload.stepContext === "string" ? payload.stepContext.slice(0, 300) : undefined;
+  const trainingEntries = isOnboarding
+    ? retrieveAaravTrainingMatches({
+        question,
+        stepContext,
+        history: rawHistory,
+        limit: 8,
+      })
+    : [];
+
   const systemText = isOnboarding
     ? aaravOnboardingSystemPrompt({
         primary: guide.primary,
         related: guide.related,
         learnedEntries,
-        stepContext: typeof payload.stepContext === "string" ? payload.stepContext.slice(0, 300) : undefined,
+        trainingEntries,
+        stepContext,
       })
     : guideSystemPrompt(guide.primary, guide.related);
 

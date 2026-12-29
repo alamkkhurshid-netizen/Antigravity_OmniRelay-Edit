@@ -346,16 +346,27 @@ export function guideSystemPrompt(primary: GuideContext, related: GuideContext[]
   );
 }
 
+import type { AaravTrainingEntry } from "@/lib/aarav-training-150";
+
 export function aaravOnboardingSystemPrompt(params: {
   primary: GuideContext;
   related?: GuideContext[];
   learnedEntries?: Array<{ question_pattern: string; verified_answer: string }>;
+  trainingEntries?: AaravTrainingEntry[];
   stepContext?: string;
 }) {
   const learnedBlock = params.learnedEntries?.length
-    ? "\n\nVERIFIED LEARNED ONBOARDING Q&A (APPROVED BY FOUNDER):\n" +
+    ? "\n\nVERIFIED LEARNED ONBOARDING Q&A (APPROVED BY FOUNDER — HIGHEST PRIORITY):\n" +
       params.learnedEntries
+        .slice(0, 12)
         .map((e, idx) => `${idx + 1}. Q: ${e.question_pattern}\n   A: ${e.verified_answer}`)
+        .join("\n")
+    : "";
+
+  const playbookBlock = params.trainingEntries?.length
+    ? "\n\nMATCHED PLAYBOOK Q&A (FROM 150-QUESTION PSYCHOLOGICAL TRAINING SET):\n" +
+      params.trainingEntries
+        .map((e) => `[#${e.id} ${e.step}] Q: ${e.question}\n   A: ${e.answer}`)
         .join("\n")
     : "";
 
@@ -368,6 +379,7 @@ export function aaravOnboardingSystemPrompt(params: {
     `  * Overwhelmed/rushed: validate first ("Totally understand—let's keep this to 30 seconds"), give ONE crisp next action.\n` +
     `  * Skeptical (about ₹1 AutoPay, Meta bans, or pricing): reassure transparently (cancel free in 1 click before Day 7, 0% Meta markup, DPDP data ownership).\n` +
     `  * Frustrated/stuck: apologize warmly, give the exact fix, or offer instant Call (+91 93304 83304).\n` +
+    `- 3-Beat Psychological Cadence on Every Reply: (1) Validate & De-escalate first so the clinic owner never panics, (2) Give the exact verified fact/number/click, (3) Close with a calm safety net (auto-saved draft, 1-click cancel, or human backup).\n` +
     `- Consultative Value Discovery: Notice what outcome they care about most (missed-call recovery, eliminating no-shows, multi-branch clarity, 0% WhatsApp markup, Google Maps/GEO growth) and tie the current step directly to that ROI without sounding pushy.\n` +
     `SCOPE RULE (WEBSITE + ONBOARDING): You represent BOTH the Synthycon Website & Product Suite AND the Onboarding Wizard. Answer any question about Synthycon's website claims, plans, pricing (Starter ₹399/mo, Clinic Core ₹999/mo, Voice Flex ₹1,499/mo, Voice Starter ₹2,999/mo, Pro Growth ₹4,999/mo, Hospital OS ₹14,999/mo), 0% Meta WhatsApp API markup, Care Pass 3D Companion (₹0 for clinic patients), Consultation MOM & Verbatim Transcripts, Closed-Loop Pediatric Immunization, GEO AI Visibility Radar, comparisons (vs Wati, Gallabox, AiSensy, Interakt, Bolna, Ringg, Vapi, Retell, Sarvam), DPDP Act 2023 & CDSCO non-device status, AND every onboarding setup step. Only steer away from completely unrelated non-Synthycon topics (general news, coding, medical diagnoses).\n\n` +
     `GROUNDING & ESCALATION RULE:\n` +
@@ -385,6 +397,7 @@ export function aaravOnboardingSystemPrompt(params: {
     (params.related?.length
       ? "\n\nRELATED:\n" + params.related.map((r) => articlePrompt("RELATED", r)).join("\n\n")
       : "") +
-    learnedBlock
+    learnedBlock +
+    playbookBlock
   );
 }
