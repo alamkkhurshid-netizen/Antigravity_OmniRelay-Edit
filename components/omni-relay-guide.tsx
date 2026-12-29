@@ -136,6 +136,9 @@ export function SynthyconGuide({
   const ttsAudioRef = useRef<HTMLAudioElement | null>(null);
   const ttsAbortRef = useRef<AbortController | null>(null);
   const ttsCacheRef = useRef<Map<string, string>>(new Map());
+  const handsFreeRef = useRef(false);
+  const vadTimerRef = useRef<number | null>(null);
+  const vadAudioCtxRef = useRef<AudioContext | null>(null);
 
   function flushAaravReport(msgs: Message[]) {
     if (!isOnboardingPage) return;
@@ -226,12 +229,24 @@ export function SynthyconGuide({
     };
   }, []);
 
+  function clearVadMonitor() {
+    if (vadTimerRef.current) {
+      window.clearInterval(vadTimerRef.current);
+      vadTimerRef.current = null;
+    }
+    if (vadAudioCtxRef.current) {
+      void vadAudioCtxRef.current.close().catch(() => null);
+      vadAudioCtxRef.current = null;
+    }
+  }
+
   function stopVoicePlayback() {
     if (ttsAbortRef.current) {
       ttsAbortRef.current.abort();
       ttsAbortRef.current = null;
     }
     if (ttsAudioRef.current) {
+      ttsAudioRef.current.onended = null;
       ttsAudioRef.current.pause();
       ttsAudioRef.current = null;
     }
@@ -244,8 +259,13 @@ export function SynthyconGuide({
     if (typeof window === "undefined" || !("speechSynthesis" in window) || !text.trim()) return;
     window.speechSynthesis.cancel();
     const utter = new SpeechSynthesisUtterance(text.slice(0, 800));
-    utter.lang = "en-IN";
-    utter.rate = 1.02;
+    utter.lang = /[\u0900-\u097F]/.test(text) ? "hi-IN" : "en-IN";
+    utter.rate = 0.92;
+    utter.onend = () => {
+      if (handsFreeRef.current && !unmountedRef.current) {
+        void startMicListening();
+      }
+    };
     window.speechSynthesis.speak(utter);
   }
 
@@ -259,12 +279,24 @@ export function SynthyconGuide({
     stopVoicePlayback();
 
     const preset = isOnboardingPage ? "aarav_male" : "maya_female";
-    const cacheKey = `${preset}:${clean}`;
+    const language = /[\u0900-\u097F]/.test(clean) ? "Hindi" : "English";
+    const cacheKey = `${preset}:${language}:${clean}`;
+
+    const playAudioUrl = async (url: string) => {
+      const audio = new Audio(url);
+      ttsAudioRef.current = audio;
+      audio.onended = () => {
+        if (ttsAudioRef.current === audio) ttsAudioRef.current = null;
+        if (handsFreeRef.current && !unmountedRef.current) {
+          void startMicListening();
+        }
+      };
+      await audio.play().catch(() => speakFallbackBrowser(clean));
+    };
+
     const cachedUrl = ttsCacheRef.current.get(cacheKey);
     if (cachedUrl) {
-      const audio = new Audio(cachedUrl);
-      ttsAudioRef.current = audio;
-      await audio.play().catch(() => speakFallbackBrowser(clean));
+      await playAudioUrl(cachedUrl);
       return;
     }
 
@@ -275,7 +307,7 @@ export function SynthyconGuide({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         signal: controller.signal,
-        body: JSON.stringify({ text: clean, language: "English", preset }),
+        body: JSON.stringify({ text: clean, language, preset }),
       });
       if (!res.ok) {
         speakFallbackBrowser(clean);
@@ -289,9 +321,7 @@ export function SynthyconGuide({
           if (first) ttsCacheRef.current.delete(first);
         }
         ttsCacheRef.current.set(cacheKey, data.audioDataUrl);
-        const audio = new Audio(data.audioDataUrl);
-        ttsAudioRef.current = audio;
-        await audio.play().catch(() => speakFallbackBrowser(clean));
+        await playAudioUrl(data.audioDataUrl);
         return;
       }
     } catch {
@@ -491,21 +521,14 @@ export function SynthyconGuide({
     );
   }
 
-  async function toggleMicRecording() {
-    if (recording) {
-      if (autoStopTimerRef.current) {
-        window.clearTimeout(autoStopTimerRef.current);
-        autoStopTimerRef.current = null;
-      }
-      mediaRecorderRef.current?.stop();
-      return;
-    }
-
+  async function startMicListening() {
+    if (recording || transcribing || busy) return;
     if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
       setError("Voice recording requires browser microphone permission.");
       return;
     }
 
+    stopVoicePlayback();
     setError("");
     let stream: MediaStream | null = null;
     try {
@@ -523,6 +546,7 @@ export function SynthyconGuide({
       };
 
       recorder.onstop = async () => {
+        clearVadMonitor();
         if (autoStopTimerRef.current) {
           window.clearTimeout(autoStopTimerRef.current);
           autoStopTimerRef.current = null;
@@ -564,19 +588,72 @@ export function SynthyconGuide({
 
       recorder.start();
       setRecording(true);
+      handsFreeRef.current = true;
+
+      // Smart silence auto-stop (VAD): auto-submits 1.4s after user pauses speaking
+      try {
+        const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+        if (AudioCtx) {
+          const ctx = new AudioCtx();
+          vadAudioCtxRef.current = ctx;
+          const source = ctx.createMediaStreamSource(stream);
+          const analyser = ctx.createAnalyser();
+          analyser.fftSize = 512;
+          source.connect(analyser);
+          const samples = new Uint8Array(analyser.frequencyBinCount);
+          let heardSpeech = false;
+          let lastSpeechAt = Date.now();
+          vadTimerRef.current = window.setInterval(() => {
+            if (!mediaRecorderRef.current || mediaRecorderRef.current.state !== "recording") return;
+            analyser.getByteTimeDomainData(samples);
+            let sumSq = 0;
+            for (let i = 0; i < samples.length; i += 1) {
+              const v = (samples[i] - 128) / 128;
+              sumSq += v * v;
+            }
+            const rms = Math.sqrt(sumSq / samples.length);
+            const now = Date.now();
+            if (rms > 0.025) {
+              heardSpeech = true;
+              lastSpeechAt = now;
+            } else if (heardSpeech && now - lastSpeechAt > 1400) {
+              mediaRecorderRef.current.stop();
+            }
+          }, 150);
+        }
+      } catch {
+        // Fallback to manual stop or 60s timeout if WebAudio VAD unavailable
+      }
+
       autoStopTimerRef.current = window.setTimeout(() => {
         if (mediaRecorderRef.current && mediaRecorderRef.current.state === "recording") {
           mediaRecorderRef.current.stop();
         }
       }, 60_000);
     } catch {
+      clearVadMonitor();
       if (stream) {
         for (const t of stream.getTracks()) t.stop();
       }
+      handsFreeRef.current = false;
       streamRef.current = null;
       setRecording(false);
       setError("Microphone access denied or unsupported. Allow mic access or type below.");
     }
+  }
+
+  async function toggleMicRecording() {
+    if (recording) {
+      handsFreeRef.current = false;
+      clearVadMonitor();
+      if (autoStopTimerRef.current) {
+        window.clearTimeout(autoStopTimerRef.current);
+        autoStopTimerRef.current = null;
+      }
+      mediaRecorderRef.current?.stop();
+      return;
+    }
+    await startMicListening();
   }
 
   async function handleTicketSubmit(e: React.FormEvent) {

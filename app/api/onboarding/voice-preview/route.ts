@@ -61,9 +61,15 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Enter a greeting message to preview." }, { status: 400 });
   }
 
-  const langKey = String(body.language || "English");
+  const hasDevanagari = /[\u0900-\u097F]/.test(text);
+  const requestedLang = String(body.language || "English");
+  const langKey = hasDevanagari && (requestedLang === "English" || requestedLang === "Auto")
+    ? "Hindi"
+    : requestedLang;
   const presetKey = String(body.preset || "maya_female");
-  const cacheKey = `${presetKey}:${langKey}:${text}`;
+  const ttsSpeed = presetKey === "aarav_male" ? 0.88 : 0.96;
+  const sarvamPace = presetKey === "aarav_male" ? 0.94 : 1.0;
+  const cacheKey = `${presetKey}:${langKey}:${ttsSpeed}:${text}`;
   const cached = ttsPreviewCache.get(cacheKey);
   if (cached) {
     return NextResponse.json({ ...cached, cached: true });
@@ -94,7 +100,7 @@ export async function POST(request: Request) {
           voice: { mode: "id", id: preset.cartesiaId },
           output_format: { container: "mp3", bit_rate: 128000, sample_rate: 44100 },
           language: langCfg.cartesia,
-          generation_config: { speed: 1.03 },
+          generation_config: { speed: ttsSpeed },
         }),
       });
       if (cRes.ok) {
@@ -135,7 +141,7 @@ export async function POST(request: Request) {
           target_language_code: langCfg.sarvam,
           speaker: preset.sarvamSpeaker,
           model: "bulbul:v3",
-          pace: 1.05,
+          pace: sarvamPace,
           temperature: 0.45,
           speech_sample_rate: 24000,
           output_audio_codec: "mp3",
