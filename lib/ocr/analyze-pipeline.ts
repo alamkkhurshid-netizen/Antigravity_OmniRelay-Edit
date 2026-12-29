@@ -119,8 +119,8 @@ export async function analyzeAndCacheDocument(params: {
       escalateIfUnclear: true,
     });
 
-    // Fetch patient profile concerns/allergies + prior parsed lab report for delta trends
-    const [{ data: profileRow }, { data: priorDocs }] = await Promise.all([
+    // Fetch patient profile concerns/allergies + prior parsed lab observations across ALL historical reports
+    const [{ data: profileRow }, { data: priorDocs }, { data: priorObsRows }] = await Promise.all([
       admin
         .from("patient_profiles")
         .select("phone, health_concern, patient_summary")
@@ -131,15 +131,62 @@ export async function analyzeAndCacheDocument(params: {
         .select("id, parsed_summary, created_at")
         .eq("patient_id", doc.patient_id)
         .eq("ocr_status", "completed")
+        .not("parsed_summary->lab", "is", null)
         .neq("id", doc.id)
         .order("created_at", { ascending: false })
         .limit(5),
+      admin
+        .from("patient_lab_observations")
+        .select("canonical_code, value_numeric, value_display, unit_canonical")
+        .eq("patient_id", doc.patient_id)
+        .neq("document_id", doc.id)
+        .order("observed_at", { ascending: false })
+        .limit(120),
     ]);
 
     const priorLabDoc = (priorDocs ?? []).find(
       (p: any) => p.parsed_summary && p.parsed_summary.lab
     );
-    const priorLabSummary: ParsedLabResult | null = priorLabDoc?.parsed_summary?.lab ?? null;
+    let priorLabSummary: ParsedLabResult | null = priorLabDoc?.parsed_summary?.lab ?? null;
+
+    // Merge longitudinal observations so deltas still work even across different lab panels
+    if (Array.isArray(priorObsRows) && priorObsRows.length > 0) {
+      const seenCodes = new Set<string>();
+      const obsParams = [];
+      for (const row of priorObsRows) {
+        const code = String(row.canonical_code || "").trim();
+        if (!code || seenCodes.has(code)) continue;
+        seenCodes.add(code);
+        obsParams.push({
+          key: code,
+          name: code,
+          value_numeric: typeof row.value_numeric === "number" ? row.value_numeric : null,
+          value_display: String(row.value_display || ""),
+          unit: String(row.unit_canonical || ""),
+          reference_range: "",
+          status: "normal" as const,
+          delta_from_previous: null,
+          delta_direction: null,
+          patient_note: null,
+        });
+      }
+      if (obsParams.length > 0) {
+        priorLabSummary = {
+          ...(priorLabSummary ?? {
+            report_title: "Prior Lab",
+            lab_name: null,
+            report_date: null,
+            summary_headline: "",
+            clinician_digest: "",
+            patient_takeaways: [],
+            abnormal_count: 0,
+            critical_flag: false,
+            follow_up_cues: [],
+          }),
+          parameters: obsParams,
+        };
+      }
+    }
 
     const knownAllergies = [...visionOut.allergies_detected];
     if (profileRow?.health_concern && /allerg/i.test(String(profileRow.health_concern))) {

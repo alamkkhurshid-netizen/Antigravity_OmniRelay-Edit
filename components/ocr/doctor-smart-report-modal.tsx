@@ -1,9 +1,55 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { X } from "lucide-react";
 import type { LabParameterItem, LabSeverityTier, ParsedDocumentSummary } from "@/lib/ocr/types";
 import { Organ3DBadge } from "./report-3d-icons";
+
+type TrendPoint = { value: number; date: string };
+
+function renderSparkline(points: TrendPoint[], p: LabParameterItem) {
+  if (points.length < 2) {
+    return (
+      <span className="mt-1 inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-800">
+        New · first report (trend starts on 2nd upload)
+      </span>
+    );
+  }
+  const vals = points.map((pt) => pt.value);
+  let min = Math.min(...vals);
+  let max = Math.max(...vals);
+  if (typeof p.ref_low === "number") min = Math.min(min, p.ref_low);
+  if (typeof p.ref_high === "number") max = Math.max(max, p.ref_high);
+  const pad = (max - min) * 0.15 || 1;
+  min -= pad;
+  max += pad;
+  const w = 108;
+  const h = 30;
+  const coords = vals.map((v, i) => {
+    const x = 4 + (i * (w - 8)) / (vals.length - 1);
+    const y = 4 + (1 - (v - min) / (max - min)) * (h - 8);
+    return `${x.toFixed(1)},${y.toFixed(1)}`;
+  });
+  const prev = vals[vals.length - 2];
+  const curr = vals[vals.length - 1];
+  const diff = curr - prev;
+  const rel = prev ? Math.abs(diff / prev) : 0;
+  const label = rel < 0.03 ? "Stable" : p.status === "normal" ? "Improving" : "Worsening";
+  const stroke = label === "Worsening" ? "#c92a1a" : "#0b6b62";
+
+  return (
+    <div className="mt-1.5 flex items-center gap-2">
+      <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} aria-label={`Trend ${vals.join(" to ")}`}>
+        <polyline fill="none" stroke={stroke} strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" points={coords.join(" ")} />
+      </svg>
+      <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
+        label === "Worsening" ? "bg-rose-100 text-rose-800" : label === "Improving" ? "bg-emerald-100 text-emerald-800" : "bg-slate-100 text-slate-600"
+      }`}>
+        {label} ({points.length} reports)
+      </span>
+    </div>
+  );
+}
 
 export function DoctorSmartReportModal({
   open,
@@ -30,6 +76,8 @@ export function DoctorSmartReportModal({
   const [density, setDensity] = useState<"opd" | "review">("review");
   const [filter, setFilter] = useState<"all" | "out" | "critical">("all");
   const [query, setQuery] = useState("");
+  const [showTrends, setShowTrends] = useState(true);
+  const [trendSeries, setTrendSeries] = useState<Record<string, TrendPoint[]>>({});
   const [activeSheet, setActiveSheet] = useState<null | "note" | "message" | "repeat" | "followup">(null);
   const [noteText, setNoteText] = useState("");
   const [msgText, setMsgText] = useState(
@@ -69,6 +117,20 @@ export function DoctorSmartReportModal({
     }
     return Array.from(map.entries());
   }, [params, filter, query]);
+
+  useEffect(() => {
+    if (!open || !documentId) return;
+    let cancelled = false;
+    fetch(`/api/patients/documents/trends?documentId=${encodeURIComponent(documentId)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json: { series?: Record<string, TrendPoint[]> } | null) => {
+        if (!cancelled && json?.series) setTrendSeries(json.series);
+      })
+      .catch(() => null);
+    return () => {
+      cancelled = true;
+    };
+  }, [open, documentId]);
 
   if (!open || !lab) return null;
 
@@ -197,6 +259,13 @@ export function DoctorSmartReportModal({
               Review Mode (Full detail)
             </button>
           </div>
+          <button
+            type="button"
+            onClick={() => setShowTrends((t) => !t)}
+            className={`rounded-xl border px-3 py-1.5 text-xs font-bold cursor-pointer ${showTrends ? "border-[#074f49] bg-[#e2f1ee] text-[#074f49]" : "border-slate-200 bg-white text-slate-600"}`}
+          >
+            {showTrends ? "✓ Auto-Trends On" : "Auto-Trends Off"}
+          </button>
           <span className="text-xs text-slate-600">Visible only to booked doctor &amp; clinic CRM · Patient Care Pass synced</span>
         </div>
 
@@ -263,6 +332,7 @@ export function DoctorSmartReportModal({
                     </div>
                     <div className="mt-2 font-mono text-xl font-bold text-slate-900">{item.value_display}</div>
                     {matched && rangeBar(matched)}
+                    {showTrends && matched && renderSparkline(trendSeries[matched.key] ?? [], matched)}
                     <div className="mt-2 rounded-lg bg-[#e2f1ee] px-2.5 py-1.5 text-[11.5px] font-semibold text-[#074f49]">
                       {item.why}
                     </div>
@@ -350,7 +420,10 @@ export function DoctorSmartReportModal({
                       {p.patient_note && <p className="mt-0.5 text-[11px] text-slate-500">{p.patient_note}</p>}
                     </div>
                     <div className="font-mono text-base font-bold text-slate-900">{p.value_display}</div>
-                    <div>{rangeBar(p)}</div>
+                    <div>
+                      {rangeBar(p)}
+                      {showTrends && p.severity_tier !== "normal" && renderSparkline(trendSeries[p.key] ?? [], p)}
+                    </div>
                   </div>
                 ))}
               </div>
