@@ -85,12 +85,24 @@ BEGIN
         cln_code = EXCLUDED.cln_code,
         updated_at = v_now;
 
-  -- 3. Agents (Owner + Visiting Doctor)
-  DELETE FROM public.agents WHERE organization_id = v_org_id AND user_id IN (v_owner_id, v_doc_user_id);
-  INSERT INTO public.agents (organization_id, user_id, name, ai, extra, created_at, updated_at)
-  VALUES
-    (v_org_id, v_owner_id, 'Arogya Care Admin', false, '{"role":"owner","status":"active"}'::jsonb, v_now, v_now),
-    (v_org_id, v_doc_user_id, 'Dr. Aarav Sengupta', false, '{"role":"member","status":"active"}'::jsonb, v_now, v_now);
+  -- 3. Agents (Owner + Visiting Doctor — never delete last owner; upsert cleanly)
+  IF EXISTS (SELECT 1 FROM public.agents WHERE organization_id = v_org_id AND user_id = v_owner_id) THEN
+    UPDATE public.agents
+    SET name = 'Arogya Care Admin', ai = false, extra = '{"role":"owner","status":"active"}'::jsonb, updated_at = v_now
+    WHERE organization_id = v_org_id AND user_id = v_owner_id;
+  ELSE
+    INSERT INTO public.agents (organization_id, user_id, name, ai, extra, created_at, updated_at)
+    VALUES (v_org_id, v_owner_id, 'Arogya Care Admin', false, '{"role":"owner","status":"active"}'::jsonb, v_now, v_now);
+  END IF;
+
+  IF EXISTS (SELECT 1 FROM public.agents WHERE organization_id = v_org_id AND user_id = v_doc_user_id) THEN
+    UPDATE public.agents
+    SET name = 'Dr. Aarav Sengupta', ai = false, extra = '{"role":"member","status":"active"}'::jsonb, updated_at = v_now
+    WHERE organization_id = v_org_id AND user_id = v_doc_user_id;
+  ELSE
+    INSERT INTO public.agents (organization_id, user_id, name, ai, extra, created_at, updated_at)
+    VALUES (v_org_id, v_doc_user_id, 'Dr. Aarav Sengupta', false, '{"role":"member","status":"active"}'::jsonb, v_now, v_now);
+  END IF;
 
   -- 4. Active Pro Growth + GEO Entitlement
   INSERT INTO public.entitlements (
