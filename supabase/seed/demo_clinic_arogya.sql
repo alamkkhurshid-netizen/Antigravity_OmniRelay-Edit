@@ -16,6 +16,7 @@ DECLARE
   v_doc_user_id uuid;
   v_res_id uuid;
   v_loc_id uuid;
+  v_svc_id uuid;
   v_net_doc_id uuid := '22222222-2222-4222-8222-222222222221';
   v_pat_rajeshwari uuid := '33333333-3333-4333-8333-333333333301';
   v_pat_siddharth uuid := '33333333-3333-4333-8333-333333333302';
@@ -161,6 +162,8 @@ BEGIN
     WHERE id = v_res_id;
   END IF;
 
+  SELECT id INTO v_svc_id FROM public.organization_services WHERE organization_id = v_org_id ORDER BY created_at ASC LIMIT 1;
+
   INSERT INTO public.network_doctors (id, user_id, full_name, specialty, created_at, updated_at)
   VALUES (v_net_doc_id, v_doc_user_id, 'Dr. Aarav Sengupta', 'General Medicine & Diabetology', v_now, v_now)
   ON CONFLICT (id) DO UPDATE
@@ -188,21 +191,21 @@ BEGIN
 
   -- 8. Demo Appointments (Confirmed OPD + Cancelled 4PM Slot for No-Show Backfill + Completed)
   INSERT INTO public.appointments (
-    id, organization_id, resource_id, location_id, patient_id, network_doctor_id, customer_name, customer_phone,
+    id, organization_id, resource_id, location_id, service_id, patient_id, network_doctor_id, customer_name, customer_phone,
     starts_at, ends_at, status, notes, created_at, updated_at
   ) VALUES
     (
-      v_appt_rajeshwari, v_org_id, v_res_id, v_loc_id, v_pat_rajeshwari, v_net_doc_id, 'Rajeshwari Devi', '+919330483304',
+      v_appt_rajeshwari, v_org_id, v_res_id, v_loc_id, v_svc_id, v_pat_rajeshwari, v_net_doc_id, 'Rajeshwari Devi', '+919330483304',
       v_now + interval '2 hours', v_now + interval '2 hours 20 minutes', 'confirmed',
       'T2DM + HTN follow-up · Blood report uploaded via Care Pass', v_now, v_now
     ),
     (
-      v_appt_cancelled, v_org_id, v_res_id, v_loc_id, v_pat_ananya, v_net_doc_id, 'Ananya Chatterjee', '+919000000003',
+      v_appt_cancelled, v_org_id, v_res_id, v_loc_id, v_svc_id, v_pat_ananya, v_net_doc_id, 'Ananya Chatterjee', '+919000000003',
       v_now + interval '4 hours', v_now + interval '4 hours 20 minutes', 'cancelled',
       'Cancelled 4 hrs before slot — eligible for No-Show Waitlist Auto-Backfill', v_now, v_now
     ),
     (
-      v_appt_sid, v_org_id, v_res_id, v_loc_id, v_pat_siddharth, v_net_doc_id, 'Siddharth Roy', '+919000000002',
+      v_appt_sid, v_org_id, v_res_id, v_loc_id, v_svc_id, v_pat_siddharth, v_net_doc_id, 'Siddharth Roy', '+919000000002',
       v_now - interval '1 day', v_now - interval '23 hours 40 minutes', 'completed',
       'Routine annual health check — Digital Rx issued', v_now - interval '1 day', v_now
     )
