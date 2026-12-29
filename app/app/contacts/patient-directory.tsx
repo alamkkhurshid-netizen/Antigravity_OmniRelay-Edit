@@ -141,7 +141,7 @@ type VoiceFollowUp = {
   sos_condition?: string | null;
 };
 
-export function PatientDirectory({patients,appointments,encounters,prescriptions,documents,consentEvents,tasks,carePlans,carePlanReminders,staff,guardianLinks,doctors=[],carePassSummaries=[],canManageFamily,nowIso}:{patients:Patient[];appointments:PatientAppointment[];encounters:PatientEncounter[];prescriptions:Prescription[];documents:PatientDocument[];consentEvents:PatientConsentEvent[];tasks:PatientCareTask[];carePlans:PatientCarePlan[];carePlanReminders:CarePlanReminder[];staff:ClinicStaff[];guardianLinks:PatientGuardianLink[];doctors?:{id:string;name:string;specialization?:string|null}[];carePassSummaries?:PatientCarePassSummary[];canManageFamily:boolean;nowIso:string}) {
+export function PatientDirectory({patients,appointments,encounters,prescriptions,documents,consentEvents,tasks,carePlans,carePlanReminders,staff,guardianLinks,doctors=[],locations=[],carePassSummaries=[],canManageFamily,nowIso}:{patients:Patient[];appointments:PatientAppointment[];encounters:PatientEncounter[];prescriptions:Prescription[];documents:PatientDocument[];consentEvents:PatientConsentEvent[];tasks:PatientCareTask[];carePlans:PatientCarePlan[];carePlanReminders:CarePlanReminder[];staff:ClinicStaff[];guardianLinks:PatientGuardianLink[];doctors?:{id:string;name:string;specialization?:string|null}[];locations?:{id:string;name:string}[];carePassSummaries?:PatientCarePassSummary[];canManageFamily:boolean;nowIso:string}) {
   const [docRemarkDrafts,setDocRemarkDrafts]=useState<Record<string,string>>({});
   const [savingRemarkId,setSavingRemarkId]=useState<string|null>(null);
   const carePassByPatient=useMemo(()=>new Map(carePassSummaries.map((c)=>[c.patient_id,c])),[carePassSummaries]);
@@ -156,6 +156,9 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
   const [medicines,setMedicines]=useState<MedicineDraft[]>([emptyMedicine()]);
   const [query,setQuery]=useState("");
   const [filter,setFilter]=useState<"all"|"needs_action"|"follow_up"|"tasks"|"overdue"|"upcoming">("all");
+  const [doctorFilter,setDoctorFilter]=useState("");
+  const [chamberFilter,setChamberFilter]=useState("");
+  const [dateFilter,setDateFilter]=useState("");
   const [activeId,setActiveId]=useState<string|null>(null);
   const [editing,setEditing]=useState(false);
   const [recording,setRecording]=useState(false);
@@ -283,8 +286,11 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
       ||(filter==="follow_up"&&notes.some((item)=>item.follow_up_at&&["scheduled","due"].includes(item.follow_up_status)))
       ||(filter==="tasks"&&careTasks.some((item)=>["open","in_progress"].includes(item.status)))
       ||(filter==="overdue"&&(notes.some((item)=>item.follow_up_at&&new Date(item.follow_up_at).getTime()<now&&["scheduled","due"].includes(item.follow_up_status))||careTasks.some((item)=>item.due_at&&new Date(item.due_at).getTime()<now&&["open","in_progress"].includes(item.status))));
-    return matchesQuery&&matchesFilter;
-  }),[patientRows,query,filter,patientAppointments,patientEncounters,patientTasks,patientJourneys,now]);
+    const matchesDoctor=!doctorFilter||visits.some((item)=>(item.resource?.name??"")===doctorFilter);
+    const matchesChamber=!chamberFilter||visits.some((item)=>(item.location?.name??"")===chamberFilter);
+    const matchesDate=!dateFilter||visits.some((item)=>new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Kolkata"}).format(new Date(item.starts_at))===dateFilter);
+    return matchesQuery&&matchesFilter&&matchesDoctor&&matchesChamber&&matchesDate;
+  }),[patientRows,query,filter,doctorFilter,chamberFilter,dateFilter,patientAppointments,patientEncounters,patientTasks,patientJourneys,now]);
   const active=patientRows.find((patient)=>patient.id===activeId)??null;
   const timeline=active?[...(patientAppointments.get(active.id)??[])].sort((a,b)=>new Date(b.starts_at).getTime()-new Date(a.starts_at).getTime()):[];
   const clinicalTimeline=active?[...(patientEncounters.get(active.id)??[])].sort((a,b)=>new Date(b.occurred_at).getTime()-new Date(a.occurred_at).getTime()):[];
@@ -1124,7 +1130,7 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
       <header className="flex flex-col items-start justify-between gap-4 border-b border-slate-100 bg-slate-50/50 p-5 sm:flex-row sm:items-center">
         <div>
           <span className="text-xs font-bold tracking-widest text-slate-400 uppercase">Directory</span>
-          <h3 className="mt-1 text-xl font-bold text-slate-900">{query||filter!=="all"?`${rows.length} matching patients`:`${rows.length} patients`}</h3>
+          <h3 className="mt-1 text-xl font-bold text-slate-900">{query||filter!=="all"||doctorFilter||chamberFilter||dateFilter?`${rows.length} matching patients`:`${rows.length} patients`}</h3>
         </div>
         <div className="flex flex-wrap items-center gap-1.5 p-1 bg-slate-100/80 rounded-[14px]">
           {['all', 'needs_action', 'follow_up', 'tasks', 'overdue', 'upcoming'].map((f) => (
@@ -1138,6 +1144,35 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
           ))}
         </div>
       </header>
+      <div className="grid grid-cols-1 gap-3 border-b border-slate-100 bg-white px-5 py-3.5 sm:grid-cols-2 lg:grid-cols-4 items-end">
+        <label className="block text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+          Visit Date
+          <div className="mt-1 flex items-center gap-1.5">
+            <input type="date" className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-900" value={dateFilter} onChange={(e)=>setDateFilter(e.target.value)} />
+            <button type="button" onClick={()=>setDateFilter(new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Kolkata"}).format(new Date(nowIso)))} className="shrink-0 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer">Today</button>
+            {dateFilter && <button type="button" onClick={()=>setDateFilter("")} className="shrink-0 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs font-semibold text-slate-500 hover:text-slate-800 cursor-pointer">Clear</button>}
+          </div>
+        </label>
+        <label className="block text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+          Doctor
+          <select className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-900" value={doctorFilter} onChange={(e)=>setDoctorFilter(e.target.value)}>
+            <option value="">All doctors</option>
+            {doctors.map((doc)=><option key={doc.id} value={doc.name}>{doc.name}</option>)}
+          </select>
+        </label>
+        <label className="block text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+          Chamber
+          <select className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-900" value={chamberFilter} onChange={(e)=>setChamberFilter(e.target.value)}>
+            <option value="">All chambers</option>
+            {locations.map((loc)=><option key={loc.id} value={loc.name}>{loc.name}</option>)}
+          </select>
+        </label>
+        <div className="flex items-center justify-end gap-2">
+          {(doctorFilter||chamberFilter||dateFilter) && (
+            <button type="button" onClick={()=>{setDoctorFilter("");setChamberFilter("");setDateFilter("");}} className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer">Reset filters</button>
+          )}
+        </div>
+      </div>
       
       {rows.length===0?
         <div className="flex flex-col items-center justify-center py-20 text-center">

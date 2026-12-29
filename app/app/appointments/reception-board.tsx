@@ -164,9 +164,20 @@ export function ReceptionBoard({organizationId,appointments,resources,locations,
             <label className="pt-1 flex items-center cursor-pointer">
               <input type="checkbox" className="h-4 w-4 rounded border-slate-300 text-[#2E37A4]" checked={selected.includes(appointment.id)} disabled={appointment.status!=="confirmed"} onChange={event=>setSelected(current=>event.target.checked?[...current,appointment.id]:current.filter(id=>id!==appointment.id))}/>
             </label>
-            <div className="min-w-0 space-y-1">
+            <div
+              className="min-w-0 space-y-1 cursor-pointer group"
+              role="button"
+              tabIndex={0}
+              onClick={() => window.dispatchEvent(new CustomEvent("synthycon:open-appointment", { detail: { id: appointment.id } }))}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" || event.key === " ") {
+                  event.preventDefault();
+                  window.dispatchEvent(new CustomEvent("synthycon:open-appointment", { detail: { id: appointment.id } }));
+                }
+              }}
+            >
               <div className="flex flex-wrap items-center gap-2">
-                <b className="text-sm font-bold text-slate-900">{label(appointment.starts_at)} · {appointment.customer_name}</b>
+                <b className="text-sm font-bold text-slate-900 group-hover:text-[#2E37A4] transition-colors">{label(appointment.starts_at)} · {appointment.customer_name}</b>
                 <span className="rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold capitalize text-[#2E37A4]">{appointment.status.replaceAll("_"," ")}</span>
                 {entry && <span className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-xs font-semibold text-slate-700">Token #{entry.token_number}</span>}
               </div>
@@ -179,6 +190,13 @@ export function ReceptionBoard({organizationId,appointments,resources,locations,
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+              onClick={() => window.dispatchEvent(new CustomEvent("synthycon:open-appointment", { detail: { id: appointment.id } }))}
+            >
+              Open
+            </button>
             {appointment.status==="confirmed"&&<button type="button" className="rounded-lg bg-[#2E37A4] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#232a82] cursor-pointer disabled:opacity-50" disabled={busy!==""} onClick={()=>markArrived([appointment.id])}>{busy===appointment.id ? "..." : "Arrived"}</button>}
             {["confirmed","arrived","in_consultation"].includes(appointment.status)&&!entry&&<button type="button" className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer disabled:opacity-50" disabled={busy!==""} onClick={()=>assignToken(appointment)}>Assign token</button>}
             {entry&&<button type="button" className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold cursor-pointer disabled:opacity-50 ${entry.queue_status!=="called" ? "bg-[#0F766E] text-white hover:opacity-90" : "border border-slate-200 bg-slate-50 text-slate-600"}`} disabled={busy!==""||entry.queue_status==="called"} onClick={()=>setServing(entry)}>{entry.queue_status==="called"?"Now serving":"Set serving"}</button>}

@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect } from "react";
 import Link from "next/link";
 import { BookingShare } from "./booking-share";
 import { WorkspaceHero } from "@/components/workspace-hero";
@@ -24,6 +25,21 @@ export function AppointmentManager({
   const state = useAppointments(
     organizationId, locations, services, resources, appointments, availability, exceptions, nowIso, providerDepartments
   );
+
+  useEffect(() => {
+    function handleOpen(event: Event) {
+      const id = (event as CustomEvent<{ id?: string }>).detail?.id;
+      if (!id) return;
+      const match = appointments.find((item) => item.id === id);
+      if (!match) return;
+      state.setActiveAppointment(match);
+      state.setRescheduling(false);
+      state.setRescheduleSlot("");
+      state.setRescheduleDate(match.starts_at.slice(0, 10));
+    }
+    window.addEventListener("synthycon:open-appointment", handleOpen);
+    return () => window.removeEventListener("synthycon:open-appointment", handleOpen);
+  }, [appointments, state]);
 
   const ready = locations.length > 0 && services.length > 0 && resources.length > 0;
 
