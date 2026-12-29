@@ -53,6 +53,7 @@ export async function POST(request: Request) {
     question?: string;
     pathname?: string;
     stepContext?: string;
+    preferredLanguage?: "English" | "Hindi";
     history?: ChatTurn[];
   };
   const question = String(payload.question ?? "").trim();
@@ -105,6 +106,8 @@ export async function POST(request: Request) {
       })
     : [];
 
+  const preferredLanguage = payload.preferredLanguage === "Hindi" ? "Hindi" : "English";
+
   const systemText = isOnboarding
     ? aaravOnboardingSystemPrompt({
         primary: guide.primary,
@@ -112,6 +115,7 @@ export async function POST(request: Request) {
         learnedEntries,
         trainingEntries,
         stepContext,
+        preferredLanguage,
       })
     : guideSystemPrompt(guide.primary, guide.related);
 

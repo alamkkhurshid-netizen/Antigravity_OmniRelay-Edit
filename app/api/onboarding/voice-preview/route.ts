@@ -164,11 +164,11 @@ export async function POST(request: Request) {
     return null;
   };
 
-  // Aarav prefers native Indian English male (Sarvam bulbul:v3 en-IN / abhilash) first, Cartesia fallback
-  const primaryResult = presetKey === "aarav_male" ? await trySarvam() : await tryCartesia();
+  // Cartesia sonic-3 primary (most natural human cadence), Sarvam bulbul:v3 automatic fallback
+  const primaryResult = await tryCartesia();
   if (primaryResult) return cacheResult(primaryResult);
 
-  const fallbackResult = presetKey === "aarav_male" ? await tryCartesia() : await trySarvam();
+  const fallbackResult = await trySarvam();
   if (fallbackResult) return cacheResult(fallbackResult);
 
   return NextResponse.json({ audioDataUrl: null, engine: "browser_speech" });

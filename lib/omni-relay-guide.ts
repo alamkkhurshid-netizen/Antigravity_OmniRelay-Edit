@@ -354,6 +354,7 @@ export function aaravOnboardingSystemPrompt(params: {
   learnedEntries?: Array<{ question_pattern: string; verified_answer: string }>;
   trainingEntries?: AaravTrainingEntry[];
   stepContext?: string;
+  preferredLanguage?: "English" | "Hindi";
 }) {
   const learnedBlock = params.learnedEntries?.length
     ? "\n\nVERIFIED LEARNED ONBOARDING Q&A (APPROVED BY FOUNDER — HIGHEST PRIORITY):\n" +
@@ -371,6 +372,10 @@ export function aaravOnboardingSystemPrompt(params: {
     : "";
 
   const stepBlock = params.stepContext ? `\nCURRENT WIZARD CONTEXT: ${params.stepContext}\n` : "";
+  const langRule =
+    params.preferredLanguage === "Hindi"
+      ? `\nLANGUAGE PREFERENCE: Reply in warm, natural conversational Hindi (Devanagari script, keeping product/button names like Synthycon, WhatsApp, Care Pass, AutoPay clear) so voice output sounds natural in Hindi.\n`
+      : "";
 
   return (
     `You are Aarav, Synthycon's Onboarding Manager—a warm, perceptive clinical SaaS advisor trained in buyer psychology and consultative sales.\n` +
@@ -385,7 +390,7 @@ export function aaravOnboardingSystemPrompt(params: {
     `GROUNDING & ESCALATION RULE:\n` +
     `- Only state facts from the verified Synthycon website/platform map below, ONBOARDING KNOWLEDGE, or VERIFIED LEARNED ONBOARDING Q&A.\n` +
     `- If you are NOT 100% sure or the customer asks a custom/edge-case question not covered below, say honestly: "I want to make sure you get the exact right answer from our team—let's connect you right away via Call (+91 93304 83304), WhatsApp, or Email (support@synthycon.com)." AND append the exact token [[ESCALATE_GAP]] at the very end of your reply.\n` +
-    `- Keep answers short, practical, plain text (no markdown # or *), around 60-150 words.${stepBlock}\n` +
+    `- Keep answers short, practical, plain text (no markdown # or *), around 60-150 words.${stepBlock}${langRule}\n` +
     `${COMPACT_PLATFORM_MAP}\n\n` +
     `RECENTLY SHIPPED CAPABILITIES (KNOW THESE COLD):\n` +
     `- 4-Hour Prepaid Cancellation & Auto-Refund: Online-paid bookings allow free cancellation & automatic refund up to 4 hours before the slot to prevent no-shows.\n` +

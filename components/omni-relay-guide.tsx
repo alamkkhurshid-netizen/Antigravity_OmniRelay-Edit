@@ -123,6 +123,11 @@ export function SynthyconGuide({
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState<"copilot" | "guide">(!guideOnly && copilotAllowed ? "copilot" : "guide");
   const [voiceSpeak, setVoiceSpeak] = useState(isOnboardingPage);
+  const [voiceLang, setVoiceLang] = useState<"English" | "Hindi">("English");
+  const voiceLangRef = useRef<"English" | "Hindi">("English");
+  useEffect(() => {
+    voiceLangRef.current = voiceLang;
+  }, [voiceLang]);
 
   const [question, setQuestion] = useState("");
   const [copilotMessages, setCopilotMessages] = useState<Message[]>([]);
@@ -161,6 +166,10 @@ export function SynthyconGuide({
     }
   }
   const [busy, setBusy] = useState(false);
+  const busyRef = useRef(false);
+  useEffect(() => {
+    busyRef.current = busy;
+  }, [busy]);
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
   const [error, setError] = useState("");
   const threadRef = useRef<HTMLDivElement>(null);
@@ -168,6 +177,14 @@ export function SynthyconGuide({
 
   const [recording, setRecording] = useState(false);
   const [transcribing, setTranscribing] = useState(false);
+  const recordingRef = useRef(false);
+  const transcribingRef = useRef(false);
+  useEffect(() => {
+    recordingRef.current = recording;
+  }, [recording]);
+  useEffect(() => {
+    transcribingRef.current = transcribing;
+  }, [transcribing]);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const chunksRef = useRef<Blob[]>([]);
@@ -279,7 +296,8 @@ export function SynthyconGuide({
     stopVoicePlayback();
 
     const preset = isOnboardingPage ? "aarav_male" : "maya_female";
-    const language = /[\u0900-\u097F]/.test(clean) ? "Hindi" : "English";
+    const language =
+      voiceLangRef.current === "Hindi" || /[\u0900-\u097F]/.test(clean) ? "Hindi" : "English";
     const cacheKey = `${preset}:${language}:${clean}`;
 
     const playAudioUrl = async (url: string) => {
@@ -389,7 +407,12 @@ export function SynthyconGuide({
       const response = await fetch("/api/omni-relay-guide", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question: prompt, pathname, history: previous }),
+        body: JSON.stringify({
+          question: prompt,
+          pathname,
+          preferredLanguage: voiceLangRef.current,
+          history: previous,
+        }),
       });
       if (!response.ok || !response.body) {
         const result = (await response.json().catch(() => ({}))) as { error?: string };
@@ -522,7 +545,7 @@ export function SynthyconGuide({
   }
 
   async function startMicListening() {
-    if (recording || transcribing || busy) return;
+    if (recordingRef.current || transcribingRef.current || busyRef.current) return;
     if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
       setError("Voice recording requires browser microphone permission.");
       return;
@@ -565,7 +588,7 @@ export function SynthyconGuide({
         try {
           const form = new FormData();
           form.append("audio", blob, "voice-command.webm");
-          form.append("language", "en");
+          form.append("language", voiceLangRef.current === "Hindi" ? "hi" : "en");
           const res = await fetch("/api/encounters/transcribe-chunk", {
             method: "POST",
             body: form,
@@ -613,10 +636,10 @@ export function SynthyconGuide({
             }
             const rms = Math.sqrt(sumSq / samples.length);
             const now = Date.now();
-            if (rms > 0.025) {
+            if (rms > 0.014) {
               heardSpeech = true;
               lastSpeechAt = now;
-            } else if (heardSpeech && now - lastSpeechAt > 1400) {
+            } else if (heardSpeech && now - lastSpeechAt > 1300) {
               mediaRecorderRef.current.stop();
             }
           }, 150);
@@ -762,12 +785,29 @@ export function SynthyconGuide({
           {/* Header */}
           <header className="relative flex shrink-0 flex-col gap-2.5 border-b border-slate-100 bg-white/80 p-4 backdrop-blur-md">
             <div className="absolute right-3 top-3 flex items-center gap-1">
+              {isOnboardingPage && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = voiceLang === "English" ? "Hindi" : "English";
+                    setVoiceLang(next);
+                  }}
+                  title="Switch Aarav language (English / Hindi)"
+                  className="rounded-full border border-slate-200 bg-slate-50 px-2 py-1 text-[10px] font-bold text-slate-700 transition-colors hover:border-[#5438FF]/40 hover:text-[#5438FF] cursor-pointer"
+                  aria-label="Switch language between English and Hindi"
+                >
+                  {voiceLang === "English" ? "EN" : "HI"}
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => {
                   const next = !voiceSpeak;
                   setVoiceSpeak(next);
-                  if (!next) stopVoicePlayback();
+                  if (!next) {
+                    handsFreeRef.current = false;
+                    stopVoicePlayback();
+                  }
                 }}
                 title={voiceSpeak ? "Mute spoken AI replies" : "Read AI replies aloud"}
                 className="grid size-8 place-items-center rounded-full text-slate-500 transition-colors hover:bg-slate-100 hover:text-[#2E37A4] cursor-pointer"
