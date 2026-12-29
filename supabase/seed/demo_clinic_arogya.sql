@@ -1,10 +1,10 @@
 -- ============================================================================
--- Synthycon Complete Clinic Demo Seed & 1-Click Reset
--- Demo Clinic: Arogya Care Polyclinic & Diagnostics (2 Branches)
+-- Synthycon Full 3-Month Operational Polyclinic Demo Seed & 1-Click Reset
+-- Demo Clinic: Arogya Care Polyclinic & Diagnostics (2 Branches, 15 Doctors, 28 Patients)
 -- Owner Login: demo@synthycon.com / Demo@2026!
 -- Visiting Doctor Login: demo-doctor@synthycon.com / Demo@2026!
--- Sample Live Patient Mobile: +919330483304 (Rajeshwari Devi)
--- Safe to re-run anytime before a client demo to reset to clean state.
+-- Live Patient Mobile: +919330483304 (Rajeshwari Devi)
+-- Safe to re-run anytime before a client demo to reset to clean 3-month state.
 -- ============================================================================
 
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
@@ -14,24 +14,57 @@ DECLARE
   v_org_id uuid := '11111111-1111-4111-8111-111111111111';
   v_owner_id uuid;
   v_doc_user_id uuid;
-  v_res_id uuid;
-  v_loc_id uuid;
+  v_loc1_id uuid;
+  v_loc2_id uuid := '11111111-1111-4111-8111-111111111202';
   v_svc_id uuid;
   v_net_doc_id uuid := '22222222-2222-4222-8222-222222222221';
   v_pat_rajeshwari uuid := '33333333-3333-4333-8333-333333333301';
-  v_pat_siddharth uuid := '33333333-3333-4333-8333-333333333302';
-  v_pat_ananya uuid := '33333333-3333-4333-8333-333333333303';
   v_doc_r1 uuid := '44444444-4444-4444-8444-444444444401';
   v_doc_r2 uuid := '44444444-4444-4444-8444-444444444402';
-  v_doc_sid uuid := '44444444-4444-4444-8444-444444444403';
   v_appt_rajeshwari uuid := '55555555-5555-4555-8555-555555555501';
   v_appt_cancelled uuid := '55555555-5555-4555-8555-555555555502';
-  v_appt_sid uuid := '55555555-5555-4555-8555-555555555503';
   v_care_session jsonb;
   v_now timestamptz := now();
   v_90d timestamptz := now() - interval '90 days';
+  v_doc_ids uuid[];
+  v_pat_ids uuid[];
+  v_pat_names text[] := ARRAY[
+    'Rajeshwari Devi','Siddharth Roy','Ananya Chatterjee','Ramesh Kulkarni','Priyanka Nair',
+    'Subhajit Sen','Kavita Sharma','Arvind Mehta','Nandini Iyer','Deepak Joshi',
+    'Sunita Banerjee','Vikramaditya Rao','Meenakshi Pillai','Harishankar Tiwari','Shreya Ghosh',
+    'Prakash Agarwal','Ritu Malhotra','Suresh Nambiar','Anjali Deshmukh','Manoj Verma',
+    'Swati Kulkarni','Rajeev Menon','Pallavi Bose','Gaurav Khanna','madhuri Patel',
+    'Ashok Reddy','Tanvi Kapoor','Nikhil Choudhary'
+  ];
+  v_doc_names text[] := ARRAY[
+    'Dr. Aarav Sengupta (General Medicine)',
+    'Dr. Priya Nair (Gynaecology & Obstetrics)',
+    'Dr. Vikram Bose (Cardiology)',
+    'Dr. Anirban Dasgupta (Orthopaedics)',
+    'Dr. Meera Krishnan (Paediatrics)',
+    'Dr. Rohan Deshmukh (Dermatology)',
+    'Dr. Sneha Mukherjee (ENT)',
+    'Dr. Arjun Verma (Neurology)',
+    'Dr. Kavita Iyer (Ophthalmology)',
+    'Dr. Siddhartha Sen (Pulmonology)',
+    'Dr. Neha Kapoor (Endocrinology)',
+    'Dr. Rajeshwari Rao (Nephrology)',
+    'Dr. Kabir Malhotra (Gastroenterology)',
+    'Dr. Pooja Sharma (Psychiatry)',
+    'Dr. Debashis Roy (Urology)'
+  ];
+  v_statuses text[] := ARRAY['completed','completed','completed','confirmed','confirmed','cancelled','no_show','pending'];
+  v_outcomes text[] := ARRAY['booking_confirmed','booking_confirmed','rescheduled','inquiry','missed','caller_hung_up'];
+  v_i int;
+  v_res_i uuid;
+  v_pat_i uuid;
+  v_appt_i uuid;
+  v_loc_i uuid;
+  v_status_i text;
+  v_start_i timestamptz;
+  v_fee_paise int;
 BEGIN
-  -- 1. Create or reset demo@synthycon.com (Clinic Owner) & demo-doctor@synthycon.com (Visiting Doctor)
+  -- 1. Auth Users (Owner + Visiting Doctor) with full GoTrue fields
   SELECT id INTO v_owner_id FROM auth.users WHERE email = 'demo@synthycon.com' LIMIT 1;
   IF v_owner_id IS NULL THEN
     v_owner_id := '00000000-0000-4000-8000-00000000d001';
@@ -44,7 +77,7 @@ BEGIN
       'demo@synthycon.com', crypt('Demo@2026!', gen_salt('bf')), v_now,
       '', '', '', '',
       '{"provider":"email","providers":["email"]}'::jsonb,
-      '{"full_name":"Arogya Care Admin"}'::jsonb, false, v_now, v_now
+      '{"full_name":"Arogya Care Admin"}'::jsonb, false, v_90d, v_now
     );
   ELSE
     UPDATE auth.users
@@ -58,14 +91,12 @@ BEGIN
     WHERE id = v_owner_id;
   END IF;
 
-  INSERT INTO auth.identities (
-    id, user_id, provider_id, identity_data, provider, last_sign_in_at, created_at, updated_at
-  ) VALUES (
+  INSERT INTO auth.identities (id, user_id, provider_id, identity_data, provider, last_sign_in_at, created_at, updated_at)
+  VALUES (
     v_owner_id, v_owner_id, v_owner_id::text,
     jsonb_build_object('sub', v_owner_id::text, 'email', 'demo@synthycon.com', 'email_verified', true, 'phone_verified', false),
     'email', v_now, v_now, v_now
-  )
-  ON CONFLICT (provider_id, provider) DO NOTHING;
+  ) ON CONFLICT (provider_id, provider) DO NOTHING;
 
   SELECT id INTO v_doc_user_id FROM auth.users WHERE email = 'demo-doctor@synthycon.com' LIMIT 1;
   IF v_doc_user_id IS NULL THEN
@@ -79,7 +110,7 @@ BEGIN
       'demo-doctor@synthycon.com', crypt('Demo@2026!', gen_salt('bf')), v_now,
       '', '', '', '',
       '{"provider":"email","providers":["email"]}'::jsonb,
-      '{"full_name":"Dr. Aarav Sengupta"}'::jsonb, false, v_now, v_now
+      '{"full_name":"Dr. Aarav Sengupta"}'::jsonb, false, v_90d, v_now
     );
   ELSE
     UPDATE auth.users
@@ -93,162 +124,227 @@ BEGIN
     WHERE id = v_doc_user_id;
   END IF;
 
-  INSERT INTO auth.identities (
-    id, user_id, provider_id, identity_data, provider, last_sign_in_at, created_at, updated_at
-  ) VALUES (
+  INSERT INTO auth.identities (id, user_id, provider_id, identity_data, provider, last_sign_in_at, created_at, updated_at)
+  VALUES (
     v_doc_user_id, v_doc_user_id, v_doc_user_id::text,
     jsonb_build_object('sub', v_doc_user_id::text, 'email', 'demo-doctor@synthycon.com', 'email_verified', true, 'phone_verified', false),
     'email', v_now, v_now, v_now
-  )
-  ON CONFLICT (provider_id, provider) DO NOTHING;
+  ) ON CONFLICT (provider_id, provider) DO NOTHING;
 
-  -- Set transaction-local auth.uid() so workspace initialization triggers (business_locations.created_by) succeed in SQL Editor
+  -- Transaction-local auth.uid() for workspace triggers
   PERFORM set_config('request.jwt.claim.sub', v_owner_id::text, true);
-  PERFORM set_config(
-    'request.jwt.claims',
-    json_build_object('sub', v_owner_id::text, 'role', 'authenticated')::text,
-    true
-  );
+  PERFORM set_config('request.jwt.claims', json_build_object('sub', v_owner_id::text, 'role', 'authenticated')::text, true);
 
   -- 2. Demo Organization
   INSERT INTO public.organizations (id, name, cln_code, created_at, updated_at)
-  VALUES (v_org_id, 'Arogya Care Polyclinic & Diagnostics', 'CLN-DEMO01', v_now, v_now)
-  ON CONFLICT (id) DO UPDATE
-    SET name = EXCLUDED.name,
-        cln_code = EXCLUDED.cln_code,
-        updated_at = v_now;
+  VALUES (v_org_id, 'Arogya Care Polyclinic & Diagnostics', 'CLN-DEMO01', v_90d, v_now)
+  ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, cln_code = EXCLUDED.cln_code, updated_at = v_now;
 
-  -- 3. Agents (Owner + Visiting Doctor — never delete last owner; upsert cleanly)
+  -- 3. Agents (Owner + Visiting Doctor — upsert safely)
   IF EXISTS (SELECT 1 FROM public.agents WHERE organization_id = v_org_id AND user_id = v_owner_id) THEN
-    UPDATE public.agents
-    SET name = 'Arogya Care Admin', ai = false, extra = '{"role":"owner","status":"active"}'::jsonb, updated_at = v_now
+    UPDATE public.agents SET name = 'Arogya Care Admin', ai = false, extra = '{"role":"owner","status":"active"}'::jsonb, updated_at = v_now
     WHERE organization_id = v_org_id AND user_id = v_owner_id;
   ELSE
     INSERT INTO public.agents (organization_id, user_id, name, ai, extra, created_at, updated_at)
-    VALUES (v_org_id, v_owner_id, 'Arogya Care Admin', false, '{"role":"owner","status":"active"}'::jsonb, v_now, v_now);
+    VALUES (v_org_id, v_owner_id, 'Arogya Care Admin', false, '{"role":"owner","status":"active"}'::jsonb, v_90d, v_now);
   END IF;
 
   IF EXISTS (SELECT 1 FROM public.agents WHERE organization_id = v_org_id AND user_id = v_doc_user_id) THEN
-    UPDATE public.agents
-    SET name = 'Dr. Aarav Sengupta', ai = false, extra = '{"role":"member","status":"active"}'::jsonb, updated_at = v_now
+    UPDATE public.agents SET name = 'Dr. Aarav Sengupta', ai = false, extra = '{"role":"member","status":"active"}'::jsonb, updated_at = v_now
     WHERE organization_id = v_org_id AND user_id = v_doc_user_id;
   ELSE
     INSERT INTO public.agents (organization_id, user_id, name, ai, extra, created_at, updated_at)
-    VALUES (v_org_id, v_doc_user_id, 'Dr. Aarav Sengupta', false, '{"role":"member","status":"active"}'::jsonb, v_now, v_now);
+    VALUES (v_org_id, v_doc_user_id, 'Dr. Aarav Sengupta', false, '{"role":"member","status":"active"}'::jsonb, v_90d, v_now);
   END IF;
 
   -- 4. Active Pro Growth + GEO Entitlement
-  INSERT INTO public.entitlements (
-    organization_id, plan_id, status, mandate_status, current_period_end, updated_at
-  ) VALUES (
-    v_org_id, 'pro_growth', 'active', 'authorized', v_now + interval '30 days', v_now
-  )
+  INSERT INTO public.entitlements (organization_id, plan_id, status, mandate_status, current_period_end, updated_at)
+  VALUES (v_org_id, 'pro_growth', 'active', 'authorized', v_now + interval '30 days', v_now)
   ON CONFLICT (organization_id) DO UPDATE
-    SET plan_id = 'pro_growth',
-        status = 'active',
-        mandate_status = 'authorized',
-        current_period_end = v_now + interval '30 days',
-        updated_at = v_now;
+    SET plan_id = 'pro_growth', status = 'active', mandate_status = 'authorized', current_period_end = v_now + interval '30 days', updated_at = v_now;
 
-  -- 5. Completed Onboarding Profile (2 Branches)
-  INSERT INTO public.onboarding_profiles (
-    organization_id, business_name, business_category, primary_phone, onboarding_state, updated_at
-  ) VALUES (
-    v_org_id,
-    'Arogya Care Polyclinic & Diagnostics',
-    'healthcare',
-    '+919330483304',
-    jsonb_build_object(
-      'status', 'completed',
-      'step', 6,
-      'selected_plan', 'pro_growth',
-      'include_geo_addon', true,
-      'branch_count', 2
-    ),
+  -- 5. Completed Onboarding Profile
+  INSERT INTO public.onboarding_profiles (organization_id, business_name, business_category, primary_phone, onboarding_state, updated_at)
+  VALUES (
+    v_org_id, 'Arogya Care Polyclinic & Diagnostics', 'healthcare', '+919330483304',
+    jsonb_build_object('status','completed','step',6,'selected_plan','pro_growth','include_geo_addon',true,'branch_count',2),
     v_now
   )
   ON CONFLICT (organization_id) DO UPDATE
-    SET business_name = EXCLUDED.business_name,
-        primary_phone = EXCLUDED.primary_phone,
-        onboarding_state = EXCLUDED.onboarding_state,
-        updated_at = v_now;
+    SET business_name = EXCLUDED.business_name, primary_phone = EXCLUDED.primary_phone, onboarding_state = EXCLUDED.onboarding_state, updated_at = v_now;
 
-  -- 6. Resolve / label default booking_resources & business_locations & link Visiting Doctor
-  SELECT id INTO v_loc_id FROM public.business_locations WHERE organization_id = v_org_id ORDER BY created_at ASC LIMIT 1;
-  IF v_loc_id IS NOT NULL THEN
-    UPDATE public.business_locations
-    SET name = 'Santoshpur Main Branch',
-        active = true,
-        updated_at = v_now
-    WHERE id = v_loc_id;
+  -- 6. 2 Physical Branches & Default Service
+  SELECT id INTO v_loc1_id FROM public.business_locations WHERE organization_id = v_org_id ORDER BY created_at ASC LIMIT 1;
+  IF v_loc1_id IS NOT NULL THEN
+    UPDATE public.business_locations SET name = 'Santoshpur Main Branch', active = true, updated_at = v_now WHERE id = v_loc1_id;
   END IF;
-
-  SELECT id INTO v_res_id FROM public.booking_resources WHERE organization_id = v_org_id ORDER BY created_at ASC LIMIT 1;
-  IF v_res_id IS NOT NULL THEN
-    UPDATE public.booking_resources
-    SET name = 'Dr. Aarav Sengupta',
-        active = true,
-        updated_at = v_now
-    WHERE id = v_res_id;
-  END IF;
+  INSERT INTO public.business_locations (id, organization_id, name, location_type, timezone, active, created_by, created_at, updated_at)
+  VALUES (v_loc2_id, v_org_id, 'Salt Lake Sector V Branch', 'clinic', 'Asia/Kolkata', true, v_owner_id, v_90d, v_now)
+  ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, active = true, updated_at = v_now;
 
   SELECT id INTO v_svc_id FROM public.organization_services WHERE organization_id = v_org_id ORDER BY created_at ASC LIMIT 1;
 
+  -- 7. 15 OPD Doctors (booking_resources) + Dr. Aarav Visiting Link
+  v_doc_ids := ARRAY[]::uuid[];
+  SELECT id INTO v_res_i FROM public.booking_resources WHERE organization_id = v_org_id ORDER BY created_at ASC LIMIT 1;
+  FOR v_i IN 1..15 LOOP
+    IF v_i = 1 AND v_res_i IS NOT NULL THEN
+      UPDATE public.booking_resources SET name = v_doc_names[1], resource_type = 'doctor', location_id = v_loc1_id, active = true, updated_at = v_now WHERE id = v_res_i;
+      v_doc_ids := array_append(v_doc_ids, v_res_i);
+    ELSE
+      v_res_i := ('20000000-0000-4000-8000-0000000000' || lpad(v_i::text, 2, '0'))::uuid;
+      v_loc_i := CASE WHEN v_i % 2 = 1 THEN v_loc1_id ELSE v_loc2_id END;
+      INSERT INTO public.booking_resources (id, organization_id, location_id, name, resource_type, timezone, active, created_at, updated_at)
+      VALUES (v_res_i, v_org_id, v_loc_i, v_doc_names[v_i], 'doctor', 'Asia/Kolkata', true, v_90d, v_now)
+      ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, location_id = EXCLUDED.location_id, resource_type = 'doctor', active = true, updated_at = v_now;
+      v_doc_ids := array_append(v_doc_ids, v_res_i);
+    END IF;
+  END LOOP;
+
   INSERT INTO public.network_doctors (id, user_id, full_name, specialty, created_at, updated_at)
-  VALUES (v_net_doc_id, v_doc_user_id, 'Dr. Aarav Sengupta', 'General Medicine & Diabetology', v_now, v_now)
-  ON CONFLICT (id) DO UPDATE
-    SET user_id = EXCLUDED.user_id,
-        full_name = EXCLUDED.full_name,
-        specialty = EXCLUDED.specialty,
-        updated_at = v_now;
+  VALUES (v_net_doc_id, v_doc_user_id, 'Dr. Aarav Sengupta', 'General Medicine & Diabetology', v_90d, v_now)
+  ON CONFLICT (id) DO UPDATE SET user_id = EXCLUDED.user_id, full_name = EXCLUDED.full_name, specialty = EXCLUDED.specialty, updated_at = v_now;
 
   INSERT INTO public.doctor_clinic_links (doctor_id, organization_id, status, created_at, updated_at)
-  VALUES (v_net_doc_id, v_org_id, 'active', v_now, v_now)
-  ON CONFLICT (doctor_id, organization_id) DO UPDATE
-    SET status = 'active', updated_at = v_now;
+  VALUES (v_net_doc_id, v_org_id, 'active', v_90d, v_now)
+  ON CONFLICT (doctor_id, organization_id) DO UPDATE SET status = 'active', updated_at = v_now;
 
-  -- 7. Demo Patients (Rajeshwari uses 9330483304 for live Care Pass / WhatsApp demo)
-  INSERT INTO public.patient_profiles (id, organization_id, full_name, phone, identity_status, source, created_at, updated_at)
-  VALUES
-    (v_pat_rajeshwari, v_org_id, 'Rajeshwari Devi', '+919330483304', 'verified', 'demo_seed', v_90d, v_now),
-    (v_pat_siddharth, v_org_id, 'Siddharth Roy', '+919000000002', 'verified', 'demo_seed', v_90d, v_now),
-    (v_pat_ananya, v_org_id, 'Ananya Chatterjee', '+919000000003', 'verified', 'demo_seed', v_now - interval '7 days', v_now)
-  ON CONFLICT (id) DO UPDATE
-    SET full_name = EXCLUDED.full_name,
-        phone = EXCLUDED.phone,
-        identity_status = 'verified',
-        updated_at = v_now;
-
-  -- 8. Demo Appointments (Confirmed OPD + Cancelled 4PM Slot for No-Show Backfill + Completed)
-  INSERT INTO public.appointments (
-    id, organization_id, resource_id, location_id, service_id, patient_id, network_doctor_id, customer_name, customer_phone,
-    starts_at, ends_at, status, notes, created_at, updated_at
-  ) VALUES
-    (
-      v_appt_rajeshwari, v_org_id, v_res_id, v_loc_id, v_svc_id, v_pat_rajeshwari, v_net_doc_id, 'Rajeshwari Devi', '+919330483304',
-      v_now + interval '2 hours', v_now + interval '2 hours 20 minutes', 'confirmed',
-      'T2DM + HTN follow-up · Blood report uploaded via Care Pass', v_now, v_now
-    ),
-    (
-      v_appt_cancelled, v_org_id, v_res_id, v_loc_id, v_svc_id, v_pat_ananya, v_net_doc_id, 'Ananya Chatterjee', '+919000000003',
-      v_now + interval '4 hours', v_now + interval '4 hours 20 minutes', 'cancelled',
-      'Cancelled 4 hrs before slot — eligible for No-Show Waitlist Auto-Backfill', v_now, v_now
-    ),
-    (
-      v_appt_sid, v_org_id, v_res_id, v_loc_id, v_svc_id, v_pat_siddharth, v_net_doc_id, 'Siddharth Roy', '+919000000002',
-      v_now - interval '1 day', v_now - interval '23 hours 40 minutes', 'completed',
-      'Routine annual health check — Digital Rx issued', v_now - interval '1 day', v_now
+  -- 8. 28 Realistic Patients over last 90 days
+  v_pat_ids := ARRAY[]::uuid[];
+  FOR v_i IN 1..28 LOOP
+    v_pat_i := ('33333333-3333-4333-8333-3333333333' || lpad(v_i::text, 2, '0'))::uuid;
+    INSERT INTO public.patient_profiles (id, organization_id, full_name, phone, identity_status, source, created_at, updated_at)
+    VALUES (
+      v_pat_i, v_org_id, v_pat_names[v_i],
+      CASE WHEN v_i = 1 THEN '+919330483304' ELSE '+9190000000' || lpad(v_i::text, 2, '0') END,
+      'verified', 'demo_seed', v_now - ((90 - v_i * 2) || ' days')::interval, v_now
     )
-  ON CONFLICT (id) DO UPDATE
-    SET status = EXCLUDED.status,
-        starts_at = EXCLUDED.starts_at,
-        ends_at = EXCLUDED.ends_at,
-        notes = EXCLUDED.notes,
-        updated_at = v_now;
+    ON CONFLICT (id) DO UPDATE SET full_name = EXCLUDED.full_name, phone = EXCLUDED.phone, identity_status = 'verified', updated_at = v_now;
+    v_pat_ids := array_append(v_pat_ids, v_pat_i);
+  END LOOP;
 
-  -- 9. Clean old demo messages & insert 2-Report Smart Blood Reports (so sparklines work immediately!)
-  DELETE FROM public.patient_doctor_messages WHERE organization_id = v_org_id AND document_id IN (v_doc_r1, v_doc_r2, v_doc_sid);
-  DELETE FROM public.patient_lab_observations WHERE organization_id = v_org_id AND document_id IN (v_doc_r1, v_doc_r2, v_doc_sid);
+  -- 9. 60 Appointments across 3 Months + Today's OPD + 38 Paid Online Payments (Revenue!)
+  DELETE FROM public.booking_payments WHERE organization_id = v_org_id AND provider_order_id LIKE 'demo_ord_%';
+  FOR v_i IN 1..60 LOOP
+    v_appt_i := ('55555555-5555-4555-8555-5555555555' || lpad(v_i::text, 2, '0'))::uuid;
+    v_pat_i := v_pat_ids[((v_i - 1) % 28) + 1];
+    v_res_i := v_doc_ids[((v_i - 1) % 15) + 1];
+    v_loc_i := CASE WHEN ((v_i - 1) % 15) % 2 = 0 THEN v_loc1_id ELSE v_loc2_id END;
+
+    IF v_i = 1 THEN
+      v_status_i := 'confirmed';
+      v_start_i := v_now + interval '2 hours';
+    ELSIF v_i = 2 THEN
+      v_status_i := 'cancelled';
+      v_start_i := v_now + interval '4 hours';
+    ELSIF v_i <= 10 THEN
+      -- Today's busy OPD queue
+      v_status_i := CASE WHEN v_i % 3 = 0 THEN 'confirmed' WHEN v_i % 3 = 1 THEN 'completed' ELSE 'pending' END;
+      v_start_i := v_now + ((v_i - 4) || ' hours')::interval;
+    ELSE
+      -- 3 months of historical appointments
+      v_status_i := v_statuses[((v_i - 1) % 8) + 1];
+      v_start_i := v_now - (((v_i * 1.5)::int) || ' days')::interval + ((9 + (v_i % 9)) || ' hours')::interval;
+    END IF;
+
+    INSERT INTO public.appointments (
+      id, organization_id, resource_id, location_id, service_id, patient_id, network_doctor_id,
+      customer_name, customer_phone, starts_at, ends_at, status, notes, created_at, updated_at
+    ) VALUES (
+      v_appt_i, v_org_id, v_res_i, v_loc_i, v_svc_id, v_pat_i,
+      CASE WHEN ((v_i - 1) % 15) = 0 THEN v_net_doc_id ELSE NULL END,
+      v_pat_names[((v_i - 1) % 28) + 1],
+      CASE WHEN v_pat_i = v_pat_rajeshwari THEN '+919330483304' ELSE '+9190000000' || lpad((((v_i - 1) % 28) + 1)::text, 2, '0') END,
+      v_start_i, v_start_i + interval '20 minutes', v_status_i,
+      CASE
+        WHEN v_i = 1 THEN 'T2DM + HTN follow-up · Blood report uploaded via Care Pass'
+        WHEN v_i = 2 THEN 'Cancelled 4 hrs before slot — eligible for No-Show Waitlist Auto-Backfill'
+        WHEN v_status_i = 'no_show' THEN 'Patient missed slot — queued for AI Voice + WhatsApp Recovery'
+        ELSE 'OPD Consultation · ' || v_doc_names[((v_i - 1) % 15) + 1]
+      END,
+      v_start_i - interval '1 day', v_now
+    )
+    ON CONFLICT (id) DO UPDATE
+      SET status = EXCLUDED.status, starts_at = EXCLUDED.starts_at, ends_at = EXCLUDED.ends_at, notes = EXCLUDED.notes, updated_at = v_now;
+
+    IF v_status_i IN ('completed', 'confirmed') THEN
+      v_fee_paise := (600 + ((v_i % 5) * 200)) * 100; -- Rs 600 to Rs 1,400
+      INSERT INTO public.booking_payments (
+        organization_id, appointment_id, provider, payment_mode, amount_paise, currency, status,
+        provider_order_id, provider_payment_id, expires_at, paid_at, created_at, updated_at
+      ) VALUES (
+        v_org_id, v_appt_i, 'cashfree', 'full_online', v_fee_paise, 'INR', 'paid',
+        'demo_ord_' || v_i, 'demo_pay_' || v_i, v_start_i, v_start_i - interval '12 hours', v_start_i - interval '12 hours', v_now
+      );
+    END IF;
+  END LOOP;
+
+  -- 10. 42 Voice Call Logs This Month (~95+ Voice Minutes, Missed-Call Recovery & 1 Emergency Alert)
+  DELETE FROM public.voice_call_logs WHERE org_id = v_org_id AND exotel_call_sid LIKE 'demo_call_%';
+  FOR v_i IN 1..42 LOOP
+    INSERT INTO public.voice_call_logs (
+      org_id, contact_phone, direction, agent_type, vertical, duration_seconds, cost_inr,
+      outcome, exotel_call_sid, summary, emergency_flag, created_at, updated_at
+    ) VALUES (
+      v_org_id,
+      CASE WHEN v_i = 1 THEN '+919330483304' ELSE '+9190000000' || lpad((((v_i - 1) % 28) + 1)::text, 2, '0') END,
+      CASE WHEN v_i % 3 = 0 THEN 'outbound' ELSE 'inbound' END,
+      CASE WHEN v_i % 3 = 0 THEN 'recovery_agent' ELSE 'receptionist' END,
+      'clinic',
+      CASE WHEN v_outcomes[((v_i - 1) % 6) + 1] = 'missed' THEN 0 ELSE 85 + (v_i * 4) % 140 END,
+      CASE WHEN v_outcomes[((v_i - 1) % 6) + 1] = 'missed' THEN 0 ELSE 8.50 END,
+      v_outcomes[((v_i - 1) % 6) + 1],
+      'demo_call_' || v_i,
+      CASE
+        WHEN v_i = 5 THEN 'Chest discomfort reported — Maya escalated to 108 Emergency'
+        WHEN v_outcomes[((v_i - 1) % 6) + 1] = 'booking_confirmed' THEN 'Recovered missed call into confirmed OPD booking via Maya Voice AI'
+        WHEN v_outcomes[((v_i - 1) % 6) + 1] = 'missed' THEN 'Missed call — auto-queued for WhatsApp + AI callback recovery'
+        ELSE 'Handled OPD timing & fee inquiry in EN/HI'
+      END,
+      (v_i = 5),
+      v_now - (((v_i % 26)) || ' days')::interval - ((v_i % 8) || ' hours')::interval,
+      v_now
+    );
+  END LOOP;
+
+  -- 11. 10 Follow-Up / No-Show Recovery Queue Items
+  DELETE FROM public.patient_followups WHERE organization_id = v_org_id AND reason LIKE '[DEMO]%';
+  FOR v_i IN 1..10 LOOP
+    INSERT INTO public.patient_followups (
+      organization_id, patient_name, patient_phone, doctor_name, followup_type, reason,
+      due_at, priority, status, appointment_id, created_at, updated_at
+    ) VALUES (
+      v_org_id,
+      v_pat_names[v_i],
+      CASE WHEN v_i = 1 THEN '+919330483304' ELSE '+9190000000' || lpad(v_i::text, 2, '0') END,
+      v_doc_names[((v_i - 1) % 5) + 1],
+      'critical_followup',
+      CASE WHEN v_i <= 4 THEN '[DEMO] No-Show Backfill Offer for Cancelled 4:00 PM Slot' ELSE '[DEMO] Missed-Call AI Recovery Callback' END,
+      v_now + ((v_i - 3) || ' hours')::interval,
+      CASE WHEN v_i <= 3 THEN 'critical' ELSE 'high' END,
+      CASE WHEN v_i <= 4 THEN 'pending' WHEN v_i <= 7 THEN 'notified' ELSE 'booked' END,
+      ('55555555-5555-4555-8555-5555555555' || lpad(v_i::text, 2, '0'))::uuid,
+      v_now - interval '2 days', v_now
+    );
+  END LOOP;
+
+  -- 12. 16 WhatsApp Conversations This Month
+  DELETE FROM public.conversations WHERE organization_id = v_org_id AND organization_address = '+919330483304';
+  FOR v_i IN 1..16 LOOP
+    INSERT INTO public.conversations (
+      organization_id, service, organization_address, contact_address, name, status, extra, created_at, updated_at
+    ) VALUES (
+      v_org_id, 'whatsapp', '+919330483304',
+      CASE WHEN v_i = 1 THEN '+919330483304' ELSE '+9190000000' || lpad(v_i::text, 2, '0') END,
+      v_pat_names[v_i], 'active',
+      jsonb_build_object('last_intent', CASE WHEN v_i % 3 = 0 THEN 'lab_report_uploaded' WHEN v_i % 2 = 0 THEN 'appointment_confirmed' ELSE 'no_show_recovery' END),
+      v_now - ((v_i % 20) || ' days')::interval, v_now - ((v_i * 3) || ' hours')::interval
+    );
+  END LOOP;
+
+  -- 13. Smart Blood Reports + 2nd-Report Sparklines (Rajeshwari + Siddharth)
+  DELETE FROM public.patient_doctor_messages WHERE organization_id = v_org_id AND document_id IN (v_doc_r1, v_doc_r2);
+  DELETE FROM public.patient_lab_observations WHERE organization_id = v_org_id AND document_id IN (v_doc_r1, v_doc_r2);
 
   INSERT INTO public.patient_documents (
     id, organization_id, patient_id, network_doctor_id, appointment_id, doctor_name,
@@ -323,36 +419,11 @@ BEGIN
         )
       ),
       v_now
-    ),
-    (
-      v_doc_sid, v_org_id, v_pat_siddharth, v_net_doc_id, v_appt_sid, 'Dr. Aarav Sengupta',
-      'lab_report', 'Annual Wellness Panel (All Steady)', 'clinical-vault', 'demo/siddharth-r1.pdf', 'application/pdf', 298000,
-      v_owner_id, 'completed', 'gemini-2.5-flash', 0.98, 0, false,
-      'Dr. Aarav Sengupta', v_now - interval '1 day', v_now - interval '1 day', v_now - interval '1 day',
-      jsonb_build_object(
-        'version', 1, 'kind', 'lab_report',
-        'headline', 'All checked markers look steady',
-        'clinician_digest', 'Hb 14.2, HbA1c 5.2%, TSH 2.1 — all in range.',
-        'overall_confidence', 0.98, 'provider', 'gemini-2.5-flash', 'analyzed_at', v_now - interval '1 day',
-        'lab', jsonb_build_object(
-          'report_date', to_char(v_now - interval '1 day', 'YYYY-MM-DD'),
-          'parameters', jsonb_build_array(
-            jsonb_build_object('key','hemoglobin','name','Haemoglobin','value_numeric',14.2,'value_display','14.2 g/dL','unit','g/dL','ref_low',13.0,'ref_high',17.0,'reference_range','13.0–17.0 g/dL','status','normal','severity_tier','normal','system_group','cbc'),
-            jsonb_build_object('key','hba1c','name','HbA1c','value_numeric',5.2,'value_display','5.2 %','unit','%','ref_low',4.0,'ref_high',5.6,'reference_range','4.0–5.6 %','status','normal','severity_tier','normal','system_group','diabetes')
-          )
-        )
-      ),
-      v_now - interval '1 day'
     )
   ON CONFLICT (id) DO UPDATE
-    SET reviewed_by = EXCLUDED.reviewed_by,
-        reviewed_at = EXCLUDED.reviewed_at,
-        doctor_verified_at = EXCLUDED.doctor_verified_at,
-        parsed_summary = EXCLUDED.parsed_summary,
-        ocr_status = 'completed',
-        created_at = EXCLUDED.created_at;
+    SET reviewed_by = EXCLUDED.reviewed_by, reviewed_at = EXCLUDED.reviewed_at, doctor_verified_at = EXCLUDED.doctor_verified_at,
+        parsed_summary = EXCLUDED.parsed_summary, ocr_status = 'completed', created_at = EXCLUDED.created_at;
 
-  -- Longitudinal observations for 2nd-report Sparklines
   INSERT INTO public.patient_lab_observations (
     organization_id, patient_id, document_id, canonical_code, raw_name_normalized, system_group,
     value_numeric, value_display, unit_canonical, ref_low, ref_high, severity_tier, pct_out_of_range, observed_at
@@ -370,28 +441,31 @@ BEGIN
     (v_org_id, v_pat_rajeshwari, v_doc_r2, 'hdl_cholesterol', 'hdl_cholesterol', 'lipids', 28, '28 mg/dL', 'mg/dL', 40, 80, 'attention', 30.0, v_now),
     (v_org_id, v_pat_rajeshwari, v_doc_r2, 'tsh', 'tsh', 'thyroid', 2.77, '2.77 uIU/mL', 'uIU/mL', 0.55, 4.78, 'normal', 0, v_now);
 
-  -- 10. Notifications for Clinic Owner & Visiting Doctor
-  DELETE FROM public.app_notifications WHERE organization_id = v_org_id AND entity_id IN (v_doc_r2, v_appt_cancelled);
+  -- 14. Alarms, Emergency Escalation & Quick Analysis Notifications
+  DELETE FROM public.app_notifications WHERE organization_id = v_org_id AND entity_id IN (v_doc_r2, v_appt_cancelled, v_appt_rajeshwari);
   INSERT INTO public.app_notifications (
     organization_id, recipient_user_id, notification_type, priority, title, body, href, entity_type, entity_id, escalation_level
   ) VALUES
     (
       v_org_id, v_doc_user_id, 'system', 'high',
-      'Lab Report Ready for Review: Rajeshwari Devi (Creatinine 2.02 ↑)',
+      'Lab Report Ready: Rajeshwari Devi (Creatinine 2.02 ↑)',
       '2nd-report sparklines computed (+26% Creatinine shift). Tap to review & send calm Care Pass summary.',
-      '/app/contacts?patient=' || v_pat_rajeshwari || '&tab=summary',
-      'patient_document', v_doc_r2, 1
+      '/app/contacts?patient=' || v_pat_rajeshwari || '&tab=summary', 'patient_document', v_doc_r2, 1
+    ),
+    (
+      v_org_id, v_owner_id, 'serious_action', 'critical',
+      'CRITICAL: Voice 108 Emergency Escalation (+919000000005)',
+      'Maya Voice AI detected severe chest discomfort & escalated to emergency protocol.',
+      '/app/agents', 'voice_call_emergency', v_appt_rajeshwari, 3
     ),
     (
       v_org_id, v_owner_id, 'task_assigned', 'normal',
       'No-Show Recovery Ready: 4:00 PM Slot Cancelled',
-      '3 waitlisted patients queued for WhatsApp + Voice AI backfill.',
+      '4 waitlisted patients queued for WhatsApp + Voice AI backfill.',
       '/app/appointments', 'demo_recovery', v_appt_cancelled, 0
     );
 
-  -- 11. Generate Rajeshwari Devi's live Care Pass URL
+  -- 15. Generate Rajeshwari Devi's live Care Pass URL
   v_care_session := public.create_patient_portal_session(v_org_id, '919330483304', NULL, 'all');
-  RAISE NOTICE 'DEMO SEED COMPLETE! Care Pass short_code=%, URL=https://synthycon.com/p/%',
-    v_care_session->>'short_code',
-    v_care_session->>'short_code';
+  RAISE NOTICE '3-MONTH POLYCLINIC DEMO SEEDED! Care Pass URL=https://synthycon.com/p/%', v_care_session->>'short_code';
 END $$;
