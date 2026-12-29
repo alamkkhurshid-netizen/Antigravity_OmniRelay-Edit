@@ -638,6 +638,11 @@ export const SEO_SOLUTIONS: Record<string, SolutionPageData> = {
         description:
           "Doctors practicing at multiple Mumbai hospitals keep patient records separated inside Visiting Doctor Chambers. Patients receive a clean Care Pass before arrival and a Doctor Smart Report after consults, with free cancellation and auto-refund up to 4 hours before the appointment slot.",
       },
+      {
+        title: "Patient–Clinic–Doctor Ecosystem & End-to-End Workflow Automation",
+        description:
+          "Connects Patient Care Pass, Visiting Doctor Chambers, and Clinic CRM in one automated loop: 24h/2h WhatsApp reminder flows, 1-tap OPD Delay & Leave cascades, 5D–180D clinical recalls, and an 08:00 AM Admin Agent daily digest.",
+      },
     ],
     faqs: [
       {
@@ -698,6 +703,11 @@ export const SEO_SOLUTIONS: Record<string, SolutionPageData> = {
         title: "Coexistence Billing Without Hidden BSP Margins",
         description:
           "Keep the 011 desk WhatsApp Business app your patients already trust under Meta Coexistence. Synthycon adds 0% markup over Meta's direct ₹0.1150 utility rate (+GST), keeping high-volume reminder bills predictable across NCR.",
+      },
+      {
+        title: "Unified Patient–Clinic–Doctor Workflow Automation",
+        description:
+          "Automates the full NCR OPD day without extra staff: 24h/2h reminder retries, 1-tap OPD Delay/Substitute Doctor cascades, Smart Lab Auto-OCR routing, 5D–180D follow-up recalls, and an 08:00 AM Admin Agent digest.",
       },
     ],
     faqs: [
@@ -760,6 +770,11 @@ export const SEO_SOLUTIONS: Record<string, SolutionPageData> = {
         description:
           "When rain or Silk Board traffic forces sudden drops, Maya triggers a <35-second callback, follows up on WhatsApp, collects reschedule intent early, and backfills freed evening chairs—with free cancellation and auto-refund up to 4 hours before the appointment slot.",
       },
+      {
+        title: "End-to-End Clinic Workflow Automation & 3-Way Ecosystem",
+        description:
+          "Syncs Patient Care Pass, Visiting Doctor CRM, and Clinic Desk automatically: 24h/2h reminders, 1-tap OPD Delay cascades, Smart Blood Report Auto-OCR, 5D–180D recall workflows, and the 08:00 AM Admin Agent summary.",
+      },
     ],
     faqs: [
       {
@@ -820,6 +835,11 @@ export const SEO_SOLUTIONS: Record<string, SolutionPageData> = {
         title: "WhatsApp Business Coexistence With Zero Message Markup",
         description:
           "Retain your familiar Hyderabad clinic number and staff chat inbox via Meta Coexistence. Automated utility reminders and confirmations flow through at Meta's direct ₹0.1150 utility rate (+GST)—no Synthycon markup added.",
+      },
+      {
+        title: "Connected Patient–Clinic–Doctor Workflow Automation",
+        description:
+          "Unifies Patient Care Pass, Standalone Doctor CRM, and Clinic Desk with 24h/2h reminder flows, 1-tap OPD Delay/Leave cascades, 5D–180D follow-up recalls, and an 08:00 AM Admin Agent digest.",
       },
     ],
     faqs: [
@@ -882,6 +902,11 @@ export const SEO_SOLUTIONS: Record<string, SolutionPageData> = {
         description:
           "Instead of leaving patients on busy tones during peak morning OPDs, Maya returns unanswered 044 calls within 35 seconds, confirms via WhatsApp, manages respectful reschedules, and quietly offers vacated slots to waiting patients.",
       },
+      {
+        title: "End-to-End Clinic Workflow Automation & 3-Way Sync",
+        description:
+          "Links Patient Care Pass, Visiting Doctor Chambers, and Clinic CRM via automated 24h/2h reminders, 1-tap Leave/Substitute Doctor cascades, Smart Lab Auto-OCR, 5D–180D recalls, and the 08:00 AM Admin Agent digest.",
+      },
     ],
     faqs: [
       {
@@ -942,6 +967,11 @@ export const SEO_SOLUTIONS: Record<string, SolutionPageData> = {
         title: "Keep Your Family Clinic's WhatsApp Number at 0% Markup",
         description:
           "Meta Coexistence connects straight to your current WhatsApp Business app so loyal patients message the exact number they already know. Automated utility reminders bill at Meta's direct ₹0.1150 utility rate (+GST) with zero Synthycon markup.",
+      },
+      {
+        title: "Patient–Clinic–Doctor Ecosystem & Workflow Automation",
+        description:
+          "Automates 24h/2h reminder retries, pediatric vaccine schedules, 1-tap OPD Delay/Closure cascades, 5D–180D follow-up recalls, and an 08:00 AM Admin Agent digest synced across Patient, Doctor, and Clinic.",
       },
     ],
     faqs: [
@@ -1004,6 +1034,11 @@ export const SEO_SOLUTIONS: Record<string, SolutionPageData> = {
         description:
           "Patients hold one tidy Care Pass on WhatsApp from booking through repeat visits. Partners and visiting doctors receive post-consult Smart Reports while keeping individual clinic lists segregated inside Visiting Doctor Chambers.",
       },
+      {
+        title: "End-to-End Diagnostic & Clinic Workflow Automation",
+        description:
+          "Connects Patient Care Pass, Visiting Doctor CRM, and Clinic Desk with automated 24h/2h reminders, Smart Lab Auto-OCR alerts, 1-tap OPD Delay cascades, 5D–180D repeat-lab recalls, and an 08:00 AM Admin Agent digest.",
+      },
     ],
     faqs: [
       {
@@ -1065,6 +1100,11 @@ export const SEO_SOLUTIONS: Record<string, SolutionPageData> = {
         description:
           "Visiting patients carry clear clinic timing and prep inside one Care Pass; specialists review a concise Doctor Smart Report post-visit, keep private patient rosters isolated in Visiting Doctor Chambers, and allow free cancellation with auto-refund up to 4 hours before the appointment slot.",
       },
+      {
+        title: "Patient–Clinic–Doctor Ecosystem & Workflow Automation",
+        description:
+          "Runs 24h/2h WhatsApp reminders, 1-tap OPD Delay & Leave cascades, walk-in conflict-free tokens, 5D–180D patient recalls, and the 08:00 AM Admin Agent digest across Patient, Doctor, and Clinic.",
+      },
     ],
     faqs: [
       {
@@ -1125,6 +1165,11 @@ export const SEO_SOLUTIONS: Record<string, SolutionPageData> = {
         title: "Patient Care Pass, Smart Reports & Separate Chamber Records",
         description:
           "Cut repetitive counter questions by putting timing, token prep, and clinic directions inside one Patient Care Pass. Doctors receive post-visit Smart Reports and maintain strict per-doctor privacy inside Visiting Doctor Chambers.",
+      },
+      {
+        title: "High-Speed Clinic Workflow Automation (Patient–Doctor–Clinic)",
+        description:
+          "Automates 24h/2h reminder retries, 1-tap OPD Delay/Substitute cascades, Smart Lab Auto-OCR routing, 5D–180D follow-up recalls, and an 08:00 AM Admin Agent digest across all three interfaces.",
       },
     ],
     faqs: [
