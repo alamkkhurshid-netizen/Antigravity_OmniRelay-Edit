@@ -26,6 +26,9 @@ export async function runAbandonedBookingRecovery(admin: SupabaseClient) {
     stage1_wa_sent: 0,
     stage1_skipped_booked: 0,
     stage2_voice_queued: 0,
+    voice_dropoff_wa_sent: 0,
+    voice_dropoff_voice_queued: 0,
+    backfill_voice_queued: 0,
   };
 
   // =========================================================================
@@ -189,19 +192,29 @@ export async function runAbandonedBookingRecovery(admin: SupabaseClient) {
 
       if (voiceOptOut?.id || !voiceEnt?.allowed) continue;
 
-      const voiceAgentUrl = process.env.VOICE_AGENT_SERVER_URL?.replace(/\/+$/, "");
+      const voiceAgentUrl = (
+        process.env.VOICE_AGENT_SERVER_URL ||
+        process.env.VOICE_ENGINE_URL ||
+        "https://130.210.29.75.sslip.io"
+      ).replace(/\/+$/, "");
+      const voiceSecret = (
+        process.env.VOICE_ENGINE_API_KEY ||
+        process.env.VOICE_SERVER_SECRET ||
+        ""
+      ).trim();
       if (voiceAgentUrl && process.env.ENABLE_ABANDONED_VOICE_CALL === "true") {
         await fetch(`${voiceAgentUrl}/api/outbound-booking-recovery`, {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
-            ...(process.env.VOICE_SERVER_SECRET ? { Authorization: `Bearer ${process.env.VOICE_SERVER_SECRET}` } : {}),
+            ...(voiceSecret ? { Authorization: `Bearer ${voiceSecret}`, "x-api-key": voiceSecret } : {}),
           },
           body: JSON.stringify({
             organizationId: cand.organization_id,
             phone: phoneDigits,
             sessionId: cand.id,
             doctorName: cand.context?.resource?.name || null,
+            source: "abandoned_whatsapp",
           }),
         }).catch(() => null);
         summary.stage2_voice_queued++;
@@ -215,6 +228,176 @@ export async function runAbandonedBookingRecovery(admin: SupabaseClient) {
           metadata: { session_id: cand.id },
         });
       }
+    }
+  }
+
+  // =========================================================================
+  // STAGE 3: Voice Mid-Call Drop-Offs (>= 35s, did not book) -> WA (15m) -> Voice (90m)
+  // =========================================================================
+  const { data: voiceDropCandidates } = await admin
+    .from("voice_call_logs")
+    .select("id, org_id, contact_phone, created_at, dropoff_recovery_stage, dropoff_wa_sent_at")
+    .eq("direction", "inbound")
+    .gte("duration_seconds", 35)
+    .neq("outcome", "appointment_booked")
+    .in("dropoff_recovery_stage", [0, 1])
+    .gte("created_at", stage2MaxAgo)
+    .lte("created_at", stage1MinAgo)
+    .order("created_at", { ascending: true })
+    .limit(20);
+
+  for (const vc of (voiceDropCandidates ?? []) as Array<{
+    id: string;
+    org_id: string | null;
+    contact_phone: string | null;
+    created_at: string;
+    dropoff_recovery_stage: number;
+    dropoff_wa_sent_at: string | null;
+  }>) {
+    const orgId = String(vc.org_id || "");
+    const rawPhone = String(vc.contact_phone || "").replace(/\D/g, "");
+    const last10 = rawPhone.slice(-10);
+    if (!orgId || last10.length < 10) continue;
+
+    const { data: bookedAfter } = await admin
+      .from("appointments")
+      .select("id")
+      .eq("organization_id", orgId)
+      .in("status", ["pending", "payment_pending", "confirmed", "arrived"])
+      .ilike("customer_phone", `%${last10}`)
+      .gte("created_at", vc.created_at)
+      .limit(1)
+      .maybeSingle();
+
+    if (bookedAfter?.id) {
+      await admin.from("voice_call_logs").update({ dropoff_recovery_stage: 3 }).eq("id", vc.id);
+      continue;
+    }
+
+    if (vc.dropoff_recovery_stage === 0) {
+      const { data: claimed } = await admin
+        .from("voice_call_logs")
+        .update({ dropoff_recovery_stage: 1, dropoff_wa_sent_at: now.toISOString() })
+        .eq("id", vc.id)
+        .eq("dropoff_recovery_stage", 0)
+        .select("id")
+        .maybeSingle();
+      if (!claimed?.id) continue;
+
+      const sent = await dispatchWhatsAppMessageForOrg(admin, {
+        organizationId: orgId,
+        recipientPhone: rawPhone.length === 10 ? `91${rawPhone}` : rawPhone,
+        bodyText: `Namaste! Thanks for calling us earlier.\n\nIf you still want to book an appointment, tap *Express Book* below to lock the earliest available doctor slot in seconds.`,
+        buttons: [{ id: "quick_booking", title: "⚡ Express Book" }],
+        footer: "Reply STOP to opt out of reminders",
+        source: "voice_dropoff_stage1",
+      }).catch(() => false);
+      if (sent) summary.voice_dropoff_wa_sent++;
+    } else if (
+      vc.dropoff_recovery_stage === 1 &&
+      vc.dropoff_wa_sent_at &&
+      vc.dropoff_wa_sent_at <= stage2MinAgo &&
+      isWithinTraiCallingHoursIst(now) &&
+      process.env.ENABLE_ABANDONED_VOICE_CALL === "true"
+    ) {
+      const { data: claimed2 } = await admin
+        .from("voice_call_logs")
+        .update({ dropoff_recovery_stage: 2, dropoff_voice_attempted_at: now.toISOString() })
+        .eq("id", vc.id)
+        .eq("dropoff_recovery_stage", 1)
+        .select("id")
+        .maybeSingle();
+      if (!claimed2?.id) continue;
+
+      const voiceAgentUrl = (
+        process.env.VOICE_AGENT_SERVER_URL ||
+        process.env.VOICE_ENGINE_URL ||
+        "https://130.210.29.75.sslip.io"
+      ).replace(/\/+$/, "");
+      const voiceSecret = (process.env.VOICE_ENGINE_API_KEY || process.env.VOICE_SERVER_SECRET || "").trim();
+      await fetch(`${voiceAgentUrl}/api/outbound-booking-recovery`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(voiceSecret ? { Authorization: `Bearer ${voiceSecret}`, "x-api-key": voiceSecret } : {}),
+        },
+        body: JSON.stringify({ organizationId: orgId, phone: rawPhone, sessionId: vc.id, source: "voice_dropoff" }),
+      }).catch(() => null);
+      summary.voice_dropoff_voice_queued++;
+    }
+  }
+
+  // =========================================================================
+  // STAGE 4: Cancellation Slot-Backfill Voice Escalation (45m after WA if slot STILL open)
+  // =========================================================================
+  if (isWithinTraiCallingHoursIst(now) && process.env.ENABLE_ABANDONED_VOICE_CALL === "true") {
+    const backfill45mAgo = new Date(now.getTime() - 45 * 60_000).toISOString();
+    const minSlotFuture = new Date(now.getTime() + 30 * 60_000).toISOString();
+    const { data: backfillRows } = await admin
+      .from("slot_backfill_offers")
+      .select("*")
+      .eq("stage", 1)
+      .lte("wa_sent_at", backfill45mAgo)
+      .gte("slot_starts_at", minSlotFuture)
+      .order("wa_sent_at", { ascending: true })
+      .limit(10);
+
+    for (const offer of (backfillRows ?? []) as Array<{
+      id: string;
+      organization_id: string;
+      resource_id: string | null;
+      slot_starts_at: string;
+      patient_phone: string;
+      doctor_name: string | null;
+      branch_name: string | null;
+    }>) {
+      if (offer.resource_id) {
+        const { data: taken } = await admin
+          .from("appointments")
+          .select("id")
+          .eq("organization_id", offer.organization_id)
+          .eq("resource_id", offer.resource_id)
+          .eq("starts_at", offer.slot_starts_at)
+          .in("status", ["pending", "payment_pending", "confirmed", "arrived"])
+          .limit(1)
+          .maybeSingle();
+        if (taken?.id) {
+          await admin.from("slot_backfill_offers").update({ stage: 4 }).eq("id", offer.id);
+          continue;
+        }
+      }
+
+      const { data: claimedOffer } = await admin
+        .from("slot_backfill_offers")
+        .update({ stage: 2, voice_attempted_at: now.toISOString() })
+        .eq("id", offer.id)
+        .eq("stage", 1)
+        .select("id")
+        .maybeSingle();
+      if (!claimedOffer?.id) continue;
+
+      const voiceAgentUrl = (
+        process.env.VOICE_AGENT_SERVER_URL ||
+        process.env.VOICE_ENGINE_URL ||
+        "https://130.210.29.75.sslip.io"
+      ).replace(/\/+$/, "");
+      const voiceSecret = (process.env.VOICE_ENGINE_API_KEY || process.env.VOICE_SERVER_SECRET || "").trim();
+      await fetch(`${voiceAgentUrl}/api/outbound-booking-recovery`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(voiceSecret ? { Authorization: `Bearer ${voiceSecret}`, "x-api-key": voiceSecret } : {}),
+        },
+        body: JSON.stringify({
+          organizationId: offer.organization_id,
+          phone: offer.patient_phone,
+          backfillOfferId: offer.id,
+          doctorName: offer.doctor_name,
+          branchName: offer.branch_name,
+          source: "slot_backfill",
+        }),
+      }).catch(() => null);
+      summary.backfill_voice_queued++;
     }
   }
 

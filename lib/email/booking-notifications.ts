@@ -3,6 +3,7 @@ import { sendEmail } from "@/lib/email/client";
 import { resolveEmailSender } from "@/lib/email/sender-config";
 import { escapeHtml, renderPaymentReceiptEmail } from "@/lib/email/templates";
 import type { EmailTemplateId } from "@/lib/email/types";
+import { triggerSlotOpenedBackfill } from "@/lib/whatsapp/slot-backfill";
 
 export interface StaffBookingEmailInput {
   organizationId: string;
@@ -231,6 +232,13 @@ export async function notifyStaffAndDoctorBookingEmail(
       } catch {
         // Non-blocking audit log
       }
+    }
+
+    if (input.action === "cancelled") {
+      await triggerSlotOpenedBackfill(admin, {
+        organizationId: input.organizationId,
+        appointmentId: input.appointmentId,
+      }).catch(() => null);
     }
 
     return { sent: result.success, recipients, simulated: result.simulated };
