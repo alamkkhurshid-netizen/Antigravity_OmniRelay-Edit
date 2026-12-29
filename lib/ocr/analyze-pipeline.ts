@@ -84,14 +84,19 @@ export async function analyzeAndCacheDocument(params: {
       .from("patient_documents")
       .update({ ocr_status: "processing", ocr_started_at: new Date().toISOString() })
       .eq("id", doc.id)
-      .or(`ocr_status.is.null,ocr_status.in.(none,pending,failed),and(ocr_status.eq.processing,ocr_started_at.lt.${staleCutoff})`)
+      .or(`ocr_status.is.null,ocr_status.in.(none,pending,failed),and(ocr_status.eq.processing,or(ocr_started_at.is.null,ocr_started_at.lt.${staleCutoff}))`)
       .select("id")
       .maybeSingle();
     if (!claimed) {
+      const { data: freshDoc } = await admin
+        .from("patient_documents")
+        .select("parsed_summary")
+        .eq("id", doc.id)
+        .maybeSingle();
       return {
         ok: true,
         cached: true,
-        summary: (doc.parsed_summary ?? {
+        summary: ((freshDoc?.parsed_summary ?? doc.parsed_summary) ?? {
           version: 1,
           kind: "lab_report",
           headline: "Analysis already in progress.",
@@ -263,7 +268,7 @@ export async function analyzeAndCacheDocument(params: {
       discharge: dischargeResult,
     };
 
-    await admin
+    const { error: completeErr } = await admin
       .from("patient_documents")
       .update({
         ocr_status: "completed",
@@ -276,32 +281,63 @@ export async function analyzeAndCacheDocument(params: {
       })
       .eq("id", doc.id);
 
+    if (completeErr) {
+      console.error("[OCR Pipeline] Failed to save completed summary:", completeErr.message);
+      return { ok: false, status: 500, error: "Failed to persist analyzed report summary." };
+    }
+
     // Persist longitudinal lab observations & shadow AI usage ledger (non-blocking)
     if (labResult && labResult.parameters.length > 0) {
       try {
-        const obsRows = labResult.parameters.map((p) => ({
-          organization_id: doc.organization_id,
-          patient_id: doc.patient_id,
-          document_id: doc.id,
-          canonical_code: p.key,
-          raw_name_normalized: p.key,
-          system_group: p.system_group ?? "other",
-          value_numeric: p.value_numeric,
-          value_display: p.value_display,
-          unit_canonical: p.unit,
-          ref_low: p.ref_low ?? null,
-          ref_high: p.ref_high ?? null,
-          severity_tier: p.severity_tier ?? "normal",
-          pct_out_of_range: p.pct_out_of_range ?? null,
-          observed_at: labResult.report_date
-            ? new Date(labResult.report_date).toISOString()
-            : summary.analyzed_at,
-        }));
-        await admin
+        const parseObservedAt = (raw: string | null | undefined, fallback: string): string => {
+          const s = String(raw || "").trim();
+          if (!s) return fallback;
+          const dmy = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+          if (dmy) {
+            const d = Number(dmy[1]);
+            const m = Number(dmy[2]);
+            const y = Number(dmy[3]);
+            if (m >= 1 && m <= 12 && d >= 1 && d <= 31) {
+              const dt = new Date(Date.UTC(y, m - 1, d));
+              if (!Number.isNaN(dt.getTime()) && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d) {
+                return dt.toISOString();
+              }
+            }
+          }
+          const parsed = new Date(s);
+          return Number.isNaN(parsed.getTime()) ? fallback : parsed.toISOString();
+        };
+
+        const observedAtIso = parseObservedAt(labResult.report_date, summary.analyzed_at);
+        const dedupedObs = new Map<string, Record<string, unknown>>();
+        for (const p of labResult.parameters) {
+          if (!dedupedObs.has(p.key)) {
+            dedupedObs.set(p.key, {
+              organization_id: doc.organization_id,
+              patient_id: doc.patient_id,
+              document_id: doc.id,
+              canonical_code: p.key,
+              raw_name_normalized: p.key,
+              system_group: p.system_group ?? "other",
+              value_numeric: p.value_numeric,
+              value_display: p.value_display,
+              unit_canonical: p.unit,
+              ref_low: p.ref_low ?? null,
+              ref_high: p.ref_high ?? null,
+              severity_tier: p.severity_tier ?? "normal",
+              pct_out_of_range: p.pct_out_of_range ?? null,
+              observed_at: observedAtIso,
+            });
+          }
+        }
+        const { error: obsErr } = await admin
           .from("patient_lab_observations")
-          .upsert(obsRows, { onConflict: "document_id,raw_name_normalized" });
-      } catch {
-        // Non-blocking if migration pending
+          .upsert(Array.from(dedupedObs.values()), { onConflict: "document_id,raw_name_normalized" });
+        if (obsErr) {
+          console.error("[OCR Pipeline] patient_lab_observations upsert error:", obsErr.message);
+        }
+      } catch (obsEx) {
+        console.error("[OCR Pipeline] patient_lab_observations error:", obsEx);
       }
     }
 

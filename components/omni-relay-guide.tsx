@@ -205,8 +205,11 @@ export function SynthyconGuide({
 
   const messages = mode === "copilot" ? copilotMessages : guideMessages;
 
-  // Reset only Read-Only Product Guide thread on route change so Clinic Copilot & pending confirmation cards stay intact!
+  // Reset only Read-Only Product Guide thread on subsequent route changes (preserve initial Aarav greeting on mount)
+  const prevPathnameRef = useRef(pathname);
   useEffect(() => {
+    if (prevPathnameRef.current === pathname) return;
+    prevPathnameRef.current = pathname;
     const reset = window.setTimeout(() => {
       setGuideMessages([]);
       setError("");
@@ -222,6 +225,15 @@ export function SynthyconGuide({
     unmountedRef.current = false;
     return () => {
       unmountedRef.current = true;
+      handsFreeRef.current = false;
+      if (vadTimerRef.current) {
+        window.clearInterval(vadTimerRef.current);
+        vadTimerRef.current = null;
+      }
+      if (vadAudioCtxRef.current) {
+        vadAudioCtxRef.current.close().catch(() => {});
+        vadAudioCtxRef.current = null;
+      }
       if (autoStopTimerRef.current) window.clearTimeout(autoStopTimerRef.current);
       if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
         try {
@@ -582,7 +594,10 @@ export function SynthyconGuide({
         setRecording(false);
 
         const blob = new Blob(chunksRef.current, { type: recorder.mimeType || "audio/webm" });
-        if (blob.size < 400) return;
+        if (blob.size < 400) {
+          handsFreeRef.current = false;
+          return;
+        }
 
         setTranscribing(true);
         try {
@@ -601,6 +616,7 @@ export function SynthyconGuide({
           }
           await askRef.current(text, true, modeRef.current);
         } catch (err) {
+          handsFreeRef.current = false;
           if (!unmountedRef.current) {
             setError(err instanceof Error ? err.message : "Voice transcription failed.");
           }

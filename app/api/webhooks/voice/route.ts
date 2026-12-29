@@ -281,11 +281,12 @@ export async function POST(req: NextRequest) {
             .from("appointments")
             .update({
               status: "confirmed",
-              notes: `[Voice AI Outbound] Confirmed by patient with Maya AI (${new Date().toLocaleTimeString()}).`,
+              notes: `[Voice AI Outbound] Confirmed by patient with Maya AI (${new Date().toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata" })}).`,
               updated_at: new Date().toISOString(),
             })
             .eq("id", apptId)
-            .eq("organization_id", orgId);
+            .eq("organization_id", orgId)
+            .in("status", ["scheduled", "confirmed", "pending", "rescheduling_required"]);
         }
         if (followupId && orgId) {
           await supabaseAdmin
@@ -326,14 +327,14 @@ export async function POST(req: NextRequest) {
               updated_at: new Date().toISOString(),
             })
             .eq("id", apptId)
-            .eq("organization_id", orgId);
+            .eq("organization_id", orgId)
+            .in("status", ["scheduled", "confirmed", "pending", "rescheduling_required"]);
         }
         if (followupId && orgId) {
           await supabaseAdmin
             .from("patient_followups")
             .update({
-              status: "booked",
-              ai_call_status: "booked",
+              ai_call_status: "retry_pending",
               updated_at: new Date().toISOString(),
             })
             .eq("id", followupId)
@@ -480,7 +481,7 @@ export async function POST(req: NextRequest) {
         if (orgId && callSid && durationSec > 0) {
           try {
             const deduction = await consumeVoiceMinutes(orgId, String(callSid), durationSec);
-            if (deduction.alreadyDeducted) {
+            if (!deduction.alreadyDeducted) {
               await checkAndDispatchVoiceAlertsFromState(orgId).catch(() => {});
             }
             if (callLogId) {

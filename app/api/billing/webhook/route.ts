@@ -20,24 +20,35 @@ import { processBookingRefundForAppointment } from "@/lib/billing/cashfree-refun
 export async function POST(request: Request) {
   try {
     const rawBody = await request.text();
-    const { createAdminClient } = await import("@/lib/supabase/admin");
-    const adminSupabase = createAdminClient();
-    const payload = JSON.parse(rawBody);
     const rzpSignature = request.headers.get("x-razorpay-signature");
     const cfSignature = request.headers.get("x-webhook-signature");
     const cfTimestamp = request.headers.get("x-webhook-timestamp");
 
+    if (!cfSignature && !rzpSignature) {
+      return NextResponse.json({ error: "Missing webhook signature" }, { status: 400 });
+    }
+
+    const { createAdminClient } = await import("@/lib/supabase/admin");
+    const adminSupabase = createAdminClient();
+
     let isCashfree = false;
     let isRazorpay = false;
+    let payload: ReturnType<typeof JSON.parse> | null = null;
 
-    // 1. Authenticate signature according to gateway format (supporting BYO clinic Cashfree booking webhooks)
+    // 1. Authenticate signature BEFORE trusting payload (supporting BYO clinic Cashfree booking webhooks)
     if (cfSignature) {
       let verified = verifyCashfreeWebhookSignature(rawBody, cfTimestamp, cfSignature);
       if (!verified) {
+        let parsedCandidate: ReturnType<typeof JSON.parse> | null = null;
+        try {
+          parsedCandidate = JSON.parse(rawBody);
+        } catch {
+          return NextResponse.json({ error: "Invalid JSON payload" }, { status: 400 });
+        }
         const candidateOrderId = String(
-          payload?.data?.order?.order_id ||
-            payload?.data?.refund?.order_id ||
-            payload?.data?.link_id ||
+          parsedCandidate?.data?.order?.order_id ||
+            parsedCandidate?.data?.refund?.order_id ||
+            parsedCandidate?.data?.link_id ||
             ""
         ).trim();
         if (candidateOrderId && cfTimestamp) {
@@ -66,6 +77,7 @@ export async function POST(request: Request) {
             }
           }
         }
+        payload = parsedCandidate;
       }
       if (!verified) {
         console.warn("[Billing Webhook] Invalid Cashfree webhook signature detected.");
@@ -86,8 +98,14 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: "Invalid webhook signature" }, { status: 400 });
       }
       isRazorpay = true;
-    } else {
-      return NextResponse.json({ error: "Missing webhook signature" }, { status: 400 });
+    }
+
+    if (!payload) {
+      try {
+        payload = JSON.parse(rawBody);
+      } catch {
+        return NextResponse.json({ error: "Invalid JSON payload" }, { status: 400 });
+      }
     }
 
     let paymentId = "";
@@ -189,7 +207,7 @@ export async function POST(request: Request) {
 
           if (isAuthEvent && (["ACTIVE", "AUTHENTICATED", "SUCCESS"].includes(subStatus) || type === "SUBSCRIPTION_ACTIVATED")) {
             if (orderMeta.trial_mandate === true) {
-              await adminSupabase.rpc("set_initial_trial_plan", {
+              const { error: trialErr } = await adminSupabase.rpc("set_initial_trial_plan", {
                 p_organization_id: orgIdForSub,
                 p_plan_id: subOrder.data?.plan_id || "starter",
                 p_mandate_gateway: "cashfree",
@@ -197,16 +215,24 @@ export async function POST(request: Request) {
                 p_branch_count: Number(orderMeta.branch_count || 1),
                 p_include_geo_addon: Boolean(orderMeta.include_geo_addon),
               });
+              if (trialErr) {
+                await markWebhookStatus("failed", trialErr.message);
+                return NextResponse.json({ error: "Trial mandate activation failed" }, { status: 500 });
+              }
               await revokeReplacedMandateIfNeeded(adminSupabase, orgIdForSub, subId);
               await markWebhookStatus("processed");
               return NextResponse.json({ success: true, event: type, trial_mandate_authorized: true });
             }
             if (subStatus === "ACTIVE") {
-              const cfAuthPayId = String(payDetails.cf_payment_id || payDetails.payment_id || payload.data?.cf_payment_id || `${subId}_active`);
-              await adminSupabase.rpc("activate_saas_subscription", {
+              const cfAuthPayId = String(payDetails.cf_payment_id || payDetails.payment_id || payload.data?.cf_payment_id || `cf_sub_${subId}`);
+              const { error: actErr } = await adminSupabase.rpc("activate_saas_subscription", {
                 p_provider_order_id: subId,
                 p_provider_payment_id: cfAuthPayId,
               });
+              if (actErr) {
+                await markWebhookStatus("failed", actErr.message);
+                return NextResponse.json({ error: "Subscription activation failed" }, { status: 500 });
+              }
               await revokeReplacedMandateIfNeeded(adminSupabase, orgIdForSub, subId);
               await notifyPaidSubscriptionInvoiceIfNeeded(adminSupabase, {
                 organizationId: orgIdForSub,
@@ -218,7 +244,8 @@ export async function POST(request: Request) {
             }
           }
           if (type === "SUBSCRIPTION_PAYMENT_SUCCESS") {
-            const cfPayId = String(payDetails.cf_payment_id || payDetails.payment_id || payload.data?.payment_id || payload.data?.cf_payment_id || `${subId}_${Date.now()}`);
+            const cfCycleKey = String(payload.data?.cycle_details?.cycle || payload.event_time || "cycle");
+            const cfPayId = String(payDetails.cf_payment_id || payDetails.payment_id || payload.data?.payment_id || payload.data?.cf_payment_id || `${subId}_${cfCycleKey}`);
             const paymentType = String(payDetails.payment_type || payload.data?.payment_type || "").toUpperCase();
             const paymentAmountInr = Number(payDetails.payment_amount ?? payload.data?.payment_amount ?? 0);
             const firstChargeAtMs = Date.parse(String(orderMeta.first_charge_at || ""));
@@ -231,7 +258,7 @@ export async function POST(request: Request) {
                   (!Number.isFinite(paymentAmountInr) || paymentAmountInr <= 0 || paymentAmountInr < 50)));
 
             if (isTrialAuthPayment) {
-              await adminSupabase.rpc("set_initial_trial_plan", {
+              const { error: trialErr } = await adminSupabase.rpc("set_initial_trial_plan", {
                 p_organization_id: orgIdForSub,
                 p_plan_id: subOrder.data?.plan_id || "starter",
                 p_mandate_gateway: "cashfree",
@@ -239,6 +266,10 @@ export async function POST(request: Request) {
                 p_branch_count: Number(orderMeta.branch_count || 1),
                 p_include_geo_addon: Boolean(orderMeta.include_geo_addon),
               });
+              if (trialErr) {
+                await markWebhookStatus("failed", trialErr.message);
+                return NextResponse.json({ error: "Trial mandate activation failed" }, { status: 500 });
+              }
               await revokeReplacedMandateIfNeeded(adminSupabase, orgIdForSub, subId);
               await markWebhookStatus("processed");
               return NextResponse.json({
@@ -275,6 +306,15 @@ export async function POST(request: Request) {
             return NextResponse.json({ success: true, event: type, organization_id: orgIdForSub });
           }
           if (type === "SUBSCRIPTION_PAYMENT_FAILED") {
+            const { data: currentEnt } = await adminSupabase
+              .from("entitlements")
+              .select("mandate_subscription_id")
+              .eq("organization_id", orgIdForSub)
+              .maybeSingle();
+            if (currentEnt?.mandate_subscription_id && currentEnt.mandate_subscription_id !== subId) {
+              await markWebhookStatus("ignored", "Superseded mandate subscription event");
+              return NextResponse.json({ received: true, ignored_superseded_mandate: true });
+            }
             const failReason = String(
               payDetails.failure_reason ||
                 payload.data?.failure_details?.failure_reason ||
@@ -300,6 +340,15 @@ export async function POST(request: Request) {
             type === "SUBSCRIPTION_STATUS_CHANGED"
           ) {
             if (["CANCELLED", "CUSTOMER_CANCELLED", "EXPIRED", "PAUSED", "ON_HOLD"].includes(subStatus) || type === "SUBSCRIPTION_CANCELLED") {
+              const { data: currentEnt } = await adminSupabase
+                .from("entitlements")
+                .select("mandate_subscription_id")
+                .eq("organization_id", orgIdForSub)
+                .maybeSingle();
+              if (currentEnt?.mandate_subscription_id && currentEnt.mandate_subscription_id !== subId) {
+                await markWebhookStatus("ignored", "Superseded mandate subscription event");
+                return NextResponse.json({ received: true, ignored_superseded_mandate: true });
+              }
               const transition = subStatus === "ON_HOLD" ? "payment_failed" : "cancelled";
               const dunning = await handleSubscriptionTransition(orgIdForSub, transition, {
                 preserveUntilPeriodEnd: transition === "cancelled",
@@ -382,7 +431,7 @@ export async function POST(request: Request) {
           const orgIdForSub = subOrder?.organization_id || (subEntity.notes?.organization_id ? String(subEntity.notes.organization_id) : null);
           const orderMeta = (subOrder?.metadata || {}) as Record<string, unknown>;
           if (orgIdForSub && orderMeta.trial_mandate === true && (rzpEvent === "subscription.authenticated" || rzpEvent === "subscription.activated")) {
-            await adminSupabase.rpc("set_initial_trial_plan", {
+            const { error: trialErr } = await adminSupabase.rpc("set_initial_trial_plan", {
               p_organization_id: orgIdForSub,
               p_plan_id: subOrder?.plan_id || String(subEntity.notes?.plan_id || "starter"),
               p_mandate_gateway: "razorpay",
@@ -390,13 +439,41 @@ export async function POST(request: Request) {
               p_branch_count: Number(orderMeta.branch_count || 1),
               p_include_geo_addon: Boolean(orderMeta.include_geo_addon),
             });
+            if (trialErr) {
+              await markWebhookStatus("failed", trialErr.message);
+              return NextResponse.json({ error: "Trial mandate activation failed" }, { status: 500 });
+            }
             await revokeReplacedMandateIfNeeded(adminSupabase, orgIdForSub, subId);
             await markWebhookStatus("processed");
             return NextResponse.json({ success: true, event: rzpEvent, trial_mandate_authorized: true });
           }
 
           if (orgIdForSub && rzpEvent === "subscription.charged") {
-            const payId = String(payload.payload?.payment?.entity?.id || `${subId}_${Date.now()}`);
+            const rzpPayEntity = payload.payload?.payment?.entity || {};
+            const rzpAmountPaise = Number(rzpPayEntity.amount ?? 0);
+            const firstChargeAtMs = Date.parse(String(orderMeta.first_charge_at || ""));
+            const isRzpTrialAuth =
+              orderMeta.trial_mandate === true &&
+              ((Number.isFinite(rzpAmountPaise) && rzpAmountPaise > 0 && rzpAmountPaise <= 500) ||
+                (Number.isFinite(firstChargeAtMs) && Date.now() < firstChargeAtMs - 12 * 3600_000 && rzpAmountPaise < 5000));
+            if (isRzpTrialAuth) {
+              const { error: trialErr } = await adminSupabase.rpc("set_initial_trial_plan", {
+                p_organization_id: orgIdForSub,
+                p_plan_id: subOrder?.plan_id || String(subEntity.notes?.plan_id || "starter"),
+                p_mandate_gateway: "razorpay",
+                p_mandate_subscription_id: subId,
+                p_branch_count: Number(orderMeta.branch_count || 1),
+                p_include_geo_addon: Boolean(orderMeta.include_geo_addon),
+              });
+              if (trialErr) {
+                await markWebhookStatus("failed", trialErr.message);
+                return NextResponse.json({ error: "Trial mandate activation failed" }, { status: 500 });
+              }
+              await revokeReplacedMandateIfNeeded(adminSupabase, orgIdForSub, subId);
+              await markWebhookStatus("processed");
+              return NextResponse.json({ success: true, event: rzpEvent, trial_mandate_authorized: true, auth_charge_ignored: true });
+            }
+            const payId = String(rzpPayEntity.id || `rzp_sub_${subId}_${subEntity.current_start || subEntity.paid_count || "cycle"}`);
             const { error: actErr } = await adminSupabase.rpc("activate_saas_subscription", {
               p_provider_order_id: subId,
               p_provider_payment_id: payId,
@@ -421,6 +498,7 @@ export async function POST(request: Request) {
       }
       if (rzpEvent === "payment.failed" || rzpEvent === "subscription.halted" || rzpEvent === "subscription.cancelled") {
         const entity = payload.payload?.payment?.entity || payload.payload?.subscription?.entity || {};
+        const rzpSubId = String(payload.payload?.subscription?.entity?.id || entity.subscription_id || "");
         const rzpOrgId = entity.notes?.organization_id;
         const noteKind = String(entity.notes?.kind || "");
         const noteSource = String(entity.notes?.source || "");
@@ -429,6 +507,17 @@ export async function POST(request: Request) {
           return NextResponse.json({ received: true, ignored_non_saas_failure: true });
         }
         if (rzpOrgId) {
+          if (rzpSubId) {
+            const { data: currentEnt } = await adminSupabase
+              .from("entitlements")
+              .select("mandate_subscription_id")
+              .eq("organization_id", String(rzpOrgId))
+              .maybeSingle();
+            if (currentEnt?.mandate_subscription_id && currentEnt.mandate_subscription_id !== rzpSubId) {
+              await markWebhookStatus("ignored", "Superseded Razorpay mandate event");
+              return NextResponse.json({ received: true, ignored_superseded_mandate: true });
+            }
+          }
           const transition = rzpEvent === "subscription.cancelled" ? "cancelled" : "payment_failed";
           const dunning = await handleSubscriptionTransition(String(rzpOrgId), transition, {
             failureReason: String(entity.error_description || rzpEvent),

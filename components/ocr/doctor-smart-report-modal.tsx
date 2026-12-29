@@ -33,8 +33,24 @@ function renderSparkline(points: TrendPoint[], p: LabParameterItem) {
   const prev = vals[vals.length - 2];
   const curr = vals[vals.length - 1];
   const diff = curr - prev;
-  const rel = prev ? Math.abs(diff / prev) : 0;
-  const label = rel < 0.03 ? "Stable" : p.status === "normal" ? "Improving" : "Worsening";
+  const rel = prev !== 0 ? Math.abs(diff / prev) : 0;
+  let label: "Stable" | "Improving" | "Worsening" = "Stable";
+  if (rel >= 0.03 && prev !== 0) {
+    const low = p.ref_low;
+    const high = p.ref_high;
+    if (low != null && high != null) {
+      const mid = (low + high) / 2;
+      const distPrev = Math.abs(prev - mid);
+      const distCurr = Math.abs(curr - mid);
+      label = distCurr < distPrev ? "Improving" : distCurr > distPrev ? "Worsening" : "Stable";
+    } else if (high != null) {
+      label = curr < prev ? "Improving" : "Worsening";
+    } else if (low != null) {
+      label = curr > prev ? "Improving" : "Worsening";
+    } else {
+      label = p.status === "normal" ? "Improving" : "Worsening";
+    }
+  }
   const stroke = label === "Worsening" ? "#c92a1a" : "#0b6b62";
 
   return (
@@ -51,7 +67,22 @@ function renderSparkline(points: TrendPoint[], p: LabParameterItem) {
   );
 }
 
-export function DoctorSmartReportModal({
+export function DoctorSmartReportModal(props: {
+  open: boolean;
+  onClose: () => void;
+  documentId: string;
+  documentTitle: string;
+  patientName?: string;
+  patientMeta?: string;
+  originalFileUrl?: string | null;
+  summary: ParsedDocumentSummary;
+  onSynced?: (info: { reviewed_by?: string; pushed_message?: string | null }) => void;
+}) {
+  if (!props.open || !props.summary.lab) return null;
+  return <DoctorSmartReportModalInner key={props.documentId} {...props} />;
+}
+
+function DoctorSmartReportModalInner({
   open,
   onClose,
   documentId,

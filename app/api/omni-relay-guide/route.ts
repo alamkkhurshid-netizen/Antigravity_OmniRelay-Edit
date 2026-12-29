@@ -153,7 +153,10 @@ export async function POST(request: Request) {
           const text = textFromGeminiEvent(JSON.parse(line.slice(5).trim()));
           if (text) {
             fullReply += text;
-            controller.enqueue(encoder.encode(text));
+            const visible = text.replaceAll("[[ESCALATE_GAP]]", "");
+            if (visible) {
+              controller.enqueue(encoder.encode(visible));
+            }
           }
         } catch {
           /* Ignore malformed upstream event. */
@@ -168,22 +171,20 @@ export async function POST(request: Request) {
       if (done) {
         buffer += decoder.decode();
         emitEvents(controller, true);
-        controller.close();
         if (isOnboarding && fullReply.includes("[[ESCALATE_GAP]]")) {
-          void (async () => {
-            try {
-              const admin = createAdminClient();
-              await admin.from("onboarding_agent_kb").insert({
-                question_pattern: question.slice(0, 500),
-                step_id: typeof payload.stepContext === "string" ? payload.stepContext.slice(0, 80) : "onboarding",
-                status: "gap_pending",
-                sample_user_phone: user?.phone || user?.email || null,
-              });
-            } catch {
-              // Non-blocking knowledge gap capture
-            }
-          })();
+          try {
+            const admin = createAdminClient();
+            await admin.from("onboarding_agent_kb").insert({
+              question_pattern: question.slice(0, 500),
+              step_id: typeof payload.stepContext === "string" ? payload.stepContext.slice(0, 80) : "onboarding",
+              status: "gap_pending",
+              sample_user_phone: user?.phone || user?.email || null,
+            });
+          } catch (gapErr) {
+            console.warn("[OmniRelay Guide] Non-blocking knowledge gap capture failed:", gapErr);
+          }
         }
+        controller.close();
         return;
       }
       buffer += decoder.decode(value, { stream: true });

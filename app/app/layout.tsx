@@ -174,7 +174,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
     (!hasEntitlementActivated && onboardingState?.pending_activation === true) ||
     onboardingState?.status === "in_progress" ||
     (isPostLaunchClinic &&
-      entitlement?.status !== "active" &&
+      !hasEntitlementActivated &&
       onboardingState?.status !== "completed" &&
       onboardingState?.status !== "deferred_integrations");
 

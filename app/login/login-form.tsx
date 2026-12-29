@@ -513,6 +513,21 @@ function LoginFormInner() {
       </div>
 
       <p className="mt-4 text-xs leading-relaxed text-slate-400 text-center">
+        Need to switch accounts?{" "}
+        <button
+          type="button"
+          onClick={async () => {
+            const supabase = createClient();
+            await supabase.auth.signOut();
+            setSuccessNotice("Signed out of previous session. You can sign in or create a new workspace below.");
+          }}
+          className="font-semibold text-slate-600 hover:text-slate-900 underline underline-offset-2 cursor-pointer"
+        >
+          Sign out current session
+        </button>
+      </p>
+
+      <p className="mt-3 text-xs leading-relaxed text-slate-400 text-center">
         By continuing, you agree to Synthycon&apos;s{" "}
         <a href="/terms" className="hover:text-slate-600 underline underline-offset-2">
           Terms

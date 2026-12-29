@@ -159,10 +159,30 @@ export function buildSmartReportExtras(params: LabParameterItem[]) {
 
   // 3. AI-Suggested Pattern Clusters (clinical correlation aids)
   const pattern_clusters: LabPatternCluster[] = [];
-  const hasKidneyAbn = enriched.some((p) => p.system_group === "kidney" && p.severity_tier !== "normal");
-  const hasHbLow = enriched.some((p) => p.key === "hemoglobin" && p.severity_tier !== "normal");
-  const hasSugarAbn = enriched.some((p) => p.system_group === "diabetes" && p.severity_tier !== "normal");
-  const hasLipidAbn = enriched.some((p) => p.system_group === "lipids" && p.severity_tier !== "normal");
+  const hasKidneyAbn = enriched.some(
+    (p) =>
+      p.system_group === "kidney" &&
+      p.severity_tier !== "normal" &&
+      !(p.status === "low" && ["creatinine", "urea", "bun"].includes(p.key))
+  );
+  const hasHbLow = enriched.some(
+    (p) => p.key === "hemoglobin" && p.status === "low" && p.severity_tier !== "normal"
+  );
+  const hasSugarAbn = enriched.some(
+    (p) => p.system_group === "diabetes" && p.severity_tier !== "normal"
+  );
+  const hasSugarHigh = enriched.some(
+    (p) => p.system_group === "diabetes" && p.status === "high" && p.severity_tier !== "normal"
+  );
+  const hasLipidAbn = enriched.some(
+    (p) => p.system_group === "lipids" && p.severity_tier !== "normal"
+  );
+  const hasLipidHigh = enriched.some(
+    (p) =>
+      p.system_group === "lipids" &&
+      p.severity_tier !== "normal" &&
+      (p.status === "high" || p.key.includes("hdl"))
+  );
 
   if (hasKidneyAbn && (hasHbLow || hasSugarAbn)) {
     const supporting = enriched
@@ -189,7 +209,7 @@ export function buildSmartReportExtras(params: LabParameterItem[]) {
 
   // 4. Calm Indian Lifestyle Tips (max 3, zero diagnosis, zero medication advice)
   const tips: string[] = [];
-  if (hasSugarAbn || hasLipidAbn) {
+  if (hasSugarHigh || hasLipidHigh) {
     tips.push("Walk 15 minutes after dinner to help steady post-meal sugar and triglycerides.");
     tips.push("Pair rice or roti with extra dal, paneer, or green sabzi this week.");
   }

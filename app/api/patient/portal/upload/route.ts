@@ -49,69 +49,44 @@ export async function POST(request: Request) {
     let targetOrganizationId = session.organizationId;
     let targetPatientId = session.patient.id;
 
-    // Cross-clinic target requires verified caller identity and a verified/active target link
+    // Cross-clinic target requires verified caller identity and a verified canonical-phone profile in target org
     if (UUID_RE.test(targetOrgIdRaw) && targetOrgIdRaw !== session.organizationId) {
       const callerVerified =
         sessionPatient.identity_status === "verified" ||
         sessionPatient.identity_status === "staff_verified";
-      const { last10 } = normalizeCanonicalPhone(sessionPatient.phone);
-      if (!callerVerified || last10.length !== 10) {
+      const { e164: callerE164, last10 } = normalizeCanonicalPhone(sessionPatient.phone);
+      if (!callerVerified || !callerE164 || last10.length !== 10) {
         return NextResponse.json({ error: "Cross-clinic upload requires a verified Care Pass identity." }, { status: 403, headers: NO_STORE_HEADERS });
       }
 
-      const [{ data: linkedTargetProfile }, { data: apptMatch }] = await Promise.all([
-        admin
-          .from("patient_profiles")
-          .select("id, identity_status")
-          .eq("organization_id", targetOrgIdRaw)
-          .in("identity_status", ["verified", "staff_verified"])
-          .ilike("phone", `%${last10}`)
-          .limit(1)
-          .maybeSingle(),
-        admin
-          .from("appointments")
-          .select("id, patient_id")
-          .eq("organization_id", targetOrgIdRaw)
-          .neq("status", "cancelled")
-          .ilike("customer_phone", `%${last10}`)
-          .limit(1)
-          .maybeSingle(),
-      ]);
+      const { data: candidateProfiles } = await admin
+        .from("patient_profiles")
+        .select("id, phone, identity_status")
+        .eq("organization_id", targetOrgIdRaw)
+        .in("identity_status", ["verified", "staff_verified"])
+        .ilike("phone", `%${last10}`)
+        .limit(10);
 
-      if (!linkedTargetProfile && !apptMatch) {
+      const linkedTargetProfile = (candidateProfiles ?? []).find(
+        (row) => normalizeCanonicalPhone(row.phone).e164 === callerE164
+      );
+
+      if (!linkedTargetProfile?.id) {
         return NextResponse.json({ error: "Selected clinic is not linked to your Care Pass." }, { status: 403, headers: NO_STORE_HEADERS });
       }
 
       targetOrganizationId = targetOrgIdRaw;
-      if (linkedTargetProfile?.id) {
-        targetPatientId = linkedTargetProfile.id;
-      } else if (apptMatch?.patient_id) {
-        targetPatientId = String(apptMatch.patient_id);
-      } else {
-        const { data: createdTargetProfile } = await admin
-          .from("patient_profiles")
-          .insert({
-            organization_id: targetOrgIdRaw,
-            full_name: sessionPatient.full_name || "Patient",
-            phone: sessionPatient.phone,
-            email: sessionPatient.email,
-            source: "patient_portal_upload",
-          })
-          .select("id")
-          .maybeSingle();
-        if (createdTargetProfile?.id) {
-          targetPatientId = createdTargetProfile.id;
-        }
-      }
+      targetPatientId = linkedTargetProfile.id;
     }
 
-    // Validate optional attribution IDs belong to targetOrganizationId
+    // Validate optional attribution IDs belong to targetOrganizationId & targetPatientId
     if (appointmentId) {
       const { data: validAppt } = await admin
         .from("appointments")
         .select("id")
         .eq("id", appointmentId)
         .eq("organization_id", targetOrganizationId)
+        .eq("patient_id", targetPatientId)
         .maybeSingle();
       if (!validAppt) appointmentId = null;
     }
@@ -145,6 +120,9 @@ export async function POST(request: Request) {
     }
 
     const buffer = Buffer.from(await file.arrayBuffer());
+    if (buffer.byteLength <= 0 || buffer.byteLength > MAX_SIZE) {
+      return NextResponse.json({ error: "File must be non-empty and under 10 MB." }, { status: 400, headers: NO_STORE_HEADERS });
+    }
     const sniffed = sniffMedicalFile(buffer, file.type);
     if (!sniffed.valid) {
       return NextResponse.json({ error: "Only valid PDF documents and medical images (JPG, PNG, WebP, HEIC) are supported." }, { status: 400, headers: NO_STORE_HEADERS });
@@ -196,7 +174,7 @@ export async function POST(request: Request) {
       ocr_status: autoOcrEligible ? "pending" : "none",
     };
 
-    let docInsert = await admin
+    const docInsert = await admin
       .from("patient_documents")
       .insert({
         ...baseDocPayload,
@@ -205,16 +183,8 @@ export async function POST(request: Request) {
         network_doctor_id: networkDoctorId,
         appointment_id: appointmentId,
       })
-      .select("id, title, document_type, storage_path, mime_type, file_size_bytes, created_at")
+      .select("id, title, document_type, mime_type, file_size_bytes, created_at")
       .single();
-
-    if (docInsert.error && /column|schema cache/i.test(docInsert.error.message || "")) {
-      docInsert = await admin
-        .from("patient_documents")
-        .insert(baseDocPayload)
-        .select("id, title, document_type, storage_path, mime_type, file_size_bytes, created_at")
-        .single();
-    }
 
     const { data: docRecord, error: insertErr } = docInsert;
 
@@ -264,7 +234,7 @@ export async function POST(request: Request) {
             notification_type: "system",
             priority: "normal",
             title: (doctorName ? `Lab/Scan for ${doctorName}: ${title}` : `Medical Record Uploaded: ${title}`).slice(0, 160),
-            body: `Patient uploaded ${documentType.replace("_", " ")} (${Math.max(1, Math.round(file.size / 1024))} KB)${doctorName ? ` assigned to ${doctorName}` : ""}.`,
+            body: `Patient uploaded ${docType.replaceAll("_", " ")} (${Math.max(1, Math.round(buffer.byteLength / 1024))} KB)${doctorName ? ` assigned to ${doctorName}` : ""}.`,
             href: targetHref,
             entity_type: "patient_document",
             entity_id: docId,

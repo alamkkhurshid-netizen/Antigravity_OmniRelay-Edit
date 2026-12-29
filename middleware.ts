@@ -83,7 +83,8 @@ export async function middleware(request: NextRequest) {
   
   const safeNextPath = (raw: string | null | undefined, fallback = "/app"): string => {
     const val = String(raw || "").trim();
-    if (!val.startsWith("/") || val.startsWith("//") || val.startsWith("/\\")) return fallback;
+    if (!val.startsWith("/") || val.startsWith("//") || val.startsWith("/\\") || /[\r\n\0]/.test(val)) return fallback;
+    if (val === "/login" || val.startsWith("/login?")) return fallback;
     return val;
   };
 
@@ -94,8 +95,11 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(url);
   }
 
-  // Redirect authenticated users away from login
-  if (isLoginRoute && user) {
+  // Redirect authenticated users away from login unless explicitly switching/re-authenticating
+  const allowSwitch =
+    request.nextUrl.searchParams.get("switch") === "1" ||
+    request.nextUrl.searchParams.get("reauth") === "1";
+  if (isLoginRoute && user && !allowSwitch) {
     const nextDest = safeNextPath(request.nextUrl.searchParams.get('next'), '/app');
     const redirectUrl = new URL(nextDest, request.url);
     return NextResponse.redirect(redirectUrl);
