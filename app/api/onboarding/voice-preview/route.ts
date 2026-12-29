@@ -12,7 +12,7 @@ const VOICE_PRESETS: Record<string, { cartesiaId: string; sarvamSpeaker: string;
     label: "Maya · Warm Indian Female",
   },
   aarav_male: {
-    cartesiaId: process.env.CARTESIA_MALE_VOICE_ID?.trim() || "694f9389-aac1-45b6-b726-9d9369183238",
+    cartesiaId: process.env.CARTESIA_MALE_VOICE_ID?.trim() || "47c38ca4-5f35-497b-b1a3-415245fb35e1",
     sarvamSpeaker: "abhilash",
     label: "Aarav · Calm Indian Male",
   },
