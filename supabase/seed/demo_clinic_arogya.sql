@@ -223,13 +223,13 @@ BEGIN
   INSERT INTO public.patient_documents (
     id, organization_id, patient_id, network_doctor_id, appointment_id, doctor_name,
     document_type, title, storage_bucket, storage_path, mime_type, file_size_bytes,
-    ocr_status, ocr_provider, ocr_confidence, abnormal_count, critical_flag,
+    uploaded_by, ocr_status, ocr_provider, ocr_confidence, abnormal_count, critical_flag,
     reviewed_by, reviewed_at, doctor_verified_at, parsed_at, parsed_summary, created_at
   ) VALUES
     (
       v_doc_r1, v_org_id, v_pat_rajeshwari, v_net_doc_id, v_appt_rajeshwari, 'Dr. Aarav Sengupta',
       'lab_report', 'Metabolic & Kidney Panel (3 Months Ago)', 'clinical-vault', 'demo/rajeshwari-r1.pdf', 'application/pdf', 420100,
-      'completed', 'gemini-2.5-flash', 0.96, 4, false,
+      v_owner_id, 'completed', 'gemini-2.5-flash', 0.96, 4, false,
       'Dr. Aarav Sengupta', v_90d, v_90d, v_90d,
       jsonb_build_object(
         'version', 1, 'kind', 'lab_report', 'headline', 'Prior baseline metabolic & kidney panel',
@@ -252,7 +252,7 @@ BEGIN
     (
       v_doc_r2, v_org_id, v_pat_rajeshwari, v_net_doc_id, v_appt_rajeshwari, 'Dr. Aarav Sengupta',
       'lab_report', 'Complete Blood & Renal Follow-Up (Today)', 'clinical-vault', 'demo/rajeshwari-r2.pdf', 'application/pdf', 518400,
-      'completed', 'gemini-2.5-flash', 0.97, 5, true,
+      v_owner_id, 'completed', 'gemini-2.5-flash', 0.97, 5, true,
       NULL, NULL, NULL, v_now,
       jsonb_build_object(
         'version', 1, 'kind', 'lab_report',
@@ -297,7 +297,7 @@ BEGIN
     (
       v_doc_sid, v_org_id, v_pat_siddharth, v_net_doc_id, v_appt_sid, 'Dr. Aarav Sengupta',
       'lab_report', 'Annual Wellness Panel (All Steady)', 'clinical-vault', 'demo/siddharth-r1.pdf', 'application/pdf', 298000,
-      'completed', 'gemini-2.5-flash', 0.98, 0, false,
+      v_owner_id, 'completed', 'gemini-2.5-flash', 0.98, 0, false,
       'Dr. Aarav Sengupta', v_now - interval '1 day', v_now - interval '1 day', v_now - interval '1 day',
       jsonb_build_object(
         'version', 1, 'kind', 'lab_report',
@@ -341,7 +341,7 @@ BEGIN
     (v_org_id, v_pat_rajeshwari, v_doc_r2, 'tsh', 'tsh', 'thyroid', 2.77, '2.77 uIU/mL', 'uIU/mL', 0.55, 4.78, 'normal', 0, v_now);
 
   -- 10. Notifications for Clinic Owner & Visiting Doctor
-  DELETE FROM public.app_notifications WHERE organization_id = v_org_id AND entity_id IN (v_doc_r2::text, 'demo_missed_call_01');
+  DELETE FROM public.app_notifications WHERE organization_id = v_org_id AND entity_id IN (v_doc_r2, v_appt_cancelled);
   INSERT INTO public.app_notifications (
     organization_id, recipient_user_id, notification_type, priority, title, body, href, entity_type, entity_id, escalation_level
   ) VALUES
@@ -350,13 +350,13 @@ BEGIN
       'Lab Report Ready for Review: Rajeshwari Devi (Creatinine 2.02 ↑)',
       '2nd-report sparklines computed (+26% Creatinine shift). Tap to review & send calm Care Pass summary.',
       '/app/contacts?patient=' || v_pat_rajeshwari || '&tab=summary',
-      'patient_document', v_doc_r2::text, 1
+      'patient_document', v_doc_r2, 1
     ),
     (
       v_org_id, v_owner_id, 'task_assigned', 'normal',
       'No-Show Recovery Ready: 4:00 PM Slot Cancelled',
       '3 waitlisted patients queued for WhatsApp + Voice AI backfill.',
-      '/app/appointments', 'demo_recovery', 'demo_missed_call_01', 0
+      '/app/appointments', 'demo_recovery', v_appt_cancelled, 0
     );
 
   -- 11. Generate Rajeshwari Devi's live Care Pass URL
