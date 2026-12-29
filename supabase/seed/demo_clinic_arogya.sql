@@ -69,6 +69,14 @@ BEGIN
     WHERE id = v_doc_user_id;
   END IF;
 
+  -- Set transaction-local auth.uid() so workspace initialization triggers (business_locations.created_by) succeed in SQL Editor
+  PERFORM set_config('request.jwt.claim.sub', v_owner_id::text, true);
+  PERFORM set_config(
+    'request.jwt.claims',
+    json_build_object('sub', v_owner_id::text, 'role', 'authenticated')::text,
+    true
+  );
+
   -- 2. Demo Organization
   INSERT INTO public.organizations (id, name, cln_code, created_at, updated_at)
   VALUES (v_org_id, 'Arogya Care Polyclinic & Diagnostics', 'CLN-DEMO01', v_now, v_now)
