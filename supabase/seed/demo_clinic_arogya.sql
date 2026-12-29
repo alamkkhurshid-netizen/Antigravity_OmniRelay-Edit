@@ -385,7 +385,7 @@ BEGIN
     ) VALUES (
       v_org_id,
       ('55555555-5555-4555-8555-5555555555' || lpad(v_i::text, 2, '0'))::uuid,
-      CASE WHEN v_i % 2 = 0 THEN 't_minus_2h' ELSE 't_minus_24h' END,
+      CASE WHEN v_i % 2 = 0 THEN 'reminder_2h' ELSE 'reminder_24h' END,
       v_now - ((v_i % 22) || ' days')::interval,
       'whatsapp',
       CASE WHEN v_i = 1 THEN '+919330483304' ELSE '+9190000000' || lpad(v_i::text, 2, '0') END,
