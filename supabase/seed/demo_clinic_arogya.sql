@@ -363,7 +363,7 @@ BEGIN
       (
         'demo_wamid_a_' || v_i, 'whatsapp', '+919330483304',
         CASE WHEN v_i = 1 THEN '+919330483304' ELSE '+9190000000' || lpad(v_i::text, 2, '0') END,
-        'outgoing', jsonb_build_object('type','text','body','Your OPD booking at Arogya Care Polyclinic is confirmed.'),
+        'outgoing', jsonb_build_object('version','1','type','text','kind','text','body','Your OPD booking at Arogya Care Polyclinic is confirmed.'),
         jsonb_build_object('sent', v_now - (v_i || ' hours')::interval, 'delivered', v_now - (v_i || ' hours')::interval),
         v_now - ((v_i % 15) || ' days')::interval,
         ('66666666-6666-4666-8666-6666666666' || lpad(v_i::text, 2, '0'))::uuid, v_org_id, v_now, v_now
@@ -371,7 +371,7 @@ BEGIN
       (
         'demo_wamid_b_' || v_i, 'whatsapp', '+919330483304',
         CASE WHEN v_i = 1 THEN '+919330483304' ELSE '+9190000000' || lpad(v_i::text, 2, '0') END,
-        'outgoing', jsonb_build_object('type','text','body','Your Care Pass link & pre-visit instructions are ready.'),
+        'outgoing', jsonb_build_object('version','1','type','text','kind','text','body','Your Care Pass link & pre-visit instructions are ready.'),
         jsonb_build_object('sent', v_now - (v_i || ' hours')::interval, 'read', v_now - (v_i || ' hours')::interval),
         v_now - ((v_i % 12) || ' days')::interval,
         ('66666666-6666-4666-8666-6666666666' || lpad(v_i::text, 2, '0'))::uuid, v_org_id, v_now, v_now
