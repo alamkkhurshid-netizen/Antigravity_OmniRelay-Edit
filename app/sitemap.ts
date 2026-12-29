@@ -7,7 +7,7 @@ import { isEligiblePublicClinicEntity } from "@/lib/seo/clinic-eligibility";
 
 export const revalidate = 3600;
 
-const STATIC_LAST_MODIFIED = new Date("2026-12-26T00:00:00.000Z");
+const STATIC_LAST_MODIFIED = new Date("2026-12-29T00:00:00.000Z");
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://synthycon.com").replace(/\/$/, "");

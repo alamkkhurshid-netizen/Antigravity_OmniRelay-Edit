@@ -79,6 +79,9 @@ export default async function SolutionDetailPage({
   const path = `/solutions/${page.slug}`;
   const relatedSolutions = Object.values(SEO_SOLUTIONS)
     .filter((item) => item.slug !== page.slug);
+  const metroMatch = page.slug.match(/^clinic-voice-agent-([a-z-]+)$/);
+  const metroCity = metroMatch ? metroMatch[1].charAt(0).toUpperCase() + metroMatch[1].slice(1) : null;
+
   const solutionGraph = graph([
     orgStub(),
     webPage({
@@ -100,14 +103,22 @@ export default async function SolutionDetailPage({
             { name: page.title },
           ]
     ),
-    clinicService({
-      path,
-      name: page.title,
-      description: page.metaDescription,
-      serviceType: page.eyebrow,
-      price: "399",
-      audience,
-    }),
+    {
+      ...clinicService({
+        path,
+        name: page.title,
+        description: page.metaDescription,
+        serviceType: page.eyebrow,
+        price: "399",
+        audience,
+      }),
+      ...(metroCity
+        ? {
+            areaServed: { "@type": "City", name: metroCity, containedInPlace: { "@type": "Country", name: "India" } },
+            availableLanguage: ["en-IN", "hi-IN", "bn-IN"],
+          }
+        : {}),
+    },
     {
       "@type": "SoftwareApplication",
       "@id": `${SITE}${path}#software`,
