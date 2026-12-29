@@ -30,6 +30,7 @@ const LANG_MAP: Record<string, { cartesia: string; sarvam: string }> = {
 };
 
 const previewBuckets = new Map<string, { count: number; resetAt: number }>();
+const ttsPreviewCache = new Map<string, { audioDataUrl: string; engine: string }>();
 
 function allowVoicePreview(userId: string): boolean {
   const now = Date.now();
@@ -38,7 +39,7 @@ function allowVoicePreview(userId: string): boolean {
     previewBuckets.set(userId, { count: 1, resetAt: now + 600_000 });
     return true;
   }
-  if (entry.count >= 20) return false;
+  if (entry.count >= 45) return false;
   entry.count += 1;
   return true;
 }
@@ -48,9 +49,6 @@ export async function POST(request: Request) {
   if (!user) {
     return NextResponse.json({ error: "Authentication required." }, { status: 401 });
   }
-  if (!allowVoicePreview(user.id)) {
-    return NextResponse.json({ error: "Too many voice previews. Please wait a minute." }, { status: 429 });
-  }
 
   const body = (await request.json().catch(() => ({}))) as {
     text?: string;
@@ -58,13 +56,25 @@ export async function POST(request: Request) {
     preset?: string;
   };
 
-  const text = String(body.text || "").trim().slice(0, 320);
+  const text = String(body.text || "").trim().slice(0, 800);
   if (text.length < 4) {
     return NextResponse.json({ error: "Enter a greeting message to preview." }, { status: 400 });
   }
 
-  const langCfg = LANG_MAP[String(body.language || "English")] || LANG_MAP.English;
-  const preset = VOICE_PRESETS[String(body.preset || "maya_female")] || VOICE_PRESETS.maya_female;
+  const langKey = String(body.language || "English");
+  const presetKey = String(body.preset || "maya_female");
+  const cacheKey = `${presetKey}:${langKey}:${text}`;
+  const cached = ttsPreviewCache.get(cacheKey);
+  if (cached) {
+    return NextResponse.json({ ...cached, cached: true });
+  }
+
+  if (!allowVoicePreview(user.id)) {
+    return NextResponse.json({ error: "Too many voice previews. Please wait a minute." }, { status: 429 });
+  }
+
+  const langCfg = LANG_MAP[langKey] || LANG_MAP.English;
+  const preset = VOICE_PRESETS[presetKey] || VOICE_PRESETS.maya_female;
 
   // 1. Try Cartesia Sonic-3 (live production voice engine)
   const cartesiaKey = process.env.CARTESIA_API_KEY?.trim();
@@ -90,10 +100,16 @@ export async function POST(request: Request) {
       if (cRes.ok) {
         const buf = Buffer.from(await cRes.arrayBuffer());
         if (buf.byteLength > 256) {
-          return NextResponse.json({
+          const result = {
             audioDataUrl: `data:audio/mp3;base64,${buf.toString("base64")}`,
             engine: "cartesia",
-          });
+          };
+          if (ttsPreviewCache.size >= 80) {
+            const oldest = ttsPreviewCache.keys().next().value;
+            if (oldest) ttsPreviewCache.delete(oldest);
+          }
+          ttsPreviewCache.set(cacheKey, result);
+          return NextResponse.json(result);
         }
       } else {
         console.warn("[voice-preview] Cartesia status:", cRes.status);
@@ -129,10 +145,16 @@ export async function POST(request: Request) {
         const sJson = (await sRes.json().catch(() => ({}))) as { audios?: string[] };
         const b64 = sJson.audios?.[0];
         if (b64) {
-          return NextResponse.json({
+          const result = {
             audioDataUrl: `data:audio/mp3;base64,${b64}`,
             engine: "sarvam",
-          });
+          };
+          if (ttsPreviewCache.size >= 80) {
+            const oldest = ttsPreviewCache.keys().next().value;
+            if (oldest) ttsPreviewCache.delete(oldest);
+          }
+          ttsPreviewCache.set(cacheKey, result);
+          return NextResponse.json(result);
         }
       } else {
         console.warn("[voice-preview] Sarvam status:", sRes.status);

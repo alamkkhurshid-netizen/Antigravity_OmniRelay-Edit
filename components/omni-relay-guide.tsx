@@ -133,6 +133,9 @@ export function SynthyconGuide({
   const [nudgeCount, setNudgeCount] = useState(0);
   const greetedRef = useRef(false);
   const reportedTurnsRef = useRef(0);
+  const ttsAudioRef = useRef<HTMLAudioElement | null>(null);
+  const ttsAbortRef = useRef<AbortController | null>(null);
+  const ttsCacheRef = useRef<Map<string, string>>(new Map());
 
   function flushAaravReport(msgs: Message[]) {
     if (!isOnboardingPage) return;
@@ -210,19 +213,91 @@ export function SynthyconGuide({
       if (streamRef.current) {
         for (const t of streamRef.current.getTracks()) t.stop();
       }
+      if (ttsAbortRef.current) {
+        ttsAbortRef.current.abort();
+      }
+      if (ttsAudioRef.current) {
+        ttsAudioRef.current.pause();
+        ttsAudioRef.current = null;
+      }
       if (typeof window !== "undefined" && "speechSynthesis" in window) {
         window.speechSynthesis.cancel();
       }
     };
   }, []);
 
-  function speakText(text: string) {
+  function stopVoicePlayback() {
+    if (ttsAbortRef.current) {
+      ttsAbortRef.current.abort();
+      ttsAbortRef.current = null;
+    }
+    if (ttsAudioRef.current) {
+      ttsAudioRef.current.pause();
+      ttsAudioRef.current = null;
+    }
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+    }
+  }
+
+  function speakFallbackBrowser(text: string) {
     if (typeof window === "undefined" || !("speechSynthesis" in window) || !text.trim()) return;
     window.speechSynthesis.cancel();
-    const utter = new SpeechSynthesisUtterance(text.slice(0, 1200));
+    const utter = new SpeechSynthesisUtterance(text.slice(0, 800));
     utter.lang = "en-IN";
-    utter.rate = 1.03;
+    utter.rate = 1.02;
     window.speechSynthesis.speak(utter);
+  }
+
+  async function speakText(text: string) {
+    const clean = text
+      .replace(/\[\[ESCALATE_GAP\]\]/g, "")
+      .replace(/\[\[GO:[^\]]+\]\]/g, "")
+      .trim()
+      .slice(0, 780);
+    if (clean.length < 4) return;
+    stopVoicePlayback();
+
+    const preset = isOnboardingPage ? "aarav_male" : "maya_female";
+    const cacheKey = `${preset}:${clean}`;
+    const cachedUrl = ttsCacheRef.current.get(cacheKey);
+    if (cachedUrl) {
+      const audio = new Audio(cachedUrl);
+      ttsAudioRef.current = audio;
+      await audio.play().catch(() => speakFallbackBrowser(clean));
+      return;
+    }
+
+    const controller = new AbortController();
+    ttsAbortRef.current = controller;
+    try {
+      const res = await fetch("/api/onboarding/voice-preview", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: controller.signal,
+        body: JSON.stringify({ text: clean, language: "English", preset }),
+      });
+      if (!res.ok) {
+        speakFallbackBrowser(clean);
+        return;
+      }
+      const data = (await res.json().catch(() => ({}))) as { audioDataUrl?: string | null };
+      if (controller.signal.aborted) return;
+      if (data.audioDataUrl) {
+        if (ttsCacheRef.current.size >= 40) {
+          const first = ttsCacheRef.current.keys().next().value;
+          if (first) ttsCacheRef.current.delete(first);
+        }
+        ttsCacheRef.current.set(cacheKey, data.audioDataUrl);
+        const audio = new Audio(data.audioDataUrl);
+        ttsAudioRef.current = audio;
+        await audio.play().catch(() => speakFallbackBrowser(clean));
+        return;
+      }
+    } catch {
+      if (controller.signal.aborted) return;
+    }
+    speakFallbackBrowser(clean);
   }
 
   async function ask(value = question, spokenReply = voiceSpeak, targetMode = mode) {
@@ -615,9 +690,7 @@ export function SynthyconGuide({
                 onClick={() => {
                   const next = !voiceSpeak;
                   setVoiceSpeak(next);
-                  if (!next && typeof window !== "undefined" && "speechSynthesis" in window) {
-                    window.speechSynthesis.cancel();
-                  }
+                  if (!next) stopVoicePlayback();
                 }}
                 title={voiceSpeak ? "Mute spoken AI replies" : "Read AI replies aloud"}
                 className="grid size-8 place-items-center rounded-full text-slate-500 transition-colors hover:bg-slate-100 hover:text-[#2E37A4] cursor-pointer"
