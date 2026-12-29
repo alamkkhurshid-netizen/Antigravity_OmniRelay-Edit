@@ -13,6 +13,7 @@ import {
   UploadCloud,
 } from "lucide-react";
 import { LabSummaryCard } from "@/components/ocr/lab-summary-card";
+import { Organ3DBadge } from "@/components/ocr/report-3d-icons";
 import {
   PatientVaccineCard,
   type PatientVaccineRecord,
@@ -52,6 +53,32 @@ export function AsklepiosRecords({
   onAskDoctorAboutLab: (headline: string) => void;
 }) {
   const [doctorFilter, setDoctorFilter] = useState<string>("all");
+  const [organFilter, setOrganFilter] = useState<string>("all");
+  const [tierFilter, setTierFilter] = useState<"all" | "discuss" | "slight" | "steady">("all");
+  const [checkedHabits, setCheckedHabits] = useState<Record<number, boolean>>({});
+  const [viewerDoc, setViewerDoc] = useState<PortalVaultDocument | null>(null);
+  const [viewerZoom, setViewerZoom] = useState(1);
+  const [viewerBright, setViewerBright] = useState(false);
+
+  const latestLab = useMemo(
+    () => documents.find((d) => d.parsed_summary?.lab)?.parsed_summary?.lab ?? null,
+    [documents]
+  );
+
+  const drillParams = useMemo(() => {
+    const raw = latestLab?.parameters ?? [];
+    return raw.filter((p) => {
+      const sys = p.system_group ?? "other";
+      if (organFilter !== "all" && sys !== organFilter) return false;
+      const tier =
+        p.severity_tier === "critical" || p.status === "critical"
+          ? "discuss"
+          : p.status === "normal"
+            ? "steady"
+            : "slight";
+      return tierFilter === "all" || tier === tierFilter;
+    });
+  }, [latestLab, organFilter, tierFilter]);
 
   const doctorOptions = useMemo(() => {
     const set = new Set<string>();
@@ -158,8 +185,112 @@ export function AsklepiosRecords({
       {/* Privacy Sharing Note */}
       <div className="rounded-2xl bg-white border border-slate-200/80 px-3.5 py-2.5 flex items-center gap-2 text-[11.5px] text-slate-600">
         <ShieldCheck className="size-4 text-emerald-600 shrink-0" />
-        <span>Only doctors you book with or share with can view your uploaded reports.</span>
+        <span>Only doctors you book with can view your uploaded reports.</span>
       </div>
+
+      {/* Organ Health at a Glance + Lifestyle Habits (Calm Patient View) */}
+      {latestLab && (latestLab.organ_scorecards?.length || latestLab.lifestyle_recommendations?.length) ? (
+        <div className="space-y-3">
+          {latestLab.organ_scorecards && latestLab.organ_scorecards.length > 0 && (
+            <section className="rounded-[22px] bg-white border border-slate-200/80 p-3.5 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-[13px] font-extrabold text-[#0F172A]">Organ Health at a Glance (Tap to drill down)</h2>
+                {organFilter !== "all" && (
+                  <button type="button" onClick={() => setOrganFilter("all")} className="text-[11px] font-bold text-[#1B63F6] cursor-pointer">
+                    Show all
+                  </button>
+                )}
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                {latestLab.organ_scorecards.map((o) => (
+                  <button
+                    key={o.system_group}
+                    type="button"
+                    onClick={() => {
+                      setOrganFilter(o.system_group);
+                      setTierFilter("all");
+                    }}
+                    className={`rounded-2xl border p-2.5 text-left flex items-center gap-2.5 transition cursor-pointer ${
+                      organFilter === o.system_group ? "border-[#1B63F6] bg-[#EFF5FF]" : "border-slate-200 bg-white"
+                    }`}
+                  >
+                    <Organ3DBadge group={o.system_group} size={26} />
+                    <div className="min-w-0">
+                      <p className="text-[12px] font-extrabold text-[#0F172A] truncate">{o.label}</p>
+                      <span className={`text-[10.5px] font-bold ${
+                        o.status === "discuss" ? "text-rose-700" : o.status === "slight" ? "text-amber-700" : "text-emerald-700"
+                      }`}>
+                        {o.status === "discuss" ? "Worth discussing" : o.status === "slight" ? "Slightly off" : "Looking steady"}
+                      </span>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {latestLab.lifestyle_recommendations && latestLab.lifestyle_recommendations.length > 0 && (
+            <section className="rounded-[22px] bg-white border border-slate-200/80 p-3.5 space-y-2">
+              <div className="flex items-center gap-2">
+                <Organ3DBadge group="lifestyle" size={22} />
+                <h2 className="text-[13px] font-extrabold text-[#0F172A]">What to Do This Week (Lifestyle Only)</h2>
+              </div>
+              {latestLab.lifestyle_recommendations.map((tip, idx) => {
+                const checked = Boolean(checkedHabits[idx]);
+                return (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() => setCheckedHabits((prev) => ({ ...prev, [idx]: !checked }))}
+                    className={`w-full rounded-xl border px-3 py-2.5 text-left text-[12px] font-semibold flex items-center gap-2.5 min-h-[44px] cursor-pointer ${
+                      checked ? "border-emerald-300 bg-emerald-50 text-emerald-900" : "border-slate-200 bg-slate-50/70 text-slate-700"
+                    }`}
+                  >
+                    <span className={`size-5 rounded-md border flex items-center justify-center text-[11px] font-bold shrink-0 ${
+                      checked ? "bg-emerald-600 border-emerald-600 text-white" : "border-slate-400 bg-white"
+                    }`}>✓</span>
+                    <span>{tip}</span>
+                  </button>
+                );
+              })}
+            </section>
+          )}
+
+          {latestLab.parameters.length > 0 && (
+            <section className="rounded-[22px] bg-white border border-slate-200/80 p-3.5 space-y-2.5">
+              <h2 className="text-[13px] font-extrabold text-[#0F172A]">Parameter Drill-Down (No Diagnosis)</h2>
+              <div className="flex gap-1.5 overflow-x-auto pb-1">
+                {(["all", "discuss", "slight", "steady"] as const).map((t) => (
+                  <button
+                    key={t}
+                    type="button"
+                    onClick={() => setTierFilter(t)}
+                    className={`shrink-0 rounded-full px-3 py-1 text-[11px] font-bold cursor-pointer ${
+                      tierFilter === t ? "bg-[#1B63F6] text-white" : "bg-slate-100 text-slate-600"
+                    }`}
+                  >
+                    {t === "all" ? "All" : t === "discuss" ? "Discuss" : t === "slight" ? "Slightly off" : "Steady"}
+                  </button>
+                ))}
+              </div>
+              <div className="space-y-2">
+                {drillParams.slice(0, 15).map((p) => (
+                  <div key={p.key} className="rounded-xl border border-slate-200/90 p-2.5 space-y-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[12.5px] font-bold text-[#0F172A]">{p.name}</span>
+                      <span className="font-mono text-[12.5px] font-extrabold text-[#0F172A]">{p.value_display}</span>
+                    </div>
+                    <p className="text-[11px] text-slate-500">Typical: {p.reference_range}</p>
+                    {p.everyday_factors && (
+                      <p className="text-[11px] text-slate-600 bg-slate-50 rounded-lg px-2 py-1">{p.everyday_factors}</p>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+        </div>
+      ) : null}
 
       {/* Lab & Uploaded Reports Section */}
       {filteredDocs.length > 0 && (
@@ -182,15 +313,18 @@ export function AsklepiosRecords({
                   </p>
                 </div>
                 {doc.file_url && (
-                  <a
-                    href={doc.file_url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1 rounded-full bg-[#F3F6FB] px-2.5 py-1 text-[11px] font-bold text-[#1B63F6] shrink-0"
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setViewerZoom(1);
+                      setViewerBright(false);
+                      setViewerDoc(doc);
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-[#F3F6FB] px-2.5 py-1 text-[11px] font-bold text-[#1B63F6] shrink-0 cursor-pointer"
                   >
-                    <Download className="size-3" />
-                    Open
-                  </a>
+                    <Organ3DBadge group="pdf" size={16} />
+                    Easy View
+                  </button>
                 )}
               </div>
 
@@ -306,6 +440,62 @@ export function AsklepiosRecords({
             onBookVaccine={onBookVaccine}
           />
         </section>
+      )}
+      {/* Mobile WebView-Safe In-App Report Viewer Modal */}
+      {viewerDoc && (
+        <div className="fixed inset-0 z-[90] flex flex-col bg-slate-900/80 p-3 backdrop-blur-sm">
+          <div className="mx-auto flex w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl max-h-[90dvh]">
+            <div className="flex items-center justify-between gap-2 border-b border-slate-200 px-4 py-3">
+              <div className="min-w-0">
+                <p className="text-sm font-extrabold text-[#0F172A] truncate">{viewerDoc.title}</p>
+                <p className="text-[11px] text-slate-500">In-App Easy View · {formatInIst(viewerDoc.created_at, false)}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setViewerDoc(null)}
+                className="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-700 cursor-pointer"
+              >
+                Close
+              </button>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 bg-slate-50 px-4 py-2">
+              <button type="button" onClick={() => setViewerZoom((z) => Math.min(2, z + 0.2))} className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-bold cursor-pointer">+ Zoom</button>
+              <button type="button" onClick={() => setViewerZoom((z) => Math.max(0.8, z - 0.2))} className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-bold cursor-pointer">− Out</button>
+              <button type="button" onClick={() => setViewerBright((b) => !b)} className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-bold cursor-pointer">☀ Brighten</button>
+              {viewerDoc.file_url && (
+                <a href={viewerDoc.file_url} target="_blank" rel="noreferrer" className="ml-auto inline-flex items-center gap-1 rounded-lg bg-[#1B63F6] px-3 py-1 text-xs font-bold text-white">
+                  <Download className="size-3" /> Open / Download PDF
+                </a>
+              )}
+            </div>
+            <div className="overflow-auto p-4 flex-1 bg-slate-100">
+              {viewerDoc.mime_type?.startsWith("image/") && viewerDoc.file_url ? (
+                <>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={viewerDoc.file_url}
+                    alt={viewerDoc.title}
+                    className="mx-auto rounded-xl shadow transition-transform"
+                    style={{
+                      transform: `scale(${viewerZoom})`,
+                      transformOrigin: "top center",
+                      filter: viewerBright ? "contrast(1.2) brightness(1.06)" : "none",
+                    }}
+                  />
+                </>
+              ) : (
+                <div className="rounded-xl bg-white p-4 text-center space-y-3 border border-slate-200">
+                  <p className="text-xs text-slate-600">Tap below to open the original PDF cleanly in your phone viewer.</p>
+                  {viewerDoc.file_url && (
+                    <a href={viewerDoc.file_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-xl bg-[#1B63F6] px-4 py-2.5 text-xs font-bold text-white">
+                      <Download className="size-4" /> Open Original PDF
+                    </a>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

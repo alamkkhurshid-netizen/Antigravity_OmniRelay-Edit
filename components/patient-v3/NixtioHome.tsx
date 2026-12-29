@@ -515,25 +515,59 @@ export function NixtioHome({
             </button>
           </div>
 
+          {!isDemo && documents.length > 0 && (
+            <div
+              className={`mb-3 rounded-2xl border px-3 py-2 text-[11.5px] flex items-start gap-2 ${
+                documents[0].reviewed_at || documents[0].doctor_remark
+                  ? "border-emerald-200 bg-emerald-50/80 text-emerald-900"
+                  : "border-amber-200 bg-amber-50/80 text-amber-900"
+              }`}
+            >
+              <span>{documents[0].reviewed_at || documents[0].doctor_remark ? "✅" : "⏳"}</span>
+              <div className="min-w-0">
+                <p className="font-bold truncate">
+                  {documents[0].reviewed_at || documents[0].doctor_remark
+                    ? `Reviewed by ${documents[0].reviewed_by || documents[0].doctor_name || "your doctor"}`
+                    : "Sent to your doctor for review"}
+                </p>
+                {documents[0].doctor_remark && (
+                  <p className="mt-0.5 text-[11px] opacity-90 line-clamp-2">{documents[0].doctor_remark}</p>
+                )}
+              </div>
+            </div>
+          )}
+
           <div className="grid grid-cols-3 gap-2 mb-3.5">
-            <div>
-              <span className="text-[24px] font-extrabold tracking-tight text-[#0F172A]">
+            <button
+              type="button"
+              onClick={onOpenRecords}
+              className="rounded-xl bg-[#F4F6FB] px-2.5 py-2 text-left hover:bg-emerald-50 transition cursor-pointer"
+            >
+              <span className="text-[22px] font-extrabold tracking-tight text-[#0F172A]">
                 {optCount}
               </span>
-              <span className="text-[11.5px] font-semibold text-slate-500 ml-1">optimal</span>
-            </div>
-            <div>
-              <span className="text-[24px] font-extrabold tracking-tight text-[#0F172A]">
+              <span className="block text-[11px] font-semibold text-slate-500">optimal →</span>
+            </button>
+            <button
+              type="button"
+              onClick={onOpenRecords}
+              className="rounded-xl bg-[#F4F6FB] px-2.5 py-2 text-left hover:bg-amber-50 transition cursor-pointer"
+            >
+              <span className="text-[22px] font-extrabold tracking-tight text-[#0F172A]">
                 {borCount}
               </span>
-              <span className="text-[11.5px] font-semibold text-slate-500 ml-1">borderline</span>
-            </div>
-            <div>
-              <span className="text-[24px] font-extrabold tracking-tight text-[#0F172A]">
+              <span className="block text-[11px] font-semibold text-slate-500">borderline →</span>
+            </button>
+            <button
+              type="button"
+              onClick={onOpenRecords}
+              className="rounded-xl bg-[#F4F6FB] px-2.5 py-2 text-left hover:bg-rose-50 transition cursor-pointer"
+            >
+              <span className="text-[22px] font-extrabold tracking-tight text-[#0F172A]">
                 {outCount}
               </span>
-              <span className="text-[11.5px] font-semibold text-slate-500 ml-1">out of range</span>
-            </div>
+              <span className="block text-[11px] font-semibold text-slate-500">out of range →</span>
+            </button>
           </div>
 
           <div className="flex gap-1 h-2">

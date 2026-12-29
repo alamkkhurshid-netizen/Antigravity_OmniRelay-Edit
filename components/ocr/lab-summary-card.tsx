@@ -12,9 +12,15 @@ import {
   Sparkles,
 } from "lucide-react";
 import type { ParsedDocumentSummary } from "@/lib/ocr/types";
+import { DoctorSmartReportModal } from "./doctor-smart-report-modal";
+import { Organ3DBadge } from "./report-3d-icons";
 
 export function LabSummaryCard({
   documentId,
+  documentTitle,
+  patientName,
+  patientMeta,
+  originalFileUrl,
   ocrStatus,
   summary: initialSummary,
   audience = "patient",
@@ -22,6 +28,10 @@ export function LabSummaryCard({
   onAskClinic,
 }: {
   documentId: string;
+  documentTitle?: string;
+  patientName?: string;
+  patientMeta?: string;
+  originalFileUrl?: string | null;
   ocrStatus?: string | null;
   summary?: ParsedDocumentSummary | null;
   audience?: "patient" | "clinician";
@@ -30,6 +40,7 @@ export function LabSummaryCard({
 }) {
   const [summary, setSummary] = useState<ParsedDocumentSummary | null>(initialSummary ?? null);
   const [expanded, setExpanded] = useState(false);
+  const [doctorModalOpen, setDoctorModalOpen] = useState(false);
   const [analyzing, setAnalyzing] = useState(false);
   const [error, setError] = useState("");
 
@@ -242,6 +253,26 @@ export function LabSummaryCard({
             </div>
           )}
 
+          {audience === "clinician" && summary.lab && (
+            <div className="flex items-center justify-between gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setDoctorModalOpen(true);
+                  void fetch("/api/patients/documents/review", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ documentId, action: "mark_reviewed" }),
+                  }).catch(() => null);
+                }}
+                className="inline-flex items-center gap-2 rounded-xl bg-[#074f49] px-3 py-1.5 text-[11px] font-bold text-white shadow-xs hover:bg-[#053b36] cursor-pointer"
+              >
+                <Organ3DBadge group="doctor" size={16} />
+                Open Smart Doctor Report View
+              </button>
+            </div>
+          )}
+
           {audience === "patient" && abnormalCount > 0 && onAskClinic && (
             <div className="flex items-center justify-between gap-2 pt-1">
               <span className="text-[10px] text-slate-500">
@@ -257,6 +288,19 @@ export function LabSummaryCard({
             </div>
           )}
         </div>
+      )}
+
+      {audience === "clinician" && summary.lab && (
+        <DoctorSmartReportModal
+          open={doctorModalOpen}
+          onClose={() => setDoctorModalOpen(false)}
+          documentId={documentId}
+          documentTitle={documentTitle || summary.lab.report_title || "Lab Report"}
+          patientName={patientName}
+          patientMeta={patientMeta}
+          originalFileUrl={originalFileUrl}
+          summary={summary}
+        />
       )}
     </div>
   );
