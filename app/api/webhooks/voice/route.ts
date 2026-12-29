@@ -169,7 +169,7 @@ export async function POST(req: NextRequest) {
       case "emergency.escalated": {
         // High-priority clinical emergency intervention
         if (orgId) {
-          await supabaseAdmin.from("app_notifications").insert({
+          const { error: emergErr } = await supabaseAdmin.from("app_notifications").insert({
             organization_id: orgId,
             notification_type: "serious_action",
             priority: "critical",
@@ -180,6 +180,10 @@ export async function POST(req: NextRequest) {
             entity_id: data?.call_sid || null,
             escalation_level: 3,
           });
+          if (emergErr) {
+            console.error("[Voice Webhook] Emergency notification failed:", emergErr.message);
+            return NextResponse.json({ error: "Emergency alert persistence failed" }, { status: 500 });
+          }
         }
         break;
       }
@@ -368,7 +372,8 @@ export async function POST(req: NextRequest) {
               updated_at: new Date().toISOString(),
             })
             .eq("id", apptId)
-            .eq("organization_id", orgId);
+            .eq("organization_id", orgId)
+            .in("status", ["scheduled", "confirmed", "pending", "rescheduling_required"]);
         }
         if (followupId && orgId) {
           await supabaseAdmin
@@ -497,6 +502,7 @@ export async function POST(req: NextRequest) {
             }
           } catch (billingErr) {
             console.error("[Voice Webhook] Automatic post-call metering failed:", billingErr);
+            return NextResponse.json({ error: "Post-call metering failed" }, { status: 500 });
           }
         }
 

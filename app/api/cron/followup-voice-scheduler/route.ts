@@ -84,7 +84,11 @@ export async function GET(request: Request) {
     return NextResponse.json({ ok: true, matched: 0, dialed: 0, skipped: 0, dryRun });
   }
 
-  const voiceUrl = (process.env.VOICE_ENGINE_URL || "https://130.210.29.75.sslip.io").replace(/\/$/, "");
+  const voiceUrlRaw = (process.env.VOICE_ENGINE_URL || "").trim().replace(/\/$/, "");
+  if (!voiceUrlRaw) {
+    return NextResponse.json({ error: "VOICE_ENGINE_URL is not configured" }, { status: 503 });
+  }
+  const voiceUrl = voiceUrlRaw;
   const voiceKey = getVoiceEngineKey();
   const fallbackCallerId = (process.env.DEFAULT_OUTBOUND_CALLER_ID || process.env.EXOTEL_CALLER_ID || "").trim();
 

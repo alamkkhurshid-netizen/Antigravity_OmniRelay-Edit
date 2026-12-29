@@ -171,7 +171,7 @@ export async function POST(request: Request) {
       if (done) {
         buffer += decoder.decode();
         emitEvents(controller, true);
-        if (isOnboarding && fullReply.includes("[[ESCALATE_GAP]]")) {
+        if (isOnboarding && user?.id && fullReply.includes("[[ESCALATE_GAP]]")) {
           try {
             const admin = createAdminClient();
             await admin.from("onboarding_agent_kb").insert({

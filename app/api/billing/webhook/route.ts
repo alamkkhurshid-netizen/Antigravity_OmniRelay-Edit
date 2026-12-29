@@ -33,6 +33,9 @@ export async function POST(request: Request) {
 
     let isCashfree = false;
     let isRazorpay = false;
+    let verifiedViaByo = false;
+    let byoOrgId: string | null = null;
+    let byoOrderId: string | null = null;
     let payload: ReturnType<typeof JSON.parse> | null = null;
 
     // 1. Authenticate signature BEFORE trusting payload (supporting BYO clinic Cashfree booking webhooks)
@@ -73,6 +76,11 @@ export async function POST(request: Request) {
                 const sigBuf = Buffer.from(cfSignature);
                 const expBuf = Buffer.from(expectedSig);
                 verified = sigBuf.length === expBuf.length && crypto.timingSafeEqual(sigBuf, expBuf);
+                if (verified) {
+                  verifiedViaByo = true;
+                  byoOrgId = String(bookingPay.organization_id);
+                  byoOrderId = candidateOrderId;
+                }
               }
             }
           }
@@ -184,6 +192,10 @@ export async function POST(request: Request) {
 
       // Subscription lifecycle & mandate renewal events (Cashfree API v2023-08-01 nests details under data.subscription_details)
       if (type.startsWith("SUBSCRIPTION_")) {
+        if (verifiedViaByo) {
+          await markWebhookStatus("failed", "BYO signature not permitted for subscription events");
+          return NextResponse.json({ error: "Forbidden webhook scope" }, { status: 403 });
+        }
         const subDetails = (payload.data?.subscription_details || payload.data?.subscriptionDetails || payload.data || {}) as Record<string, unknown>;
         const payDetails = (payload.data?.payment_details || payload.data?.payment || payload.data || {}) as Record<string, unknown>;
         const subId = String(subDetails.subscription_id || payload.data?.subscription_id || "");
@@ -366,15 +378,27 @@ export async function POST(request: Request) {
         const refundData = payload.data?.refund || payload.data || {};
         const cfRefundId = String(refundData.cf_refund_id || refundData.refund_id || "").trim();
         const cfOrderId = String(refundData.order_id || payload.data?.order?.order_id || "").trim();
+        if (verifiedViaByo && (!byoOrderId || cfOrderId !== byoOrderId)) {
+          await markWebhookStatus("failed", "BYO refund order mismatch");
+          return NextResponse.json({ error: "Forbidden webhook scope" }, { status: 403 });
+        }
         const cfRefundStatus = String(refundData.refund_status || (type === "refund.processed" ? "SUCCESS" : "FAILED")).toUpperCase();
         const cfReason = String(refundData.status_description || refundData.refund_note || "");
-        const { data: refRes } = await adminSupabase.rpc("process_booking_refund_webhook", {
+        const { data: refRes, error: refErr } = await adminSupabase.rpc("process_booking_refund_webhook", {
           p_provider_refund_id: cfRefundId || null,
           p_provider_order_id: cfOrderId || null,
           p_status: cfRefundStatus,
           p_failure_reason: cfReason || null,
         });
+        if (refErr) {
+          await markWebhookStatus("failed", refErr.message);
+          return NextResponse.json({ error: "Refund webhook processing failed" }, { status: 500 });
+        }
         const rr = (refRes || {}) as Record<string, any>;
+        if (verifiedViaByo && rr.organization_id && String(rr.organization_id) !== byoOrgId) {
+          await markWebhookStatus("failed", "BYO refund organization mismatch");
+          return NextResponse.json({ error: "Forbidden webhook scope" }, { status: 403 });
+        }
         if (rr.found && rr.customer_phone && cfRefundStatus === "SUCCESS") {
           const rs = Math.max(0, Math.round(Number(rr.amount_paise || 0) / 100));
           await dispatchWhatsAppMessageForOrg(adminSupabase, {
@@ -397,20 +421,27 @@ export async function POST(request: Request) {
 
       if (type === "PAYMENT_LINK_EVENT") {
         const linkStatus = String(payload.data?.link_status || payload.data?.order?.transaction_status || "").toUpperCase();
-        if (!["PAID", "SUCCESS", "PARTIALLY_PAID"].includes(linkStatus)) {
+        if (!["PAID", "SUCCESS"].includes(linkStatus)) {
           await markWebhookStatus("ignored");
           return NextResponse.json({ received: true, ignored_link_status: linkStatus });
         }
       }
 
       orderId = String(orderData.order_id || payload.data?.link_id || "");
+      if (verifiedViaByo && (!byoOrderId || orderId !== byoOrderId)) {
+        await markWebhookStatus("failed", "BYO payment order mismatch");
+        return NextResponse.json({ error: "Forbidden webhook scope" }, { status: 403 });
+      }
       paymentId = String(paymentData.cf_payment_id || orderData.transaction_id || orderData.cf_order_id || orderId);
       const cfCurrency = String(orderData.order_currency || paymentData.payment_currency || payload.data?.link_currency || "INR").toUpperCase();
       if (cfCurrency !== "INR") {
         await markWebhookStatus("failed", `Unsupported currency: ${cfCurrency}`);
         return NextResponse.json({ error: "Unsupported currency" }, { status: 400 });
       }
-      const amountInr = Number(orderData.order_amount ?? paymentData.payment_amount ?? payload.data?.link_amount_paid ?? payload.data?.link_amount ?? 0);
+      const amountInr =
+        type === "PAYMENT_LINK_EVENT"
+          ? Number(payload.data?.link_amount_paid ?? paymentData.payment_amount ?? orderData.order_amount ?? payload.data?.link_amount ?? 0)
+          : Number(orderData.order_amount ?? paymentData.payment_amount ?? payload.data?.link_amount_paid ?? payload.data?.link_amount ?? 0);
       totalPaise = Math.round(amountInr * 100);
       notesOrgId = orderData.order_tags?.organization_id;
     }
@@ -557,8 +588,10 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Missing payment or order identifier" }, { status: 400 });
     }
 
-    // Check if this payment is for a SaaS Subscription (saas_billing_orders)
-    const { data: saasOrder } = await adminSupabase
+    // Check if this payment is for a SaaS Subscription (never reachable via BYO clinic signature)
+    const { data: saasOrder } = verifiedViaByo
+      ? { data: null }
+      : await adminSupabase
       .from("saas_billing_orders")
       .select("id, organization_id, amount_paise, status")
       .eq("provider_order_id", orderId)
@@ -597,12 +630,14 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: true, saas_subscription: activation });
     }
 
-    // Check if this payment is for a Patient AI Voice Wallet Top-Up (patient_voice_wallet_transactions)
-    const { data: patientWalletTx } = await adminSupabase
-      .from("patient_voice_wallet_transactions")
-      .select("id, account_id, total_paid_paise, status")
-      .eq("provider_order_id", orderId)
-      .maybeSingle();
+    // Check if this payment is for a Patient AI Voice Wallet Top-Up (never reachable via BYO clinic signature)
+    const { data: patientWalletTx } = verifiedViaByo
+      ? { data: null }
+      : await adminSupabase
+          .from("patient_voice_wallet_transactions")
+          .select("id, account_id, total_paid_paise, status")
+          .eq("provider_order_id", orderId)
+          .maybeSingle();
 
     if (patientWalletTx) {
       if (!Number.isFinite(totalPaise) || totalPaise <= 0 || totalPaise !== patientWalletTx.total_paid_paise) {
@@ -635,6 +670,10 @@ export async function POST(request: Request) {
       .maybeSingle();
 
     if (bookingPayOrder) {
+      if (verifiedViaByo && String(bookingPayOrder.organization_id) !== byoOrgId) {
+        await markWebhookStatus("failed", "BYO booking organization mismatch");
+        return NextResponse.json({ error: "Forbidden webhook scope" }, { status: 403 });
+      }
       if (!Number.isFinite(totalPaise) || totalPaise <= 0 || totalPaise !== bookingPayOrder.amount_paise) {
         console.error(`[Billing Webhook] Booking Payment mismatch: Expected ${bookingPayOrder.amount_paise}, received ${totalPaise}`);
         await markWebhookStatus("failed", "PAYMENT_AMOUNT_MISMATCH");
@@ -753,6 +792,11 @@ export async function POST(request: Request) {
 
       await markWebhookStatus("processed");
       return NextResponse.json({ success: true, booking_payment: bpConfirm });
+    }
+
+    if (verifiedViaByo) {
+      await markWebhookStatus("failed", "BYO signature restricted to booking_payments");
+      return NextResponse.json({ error: "Forbidden webhook scope" }, { status: 403 });
     }
 
     // Otherwise, check if this payment is for Workspace Wallet Top-up (wallet_transactions)
