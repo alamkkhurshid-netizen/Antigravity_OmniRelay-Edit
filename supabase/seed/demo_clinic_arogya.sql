@@ -37,40 +37,70 @@ BEGIN
     v_owner_id := '00000000-0000-4000-8000-00000000d001';
     INSERT INTO auth.users (
       id, instance_id, aud, role, email, encrypted_password, email_confirmed_at,
-      raw_app_meta_data, raw_user_meta_data, created_at, updated_at
+      confirmation_token, recovery_token, email_change_token_new, email_change,
+      raw_app_meta_data, raw_user_meta_data, is_super_admin, created_at, updated_at
     ) VALUES (
       v_owner_id, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
       'demo@synthycon.com', crypt('Demo@2026!', gen_salt('bf')), v_now,
+      '', '', '', '',
       '{"provider":"email","providers":["email"]}'::jsonb,
-      '{"full_name":"Arogya Care Admin"}'::jsonb, v_now, v_now
+      '{"full_name":"Arogya Care Admin"}'::jsonb, false, v_now, v_now
     );
   ELSE
     UPDATE auth.users
     SET encrypted_password = crypt('Demo@2026!', gen_salt('bf')),
         email_confirmed_at = COALESCE(email_confirmed_at, v_now),
+        confirmation_token = COALESCE(confirmation_token, ''),
+        recovery_token = COALESCE(recovery_token, ''),
+        email_change_token_new = COALESCE(email_change_token_new, ''),
+        email_change = COALESCE(email_change, ''),
         updated_at = v_now
     WHERE id = v_owner_id;
   END IF;
+
+  INSERT INTO auth.identities (
+    id, user_id, provider_id, identity_data, provider, last_sign_in_at, created_at, updated_at
+  ) VALUES (
+    v_owner_id, v_owner_id, v_owner_id::text,
+    jsonb_build_object('sub', v_owner_id::text, 'email', 'demo@synthycon.com', 'email_verified', true, 'phone_verified', false),
+    'email', v_now, v_now, v_now
+  )
+  ON CONFLICT (provider_id, provider) DO NOTHING;
 
   SELECT id INTO v_doc_user_id FROM auth.users WHERE email = 'demo-doctor@synthycon.com' LIMIT 1;
   IF v_doc_user_id IS NULL THEN
     v_doc_user_id := '00000000-0000-4000-8000-00000000d002';
     INSERT INTO auth.users (
       id, instance_id, aud, role, email, encrypted_password, email_confirmed_at,
-      raw_app_meta_data, raw_user_meta_data, created_at, updated_at
+      confirmation_token, recovery_token, email_change_token_new, email_change,
+      raw_app_meta_data, raw_user_meta_data, is_super_admin, created_at, updated_at
     ) VALUES (
       v_doc_user_id, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
       'demo-doctor@synthycon.com', crypt('Demo@2026!', gen_salt('bf')), v_now,
+      '', '', '', '',
       '{"provider":"email","providers":["email"]}'::jsonb,
-      '{"full_name":"Dr. Aarav Sengupta"}'::jsonb, v_now, v_now
+      '{"full_name":"Dr. Aarav Sengupta"}'::jsonb, false, v_now, v_now
     );
   ELSE
     UPDATE auth.users
     SET encrypted_password = crypt('Demo@2026!', gen_salt('bf')),
         email_confirmed_at = COALESCE(email_confirmed_at, v_now),
+        confirmation_token = COALESCE(confirmation_token, ''),
+        recovery_token = COALESCE(recovery_token, ''),
+        email_change_token_new = COALESCE(email_change_token_new, ''),
+        email_change = COALESCE(email_change, ''),
         updated_at = v_now
     WHERE id = v_doc_user_id;
   END IF;
+
+  INSERT INTO auth.identities (
+    id, user_id, provider_id, identity_data, provider, last_sign_in_at, created_at, updated_at
+  ) VALUES (
+    v_doc_user_id, v_doc_user_id, v_doc_user_id::text,
+    jsonb_build_object('sub', v_doc_user_id::text, 'email', 'demo-doctor@synthycon.com', 'email_verified', true, 'phone_verified', false),
+    'email', v_now, v_now, v_now
+  )
+  ON CONFLICT (provider_id, provider) DO NOTHING;
 
   -- Set transaction-local auth.uid() so workspace initialization triggers (business_locations.created_by) succeed in SQL Editor
   PERFORM set_config('request.jwt.claim.sub', v_owner_id::text, true);
