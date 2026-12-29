@@ -223,13 +223,13 @@ BEGIN
   INSERT INTO public.patient_documents (
     id, organization_id, patient_id, network_doctor_id, appointment_id, doctor_name,
     document_type, title, storage_bucket, storage_path, mime_type, file_size_bytes,
-    uploaded_by_patient, ocr_status, ocr_provider, ocr_confidence, abnormal_count, critical_flag,
+    ocr_status, ocr_provider, ocr_confidence, abnormal_count, critical_flag,
     reviewed_by, reviewed_at, doctor_verified_at, parsed_at, parsed_summary, created_at
   ) VALUES
     (
       v_doc_r1, v_org_id, v_pat_rajeshwari, v_net_doc_id, v_appt_rajeshwari, 'Dr. Aarav Sengupta',
       'lab_report', 'Metabolic & Kidney Panel (3 Months Ago)', 'clinical-vault', 'demo/rajeshwari-r1.pdf', 'application/pdf', 420100,
-      true, 'completed', 'gemini-2.5-flash', 0.96, 4, false,
+      'completed', 'gemini-2.5-flash', 0.96, 4, false,
       'Dr. Aarav Sengupta', v_90d, v_90d, v_90d,
       jsonb_build_object(
         'version', 1, 'kind', 'lab_report', 'headline', 'Prior baseline metabolic & kidney panel',
@@ -252,7 +252,7 @@ BEGIN
     (
       v_doc_r2, v_org_id, v_pat_rajeshwari, v_net_doc_id, v_appt_rajeshwari, 'Dr. Aarav Sengupta',
       'lab_report', 'Complete Blood & Renal Follow-Up (Today)', 'clinical-vault', 'demo/rajeshwari-r2.pdf', 'application/pdf', 518400,
-      true, 'completed', 'gemini-2.5-flash', 0.97, 5, true,
+      'completed', 'gemini-2.5-flash', 0.97, 5, true,
       NULL, NULL, NULL, v_now,
       jsonb_build_object(
         'version', 1, 'kind', 'lab_report',
@@ -297,7 +297,7 @@ BEGIN
     (
       v_doc_sid, v_org_id, v_pat_siddharth, v_net_doc_id, v_appt_sid, 'Dr. Aarav Sengupta',
       'lab_report', 'Annual Wellness Panel (All Steady)', 'clinical-vault', 'demo/siddharth-r1.pdf', 'application/pdf', 298000,
-      true, 'completed', 'gemini-2.5-flash', 0.98, 0, false,
+      'completed', 'gemini-2.5-flash', 0.98, 0, false,
       'Dr. Aarav Sengupta', v_now - interval '1 day', v_now - interval '1 day', v_now - interval '1 day',
       jsonb_build_object(
         'version', 1, 'kind', 'lab_report',
