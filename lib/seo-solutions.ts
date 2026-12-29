@@ -1198,30 +1198,30 @@ export const SEO_SOLUTIONS: Record<string, SolutionPageData> = {
     title: "Smart Blood Report Easy View & Doctor Sync for Indian Clinics",
     metaTitle: "Smart Blood Report Software for Clinics India | Synthycon",
     metaDescription:
-      "Turn raw lab PDFs into a 90-second Doctor Smart Report View (Top-4, Sparklines) and a calm Patient Care Pass Easy View (Organ Scorecards, Lifestyle Tips, zero diagnosis).",
+      "Turn 4–6 page lab PDFs into a ~90-second Doctor Smart Report View and a calm Patient Care Pass Easy View—organ scorecards, sparklines, zero diagnosis.",
     keywords: [
       "smart blood report software for clinics India",
-      "AI lab report interpretation software",
+      "OCR blood report summary software",
       "patient friendly blood report app India",
-      "doctor lab review OPD CRM",
-      "Care Pass blood report easy view",
+      "lab report OCR software India",
+      "WhatsApp pathology report summary",
     ],
     eyebrow: "DUAL-VIEW LAB INTELLIGENCE · DOCTOR + PATIENT SYNC",
     heroHeading:
-      "90-second clinical review for doctors. Calm clarity for patients.",
+      "Smart blood report software for clinics: 90-second review for doctors, calm clarity for patients.",
     heroSubheading:
-      "When a patient uploads a blood report in Care Pass, Synthycon runs instant OCR, groups markers by organ system, tracks 2nd-report sparklines automatically, and keeps booked-patient-only privacy across Patient Care Pass, Visiting Doctor Chambers, and Clinic CRM.",
+      "Raw 6-page PDFs trigger late-night patient panic and slow down 3-minute OPDs. Synthycon runs automated OCR with an inline original PDF viewer, plots 2nd-report sparklines, and keeps booked-patient-only privacy across Care Pass, Visiting Doctor Chambers, and Clinic CRM.",
     audience: ["OPD Doctors & Polyclinics", "Diagnostic & Pathology Labs", "Visiting Consultants"],
     highlights: [
       {
         title: "Doctor Smart View: OPD Mode, Top-4 First Look & Sparklines",
         description:
-          "Skip squinting at 6-page PDFs during rush hours. See patient context beside Top-4 priority cards, visual range bars, automatic 2nd+ report sparklines, pattern clusters, and a pre-drafted 2–4 line message ready in 1 tap.",
+          "Skip squinting at 4–6 page PDFs during rush hours. See patient context beside Top-4 Priority Cards, visual range bars, automatic 2nd+ report sparklines, pattern clusters, and a pre-drafted 2–4 line message ready in 1 tap.",
       },
       {
         title: "Patient Care Pass: Organ Health Scorecards & Lifestyle Tips",
         description:
-          "Patients see calm Organ Scorecards (Steady / Slightly off / Worth discussing), clickable drill-downs, 'What to Do This Week' lifestyle habits, and an inline Original Report viewer—with zero diagnosis and zero panic.",
+          "Patients see calm Organ Scorecards (Steady / Slightly off / Worth discussing), clickable drill-downs, 'What to Do This Week' lifestyle habits, and an inline Original Report viewer—with zero diagnosis and calm, non-alarmist framing.",
       },
       {
         title: "Booked-Doctor-Only Privacy & 3-Way Live Sync",
@@ -1233,17 +1233,27 @@ export const SEO_SOLUTIONS: Record<string, SolutionPageData> = {
       {
         question: "Does Smart Blood Report replace the doctor or pathologist?",
         answer:
-          "No. Under CDSCO non-device rules, Synthycon is strictly a readability and workflow tool. It never diagnoses or changes medicines—the licensed clinician always verifies and sends.",
+          "No. Under CDSCO non-device intended-use rules, Synthycon is strictly a readability and workflow tool. It never diagnoses or changes medicines—the licensed clinician always verifies and sends.",
       },
       {
         question: "How does automatic comparison work on the 2nd test report?",
         answer:
-          "Every extracted biomarker is normalized to a canonical Indian lab dictionary and stored chronologically, so uploading a 2nd report automatically plots real sparklines and flags >=20% shifts.",
+          "Every extracted biomarker is normalized to a canonical Indian lab dictionary and stored chronologically, so uploading a 2nd report automatically plots real sparklines and surfaces ≥20% mathematical delta flags for clinician review (not automated severity triage).",
       },
       {
         question: "Do patients need to download an app to see their Easy View report?",
         answer:
-          "No. Care Pass opens directly from WhatsApp in any mobile browser (without broken PDF iframes), with zoom, brighten, and 1-tap download controls.",
+          "No. Care Pass opens directly from WhatsApp in any mobile browser (without broken PDF viewer links), with zoom, brighten, and 1-tap download controls.",
+      },
+      {
+        question: "Which Indian lab formats and unit systems are supported?",
+        answer:
+          "Synthycon normalizes multi-page PDFs and phone-camera scans from major Indian pathology chains and local labs, mapping common unit variations (such as mg/dL vs mmol/L) alongside an inline original PDF viewer for instant verification.",
+      },
+      {
+        question: "Is Smart Blood Report included in the ₹0 Visiting Doctor tier and DPDP-compliant?",
+        answer:
+          "Yes. Booked-patient-only Smart Blood Report Views are included in the ₹0 Visiting Doctor tier, with Mumbai data residency and zero-data-retention (ZDR) LLM handling under our DPDP Act 2023 DPA.",
       },
     ],
   },
