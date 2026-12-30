@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireClinicMember } from "@/lib/workspace";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { NO_STORE_HEADERS, UUID_RE } from "@/lib/patient/security";
 import { signClinicalObjectUrl } from "@/lib/storage/clinical-vault";
 
@@ -26,8 +27,13 @@ export async function GET(
     .maybeSingle();
   if (!document) return NextResponse.json({ error: "Document not found." }, { status: 404, headers: NO_STORE_HEADERS });
 
+  let storageSigner = supabase;
+  if (process.env.SUPABASE_SECRET_KEY) {
+    storageSigner = createAdminClient();
+  }
+
   const signedUrl = await signClinicalObjectUrl({
-    supabaseOrAdmin: supabase,
+    supabaseOrAdmin: storageSigner,
     storageBucket: document.storage_bucket,
     storagePath: document.storage_path,
     expiresInSeconds: 120,
