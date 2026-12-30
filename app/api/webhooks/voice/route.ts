@@ -8,6 +8,76 @@ import {
   upsertDedupedAgentDraft,
 } from "@/lib/agents/draft-helpers";
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Fan out an `app_notifications` row to active workspace owners/admins (`recipient_user_id` is NOT NULL)
+ * while sanitizing `entity_id` to a valid UUID (preserving non-UUID Call SIDs in `body`).
+ */
+async function notifyOrgAdmins(
+  supabaseAdmin: ReturnType<typeof createAdminClient>,
+  orgId: string,
+  payload: {
+    notification_type: string;
+    priority: string;
+    title: string;
+    body: string;
+    href: string;
+    entity_type: string;
+    entity_id?: string | null;
+    escalation_level: number;
+  }
+) {
+  const { data: agents } = await supabaseAdmin
+    .from("agents")
+    .select("user_id, extra")
+    .eq("organization_id", orgId)
+    .eq("ai", false)
+    .not("user_id", "is", null)
+    .limit(50);
+
+  const allUserIds = Array.from(
+    new Set((agents ?? []).map((a) => String(a.user_id || "")).filter(Boolean))
+  );
+  const adminUserIds = Array.from(
+    new Set(
+      (agents ?? [])
+        .filter((a) => {
+          const role = String((a.extra as Record<string, unknown> | null)?.role || "");
+          return role === "owner" || role === "admin";
+        })
+        .map((a) => String(a.user_id || ""))
+        .filter(Boolean)
+    )
+  );
+  const recipients = adminUserIds.length > 0 ? adminUserIds : allUserIds.slice(0, 3);
+  if (recipients.length === 0) {
+    return { error: null };
+  }
+
+  const rawEntity = payload.entity_id ? String(payload.entity_id).trim() : "";
+  const safeEntityId = rawEntity && UUID_RE.test(rawEntity) ? rawEntity : null;
+  const safeBody =
+    rawEntity && !safeEntityId && !payload.body.includes(rawEntity)
+      ? `${payload.body} (Ref: ${rawEntity})`
+      : payload.body;
+
+  const rows = recipients.map((recipientUserId) => ({
+    organization_id: orgId,
+    recipient_user_id: recipientUserId,
+    notification_type: payload.notification_type,
+    priority: payload.priority,
+    title: payload.title,
+    body: safeBody,
+    href: payload.href,
+    entity_type: payload.entity_type,
+    entity_id: safeEntityId,
+    escalation_level: payload.escalation_level,
+  }));
+
+  return supabaseAdmin.from("app_notifications").insert(rows);
+}
+
 async function queueVoiceCallbackFollowup(
   supabaseAdmin: ReturnType<typeof createAdminClient>,
   opts: {
@@ -169,8 +239,7 @@ export async function POST(req: NextRequest) {
       case "emergency.escalated": {
         // High-priority clinical emergency intervention
         if (orgId) {
-          const { error: emergErr } = await supabaseAdmin.from("app_notifications").insert({
-            organization_id: orgId,
+          const { error: emergErr } = await notifyOrgAdmins(supabaseAdmin, orgId, {
             notification_type: "serious_action",
             priority: "critical",
             title: `CRITICAL: Voice 108 Emergency Intervention (${data?.caller_phone || "Caller"})`,
@@ -193,8 +262,7 @@ export async function POST(req: NextRequest) {
         if (orgId) {
           const isTransferFailed = data?.status === "failed" || data?.transfer_failed === true;
 
-          await supabaseAdmin.from("app_notifications").insert({
-            organization_id: orgId,
+          await notifyOrgAdmins(supabaseAdmin, orgId, {
             notification_type: isTransferFailed ? "serious_action" : "task_assigned",
             priority: isTransferFailed ? "high" : "normal",
             title: isTransferFailed
@@ -234,8 +302,7 @@ export async function POST(req: NextRequest) {
               : data?.reason === "off_hours"
                 ? "Missed Call (After Hours)"
                 : "Missed Ring (Pre-Connect)";
-          await supabaseAdmin.from("app_notifications").insert({
-            organization_id: orgId,
+          await notifyOrgAdmins(supabaseAdmin, orgId, {
             notification_type: "serious_action",
             priority: "high",
             title: `${reasonLabel}: ${data.caller_phone}`,
@@ -262,8 +329,7 @@ export async function POST(req: NextRequest) {
       case "appointment.booked": {
         // Voice appointment confirmation
         if (orgId) {
-          await supabaseAdmin.from("app_notifications").insert({
-            organization_id: orgId,
+          await notifyOrgAdmins(supabaseAdmin, orgId, {
             notification_type: "task_updated",
             priority: "normal",
             title: `Voice Booking: ${data?.patient_name || "Patient"} with ${data?.doctor_name || "Doctor"}`,
@@ -304,8 +370,7 @@ export async function POST(req: NextRequest) {
             .eq("organization_id", orgId);
         }
         if (orgId) {
-          await supabaseAdmin.from("app_notifications").insert({
-            organization_id: orgId,
+          await notifyOrgAdmins(supabaseAdmin, orgId, {
             notification_type: "task_updated",
             priority: "normal",
             title: `Outbound AI: Appointment Confirmed (${data?.patient_name || "Patient"})`,
@@ -345,8 +410,7 @@ export async function POST(req: NextRequest) {
             .eq("organization_id", orgId);
         }
         if (orgId) {
-          await supabaseAdmin.from("app_notifications").insert({
-            organization_id: orgId,
+          await notifyOrgAdmins(supabaseAdmin, orgId, {
             notification_type: "task_assigned",
             priority: "high",
             title: `Reschedule Requested: ${data?.patient_name || "Patient"}`,
@@ -388,8 +452,7 @@ export async function POST(req: NextRequest) {
             .eq("organization_id", orgId);
         }
         if (orgId) {
-          await supabaseAdmin.from("app_notifications").insert({
-            organization_id: orgId,
+          await notifyOrgAdmins(supabaseAdmin, orgId, {
             notification_type: "task_updated",
             priority: "normal",
             title: `Appointment Cancelled: ${data?.patient_name || "Patient"}`,
@@ -405,8 +468,7 @@ export async function POST(req: NextRequest) {
 
       case "outbound.marketing_converted": {
         if (orgId) {
-          await supabaseAdmin.from("app_notifications").insert({
-            organization_id: orgId,
+          await notifyOrgAdmins(supabaseAdmin, orgId, {
             notification_type: "serious_action",
             priority: "high",
             title: `🎯 Marketing Lead Won: ${data?.patient_name || "Prospect"}`,

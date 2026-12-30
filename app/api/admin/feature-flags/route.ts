@@ -18,6 +18,22 @@ export async function GET(_request: Request) {
     return NextResponse.json({ error: "Authentication required." }, { status: 401 });
   }
 
+  const { data: actor } = await supabase
+    .from("agents")
+    .select("id,extra")
+    .eq("organization_id", organization.id)
+    .eq("user_id", user.id)
+    .eq("ai", false)
+    .maybeSingle();
+
+  const role = actor?.extra?.role;
+  if (role !== "owner" && role !== "admin") {
+    return NextResponse.json(
+      { error: "Forbidden: Only workspace owners and administrators can view feature flags." },
+      { status: 403 }
+    );
+  }
+
   // Load authoritative committed values from PostgreSQL
   const { data: dbOrg } = await supabase
     .from("organizations")
