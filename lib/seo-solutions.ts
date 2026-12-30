@@ -1,3 +1,5 @@
+import { METRO_LOCAL_GROWTH_SOLUTIONS } from "./seo-metro-local-growth";
+
 export type SolutionPageData = {
   slug: string;
   title: string;
@@ -1257,4 +1259,5 @@ export const SEO_SOLUTIONS: Record<string, SolutionPageData> = {
       },
     ],
   },
+  ...METRO_LOCAL_GROWTH_SOLUTIONS,
 };
