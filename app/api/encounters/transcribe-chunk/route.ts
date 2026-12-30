@@ -93,7 +93,9 @@ export async function POST(request: Request) {
     fd.append("model", model);
     fd.append("temperature", "0");
     fd.append("response_format", "json");
-    fd.append("prompt", promptText);
+    if (languageCode === "en") {
+      fd.append("prompt", promptText);
+    }
     if (languageCode) {
       fd.append("language", languageCode);
     }
@@ -111,7 +113,9 @@ export async function POST(request: Request) {
     fd.append("model", "whisper-1");
     fd.append("temperature", "0");
     fd.append("response_format", "json");
-    fd.append("prompt", promptText);
+    if (languageCode === "en") {
+      fd.append("prompt", promptText);
+    }
     if (languageCode) {
       fd.append("language", languageCode);
     }
@@ -140,7 +144,7 @@ export async function POST(request: Request) {
                 role: "user",
                 parts: [
                   {
-                    text: `Transcribe this speech verbatim as plain text${languageCode ? ` (primary language hint: ${languageCode})` : ""}. Clinical context: ${promptText}. Output only the transcribed text with no prefixes or commentary.`,
+                    text: `Transcribe this Indian outpatient doctor-patient consultation accurately in the spoken language or clean English/code-mixed medical text${languageCode ? ` (primary language hint: ${languageCode})` : " (speaker may use English, Hindi, Bengali, regional Indian languages, or Hinglish/Banglish)"}. Preserve exact symptoms, test names (e.g., ultrasound, blood tests), and dosages. Never invent or hallucinate unrelated words. Output only the transcribed text with no commentary.`,
                   },
                   {
                     inlineData: {
@@ -167,6 +171,22 @@ export async function POST(request: Request) {
   }
 
   // Raw audio stays ephemeral for this single request and is discarded immediately upon return.
+  // Prefer Gemini multimodal audio first for Auto & Indian regional languages (prevents Whisper English hallucinations on Bengali/regional speech).
+  if (geminiKey && (!languageCode || (languageCode !== "en" && languageCode !== "hi"))) {
+    const geminiPrimary = await callGeminiAudio();
+    if (geminiPrimary) {
+      return NextResponse.json(
+        {
+          transcript: geminiPrimary.text,
+          modelUsed: geminiPrimary.modelUsed,
+          languageCode: languageCode || "auto",
+          mimeType: mime,
+        },
+        { status: 200, headers: NO_STORE_HEADERS },
+      );
+    }
+  }
+
   let modelUsed: string = preferredModel;
   let sttRes = await callGroq(preferredModel);
   if ((!sttRes || !sttRes.ok) && preferredModel === "whisper-large-v3" && groqKey) {

@@ -41,12 +41,12 @@ export function buildWhisperClinicalPrompt(languageCode?: string | null): string
   return `Indian outpatient clinical consultation between a doctor and patient in ${spokenDesc}. Transcribe verbatim and accurately, preserving medical symptoms, diagnostic test names, and tablet dosages.`;
 }
 
-/** Choose Groq Whisper model: turbo ($0.04/hr) for Auto/EN/HI, full large-v3 ($0.111/hr) for non-Hindi Indian regional scripts & accents. */
+/** Choose Groq Whisper model: turbo ($0.04/hr) strictly for explicit EN/HI; full large-v3 ($0.111/hr) for Auto and Indian regional scripts & accents. */
 export function selectWhisperModelForLanguage(
   languageCode?: string | null,
 ): "whisper-large-v3-turbo" | "whisper-large-v3" {
   const code = normalizeConsultationLanguageCode(languageCode);
-  if (!code || code === "en" || code === "hi") {
+  if (code === "en" || code === "hi") {
     return "whisper-large-v3-turbo";
   }
   return "whisper-large-v3";

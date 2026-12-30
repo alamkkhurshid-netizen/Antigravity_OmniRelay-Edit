@@ -158,10 +158,10 @@ BEGIN
   END IF;
 
   -- 4. Active Top-Tier Network Chain + GEO Entitlement (unlocks all features incl. visit_notes_scribe)
-  INSERT INTO public.entitlements (organization_id, plan_id, status, mandate_status, current_period_end, updated_at)
-  VALUES (v_org_id, 'network_chain', 'active', 'authorized', v_now + interval '30 days', v_now)
+  INSERT INTO public.entitlements (organization_id, plan_id, status, mandate_status, features, current_period_end, updated_at)
+  VALUES (v_org_id, 'network_chain', 'active', 'authorized', '{}'::jsonb, v_now + interval '30 days', v_now)
   ON CONFLICT (organization_id) DO UPDATE
-    SET plan_id = 'network_chain', status = 'active', mandate_status = 'authorized', current_period_end = v_now + interval '30 days', updated_at = v_now;
+    SET plan_id = 'network_chain', status = 'active', mandate_status = 'authorized', features = '{}'::jsonb, current_period_end = v_now + interval '30 days', updated_at = v_now;
 
   -- 5. Completed Onboarding Profile
   INSERT INTO public.onboarding_profiles (organization_id, business_name, business_category, primary_phone, onboarding_state, updated_at)
