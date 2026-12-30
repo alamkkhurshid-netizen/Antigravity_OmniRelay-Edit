@@ -262,46 +262,89 @@ export async function sendSandboxOtpWhatsApp({
   }
 
   try {
-    const res = await fetch(`https://graph.facebook.com/v21.0/${phoneId}/messages`, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${waToken}`,
-        "Content-Type": "application/json",
+    const candidates = [
+      {
+        name: "synthycon_care_pass_invite",
+        language: { code: "en" },
+        components: [
+          {
+            type: "body",
+            parameters: [
+              { type: "text", text: `Demo Code ${otpCode}` },
+              { type: "text", text: `${businessName} (Synthycon Live Demo)` },
+            ],
+          },
+          {
+            type: "button",
+            sub_type: "url",
+            index: "0",
+            parameters: [{ type: "text", text: carePassButtonToken }],
+          },
+        ],
       },
-      body: JSON.stringify({
-        messaging_product: "whatsapp",
-        recipient_type: "individual",
-        to: metaTo,
-        type: "template",
-        template: {
-          name: "synthycon_care_pass_invite",
-          language: { code: "en" },
-          components: [
-            {
-              type: "body",
-              parameters: [
-                { type: "text", text: `Demo Code ${otpCode}` },
-                { type: "text", text: `${businessName} (Synthycon Live Demo)` },
-              ],
-            },
-            {
-              type: "button",
-              sub_type: "url",
-              index: "0",
-              parameters: [{ type: "text", text: carePassButtonToken }],
-            },
-          ],
+      {
+        name: "synthycon_care_pass_invite",
+        language: { code: "en_US" },
+        components: [
+          {
+            type: "body",
+            parameters: [
+              { type: "text", text: `Demo Code ${otpCode}` },
+              { type: "text", text: `${businessName} (Synthycon Live Demo)` },
+            ],
+          },
+          {
+            type: "button",
+            sub_type: "url",
+            index: "0",
+            parameters: [{ type: "text", text: carePassButtonToken }],
+          },
+        ],
+      },
+      {
+        name: "omnirelay_booking_otp",
+        language: { code: "en_US" },
+        components: [
+          { type: "body", parameters: [{ type: "text", text: otpCode }] },
+          { type: "button", sub_type: "url", index: "0", parameters: [{ type: "text", text: otpCode }] },
+        ],
+      },
+      {
+        name: "omnirelay_booking_otp",
+        language: { code: "en" },
+        components: [
+          { type: "body", parameters: [{ type: "text", text: otpCode }] },
+          { type: "button", sub_type: "url", index: "0", parameters: [{ type: "text", text: otpCode }] },
+        ],
+      },
+    ];
+
+    let lastErr = "WhatsApp dispatch failed.";
+    for (const template of candidates) {
+      const res = await fetch(`https://graph.facebook.com/v21.0/${phoneId}/messages`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${waToken}`,
+          "Content-Type": "application/json",
         },
-      }),
-    });
-    const body = (await res.json().catch(() => ({}))) as {
-      messages?: Array<{ id?: string }>;
-      error?: { message?: string };
-    };
-    if (!res.ok || !body.messages?.[0]?.id) {
-      return { ok: false, error: body.error?.message || "WhatsApp dispatch failed." };
+        body: JSON.stringify({
+          messaging_product: "whatsapp",
+          recipient_type: "individual",
+          to: metaTo,
+          type: "template",
+          template,
+        }),
+      });
+      const body = (await res.json().catch(() => ({}))) as {
+        messages?: Array<{ id?: string }>;
+        error?: { message?: string };
+      };
+      if (res.ok && body.messages?.[0]?.id) {
+        return { ok: true };
+      }
+      lastErr = body.error?.message || lastErr;
     }
-    return { ok: true };
+    return { ok: false, error: lastErr };
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : "WhatsApp error" };
   }
