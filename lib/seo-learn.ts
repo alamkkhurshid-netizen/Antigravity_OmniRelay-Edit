@@ -1,3 +1,5 @@
+import { buildLanguageLearnArticles } from "./seo-learn-languages";
+
 export type LearnArticle = {
   slug: string;
   category: string;
@@ -119,4 +121,5 @@ export const SEO_LEARN_ARTICLES: Record<string, LearnArticle> = {
       { label: "Book a Live Voice Demo", href: "/book-a-demo" },
     ],
   },
+  ...buildLanguageLearnArticles(),
 };
