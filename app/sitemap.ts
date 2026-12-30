@@ -4,6 +4,7 @@ import { SEO_SOLUTIONS } from "@/lib/seo-solutions";
 import { SEO_ALTERNATIVES } from "@/lib/seo-alternatives";
 import { SEO_LEARN_ARTICLES } from "@/lib/seo-learn";
 import { isEligiblePublicClinicEntity } from "@/lib/seo/clinic-eligibility";
+import { toEntitySlug } from "@/lib/seo/nap";
 
 export const revalidate = 3600;
 
@@ -135,23 +136,33 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     const orgIds = Array.from(new Set((bpRows ?? []).map((r) => String(r.organization_id || "")).filter(Boolean)));
     const [{ data: doctorRows }, { data: locationRows }] = orgIds.length
       ? await Promise.all([
-          admin.from("booking_resources").select("organization_id").in("organization_id", orgIds).eq("active", true),
-          admin.from("business_locations").select("organization_id").in("organization_id", orgIds).eq("active", true),
+          admin.from("booking_resources").select("id, name, organization_id").in("organization_id", orgIds).eq("active", true),
+          admin.from("business_locations").select("id, name, organization_id, address").in("organization_id", orgIds).eq("active", true),
         ])
       : [{ data: [] }, { data: [] }];
 
-    const doctorCounts = new Map<string, number>();
+    const doctorsByOrg = new Map<string, Array<{ id: string; name: string }>>();
     for (const d of doctorRows ?? []) {
       const id = String(d.organization_id);
-      doctorCounts.set(id, (doctorCounts.get(id) ?? 0) + 1);
+      const list = doctorsByOrg.get(id) ?? [];
+      list.push({ id: String(d.id), name: String(d.name || d.id) });
+      doctorsByOrg.set(id, list);
     }
-    const locationCounts = new Map<string, number>();
+    const locationsByOrg = new Map<string, Array<{ id: string; name: string; citySlug: string }>>();
     for (const l of locationRows ?? []) {
       const id = String(l.organization_id);
-      locationCounts.set(id, (locationCounts.get(id) ?? 0) + 1);
+      const list = locationsByOrg.get(id) ?? [];
+      const addr = (l.address as Record<string, string> | null) ?? null;
+      list.push({
+        id: String(l.id),
+        name: String(l.name || l.id),
+        citySlug: toEntitySlug(String(addr?.city || "")),
+      });
+      locationsByOrg.set(id, list);
     }
 
     const clinicRoutes: MetadataRoute.Sitemap = [];
+    const cityClinicSets = new Map<string, Set<string>>();
     for (const row of bpRows ?? []) {
       const s = row.slug ? String(row.slug).trim() : "";
       const orgId = String(row.organization_id || "");
@@ -159,33 +170,68 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         ? (row as any).organization[0]
         : (row as any).organization;
 
+      const orgDoctors = doctorsByOrg.get(orgId) ?? [];
+      const orgLocations = locationsByOrg.get(orgId) ?? [];
+
       if (
         !isEligiblePublicClinicEntity({
           slug: s,
           name: orgObj?.name,
           isDemo: Boolean(orgObj?.is_demo),
-          activeDoctorCount: doctorCounts.get(orgId) ?? 0,
-          activeLocationCount: locationCounts.get(orgId) ?? 0,
+          activeDoctorCount: orgDoctors.length,
+          activeLocationCount: orgLocations.length,
         })
       ) {
         continue;
       }
 
       const lm = row.updated_at ? new Date(row.updated_at) : now;
-      clinicRoutes.push(
-        {
-          url: `${siteUrl}/clinics/${encodeURIComponent(s)}`,
-          lastModified: lm,
-          changeFrequency: "daily",
-          priority: 0.85,
-        },
-        {
-          url: `${siteUrl}/book/${encodeURIComponent(s)}`,
-          lastModified: lm,
-          changeFrequency: "daily",
-          priority: 0.8,
+      clinicRoutes.push({
+        url: `${siteUrl}/clinics/${encodeURIComponent(s)}`,
+        lastModified: lm,
+        changeFrequency: "daily",
+        priority: 0.85,
+      });
+
+      for (const loc of orgLocations) {
+        if (loc.citySlug) {
+          const set = cityClinicSets.get(loc.citySlug) ?? new Set<string>();
+          set.add(orgId);
+          cityClinicSets.set(loc.citySlug, set);
         }
-      );
+        const bSlug = toEntitySlug(loc.name);
+        if (bSlug) {
+          clinicRoutes.push({
+            url: `${siteUrl}/clinics/${encodeURIComponent(s)}/${encodeURIComponent(bSlug)}`,
+            lastModified: lm,
+            changeFrequency: "weekly",
+            priority: 0.8,
+          });
+        }
+      }
+
+      for (const doc of orgDoctors) {
+        const dSlug = toEntitySlug(doc.name);
+        if (dSlug) {
+          clinicRoutes.push({
+            url: `${siteUrl}/clinics/${encodeURIComponent(s)}/doctors/${encodeURIComponent(dSlug)}`,
+            lastModified: lm,
+            changeFrequency: "weekly",
+            priority: 0.75,
+          });
+        }
+      }
+    }
+
+    for (const [citySlug, orgSet] of cityClinicSets.entries()) {
+      if (orgSet.size >= 3) {
+        clinicRoutes.push({
+          url: `${siteUrl}/clinics/city/${encodeURIComponent(citySlug)}`,
+          lastModified: now,
+          changeFrequency: "weekly",
+          priority: 0.8,
+        });
+      }
     }
 
     return [...staticRoutes, ...clinicRoutes];

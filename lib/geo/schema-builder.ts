@@ -7,18 +7,23 @@ export interface ClinicEntityInput {
   category?: string | null;
   phone?: string | null;
   customDomain?: string | null;
+  languages?: string[];
   locations: Array<{
     id: string;
     name: string;
     phone?: string | null;
     address?: Record<string, string> | null;
     google_maps_url?: string | null;
+    lat?: number | null;
+    lng?: number | null;
+    openingHours?: string[] | null;
   }>;
   doctors: Array<{
     id: string;
     name: string;
     specialization?: string | null;
     qualifications?: string | null;
+    registrationNumber?: string | null;
   }>;
   services: Array<{
     id: string;
@@ -33,6 +38,61 @@ export interface ClinicEntityInput {
   }>;
 }
 
+function formatE164India(raw?: string | null): string | undefined {
+  if (!raw) return undefined;
+  const trimmed = raw.trim();
+  if (trimmed.startsWith("+") && trimmed.replace(/\D/g, "").length >= 10) {
+    return `+${trimmed.replace(/\D/g, "")}`;
+  }
+  const digits = trimmed.replace(/\D/g, "");
+  if (digits.length === 10) return `+91${digits}`;
+  if (digits.length === 12 && digits.startsWith("91")) return `+${digits}`;
+  return digits.length >= 10 ? `+${digits}` : undefined;
+}
+
+function buildLocationNode(params: {
+  loc: ClinicEntityInput["locations"][number];
+  clinicType: string;
+  nodeId: string;
+  name: string;
+  url: string;
+  fallbackPhone?: string | null;
+  parentOrgId?: string;
+  availableLanguage: Array<{ "@type": "Language"; name: string }>;
+  reserveAction: Record<string, unknown>;
+}): Record<string, unknown> {
+  const { loc, clinicType, nodeId, name, url, fallbackPhone, parentOrgId, availableLanguage, reserveAction } = params;
+  const addr = loc.address || {};
+  const lat = loc.lat ?? (addr.lat ? Number(addr.lat) : undefined);
+  const lng = loc.lng ?? (addr.lng ? Number(addr.lng) : undefined);
+  const hasGeo = typeof lat === "number" && Number.isFinite(lat) && typeof lng === "number" && Number.isFinite(lng);
+
+  return {
+    "@type": clinicType,
+    "@id": nodeId,
+    name,
+    url,
+    ...(parentOrgId ? { parentOrganization: { "@id": parentOrgId } } : {}),
+    telephone: formatE164India(loc.phone || fallbackPhone),
+    priceRange: "₹₹",
+    address: {
+      "@type": "PostalAddress",
+      streetAddress: addr.line1 || addr.street || loc.name,
+      addressLocality: addr.city || "",
+      addressRegion: addr.state || "",
+      postalCode: addr.postal_code || "",
+      addressCountry: "IN",
+    },
+    ...(hasGeo ? { geo: { "@type": "GeoCoordinates", latitude: lat, longitude: lng } } : {}),
+    ...(loc.google_maps_url && loc.google_maps_url.startsWith("http")
+      ? { hasMap: loc.google_maps_url, sameAs: [loc.google_maps_url] }
+      : {}),
+    ...(loc.openingHours?.length ? { openingHours: loc.openingHours } : {}),
+    availableLanguage,
+    potentialAction: reserveAction,
+  };
+}
+
 export function buildClinicEntityJsonLd(clinic: ClinicEntityInput) {
   const baseUrl = `${SITE}/clinics/${encodeURIComponent(clinic.slug)}`;
   const bookingUrl = `${SITE}/book/${encodeURIComponent(clinic.slug)}`;
@@ -41,51 +101,81 @@ export function buildClinicEntityJsonLd(clinic: ClinicEntityInput) {
   );
   const clinicType = isDiagnostic ? "DiagnosticLab" : "MedicalClinic";
 
-  const mainLoc = clinic.locations[0];
-  const addr = mainLoc?.address || {};
-  const graphNodes: Record<string, unknown>[] = [
-    {
+  const langList = (clinic.languages?.length ? clinic.languages : ["English", "Hindi"]).map((name) => ({
+    "@type": "Language" as const,
+    name,
+  }));
+
+  const reserveAction = {
+    "@type": "ReserveAction",
+    target: {
+      "@type": "EntryPoint",
+      urlTemplate: bookingUrl,
+      actionPlatform: [
+        "http://schema.org/DesktopWebPlatform",
+        "http://schema.org/MobileWebPlatform",
+      ],
+    },
+    result: {
+      "@type": "Reservation",
+      name: `Book Appointment at ${clinic.name}`,
+    },
+  };
+
+  const graphNodes: Record<string, unknown>[] = [];
+  const primaryWorksForId = clinic.locations.length > 1 ? `${baseUrl}#org` : `${baseUrl}#clinic`;
+
+  if (clinic.locations.length > 1) {
+    graphNodes.push({
+      "@type": "MedicalOrganization",
+      "@id": `${baseUrl}#org`,
+      name: clinic.name,
+      url: baseUrl,
+      telephone: formatE164India(clinic.locations[0]?.phone || clinic.phone),
+      sameAs: clinic.locations
+        .map((l) => l.google_maps_url)
+        .filter((u): u is string => Boolean(u && u.startsWith("http"))),
+    });
+    for (const loc of clinic.locations) {
+      graphNodes.push(
+        buildLocationNode({
+          loc,
+          clinicType,
+          nodeId: `${baseUrl}#branch-${loc.id}`,
+          name: `${clinic.name} — ${loc.name}`,
+          url: baseUrl,
+          fallbackPhone: clinic.phone,
+          parentOrgId: `${baseUrl}#org`,
+          availableLanguage: langList,
+          reserveAction,
+        })
+      );
+    }
+  } else if (clinic.locations[0]) {
+    graphNodes.push(
+      buildLocationNode({
+        loc: clinic.locations[0],
+        clinicType,
+        nodeId: `${baseUrl}#clinic`,
+        name: clinic.name,
+        url: baseUrl,
+        fallbackPhone: clinic.phone,
+        availableLanguage: langList,
+        reserveAction,
+      })
+    );
+  } else {
+    graphNodes.push({
       "@type": clinicType,
       "@id": `${baseUrl}#clinic`,
       name: clinic.name,
       url: baseUrl,
-      telephone: mainLoc?.phone || clinic.phone || undefined,
+      telephone: formatE164India(clinic.phone),
       priceRange: "₹₹",
-      address: mainLoc
-        ? {
-            "@type": "PostalAddress",
-            streetAddress: addr.line1 || addr.street || mainLoc.name,
-            addressLocality: addr.city || "",
-            addressRegion: addr.state || "",
-            postalCode: addr.postal_code || "",
-            addressCountry: "IN",
-          }
-        : undefined,
-      availableLanguage: [
-        { "@type": "Language", name: "English" },
-        { "@type": "Language", name: "Hindi" },
-        { "@type": "Language", name: "Bengali" },
-      ],
-      sameAs: clinic.locations
-        .map((l) => l.google_maps_url)
-        .filter((u): u is string => Boolean(u && u.startsWith("http"))),
-      potentialAction: {
-        "@type": "ReserveAction",
-        target: {
-          "@type": "EntryPoint",
-          urlTemplate: bookingUrl,
-          actionPlatform: [
-            "http://schema.org/DesktopWebPlatform",
-            "http://schema.org/MobileWebPlatform",
-          ],
-        },
-        result: {
-          "@type": "Reservation",
-          name: `Book Appointment at ${clinic.name}`,
-        },
-      },
-    },
-  ];
+      availableLanguage: langList,
+      potentialAction: reserveAction,
+    });
+  }
 
   for (const doc of clinic.doctors.slice(0, 20)) {
     graphNodes.push({
@@ -93,8 +183,17 @@ export function buildClinicEntityJsonLd(clinic: ClinicEntityInput) {
       "@id": `${baseUrl}#doctor-${doc.id}`,
       name: doc.name,
       medicalSpecialty: doc.specialization || "General Medicine",
-      worksFor: { "@id": `${baseUrl}#clinic` },
+      worksFor: { "@id": primaryWorksForId },
       ...(doc.qualifications ? { description: doc.qualifications } : {}),
+      ...(doc.registrationNumber
+        ? {
+            identifier: {
+              "@type": "PropertyValue",
+              propertyID: "NMC/HPR",
+              value: doc.registrationNumber,
+            },
+          }
+        : {}),
     });
   }
 

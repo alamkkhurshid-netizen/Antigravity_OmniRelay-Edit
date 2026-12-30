@@ -12,6 +12,26 @@ export interface ReviewDispatchSummary {
   failed: number;
 }
 
+const IST_OFFSET_MS = 330 * 60 * 1000;
+
+export function isWithinIstQuietHours(now = new Date()): boolean {
+  const ist = new Date(now.getTime() + IST_OFFSET_MS);
+  const hour = ist.getUTCHours();
+  return hour >= 9 && hour < 20;
+}
+
+export function clampToIstQuietHours(targetMs: number): string {
+  const ist = new Date(targetMs + IST_OFFSET_MS);
+  const hour = ist.getUTCHours();
+  if (hour < 9) {
+    ist.setUTCHours(9, 0, 0, 0);
+  } else if (hour >= 20) {
+    ist.setUTCDate(ist.getUTCDate() + 1);
+    ist.setUTCHours(9, 0, 0, 0);
+  }
+  return new Date(ist.getTime() - IST_OFFSET_MS).toISOString();
+}
+
 function normalizePhoneForMeta(phone: string): string {
   const clean = phone.replace(/\D/g, "");
   if (clean.startsWith("91") && clean.length === 12) return clean;
@@ -132,7 +152,7 @@ export async function sweepCompletedAppointmentsForReviews(
     .from("appointments")
     .select("id, organization_id, location_id, customer_name, customer_phone, customer_email, ends_at, status")
     .in("location_id", locationIds)
-    .in("status", ["completed", "confirmed", "checked_in"])
+    .eq("status", "completed")
     .gte("ends_at", windowStart)
     .lte("ends_at", windowEnd)
     .limit(100);
@@ -184,7 +204,7 @@ export async function sweepCompletedAppointmentsForReviews(
     }
 
     const delayMs = (loc.review_delay_minutes ?? 120) * 60 * 1000;
-    const scheduledFor = new Date(new Date(appt.ends_at).getTime() + delayMs).toISOString();
+    const scheduledFor = clampToIstQuietHours(new Date(appt.ends_at).getTime() + delayMs);
     const channel =
       appt.customer_phone && appt.customer_email
         ? "whatsapp_and_email"
@@ -211,23 +231,40 @@ export async function sweepCompletedAppointmentsForReviews(
 
 /**
  * Dispatches due review requests via WhatsApp and/or Email.
+ * Scoped to organizationId when triggered by a tenant action, and gated to
+ * 09:00-20:00 IST quiet hours for automated background sweeps.
  */
 export async function dispatchDueReviewRequests(
   admin: SupabaseClient,
-  summary: ReviewDispatchSummary
+  summary: ReviewDispatchSummary,
+  organizationId?: string
 ): Promise<void> {
+  if (!organizationId && !isWithinIstQuietHours()) {
+    return;
+  }
+
   const nowIso = new Date().toISOString();
-  const { data: dueRequests } = await admin
+  let query = admin
     .from("review_requests")
     .select(`
       id, organization_id, location_id, customer_name, customer_phone, customer_email, channel, short_code,
       location:business_locations(name),
-      organization:organizations(name, vertical, extra)
+      organization:organizations(name, extra)
     `)
     .eq("status", "queued")
     .lte("scheduled_for", nowIso)
     .order("scheduled_for", { ascending: true })
     .limit(25);
+
+  if (organizationId) {
+    query = query.eq("organization_id", organizationId);
+  }
+
+  const { data: dueRequests, error: dueErr } = await query;
+  if (dueErr) {
+    console.error("[ReviewDispatcher] Failed loading due review_requests:", dueErr.message);
+    return;
+  }
 
   if (!dueRequests?.length) return;
 
@@ -249,7 +286,7 @@ export async function dispatchDueReviewRequests(
     }
 
     const org = (Array.isArray(req.organization) ? req.organization[0] : req.organization) as
-      | { name?: string; vertical?: string; extra?: Record<string, unknown> | null }
+      | { name?: string; extra?: Record<string, unknown> | null }
       | null;
     const loc = (Array.isArray(req.location) ? req.location[0] : req.location) as { name?: string } | null;
 
@@ -271,7 +308,7 @@ export async function dispatchDueReviewRequests(
     }
 
     if (req.customer_email && (req.channel === "email" || req.channel === "whatsapp_and_email")) {
-      const vertical = (org?.vertical as EmailVertical) || "clinic";
+      const vertical = ((org?.extra?.vertical as EmailVertical | undefined) || "clinic");
       const rendered = renderReviewRequestEmail({
         vertical,
         orgName,

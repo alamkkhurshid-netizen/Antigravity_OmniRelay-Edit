@@ -1,0 +1,893 @@
+[
+  {
+    "id": "sales_01_what_is_synthycon",
+    "category": "core_value_roi",
+    "topic": "What is Synthycon and what problem does it solve?",
+    "aliases": [
+      "what is synthycon",
+      "what do you do",
+      "synthycon kya hai",
+      "platform overview",
+      "how does synthycon help clinics",
+      "therasynergy biomedex"
+    ],
+    "spoken_summary": "Synthycon is a 24/7 AI voice and WhatsApp growth engine for clinics and hospitals. It answers every patient call in under a second, automates WhatsApp booking at zero markup, creates 1-click digital prescriptions, and turns missed calls and Google searches into booked OPD visits.",
+    "facts": "Unified Revenue Growth & Operations Engine by Therasynergy Biomedex: 24/7 Myna Voice AI (<0.6s pickup), 0% markup Meta WhatsApp booking, 2-Page Digital Rx, zero-download Patient Care Pass, and Google Maps/AI Search growth.",
+    "actionLabel": "Try 4 Workflows Free",
+    "actionHref": "/#hero-try"
+  },
+  {
+    "id": "sales_02_revenue_recovery_roi",
+    "category": "core_value_roi",
+    "topic": "How much extra OPD revenue can a clinic recover?",
+    "aliases": [
+      "roi",
+      "revenue",
+      "how much extra money",
+      "kitna fayda",
+      "return on investment",
+      "recover missed calls",
+      "opd growth"
+    ],
+    "spoken_summary": "Most clinics lose 20 to 35 percent of OPD enquiries to unanswered calls, after-hours enquiries, and no-shows. Even recovering just 5 to 10 missed patients a month at 600 to 1,200 rupees per visit pays for Synthycon several times over.",
+    "facts": "Recovers missed calls 24/7, backfills cancelled slots automatically from waitlist 4 hours before visit, and drives direct repeat/referral bookings without aggregator commissions.",
+    "actionLabel": "See Pricing & ROI",
+    "actionHref": "/pricing"
+  },
+  {
+    "id": "sales_03_vs_practo_justdial",
+    "category": "core_value_roi",
+    "topic": "How is Synthycon different from Practo or Justdial?",
+    "aliases": [
+      "practo",
+      "justdial",
+      "aggregator",
+      "commission",
+      "why not practo",
+      "practo alternative",
+      "competitor ads"
+    ],
+    "spoken_summary": "Practo and Justdial rent you patients, charge hefty commissions or lead fees, and show competing doctors right next to your profile. Synthycon builds your own direct patient brand on Google Maps, AI search, and WhatsApp with zero per-booking commission.",
+    "facts": "Zero per-appointment commission; 100% clinic-owned patient database; direct Google & WhatsApp booking instead of marketplace comparison listings.",
+    "actionLabel": "Book 15-Min Walkthrough",
+    "actionHref": "/book-a-demo"
+  },
+  {
+    "id": "sales_04_vs_normal_crm",
+    "category": "core_value_roi",
+    "topic": "How is Synthycon different from normal clinic software or CRM?",
+    "aliases": [
+      "normal crm",
+      "other software",
+      "why synthycon",
+      "difference",
+      "hms",
+      "clinic software",
+      "what makes you unique"
+    ],
+    "spoken_summary": "Normal clinic software just records appointments your staff manually type in. Synthycon actively brings patients in and runs the front desk—answering calls with AI voice, booking on WhatsApp, scribing OPD notes, and boosting your Google reviews automatically.",
+    "facts": "Combines front-desk AI voice, 0% markup WhatsApp concierge, AI consultation scribe, Patient Care Pass, and automated Google Maps/GEO growth in one system.",
+    "actionLabel": "Explore Platform",
+    "actionHref": "/#hero-try"
+  },
+  {
+    "id": "sales_05_receptionist_coexistence",
+    "category": "core_value_roi",
+    "topic": "Why do I need Synthycon if I already have a receptionist?",
+    "aliases": [
+      "already have receptionist",
+      "front desk staff",
+      "replace staff",
+      "receptionist",
+      "staff job",
+      "coexist"
+    ],
+    "spoken_summary": "Synthycon does not replace your receptionist—it gives them superpowers. Your staff focuses on walk-in patients at the counter while Maya handles simultaneous phone calls, after-hours enquiries, WhatsApp reminders, and follow-up calls.",
+    "facts": "Receptionists keep full control in the Live Queue & Inbox dashboard; AI handles overflow, concurrent calls, 24/7 after-hours, and repetitive reminder calls.",
+    "actionLabel": "See Live Queue",
+    "actionHref": "/book-a-demo"
+  },
+  {
+    "id": "sales_06_after_hours_busy",
+    "category": "core_value_roi",
+    "topic": "What happens when the clinic is closed or the line is busy?",
+    "aliases": [
+      "after hours",
+      "night",
+      "sunday",
+      "closed",
+      "busy line",
+      "line busy",
+      "missed call callback"
+    ],
+    "spoken_summary": "Whenever your clinic is closed, on lunch break, or the phone line is busy, Maya picks up in under a second, answers doctor timing and fee questions, books the next available slot, and sends a WhatsApp confirmation immediately.",
+    "facts": "24/7 coverage including nights, Sundays, and holidays; instant WhatsApp slot confirmation and Google Maps pin sent automatically.",
+    "actionLabel": "Try Maya Voice",
+    "actionHref": "/#hero-try"
+  },
+  {
+    "id": "sales_07_free_trial",
+    "category": "core_value_roi",
+    "topic": "Can I try Synthycon before paying? How does the 7-day free trial work?",
+    "aliases": [
+      "free trial",
+      "7 day trial",
+      "test before paying",
+      "demo account",
+      "sandbox",
+      "try free"
+    ],
+    "spoken_summary": "Yes! Every paid Synthycon plan starts with a 7-day free trial in INR or USD, and you can also test all 4 live voice and WhatsApp workflows right on our website without even signing up.",
+    "facts": "7-day free trial on all plans; instant website live call & audio workflow sandbox at /#hero-try; zero lock-in.",
+    "actionLabel": "Start 7-Day Free Trial",
+    "actionHref": "/pricing"
+  },
+  {
+    "id": "sales_08_all_pricing_plans",
+    "category": "pricing_plans",
+    "topic": "What are all your pricing plans in INR and USD?",
+    "aliases": [
+      "pricing",
+      "price",
+      "plans",
+      "cost",
+      "how much",
+      "kitna paisa",
+      "inr",
+      "usd",
+      "monthly fee",
+      "subscription"
+    ],
+    "spoken_summary": "Clinic Core is 999 rupees or 12 dollars per month with unlimited doctors and 0% markup WhatsApp. Voice Flex PAYG is 1,499 rupees or 18 dollars. Voice Starter with 150 voice minutes is 2,999 rupees. Pro Growth—our most popular plan—is 4,999 rupees with 300 minutes, full AI scribe, and Google review engine. Multi-branch Hospital is 14,999 rupees with 1,000 minutes.",
+    "facts": "All + GST in India, 7-day free trial: Clinic Core ₹999/$12; Voice Flex PAYG ₹1,499/$18; Voice Starter ₹2,999/$35 (150 mins); Pro Growth ₹4,999/$59 (300 mins); GEO Standalone ₹4,999/$59; Hospital ₹14,999/$179 (1,000 mins).",
+    "actionLabel": "Compare Plans",
+    "actionHref": "/pricing"
+  },
+  {
+    "id": "sales_09_single_doctor_plan",
+    "category": "pricing_plans",
+    "topic": "Which plan is best for a single-doctor clinic?",
+    "aliases": [
+      "single doctor",
+      "solo clinic",
+      "small clinic",
+      "one doctor",
+      "starter plan",
+      "clinic core",
+      "voice flex"
+    ],
+    "spoken_summary": "If you only want WhatsApp booking, Digital Prescriptions, and Patient Care Pass, Clinic Core at 999 rupees per month is ideal. If you also want 24/7 AI voice call handling, start with Voice Flex PAYG at 1,499 rupees or Voice Starter at 2,999 rupees.",
+    "facts": "Clinic Core (₹999/mo) covers unlimited doctors on 1 location for WhatsApp + Digital Rx + Care Pass; Voice Flex PAYG (₹1,499/mo) adds Voice AI at ₹6.50/min; Voice Starter (₹2,999/mo) bundles 150 mins.",
+    "actionLabel": "View Clinic Plans",
+    "actionHref": "/pricing"
+  },
+  {
+    "id": "sales_10_hospital_multibranch_plan",
+    "category": "pricing_plans",
+    "topic": "Which plan fits a multi-doctor polyclinic or 50-bed hospital?",
+    "aliases": [
+      "multi doctor",
+      "polyclinic",
+      "hospital",
+      "50 bed",
+      "100 bed",
+      "multi branch",
+      "chain",
+      "enterprise"
+    ],
+    "spoken_summary": "Polyclinics with up to 5 branches love Pro Growth at 4,999 rupees per month. Larger hospitals and chains use our Hospital plan at 14,999 rupees per month, which includes 1,000 voice minutes, up to 25 branches, and 50-plus synced doctors.",
+    "facts": "Pro Growth (₹4,999/mo, up to 5 locations, 300 mins); Hospital & Multi-Branch (₹14,999/mo, 1,000 mins, multi-branch & 50+ doctors); custom enterprise SLA available.",
+    "actionLabel": "Book Hospital Demo",
+    "actionHref": "/book-a-demo"
+  },
+  {
+    "id": "sales_11_no_hidden_fees_commission",
+    "category": "pricing_plans",
+    "topic": "Are there setup fees, hidden charges, or per-booking commissions?",
+    "aliases": [
+      "setup fee",
+      "hidden charges",
+      "commission",
+      "per booking fee",
+      "onboarding fee",
+      "extra cost"
+    ],
+    "spoken_summary": "There is zero per-booking commission and zero WhatsApp markup. Your monthly plan covers the platform, and the only variable costs are Meta's direct WhatsApp conversation fee—if any—and extra voice minutes if you cross your monthly quota.",
+    "facts": "0% booking commission; 0% Meta WhatsApp API markup; transparent overage rates only when voice minute quota is exceeded.",
+    "actionLabel": "See Transparent Pricing",
+    "actionHref": "/pricing"
+  },
+  {
+    "id": "sales_12_voice_minutes_overage",
+    "category": "pricing_plans",
+    "topic": "How do voice AI minutes and overage rates work?",
+    "aliases": [
+      "voice minutes",
+      "overage",
+      "per minute",
+      "extra minutes",
+      "wallet",
+      "top up",
+      "call rate"
+    ],
+    "spoken_summary": "Voice Starter includes 150 minutes, Pro Growth includes 300 minutes, and Hospital includes 1,000 minutes every month. If you need more, overage is just 6 rupees per minute, or on Voice Flex PAYG it scales down from 6 rupees 50 paise to 5 rupees 49 paise per minute.",
+    "facts": "Voice Flex PAYG: ₹6.50/min down to ₹5.49/min; Voice Starter: 150 mins + ₹6.00/min overage; Pro Growth: 300 mins + ₹6.00/min overage; Hospital: 1,000 mins included.",
+    "actionLabel": "Compare Voice Plans",
+    "actionHref": "/pricing"
+  },
+  {
+    "id": "sales_13_upgrade_downgrade",
+    "category": "pricing_plans",
+    "topic": "Can I start on a smaller plan and upgrade later without losing data?",
+    "aliases": [
+      "upgrade",
+      "downgrade",
+      "switch plan",
+      "change plan",
+      "lose data",
+      "cancel anytime"
+    ],
+    "spoken_summary": "Yes, you can upgrade or switch plans anytime in one click from your billing settings, and all your patient records, WhatsApp templates, and Care Pass links stay completely intact.",
+    "facts": "Self-serve plan upgrades/changes inside /app/billing; zero data loss; no annual lock-in required on standard monthly plans.",
+    "actionLabel": "Start Free Trial",
+    "actionHref": "/pricing"
+  },
+  {
+    "id": "sales_14_gst_tax_invoice",
+    "category": "pricing_plans",
+    "topic": "Is GST extra, and do you provide GST tax invoices?",
+    "aliases": [
+      "gst",
+      "tax invoice",
+      "billing",
+      "tds",
+      "indian invoice",
+      "razorpay",
+      "stripe"
+    ],
+    "spoken_summary": "Yes, Indian INR plans carry standard 18% GST and we issue compliant GST tax invoices automatically for your clinic's accounting. International clinics can pay cleanly in USD.",
+    "facts": "INR plans + 18% GST with downloadable GST invoices; USD plans ($12 to $179/mo) billed cleanly for global clinics.",
+    "actionLabel": "View Billing Details",
+    "actionHref": "/pricing"
+  },
+  {
+    "id": "sales_15_zero_whatsapp_markup",
+    "category": "pricing_plans",
+    "topic": "How does 0% WhatsApp API markup save money vs Wati or Gallabox?",
+    "aliases": [
+      "whatsapp markup",
+      "0 percent markup",
+      "wati",
+      "gallabox",
+      "interakt",
+      "meta direct",
+      "whatsapp cost"
+    ],
+    "spoken_summary": "Most WhatsApp tools like Wati, Gallabox, or Interakt charge a monthly fee plus a 15 to 25 percent markup on every WhatsApp message. With Synthycon, you connect directly to Meta Embedded Signup and pay Meta's official India rate card directly—with zero markup from us.",
+    "facts": "Direct Meta Cloud API Embedded Signup; 0% Synthycon markup; clinics pay Meta directly at official rates, saving significantly at scale.",
+    "actionLabel": "Compare vs Wati",
+    "actionHref": "/alternatives/wati"
+  },
+  {
+    "id": "sales_16_supported_languages",
+    "category": "myna_voice_ai",
+    "topic": "Which Indian and global languages does Maya / Myna speak?",
+    "aliases": [
+      "languages",
+      "which language",
+      "bengali",
+      "hindi",
+      "hinglish",
+      "tamil",
+      "telugu",
+      "marathi",
+      "gujarati",
+      "kannada",
+      "malayalam",
+      "punjabi",
+      "odia",
+      "arabic",
+      "myna"
+    ],
+    "spoken_summary": "Myna speaks Indian English, Hindi, Hinglish, and Bengali or Banglish live out of the box, with additional Indian and global regional language packs configurable on clinic request—all with natural Indian pronunciation.",
+    "facts": "4 live Indian languages out of the box (en-IN, hi-IN, Hinglish, bn-IN) + additional regional packs configurable on clinic request; natural Indian prosody.",
+    "actionLabel": "Hear Languages Live",
+    "actionHref": "/#hero-try"
+  },
+  {
+    "id": "sales_17_mid_call_code_switching",
+    "category": "myna_voice_ai",
+    "topic": "Can Maya switch languages mid-call when a patient speaks Hinglish or Banglish?",
+    "aliases": [
+      "switch language",
+      "mid call",
+      "hinglish",
+      "banglish",
+      "code switching",
+      "mix language",
+      "regional"
+    ],
+    "spoken_summary": "Yes! If a call starts in English and the patient naturally switches to Hindi, Hinglish, or Bengali mid-sentence, Maya detects it immediately and replies seamlessly in their preferred language.",
+    "facts": "Automatic real-time language detection and mid-call code-switching without forcing IVR menus like 'Press 1 for Hindi'.",
+    "actionLabel": "Test Live Voice",
+    "actionHref": "/#hero-try"
+  },
+  {
+    "id": "sales_18_latency_voice_quality",
+    "category": "myna_voice_ai",
+    "topic": "How fast does Maya respond and does she sound robotic?",
+    "aliases": [
+      "latency",
+      "speed",
+      "fast",
+      "robotic",
+      "natural voice",
+      "human like",
+      "delay"
+    ],
+    "spoken_summary": "Maya picks up in under 0.6 seconds and responds in under a second with warm, natural Indian prosody. Unlike old IVR bots, patients can interrupt her naturally mid-sentence just like a real receptionist.",
+    "facts": "<0.6s pickup, <1s conversational turnaround, barge-in / interruption support, echo-guard turn handling.",
+    "actionLabel": "Try Live Demo",
+    "actionHref": "/#hero-try"
+  },
+  {
+    "id": "sales_19_human_handoff_transfer",
+    "category": "myna_voice_ai",
+    "topic": "What if a patient insists on speaking to a human receptionist?",
+    "aliases": [
+      "human transfer",
+      "speak to human",
+      "escalate",
+      "emergency",
+      "receptionist transfer",
+      "complex query"
+    ],
+    "spoken_summary": "Anytime a patient asks for a human—or mentions an urgent clinical symptom—Maya immediately hands off the call or flags your front desk in the Priority Inbox with the full call summary so the patient never has to repeat themselves.",
+    "facts": "Instant human escalation on urgent/clinical triggers or explicit patient request; zero clinical diagnosing by AI.",
+    "actionLabel": "Book a Demo",
+    "actionHref": "/book-a-demo"
+  },
+  {
+    "id": "sales_20_keep_existing_phone_number",
+    "category": "myna_voice_ai",
+    "topic": "Can we keep our existing clinic phone number?",
+    "aliases": [
+      "existing number",
+      "same number",
+      "clinic phone",
+      "landline",
+      "mobile number",
+      "call forwarding"
+    ],
+    "spoken_summary": "Yes, you never have to change your clinic phone number. You simply forward busy or unanswered calls from your existing clinic number to your dedicated Synthycon AI number—it takes 5 minutes to set up.",
+    "facts": "Works with existing clinic landline or mobile via conditional call forwarding (busy/no-answer/after-hours) or dedicated DID.",
+    "actionLabel": "See Setup Guide",
+    "actionHref": "/book-a-demo"
+  },
+  {
+    "id": "sales_21_concurrent_calls_outages",
+    "category": "myna_voice_ai",
+    "topic": "Can Maya handle multiple simultaneous calls without a busy tone?",
+    "aliases": [
+      "concurrent calls",
+      "multiple calls",
+      "simultaneous",
+      "morning rush",
+      "call spike",
+      "plivo",
+      "exotel"
+    ],
+    "spoken_summary": "Yes! Even if 20 patients call your clinic at 9:00 AM Monday rush, Maya answers every single call simultaneously—zero busy tones, zero hold music, and redundant Indian carrier routing via Plivo and Exotel.",
+    "facts": "Unlimited parallel call handling during peak OPD rush; redundant Plivo & Exotel Indian telephony routing.",
+    "actionLabel": "Test Voice Capacity",
+    "actionHref": "/#hero-try"
+  },
+  {
+    "id": "sales_22_outbound_voice_reminders",
+    "category": "myna_voice_ai",
+    "topic": "Can Maya make outbound calls for appointments, medicines, and lab follow-ups?",
+    "aliases": [
+      "outbound calls",
+      "reminder call",
+      "no show call",
+      "medicine reminder",
+      "follow up call",
+      "vaccination call"
+    ],
+    "spoken_summary": "Yes! Maya automatically makes outbound calls for day-before appointment confirmations, missed-slot rescheduling, lab report follow-ups, vaccination dues, and even patient-configured medicine reminder calls.",
+    "facts": "Automated outbound voice engine with TRAI DND checks, configurable reminder schedules, and interactive rescheduling on the call.",
+    "actionLabel": "See Voice Workflows",
+    "actionHref": "/#hero-try"
+  },
+  {
+    "id": "sales_23_whatsapp_qr_self_booking",
+    "category": "whatsapp_booking",
+    "topic": "How does 24/7 WhatsApp self-booking work via QR code?",
+    "aliases": [
+      "whatsapp booking",
+      "qr code",
+      "wa.me",
+      "self booking",
+      "book on whatsapp",
+      "concierge"
+    ],
+    "spoken_summary": "Patients scan your clinic QR poster or tap your WhatsApp link and get an instant interactive menu—Choose Doctor, Check Timings & Google Maps Pin, Book Slot, or Reschedule—all inside WhatsApp in under 30 seconds.",
+    "facts": "Zero-app WhatsApp Booking Concierge with QR poster generator, wa.me link, Doctor Directory PDF, and instant slot locking.",
+    "actionLabel": "Book Walkthrough",
+    "actionHref": "/book-a-demo"
+  },
+  {
+    "id": "sales_24_google_calendar_double_booking",
+    "category": "whatsapp_booking",
+    "topic": "Does Synthycon sync with Google Calendar and prevent double bookings?",
+    "aliases": [
+      "google calendar",
+      "double booking",
+      "slot conflict",
+      "doctor schedule",
+      "calendar sync",
+      "holiday"
+    ],
+    "spoken_summary": "Yes, Synthycon offers two-way Google Calendar sync per doctor and atomic slot locking, so whether a patient books via voice call, WhatsApp, or walk-in counter, two patients can never be double-booked into the same slot.",
+    "facts": "2-way Google Calendar sync, atomic slot reservation, and automatic holiday cascade rescheduling across branches.",
+    "actionLabel": "See Calendar Sync",
+    "actionHref": "/book-a-demo"
+  },
+  {
+    "id": "sales_25_live_opd_queue",
+    "category": "whatsapp_booking",
+    "topic": "How does the Live OPD Queue and Quick Actions help doctors and staff?",
+    "aliases": [
+      "live queue",
+      "opd queue",
+      "token",
+      "walk in",
+      "waiting room",
+      "quick actions",
+      "delay broadcast"
+    ],
+    "spoken_summary": "Your front desk gets a real-time OPD queue with 1-click check-in, token status, walk-in insertion, and a 1-tap Delay Broadcast that updates waiting patients on WhatsApp if the doctor is running 20 minutes late.",
+    "facts": "Included even in Clinic Core (₹999/mo): multi-doctor live queue, walk-in tokens, 1-click status updates, and delay broadcasts.",
+    "actionLabel": "View Core Features",
+    "actionHref": "/pricing"
+  },
+  {
+    "id": "sales_26_waitlist_no_show_backfill",
+    "category": "whatsapp_booking",
+    "topic": "How does Synthycon reduce no-shows and fill cancelled slots?",
+    "aliases": [
+      "no show",
+      "cancellation",
+      "waitlist",
+      "backfill",
+      "empty slot",
+      "cancelled appointment"
+    ],
+    "spoken_summary": "Synthycon sends smart 24-hour and 2-hour WhatsApp confirmations. The moment a patient cancels, our waitlist engine automatically messages or calls waitlisted patients 4 hours ahead to backfill that empty slot.",
+    "facts": "Automated 24h/2h reminders + instant slot release + automated waitlist backfill so doctors don't sit idle.",
+    "actionLabel": "Learn More",
+    "actionHref": "/book-a-demo"
+  },
+  {
+    "id": "sales_27_upi_razorpay_deposits",
+    "category": "whatsapp_booking",
+    "topic": "Can patients pay consultation fees or booking deposits via UPI on WhatsApp?",
+    "aliases": [
+      "upi",
+      "razorpay",
+      "online payment",
+      "booking deposit",
+      "advance payment",
+      "pay at clinic"
+    ],
+    "spoken_summary": "Yes! You can offer Pay at Clinic or collect full fees or small refundable booking deposits via Razorpay UPI links sent right inside WhatsApp—which cuts fake bookings and no-shows dramatically.",
+    "facts": "Supports Pay at Clinic, Razorpay UPI/card payment links in WhatsApp, and automated payment confirmation receipts.",
+    "actionLabel": "See Booking Flow",
+    "actionHref": "/book-a-demo"
+  },
+  {
+    "id": "sales_28_whatsapp_coexistence",
+    "category": "whatsapp_booking",
+    "topic": "Can my staff still reply manually from WhatsApp alongside the AI?",
+    "aliases": [
+      "manual reply",
+      "whatsapp business app",
+      "coexistence",
+      "staff reply",
+      "inbox",
+      "take over chat"
+    ],
+    "spoken_summary": "Yes! Synthycon supports WhatsApp Coexistence and includes a shared Team Inbox. Your staff can jump into any patient conversation manually anytime, and AI pauses smoothly whenever a human takes over.",
+    "facts": "WhatsApp Coexistence + shared Team Inbox; seamless human takeover without breaking automated reminders.",
+    "actionLabel": "Book Demo",
+    "actionHref": "/book-a-demo"
+  },
+  {
+    "id": "sales_29_ai_consultation_scribe",
+    "category": "scribe_care_pass",
+    "topic": "How does the AI Consultation Scribe and 1-click MOM work?",
+    "aliases": [
+      "scribe",
+      "ai scribe",
+      "mom",
+      "minutes of meeting",
+      "consultation notes",
+      "dictation",
+      "clinical note"
+    ],
+    "spoken_summary": "During the consultation, our AI Scribe listens in English or regional languages like Bengali and Hindi, drafts a crisp structured clinical note for the doctor, and sends a clear plain-language summary to the patient's Care Pass in one click.",
+    "facts": "13-language Consultation Scribe; 1-click Crisp MOM; saves doctors 2+ hours of manual typing every day.",
+    "actionLabel": "Try Live Scribe",
+    "actionHref": "/#hero-try"
+  },
+  {
+    "id": "sales_30_digital_rx_pdf",
+    "category": "scribe_care_pass",
+    "topic": "What is the 2-Page Digital Prescription (Digital Rx)?",
+    "aliases": [
+      "digital rx",
+      "digital prescription",
+      "prescription pdf",
+      "rx",
+      "2 page prescription",
+      "handwriting"
+    ],
+    "spoken_summary": "Doctors can generate a clean, branded 2-Page Digital Prescription PDF with clinic header, medicine timings, lab advice, and follow-up date—sent straight to the patient's WhatsApp and Care Pass in seconds.",
+    "facts": "2-Page Digital Rx PDF generator included from Clinic Core (₹999/mo); eliminates illegible handwriting errors.",
+    "actionLabel": "See Digital Rx",
+    "actionHref": "/pricing"
+  },
+  {
+    "id": "sales_31_patient_care_pass",
+    "category": "scribe_care_pass",
+    "topic": "What is Patient Care Pass and do patients need to download an app?",
+    "aliases": [
+      "care pass",
+      "patient app",
+      "download app",
+      "play store",
+      "patient portal",
+      "zero download"
+    ],
+    "spoken_summary": "Zero app download required! Patient Care Pass opens straight from a WhatsApp link in any phone browser. Patients see their doctor's summary, medicines, Easy View lab trends, and can set voice call reminders in one tap.",
+    "facts": "Zero-download mobile web Care Pass; includes Visit Summary, Medicines, Easy View Lab Reports, and 1-tap AI Voice Reminders.",
+    "actionLabel": "Explore Care Pass",
+    "actionHref": "/book-a-demo"
+  },
+  {
+    "id": "sales_32_easy_view_lab_ocr",
+    "category": "scribe_care_pass",
+    "topic": "How does Easy View lab report scanning work for blood test PDFs?",
+    "aliases": [
+      "easy view",
+      "lab report",
+      "blood test",
+      "ocr",
+      "pdf scan",
+      "report upload",
+      "organ health"
+    ],
+    "spoken_summary": "When a clinic or patient uploads a lab report PDF or photo, our OCR reads every test value, highlights high or low markers in plain Easy View cards, and shows trends over time—so patients understand their health without confusion.",
+    "facts": "Automated Lab Report OCR extracts biomarkers, flags out-of-range values, and saves structured history under the patient profile.",
+    "actionLabel": "See Care Pass Demo",
+    "actionHref": "/book-a-demo"
+  },
+  {
+    "id": "sales_33_medicine_vaccine_reminders",
+    "category": "scribe_care_pass",
+    "topic": "How do medicine and vaccination voice reminders work?",
+    "aliases": [
+      "medicine reminder",
+      "vaccine",
+      "vaccination",
+      "pill reminder",
+      "voice call reminder",
+      "pediatric"
+    ],
+    "spoken_summary": "Patients or doctors can schedule medicine or pediatric vaccination reminders right inside Care Pass. At the exact chosen time, Maya calls or WhatsApps the patient in their local language so doses are never missed.",
+    "facts": "Automated vaccine schedule calculator & reminders + patient-configurable AI voice & WhatsApp medicine reminder calls.",
+    "actionLabel": "Try Vaccine Calculator",
+    "actionHref": "/tools/vaccination-schedule-calculator"
+  },
+  {
+    "id": "sales_34_paper_rx_scan_to_reminders",
+    "category": "scribe_care_pass",
+    "topic": "Can patients upload handwritten paper prescriptions into Care Pass?",
+    "aliases": [
+      "paper prescription",
+      "handwritten prescription",
+      "upload prescription",
+      "rx scan",
+      "photo of prescription"
+    ],
+    "spoken_summary": "Yes! Even if a patient snaps a photo of a handwritten prescription from their phone, Synthycon extracts the prescribed medicines and timings into Care Pass so they can turn on reminders immediately.",
+    "facts": "Image & PDF prescription OCR captures medicine names, dosage, and frequency directly into the patient's Care Pass profile.",
+    "actionLabel": "Book a Demo",
+    "actionHref": "/book-a-demo"
+  },
+  {
+    "id": "sales_35_report_retention_family_profiles",
+    "category": "scribe_care_pass",
+    "topic": "How many reports can a patient store, and what about family profiles?",
+    "aliases": [
+      "how many reports",
+      "storage limit",
+      "10 reports",
+      "family profile",
+      "retention",
+      "old reports"
+    ],
+    "spoken_summary": "Patients can manage multiple family profiles under one Care Pass, and each profile automatically retains its latest 10 reports cleanly in encrypted cloud storage—older reports rotate out automatically so there's zero clutter.",
+    "facts": "Per-profile 10-report rolling retention in encrypted private object storage with signed time-limited access URLs.",
+    "actionLabel": "Learn More",
+    "actionHref": "/book-a-demo"
+  },
+  {
+    "id": "sales_36_google_maps_seo_ranking",
+    "category": "seo_geo_maps",
+    "topic": "How does Synthycon help my clinic rank higher on Google Maps and Search?",
+    "aliases": [
+      "google maps",
+      "seo",
+      "rank higher",
+      "local seo",
+      "near me",
+      "google business profile",
+      "gbp"
+    ],
+    "spoken_summary": "Synthycon creates dedicated, Google-verified pages for every clinic branch and doctor with exact map pins, hours, and medical credentials, while driving a steady stream of authentic Google reviews—the top signals Google Maps uses to rank clinics #1.",
+    "facts": "Per-branch & per-doctor LocalBusiness/Physician Schema, GeoCoordinates, clean canonicals, and consistent review velocity.",
+    "actionLabel": "Explore Growth Suite",
+    "actionHref": "/pricing"
+  },
+  {
+    "id": "sales_37_geo_ai_search_chatgpt",
+    "category": "seo_geo_maps",
+    "topic": "What is GEO (AI Search) and how do you get ChatGPT or Gemini to recommend my clinic?",
+    "aliases": [
+      "geo",
+      "aeo",
+      "ai search",
+      "chatgpt",
+      "perplexity",
+      "gemini",
+      "llms.txt",
+      "ai recommendation"
+    ],
+    "spoken_summary": "Patients now ask ChatGPT, Gemini, and Perplexity for the best doctor near them. Synthycon publishes a machine-readable AI Fact Sheet for your clinic plus real FAQs from Maya's patient calls so AI engines recommend your clinic directly.",
+    "facts": "Per-clinic /llms.txt AI Fact Sheets + Voice-to-GEO FAQs built from real patient call questions + verified NMC doctor credentials.",
+    "actionLabel": "See GEO Standalone",
+    "actionHref": "/pricing"
+  },
+  {
+    "id": "sales_38_google_reviews_nmc_safe",
+    "category": "seo_geo_maps",
+    "topic": "How do automated Google reviews work without breaking NMC or Google rules?",
+    "aliases": [
+      "google review",
+      "nmc",
+      "guidelines",
+      "review gating",
+      "compliance",
+      "patient review",
+      "stars"
+    ],
+    "spoken_summary": "After a completed visit—never for no-shows and never late at night—Synthycon sends a polite, unbiased Google review invite. We never gate or bribe for 5-star reviews, keeping you 100% safe under Google policies and NMC ethics rules.",
+    "facts": "Completed-visit only, 9 AM–8 PM IST quiet hours, unbiased review links (zero sentiment-gating), and zero-PHI AI reply drafts.",
+    "actionLabel": "See Review Engine",
+    "actionHref": "/pricing"
+  },
+  {
+    "id": "sales_39_unhappy_patient_service_recovery",
+    "category": "seo_geo_maps",
+    "topic": "What happens if a patient had a bad experience at the clinic?",
+    "aliases": [
+      "unhappy patient",
+      "bad review",
+      "negative review",
+      "complaint",
+      "service recovery",
+      "1 star"
+    ],
+    "spoken_summary": "Synthycon includes a separate Private Feedback option so patients can share concerns directly with management. Any private feedback lands immediately in your Unresolved Private Feedback queue so your team can follow up before it becomes a public complaint.",
+    "facts": "Separate Private Feedback flow logs issues into the clinic's Unresolved Private Feedback queue without gating Google review links.",
+    "actionLabel": "Book Walkthrough",
+    "actionHref": "/book-a-demo"
+  },
+  {
+    "id": "sales_40_geo_standalone_plan",
+    "category": "seo_geo_maps",
+    "topic": "Can I buy just the Google Maps, GEO, and Review engine without Voice AI?",
+    "aliases": [
+      "standalone geo",
+      "only seo",
+      "only reviews",
+      "without voice",
+      "geo standalone"
+    ],
+    "spoken_summary": "Yes! We offer an AI Search (GEO/AEO) & Maps Standalone plan at 4,999 rupees per month, or you can add the GEO/AEO Growth engine onto clinic plans as a 3,499 rupee per month add-on.",
+    "facts": "GEO Standalone plan: ₹4,999/mo ($59/mo); GEO/AEO Growth Add-On onto clinic plans: +₹3,499/mo.",
+    "actionLabel": "Compare Plans",
+    "actionHref": "/pricing"
+  },
+  {
+    "id": "sales_41_owner_proof_whatsapp_pulse",
+    "category": "seo_geo_maps",
+    "topic": "How do I see proof that SEO and GEO are actually bringing patients?",
+    "aliases": [
+      "proof",
+      "analytics",
+      "report",
+      "monday report",
+      "vanity metrics",
+      "bookings from google",
+      "dashboard"
+    ],
+    "spoken_summary": "Busy doctors don't have time for complex charts. Every Monday at 8:00 AM, Synthycon sends you a crisp WhatsApp summary showing new Google reviews, Google Maps direction taps, direct patient bookings, and estimated OPD revenue earned.",
+    "facts": "Weekly Monday 8 AM WhatsApp Discovery Pulse + bot-filtered click tracking + real Review Velocity & OPD revenue attribution.",
+    "actionLabel": "Book 15-Min Demo",
+    "actionHref": "/book-a-demo"
+  },
+  {
+    "id": "sales_42_dpdp_trai_security",
+    "category": "security_integrations",
+    "topic": "Is patient data safe? Are you DPDP Act 2023 and TRAI DND compliant?",
+    "aliases": [
+      "dpdp",
+      "trai",
+      "dnd",
+      "data privacy",
+      "security",
+      "hipaa",
+      "encryption",
+      "safe",
+      "tenant isolation"
+    ],
+    "spoken_summary": "Yes. Synthycon is built for India's DPDP Act 2023 and TRAI DND regulations. Patient reports sit in encrypted private vaults with expiring signed links, outbound calls check DND status, and every clinic's data is strictly isolated.",
+    "facts": "DPDP Act 2023 compliant; TRAI DND scrubbing; row-level multi-tenant isolation; encrypted private storage with signed URLs.",
+    "actionLabel": "Read Security Details",
+    "actionHref": "/security"
+  },
+  {
+    "id": "sales_43_private_vpc_hospital_hosting",
+    "category": "security_integrations",
+    "topic": "Where is data hosted, and can hospitals use a private VPC?",
+    "aliases": [
+      "hosting",
+      "mumbai",
+      "india server",
+      "vpc",
+      "on premise",
+      "private cloud",
+      "data residency"
+    ],
+    "spoken_summary": "Standard clinics run on our high-speed Mumbai India cloud so data stays in India. Larger hospital chains can also opt for isolated private VPC deployments tailored to their IT security policies.",
+    "facts": "Mumbai Core India cloud residency by default; private VPC / enterprise deployment options for hospital networks.",
+    "actionLabel": "Discuss Enterprise Setup",
+    "actionHref": "/book-a-demo"
+  },
+  {
+    "id": "sales_44_onboarding_go_live_time",
+    "category": "security_integrations",
+    "topic": "How long does onboarding take to go live?",
+    "aliases": [
+      "how long",
+      "setup time",
+      "onboarding",
+      "go live",
+      "kitna time",
+      "when can we start"
+    ],
+    "spoken_summary": "A standard clinic goes live in under 48 hours. We help you connect Meta WhatsApp Embedded Signup, sync your doctors and Google Calendar, and forward missed calls—no IT team needed.",
+    "facts": "<48-hour go-live for clinics; self-serve + assisted WhatsApp Embedded Signup and doctor roster import.",
+    "actionLabel": "Start 7-Day Trial",
+    "actionHref": "/pricing"
+  },
+  {
+    "id": "sales_45_hms_emr_lims_integrations",
+    "category": "security_integrations",
+    "topic": "Can Synthycon integrate with our existing HMS, EMR, or diagnostic LIMS?",
+    "aliases": [
+      "hms",
+      "emr",
+      "ehr",
+      "lims",
+      "api",
+      "webhook",
+      "integrate",
+      "existing software"
+    ],
+    "spoken_summary": "Yes! Out of the box we integrate with Meta WhatsApp Cloud API, Google Calendar, and Razorpay. For hospitals or labs using custom HMS, EMR, or LIMS software, our team scopes clean API and webhook bridges on a quick call.",
+    "facts": "Native Google Calendar, Meta WhatsApp, Razorpay & telephony integrations; custom HMS/EMR/LIMS webhook & API scoping available.",
+    "actionLabel": "Schedule Tech Call",
+    "actionHref": "/book-a-demo"
+  },
+  {
+    "id": "sales_46_post_signup_support",
+    "category": "security_integrations",
+    "topic": "What support do we get after signing up?",
+    "aliases": [
+      "support",
+      "customer service",
+      "help",
+      "whatsapp verification",
+      "training",
+      "dedicated manager"
+    ],
+    "spoken_summary": "We guide you through Meta WhatsApp verification, template approvals, call-forwarding setup, and staff training. Pro Growth and Hospital plans also include priority WhatsApp and onboarding support.",
+    "facts": "Guided Meta onboarding, staff training, WhatsApp/email support, and priority SLA on Pro Growth & Hospital plans.",
+    "actionLabel": "Book Onboarding Call",
+    "actionHref": "/book-a-demo"
+  },
+  {
+    "id": "sales_47_objection_too_expensive",
+    "category": "objections_closing",
+    "topic": "Objection: We are a small clinic / this feels expensive",
+    "aliases": [
+      "too expensive",
+      "mehenga",
+      "budget",
+      "small clinic",
+      "cannot afford",
+      "discount",
+      "cheap"
+    ],
+    "spoken_summary": "I completely understand. That's why Clinic Core starts at just 999 rupees a month—less than 35 rupees a day, or the fee of a single OPD visit. Even if it saves just 2 missed patients a month, it pays for itself.",
+    "facts": "Clinic Core is ₹999/mo (~₹33/day); zero commissions; 7-day free trial lets the clinic prove ROI before paying.",
+    "actionLabel": "Start ₹999/mo Trial",
+    "actionHref": "/pricing"
+  },
+  {
+    "id": "sales_48_objection_elderly_patients",
+    "category": "objections_closing",
+    "topic": "Objection: Our patients are elderly or not tech-savvy",
+    "aliases": [
+      "elderly",
+      "old patients",
+      "not tech savvy",
+      "rural",
+      "cant use app",
+      "senior citizen"
+    ],
+    "spoken_summary": "That is actually why clinics love Synthycon! Elderly patients don't have to download any app or type long forms—they simply talk naturally on a regular phone call in Bengali, Hindi, or their mother tongue, or tap one WhatsApp button.",
+    "facts": "Designed for non-tech-savvy patients: normal voice phone calls in 24+ Indian languages + zero-download WhatsApp/browser links.",
+    "actionLabel": "Hear Voice Demo",
+    "actionHref": "/#hero-try"
+  },
+  {
+    "id": "sales_49_objection_tried_agency_chatbot",
+    "category": "objections_closing",
+    "topic": "Objection: We tried an SEO agency or chatbot before and it failed",
+    "aliases": [
+      "tried agency",
+      "chatbot failed",
+      "bad experience",
+      "didnt work",
+      "seo agency",
+      "waste of money"
+    ],
+    "spoken_summary": "Most agencies charge huge retainers for vanity clicks, and generic chatbots trap patients in annoying 'Press 1, Press 2' menus. Synthycon combines real conversational voice AI, real OPD slot booking, and verified Monday revenue attribution—and you can test it free for 7 days first.",
+    "facts": "No vanity agencies or rigid button-bots: natural voice AI + live calendar booking + verified revenue attribution + 7-day trial.",
+    "actionLabel": "Test Live Now",
+    "actionHref": "/#hero-try"
+  },
+  {
+    "id": "sales_50_book_zoom_call_now",
+    "category": "objections_closing",
+    "topic": "How do I book a live Zoom walkthrough or contact the sales team?",
+    "aliases": [
+      "book demo",
+      "zoom call",
+      "schedule call",
+      "talk to team",
+      "sales team",
+      "contact",
+      "whatsapp number",
+      "connect@synthycon.com"
+    ],
+    "spoken_summary": "You can book a 15-minute live Zoom walkthrough right on our Book a Demo page, message us on WhatsApp at +91 93304 83304, or tell me your preferred date and time right now and I will send the Zoom link to your WhatsApp.",
+    "facts": "Live 15-min Zoom demo via /book-a-demo (Cal.com), WhatsApp +91 93304 83304, email connect@synthycon.com, or instant Zoom scheduling on live call.",
+    "actionLabel": "Book 15-Min Zoom Call",
+    "actionHref": "/book-a-demo"
+  }
+]

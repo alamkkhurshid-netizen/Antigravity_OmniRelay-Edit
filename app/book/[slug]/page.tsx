@@ -37,8 +37,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 
   return {
     title: `Book Appointment — ${name}`,
-    alternates: { canonical: `/book/${encodeURIComponent(slug)}` },
-    ...(eligible ? {} : { robots: { index: false, follow: false } }),
+    robots: { index: false, follow: true },
   };
 }
 

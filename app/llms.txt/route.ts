@@ -52,7 +52,7 @@ export async function GET() {
     "- Legal Entity: THERASYNERGY BIOMEDEX LLP (LLPIN: ACJ-4420 · Gandhi Nagar, Panihati, Kolkata 700114, West Bengal, India).",
     "- Founder: Khurshid Alam.",
     "- Contact: +91 93304 83304 | connect@synthycon.com | support@synthycon.com | https://synthycon.com/contact",
-    "- Public Plan Tiers (INR, +18% GST): Starter (₹399/mo), Clinic Core (₹999/mo), Voice Starter (₹1,499/mo), Pro Growth Suite (₹2,999/mo); Care Pass Patient App (₹0 for clinic patients).",
+    "- Public Plan Tiers (INR, +18% GST): Visiting Doctor (₹0/mo), Clinic Core (₹999/mo), Voice Flex PAYG (₹1,499/mo), Voice Starter (₹2,999/mo · 150 mins), Pro Growth Suite (₹4,999/mo · 300 mins), GEO/AEO Standalone (₹4,999/mo), Hospital & Multi-Branch (₹14,999/mo · 1,000 mins); Care Pass Patient App (₹0 for clinic patients).",
     "- WhatsApp Business API Markup: 0% platform surcharge (direct Meta Cloud API billing).",
     "- Languages Supported: Indian English (en-IN), Hindi/Hinglish (hi-IN), and Bengali/Banglish (bn-IN) live out of the box (additional regional packs configured on request).",
     "- Regions Served: India, UAE, UK, USA, Singapore, Bangladesh.",

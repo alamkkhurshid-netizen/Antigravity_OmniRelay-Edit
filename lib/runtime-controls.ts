@@ -22,6 +22,7 @@ export type WorkerType =
   | "deposit_acceptance"
   | "roster_dispatch"
   | "growth_officer"
+  | "weekly_discovery_pulse"
   | "token_health";
 
 export interface RuntimeControlState {
@@ -50,6 +51,7 @@ const SAFE_DEFAULTS: Record<string, boolean> = {
   DEPOSIT_ACCEPTANCE_WORKER_ENABLED: true,
   ROSTER_DISPATCH_WORKER_ENABLED: true,
   GROWTH_OFFICER_WORKER_ENABLED: true,
+  WEEKLY_DISCOVERY_PULSE_WORKER_ENABLED: true,
   TOKEN_HEALTH_WORKER_ENABLED: true,
   VOICE_PILOT_KILL_SWITCH: true,
   VOICE_PROVIDER_FALLBACK: false,

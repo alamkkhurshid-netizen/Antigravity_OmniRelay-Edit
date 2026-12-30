@@ -191,6 +191,16 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Valid locationId and summary are required." }, { status: 400, headers: NO_STORE_HEADERS });
     }
 
+    const { data: ownedLoc } = await admin
+      .from("business_locations")
+      .select("id")
+      .eq("id", locationId)
+      .eq("organization_id", organization.id)
+      .maybeSingle();
+    if (!ownedLoc) {
+      return NextResponse.json({ error: "Location not found for this organization." }, { status: 404, headers: NO_STORE_HEADERS });
+    }
+
     const phiCheck = validateZeroPhiReviewReply(summary);
     if (!phiCheck.safe) {
       return NextResponse.json(

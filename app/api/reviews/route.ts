@@ -15,15 +15,27 @@ export async function GET() {
   const revEnt = await checkFeatureEntitlement(organization.id, "google_reviews_enabled");
   if (!revEnt.allowed) {
     return NextResponse.json(
-      { error: revEnt.reason || "5-Star Google Review Engine requires Pro Growth Suite or GEO/AEO Add-On.", code: "UPGRADE_REQUIRED" },
+      { error: revEnt.reason || "Google Review & Discovery Engine requires Pro Growth Suite or GEO/AEO Add-On.", code: "UPGRADE_REQUIRED" },
       { status: 402 }
     );
   }
 
   const admin = createAdminClient();
-  const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
+  const nowMs = Date.now();
+  const thirtyDaysAgo = new Date(nowMs - 30 * 24 * 60 * 60 * 1000).toISOString();
+  const sixtyDaysAgo = new Date(nowMs - 60 * 24 * 60 * 60 * 1000).toISOString();
 
-  const [locationsRes, requestsRes, feedbackRes] = await Promise.all([
+  const [
+    locationsRes,
+    requestsRes,
+    feedbackRes,
+    sentCountRes,
+    clicksCountRes,
+    googleCtaCountRes,
+    qrScansCountRes,
+    prevSentCountRes,
+    prevGoogleCtaCountRes,
+  ] = await Promise.all([
     admin
       .from("business_locations")
       .select("id, name, address, phone, google_place_id, google_review_url, google_maps_url, review_automation_enabled, review_delay_minutes, review_cooldown_days, active")
@@ -43,6 +55,45 @@ export async function GET() {
       .eq("organization_id", organization.id)
       .order("created_at", { ascending: false })
       .limit(50),
+    admin
+      .from("review_requests")
+      .select("id", { count: "exact", head: true })
+      .eq("organization_id", organization.id)
+      .gte("created_at", thirtyDaysAgo)
+      .in("status", ["sent", "clicked", "feedback_submitted"]),
+    admin
+      .from("review_requests")
+      .select("id", { count: "exact", head: true })
+      .eq("organization_id", organization.id)
+      .gte("created_at", thirtyDaysAgo)
+      .not("clicked_at", "is", null)
+      .neq("channel", "qr"),
+    admin
+      .from("review_requests")
+      .select("id", { count: "exact", head: true })
+      .eq("organization_id", organization.id)
+      .gte("created_at", thirtyDaysAgo)
+      .not("metadata->>google_cta_clicked_at", "is", null),
+    admin
+      .from("review_requests")
+      .select("id", { count: "exact", head: true })
+      .eq("organization_id", organization.id)
+      .gte("created_at", thirtyDaysAgo)
+      .eq("channel", "qr"),
+    admin
+      .from("review_requests")
+      .select("id", { count: "exact", head: true })
+      .eq("organization_id", organization.id)
+      .gte("created_at", sixtyDaysAgo)
+      .lt("created_at", thirtyDaysAgo)
+      .in("status", ["sent", "clicked", "feedback_submitted"]),
+    admin
+      .from("review_requests")
+      .select("id", { count: "exact", head: true })
+      .eq("organization_id", organization.id)
+      .gte("created_at", sixtyDaysAgo)
+      .lt("created_at", thirtyDaysAgo)
+      .not("metadata->>google_cta_clicked_at", "is", null),
   ]);
 
   const requests = requestsRes.data || [];
@@ -52,10 +103,12 @@ export async function GET() {
     resolved_review_url: resolveGoogleReviewUrl(loc),
   }));
 
-  const sentCount = requests.filter((r) => ["sent", "clicked", "feedback_submitted"].includes(r.status)).length;
-  const clickedCount = requests.filter((r) => Boolean(r.clicked_at) && r.channel !== "qr").length;
-  const googleCtaClicks = requests.filter((r) => Boolean((r.metadata as Record<string, unknown> | null)?.google_cta_clicked_at)).length;
-  const qrScans = requests.filter((r) => r.channel === "qr").length;
+  const sentCount = sentCountRes.count ?? requests.filter((r) => ["sent", "clicked", "feedback_submitted"].includes(r.status)).length;
+  const clickedCount = clicksCountRes.count ?? requests.filter((r) => Boolean(r.clicked_at) && r.channel !== "qr").length;
+  const googleCtaClicks = googleCtaCountRes.count ?? requests.filter((r) => Boolean((r.metadata as Record<string, unknown> | null)?.google_cta_clicked_at)).length;
+  const qrScans = qrScansCountRes.count ?? requests.filter((r) => r.channel === "qr").length;
+  const prevSentCount = prevSentCountRes.count ?? 0;
+  const prevGoogleCtaClicks = prevGoogleCtaCountRes.count ?? 0;
   const ctrPercent = sentCount > 0 ? Math.round((clickedCount / sentCount) * 100) : 0;
 
   return NextResponse.json({
@@ -72,6 +125,8 @@ export async function GET() {
       qrScans30d: qrScans,
       privateFeedbackTotal: feedback.length,
       unresolvedFeedback: feedback.filter((f) => !f.resolved).length,
+      prevSent30d: prevSentCount,
+      prevGoogleCtaClicks30d: prevGoogleCtaClicks,
     },
     locations,
     requests,
@@ -148,7 +203,7 @@ export async function POST(request: Request) {
       skipped_cooldown: 0,
       failed: 0,
     };
-    await dispatchDueReviewRequests(admin, summary);
+    await dispatchDueReviewRequests(admin, summary, organization.id);
 
     return NextResponse.json({ success: true, summary });
   } catch (err) {

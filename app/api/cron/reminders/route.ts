@@ -9,6 +9,11 @@ import { notifyStaffAndDoctorBookingEmail } from "@/lib/email/booking-notificati
 import { runAbandonedBookingRecovery } from "@/lib/whatsapp/abandoned-recovery";
 import { runAdminScanForOrg } from "@/lib/agents/admin-scanner";
 import { runGrowthScanForOrg } from "@/lib/agents/growth-scanner";
+import {
+  dispatchDueReviewRequests,
+  sweepCompletedAppointmentsForReviews,
+  type ReviewDispatchSummary,
+} from "@/lib/reviews/dispatcher";
 
 interface AppointmentRow {
   id: string;
@@ -600,10 +605,27 @@ async function handleReminderDispatch(request: Request) {
     console.error("[Abandoned Recovery Cron] Non-blocking error:", abErr);
   }
 
+  // PART 6: POST-VISIT GOOGLE REVIEW SWEEP & DISPATCH (09:00-20:00 IST quiet hours)
+  // ==========================================
+  const reviewSummary: ReviewDispatchSummary = {
+    swept: 0,
+    enqueued: 0,
+    dispatched: 0,
+    skipped_cooldown: 0,
+    failed: 0,
+  };
+  try {
+    await sweepCompletedAppointmentsForReviews(admin, reviewSummary);
+    await dispatchDueReviewRequests(admin, reviewSummary);
+  } catch (revErr) {
+    console.error("[Reviews Cron] Non-blocking error:", revErr);
+  }
+
   return NextResponse.json({
     success: true,
     timestamp: new Date().toISOString(),
     results,
     abandonedRecovery,
+    reviewSummary,
   });
 }

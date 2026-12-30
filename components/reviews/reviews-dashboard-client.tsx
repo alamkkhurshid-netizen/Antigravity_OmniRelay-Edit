@@ -65,6 +65,8 @@ interface DashboardPayload {
     qrScans30d: number;
     privateFeedbackTotal: number;
     unresolvedFeedback: number;
+    prevSent30d?: number;
+    prevGoogleCtaClicks30d?: number;
   };
   locations: LocationRow[];
   requests: ReviewRequestRow[];
@@ -171,7 +173,12 @@ export function ReviewsDashboardClient() {
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || "Unable to send review invite");
-      setNotice("Review invite queued and dispatched.");
+      const sentNow = Number(json.summary?.dispatched || 0);
+      setNotice(
+        sentNow > 0
+          ? "Review invite queued and dispatched."
+          : "Review invite queued (pending WhatsApp/Email delivery)."
+      );
       setInviteName("");
       setInvitePhone("");
       setInviteEmail("");
@@ -293,7 +300,15 @@ export function ReviewsDashboardClient() {
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <div className="rounded-2xl border border-slate-200 bg-white p-4">
               <div className="text-xs font-medium text-slate-500">Invites Sent (30d)</div>
-              <div className="mt-1 text-2xl font-bold text-slate-900">{data?.kpis.sent30d ?? 0}</div>
+              <div className="mt-1 flex items-baseline gap-2">
+                <span className="text-2xl font-bold text-slate-900">{data?.kpis.sent30d ?? 0}</span>
+                {typeof data?.kpis.prevSent30d === "number" && (
+                  <span className={`text-xs font-semibold ${(data.kpis.sent30d - data.kpis.prevSent30d) >= 0 ? "text-emerald-700" : "text-amber-700"}`}>
+                    {(data.kpis.sent30d - data.kpis.prevSent30d) >= 0 ? "+" : ""}
+                    {data.kpis.sent30d - data.kpis.prevSent30d} vs prior 30d
+                  </span>
+                )}
+              </div>
             </div>
             <div className="rounded-2xl border border-slate-200 bg-white p-4">
               <div className="text-xs font-medium text-slate-500">Link Opens &amp; Google Taps (30d)</div>
@@ -301,6 +316,11 @@ export function ReviewsDashboardClient() {
                 {data?.kpis.clicks30d ?? 0}{" "}
                 <span className="text-sm font-medium text-slate-500">({data?.kpis.ctrPercent ?? 0}% · {data?.kpis.googleCtaClicks30d ?? 0} Google taps)</span>
               </div>
+              {typeof data?.kpis.prevGoogleCtaClicks30d === "number" && (
+                <div className="mt-1 text-[11px] font-medium text-slate-500">
+                  Prior 30d Google taps: {data.kpis.prevGoogleCtaClicks30d}
+                </div>
+              )}
             </div>
             <div className="rounded-2xl border border-slate-200 bg-white p-4">
               <div className="text-xs font-medium text-slate-500">Reception QR Scans (30d)</div>

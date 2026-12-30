@@ -4,6 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { buildClinicEntityJsonLd } from "@/lib/geo/schema-builder";
 import { JsonLd } from "@/lib/seo/jsonld";
 import { isEligiblePublicClinicEntity } from "@/lib/seo/clinic-eligibility";
+import { toEntitySlug } from "@/lib/seo/nap";
 import { Calendar, CheckCircle2, MapPin, Phone, Stethoscope } from "lucide-react";
 
 export const revalidate = 1800;
@@ -17,11 +18,14 @@ function formatAddress(addr: Record<string, string> | null | undefined, fallback
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const admin = createAdminClient();
-  const { data: pub } = await admin.rpc("get_public_booking_page", { p_slug: slug });
+  const [{ data: pub }, { data: bp }] = await Promise.all([
+    admin.rpc("get_public_booking_page", { p_slug: slug }),
+    admin.from("booking_pages").select("organization_id").eq("slug", slug).eq("active", true).limit(1).maybeSingle(),
+  ]);
   if (!pub?.business) {
     return { title: "Clinic Profile | Synthycon", robots: { index: false, follow: false } };
   }
-  const orgId = String(pub.business.id || pub.organization_id || "");
+  const orgId = String(bp?.organization_id || pub.business.id || pub.organization_id || "");
   const name = String(pub.business.name || slug);
   const resources = Array.isArray(pub.resources) ? pub.resources : [];
   const [{ count: locCount }, { data: orgRow }] = orgId
@@ -50,10 +54,13 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 export default async function ClinicEntityPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const admin = createAdminClient();
-  const { data: pub, error } = await admin.rpc("get_public_booking_page", { p_slug: slug });
+  const [{ data: pub, error }, { data: bp }] = await Promise.all([
+    admin.rpc("get_public_booking_page", { p_slug: slug }),
+    admin.from("booking_pages").select("organization_id").eq("slug", slug).eq("active", true).limit(1).maybeSingle(),
+  ]);
   if (error || !pub?.business) notFound();
 
-  const orgId = String(pub.business.id || pub.organization_id || "");
+  const orgId = String(bp?.organization_id || pub.business.id || pub.organization_id || "");
   const clinicName = String(pub.business.name || "Medical Centre");
   const category = String(pub.business.category || "Healthcare Clinic");
 
@@ -145,7 +152,11 @@ export default async function ClinicEntityPage({ params }: { params: Promise<{ s
             <h2 className="text-base font-extrabold text-[#0B1F3A]">Locations &amp; Contact Information</h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {(locations ?? []).map((loc: any) => (
-                <div key={loc.id} className="rounded-xl border border-slate-100 bg-slate-50 p-4 text-sm space-y-1.5">
+                <Link
+                  key={loc.id}
+                  href={`/clinics/${encodeURIComponent(slug)}/${encodeURIComponent(toEntitySlug(String(loc.name || loc.id)))}`}
+                  className="rounded-xl border border-slate-100 bg-slate-50 p-4 text-sm space-y-1.5 hover:border-teal-200 transition block"
+                >
                   <div className="font-bold text-slate-900">{loc.name}</div>
                   <div className="flex items-start gap-1.5 text-xs text-slate-600">
                     <MapPin className="size-3.5 mt-0.5 text-[#199A8E] shrink-0" />
@@ -157,7 +168,7 @@ export default async function ClinicEntityPage({ params }: { params: Promise<{ s
                       <span>{loc.phone}</span>
                     </div>
                   )}
-                </div>
+                </Link>
               ))}
             </div>
           </section>
@@ -169,7 +180,11 @@ export default async function ClinicEntityPage({ params }: { params: Promise<{ s
             <h2 className="text-base font-extrabold text-[#0B1F3A]">Medical Specialists &amp; Consultants</h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {resources.map((doc) => (
-                <div key={doc.id} className="rounded-xl border border-slate-100 bg-slate-50 p-4 text-sm space-y-1">
+                <Link
+                  key={doc.id}
+                  href={`/clinics/${encodeURIComponent(slug)}/doctors/${encodeURIComponent(toEntitySlug(String(doc.name || doc.id)))}`}
+                  className="rounded-xl border border-slate-100 bg-slate-50 p-4 text-sm space-y-1 hover:border-teal-200 transition block"
+                >
                   <div className="flex items-center gap-2 font-bold text-slate-900">
                     <Stethoscope className="size-4 text-[#199A8E]" />
                     <span>{doc.name}</span>
@@ -178,7 +193,7 @@ export default async function ClinicEntityPage({ params }: { params: Promise<{ s
                     {doc.specialization || "Specialist Consultation"}
                     {doc.qualifications ? ` · ${doc.qualifications}` : ""}
                   </p>
-                </div>
+                </Link>
               ))}
             </div>
           </section>

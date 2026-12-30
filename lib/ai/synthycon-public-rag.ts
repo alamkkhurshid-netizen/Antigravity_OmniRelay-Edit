@@ -1,4 +1,5 @@
 import { OMNIRELAY_KNOWLEDGE } from "@/lib/omni-relay-guide";
+import salesRag50Raw from "./sales-rag-50.json";
 
 export interface PublicRagChunk {
   id: string;
@@ -8,6 +9,26 @@ export interface PublicRagChunk {
   actionLabel?: string;
   actionHref?: string;
 }
+
+interface SalesRag50Entry {
+  id: string;
+  category: string;
+  topic: string;
+  aliases: string[];
+  spoken_summary: string;
+  facts: string;
+  actionLabel?: string;
+  actionHref?: string;
+}
+
+const SALES_RAG_50_CHUNKS: PublicRagChunk[] = (salesRag50Raw as SalesRag50Entry[]).map((entry) => ({
+  id: entry.id,
+  title: entry.topic,
+  keywords: entry.aliases,
+  content: `${entry.spoken_summary} ${entry.facts}`.trim(),
+  actionLabel: entry.actionLabel,
+  actionHref: entry.actionHref,
+}));
 
 export interface PublicFaqMatch {
   id: string;
@@ -398,54 +419,133 @@ export function findCachedPublicFaq(question: string): PublicFaqMatch | null {
   return null;
 }
 
+interface VectorIndexedDoc {
+  chunk: PublicRagChunk;
+  tf: Map<string, number>;
+  length: number;
+  ngrams: Map<string, number>;
+  lowerBody: string;
+  priorityBoost: number;
+}
+
+function tokenizePublicRag(text: string): string[] {
+  return (text || "")
+    .toLowerCase()
+    .split(/[^a-z0-9\u0900-\u0d7f]+/)
+    .filter((t) => t.length >= 2);
+}
+
+function buildCharNgrams(text: string, n = 3): Map<string, number> {
+  const clean = (text || "").toLowerCase().replace(/\s+/g, " ").trim();
+  const counts = new Map<string, number>();
+  if (!clean) return counts;
+  if (clean.length < n) {
+    counts.set(clean, 1);
+    return counts;
+  }
+  for (let i = 0; i <= clean.length - n; i++) {
+    const gram = clean.slice(i, i + n);
+    counts.set(gram, (counts.get(gram) || 0) + 1);
+  }
+  let normSq = 0;
+  for (const v of counts.values()) normSq += v * v;
+  const norm = Math.sqrt(normSq) || 1;
+  for (const [k, v] of counts.entries()) counts.set(k, v / norm);
+  return counts;
+}
+
+function cosineNgramSimilarity(a: Map<string, number>, b: Map<string, number>): number {
+  if (a.size === 0 || b.size === 0) return 0;
+  let dot = 0;
+  for (const [k, va] of a.entries()) {
+    const vb = b.get(k);
+    if (vb !== undefined) dot += va * vb;
+  }
+  return dot;
+}
+
+const ALL_PUBLIC_RAG_CHUNKS: Array<{ chunk: PublicRagChunk; priorityBoost: number }> = [
+  ...SALES_RAG_50_CHUNKS.map((chunk) => ({ chunk, priorityBoost: 1.25 })),
+  ...PUBLIC_SYNTHYCON_CORPUS.map((chunk) => ({ chunk, priorityBoost: 1.0 })),
+  ...OMNIRELAY_KNOWLEDGE.map((g) => ({
+    chunk: {
+      id: `guide_${g.id}`,
+      title: g.title,
+      keywords: g.keywords,
+      content: `${g.overview} ${g.why} ${g.use.slice(0, 2).join(" ")}`,
+    } satisfies PublicRagChunk,
+    priorityBoost: 0.9,
+  })),
+];
+
+const VECTOR_INDEX = (() => {
+  const df = new Map<string, number>();
+  const docs: VectorIndexedDoc[] = [];
+  let totalLen = 0;
+
+  for (const item of ALL_PUBLIC_RAG_CHUNKS) {
+    const combined = `${item.chunk.title} ${item.chunk.keywords.join(" ")} ${item.chunk.content}`;
+    const tokens = tokenizePublicRag(combined);
+    const tf = new Map<string, number>();
+    for (const t of tokens) tf.set(t, (tf.get(t) || 0) + 1);
+    for (const t of tf.keys()) df.set(t, (df.get(t) || 0) + 1);
+    totalLen += tokens.length;
+    docs.push({
+      chunk: item.chunk,
+      tf,
+      length: tokens.length || 1,
+      ngrams: buildCharNgrams(combined, 3),
+      lowerBody: combined.toLowerCase(),
+      priorityBoost: item.priorityBoost,
+    });
+  }
+
+  const nDocs = Math.max(1, docs.length);
+  const idf = new Map<string, number>();
+  for (const [t, freq] of df.entries()) {
+    idf.set(t, Math.log(1 + (nDocs - freq + 0.5) / (freq + 0.5)));
+  }
+  const avgdl = totalLen / nDocs || 1;
+  return { docs, idf, avgdl };
+})();
+
 export function retrievePublicRagContext(
   question: string,
   historyTexts: string[] = []
 ): { chunks: PublicRagChunk[]; topScore: number } {
   const qLower = question.toLowerCase();
   const contextText = [question, ...historyTexts.slice(-2)].join(" ").toLowerCase();
-  const tokens = qLower
-    .split(/[^a-z0-9\u0900-\u0d7f]+/)
-    .filter((t) => t.length >= 2);
+  const qTokens = tokenizePublicRag(question);
+  const qNgrams = buildCharNgrams(question, 3);
+  const k1 = 1.5;
+  const b = 0.75;
 
-  const scored: Array<{ chunk: PublicRagChunk; score: number }> = PUBLIC_SYNTHYCON_CORPUS.map(
-    (chunk) => {
-      let score = 0;
-      for (const kw of chunk.keywords) {
-        if (qLower.includes(kw)) score += kw.includes(" ") ? 14 : 8;
-        else if (contextText.includes(kw)) score += 2;
-      }
-      const lowerBody = `${chunk.title} ${chunk.content}`.toLowerCase();
-      for (const t of tokens) {
-        if (lowerBody.includes(t)) score += 2;
-      }
-      return { chunk, score };
+  const scored = VECTOR_INDEX.docs.map((doc) => {
+    let bm25 = 0;
+    for (const t of qTokens) {
+      const f = doc.tf.get(t) || 0;
+      if (f === 0) continue;
+      const idfVal = VECTOR_INDEX.idf.get(t) || 0;
+      bm25 += idfVal * ((f * (k1 + 1)) / (f + k1 * (1 - b + (b * doc.length) / VECTOR_INDEX.avgdl)));
     }
-  );
 
-  for (const g of OMNIRELAY_KNOWLEDGE) {
-    let score = 0;
-    for (const kw of g.keywords) {
-      if (qLower.includes(kw)) score += kw.includes(" ") ? 10 : 5;
+    const ngramCos = cosineNgramSimilarity(qNgrams, doc.ngrams);
+
+    let phraseBoost = 0;
+    for (const kw of doc.chunk.keywords) {
+      if (qLower.includes(kw.toLowerCase())) phraseBoost += kw.includes(" ") ? 6 : 3;
+      else if (contextText.includes(kw.toLowerCase())) phraseBoost += 0.75;
     }
-    if (score >= 7) {
-      scored.push({
-        chunk: {
-          id: `guide_${g.id}`,
-          title: g.title,
-          keywords: g.keywords,
-          content: `${g.overview} ${g.why} ${g.use.slice(0, 2).join(" ")}`,
-        },
-        score,
-      });
-    }
-  }
+
+    const score = (bm25 * 2.2 + ngramCos * 12 + phraseBoost) * doc.priorityBoost;
+    return { chunk: doc.chunk, score };
+  });
 
   scored.sort((a, b) => b.score - a.score);
   const topScore = scored[0]?.score || 0;
-  const matched = scored.filter((x) => x.score > 0).slice(0, 3).map((x) => x.chunk);
+  const matched = scored.filter((x) => x.score > 1.5).slice(0, 3).map((x) => x.chunk);
   return {
-    chunks: matched.length > 0 ? matched : [PUBLIC_SYNTHYCON_CORPUS[0], PUBLIC_SYNTHYCON_CORPUS[2]],
+    chunks: matched.length > 0 ? matched : [SALES_RAG_50_CHUNKS[0], SALES_RAG_50_CHUNKS[7]],
     topScore,
   };
 }

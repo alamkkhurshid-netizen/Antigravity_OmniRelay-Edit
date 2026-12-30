@@ -255,14 +255,24 @@ export function AiGrowthRadarPanel({
           </div>
           <div className="flex flex-wrap gap-2">
             {entitySlug && (
-              <a
-                href={`/clinics/${entitySlug}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-              >
-                SSR Clinic Entity Page <ExternalLink className="size-3" />
-              </a>
+              <>
+                <a
+                  href={`/clinics/${entitySlug}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                >
+                  SSR Clinic Entity Page <ExternalLink className="size-3" />
+                </a>
+                <a
+                  href={`/clinics/${entitySlug}/llms.txt`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                >
+                  AI Fact Sheet (llms.txt) <ExternalLink className="size-3" />
+                </a>
+              </>
             )}
             <button
               type="button"
@@ -310,6 +320,42 @@ export function AiGrowthRadarPanel({
             )}
           </div>
         </div>
+
+        {/* Technical GEO & Schema Readiness Scorecard */}
+        {Array.isArray(readiness?.checks) && readiness.checks.length > 0 && (
+          <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-xs font-bold uppercase tracking-wider text-slate-600">
+                Technical GEO &amp; Schema Readiness Scorecard
+              </span>
+              <span className="text-[11px] font-semibold text-teal-700">
+                {readiness.checks.filter((c: any) => c.passed).length} / {readiness.checks.length} Passed
+              </span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+              {readiness.checks.map((chk: any) => (
+                <div
+                  key={chk.key || chk.label}
+                  className={`flex items-start gap-2 rounded-lg border px-2.5 py-2 text-xs ${
+                    chk.passed
+                      ? "border-emerald-200 bg-white text-slate-700"
+                      : "border-amber-200 bg-amber-50/60 text-amber-900"
+                  }`}
+                >
+                  <CheckCircle2
+                    className={`size-3.5 mt-0.5 shrink-0 ${chk.passed ? "text-emerald-600" : "text-amber-500"}`}
+                  />
+                  <div>
+                    <div className="font-semibold">{chk.label}</div>
+                    {!chk.passed && (chk.detail || chk.fix) && (
+                      <div className="text-[11px] text-amber-800">{chk.detail || chk.fix}</div>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* Weekly Radar Trigger Form */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">

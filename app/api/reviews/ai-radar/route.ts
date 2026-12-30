@@ -49,7 +49,7 @@ export async function GET() {
   const admin = createAdminClient();
   const thirtyDaysAgo = new Date(Date.now() - 30 * 86400000).toISOString();
 
-  const [tech, auditsRes, attrRes] = await Promise.all([
+  const [tech, auditsRes, attrRes, svcsRes] = await Promise.all([
     loadTechnicalSnapshot(admin, organization.id),
     admin
       .from("ai_visibility_audits")
@@ -59,12 +59,24 @@ export async function GET() {
       .limit(12),
     admin
       .from("appointments")
-      .select("id, status, price_paise, attribution_metadata, created_at")
+      .select("id, status, service_id, attribution_metadata, created_at")
       .eq("organization_id", organization.id)
       .not("attribution_metadata", "is", null)
       .gte("created_at", thirtyDaysAgo)
       .limit(500),
+    admin
+      .from("organization_services")
+      .select("id, price_paise")
+      .eq("organization_id", organization.id)
+      .limit(100),
   ]);
+
+  const svcPriceMap = new Map<string, number>();
+  for (const s of (svcsRes.data ?? []) as Array<{ id: string; price_paise?: number | null }>) {
+    if (typeof s.price_paise === "number" && s.price_paise > 0) {
+      svcPriceMap.set(String(s.id), s.price_paise);
+    }
+  }
 
   const attrBuckets: Record<string, { bookings: number; revenuePaise: number }> = {};
   for (const a of (attrRes.data ?? []) as any[]) {
@@ -72,7 +84,7 @@ export async function GET() {
     const grp = String(a.attribution_metadata?.channel_group || "organic_or_direct");
     if (!attrBuckets[grp]) attrBuckets[grp] = { bookings: 0, revenuePaise: 0 };
     attrBuckets[grp].bookings += 1;
-    attrBuckets[grp].revenuePaise += Number(a.price_paise || 0);
+    attrBuckets[grp].revenuePaise += a.service_id ? svcPriceMap.get(String(a.service_id)) || 0 : 0;
   }
 
   return NextResponse.json(

@@ -1,3 +1,4 @@
+import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { generateReviewShortCode, resolveGoogleReviewUrl } from "@/lib/reviews/links";
@@ -5,12 +6,16 @@ import { ReviewLandingClient } from "@/components/reviews/review-landing-client"
 
 export const dynamic = "force-dynamic";
 
+const BOT_UA_RE = /whatsapp|facebookexternalhit|facebot|googlebot|bingbot|twitterbot|slackbot|telegrambot|discordbot|linkedinbot|applebot|bot|crawler|spider|preview/i;
+
 export default async function ReviewLandingPage({
   params,
 }: {
   params: Promise<{ code: string }>;
 }) {
   const { code } = await params;
+  const hdrs = await headers();
+  const isBot = BOT_UA_RE.test(hdrs.get("user-agent") || "");
   const admin = createAdminClient();
 
   // Case 1: Walk-in QR code (loc-<locationId>)
@@ -29,21 +34,23 @@ export default async function ReviewLandingPage({
       | null;
 
     const nowIso = new Date().toISOString();
-    const { data: qrRow } = await admin
-      .from("review_requests")
-      .insert({
-        organization_id: location.organization_id,
-        location_id: location.id,
-        customer_name: "Walk-in QR Visitor",
-        channel: "qr",
-        status: "clicked",
-        short_code: generateReviewShortCode("qr"),
-        scheduled_for: nowIso,
-        sent_at: nowIso,
-        clicked_at: nowIso,
-      })
-      .select("id")
-      .maybeSingle();
+    const { data: qrRow } = isBot
+      ? { data: null }
+      : await admin
+          .from("review_requests")
+          .insert({
+            organization_id: location.organization_id,
+            location_id: location.id,
+            customer_name: "Walk-in QR Visitor",
+            channel: "qr",
+            status: "clicked",
+            short_code: generateReviewShortCode("qr"),
+            scheduled_for: nowIso,
+            sent_at: nowIso,
+            clicked_at: nowIso,
+          })
+          .select("id")
+          .maybeSingle();
 
     return (
       <ReviewLandingClient
@@ -70,7 +77,7 @@ export default async function ReviewLandingPage({
 
   if (!req) notFound();
 
-  if (!req.clicked_at) {
+  if (!req.clicked_at && !isBot) {
     await admin
       .from("review_requests")
       .update({
