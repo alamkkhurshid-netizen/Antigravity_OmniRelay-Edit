@@ -49,6 +49,16 @@ function isScheduleDueNow(hhmm: string, currentTotalMins: number, windowMins = 6
   return diff >= 0 && diff <= windowMins;
 }
 
+async function runInBatches<T>(
+  items: T[],
+  batchSize: number,
+  worker: (item: T) => Promise<void>
+) {
+  for (let i = 0; i < items.length; i += batchSize) {
+    await Promise.allSettled(items.slice(i, i + batchSize).map((item) => worker(item)));
+  }
+}
+
 export async function GET(request: Request) {
   const cronSecret = process.env.CRON_SECRET;
   const auth = (request.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "").trim();
@@ -60,12 +70,13 @@ export async function GET(request: Request) {
   const ist = currentIstTimeMetadata();
   const istDate = ist.date || getIstDateKey();
 
-  // 1. Trigger due Call 1 personal reminders
+  // 1. Trigger due Call 1 personal reminders (exclude already-triggered today at DB level)
   const { data: activeReminders } = await admin
     .from("patient_ai_voice_reminders")
     .select("*")
     .eq("active", true)
-    .limit(200);
+    .or(`last_triggered_date.is.null,last_triggered_date.neq.${istDate}`)
+    .limit(1000);
 
   let call1Dispatched = 0;
   let call2Dispatched = 0;
@@ -88,9 +99,20 @@ export async function GET(request: Request) {
       .in("id", accIds);
     const phoneMap = new Map((accounts ?? []).map((a: any) => [String(a.id), String(a.phone_e164)]));
 
-    for (const rem of dueCall1) {
+    await runInBatches(dueCall1, 25, async (rem: any) => {
       const phoneE164 = phoneMap.get(String(rem.account_id));
-      if (!phoneE164) continue;
+      if (!phoneE164) return;
+
+      // Atomic CAS claim prevents concurrent cron-job.org / Vercel triggers from double-dialing Call 1
+      const { data: claimedRem } = await admin
+        .from("patient_ai_voice_reminders")
+        .update({ last_triggered_date: istDate, updated_at: new Date().toISOString() })
+        .eq("id", rem.id)
+        .or(`last_triggered_date.is.null,last_triggered_date.neq.${istDate}`)
+        .select("id")
+        .maybeSingle();
+
+      if (!claimedRem) return;
 
       const { data: insertedRun } = await admin
         .from("patient_ai_voice_call_runs")
@@ -105,12 +127,7 @@ export async function GET(request: Request) {
         .select("*")
         .maybeSingle();
 
-      if (!insertedRun) continue;
-
-      await admin
-        .from("patient_ai_voice_reminders")
-        .update({ last_triggered_date: istDate, updated_at: new Date().toISOString() })
-        .eq("id", rem.id);
+      if (!insertedRun) return;
 
       const res = await dispatchPatientVoiceCallRun({
         admin,
@@ -123,7 +140,7 @@ export async function GET(request: Request) {
 
       if (res.status === "skipped_low_balance") lowBalanceSkipped += 1;
       else if (res.ok) call1Dispatched += 1;
-    }
+    });
   }
 
   // 2. Sweep scheduled Call 2 confirmation follow-ups
@@ -145,10 +162,10 @@ export async function GET(request: Request) {
     const remMap = new Map((rems ?? []).map((r: any) => [String(r.id), r]));
     const phoneMap = new Map((accs ?? []).map((a: any) => [String(a.id), String(a.phone_e164)]));
 
-    for (const run2 of dueCall2 ?? []) {
+    await runInBatches(dueCall2 ?? [], 25, async (run2: any) => {
       const rem = remMap.get(String(run2.reminder_id));
       const phoneE164 = phoneMap.get(String(run2.account_id));
-      if (!rem || !rem.active || !phoneE164) continue;
+      if (!rem || !rem.active || !phoneE164) return;
 
       // Atomic CAS claim prevents concurrent cron sweeps from double-dialing Call 2
       const { data: claimedCall2 } = await admin
@@ -158,7 +175,7 @@ export async function GET(request: Request) {
         .eq("status", "scheduled")
         .select("id")
         .maybeSingle();
-      if (!claimedCall2) continue;
+      if (!claimedCall2) return;
 
       const res = await dispatchPatientVoiceCallRun({
         admin,
@@ -171,7 +188,7 @@ export async function GET(request: Request) {
 
       if (res.status === "skipped_low_balance") lowBalanceSkipped += 1;
       else if (res.ok) call2Dispatched += 1;
-    }
+    });
   }
 
   return NextResponse.json({
