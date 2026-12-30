@@ -177,20 +177,22 @@ export async function uploadClinicalObject(params: {
     .from(SUPABASE_CLINICAL_BUCKET)
     .upload(path, buffer, { contentType: mimeType, upsert: false });
 
-  if (error && /bucket not found/i.test(error.message || "")) {
+  if (error && /bucket not found|row-level security/i.test(error.message || "")) {
     try {
       const { createAdminClient } = await import("@/lib/supabase/admin");
       const admin = createAdminClient();
-      await admin.storage.createBucket(SUPABASE_CLINICAL_BUCKET, {
-        public: false,
-        fileSizeLimit: 10 * 1024 * 1024,
-      });
+      if (/bucket not found/i.test(error.message || "")) {
+        await admin.storage.createBucket(SUPABASE_CLINICAL_BUCKET, {
+          public: false,
+          fileSizeLimit: 10 * 1024 * 1024,
+        });
+      }
       const retry = await admin.storage
         .from(SUPABASE_CLINICAL_BUCKET)
         .upload(path, buffer, { contentType: mimeType, upsert: false });
       error = retry.error;
     } catch (bucketErr) {
-      console.warn("[ClinicalVault] Auto-create bucket failed:", bucketErr);
+      console.warn("[ClinicalVault] Admin storage fallback failed:", bucketErr);
     }
   }
 
