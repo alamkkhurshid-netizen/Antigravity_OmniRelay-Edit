@@ -2,11 +2,11 @@ import crypto from "node:crypto";
 
 export const SANDBOX_MIN_DWELL_SECONDS = Math.max(
   30,
-  Number(process.env.SANDBOX_MIN_DWELL_SECONDS || 180) || 180
+  Number(process.env.SANDBOX_MIN_DWELL_SECONDS || 30) || 30
 );
 export const SANDBOX_EARLY_DWELL_SECONDS = Math.max(
   30,
-  Number(process.env.SANDBOX_EARLY_DWELL_SECONDS || 90) || 90
+  Number(process.env.SANDBOX_EARLY_DWELL_SECONDS || 30) || 30
 );
 export const SANDBOX_EARLY_MIN_INTERACTIONS = 2;
 
