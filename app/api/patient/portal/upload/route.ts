@@ -180,7 +180,6 @@ export async function POST(request: Request) {
       title,
       storage_bucket: uploadRes.storageBucket,
       storage_path: storagePath,
-      file_url: null,
       mime_type: sniffed.mime,
       file_size_bytes: file.size,
       ...(fallbackUploaderId ? { uploaded_by: fallbackUploaderId } : {}),
