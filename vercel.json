@@ -39,7 +39,7 @@
     },
     {
       "path": "/api/cron/patient-voice-calls",
-      "schedule": "*/5 * * * *"
+      "schedule": "45 1 * * *"
     },
     {
       "path": "/api/cron/patient-document-retention",
