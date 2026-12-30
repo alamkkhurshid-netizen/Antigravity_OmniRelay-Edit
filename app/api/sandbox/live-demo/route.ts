@@ -214,6 +214,8 @@ export async function POST(request: Request) {
                 demo_language: language,
                 myna_model: "Myna In-House Indic Language Model",
                 use_cached_tts: true,
+                enable_voice_rag: true,
+                kb_scope: "synthycon_product",
                 max_duration_seconds: SANDBOX_MAX_CALL_DURATION_SECONDS,
               },
             }),

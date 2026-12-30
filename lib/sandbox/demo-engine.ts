@@ -10,7 +10,7 @@ export const SANDBOX_DAILY_CALL_LIMIT = Math.max(
   Number(process.env.SANDBOX_DAILY_CALL_LIMIT || 15) || 15
 );
 export const SANDBOX_MAX_CALLS_PER_IP_DAY = 2;
-export const SANDBOX_MAX_CALL_DURATION_SECONDS = 45;
+export const SANDBOX_MAX_CALL_DURATION_SECONDS = 240;
 
 function signingSecret(): string {
   const raw =
