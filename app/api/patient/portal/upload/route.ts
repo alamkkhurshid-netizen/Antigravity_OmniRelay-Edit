@@ -14,6 +14,7 @@ import {
   signClinicalObjectUrl,
   uploadClinicalObject,
 } from "@/lib/storage/clinical-vault";
+import { enforcePatientDocumentRetention } from "@/lib/storage/patient-retention";
 
 export const dynamic = "force-dynamic";
 
@@ -183,7 +184,7 @@ export async function POST(request: Request) {
       mime_type: sniffed.mime,
       file_size_bytes: file.size,
       ...(fallbackUploaderId ? { uploaded_by: fallbackUploaderId } : {}),
-      ocr_status: autoOcrEligible ? "pending" : "none",
+      ocr_status: autoOcrEligible ? "processing" : "none",
     };
 
     const docInsert = await admin
@@ -209,6 +210,11 @@ export async function POST(request: Request) {
       console.error("[PATIENT_VAULT_UPLOAD] Record insertion error:", insertErr.message);
       return NextResponse.json({ error: "Could not link uploaded file to patient vault." }, { status: 500, headers: NO_STORE_HEADERS });
     }
+
+    await enforcePatientDocumentRetention({
+      admin,
+      patientId: targetPatientId,
+    }).catch((err) => console.error("[PATIENT_RETENTION] Upload trim error:", err));
 
     // Notify Clinic CRM Desk & Ordering Doctor with valid recipient_user_id and notification_type
     try {

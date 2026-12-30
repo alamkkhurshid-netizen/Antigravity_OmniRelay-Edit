@@ -149,7 +149,55 @@ export function NixtioHome({
   const optCount = showSampleStats ? 36 : optimal;
   const borCount = showSampleStats ? 9 : borderline;
   const outCount = showSampleStats ? 7 : outOfRange;
-  const totalCount = showSampleStats ? 52 : totalParams;
+  const totalCount = showSampleStats ? 52 : (totalParams > 0 ? totalParams : documents.length);
+
+  const latestLabDoc = documents.find((d) => d.parsed_summary?.lab) || documents[0] || null;
+  const latestLab = latestLabDoc?.parsed_summary?.lab || null;
+  const organLabels: Record<string, string> = {
+    kidney: "Kidney Health",
+    diabetes: "Sugar & Energy",
+    lipids: "Heart & Lipids",
+    blood: "Blood Counts",
+    liver: "Liver Health",
+    thyroid: "Thyroid",
+  };
+  const organScorecards: Array<{ system_group: string; label: string; status: "steady" | "slight" | "discuss" }> = (() => {
+    if (latestLab?.organ_scorecards && latestLab.organ_scorecards.length > 0) {
+      return latestLab.organ_scorecards.slice(0, 6);
+    }
+    if (latestLab?.parameters && latestLab.parameters.length > 0) {
+      const grouped = new Map<string, { abnormal: number; critical: number }>();
+      for (const p of latestLab.parameters) {
+        const g = String(p.system_group || "other");
+        if (!organLabels[g]) continue;
+        const cur = grouped.get(g) || { abnormal: 0, critical: 0 };
+        if (p.status !== "normal") cur.abnormal++;
+        if (p.status === "critical") cur.critical++;
+        grouped.set(g, cur);
+      }
+      return Array.from(grouped.entries()).slice(0, 6).map(([g, counts]) => ({
+        system_group: g,
+        label: organLabels[g],
+        status: counts.critical > 0 ? "discuss" : counts.abnormal > 0 ? "slight" : "steady",
+      }));
+    }
+    if (showSampleStats) {
+      return [
+        { system_group: "kidney", label: "Kidney Health", status: "discuss" },
+        { system_group: "diabetes", label: "Sugar & Energy", status: "slight" },
+        { system_group: "lipids", label: "Heart & Lipids", status: "slight" },
+        { system_group: "blood", label: "Blood Counts", status: "slight" },
+        { system_group: "liver", label: "Liver Health", status: "steady" },
+        { system_group: "thyroid", label: "Thyroid", status: "steady" },
+      ];
+    }
+    return [];
+  })();
+  const lifestyleTips = (
+    latestLab?.lifestyle_recommendations?.length
+      ? latestLab.lifestyle_recommendations
+      : latestLab?.patient_takeaways || []
+  ).slice(0, 3);
 
   const daysUntil = nextAppt
     ? Math.max(
@@ -575,6 +623,66 @@ export function NixtioHome({
             <div className="bg-amber-400 rounded-full" style={{ flex: Math.max(1, borCount) }} />
             <div className="bg-rose-400 rounded-full" style={{ flex: Math.max(1, outCount) }} />
           </div>
+
+          {organScorecards.length > 0 && (
+            <div className="mt-3.5 space-y-2">
+              <div className="flex items-center justify-between">
+                <p className="text-[11.5px] font-bold text-[#0F172A]">
+                  Organ Health at a Glance
+                </p>
+                {latestLabDoc?.file_url && (
+                  <a
+                    href={latestLabDoc.file_url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-[11px] font-bold text-[#4442C9] hover:underline"
+                  >
+                    Original Report ↗
+                  </a>
+                )}
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                {organScorecards.map((org) => (
+                  <button
+                    key={org.system_group}
+                    type="button"
+                    onClick={onOpenRecords}
+                    className="rounded-xl border border-slate-200/80 bg-[#F8FAFC] p-2.5 text-left hover:border-indigo-200 transition cursor-pointer"
+                  >
+                    <p className="text-[12px] font-bold text-[#0F172A] truncate">{org.label}</p>
+                    <span
+                      className={`mt-1 inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                        org.status === "discuss"
+                          ? "bg-rose-100 text-rose-800"
+                          : org.status === "slight"
+                            ? "bg-amber-100 text-amber-900"
+                            : "bg-emerald-100 text-emerald-800"
+                      }`}
+                    >
+                      {org.status === "discuss"
+                        ? "Worth discussing"
+                        : org.status === "slight"
+                          ? "Slightly off"
+                          : "Looking steady"}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {lifestyleTips.length > 0 && (
+            <div className="mt-3 rounded-2xl border border-indigo-100 bg-indigo-50/50 px-3 py-2.5">
+              <p className="text-[11.5px] font-bold text-[#0F172A] mb-1">
+                What to Do This Week (Lifestyle Only)
+              </p>
+              <ul className="space-y-1 text-[11px] text-slate-700 list-disc pl-4">
+                {lifestyleTips.map((tip, i) => (
+                  <li key={i}>{tip}</li>
+                ))}
+              </ul>
+            </div>
+          )}
 
           {!isDemo && totalParams === 0 && (
             <div className="mt-3 rounded-2xl border border-slate-200/80 bg-[#F4F6FB] px-3 py-2.5 flex items-center justify-between gap-2 text-[11.5px] text-slate-600">

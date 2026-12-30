@@ -100,6 +100,7 @@ export function LabSummaryCard({
   }
 
   const lab = summary.lab;
+  const rxMedicines = summary.rx?.medicines ?? [];
   const abnormalCount = lab?.abnormal_count ?? 0;
   const critical = lab?.critical_flag ?? false;
   const params = lab?.parameters ?? [];
@@ -174,7 +175,7 @@ export function LabSummaryCard({
             onClick={() => setExpanded((v) => !v)}
             className="inline-flex items-center gap-1 rounded-lg bg-white/90 px-2 py-1 text-[10px] font-bold text-slate-700 border border-slate-200 hover:bg-white cursor-pointer"
           >
-            {expanded ? "Hide" : `${params.length || "View"} Details`}
+            {expanded ? "Hide" : `${params.length || rxMedicines.length || "View"} Details`}
             {expanded ? <ChevronUp className="size-3" /> : <ChevronDown className="size-3" />}
           </button>
         </div>
@@ -226,6 +227,50 @@ export function LabSummaryCard({
                 ))}
               </div>
             )}
+
+          {rxMedicines.length > 0 && (
+            <div className="space-y-1.5 rounded-lg border border-teal-200 bg-white p-2.5">
+              {summary.rx?.diagnosis_context && (
+                <p className="text-[11px] font-semibold text-slate-700">
+                  Context: {summary.rx.diagnosis_context}
+                </p>
+              )}
+              <div className="divide-y divide-slate-100">
+                {rxMedicines.map((med, idx) => (
+                  <div key={med.id || `${med.medicine_name}-${idx}`} className="py-1.5 first:pt-0 last:pb-0">
+                    <div className="flex flex-wrap items-center justify-between gap-1">
+                      <span className="text-[11.5px] font-bold text-slate-900">
+                        {med.catalog_match || med.medicine_name}
+                      </span>
+                      <span className="rounded-full bg-teal-50 px-2 py-0.5 text-[10px] font-semibold text-teal-800 border border-teal-200">
+                        {med.frequency || "As directed"}
+                      </span>
+                    </div>
+                    {(med.salt_composition || med.salt_hint) && (
+                      <p className="text-[10px] text-slate-500">
+                        {med.salt_composition || med.salt_hint}
+                      </p>
+                    )}
+                    <p className="text-[10.5px] text-slate-600 mt-0.5">
+                      {[
+                        med.dosage,
+                        med.meal_timing && med.meal_timing !== "any" ? med.meal_timing.replace(/_/g, " ") : null,
+                        med.duration_days ? `${med.duration_days} days` : null,
+                        med.schedule_times?.length ? med.schedule_times.join(", ") : null,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </p>
+                  </div>
+                ))}
+              </div>
+              {summary.rx?.advice && (
+                <p className="text-[10.5px] text-slate-600 pt-1 border-t border-slate-100">
+                  Advice: {summary.rx.advice}
+                </p>
+              )}
+            </div>
+          )}
 
           {params.length > 0 && (
             <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">

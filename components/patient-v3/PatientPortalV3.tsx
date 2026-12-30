@@ -836,7 +836,23 @@ export function PatientPortalV3({ token }: { token: string }) {
             credentials: "same-origin",
           }).catch(() => {});
         }
-        setUploadSuccess("Report uploaded & queued for AI summary!");
+        if (uploadType === "prescription") {
+          const buf = await prepared.arrayBuffer();
+          let bin = "";
+          const bytes = new Uint8Array(buf);
+          for (let i = 0; i < bytes.length; i += 0x8000) {
+            bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+          }
+          void runVisionRxScan({
+            base64: btoa(bin),
+            mimeType: prepared.type || "image/jpeg",
+          });
+        }
+        setUploadSuccess(
+          uploadType === "prescription"
+            ? "Prescription uploaded! Extracting medicines..."
+            : "Report uploaded & queued for AI summary!"
+        );
         window.setTimeout(() => {
           setUploadOpen(false);
           setSelectedFile(null);

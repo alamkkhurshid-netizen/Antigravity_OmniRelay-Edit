@@ -8,6 +8,7 @@ import {
   signClinicalObjectUrl,
   uploadClinicalObject,
 } from "@/lib/storage/clinical-vault";
+import { enforcePatientDocumentRetention } from "@/lib/storage/patient-retention";
 
 export const dynamic = "force-dynamic";
 
@@ -267,6 +268,11 @@ export async function POST(request: Request) {
       });
       return NextResponse.json({ error: "Could not save document record." }, { status: 500, headers: NO_STORE_HEADERS });
     }
+
+    await enforcePatientDocumentRetention({
+      admin,
+      patientId,
+    }).catch((err) => console.error("[PATIENT_RETENTION] CRM upload trim error:", err));
 
     return NextResponse.json(
       {
