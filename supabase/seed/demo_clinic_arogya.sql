@@ -157,17 +157,17 @@ BEGIN
     VALUES (v_org_id, v_doc_user_id, 'Dr. Aarav Sengupta', false, '{"role":"member","status":"active"}'::jsonb, v_90d, v_now);
   END IF;
 
-  -- 4. Active Pro Growth + GEO Entitlement
+  -- 4. Active Top-Tier Network Chain + GEO Entitlement (unlocks all features incl. visit_notes_scribe)
   INSERT INTO public.entitlements (organization_id, plan_id, status, mandate_status, current_period_end, updated_at)
-  VALUES (v_org_id, 'pro_growth', 'active', 'authorized', v_now + interval '30 days', v_now)
+  VALUES (v_org_id, 'network_chain', 'active', 'authorized', v_now + interval '30 days', v_now)
   ON CONFLICT (organization_id) DO UPDATE
-    SET plan_id = 'pro_growth', status = 'active', mandate_status = 'authorized', current_period_end = v_now + interval '30 days', updated_at = v_now;
+    SET plan_id = 'network_chain', status = 'active', mandate_status = 'authorized', current_period_end = v_now + interval '30 days', updated_at = v_now;
 
   -- 5. Completed Onboarding Profile
   INSERT INTO public.onboarding_profiles (organization_id, business_name, business_category, primary_phone, onboarding_state, updated_at)
   VALUES (
     v_org_id, 'Arogya Care Polyclinic & Diagnostics', 'healthcare', '+919330483304',
-    jsonb_build_object('status','completed','step',6,'selected_plan','pro_growth','include_geo_addon',true,'branch_count',2),
+    jsonb_build_object('status','completed','step',6,'selected_plan','network_chain','include_geo_addon',true,'branch_count',2),
     v_now
   )
   ON CONFLICT (organization_id) DO UPDATE
@@ -417,6 +417,8 @@ BEGIN
         'overall_confidence', 0.96, 'provider', 'gemini-2.5-flash', 'analyzed_at', v_90d,
         'lab', jsonb_build_object(
           'report_date', to_char(v_90d, 'YYYY-MM-DD'),
+          'abnormal_count', 4,
+          'critical_flag', false,
           'parameters', jsonb_build_array(
             jsonb_build_object('key','creatinine','name','Serum Creatinine','value_numeric',1.60,'value_display','1.60 mg/dL','unit','mg/dL','ref_low',0.6,'ref_high',1.2,'reference_range','0.6–1.2 mg/dL','status','high','severity_tier','attention','system_group','kidney'),
             jsonb_build_object('key','hba1c','name','HbA1c','value_numeric',6.9,'value_display','6.9 %','unit','%','ref_low',4.0,'ref_high',5.6,'reference_range','4.0–5.6 %','status','high','severity_tier','attention','system_group','diabetes'),
@@ -441,6 +443,8 @@ BEGIN
         'overall_confidence', 0.97, 'provider', 'gemini-2.5-flash', 'analyzed_at', v_now,
         'lab', jsonb_build_object(
           'report_date', to_char(v_now, 'YYYY-MM-DD'),
+          'abnormal_count', 5,
+          'critical_flag', true,
           'pre_draft_patient_message', 'Rajeshwari ji, I reviewed your latest blood report. Your sugar (HbA1c 6.5%) improved, while kidney markers (Creatinine 2.02) and haemoglobin (9.7) need a calm review. Please do not change any medicines on your own — let us review together at your scheduled OPD slot.',
           'organ_scorecards', jsonb_build_array(
             jsonb_build_object('system_group','kidney','label','Kidney Health','status','discuss','abnormal_count',1,'total_count',1),

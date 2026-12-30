@@ -152,14 +152,32 @@ export function LabSummaryCard({
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setExpanded((v) => !v)}
-          className="inline-flex items-center gap-1 rounded-lg bg-white/90 px-2 py-1 text-[10px] font-bold text-slate-700 border border-slate-200 hover:bg-white cursor-pointer shrink-0"
-        >
-          {expanded ? "Hide" : `${params.length || "View"} Details`}
-          {expanded ? <ChevronUp className="size-3" /> : <ChevronDown className="size-3" />}
-        </button>
+        <div className="flex items-center gap-1.5 shrink-0">
+          {audience === "clinician" && (
+            <button
+              type="button"
+              onClick={() => {
+                setDoctorModalOpen(true);
+                void fetch("/api/patients/documents/review", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ documentId, action: "mark_reviewed" }),
+                }).catch(() => {});
+              }}
+              className="inline-flex items-center gap-1 rounded-lg bg-[#2E37A4] px-2.5 py-1 text-[10px] font-bold text-white hover:bg-[#232a82] cursor-pointer"
+            >
+              Smart Report
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setExpanded((v) => !v)}
+            className="inline-flex items-center gap-1 rounded-lg bg-white/90 px-2 py-1 text-[10px] font-bold text-slate-700 border border-slate-200 hover:bg-white cursor-pointer"
+          >
+            {expanded ? "Hide" : `${params.length || "View"} Details`}
+            {expanded ? <ChevronUp className="size-3" /> : <ChevronDown className="size-3" />}
+          </button>
+        </div>
       </div>
 
       {/* Compact preview of top 3 abnormal chips even before expanding */}
