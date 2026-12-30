@@ -529,7 +529,7 @@ export function AppShell({
   const activeNav = isVisitingDoctorOnly ? doctorNavGroups : isRetail ? retailNavGroups : navGroups;
 
   return (
-    <div className="flex min-h-screen bg-[#F5F7FA] text-slate-900">
+    <div className="flex min-h-dvh bg-[#F5F7FA] text-slate-900">
       <PwaRegistration />
       <PwaInstallBanner />
       {mobileNavOpen && (
@@ -544,7 +544,7 @@ export function AppShell({
       {/* Workspace Sidebar */}
       <aside
         id="workspace-navigation"
-        className={`fixed inset-y-0 left-0 z-50 flex h-dvh w-64 shrink-0 flex-col overflow-y-auto border-r border-slate-200/90 bg-white px-4 py-4 shadow-xl transition-transform duration-200 lg:sticky lg:top-0 lg:z-40 lg:h-screen lg:shadow-none lg:transition-[width,padding] ${
+        className={`fixed inset-y-0 left-0 z-50 flex h-dvh w-64 shrink-0 flex-col overflow-y-auto border-r border-slate-200/90 bg-white px-4 py-4 shadow-xl transition-transform duration-200 lg:sticky lg:top-0 lg:z-40 lg:h-dvh lg:shadow-none lg:transition-[width,padding] ${
           sidebarCollapsed ? "lg:w-20 lg:px-2.5" : "lg:w-64 lg:px-4"
         } ${
           mobileNavOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
@@ -870,7 +870,7 @@ export function AppShell({
                     </div>
                   )}
                   {notifications.length ? (
-                    <div className="max-h-[min(26rem,calc(100vh-10rem))] overflow-y-auto divide-y divide-slate-100">
+                    <div className="max-h-[min(26rem,calc(100dvh-10rem))] overflow-y-auto divide-y divide-slate-100">
                       {notifications.map((item) => (
                         <Link
                           key={item.id}
@@ -1183,7 +1183,7 @@ export function AppShell({
       </main>
 
       {/* Mobile Bottom Navigation Bar: Thumb-reach ergonomics for phone screens */}
-      <nav className="fixed bottom-0 inset-x-0 z-40 flex items-center justify-around border-t border-slate-200 bg-white/95 px-1 py-1.5 backdrop-blur-md shadow-[0_-4px_20px_rgba(15,23,42,0.06)] lg:hidden" aria-label="Mobile quick navigation">
+      <nav className="fixed bottom-0 inset-x-0 z-40 flex items-center justify-around border-t border-slate-200 bg-white/95 px-1 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] backdrop-blur-md shadow-[0_-4px_20px_rgba(15,23,42,0.06)] lg:hidden" aria-label="Mobile quick navigation">
         <Link href="/app" className={`flex min-h-[44px] min-w-[56px] flex-col items-center justify-center rounded-xl px-2 py-1 text-xs font-semibold transition-colors ${pathname === "/app" ? "text-[#2E37A4]" : "text-slate-600 hover:text-[#2E37A4]"}`}>
           <House className="size-5" />
           <span className="mt-0.5">Overview</span>

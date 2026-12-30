@@ -165,7 +165,7 @@ export function TopBar({
                 </div>
               </header>
               {notifications.length ? (
-                <div className="max-h-[min(28rem,calc(100vh-8rem))] overflow-y-auto">
+                <div className="max-h-[min(28rem,calc(100dvh-8rem))] overflow-y-auto">
                   {notifications.map((item) => (
                     <Link
                       key={item.id}

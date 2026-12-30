@@ -468,7 +468,7 @@ function DoctorSmartReportModalInner({
       </div>
 
       {/* Sticky 5-Button Doctor Bottom Action Bar */}
-      <nav className="fixed bottom-0 left-0 right-0 z-[92] border-t border-slate-200 bg-white/95 px-3 py-2.5 backdrop-blur-md">
+      <nav className="fixed bottom-0 left-0 right-0 z-[92] border-t border-slate-200 bg-white/95 px-3 pt-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] backdrop-blur-md">
         <div className="mx-auto grid max-w-5xl grid-cols-5 gap-2">
           <button type="button" onClick={() => setActiveSheet("note")} className="flex flex-col items-center gap-1 rounded-xl border border-slate-200 bg-[#f4f8f7] py-2 text-[11px] font-bold text-slate-800 cursor-pointer">
             <Organ3DBadge group="rx" size={20} /> Add Note

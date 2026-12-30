@@ -1047,7 +1047,7 @@ export function PatientPortalV3({ token }: { token: string }) {
 
   if (busy) {
     return (
-      <div className="min-h-screen bg-[#EAEBF6] flex flex-col items-center justify-center gap-3 p-6">
+      <div className="min-h-dvh bg-[#EAEBF6] flex flex-col items-center justify-center gap-3 p-6">
         <Loader2 className="size-8 animate-spin text-[#4442C9]" />
         <p className="text-[13.5px] font-bold text-slate-600">Loading Care Pass 3D...</p>
       </div>
@@ -1056,7 +1056,7 @@ export function PatientPortalV3({ token }: { token: string }) {
 
   if (!data || error) {
     return (
-      <div className="min-h-screen bg-[#EAEBF6] flex items-center justify-center p-6">
+      <div className="min-h-dvh bg-[#EAEBF6] flex items-center justify-center p-6">
         <div className="w-full max-w-md rounded-[28px] bg-white border border-slate-200 p-6 text-center space-y-4 shadow-sm">
           <ShieldAlert className="size-10 text-amber-600 mx-auto" />
           <h1 className="text-[18px] font-extrabold text-[#0F172A]">Care Pass Link Needed</h1>

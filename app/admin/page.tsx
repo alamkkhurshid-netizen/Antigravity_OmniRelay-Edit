@@ -13,7 +13,7 @@ export default async function AdminDashboardPage() {
   const { data: isOperator } = await supabase.rpc("is_oem_operator");
   if (!isOperator) {
     return (
-      <div className="flex h-screen items-center justify-center bg-slate-50">
+      <div className="flex h-dvh items-center justify-center bg-slate-50">
         <div className="text-center">
           <ShieldAlert className="mx-auto size-12 text-rose-500 mb-4" />
           <h1 className="text-2xl font-bold text-slate-900">Access Denied</h1>

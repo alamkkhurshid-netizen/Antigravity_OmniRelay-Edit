@@ -18,7 +18,7 @@ export default async function OemLayout({ children }: { children: React.ReactNod
   if (!isOperator) redirect("/app");
 
   return (
-    <div className="flex h-screen bg-slate-950 text-slate-100 selection:bg-[#1bc5a8]/30 selection:text-white">
+    <div className="flex h-dvh bg-slate-950 text-slate-100 selection:bg-[#1bc5a8]/30 selection:text-white">
       {/* Super-admin Sidebar */}
       <aside className="flex w-64 flex-col justify-between border-r border-slate-800 bg-slate-950 p-6">
         <div>

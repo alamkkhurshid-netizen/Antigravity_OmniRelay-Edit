@@ -795,7 +795,7 @@ export function SynthyconGuide({
 
       {open && (
         <aside
-          className="fixed bottom-4 right-4 z-[70] flex h-[min(640px,calc(100vh-2rem))] w-[min(420px,calc(100vw-2rem))] flex-col overflow-hidden rounded-[24px] border border-slate-200/80 bg-white/98 text-slate-900 shadow-2xl backdrop-blur-xl"
+          className="fixed bottom-4 right-4 z-[70] flex h-[min(640px,calc(100dvh-2rem))] w-[min(420px,calc(100vw-2rem))] flex-col overflow-hidden rounded-[24px] border border-slate-200/80 bg-white/98 text-slate-900 shadow-2xl backdrop-blur-xl"
           aria-label="Synthycon Guide"
         >
           {/* Header */}

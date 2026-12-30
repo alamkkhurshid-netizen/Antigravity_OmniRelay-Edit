@@ -79,9 +79,9 @@ export function NixtioShell({
   ];
 
   return (
-    <div className="min-h-screen bg-[#EAEBF6] text-[#0F172A] flex justify-center sm:py-5 sm:px-4">
+    <div className="min-h-dvh bg-[#EAEBF6] text-[#0F172A] flex justify-center sm:py-5 sm:px-4">
       <div
-        className={`relative w-full max-w-[430px] min-h-screen sm:min-h-[852px] sm:max-h-[910px] sm:rounded-[44px] sm:ring-[8px] sm:ring-white sm:shadow-[0_32px_72px_-22px_rgba(40,36,128,0.34)] flex flex-col overflow-hidden ${
+        className={`relative w-full max-w-[430px] min-h-dvh sm:min-h-[852px] sm:max-h-[910px] sm:rounded-[44px] sm:ring-[8px] sm:ring-white sm:shadow-[0_32px_72px_-22px_rgba(40,36,128,0.34)] flex flex-col overflow-hidden ${
           isHome
             ? "bg-gradient-to-b from-[#4442C9] via-[#7A6CF0] via-[44%] to-[#F4F6FB] to-[62%]"
             : "bg-[#F4F6FB]"
@@ -89,7 +89,7 @@ export function NixtioShell({
       >
         {/* Top Utility Header */}
         <header
-          className={`sticky top-0 z-30 px-5 pt-4 pb-2 transition-colors ${
+          className={`sticky top-0 z-30 px-5 pt-[max(1rem,env(safe-area-inset-top))] pb-2 transition-colors ${
             isHome
               ? "bg-transparent text-white"
               : "bg-[#F4F6FB]/95 backdrop-blur-md border-b border-slate-200/70 text-[#0F172A]"

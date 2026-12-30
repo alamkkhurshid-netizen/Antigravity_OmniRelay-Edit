@@ -8,7 +8,7 @@ export default async function FlowsPage() {
   if (!organization) return null;
 
   return (
-    <div className="flex h-[calc(100vh-6rem)] flex-col gap-6">
+    <div className="flex h-[calc(100dvh-6rem)] flex-col gap-6">
       <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between shrink-0">
         <div>
           <Link href="/app/retail" className="mb-3 inline-flex items-center gap-2 text-sm font-semibold text-slate-500 hover:text-slate-900 transition-colors">

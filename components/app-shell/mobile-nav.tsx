@@ -12,7 +12,7 @@ export interface MobileNavProps {
 export function MobileNav({ pathname, criticalCount, onOpenSidebar }: MobileNavProps) {
   return (
     <nav
-      className="fixed bottom-0 inset-x-0 z-40 flex items-center justify-around border-t border-slate-200 bg-white/95 px-1 py-1.5 backdrop-blur-md shadow-[0_-4px_20px_rgba(15,23,42,0.06)] lg:hidden"
+      className="fixed bottom-0 inset-x-0 z-40 flex items-center justify-around border-t border-slate-200 bg-white/95 px-1 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] backdrop-blur-md shadow-[0_-4px_20px_rgba(15,23,42,0.06)] lg:hidden"
       aria-label="Mobile quick navigation"
     >
       <Link

@@ -52,7 +52,7 @@ export function CtoWorkspace() {
   };
 
   return (
-    <main className="flex flex-col h-[calc(100vh-4rem)] max-w-4xl mx-auto p-6">
+    <main className="flex flex-col h-[calc(100dvh-4rem)] max-w-4xl mx-auto p-6">
       <section className="flex flex-col gap-4 rounded-2xl border border-slate-200/90 bg-white px-6 py-5 shadow-2xs mb-6 shrink-0">
         <div className="max-w-2xl">
           <span className="inline-flex items-center gap-2 rounded-full border border-[#2E37A4]/15 bg-[#EEF0FA] px-2.5 py-0.5 text-xs font-semibold tracking-wide text-[#2E37A4] uppercase">

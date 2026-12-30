@@ -384,16 +384,24 @@ export function UploadReportSheet({
           </div>
         </div>
         <div>
-          <label className="block text-[12px] font-bold text-slate-700 mb-1">File (Image or PDF)</label>
-          <input
-            type="file"
-            accept="image/*,.pdf"
-            onChange={(e) => onSelectFile(e.target.files?.[0] || null)}
-            className="w-full rounded-xl border border-dashed border-slate-300 bg-[#F8FAFC] px-3 py-2.5 text-[12px]"
-          />
-          {selectedFile && (
-            <p className="text-[11px] text-slate-500 mt-1 truncate">Selected: {selectedFile.name}</p>
-          )}
+          <span className="block text-[12px] font-bold text-slate-700 mb-1">File (Image or PDF)</span>
+          <label className="w-full flex items-center justify-between gap-2 rounded-xl border border-dashed border-slate-300 bg-[#F8FAFC] px-3 py-2.5 text-[12px] cursor-pointer hover:bg-slate-100 transition">
+            <span className="inline-flex items-center rounded-full bg-[#1B63F6] px-3 py-1 text-[11px] font-bold text-white shrink-0">
+              Choose File
+            </span>
+            <span className="truncate text-slate-600 font-medium">
+              {selectedFile ? selectedFile.name : "Tap to select Image or PDF"}
+            </span>
+            <input
+              type="file"
+              accept="image/*,.pdf"
+              onChange={(e) => {
+                onSelectFile(e.target.files?.[0] || null);
+                e.target.value = "";
+              }}
+              className="sr-only"
+            />
+          </label>
         </div>
         {error && <p className="text-[12px] font-semibold text-rose-600">{error}</p>}
         {success && <p className="text-[12px] font-semibold text-emerald-700">{success}</p>}

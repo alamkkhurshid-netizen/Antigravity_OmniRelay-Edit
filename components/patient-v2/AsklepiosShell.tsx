@@ -78,10 +78,10 @@ export function AsklepiosShell({
   ];
 
   return (
-    <div className="min-h-screen bg-[#E9EEF7] text-[#0F172A] flex justify-center sm:py-5 sm:px-4">
-      <div className="relative w-full max-w-[440px] min-h-screen sm:min-h-[860px] sm:max-h-[920px] sm:rounded-[34px] bg-[#F3F6FB] sm:border sm:border-slate-200/80 sm:shadow-[0_28px_70px_-20px_rgba(15,23,42,0.2)] flex flex-col overflow-hidden">
+    <div className="min-h-dvh bg-[#E9EEF7] text-[#0F172A] flex justify-center sm:py-5 sm:px-4">
+      <div className="relative w-full max-w-[440px] min-h-dvh sm:min-h-[860px] sm:max-h-[920px] sm:rounded-[34px] bg-[#F3F6FB] sm:border sm:border-slate-200/80 sm:shadow-[0_28px_70px_-20px_rgba(15,23,42,0.2)] flex flex-col overflow-hidden">
         {/* Top Clinical Light Header */}
-        <header className="sticky top-0 z-30 bg-[#F3F6FB]/95 backdrop-blur-md border-b border-slate-200/70 px-4 pt-3.5 pb-2.5">
+        <header className="sticky top-0 z-30 bg-[#F3F6FB]/95 backdrop-blur-md border-b border-slate-200/70 px-4 pt-[max(0.875rem,env(safe-area-inset-top))] pb-2.5">
           {isDemo && (
             <div className="mb-2 flex items-center justify-between gap-2 rounded-xl bg-amber-50 border border-amber-200/80 px-2.5 py-1 text-[11px] font-semibold text-amber-900">
               <span>Preview mode · Sample patient care workspace</span>
@@ -297,7 +297,7 @@ export function V2ModalSheet({
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4">
-      <div className="w-full max-w-[440px] max-h-[90vh] bg-white rounded-t-[28px] sm:rounded-[28px] border border-slate-200/80 shadow-2xl flex flex-col overflow-hidden">
+      <div className="w-full max-w-[440px] max-h-[90dvh] bg-white rounded-t-[28px] sm:rounded-[28px] border border-slate-200/80 shadow-2xl flex flex-col overflow-hidden pb-[env(safe-area-inset-bottom)]">
         <div className="flex items-start justify-between gap-3 px-5 pt-4 pb-3 border-b border-slate-100">
           <div className="min-w-0">
             <h3 className="text-[16px] font-extrabold text-[#0F172A] tracking-tight">{title}</h3>

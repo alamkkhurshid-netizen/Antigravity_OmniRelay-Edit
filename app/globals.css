@@ -85,14 +85,15 @@
   html {
     color-scheme: light only;
     scroll-behavior: smooth;
-    overscroll-behavior-y: none;
+    overscroll-behavior: none;
+    overflow-x: clip;
   }
 
   body {
     margin: 0;
     background: #fff;
     color: var(--ink);
-    overscroll-behavior-y: none;
+    overscroll-behavior: none;
     overflow-x: clip;
     font-family: var(--font-geist-sans), system-ui, sans-serif;
   }
@@ -107,8 +108,22 @@
     outline-offset: 3px;
   }
 
-  button, a, input, select, textarea {
+  button, a, input, select, textarea, [role="button"], [role="tab"] {
     -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+
+  button, [role="button"], [role="tab"], nav a {
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  @media (max-width: 768px) {
+    input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+    select,
+    textarea {
+      font-size: 16px !important;
+    }
   }
 
   @media (prefers-reduced-motion: reduce) {

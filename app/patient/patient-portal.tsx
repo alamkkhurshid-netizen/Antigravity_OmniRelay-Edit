@@ -3180,9 +3180,24 @@ export function PatientPortal({ token }: { token: string }) {
                         type="file"
                         ref={fileInputRef}
                         accept="image/*,application/pdf"
-                        onChange={(e) => setSelectedFile(e.target.files?.[0] || null)}
-                        className="w-full text-xs p-2 rounded-xl border border-dashed border-[#199A8E]/40 bg-[#E8F3F1]/40 file:mr-2 file:py-1 file:px-3 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-[#199A8E] file:text-white"
+                        onChange={(e) => {
+                          setSelectedFile(e.target.files?.[0] || null);
+                          e.target.value = "";
+                        }}
+                        className="hidden"
                       />
+                      <button
+                        type="button"
+                        onClick={() => fileInputRef.current?.click()}
+                        className="w-full flex items-center justify-between gap-2 text-xs p-2.5 rounded-xl border border-dashed border-[#199A8E]/40 bg-[#E8F3F1]/40 text-left hover:bg-[#E8F3F1]/70 transition cursor-pointer"
+                      >
+                        <span className="inline-flex items-center gap-1.5 rounded-full bg-[#199A8E] px-3 py-1 text-xs font-semibold text-white shrink-0">
+                          Choose File
+                        </span>
+                        <span className="truncate text-[#101623] font-medium">
+                          {selectedFile ? selectedFile.name : "Tap to select PDF, JPG, or PNG"}
+                        </span>
+                      </button>
                       <p className="text-[10px] text-[#5A6270] mt-1">Supports PDF, JPG, PNG up to 10MB.</p>
                     </div>
 

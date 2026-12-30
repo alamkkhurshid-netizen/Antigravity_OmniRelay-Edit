@@ -47,7 +47,7 @@ export function Sidebar({
   return (
     <aside
       id="workspace-navigation"
-      className={`fixed inset-y-0 left-0 z-50 flex h-dvh w-64 shrink-0 flex-col overflow-y-auto border-r border-slate-200/90 bg-white px-4 py-4 shadow-xl transition-transform duration-200 lg:sticky lg:top-0 lg:z-40 lg:h-screen lg:shadow-none lg:transition-[width,padding] ${
+      className={`fixed inset-y-0 left-0 z-50 flex h-dvh w-64 shrink-0 flex-col overflow-y-auto border-r border-slate-200/90 bg-white px-4 py-4 shadow-xl transition-transform duration-200 lg:sticky lg:top-0 lg:z-40 lg:h-dvh lg:shadow-none lg:transition-[width,padding] ${
         sidebarCollapsed ? "lg:w-20 lg:px-2.5" : "lg:w-64 lg:px-4"
       } ${
         mobileNavOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
