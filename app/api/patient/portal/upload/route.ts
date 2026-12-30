@@ -159,6 +159,19 @@ export async function POST(request: Request) {
       : "lab_report";
     const autoOcrEligible = docType === "lab_report" || docType === "imaging";
 
+    // Resolve a valid clinic actor user_id for `patient_documents.uploaded_by` (NOT NULL FK)
+    const { data: clinicActors } = await admin
+      .from("agents")
+      .select("user_id, extra")
+      .eq("organization_id", targetOrganizationId)
+      .eq("ai", false)
+      .not("user_id", "is", null)
+      .limit(20);
+    const ownerActor = (clinicActors ?? []).find(
+      (a) => String((a.extra as Record<string, unknown> | null)?.role || "") === "owner"
+    );
+    const fallbackUploaderId = String(ownerActor?.user_id || clinicActors?.[0]?.user_id || "").trim() || null;
+
     const baseDocPayload = {
       id: docId,
       organization_id: targetOrganizationId,
@@ -170,7 +183,7 @@ export async function POST(request: Request) {
       file_url: null,
       mime_type: sniffed.mime,
       file_size_bytes: file.size,
-      uploaded_by_patient: true,
+      ...(fallbackUploaderId ? { uploaded_by: fallbackUploaderId } : {}),
       ocr_status: autoOcrEligible ? "pending" : "none",
     };
 

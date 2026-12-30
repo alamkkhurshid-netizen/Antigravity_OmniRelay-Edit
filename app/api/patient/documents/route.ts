@@ -85,7 +85,7 @@ export async function GET(request: Request) {
 
     let docsQuery = await admin
       .from("patient_documents")
-      .select("id, title, document_type, storage_bucket, storage_path, mime_type, file_size_bytes, uploaded_by_patient, ocr_status, parsed_summary, abnormal_count, critical_flag, created_at")
+      .select("id, title, document_type, storage_bucket, storage_path, mime_type, file_size_bytes, ocr_status, parsed_summary, abnormal_count, critical_flag, created_at")
       .eq("organization_id", organization.id)
       .eq("patient_id", patientId)
       .order("created_at", { ascending: false });
@@ -93,7 +93,7 @@ export async function GET(request: Request) {
     if (docsQuery.error && /column|schema cache/i.test(docsQuery.error.message || "")) {
       docsQuery = (await admin
         .from("patient_documents")
-        .select("id, title, document_type, storage_bucket, storage_path, mime_type, file_size_bytes, uploaded_by_patient, created_at")
+        .select("id, title, document_type, storage_bucket, storage_path, mime_type, file_size_bytes, created_at")
         .eq("organization_id", organization.id)
         .eq("patient_id", patientId)
         .order("created_at", { ascending: false })) as typeof docsQuery;
@@ -125,7 +125,6 @@ export async function GET(request: Request) {
           file_url: signedUrl,
           mime_type: d.mime_type,
           file_size_bytes: d.file_size_bytes,
-          uploaded_by_patient: d.uploaded_by_patient,
           ocr_status: d.ocr_status ?? "none",
           parsed_summary: d.parsed_summary ?? null,
           abnormal_count: d.abnormal_count ?? 0,
@@ -250,7 +249,6 @@ export async function POST(request: Request) {
         organization_id: organization.id,
         patient_id: patientId,
         uploaded_by: user.id,
-        uploaded_by_patient: false,
         document_type: documentType,
         title,
         storage_bucket: uploadResult.storageBucket,
@@ -259,7 +257,7 @@ export async function POST(request: Request) {
         mime_type: sniffed.mime,
         file_size_bytes: file.size,
       })
-      .select("id, title, document_type, storage_path, mime_type, file_size_bytes, uploaded_by_patient, created_at")
+      .select("id, title, document_type, storage_path, mime_type, file_size_bytes, created_at")
       .single();
 
     if (insertError) {
