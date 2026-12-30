@@ -175,9 +175,10 @@ export async function POST(request: Request) {
   if (geminiKey && (!languageCode || (languageCode !== "en" && languageCode !== "hi"))) {
     const geminiPrimary = await callGeminiAudio();
     if (geminiPrimary) {
+      const cleaned = geminiPrimary.text.replace(/\s+/g, " ").trim();
       return NextResponse.json(
         {
-          transcript: geminiPrimary.text,
+          text: cleaned,
           modelUsed: geminiPrimary.modelUsed,
           languageCode: languageCode || "auto",
           mimeType: mime,
