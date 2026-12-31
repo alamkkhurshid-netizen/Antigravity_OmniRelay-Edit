@@ -8,7 +8,7 @@ import {
 import { getWalletPackById } from "@/lib/patient/ai-voice-reminders";
 import { isCashfreeConfigured, createCashfreeOrder } from "@/lib/billing/cashfree";
 
-const SCOPES = new Set(["all", "records"]);
+const SCOPES = new Set(["bookings", "all", "records"]);
 
 export async function POST(request: Request) {
   const admin = createServiceAdminClient();

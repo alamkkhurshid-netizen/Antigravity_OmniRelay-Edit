@@ -18,7 +18,7 @@ export async function GET(request: Request) {
   const session = await verifyPatientPortalSession(
     request,
     admin,
-    new Set(["records", "all"])
+    new Set(["bookings", "records", "all"])
   );
   if (!session) {
     return NextResponse.json({ error: "Session expired." }, { status: 401, headers: NO_STORE_HEADERS });

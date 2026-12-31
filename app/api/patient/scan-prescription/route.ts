@@ -142,7 +142,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Service unavailable." }, { status: 503, headers: HEADERS });
   }
 
-  const session = await verifyPatientPortalSession(request, admin, new Set(["records", "all"]));
+  const session = await verifyPatientPortalSession(request, admin, new Set(["bookings", "records", "all"]));
   if (!session) {
     return NextResponse.json({ error: "Valid session required." }, { status: 401, headers: HEADERS });
   }

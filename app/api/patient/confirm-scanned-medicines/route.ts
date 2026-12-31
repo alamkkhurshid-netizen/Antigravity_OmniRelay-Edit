@@ -83,7 +83,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Service unavailable." }, { status: 503, headers: NO_STORE_HEADERS });
   }
 
-  const session = await verifyPatientPortalSession(request, admin, new Set(["records", "all"]));
+  const session = await verifyPatientPortalSession(request, admin, new Set(["bookings", "records", "all"]));
   if (!session) {
     return NextResponse.json({ error: "Session expired." }, { status: 401, headers: NO_STORE_HEADERS });
   }

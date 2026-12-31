@@ -20,7 +20,7 @@ import {
   isLivePatientVoiceCallsEnabled,
 } from "@/lib/patient/ai-voice-dispatch";
 
-const SCOPES = new Set(["all", "records"]);
+const SCOPES = new Set(["bookings", "all", "records"]);
 const VALID_CATEGORIES = new Set<AiReminderCategory>(["wakeup", "workout", "medicine", "work_focus", "custom"]);
 const VALID_TONES = new Set<AiReminderTone>(["high_energy_coach", "calm_caregiver", "crisp_assistant"]);
 const VALID_MODES = new Set<Call2Mode>(["always_confirm", "retry_if_unconfirmed"]);

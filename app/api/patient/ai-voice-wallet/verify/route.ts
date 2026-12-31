@@ -8,7 +8,7 @@ import {
 } from "@/lib/patient/security";
 import { getCashfreeOrder, getCashfreeOrderPayments } from "@/lib/billing/cashfree";
 
-const SCOPES = new Set(["all", "records"]);
+const SCOPES = new Set(["bookings", "all", "records"]);
 
 function safeEqual(a: string, b: string) {
   if (a.length !== b.length) return false;
