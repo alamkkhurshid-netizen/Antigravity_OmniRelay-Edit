@@ -413,12 +413,20 @@ export async function performEmbeddedSignup(
 
   // Step 2: Subscribe to webhooks on customer WABA
   log.info("Step 2: Subscribe to webhooks on the customer's WABA", ctx);
+  const envSupabaseUrl = Deno.env.get("SUPABASE_URL")?.trim().replace(/\/+$/, "");
+  const effectiveCallbackUrl =
+    payload.callback_url?.trim() ||
+    (envSupabaseUrl ? `${envSupabaseUrl}/functions/v1/whatsapp-webhook` : undefined);
+  const effectiveVerifyToken =
+    payload.verify_token?.trim() ||
+    Deno.env.get("WHATSAPP_VERIFY_TOKEN")?.trim() ||
+    undefined;
   try {
     await postSubscribeToWebhooks(
       business_access_token,
       resolvedWabaId,
-      payload.callback_url,
-      payload.verify_token,
+      effectiveCallbackUrl,
+      effectiveVerifyToken,
     );
     if (runId) {
       await client
