@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { getWorkspace } from "@/lib/workspace";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { normalizeDoctorRegId } from "@/lib/network/reg-id";
 
 type DoctorImportRow = {
   doctor_name: string;
@@ -43,8 +45,10 @@ export async function POST(request: Request) {
     const body = (await request.json().catch(() => ({}))) as {
       rows?: unknown[];
       commit?: boolean;
+      allowMissingReg?: boolean;
       sourceFormat?: string;
     };
+    const allowMissingReg = Boolean(body.allowMissingReg);
 
     if (!Array.isArray(body.rows) || body.rows.length < 1 || body.rows.length > 200) {
       return NextResponse.json({ error: "Upload between 1 and 200 doctor rows." }, { status: 400 });
@@ -60,7 +64,8 @@ export async function POST(request: Request) {
       const chamber = String(r.chamber || "Chamber 1").trim();
 
       const qualifications = r.qualifications ? String(r.qualifications).trim() : null;
-      const registration_number = r.registration_number ? String(r.registration_number).trim() : null;
+      const rawReg = r.registration_number ? String(r.registration_number).trim() : "";
+      const registration_number = rawReg ? normalizeDoctorRegId(rawReg) : null;
       const parsedExp = typeof r.experience_years === "number" ? r.experience_years : parseInt(String(r.experience_years ?? ""), 10);
       const experience_years = !isNaN(parsedExp) && parsedExp >= 0 ? parsedExp : null;
 
@@ -132,6 +137,26 @@ export async function POST(request: Request) {
         slot_duration_minutes: slotDuration,
       };
     });
+
+    if (!allowMissingReg) {
+      const regErrors = sanitizedRows
+        .map((row, idx) =>
+          !row.registration_number || row.registration_number.length < 3
+            ? {
+                row: idx + 1,
+                message: `Missing Medical Registration Number for "${row.doctor_name || `Row ${idx + 1}`}". Registration number is used as the Doctor ID.`,
+              }
+            : null
+        )
+        .filter((e): e is { row: number; message: string } => Boolean(e));
+      if (regErrors.length > 0) {
+        return NextResponse.json({
+          valid: false,
+          committed: false,
+          errors: regErrors,
+        });
+      }
+    }
 
     // 2. Ensure all referenced chambers exist in business_locations
     const chamberNames = Array.from(new Set(sanitizedRows.map((r) => r.chamber)));
@@ -392,6 +417,52 @@ export async function POST(request: Request) {
             primary_department: true,
           });
         }
+      }
+
+      // Auto-provision / link canonical Doctor ID (Medical Registration Number) in Synthycon Network
+      try {
+        const admin = createAdminClient();
+        const phoneTail = (item.contact_phone || "").replace(/\D/g, "").slice(-6) || resourceId.slice(0, 6).toUpperCase();
+        const docCode = item.registration_number || `TEMP-${phoneTail}`;
+        let { data: netDoc } = await admin
+          .from("network_doctors")
+          .select("id, user_id")
+          .eq("doc_code", docCode)
+          .maybeSingle();
+
+        if (!netDoc) {
+          const { data: createdNetDoc } = await admin
+            .from("network_doctors")
+            .insert({
+              user_id: null,
+              doc_code: docCode,
+              full_name: item.doctor_name,
+              specialty: item.specialization || "General Medicine",
+              phone_e164: item.contact_phone || null,
+              email: item.contact_email || null,
+              claim_status: "unclaimed",
+            })
+            .select("id, user_id")
+            .maybeSingle();
+          netDoc = createdNetDoc;
+        }
+
+        if (netDoc?.id) {
+          await admin.from("doctor_clinic_links").upsert(
+            {
+              doctor_id: netDoc.id,
+              organization_id: organization.id,
+              resource_id: resourceId,
+              role: "visiting",
+              status: netDoc.user_id ? "pending" : "active",
+              payment_mode: "pay_at_clinic",
+              travel_buffer_mins: 30,
+            },
+            { onConflict: "doctor_id,organization_id" }
+          );
+        }
+      } catch {
+        // Non-fatal network link sync
       }
 
       // Check or create provider location assignment

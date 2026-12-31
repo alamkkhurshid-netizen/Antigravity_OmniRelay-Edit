@@ -98,9 +98,27 @@ export function VisitingConsultants({
                             {doc.experienceYears} yrs exp
                           </span>
                         )}
-                        {doc.registrationNumber && (
-                          <span className="inline-block rounded-md bg-slate-100 px-2 py-0.5 text-xs font-mono text-slate-500" title="Medical Registration Number">
-                            Reg: {doc.registrationNumber}
+                        {(doc.docCode || doc.registrationNumber) ? (
+                          <span
+                            className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-mono font-semibold border ${
+                              /^TEMP-/i.test(String(doc.docCode || ""))
+                                ? "bg-amber-50 text-amber-800 border-amber-200"
+                                : doc.claimStatus === "claimed"
+                                ? "bg-emerald-50 text-emerald-800 border-emerald-200"
+                                : "bg-indigo-50 text-indigo-800 border-indigo-200"
+                            }`}
+                            title="Canonical Doctor ID (Medical Registration Number)"
+                          >
+                            ID: {doc.docCode || doc.registrationNumber}
+                            {/^TEMP-/i.test(String(doc.docCode || ""))
+                              ? " · Reg Pending"
+                              : doc.claimStatus === "claimed"
+                              ? " · Connected"
+                              : " · Unclaimed"}
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center rounded-md bg-rose-50 border border-rose-200 px-2 py-0.5 text-[11px] font-semibold text-rose-700">
+                            Reg Missing
                           </span>
                         )}
                       </div>

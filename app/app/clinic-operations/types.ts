@@ -4,6 +4,8 @@ export type RegisteredConsultant = {
   specialization: string;
   qualifications?: string | null;
   registrationNumber?: string | null;
+  docCode?: string | null;
+  claimStatus?: string | null;
   experienceYears?: number | null;
   languages?: string[];
   biography?: string | null;

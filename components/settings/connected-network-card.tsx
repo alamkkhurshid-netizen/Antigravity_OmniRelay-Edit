@@ -33,6 +33,11 @@ export function ConnectedNetworkCard() {
   const [clnCodeInput, setClnCodeInput] = useState("");
   const [bufferWarningOpen, setBufferWarningOpen] = useState(false);
 
+  // Reg-based Doctor Claim state
+  const [regClaimInput, setRegClaimInput] = useState("");
+  const [regChallenge, setRegChallenge] = useState<{ token: string; maskedPhone: string; docCode: string } | null>(null);
+  const [regOtp, setRegOtp] = useState("");
+
   // New / CSV doctor auto-provisioning state
   const [showAddDoctor, setShowAddDoctor] = useState(false);
   const [newDocName, setNewDocName] = useState("");
@@ -163,15 +168,95 @@ export function ConnectedNetworkCard() {
                 My Chamber Link
               </a>
             </div>
+          ) : regChallenge ? (
+            <div className="flex flex-wrap items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5">
+              <span className="text-[11px] font-semibold text-emerald-900">
+                OTP sent to {regChallenge.maskedPhone} ({regChallenge.docCode})
+              </span>
+              <input
+                type="text"
+                inputMode="numeric"
+                maxLength={6}
+                value={regOtp}
+                onChange={(e) => setRegOtp(e.target.value.replace(/\D/g, ""))}
+                placeholder="6-digit OTP"
+                className="w-24 rounded-lg border border-emerald-300 bg-white px-2 py-1 text-xs font-mono"
+              />
+              <button
+                type="button"
+                disabled={busy || regOtp.length !== 6}
+                onClick={async () => {
+                  const res = await fetch("/api/network", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                      action: "claim_by_reg_verify_otp",
+                      challenge_token: regChallenge.token,
+                      otp: regOtp,
+                    }),
+                  });
+                  const json = await res.json().catch(() => ({}));
+                  if (!res.ok) {
+                    setStatusMsg(String(json.error || "Invalid OTP."));
+                  } else {
+                    setRegChallenge(null);
+                    setRegOtp("");
+                    setStatusMsg(`Doctor ID ${regChallenge.docCode} claimed & linked to your clinics!`);
+                    await loadNetwork();
+                  }
+                }}
+                className="rounded-lg bg-emerald-700 px-2.5 py-1 text-xs font-bold text-white hover:bg-emerald-800 cursor-pointer disabled:opacity-50"
+              >
+                Verify &amp; Claim
+              </button>
+            </div>
           ) : (
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => void postNetwork({ action: "register_doctor_profile" })}
-              className="px-3 py-1.5 rounded-lg bg-[#2E37A4] text-white text-xs font-bold hover:bg-[#076da0]"
-            >
-              + Generate My DOC-ID
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                type="text"
+                value={regClaimInput}
+                onChange={(e) => setRegClaimInput(e.target.value.toUpperCase())}
+                placeholder="Reg No. (e.g. WBMC-58412)"
+                className="w-44 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-mono"
+              />
+              <button
+                type="button"
+                disabled={busy}
+                onClick={async () => {
+                  const trimmed = regClaimInput.trim();
+                  if (!trimmed) {
+                    await postNetwork({ action: "register_doctor_profile" });
+                    return;
+                  }
+                  setBusy(true);
+                  setStatusMsg("");
+                  try {
+                    const res = await fetch("/api/network", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({ action: "claim_by_reg_request_otp", registration_number: trimmed }),
+                    });
+                    const json = await res.json().catch(() => ({}));
+                    if (res.status === 404) {
+                      await postNetwork({ action: "register_doctor_profile", registration_number: trimmed });
+                    } else if (!res.ok) {
+                      setStatusMsg(String(json.error || "Could not verify registration number."));
+                    } else {
+                      setRegChallenge({
+                        token: String(json.challenge_token),
+                        maskedPhone: String(json.masked_phone),
+                        docCode: String(json.doc_code),
+                      });
+                    }
+                  } finally {
+                    setBusy(false);
+                  }
+                }}
+                className="px-3 py-1.5 rounded-lg bg-[#2E37A4] text-white text-xs font-bold hover:bg-[#242c8a] cursor-pointer"
+              >
+                {regClaimInput.trim() ? "Claim by Reg No." : "+ Generate My DOC-ID"}
+              </button>
+            </div>
           )}
         </div>
       </div>

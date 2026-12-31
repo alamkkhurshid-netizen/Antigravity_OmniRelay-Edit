@@ -36,6 +36,7 @@ export function DoctorRosterImportModal({
   const [fileName, setFileName] = useState("");
   const [parseError, setParseError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [allowMissingReg, setAllowMissingReg] = useState(false);
   const [statusMessage, setStatusMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -95,6 +96,7 @@ export function DoctorRosterImportModal({
             slot_duration_minutes: r.slot_duration_minutes,
           })),
           commit: true,
+          allowMissingReg,
           sourceFormat: "excel_csv",
         }),
       });
@@ -258,7 +260,17 @@ export function DoctorRosterImportModal({
             </div>
 
             {/* Footer */}
-            <div className="flex items-center justify-end gap-3 border-t border-slate-100 bg-slate-50 px-6 py-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 bg-slate-50 px-6 py-4">
+              <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-600 cursor-pointer">
+                <input
+                  type="checkbox"
+                  className="h-4 w-4 rounded border-slate-300 text-teal-600"
+                  checked={allowMissingReg}
+                  onChange={(e) => setAllowMissingReg(e.target.checked)}
+                />
+                Allow missing Registration Number (assigns TEMP ID; Digital Rx locked until Reg added)
+              </label>
+              <div className="flex items-center gap-3 ml-auto">
               <button
                 type="button"
                 onClick={() => setOpen(false)}
@@ -282,6 +294,7 @@ export function DoctorRosterImportModal({
                   </>
                 )}
               </button>
+              </div>
             </div>
           </div>
         </div>

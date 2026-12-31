@@ -44,10 +44,14 @@ export function RosterPreviewTable({ rows }: RosterPreviewTableProps) {
                     </div>
                   )}
                   <div className="flex items-center gap-2 text-xs text-slate-400 font-normal mt-0.5">
-                    {row.registration_number && (
-                      <span className="flex items-center gap-0.5 text-slate-500">
-                        <ShieldCheck className="w-2.5 h-2.5 text-teal-600" />
-                        {row.registration_number}
+                    {row.registration_number ? (
+                      <span className="flex items-center gap-0.5 text-teal-700 font-semibold">
+                        <ShieldCheck className="w-3 h-3 text-teal-600" />
+                        ID: {row.registration_number}
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center rounded bg-rose-50 border border-rose-200 px-1.5 py-0.5 text-[10px] font-bold text-rose-700">
+                        Reg Missing (Required)
                       </span>
                     )}
                     {row.experience_years !== null && row.experience_years !== undefined && (

@@ -1,7 +1,10 @@
+import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { ACTIVE_ORG_COOKIE, getWorkspace, requireClinicMember } from "@/lib/workspace";
 import { queueDoctorWhatsAppMessage } from "@/lib/network/doctor-whatsapp";
+import { normalizeDoctorRegId } from "@/lib/network/reg-id";
+import { dispatchSynthyconAuthOtp, normalizePlatformWhatsappDigits } from "@/lib/whatsapp/platform-otp";
 import { supabaseUrl } from "@/lib/supabase/config";
 import { UUID_RE } from "@/lib/patient/security";
 
@@ -94,6 +97,7 @@ export async function POST(request: Request) {
     const specialty = String(body.specialty ?? "General Medicine").trim();
     const phone = String(body.phone_e164 ?? "").trim() || null;
     const personalBotActive = Boolean(body.personal_bot_active ?? false);
+    const regCode = normalizeDoctorRegId(String(body.registration_number ?? ""));
 
     const { data: existing } = await db
       .from("network_doctors")
@@ -118,21 +122,153 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: true, doctor: updated });
     }
 
+    if (regCode) {
+      const { data: byReg } = await db
+        .from("network_doctors")
+        .select("*")
+        .eq("doc_code", regCode)
+        .maybeSingle();
+      if (byReg) {
+        if (byReg.user_id && byReg.user_id !== user.id) {
+          return NextResponse.json(
+            { error: `Registration Number ${regCode} is already claimed by another doctor account.` },
+            { status: 409 }
+          );
+        }
+        if (byReg.phone_e164) {
+          return NextResponse.json(
+            {
+              error: `Doctor ID ${regCode} is linked to a clinic with a registered WhatsApp number. Verify via WhatsApp OTP to claim it.`,
+              requires_otp: true,
+              doc_code: regCode,
+            },
+            { status: 403 }
+          );
+        }
+        const { data: claimed, error: claimErr } = await db
+          .from("network_doctors")
+          .update({
+            user_id: user.id,
+            claim_status: "claimed",
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", byReg.id)
+          .select("*")
+          .single();
+        if (claimErr) return NextResponse.json({ error: claimErr.message }, { status: 409 });
+        return NextResponse.json({ ok: true, doctor: claimed });
+      }
+    }
+
     const { data: created, error } = await db
       .from("network_doctors")
       .insert({
         user_id: user.id,
-        doc_code: "",
+        doc_code: regCode || "",
         full_name: fullName,
         specialty,
         phone_e164: phone,
         personal_bot_active: personalBotActive,
+        claim_status: "claimed",
       })
       .select("*")
       .single();
 
     if (error) return NextResponse.json({ error: error.message }, { status: 409 });
     return NextResponse.json({ ok: true, doctor: created });
+  }
+
+  if (action === "claim_by_reg_request_otp") {
+    const regCode = normalizeDoctorRegId(String(body.registration_number ?? body.doc_code ?? ""));
+    if (!regCode || regCode.length < 3) {
+      return NextResponse.json({ error: "Enter a valid Medical Registration Number (e.g. WBMC-58412)." }, { status: 400 });
+    }
+    const { data: doc } = await db
+      .from("network_doctors")
+      .select("id, doc_code, full_name, phone_e164, user_id")
+      .eq("doc_code", regCode)
+      .maybeSingle();
+    if (!doc) {
+      return NextResponse.json(
+        { error: `No clinic roster has registered ${regCode} yet. You can still register it directly as your new Doctor ID.` },
+        { status: 404 }
+      );
+    }
+    if (doc.user_id && doc.user_id !== user.id) {
+      return NextResponse.json({ error: `${regCode} is already claimed by another account.` }, { status: 409 });
+    }
+    const normPhone = normalizePlatformWhatsappDigits(String(doc.phone_e164 || ""));
+    if (!normPhone.valid) {
+      return NextResponse.json(
+        { error: `No valid WhatsApp number is recorded for ${regCode}. Ask your clinic to add your phone first.` },
+        { status: 400 }
+      );
+    }
+
+    const otpCode = String(crypto.randomInt(100000, 1000000));
+    const expiresAt = Date.now() + 10 * 60 * 1000;
+    const secret = process.env.SUPABASE_SECRET_KEY || process.env.SANDBOX_SIGNING_SECRET || "synthycon-reg-claim";
+    const sig = crypto
+      .createHmac("sha256", secret)
+      .update(`${user.id}:${doc.id}:${regCode}:${otpCode}:${expiresAt}`)
+      .digest("hex");
+    const challengeToken = `${doc.id}|${regCode}|${expiresAt}|${sig}`;
+
+    const otpRes = await dispatchSynthyconAuthOtp({
+      admin: db,
+      toDigits: normPhone.digits,
+      otpCode,
+      purposeLabel: `Doctor ID Claim (${regCode})`,
+    });
+    if (!otpRes.ok) {
+      return NextResponse.json({ error: otpRes.error || "Could not send WhatsApp OTP." }, { status: 502 });
+    }
+
+    return NextResponse.json({
+      ok: true,
+      challenge_token: challengeToken,
+      masked_phone: normPhone.masked,
+      doctor_name: doc.full_name,
+      doc_code: regCode,
+    });
+  }
+
+  if (action === "claim_by_reg_verify_otp") {
+    const challengeToken = String(body.challenge_token ?? "");
+    const otp = String(body.otp ?? "").trim();
+    const parts = challengeToken.split("|");
+    if (parts.length !== 4 || !/^\d{6}$/.test(otp)) {
+      return NextResponse.json({ error: "Invalid OTP or challenge token." }, { status: 400 });
+    }
+    const [docId, regCode, expStr, sig] = parts;
+    const expiresAt = Number(expStr);
+    if (!Number.isFinite(expiresAt) || expiresAt < Date.now()) {
+      return NextResponse.json({ error: "OTP expired. Please request a new code." }, { status: 400 });
+    }
+    const secret = process.env.SUPABASE_SECRET_KEY || process.env.SANDBOX_SIGNING_SECRET || "synthycon-reg-claim";
+    const expectedSig = crypto
+      .createHmac("sha256", secret)
+      .update(`${user.id}:${docId}:${regCode}:${otp}:${expiresAt}`)
+      .digest("hex");
+    if (sig !== expectedSig) {
+      return NextResponse.json({ error: "Invalid 6-digit OTP code." }, { status: 400 });
+    }
+
+    const { data: claimed, error: claimErr } = await db
+      .from("network_doctors")
+      .update({
+        user_id: user.id,
+        claim_status: "claimed",
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", docId)
+      .is("user_id", null)
+      .select("*")
+      .single();
+    if (claimErr || !claimed) {
+      return NextResponse.json({ error: claimErr?.message || "Could not claim Doctor ID." }, { status: 409 });
+    }
+    return NextResponse.json({ ok: true, doctor: claimed });
   }
 
   if (action === "lookup_doc_by_code") {

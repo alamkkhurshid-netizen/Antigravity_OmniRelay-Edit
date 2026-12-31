@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getWorkspace } from "@/lib/workspace";
+import { normalizeDoctorRegId } from "@/lib/network/reg-id";
 import { resolveActiveBranch } from "@/lib/workspace-branch";
 
 const datePattern = /^\d{4}-\d{2}-\d{2}$/;
@@ -104,6 +105,7 @@ export async function GET(request: Request) {
     { data: exceptions },
     { data: allResources },
     { data: allLocations },
+    { data: networkLinks },
   ] = await Promise.all([
     rulesQ,
     apptsQ,
@@ -144,7 +146,22 @@ export async function GET(request: Request) {
       .eq("organization_id", organization.id)
       .eq("active", true)
       .order("name"),
+    supabase
+      .from("doctor_clinic_links")
+      .select("resource_id, doctor:network_doctors(doc_code, claim_status)")
+      .eq("organization_id", organization.id),
   ]);
+  const networkMap = new Map<string, { docCode: string | null; claimStatus: string | null }>();
+  for (const nl of (networkLinks ?? []) as Array<{ resource_id: string | null; doctor: { doc_code?: string; claim_status?: string } | Array<{ doc_code?: string; claim_status?: string }> | null }>) {
+    if (!nl.resource_id) continue;
+    const doc = Array.isArray(nl.doctor) ? nl.doctor[0] : nl.doctor;
+    if (doc?.doc_code) {
+      networkMap.set(String(nl.resource_id), {
+        docCode: String(doc.doc_code),
+        claimStatus: doc.claim_status ? String(doc.claim_status) : null,
+      });
+    }
+  }
   const typedRules = (rules ?? []) as unknown as AvailabilityRecord[];
   const typedDispatches = (dispatches ?? []) as unknown as DispatchRecord[];
   const typedLinks = (departmentLinks ?? []) as unknown as DepartmentLink[];
@@ -284,12 +301,17 @@ export async function GET(request: Request) {
 
     const chambers = [...new Set(shifts.map((s) => s.chamber))];
 
+    const netInfo = networkMap.get(String(res.id));
+    const fallbackReg = profile?.registration_number ? normalizeDoctorRegId(profile.registration_number) : null;
+
     return {
       id: res.id,
       name: res.name,
       specialization: profile?.specialization ?? "General",
       qualifications: profile?.qualifications ?? null,
       registrationNumber: profile?.registration_number ?? null,
+      docCode: netInfo?.docCode ?? fallbackReg,
+      claimStatus: netInfo?.claimStatus ?? "unclaimed",
       experienceYears: profile?.experience_years ?? null,
       languages: Array.isArray(profile?.languages) ? profile.languages : [],
       biography: profile?.biography ?? null,
