@@ -1,15 +1,4 @@
-import { FooterSection, EcosystemTrustStrip } from "@/components/landing";
-import { EditorialNavbar } from "@/components/landing/home-editorial";
-import {
-  ClinicEditorialHero,
-  ClinicIntelligenceGrid,
-  ClinicDashboardPreview,
-  ClinicPatientJourneySection,
-  ClinicCarePassShowcase,
-  ClinicEditorialPricing,
-  ClinicTrustAndFaqSection,
-} from "@/components/clinics/clinics-editorial";
-import { CLINIC_FAQS } from "@/lib/clinic-pillars-data";
+import { ConnectedClinicsPage } from "@/components/clinics/connected/ConnectedClinicsPage";
 
 export const metadata = {
   title: "Synthycon for Clinics & Hospitals — Voice AI, WhatsApp Flow & Growth OS",
@@ -74,18 +63,9 @@ const clinicsGraph = graph([
 
 export default function ClinicsPage() {
   return (
-    <main id="main-content" className="min-h-screen bg-[#FAF7F2] text-[#0B1F3A] font-sans selection:bg-[#F97316]/20 selection:text-[#0B1F3A]">
+    <>
       <JsonLd data={clinicsGraph} />
-      <EditorialNavbar />
-      <ClinicEditorialHero />
-      <ClinicIntelligenceGrid />
-      <ClinicDashboardPreview />
-      <ClinicPatientJourneySection />
-      <ClinicCarePassShowcase />
-      <ClinicEditorialPricing />
-      <ClinicTrustAndFaqSection />
-      <EcosystemTrustStrip variant="warm" />
-      <FooterSection />
-    </main>
+      <ConnectedClinicsPage />
+    </>
   );
 }
