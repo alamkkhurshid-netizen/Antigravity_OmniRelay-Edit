@@ -141,7 +141,14 @@ type VoiceFollowUp = {
   sos_condition?: string | null;
 };
 
-export function PatientDirectory({patients,appointments,encounters,prescriptions,documents,consentEvents,tasks,carePlans,carePlanReminders,staff,guardianLinks,doctors=[],locations=[],carePassSummaries=[],canManageFamily,nowIso}:{patients:Patient[];appointments:PatientAppointment[];encounters:PatientEncounter[];prescriptions:Prescription[];documents:PatientDocument[];consentEvents:PatientConsentEvent[];tasks:PatientCareTask[];carePlans:PatientCarePlan[];carePlanReminders:CarePlanReminder[];staff:ClinicStaff[];guardianLinks:PatientGuardianLink[];doctors?:{id:string;name:string;specialization?:string|null}[];locations?:{id:string;name:string}[];carePassSummaries?:PatientCarePassSummary[];canManageFamily:boolean;nowIso:string}) {
+export interface PatientDirectoryDrawerOnlyMode {
+  initialAppointmentId?: string;
+  initialDoctorName?: string;
+  onClose: () => void;
+  onAppointmentCompleted?: (appointmentId: string) => void;
+}
+
+export function PatientDirectory({patients,appointments,encounters,prescriptions,documents,consentEvents,tasks,carePlans,carePlanReminders,staff,guardianLinks,doctors=[],locations=[],carePassSummaries=[],canManageFamily,nowIso,drawerOnlyMode}:{patients:Patient[];appointments:PatientAppointment[];encounters:PatientEncounter[];prescriptions:Prescription[];documents:PatientDocument[];consentEvents:PatientConsentEvent[];tasks:PatientCareTask[];carePlans:PatientCarePlan[];carePlanReminders:CarePlanReminder[];staff:ClinicStaff[];guardianLinks:PatientGuardianLink[];doctors?:{id:string;name:string;specialization?:string|null}[];locations?:{id:string;name:string}[];carePassSummaries?:PatientCarePassSummary[];canManageFamily:boolean;nowIso:string;drawerOnlyMode?:PatientDirectoryDrawerOnlyMode}) {
   const [docRemarkDrafts,setDocRemarkDrafts]=useState<Record<string,string>>({});
   const [savingRemarkId,setSavingRemarkId]=useState<string|null>(null);
   const carePassByPatient=useMemo(()=>new Map(carePassSummaries.map((c)=>[c.patient_id,c])),[carePassSummaries]);
@@ -159,9 +166,9 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
   const [doctorFilter,setDoctorFilter]=useState("");
   const [chamberFilter,setChamberFilter]=useState("");
   const [dateFilter,setDateFilter]=useState("");
-  const [activeId,setActiveId]=useState<string|null>(null);
+  const [activeId,setActiveId]=useState<string|null>(drawerOnlyMode?(patients[0]?.id??null):null);
   const [editing,setEditing]=useState(false);
-  const [recording,setRecording]=useState(false);
+  const [recording,setRecording]=useState(Boolean(drawerOnlyMode));
   const [prescribing,setPrescribing]=useState(false);
   const [uploading,setUploading]=useState(false);
   const [creatingTask,setCreatingTask]=useState(false);
@@ -204,7 +211,7 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
   const [notice,setNotice]=useState("");
   const [issuedPrescriptionId,setIssuedPrescriptionId]=useState<string|null>(null);
   const [encounterFollowUpAt,setEncounterFollowUpAt]=useState("");
-  const [encounterDoctorName,setEncounterDoctorName]=useState("");
+  const [encounterDoctorName,setEncounterDoctorName]=useState(drawerOnlyMode?.initialDoctorName??"");
   const [encounterDiagnosis,setEncounterDiagnosis]=useState("");
   const [encounterClinicalNote,setEncounterClinicalNote]=useState("");
   const [encounterTreatmentPlan,setEncounterTreatmentPlan]=useState("");
@@ -362,9 +369,13 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
         preferredLanguage:encounterPreferredLang,
       },
     })});
-    const result=await response.json().catch(()=>({})) as {encounter?:PatientEncounter;reminderCreated?:boolean;labReminderCreated?:boolean;followupId?:string|null;followupDeduplicated?:boolean;careTaskCreated?:boolean;warning?:string|null;error?:string};
+    const result=await response.json().catch(()=>({})) as {encounter?:PatientEncounter;appointmentCompleted?:boolean;carePassUrl?:string|null;reminderCreated?:boolean;labReminderCreated?:boolean;followupId?:string|null;followupDeduplicated?:boolean;careTaskCreated?:boolean;warning?:string|null;error?:string};
     if(!response.ok||!result.encounter)setError(result.error??"Clinical record could not be saved.");
     else{
+      const savedApptId=String(data.get("appointmentId")||"");
+      if(result.appointmentCompleted&&savedApptId){
+        drawerOnlyMode?.onAppointmentCompleted?.(savedApptId);
+      }
       setEncounterRows((current)=>[result.encounter!,...current]);
       setRecording(false);setEncounterFollowUpAt("");setEncounterDoctorName("");
       setEncounterDiagnosis("");setEncounterClinicalNote("");setEncounterTreatmentPlan("");
@@ -374,6 +385,8 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
         fetch(`/api/followups?patientId=${encodeURIComponent(active.id)}`).then((r)=>r.json()).then((d:{followups?:VoiceFollowUp[]})=>{if(Array.isArray(d.followups))setVoiceFollowups(d.followups);}).catch(()=>{});
       }
       const scheduledBits=[
+        result.appointmentCompleted?"Appointment marked completed":"",
+        result.carePassUrl?"3D Care Pass ready":"",
         result.followupId?(result.followupDeduplicated?"Existing follow-up kept (deduped)":"Day N-1 AI Voice booking queued"):"",
         result.reminderCreated?"WA reminder queued":"",
         result.labReminderCreated?"Lab prep reminder queued":"",
@@ -1029,7 +1042,9 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
     setSaving(false);
   }
 
-  return <main className="mx-auto grid max-w-[1400px] gap-5 pb-16 pt-2">
+  const closeActiveDrawer=()=>drawerOnlyMode?drawerOnlyMode.onClose():setActiveId(null);
+
+  return <>{!drawerOnlyMode&&<main className="mx-auto grid max-w-[1400px] gap-5 pb-16 pt-2">
     {/* 1. Header Strip - Preclinic Elevated */}
     <section className="flex flex-col gap-4 rounded-2xl border border-slate-200/90 bg-white px-6 py-5 shadow-2xs xl:grid xl:grid-cols-[1fr_minmax(280px,.4fr)] xl:items-center xl:gap-6">
       <div className="max-w-2xl">
@@ -1216,7 +1231,8 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
         </div>
       </div>}
     </section>
-    {active&&<div className="fixed inset-0 z-50 flex justify-end bg-slate-950/55 backdrop-blur-xs" onClick={()=>setActiveId(null)}>
+  </main>}
+    {active&&<div className={`fixed inset-0 ${drawerOnlyMode?"z-[75]":"z-50"} flex justify-end bg-slate-950/55 backdrop-blur-xs`} onClick={closeActiveDrawer}>
       <aside className="flex h-full w-full max-w-[780px] flex-col overflow-hidden border-l border-slate-200 bg-slate-50 shadow-2xl" onClick={(event)=>event.stopPropagation()}>
         {/* Patient Drawer Header */}
         <header className="relative shrink-0 border-b border-slate-200 bg-white px-5 py-4 text-slate-900">
@@ -1278,7 +1294,7 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
               </button>
               <button
                 type="button"
-                onClick={()=>setActiveId(null)}
+                onClick={closeActiveDrawer}
                 aria-label="Close patient"
                 className="grid size-9 place-items-center rounded-xl border border-slate-200 bg-white text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 cursor-pointer"
               >
@@ -1477,7 +1493,7 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
                   </div>
                 </div>
               )}
-              <label className={labelCls}>Linked appointment<select name="appointmentId" defaultValue="" className={inputCls}><option value="">No linked appointment</option>{timeline.map((item)=><option key={item.id} value={item.id}>{dateLabel(item.starts_at)} · {item.service?.name||"Appointment"}</option>)}</select></label>
+              <label className={labelCls}>Linked appointment<select name="appointmentId" defaultValue={drawerOnlyMode?.initialAppointmentId??""} className={inputCls}><option value="">No linked appointment</option>{timeline.map((item)=><option key={item.id} value={item.id}>{dateLabel(item.starts_at)} · {item.service?.name||"Appointment"}</option>)}</select></label>
               <label className={labelCls}>Diagnosis / assessment<input name="diagnosis" value={encounterDiagnosis} onChange={(e)=>setEncounterDiagnosis(e.target.value)} placeholder="e.g. Type 2 diabetes review" className={inputCls}/></label>
               <label className={labelCls}>Clinical note<textarea name="clinicalNote" rows={3} value={encounterClinicalNote} onChange={(e)=>setEncounterClinicalNote(e.target.value)} placeholder="Symptoms, observations and outcome" required className={textareaCls}/></label>
               <label className={labelCls}>Treatment plan<textarea name="treatmentPlan" rows={2} value={encounterTreatmentPlan} onChange={(e)=>setEncounterTreatmentPlan(e.target.value)} placeholder="Medication, tests or care instructions" className={textareaCls}/></label>
@@ -2738,5 +2754,5 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
         onConfirm={(confirmedItems)=>void confirmCrmDigitizedRx(confirmedItems)}
       />
     )}
-  </main>;
+  </>;
 }

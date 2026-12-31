@@ -201,8 +201,54 @@ export async function POST(request: Request) {
   }
   const warning = warningParts.length > 0 ? warningParts.join(" ") : null;
 
+  let appointmentCompleted = false;
+  let carePassUrl: string | null = null;
+  if (appointmentId) {
+    try {
+      const { data: apptRow } = await supabase
+        .from("appointments")
+        .select("id,status")
+        .eq("id", appointmentId)
+        .eq("organization_id", organization.id)
+        .maybeSingle();
+      if (apptRow && ["pending", "confirmed", "arrived", "in_consultation"].includes(apptRow.status)) {
+        const { error: statusErr } = await supabase.rpc("update_appointment_status", {
+          p_organization_id: organization.id,
+          p_appointment_id: appointmentId,
+          p_next_status: "completed",
+        });
+        if (!statusErr) {
+          appointmentCompleted = true;
+        }
+      } else if (apptRow?.status === "completed") {
+        appointmentCompleted = true;
+      }
+    } catch {
+      // Non-fatal appointment completion
+    }
+
+    if (patient.phone && patient.care_communications_consent) {
+      try {
+        const { data: careAccess } = await supabase.rpc("create_patient_portal_session", {
+          p_organization_id: organization.id,
+          p_phone: patient.phone,
+          p_conversation_id: null,
+          p_scope: "all",
+        });
+        if (careAccess?.token) {
+          const base = (process.env.NEXT_PUBLIC_APP_URL || "https://synthycon.com").trim().replace(/\/+$/, "");
+          carePassUrl = `${base}/patient/v3?token=${careAccess.token}`;
+        }
+      } catch {
+        // Non-fatal Care Pass session generation
+      }
+    }
+  }
+
   return NextResponse.json({
     encounter,
+    appointmentCompleted,
+    carePassUrl,
     reminderCreated: autoRes.reminderCreated,
     labReminderCreated: autoRes.labReminderCreated,
     followupId: autoRes.followupId,

@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { BookingShare } from "./booking-share";
 import { WorkspaceHero } from "@/components/workspace-hero";
 import { NotificationOperations } from "@/components/appointments/notification-operations";
@@ -14,6 +15,7 @@ import { DisruptionPanel } from "@/components/appointments/disruption-panel";
 import { CalendarView } from "@/components/appointments/calendar-view";
 import { AppointmentDrawer } from "@/components/appointments/appointment-drawer";
 import { ClinicalModal } from "@/components/appointments/clinical-modal";
+import { PatientDirectory } from "@/app/app/contacts/patient-directory";
 import { addDays, timeLabel } from "./utils";
 
 export function AppointmentManager({
@@ -22,6 +24,31 @@ export function AppointmentManager({
 }: {
   organizationId: string; organizationName: string; businessCategory: string; locations: Location[]; services: Service[]; resources: Resource[]; appointments: Appointment[]; availability: Availability[]; exceptions: ScheduleException[]; reminders: Reminder[]; bookingSlug: string; whatsappNumber: string; reminderCount: number; nowIso: string; providerDepartments: Array<{ resource_id: string; department_id: string }>;
 }) {
+  const router = useRouter();
+  const [startingConsultation, setStartingConsultation] = useState(false);
+  const [consultationPayload, setConsultationPayload] = useState<any>(null);
+  const [consultationAppointmentId, setConsultationAppointmentId] = useState<string | null>(null);
+
+  async function handleStartConsultation(appt: Appointment) {
+    if (startingConsultation) return;
+    setStartingConsultation(true);
+    try {
+      if (appt.status === "arrived") {
+        await state.updateStatus(appt.id, "in_consultation");
+      }
+      const res = await fetch(`/api/contacts/patient-drawer?appointmentId=${encodeURIComponent(appt.id)}`, {
+        cache: "no-store",
+      });
+      const json = await res.json().catch(() => null);
+      if (res.ok && json?.patients?.length) {
+        setConsultationAppointmentId(appt.id);
+        setConsultationPayload(json);
+      }
+    } finally {
+      setStartingConsultation(false);
+    }
+  }
+
   const state = useAppointments(
     organizationId, locations, services, resources, appointments, availability, exceptions, nowIso, providerDepartments
   );
@@ -178,7 +205,31 @@ export function AppointmentManager({
           rescheduleDate={state.rescheduleDate} setRescheduleDate={state.setRescheduleDate}
           rescheduleSlot={state.rescheduleSlot} setRescheduleSlot={state.setRescheduleSlot} rescheduleSlots={state.rescheduleSlots} rescheduleAppointment={state.rescheduleAppointment}
           substituteResourceId={state.substituteResourceId} substituteDate={state.substituteDate} substituteSlot={state.substituteSlot} substituteSlots={state.substituteSlots} assignSubstitute={state.assignSubstitute}
+          onStartConsultation={handleStartConsultation}
+          startingConsultation={startingConsultation}
           busy={state.busy} message={state.message}
+        />
+      )}
+
+      {consultationPayload && consultationAppointmentId && (
+        <PatientDirectory
+          {...consultationPayload}
+          drawerOnlyMode={{
+            initialAppointmentId: consultationAppointmentId,
+            initialDoctorName: consultationPayload.initialDoctorName || "",
+            onClose: () => {
+              setConsultationPayload(null);
+              setConsultationAppointmentId(null);
+            },
+            onAppointmentCompleted: (completedId: string) => {
+              state.setActiveAppointment(
+                state.activeAppointment && state.activeAppointment.id === completedId
+                  ? { ...state.activeAppointment, status: "completed" }
+                  : state.activeAppointment
+              );
+              router.refresh();
+            },
+          }}
         />
       )}
 

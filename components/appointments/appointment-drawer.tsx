@@ -49,6 +49,8 @@ interface AppointmentDrawerProps {
   substituteSlot: string;
   substituteSlots: Array<{ iso: string; label: string; period: string }>;
   assignSubstitute: () => void;
+  onStartConsultation?: (appointment: Appointment) => void;
+  startingConsultation?: boolean;
   busy: boolean;
   message: string;
 }
@@ -88,6 +90,7 @@ export function AppointmentDrawer({
   today,
   rescheduleDate, setRescheduleDate, rescheduleSlot, setRescheduleSlot, rescheduleSlots, rescheduleAppointment,
   substituteResourceId, substituteDate, substituteSlot, substituteSlots, assignSubstitute,
+  onStartConsultation, startingConsultation = false,
   busy, message
 }: AppointmentDrawerProps) {
   const [activeTab, setActiveTab] = useState<"details" | "vault" | "whatsapp">("details");
@@ -480,7 +483,16 @@ export function AppointmentDrawer({
                 <div className="lifecycle-actions">
                   {activeAppointment.status === "pending" && <button onClick={() => updateStatus(activeAppointment.id, "confirmed")} disabled={busy}>Confirm</button>}
                   {activeAppointment.status === "confirmed" && <button onClick={() => updateStatus(activeAppointment.id, "arrived")} disabled={busy}>Mark arrived</button>}
-                  {activeAppointment.status === "arrived" && <button onClick={() => updateStatus(activeAppointment.id, "in_consultation")} disabled={busy}>Start consultation</button>}
+                  {["confirmed", "arrived", "in_consultation"].includes(activeAppointment.status) && onStartConsultation && (
+                    <button
+                      type="button"
+                      onClick={() => onStartConsultation(activeAppointment)}
+                      disabled={busy || startingConsultation}
+                      className="!bg-[#2E37A4] !text-white !border-[#2E37A4] hover:!bg-[#232a82]"
+                    >
+                      {startingConsultation ? "Opening Consultation…" : "Start Consultation"}
+                    </button>
+                  )}
                   {["confirmed", "arrived", "in_consultation"].includes(activeAppointment.status) && <button onClick={() => updateStatus(activeAppointment.id, "completed")} disabled={busy}>Complete & document</button>}
                   {["confirmed"].includes(activeAppointment.status) && <button onClick={() => updateStatus(activeAppointment.id, "no_show")} disabled={busy}>Mark no-show</button>}
                 </div>

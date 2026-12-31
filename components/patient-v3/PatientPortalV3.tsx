@@ -204,6 +204,68 @@ export function PatientPortalV3({ token }: { token: string }) {
   const [chatError, setChatError] = useState("");
   const chatEndRef = useRef<HTMLDivElement | null>(null);
 
+  // Legal T&C acceptance gate + PWA Install + Classic View Toggler
+  const [tcReady, setTcReady] = useState(false);
+  const [tcAccepted, setTcAccepted] = useState(false);
+  const [tcChecked, setTcChecked] = useState(false);
+  const [deferredInstallPrompt, setDeferredInstallPrompt] = useState<any>(null);
+  const [isStandalonePwa, setIsStandalonePwa] = useState(false);
+  const [isIosSafari, setIsIosSafari] = useState(false);
+  const [iosInstallHelpOpen, setIosInstallHelpOpen] = useState(false);
+
+  const tcStorageKey = `synthycon_patient_tc_v1_${token ? token.slice(0, 12) : "default"}`;
+
+  useEffect(() => {
+    try {
+      const savedTc = window.localStorage.getItem(tcStorageKey);
+      if (savedTc === "accepted") {
+        setTcAccepted(true);
+      }
+    } catch {
+      // ignore storage failure
+    } finally {
+      setTcReady(true);
+    }
+
+    const standalone =
+      window.matchMedia?.("(display-mode: standalone)")?.matches ||
+      Boolean((window.navigator as { standalone?: boolean }).standalone);
+    setIsStandalonePwa(Boolean(standalone));
+    setIsIosSafari(/iphone|ipad|ipod/i.test(window.navigator.userAgent || ""));
+
+    const onBeforeInstall = (e: Event) => {
+      e.preventDefault();
+      setDeferredInstallPrompt(e);
+    };
+    window.addEventListener("beforeinstallprompt", onBeforeInstall);
+    return () => window.removeEventListener("beforeinstallprompt", onBeforeInstall);
+  }, [tcStorageKey]);
+
+  async function handlePwaInstallClick() {
+    if (deferredInstallPrompt && typeof deferredInstallPrompt.prompt === "function") {
+      try {
+        await deferredInstallPrompt.prompt();
+        await deferredInstallPrompt.userChoice?.catch(() => null);
+        setDeferredInstallPrompt(null);
+        return;
+      } catch {
+        // fallback to instructions
+      }
+    }
+    setIosInstallHelpOpen(true);
+  }
+
+  function acceptTermsAndContinue() {
+    if (!tcChecked) return;
+    try {
+      window.localStorage.setItem(tcStorageKey, "accepted");
+      window.localStorage.setItem(`${tcStorageKey}_at`, new Date().toISOString());
+    } catch {
+      // ignore storage failure
+    }
+    setTcAccepted(true);
+  }
+
   const showToast = useCallback((msg: string) => {
     setToastMsg(msg);
     window.setTimeout(() => setToastMsg((cur) => (cur === msg ? "" : cur)), 3200);
@@ -1138,8 +1200,113 @@ export function PatientPortalV3({ token }: { token: string }) {
     slug: a.slug,
   }));
 
+  const classicViewHref = token
+    ? `/patient?token=${encodeURIComponent(token)}&view=classic`
+    : "/patient?view=classic";
+
+  if (tcReady && !tcAccepted) {
+    return (
+      <div className="nixtio-v3-theme min-h-dvh bg-slate-950/95 text-slate-900 flex items-center justify-center p-4">
+        <div className="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl border border-slate-200 space-y-4">
+          <div className="space-y-1">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-indigo-50 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-[#4442C9]">
+              Synthycon Care Pass · Patient Consent
+            </span>
+            <h1 className="text-xl font-extrabold text-slate-900">Terms &amp; Health Data Consent</h1>
+            <p className="text-xs text-slate-500">
+              Please review and accept before opening your digital prescriptions, reports, and appointment pass.
+            </p>
+          </div>
+
+          <div className="rounded-2xl bg-slate-50 border border-slate-200/80 p-3.5 space-y-2.5 text-xs text-slate-700 leading-relaxed">
+            <p>
+              <strong>1. Not for Medical Emergencies:</strong> Synthycon Care Pass is a digital companion for appointments, prescriptions, and reports. For urgent or life-threatening symptoms, call <strong>108 / 112</strong> or visit the nearest emergency room immediately.
+            </p>
+            <p>
+              <strong>2. Digital Health &amp; Privacy Consent (DPDP Act):</strong> You consent to Synthycon securely displaying your clinic prescriptions, lab reports, vitals logs, and visit reminders from your treating clinic.
+            </p>
+            <p>
+              <strong>3. Assistive AI &amp; WhatsApp Updates:</strong> AI voice/chat summaries and pill reminders are assistive only and do not replace your doctor&apos;s clinical advice.
+            </p>
+          </div>
+
+          <label className="flex items-start gap-2.5 rounded-xl border border-slate-200 p-3 text-xs font-medium text-slate-800 cursor-pointer hover:bg-slate-50">
+            <input
+              type="checkbox"
+              checked={tcChecked}
+              onChange={(e) => setTcChecked(e.target.checked)}
+              className="mt-0.5 size-4 shrink-0 accent-[#4442C9]"
+            />
+            <span>
+              I have read and accept the <strong>Terms &amp; Conditions</strong>, <strong>Privacy Policy</strong>, and digital health record consent.
+            </span>
+          </label>
+
+          <button
+            type="button"
+            disabled={!tcChecked}
+            onClick={acceptTermsAndContinue}
+            className="w-full h-11 rounded-2xl bg-[#4442C9] text-sm font-bold text-white shadow-sm hover:bg-[#3836b0] disabled:opacity-45 disabled:cursor-not-allowed transition cursor-pointer"
+          >
+            Accept &amp; Open Care Pass →
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="nixtio-v3-theme">
+      <div className="sticky top-0 z-40 flex items-center justify-between gap-2 border-b border-indigo-100 bg-white/95 backdrop-blur px-3 py-1.5 text-xs">
+        <div className="flex items-center gap-2 min-w-0">
+          {!isStandalonePwa && (
+            <button
+              type="button"
+              onClick={handlePwaInstallClick}
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#4442C9] px-3 py-1 text-[11px] font-bold text-white shadow-xs hover:bg-[#3836b0] transition cursor-pointer"
+            >
+              <Download className="size-3" />
+              <span>Install App</span>
+            </button>
+          )}
+          <span className="hidden sm:inline text-[11px] font-semibold text-slate-500 truncate">
+            3D Care Pass
+          </span>
+        </div>
+        <Link
+          href={classicViewHref}
+          className="shrink-0 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 transition"
+        >
+          Classic View
+        </Link>
+      </div>
+
+      {iosInstallHelpOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/60 p-4"
+          onClick={() => setIosInstallHelpOpen(false)}
+        >
+          <div
+            className="w-full max-w-sm rounded-3xl bg-white p-5 shadow-2xl space-y-3"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 className="text-base font-extrabold text-slate-900">Install Synthycon Care Pass</h3>
+            <p className="text-xs text-slate-600 leading-relaxed">
+              {isIosSafari
+                ? "On iPhone/iPad Safari: tap the Share button (square with arrow) at the bottom, then tap 'Add to Home Screen'."
+                : "In your browser menu (⋮), tap 'Install App' or 'Add to Home screen' to keep your prescriptions and pill alarms one tap away."}
+            </p>
+            <button
+              type="button"
+              onClick={() => setIosInstallHelpOpen(false)}
+              className="w-full h-10 rounded-xl bg-slate-900 text-xs font-bold text-white cursor-pointer"
+            >
+              Got it
+            </button>
+          </div>
+        </div>
+      )}
+
       <NixtioShell
         activeTab={activeTab}
         onSelectTab={setActiveTab}
