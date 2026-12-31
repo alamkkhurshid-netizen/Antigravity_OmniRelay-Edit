@@ -32,9 +32,9 @@ const DOC_SLOTS = [
   {
     key: "medical_reg",
     label: "Medical Council Registration",
-    hint: "NMC, WBMC, or State Medical Council certificate of lead doctor / owner",
+    hint: "Required for solo doctors (NMC/WBMC/State Medical Council). Optional for multi-doctor clinics & diagnostic centres owned by non-doctors.",
     soloRequired: true,
-    clinicRequired: true,
+    clinicRequired: false,
   },
   {
     key: "establishment_or_trade_license",

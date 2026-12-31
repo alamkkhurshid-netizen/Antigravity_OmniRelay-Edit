@@ -210,7 +210,7 @@ export async function POST(req: NextRequest) {
     const isSolo = profile?.clinic_mode === "solo_practitioner";
     const required = isSolo
       ? ["pan", "medical_reg", "address_proof"]
-      : ["pan", "medical_reg", "establishment_or_trade_license", "address_proof"];
+      : ["pan", "establishment_or_trade_license", "address_proof"];
 
     const missing = required.filter((k) => !docs[k]?.storagePath);
     if (missing.length > 0) {
