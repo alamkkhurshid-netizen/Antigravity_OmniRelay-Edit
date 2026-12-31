@@ -255,7 +255,7 @@ export async function POST(request: Request) {
         .maybeSingle();
       const resolvedContactAddr = existingContactAddr?.address || cleanPhone;
 
-      await Promise.all([
+      const [orgUpRes, contactUpRes] = await Promise.all([
         admin.from("organizations_addresses").upsert(
           { organization_id: organization.id, service: "whatsapp", address: resolvedOrgAddr, status: "connected" },
           { onConflict: "organization_id,address", ignoreDuplicates: true }
@@ -266,7 +266,7 @@ export async function POST(request: Request) {
         ),
       ]);
 
-      const { data: newConv, error: convErr } = await admin
+      let { data: newConv, error: convErr } = await admin
         .from("conversations")
         .insert({
           organization_id: organization.id,
@@ -284,8 +284,32 @@ export async function POST(request: Request) {
         .select()
         .single();
 
+      if (convErr?.code === "23505") {
+        const { data: fallbackConv } = await admin
+          .from("conversations")
+          .select("*")
+          .eq("organization_id", organization.id)
+          .eq("service", "whatsapp")
+          .in("contact_address", variants)
+          .order("last_message_at", { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        if (fallbackConv) {
+          newConv = fallbackConv;
+          convErr = null;
+        }
+      }
+
       if (convErr) {
-        console.error("[DOCTOR_CHAT_POST] Conversation creation error:", convErr.message);
+        console.error("[DOCTOR_CHAT_POST] Conversation creation error:", convErr.message, orgUpRes.error?.message, contactUpRes.error?.message);
+        return NextResponse.json(
+          {
+            error: "Could not initialize conversation.",
+            detail: convErr.message || orgUpRes.error?.message || contactUpRes.error?.message,
+            code: convErr.code || null,
+          },
+          { status: 500 }
+        );
       }
       conversation = newConv;
     } else {

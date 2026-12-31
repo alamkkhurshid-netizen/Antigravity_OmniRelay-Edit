@@ -423,7 +423,7 @@ export async function POST(request: Request) {
         .maybeSingle();
       const resolvedContactAddr = existingContactAddr?.address || phone;
 
-      await Promise.all([
+      const [orgUpRes, contactUpRes] = await Promise.all([
         admin.from("organizations_addresses").upsert(
           { organization_id: activeOrgId, service: "whatsapp", address: orgAddress, status: "connected" },
           { onConflict: "organization_id,address", ignoreDuplicates: true }
@@ -434,7 +434,7 @@ export async function POST(request: Request) {
         ),
       ]);
 
-      const { data: newConv, error: convErr } = await admin
+      let { data: newConv, error: convErr } = await admin
         .from("conversations")
         .insert({
           organization_id: activeOrgId,
@@ -455,9 +455,31 @@ export async function POST(request: Request) {
         .select("id, organization_address, emergency_post_window_count, chat_scope")
         .single();
 
+      if (convErr?.code === "23505") {
+        const { data: fallbackConv } = await admin
+          .from("conversations")
+          .select("id, organization_address, emergency_post_window_count, chat_scope")
+          .eq("organization_id", activeOrgId)
+          .in("contact_address", variants)
+          .order("last_message_at", { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        if (fallbackConv) {
+          newConv = fallbackConv;
+          convErr = null;
+        }
+      }
+
       if (convErr || !newConv) {
-        console.error("[PATIENT_CHAT_POST] Conversation creation error:", convErr?.message);
-        return NextResponse.json({ error: "Could not initialize clinical chat." }, { status: 500, headers: NO_STORE_HEADERS });
+        console.error("[PATIENT_CHAT_POST] Conversation creation error:", convErr?.message, orgUpRes.error?.message, contactUpRes.error?.message);
+        return NextResponse.json(
+          {
+            error: "Could not initialize clinical chat.",
+            detail: convErr?.message || orgUpRes.error?.message || contactUpRes.error?.message || "unknown",
+            code: convErr?.code || null,
+          },
+          { status: 500, headers: NO_STORE_HEADERS }
+        );
       }
       conversation = newConv;
     } else {
