@@ -2267,7 +2267,7 @@ export function PatientPortal({ token }: { token: string }) {
                         onClick={() => openCareHubTab("meds_habits")}
                         className="px-2.5 py-1 rounded-full bg-[#E8F3F1] border border-[#199A8E]/30 hover:border-[#199A8E] text-[11px] font-semibold text-[#199A8E] cursor-pointer"
                       >
-                        AI 5 AM Call Coach · ₹20 Free
+                        AI 5 AM Call Coach
                       </button>
                       <button
                         type="button"

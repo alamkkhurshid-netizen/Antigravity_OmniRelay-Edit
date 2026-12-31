@@ -285,3 +285,71 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Failed to upload document" }, { status: 500, headers: NO_STORE_HEADERS });
   }
 }
+
+export async function DELETE(request: Request) {
+  try {
+    const auth = await requireClinicMember("member");
+    if (!auth.ok) {
+      return NextResponse.json({ error: auth.error }, { status: auth.status, headers: NO_STORE_HEADERS });
+    }
+    const { organization } = auth;
+    const { searchParams } = new URL(request.url);
+    const docId = searchParams.get("id")?.trim() || "";
+    const patientId = searchParams.get("patientId")?.trim() || "";
+    const deleteAll = searchParams.get("all") === "true";
+
+    if (!deleteAll && !UUID_RE.test(docId)) {
+      return NextResponse.json({ error: "Valid document id is required." }, { status: 400, headers: NO_STORE_HEADERS });
+    }
+    if (deleteAll && !UUID_RE.test(patientId)) {
+      return NextResponse.json({ error: "Valid patientId is required to delete all reports." }, { status: 400, headers: NO_STORE_HEADERS });
+    }
+
+    const admin = createAdminClient();
+    let query = admin
+      .from("patient_documents")
+      .select("id, storage_bucket, storage_path")
+      .eq("organization_id", organization.id);
+
+    if (deleteAll) {
+      query = query.eq("patient_id", patientId);
+    } else {
+      query = query.eq("id", docId);
+    }
+
+    const { data: docs, error: fetchErr } = await query;
+    if (fetchErr) {
+      return NextResponse.json({ error: "Could not locate documents to delete." }, { status: 500, headers: NO_STORE_HEADERS });
+    }
+    if (!docs || docs.length === 0) {
+      return NextResponse.json({ ok: true, deletedCount: 0 }, { headers: NO_STORE_HEADERS });
+    }
+
+    const ids = docs.map((d: any) => d.id);
+    const { error: delErr } = await admin
+      .from("patient_documents")
+      .delete()
+      .eq("organization_id", organization.id)
+      .in("id", ids);
+
+    if (delErr) {
+      return NextResponse.json({ error: "Failed to delete document record." }, { status: 500, headers: NO_STORE_HEADERS });
+    }
+
+    await Promise.allSettled(
+      docs
+        .filter((d: any) => Boolean(d.storage_path))
+        .map((d: any) =>
+          deleteClinicalObject({
+            supabaseOrAdmin: admin,
+            storageBucket: d.storage_bucket,
+            storagePath: d.storage_path,
+          })
+        )
+    );
+
+    return NextResponse.json({ ok: true, deletedCount: ids.length, deletedIds: ids }, { headers: NO_STORE_HEADERS });
+  } catch {
+    return NextResponse.json({ error: "Failed to delete document" }, { status: 500, headers: NO_STORE_HEADERS });
+  }
+}

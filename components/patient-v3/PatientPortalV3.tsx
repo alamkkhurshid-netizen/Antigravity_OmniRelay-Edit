@@ -1346,6 +1346,32 @@ export function PatientPortalV3({ token }: { token: string }) {
                 setChatDraft(`Doctor, could you review my report note: ${headline}?`);
                 setActiveTab("messages");
               }}
+              onDeleteDocument={async (docId) => {
+                const res = await fetch(`/api/patient/portal/upload?id=${encodeURIComponent(docId)}`, {
+                  method: "DELETE",
+                  credentials: "same-origin",
+                });
+                if (res.ok) {
+                  setData((prev) =>
+                    prev ? { ...prev, documents: (prev.documents || []).filter((d) => d.id !== docId) } : prev
+                  );
+                  showToast("Report deleted.");
+                } else {
+                  showToast("Could not delete report.");
+                }
+              }}
+              onDeleteAllDocuments={async () => {
+                const res = await fetch("/api/patient/portal/upload?all=true", {
+                  method: "DELETE",
+                  credentials: "same-origin",
+                });
+                if (res.ok) {
+                  setData((prev) => (prev ? { ...prev, documents: [] } : prev));
+                  showToast("All reports deleted.");
+                } else {
+                  showToast("Could not delete all reports.");
+                }
+              }}
             />
 
             {(data.prescriptions || []).length > 0 && (

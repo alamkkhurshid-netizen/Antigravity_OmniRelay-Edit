@@ -79,6 +79,14 @@ export function AiVoiceRemindersPanel({
   });
   const [reminders, setReminders] = useState<ReminderRow[]>([]);
   const [recentRuns, setRecentRuns] = useState<CallRunRow[]>([]);
+  const [transactions, setTransactions] = useState<Array<{
+    id: string;
+    tx_type: string;
+    amount_paise: number;
+    total_paid_paise?: number | null;
+    status: string;
+    created_at: string;
+  }>>([]);
 
   const [showBuilder, setShowBuilder] = useState(false);
   const [showRecharge, setShowRecharge] = useState(false);
@@ -115,6 +123,7 @@ export function AiVoiceRemindersPanel({
       if (data.wallet) setWallet(data.wallet);
       setReminders(Array.isArray(data.reminders) ? data.reminders : []);
       setRecentRuns(Array.isArray(data.recentRuns) ? data.recentRuns : []);
+      setTransactions(Array.isArray(data.transactions) ? data.transactions : []);
     } catch {
       // ignore transient offline state
     } finally {
@@ -300,7 +309,10 @@ export function AiVoiceRemindersPanel({
       const resp = await fetch("/api/patient/ai-voice-wallet/topup", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ pack_id: packId }),
+        body: JSON.stringify({
+          pack_id: packId,
+          return_path: typeof window !== "undefined" ? window.location.pathname : "/patient",
+        }),
       });
       const order = await resp.json();
       if (!resp.ok) {
@@ -771,6 +783,40 @@ export function AiVoiceRemindersPanel({
                   </span>
                 </div>
               ))}
+            </div>
+          </div>
+        )}
+
+        {/* Wallet Transactions Ledger */}
+        {transactions.length > 0 && (
+          <div className="pt-2 border-t border-slate-100 space-y-1.5">
+            <div className="text-[10.5px] font-bold uppercase tracking-wider text-slate-500">
+              Wallet Transactions &amp; Recharges
+            </div>
+            <div className="space-y-1">
+              {transactions.slice(0, 6).map((tx) => {
+                const isCredit = tx.amount_paise > 0;
+                const amtInr = (Math.abs(tx.amount_paise) / 100).toFixed(2);
+                const label =
+                  tx.tx_type === "welcome_bonus"
+                    ? "Welcome Bonus"
+                    : tx.tx_type === "recharge"
+                      ? `Wallet Recharge (${tx.status})`
+                      : "AI Call Charge";
+                return (
+                  <div
+                    key={tx.id}
+                    className="flex items-center justify-between text-[11px] bg-slate-50 rounded-lg px-2.5 py-1.5"
+                  >
+                    <span className="font-medium text-slate-800">
+                      {label} · {new Date(tx.created_at).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}
+                    </span>
+                    <span className={`font-mono font-bold ${isCredit ? "text-emerald-700" : "text-rose-700"}`}>
+                      {isCredit ? "+" : "-"}₹{amtInr}
+                    </span>
+                  </div>
+                );
+              })}
             </div>
           </div>
         )}

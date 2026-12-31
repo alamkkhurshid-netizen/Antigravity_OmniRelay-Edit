@@ -39,6 +39,8 @@ export function AsklepiosRecords({
   onOpenScanRx,
   onBookVaccine,
   onAskDoctorAboutLab,
+  onDeleteDocument,
+  onDeleteAllDocuments,
 }: {
   filter: RecordFilterV2;
   onChangeFilter: (f: RecordFilterV2) => void;
@@ -51,6 +53,8 @@ export function AsklepiosRecords({
   onOpenScanRx: () => void;
   onBookVaccine: (rec: PatientVaccineRecord & { beneficiary_name?: string | null }) => void;
   onAskDoctorAboutLab: (headline: string) => void;
+  onDeleteDocument?: (docId: string) => Promise<void>;
+  onDeleteAllDocuments?: () => Promise<void>;
 }) {
   const [doctorFilter, setDoctorFilter] = useState<string>("all");
   const [organFilter, setOrganFilter] = useState<string>("all");
@@ -59,6 +63,7 @@ export function AsklepiosRecords({
   const [viewerDoc, setViewerDoc] = useState<PortalVaultDocument | null>(null);
   const [viewerZoom, setViewerZoom] = useState(1);
   const [viewerBright, setViewerBright] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const latestLab = useMemo(
     () => documents.find((d) => d.parsed_summary?.lab)?.parsed_summary?.lab ?? null,
@@ -295,10 +300,26 @@ export function AsklepiosRecords({
       {/* Lab & Uploaded Reports Section */}
       {filteredDocs.length > 0 && (
         <section className="space-y-2.5">
-          <h2 className="text-[12px] font-extrabold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
-            <FileText className="size-3.5 text-[#1B63F6]" />
-            Lab &amp; Diagnostic Reports ({filteredDocs.length})
-          </h2>
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-[12px] font-extrabold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+              <FileText className="size-3.5 text-[#1B63F6]" />
+              Lab &amp; Diagnostic Reports ({filteredDocs.length})
+            </h2>
+            {!isDemo && onDeleteAllDocuments && (
+              <button
+                type="button"
+                disabled={deletingId === "all"}
+                onClick={async () => {
+                  if (!window.confirm(`Delete all ${filteredDocs.length} reports?`)) return;
+                  setDeletingId("all");
+                  try { await onDeleteAllDocuments(); } finally { setDeletingId(null); }
+                }}
+                className="text-[11px] font-bold text-rose-600 hover:underline disabled:opacity-50 cursor-pointer"
+              >
+                {deletingId === "all" ? "Deleting..." : "Delete All Reports"}
+              </button>
+            )}
+          </div>
           {filteredDocs.map((doc) => (
             <article
               key={doc.id}
@@ -312,20 +333,36 @@ export function AsklepiosRecords({
                     {doc.doctor_name ? ` · Shared with ${doc.doctor_name}` : ""}
                   </p>
                 </div>
-                {doc.file_url && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setViewerZoom(1);
-                      setViewerBright(false);
-                      setViewerDoc(doc);
-                    }}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-[#F3F6FB] px-2.5 py-1 text-[11px] font-bold text-[#1B63F6] shrink-0 cursor-pointer"
-                  >
-                    <Organ3DBadge group="pdf" size={16} />
-                    Easy View
-                  </button>
-                )}
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {doc.file_url && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setViewerZoom(1);
+                        setViewerBright(false);
+                        setViewerDoc(doc);
+                      }}
+                      className="inline-flex items-center gap-1.5 rounded-full bg-[#F3F6FB] px-2.5 py-1 text-[11px] font-bold text-[#1B63F6] shrink-0 cursor-pointer"
+                    >
+                      <Organ3DBadge group="pdf" size={16} />
+                      Easy View
+                    </button>
+                  )}
+                  {!isDemo && doc.id && onDeleteDocument && (
+                    <button
+                      type="button"
+                      disabled={deletingId === doc.id}
+                      onClick={async () => {
+                        if (!window.confirm(`Delete "${doc.title}"?`)) return;
+                        setDeletingId(doc.id);
+                        try { await onDeleteDocument(doc.id); } finally { setDeletingId(null); }
+                      }}
+                      className="rounded-full border border-rose-200 bg-rose-50 px-2.5 py-1 text-[11px] font-bold text-rose-700 hover:bg-rose-100 disabled:opacity-50 cursor-pointer"
+                    >
+                      {deletingId === doc.id ? "..." : "Delete"}
+                    </button>
+                  )}
+                </div>
               </div>
 
               {doc.doctor_remark && (

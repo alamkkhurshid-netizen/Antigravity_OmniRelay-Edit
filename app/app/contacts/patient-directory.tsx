@@ -1344,7 +1344,7 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
                   <span>BP <b>{cp?.latest_bp||"—"}</b></span>
                   <span>· Sugar <b>{cp?.latest_sugar!=null?`${cp.latest_sugar}`:"—"}</b></span>
                   <span>· Wt <b>{cp?.latest_weight!=null?`${cp.latest_weight}kg`:"—"}</b></span>
-                  <span>· Uploads <b>{patientUploadCount}</b></span>
+                  <span>· Files <b>{activeDocuments.length}</b></span>
                   {cp?.active_medicines&&cp.active_medicines.length>0&&<span>· Meds <b>{cp.active_medicines.length}</b></span>}
                 </div>
                 <button
@@ -2499,9 +2499,29 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
               </div>
 
               <div className="rounded-2xl border border-slate-200 bg-white p-4 space-y-3">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2">
                   <div><span className="text-xs font-bold uppercase tracking-widest text-slate-400">CLINICAL DOCUMENTS</span><h4 className="text-sm font-bold text-slate-900">{activeDocuments.length} Files</h4></div>
-                  <button type="button" onClick={()=>openMode("upload")} className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-200 px-2.5 text-xs font-bold text-slate-700 cursor-pointer"><Upload className="size-3.5"/> Upload</button>
+                  <div className="flex items-center gap-2">
+                    {activeDocuments.length>0&&(
+                      <button
+                        type="button"
+                        onClick={async()=>{
+                          if(!window.confirm(`Delete all ${activeDocuments.length} clinical documents for ${active.full_name}?`))return;
+                          const res=await fetch(`/api/patient/documents?patientId=${encodeURIComponent(active.id)}&all=true`,{method:"DELETE"});
+                          if(res.ok){
+                            setDocumentRows((curr)=>curr.filter((d)=>d.patient_id!==active.id));
+                            setNotice("All clinical documents deleted.");
+                          } else {
+                            setError("Could not delete all documents.");
+                          }
+                        }}
+                        className="inline-flex h-8 items-center rounded-lg border border-rose-200 bg-rose-50 px-2.5 text-xs font-bold text-rose-700 hover:bg-rose-100 cursor-pointer"
+                      >
+                        Delete All
+                      </button>
+                    )}
+                    <button type="button" onClick={()=>openMode("upload")} className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-200 px-2.5 text-xs font-bold text-slate-700 cursor-pointer"><Upload className="size-3.5"/> Upload</button>
+                  </div>
                 </div>
                 {activeDocuments.length===0?<p className="text-xs text-slate-500">No report or scan uploaded yet.</p>:activeDocuments.map((item)=>(
                   <div key={item.id} className="rounded-xl border border-slate-100 bg-slate-50/70 p-3 text-xs space-y-2">
@@ -2514,7 +2534,25 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
                         </div>
                         <span className="block text-slate-500 mt-0.5">{dateLabel(item.created_at)} · {item.document_type.replaceAll("_"," ")} · {(item.file_size_bytes/1024/1024).toFixed(1)} MB</span>
                       </div>
-                      <a href={`/api/patients/documents/${item.id}`} target="_blank" rel="noreferrer" className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-bold text-slate-800 shrink-0">Open</a>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <a href={`/api/patients/documents/${item.id}`} target="_blank" rel="noreferrer" className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-bold text-slate-800 shrink-0">Open</a>
+                        <button
+                          type="button"
+                          onClick={async()=>{
+                            if(!window.confirm(`Delete "${item.title}"?`))return;
+                            const res=await fetch(`/api/patient/documents?id=${encodeURIComponent(item.id)}`,{method:"DELETE"});
+                            if(res.ok){
+                              setDocumentRows((curr)=>curr.filter((d)=>d.id!==item.id));
+                              setNotice(`Deleted "${item.title}".`);
+                            } else {
+                              setError("Could not delete document.");
+                            }
+                          }}
+                          className="rounded-lg border border-rose-200 bg-rose-50 px-2 py-1 text-xs font-bold text-rose-700 hover:bg-rose-100 cursor-pointer shrink-0"
+                        >
+                          Delete
+                        </button>
+                      </div>
                     </div>
                     {item.doctor_remark&&(
                       <div className="rounded-lg bg-emerald-50 border border-emerald-200 p-2 text-xs text-emerald-900">

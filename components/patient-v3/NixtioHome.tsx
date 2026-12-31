@@ -757,7 +757,7 @@ export function NixtioHome({
               className="inline-flex items-center gap-1 font-extrabold text-[#4442C9] shrink-0 cursor-pointer"
             >
               <PhoneCall className="size-3.5" />
-              AI Call · ₹20
+              AI Voice Call
             </button>
           </div>
         </section>

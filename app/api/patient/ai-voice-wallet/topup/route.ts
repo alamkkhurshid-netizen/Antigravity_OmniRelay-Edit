@@ -24,11 +24,15 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Forbidden scope." }, { status: 403, headers: NO_STORE_HEADERS });
   }
 
-  const body = (await request.json().catch(() => ({}))) as { pack_id?: string };
+  const body = (await request.json().catch(() => ({}))) as { pack_id?: string; return_path?: string };
   const pack = getWalletPackById(body.pack_id);
   if (!pack) {
     return NextResponse.json({ error: "Select a valid wallet recharge pack (starter_99, habit_249, power_499)." }, { status: 400, headers: NO_STORE_HEADERS });
   }
+  const safeReturnPath =
+    body.return_path === "/patient/v3" || body.return_path === "/patient/v2"
+      ? body.return_path
+      : "/patient";
 
   const phone = normalizeCanonicalPhone(session.patient.phone);
   if (!phone.e164) {
@@ -87,7 +91,7 @@ export async function POST(request: Request) {
         customerEmail: account.email || "care@synthycon.com",
         customerName: account.full_name || "Care Pass User",
         customerPhone: phone.last10,
-        returnUrl: `${appOrigin}/patient?wallet_order_id=${encodeURIComponent(orderId)}`,
+        returnUrl: `${appOrigin}${safeReturnPath}?wallet_order_id=${encodeURIComponent(orderId)}`,
         notifyUrl: `${appOrigin}/api/billing/webhook`,
         notes: {
           purpose: "patient_voice_wallet_topup",
