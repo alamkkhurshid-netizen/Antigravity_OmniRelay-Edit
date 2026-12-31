@@ -837,7 +837,7 @@ Deno.serve(async (req) => {
           p_organization_id: message.organization_id,
           p_phone: contactPhone,
           p_conversation_id: message.conversation_id,
-          p_scope: "bookings",
+          p_scope: "all",
         });
         const careUrlStr = formatCareCardUrl(baseUrl || "https://synthycon.com", careAccess);
         const careUrl = careUrlStr ? `\nYour Booking Card: ${careUrlStr}` : "";
@@ -1368,7 +1368,7 @@ Deno.serve(async (req) => {
         p_organization_id: message.organization_id,
         p_phone: context.patient_phone || contactPhone,
         p_conversation_id: message.conversation_id,
-        p_scope: "bookings",
+        p_scope: "all",
       });
       const careUrl = formatCareCardUrl(siteOrigin, careAccess);
       const carePassLine = careUrl ? `\nYour Booking Card: ${careUrl}` : "";

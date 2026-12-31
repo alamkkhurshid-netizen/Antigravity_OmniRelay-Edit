@@ -122,7 +122,7 @@ export async function createShortCarePassLink(
     p_organization_id: params.organizationId,
     p_phone: cleanPhone,
     p_conversation_id: params.conversationId || null,
-    p_scope: params.scope || "bookings",
+    p_scope: params.scope || "all",
   });
 
   const shortCode = (data as { short_code?: string; token?: string } | null)?.short_code;

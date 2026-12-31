@@ -25,7 +25,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Storage service is temporarily unavailable." }, { status: 503, headers: NO_STORE_HEADERS });
     }
 
-    const session = await verifyPatientPortalSession(request, admin, new Set(["records", "all"]));
+    const session = await verifyPatientPortalSession(request, admin, new Set(["bookings", "records", "all"]));
     if (!session) {
       return NextResponse.json({ error: "Your secure session has expired. Please request a fresh link from WhatsApp." }, { status: 401, headers: NO_STORE_HEADERS });
     }
@@ -295,7 +295,7 @@ export async function DELETE(request: Request) {
       return NextResponse.json({ error: "Storage service is temporarily unavailable." }, { status: 503, headers: NO_STORE_HEADERS });
     }
 
-    const session = await verifyPatientPortalSession(request, admin, new Set(["records", "all"]));
+    const session = await verifyPatientPortalSession(request, admin, new Set(["bookings", "records", "all"]));
     if (!session) {
       return NextResponse.json({ error: "Unauthorized session." }, { status: 401, headers: NO_STORE_HEADERS });
     }
