@@ -28,6 +28,16 @@ interface WalletState {
   active_rate_per_min_paise: number;
   trial_bonus_granted?: boolean;
   total_calls_completed?: number;
+  total_recharged_paise?: number;
+}
+
+interface FamilyMemberOption {
+  id: string;
+  full_name: string;
+  relation: string;
+  phone_e164?: string | null;
+  phone_verified_at?: string | null;
+  opted_out_at?: string | null;
 }
 
 interface ReminderRow {
@@ -44,6 +54,8 @@ interface ReminderRow {
   call_2_delay_minutes: number;
   active: boolean;
   streak_count: number;
+  target_family_member_id?: string | null;
+  target_phone_e164?: string | null;
 }
 
 interface CallRunRow {
@@ -78,6 +90,7 @@ export function AiVoiceRemindersPanel({
     total_calls_completed: 0,
   });
   const [reminders, setReminders] = useState<ReminderRow[]>([]);
+  const [familyMembers, setFamilyMembers] = useState<FamilyMemberOption[]>([]);
   const [recentRuns, setRecentRuns] = useState<CallRunRow[]>([]);
   const [transactions, setTransactions] = useState<Array<{
     id: string;
@@ -94,6 +107,7 @@ export function AiVoiceRemindersPanel({
   const [notice, setNotice] = useState<string>("");
 
   // Form states
+  const [targetFamilyMemberId, setTargetFamilyMemberId] = useState<string>("");
   const [callerName, setCallerName] = useState(firstDefault);
   const [selectedTemplateId, setSelectedTemplateId] = useState("wakeup_beast");
   const [title, setTitle] = useState("5 AM Workout & Wake-Up");
@@ -123,6 +137,7 @@ export function AiVoiceRemindersPanel({
       setTelecomMode(data.telecomMode === "live" ? "live" : "sandbox");
       if (data.wallet) setWallet(data.wallet);
       setReminders(Array.isArray(data.reminders) ? data.reminders : []);
+      setFamilyMembers(Array.isArray(data.familyMembers) ? data.familyMembers : []);
       setRecentRuns(Array.isArray(data.recentRuns) ? data.recentRuns : []);
       setTransactions(Array.isArray(data.transactions) ? data.transactions : []);
     } catch {
@@ -231,6 +246,7 @@ export function AiVoiceRemindersPanel({
           call2Enabled,
           call2Mode,
           call2DelayMinutes: call2Delay,
+          targetFamilyMemberId: targetFamilyMemberId || null,
         }),
       });
       const json = await resp.json();
@@ -511,6 +527,54 @@ export function AiVoiceRemindersPanel({
       {/* Custom / Template AI Call Builder Form */}
       {showBuilder && (
         <form onSubmit={handleCreateReminder} className="p-4 border-b border-[#E8F3F1] bg-[#FBFBFB] space-y-3">
+          <div>
+            <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+              Who is this AI call for?
+            </label>
+            <select
+              value={targetFamilyMemberId}
+              onChange={(e) => {
+                const nextId = e.target.value;
+                setTargetFamilyMemberId(nextId);
+                if (!nextId) {
+                  setCallerName(firstDefault);
+                } else {
+                  const fam = familyMembers.find((f) => f.id === nextId);
+                  if (fam) {
+                    setCallerName(fam.full_name.trim().split(/\s+/)[0] || fam.full_name);
+                  }
+                }
+              }}
+              className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-900"
+            >
+              <option value="">Myself (My registered number)</option>
+              {familyMembers.map((fam) => {
+                const isVerified = Boolean(fam.phone_e164 && fam.phone_verified_at && !fam.opted_out_at);
+                const hasRecharged = Number(wallet.total_recharged_paise ?? 0) > 0;
+                const disabled = !isVerified || !hasRecharged;
+                const statusLabel = fam.opted_out_at
+                  ? "Opted out"
+                  : !fam.phone_e164
+                  ? "No phone added"
+                  : !fam.phone_verified_at
+                  ? "Verify WhatsApp OTP first"
+                  : !hasRecharged
+                  ? "Recharge ₹99+ to unlock"
+                  : fam.phone_e164;
+                return (
+                  <option key={fam.id} value={fam.id} disabled={disabled}>
+                    {fam.full_name} ({fam.relation}) · {statusLabel}
+                  </option>
+                );
+              })}
+            </select>
+            {Number(wallet.total_recharged_paise ?? 0) <= 0 && familyMembers.length > 0 && (
+              <p className="mt-1 text-[10px] text-amber-700 font-medium">
+                Free ₹20 trial calls your own number only. Recharge ₹99+ to call verified family members.
+              </p>
+            )}
+          </div>
+
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <div>
               <label className="block text-[11px] font-semibold text-slate-700 mb-1">

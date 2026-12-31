@@ -8,6 +8,7 @@ import {
   UUID_RE,
   verifyPatientPortalSession,
 } from "@/lib/patient/security";
+import { dispatchSynthyconAuthOtp } from "@/lib/whatsapp/platform-otp";
 
 const HEADERS = NO_STORE_HEADERS;
 const BOOKING_SCOPES = new Set(["all", "bookings"]);
@@ -199,7 +200,11 @@ export async function GET(request: Request) {
       : Promise.resolve({ data: [] as Record<string, unknown>[] });
 
   const [familyRes, remRes, consentRes, habitRes, apptsRes, storeRes, vitalsRes, manualApptsRes, oemRes, inviteRes, refProgRes, careCoinsRes, coinLedgerRes, dailyActionsRes, localAqi] = await Promise.all([
-    admin.from("patient_family_members").select("*").eq("account_id", account.id).order("created_at", { ascending: true }),
+    admin
+      .from("patient_family_members")
+      .select("id, account_id, full_name, relation, age, gender, blood_group, date_of_birth, is_pregnant, pregnancy_lmp, phone_e164, phone_verified_at, opted_out_at, created_at")
+      .eq("account_id", account.id)
+      .order("created_at", { ascending: true }),
     admin.from("medicine_reminders").select("*").eq("account_id", account.id).order("created_at", { ascending: false }),
     admin.from("patient_consents").select("*").eq("account_id", account.id).maybeSingle(),
     admin
@@ -634,6 +639,23 @@ export async function POST(request: Request) {
     const dob = body.date_of_birth ? String(body.date_of_birth).trim().slice(0, 10) : null;
     const isPregnant = Boolean(body.is_pregnant);
     const pregnancyLmp = body.pregnancy_lmp ? String(body.pregnancy_lmp).trim().slice(0, 10) : null;
+    const rawPhone = String(body.phone ?? "").trim();
+    let phoneE164: string | null = null;
+    if (rawPhone) {
+      const norm = normalizeCanonicalPhone(rawPhone);
+      if (!norm.e164) {
+        return NextResponse.json({ error: "Enter a valid mobile number (e.g. 9876543210)." }, { status: 400, headers: HEADERS });
+      }
+      const { count } = await admin
+        .from("patient_family_members")
+        .select("id", { count: "exact", head: true })
+        .eq("account_id", account.id)
+        .not("phone_e164", "is", null);
+      if ((count ?? 0) >= 5) {
+        return NextResponse.json({ error: "Maximum 5 family members with phone numbers allowed." }, { status: 400, headers: HEADERS });
+      }
+      phoneE164 = norm.e164;
+    }
 
     if (!fullName) {
       return NextResponse.json({ error: "Family member name is required." }, { status: 400, headers: HEADERS });
@@ -649,11 +671,125 @@ export async function POST(request: Request) {
         ...(dob && /^\d{4}-\d{2}-\d{2}$/.test(dob) ? { date_of_birth: dob } : {}),
         is_pregnant: isPregnant,
         ...(pregnancyLmp && /^\d{4}-\d{2}-\d{2}$/.test(pregnancyLmp) ? { pregnancy_lmp: pregnancyLmp } : {}),
+        ...(phoneE164 ? { phone_e164: phoneE164 } : {}),
       })
-      .select("*")
+      .select("id, account_id, full_name, relation, age, gender, blood_group, date_of_birth, is_pregnant, pregnancy_lmp, phone_e164, phone_verified_at, opted_out_at, created_at")
       .single();
     if (error) return NextResponse.json({ error: error.message }, { status: 409, headers: HEADERS });
     return NextResponse.json({ ok: true, member: data }, { headers: HEADERS });
+  }
+
+  if (action === "send_family_phone_otp") {
+    const memberId = String(body.member_id ?? "").trim();
+    if (!UUID_RE.test(memberId)) {
+      return NextResponse.json({ error: "Valid family member ID is required." }, { status: 400, headers: HEADERS });
+    }
+    const { data: member } = await admin
+      .from("patient_family_members")
+      .select("id, full_name, phone_e164")
+      .eq("id", memberId)
+      .eq("account_id", account.id)
+      .maybeSingle();
+    if (!member) {
+      return NextResponse.json({ error: "Family member not found." }, { status: 404, headers: HEADERS });
+    }
+
+    const rawPhone = String(body.phone ?? member.phone_e164 ?? "").trim();
+    const norm = normalizeCanonicalPhone(rawPhone);
+    if (!norm.e164) {
+      return NextResponse.json({ error: "Valid WhatsApp mobile number is required." }, { status: 400, headers: HEADERS });
+    }
+
+    if (!member.phone_e164) {
+      const { count } = await admin
+        .from("patient_family_members")
+        .select("id", { count: "exact", head: true })
+        .eq("account_id", account.id)
+        .not("phone_e164", "is", null);
+      if ((count ?? 0) >= 5) {
+        return NextResponse.json({ error: "Maximum 5 family members with phone numbers allowed." }, { status: 400, headers: HEADERS });
+      }
+    }
+
+    const otpCode = String(crypto.randomInt(100000, 1000000));
+    const otpHash = crypto.createHash("sha256").update(`${memberId}:${otpCode}`).digest("hex");
+    const expiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
+
+    const { error: updErr } = await admin
+      .from("patient_family_members")
+      .update({
+        phone_e164: norm.e164,
+        phone_verified_at: null,
+        consent_otp_hash: otpHash,
+        consent_otp_expires_at: expiresAt,
+      })
+      .eq("id", memberId)
+      .eq("account_id", account.id);
+    if (updErr) {
+      return NextResponse.json({ error: updErr.message }, { status: 500, headers: HEADERS });
+    }
+
+    const sendRes = await dispatchSynthyconAuthOtp({
+      admin,
+      toDigits: norm.digits,
+      otpCode,
+      purposeLabel: "Family AI Reminder Verification",
+    });
+    if (!sendRes.ok) {
+      return NextResponse.json(
+        { error: sendRes.error || "Could not send WhatsApp OTP right now." },
+        { status: 502, headers: HEADERS }
+      );
+    }
+
+    return NextResponse.json({ ok: true, phone_e164: norm.e164 }, { headers: HEADERS });
+  }
+
+  if (action === "verify_family_phone_otp") {
+    const memberId = String(body.member_id ?? "").trim();
+    const otp = String(body.otp ?? "").trim();
+    if (!UUID_RE.test(memberId) || !/^\d{6}$/.test(otp)) {
+      return NextResponse.json({ error: "Valid family member ID and 6-digit OTP are required." }, { status: 400, headers: HEADERS });
+    }
+
+    const { data: member } = await admin
+      .from("patient_family_members")
+      .select("id, consent_otp_hash, consent_otp_expires_at")
+      .eq("id", memberId)
+      .eq("account_id", account.id)
+      .maybeSingle();
+    if (!member) {
+      return NextResponse.json({ error: "Family member not found." }, { status: 404, headers: HEADERS });
+    }
+    if (!member.consent_otp_hash || !member.consent_otp_expires_at) {
+      return NextResponse.json({ error: "Request a WhatsApp OTP first." }, { status: 400, headers: HEADERS });
+    }
+    if (new Date(member.consent_otp_expires_at).getTime() < Date.now()) {
+      return NextResponse.json({ error: "OTP expired. Please request a new OTP." }, { status: 400, headers: HEADERS });
+    }
+    const expectedHash = crypto.createHash("sha256").update(`${memberId}:${otp}`).digest("hex");
+    if (expectedHash !== member.consent_otp_hash) {
+      return NextResponse.json({ error: "Invalid OTP code. Please check WhatsApp and try again." }, { status: 400, headers: HEADERS });
+    }
+
+    const verifiedAt = new Date().toISOString();
+    const { data: updated, error: verErr } = await admin
+      .from("patient_family_members")
+      .update({
+        phone_verified_at: verifiedAt,
+        consent_otp_hash: null,
+        consent_otp_expires_at: null,
+        opted_out_at: null,
+      })
+      .eq("id", memberId)
+      .eq("account_id", account.id)
+      .select("id, account_id, full_name, relation, age, gender, blood_group, date_of_birth, is_pregnant, pregnancy_lmp, phone_e164, phone_verified_at, opted_out_at, created_at")
+      .single();
+    if (verErr) {
+      return NextResponse.json({ error: verErr.message }, { status: 500, headers: HEADERS });
+    }
+
+    return NextResponse.json({ ok: true, member: updated }, { headers: HEADERS });
   }
 
   if (action === "remove_family_member") {

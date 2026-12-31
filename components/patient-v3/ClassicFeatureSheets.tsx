@@ -26,13 +26,28 @@ export function AddFamilyMemberSheet({
 }: {
   open: boolean;
   onClose: () => void;
-  onAdded: (member: { id: string; full_name: string; relation: string }) => void;
+  onAdded: (member: { id: string; full_name: string; relation: string; phone_e164?: string | null; phone_verified_at?: string | null }) => void;
 }) {
   const [name, setName] = useState("");
   const [relation, setRelation] = useState("Mother");
   const [age, setAge] = useState("");
+  const [phone, setPhone] = useState("");
+  const [pendingMember, setPendingMember] = useState<{ id: string; full_name: string; relation: string; phone_e164?: string | null } | null>(null);
+  const [otp, setOtp] = useState("");
+  const [otpSent, setOtpSent] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+
+  function resetAndClose() {
+    setName("");
+    setAge("");
+    setPhone("");
+    setPendingMember(null);
+    setOtp("");
+    setOtpSent(false);
+    setError("");
+    onClose();
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -52,13 +67,12 @@ export function AddFamilyMemberSheet({
           full_name: name.trim(),
           relation,
           age: age.trim() ? Number(age) : null,
+          phone: phone.trim() || undefined,
         }),
       });
       if (res.status === 401 || res.status === 403) {
         onAdded({ id: `demo-fm-${Date.now()}`, full_name: name.trim(), relation });
-        setName("");
-        setAge("");
-        onClose();
+        resetAndClose();
         return;
       }
       const json = await res.json().catch(() => ({}));
@@ -66,15 +80,68 @@ export function AddFamilyMemberSheet({
         setError(String(json.error || "Unable to add family member."));
         return;
       }
-      const created = json.family_member || {
+      const created = json.member || json.family_member || {
         id: `fm-${Date.now()}`,
         full_name: name.trim(),
         relation,
       };
       onAdded(created);
-      setName("");
-      setAge("");
-      onClose();
+
+      if (created.phone_e164 && created.id) {
+        setPendingMember(created);
+        const otpRes = await fetch("/api/patient/workspace", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify({
+            action: "send_family_phone_otp",
+            member_id: created.id,
+            phone: created.phone_e164,
+          }),
+        });
+        const otpJson = await otpRes.json().catch(() => ({}));
+        if (!otpRes.ok) {
+          setError(String(otpJson.error || "Saved member, but could not send WhatsApp OTP."));
+          return;
+        }
+        setOtpSent(true);
+        return;
+      }
+
+      resetAndClose();
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleVerifyOtp(e: React.FormEvent) {
+    e.preventDefault();
+    if (!pendingMember || !/^\d{6}$/.test(otp.trim())) {
+      setError("Enter the 6-digit OTP sent to their WhatsApp.");
+      return;
+    }
+    setSaving(true);
+    setError("");
+    try {
+      const res = await fetch("/api/patient/workspace", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({
+          action: "verify_family_phone_otp",
+          member_id: pendingMember.id,
+          otp: otp.trim(),
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(String(json.error || "Invalid OTP. Please try again."));
+        return;
+      }
+      if (json.member) {
+        onAdded(json.member);
+      }
+      resetAndClose();
     } finally {
       setSaving(false);
     }
@@ -83,57 +150,116 @@ export function AddFamilyMemberSheet({
   return (
     <V2ModalSheet
       open={open}
-      title="Add Family Member"
-      subtitle="Manage visits, meds, vaccines & AI reminder calls for loved ones"
-      onClose={onClose}
+      title={pendingMember ? `Verify ${pendingMember.full_name}'s WhatsApp` : "Add Family Member"}
+      subtitle={
+        pendingMember
+          ? "Confirm consent via 6-digit WhatsApp OTP to allow AI reminder calls"
+          : "Manage visits, meds, vaccines & AI reminder calls for loved ones"
+      }
+      onClose={resetAndClose}
     >
-      <form onSubmit={handleSubmit} className="space-y-3">
-        <div>
-          <label className="block text-[12px] font-bold text-slate-700 mb-1">Full Name</label>
-          <input
-            type="text"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="e.g. Rajesh Verma"
-            className="w-full rounded-xl border border-slate-200 px-3 py-2 text-[13px]"
-          />
-        </div>
-        <div className="grid grid-cols-2 gap-2.5">
-          <div>
-            <label className="block text-[12px] font-bold text-slate-700 mb-1">Relation</label>
-            <select
-              value={relation}
-              onChange={(e) => setRelation(e.target.value)}
-              className="w-full rounded-xl border border-slate-200 px-3 py-2 text-[13px]"
-            >
-              <option>Mother</option>
-              <option>Father</option>
-              <option>Spouse</option>
-              <option>Child</option>
-              <option>Other</option>
-            </select>
+      {pendingMember ? (
+        <form onSubmit={handleVerifyOtp} className="space-y-3">
+          <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2 text-[12px] text-emerald-900">
+            {otpSent
+              ? `We sent a 6-digit WhatsApp OTP to ${pendingMember.phone_e164}. Ask ${pendingMember.full_name} for the code to verify consent.`
+              : `Enter the 6-digit WhatsApp OTP for ${pendingMember.phone_e164}.`}
           </div>
           <div>
-            <label className="block text-[12px] font-bold text-slate-700 mb-1">Age (yrs)</label>
+            <label className="block text-[12px] font-bold text-slate-700 mb-1">6-Digit WhatsApp OTP</label>
             <input
-              type="number"
-              value={age}
-              onChange={(e) => setAge(e.target.value)}
-              placeholder="62"
+              type="text"
+              inputMode="numeric"
+              maxLength={6}
+              value={otp}
+              onChange={(e) => setOtp(e.target.value.replace(/\D/g, ""))}
+              placeholder="123456"
+              className="w-full rounded-xl border border-slate-200 px-3 py-2 text-[14px] font-mono tracking-widest"
+            />
+          </div>
+          {error && <p className="text-[12px] font-semibold text-rose-600">{error}</p>}
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={resetAndClose}
+              className="flex-1 rounded-2xl border border-slate-200 py-2.5 text-[12px] font-bold text-slate-600 cursor-pointer"
+            >
+              Skip for Now
+            </button>
+            <button
+              type="submit"
+              disabled={saving}
+              className="flex-1 rounded-2xl bg-[#4442C9] text-white py-2.5 text-[13px] font-extrabold flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
+            >
+              {saving ? <Loader2 className="size-4 animate-spin" /> : <ShieldCheck className="size-4" />}
+              Verify OTP
+            </button>
+          </div>
+        </form>
+      ) : (
+        <form onSubmit={handleSubmit} className="space-y-3">
+          <div>
+            <label className="block text-[12px] font-bold text-slate-700 mb-1">Full Name</label>
+            <input
+              type="text"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="e.g. Rajesh Verma"
               className="w-full rounded-xl border border-slate-200 px-3 py-2 text-[13px]"
             />
           </div>
-        </div>
-        {error && <p className="text-[12px] font-semibold text-rose-600">{error}</p>}
-        <button
-          type="submit"
-          disabled={saving}
-          className="w-full rounded-2xl bg-[#4442C9] text-white py-2.5 text-[13px] font-extrabold flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
-        >
-          {saving ? <Loader2 className="size-4 animate-spin" /> : <UserPlus className="size-4" />}
-          Save Family Member
-        </button>
-      </form>
+          <div className="grid grid-cols-2 gap-2.5">
+            <div>
+              <label className="block text-[12px] font-bold text-slate-700 mb-1">Relation</label>
+              <select
+                value={relation}
+                onChange={(e) => setRelation(e.target.value)}
+                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-[13px]"
+              >
+                <option>Mother</option>
+                <option>Father</option>
+                <option>Spouse</option>
+                <option>Child</option>
+                <option>Other</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-[12px] font-bold text-slate-700 mb-1">Age (yrs)</label>
+              <input
+                type="number"
+                value={age}
+                onChange={(e) => setAge(e.target.value)}
+                placeholder="62"
+                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-[13px]"
+              />
+            </div>
+          </div>
+          <div>
+            <label className="block text-[12px] font-bold text-slate-700 mb-1">
+              WhatsApp Mobile (optional, for AI reminder calls)
+            </label>
+            <input
+              type="tel"
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              placeholder="e.g. 9876543210"
+              className="w-full rounded-xl border border-slate-200 px-3 py-2 text-[13px]"
+            />
+            <p className="text-[11px] text-slate-500 mt-1">
+              Verified via WhatsApp OTP so they consent before receiving AI calls (max 5 numbers).
+            </p>
+          </div>
+          {error && <p className="text-[12px] font-semibold text-rose-600">{error}</p>}
+          <button
+            type="submit"
+            disabled={saving}
+            className="w-full rounded-2xl bg-[#4442C9] text-white py-2.5 text-[13px] font-extrabold flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
+          >
+            {saving ? <Loader2 className="size-4 animate-spin" /> : <UserPlus className="size-4" />}
+            {phone.trim() ? "Save & Send WhatsApp OTP" : "Save Family Member"}
+          </button>
+        </form>
+      )}
     </V2ModalSheet>
   );
 }

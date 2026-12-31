@@ -21,6 +21,7 @@ interface AppointmentRow {
   customer_name: string;
   customer_phone: string | null;
   starts_at: string;
+  created_at?: string | null;
   status: string;
   payment_status?: string | null;
   metadata?: Record<string, unknown> | null;
@@ -193,7 +194,7 @@ async function handleReminderDispatch(request: Request) {
           const { data: apptData } = await admin
             .from("appointments")
             .select(`
-              id, organization_id, customer_name, customer_phone, starts_at, status, payment_status, metadata,
+              id, organization_id, customer_name, customer_phone, starts_at, created_at, status, payment_status, metadata,
               resource:booking_resources(name),
               location:business_locations(name, address),
               organization:organizations(name),
@@ -320,6 +321,39 @@ async function handleReminderDispatch(request: Request) {
               };
             }
           } else if (item.event_type === "reminder_24h" || item.event_type === "reminder_2h") {
+            if (item.event_type === "reminder_24h" && appt.created_at) {
+              const bookedAheadMs = apptDate.getTime() - new Date(appt.created_at).getTime();
+              if (Number.isFinite(bookedAheadMs) && bookedAheadMs < 30 * 3600_000) {
+                await admin
+                  .from("reminder_events")
+                  .update({
+                    status: "cancelled",
+                    failure_reason: "Skipped 24h reminder: booked within 30h of visit (anti-spam)",
+                    updated_at: new Date().toISOString(),
+                  })
+                  .eq("id", item.id);
+                continue;
+              }
+            }
+            if (item.event_type === "reminder_24h") {
+              const istNow = new Date(Date.now() + 330 * 60_000);
+              const istMins = istNow.getUTCHours() * 60 + istNow.getUTCMinutes();
+              if (istMins < 510 || istMins >= 1260) {
+                const nextWake = new Date(istNow);
+                if (istMins >= 1260) nextWake.setUTCDate(nextWake.getUTCDate() + 1);
+                nextWake.setUTCHours(8, 30, 0, 0);
+                const nextAttemptIso = new Date(nextWake.getTime() - 330 * 60_000).toISOString();
+                await admin
+                  .from("reminder_events")
+                  .update({
+                    status: "scheduled",
+                    next_attempt_at: nextAttemptIso,
+                    updated_at: new Date().toISOString(),
+                  })
+                  .eq("id", item.id);
+                continue;
+              }
+            }
             templatePayload = {
               name: "omnirelay_appointment_reminder",
               language: { code: "en" },

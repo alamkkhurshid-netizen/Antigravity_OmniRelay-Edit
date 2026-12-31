@@ -41,6 +41,7 @@ export async function dispatchPatientVoiceCallRun(params: {
   };
   callStage: 1 | 2;
   simulateSandbox?: boolean;
+  ownerDisplayName?: string | null;
 }): Promise<{
   ok: boolean;
   mode: "live" | "sandbox";
@@ -78,6 +79,7 @@ export async function dispatchPatientVoiceCallRun(params: {
     tone: reminder.tone_style,
     callStage,
     delayMinutes: reminder.call_2_delay_minutes,
+    ownerDisplayName: params.ownerDisplayName,
   });
 
   const sessionId = `pv_${crypto.randomBytes(6).toString("hex")}`;

@@ -103,13 +103,26 @@ export async function GET(request: Request) {
     const accIds = Array.from(new Set(dueCall1.map((r: any) => String(r.account_id))));
     const { data: accounts } = await admin
       .from("patient_accounts")
-      .select("id, phone_e164")
+      .select("id, phone_e164, full_name")
       .in("id", accIds);
     const phoneMap = new Map((accounts ?? []).map((a: any) => [String(a.id), String(a.phone_e164)]));
+    const ownerNameMap = new Map((accounts ?? []).map((a: any) => [String(a.id), String(a.full_name || "")]));
 
     await runInBatches(dueCall1, 25, async (rem: any) => {
-      const phoneE164 = phoneMap.get(String(rem.account_id));
+      const ownerPhone = phoneMap.get(String(rem.account_id));
+      const phoneE164 = rem.target_phone_e164 || ownerPhone;
       if (!phoneE164) return;
+
+      const isFamilyTarget = Boolean(rem.target_family_member_id && rem.target_phone_e164);
+      if (isFamilyTarget) {
+        const { count: dailyCount } = await admin
+          .from("patient_ai_voice_call_runs")
+          .select("id", { count: "exact", head: true })
+          .eq("account_id", rem.account_id)
+          .eq("run_date", istDate)
+          .in("status", ["scheduled", "dialing", "confirmed", "completed"]);
+        if ((dailyCount ?? 0) >= 2) return;
+      }
 
       // Atomic CAS claim prevents concurrent cron-job.org / Vercel triggers from double-dialing Call 1
       const { data: claimedRem } = await admin
@@ -144,6 +157,7 @@ export async function GET(request: Request) {
         phoneE164,
         reminder: rem,
         callStage: 1,
+        ownerDisplayName: isFamilyTarget ? (ownerNameMap.get(String(rem.account_id)) || rem.caller_display_name) : null,
       });
 
       if (res.status === "skipped_low_balance") lowBalanceSkipped += 1;
@@ -165,15 +179,19 @@ export async function GET(request: Request) {
     const accIds = Array.from(new Set((dueCall2 ?? []).map((r: any) => String(r.account_id))));
     const [{ data: rems }, { data: accs }] = await Promise.all([
       admin.from("patient_ai_voice_reminders").select("*").in("id", remIds),
-      admin.from("patient_accounts").select("id, phone_e164").in("id", accIds),
+      admin.from("patient_accounts").select("id, phone_e164, full_name").in("id", accIds),
     ]);
     const remMap = new Map((rems ?? []).map((r: any) => [String(r.id), r]));
     const phoneMap = new Map((accs ?? []).map((a: any) => [String(a.id), String(a.phone_e164)]));
+    const ownerNameMap = new Map((accs ?? []).map((a: any) => [String(a.id), String(a.full_name || "")]));
 
     await runInBatches(dueCall2 ?? [], 25, async (run2: any) => {
       const rem = remMap.get(String(run2.reminder_id));
-      const phoneE164 = phoneMap.get(String(run2.account_id));
+      const ownerPhone = phoneMap.get(String(run2.account_id));
+      const phoneE164 = rem?.target_phone_e164 || ownerPhone;
       if (!rem || !rem.active || !phoneE164) return;
+
+      const isFamilyTarget = Boolean(rem.target_family_member_id && rem.target_phone_e164);
 
       // Atomic CAS claim prevents concurrent cron sweeps from double-dialing Call 2
       const { data: claimedCall2 } = await admin
@@ -192,6 +210,7 @@ export async function GET(request: Request) {
         phoneE164,
         reminder: rem,
         callStage: 2,
+        ownerDisplayName: isFamilyTarget ? (ownerNameMap.get(String(run2.account_id)) || rem.caller_display_name) : null,
       });
 
       if (res.status === "skipped_low_balance") lowBalanceSkipped += 1;

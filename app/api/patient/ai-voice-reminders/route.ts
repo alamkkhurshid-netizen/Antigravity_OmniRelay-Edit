@@ -10,6 +10,7 @@ import {
 import {
   AI_VOICE_REMINDER_TEMPLATES,
   AI_VOICE_TONE_LABELS,
+  moderateCustomReminderScript,
   PATIENT_VOICE_PACKS,
   type AiReminderCategory,
   type AiReminderTone,
@@ -72,7 +73,7 @@ export async function GET(request: Request) {
   }
   const { admin, account, wallet } = ctx;
 
-  const [remRes, runsRes, txRes] = await Promise.all([
+  const [remRes, runsRes, txRes, famRes] = await Promise.all([
     admin
       .from("patient_ai_voice_reminders")
       .select("*")
@@ -91,6 +92,11 @@ export async function GET(request: Request) {
       .eq("account_id", account.id)
       .order("created_at", { ascending: false })
       .limit(15),
+    admin
+      .from("patient_family_members")
+      .select("id, full_name, relation, phone_e164, phone_verified_at, opted_out_at")
+      .eq("account_id", account.id)
+      .order("created_at", { ascending: true }),
   ]);
 
   return NextResponse.json(
@@ -103,6 +109,7 @@ export async function GET(request: Request) {
       reminders: remRes.data ?? [],
       recentRuns: runsRes.data ?? [],
       transactions: txRes.data ?? [],
+      familyMembers: famRes.data ?? [],
     },
     { headers: NO_STORE_HEADERS }
   );
@@ -167,14 +174,23 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: runErr?.message || "Could not create test call run." }, { status: 400, headers: NO_STORE_HEADERS });
     }
 
+    const targetPhone = rem.target_phone_e164 || account.phone_e164;
+    if (rem.target_family_member_id && Number((ctx.wallet as any)?.total_recharged_paise ?? 0) <= 0) {
+      return NextResponse.json(
+        { error: "Free ₹20 trial is for your own number only. Recharge ₹99+ to call verified family members." },
+        { status: 402, headers: NO_STORE_HEADERS }
+      );
+    }
+
     const dispatch = await dispatchPatientVoiceCallRun({
       admin,
       callRunId: run.id,
       accountId: account.id,
-      phoneE164: account.phone_e164,
+      phoneE164: targetPhone,
       reminder: rem,
       callStage: 1,
       simulateSandbox: Boolean(body.simulateSandbox),
+      ownerDisplayName: rem.target_family_member_id ? (account.full_name || rem.caller_display_name) : null,
     });
 
     return NextResponse.json({ ok: dispatch.ok, dispatch }, { status: dispatch.ok ? 200 : 402, headers: NO_STORE_HEADERS });
@@ -215,8 +231,47 @@ export async function POST(request: Request) {
   if (!title || !script) {
     return NextResponse.json({ error: "Title and personalized script are required." }, { status: 400, headers: NO_STORE_HEADERS });
   }
+  const mod = moderateCustomReminderScript(`${title} ${script}`);
+  if (!mod.ok) {
+    return NextResponse.json({ error: mod.reason }, { status: 400, headers: NO_STORE_HEADERS });
+  }
   if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(scheduleTime)) {
     return NextResponse.json({ error: "Schedule time must be in HH:MM format (e.g. 05:00)." }, { status: 400, headers: NO_STORE_HEADERS });
+  }
+
+  let targetFamilyMemberId: string | null = null;
+  let targetPhoneE164: string | null = null;
+  const rawFamilyId = body.targetFamilyMemberId ? String(body.targetFamilyMemberId).trim() : "";
+  if (rawFamilyId) {
+    if (!UUID_RE.test(rawFamilyId)) {
+      return NextResponse.json({ error: "Invalid family member selected." }, { status: 400, headers: NO_STORE_HEADERS });
+    }
+    if (Number((ctx.wallet as any)?.total_recharged_paise ?? 0) <= 0) {
+      return NextResponse.json(
+        { error: "Free ₹20 trial is for your own number only. Recharge ₹99+ to unlock verified family AI calls." },
+        { status: 402, headers: NO_STORE_HEADERS }
+      );
+    }
+    const { data: fam } = await admin
+      .from("patient_family_members")
+      .select("id, full_name, phone_e164, phone_verified_at, opted_out_at")
+      .eq("id", rawFamilyId)
+      .eq("account_id", account.id)
+      .maybeSingle();
+    if (!fam || !fam.phone_e164 || !fam.phone_verified_at) {
+      return NextResponse.json(
+        { error: "Selected family member must have a WhatsApp-verified phone number first." },
+        { status: 400, headers: NO_STORE_HEADERS }
+      );
+    }
+    if (fam.opted_out_at) {
+      return NextResponse.json(
+        { error: `${fam.full_name} opted out of AI reminder calls.` },
+        { status: 400, headers: NO_STORE_HEADERS }
+      );
+    }
+    targetFamilyMemberId = fam.id;
+    targetPhoneE164 = fam.phone_e164;
   }
 
   const optInIp = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || null;
@@ -238,6 +293,8 @@ export async function POST(request: Request) {
       opt_in_consent_at: new Date().toISOString(),
       opt_in_ip: optInIp,
       active: true,
+      target_family_member_id: targetFamilyMemberId,
+      target_phone_e164: targetPhoneE164,
     })
     .select("*")
     .single();

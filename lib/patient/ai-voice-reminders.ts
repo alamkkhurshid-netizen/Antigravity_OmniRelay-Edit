@@ -152,20 +152,60 @@ export function buildPersonalAiReminderScript(params: {
   tone: AiReminderTone;
   callStage: 1 | 2;
   delayMinutes?: number;
+  ownerDisplayName?: string | null;
 }): string {
   const cleanName = params.callerName.trim() || "Champion";
   const renderedBase = params.customScript.replace(/\{\{\s*name\s*\}\}/gi, cleanName).trim();
+  const ownerPrefix = params.ownerDisplayName?.trim()
+    ? `Reminder from ${params.ownerDisplayName.trim()} via Synthycon: `
+    : "";
 
   if (params.callStage === 2) {
     const mins = params.delayMinutes ?? 15;
     if (params.tone === "high_energy_coach") {
-      return `Hey ${cleanName}, ${mins}-minute accountability check! Did you start "${params.title}" yet? Say YES or press 1 right now to lock in today's winning streak!`;
+      return `${ownerPrefix}Hey ${cleanName}, ${mins}-minute accountability check! Did you start "${params.title}" yet? Say YES or press 1 right now to lock in today's winning streak!`;
     }
     if (params.tone === "calm_caregiver") {
-      return `Hello ${cleanName}, just checking back after ${mins} minutes — have you completed "${params.title}"? Press 1 or say done so I can record it in your Care Pass.`;
+      return `${ownerPrefix}Hello ${cleanName}, just checking back after ${mins} minutes — have you completed "${params.title}"? Press 1 or say done so I can record it in your Care Pass.`;
     }
-    return `Hi ${cleanName}, ${mins}-minute confirmation check for "${params.title}". Press 1 to confirm completion or 2 if you need a follow-up.`;
+    return `${ownerPrefix}Hi ${cleanName}, ${mins}-minute confirmation check for "${params.title}". Press 1 to confirm completion or 2 if you need a follow-up.`;
   }
 
-  return `${renderedBase} Say I am on it or press 1 to confirm, press 2 to snooze, or press 9 to pause tomorrow.`;
+  return `${ownerPrefix}${renderedBase} Say I am on it or press 1 to confirm, press 2 to snooze, or press 9 to pause tomorrow.`;
+}
+
+const BLOCKED_SCRIPT_PATTERNS: Array<{ pattern: RegExp; reason: string }> = [
+  {
+    pattern: /\b(kill|murder|shoot|stab|bomb|attack|die|suicide|self[- ]?harm|kidnap|ransom|threaten)\b/i,
+    reason: "Threats, violence, or self-harm language is not permitted.",
+  },
+  {
+    pattern: /\b(fuck|shit|bitch|asshole|bastard|dick|cunt|whore|slut|chutiya|madarchod|behenchod|bhosdike|randi|gandu|harami)\b/i,
+    reason: "Profanity, abuse, or harassment is not permitted.",
+  },
+  {
+    pattern: /\b(sex|nude|naked|porn|horny|escort)\b/i,
+    reason: "Explicit sexual content is not permitted.",
+  },
+  {
+    pattern: /\b(otp|cvv|pin\s*number|bank\s*account|kyc\s*suspended|account\s*blocked|income\s*tax\s*raid|police\s*warrant|cbi|ed\s*notice|arrest\s*warrant|lottery\s*won|prize\s*money|pay\s*immediately\s*or)\b/i,
+    reason: "Bank, OTP, government/police impersonation, or scam-like phrasing is not permitted.",
+  },
+  {
+    pattern: /\b(accident\s+happened|in\s+icu\s+now|hospital\s+emergency\s+send\s+money|urgent\s+transfer)\b/i,
+    reason: "Fake emergency or urgent money-transfer phrasing is not permitted.",
+  },
+];
+
+export function moderateCustomReminderScript(text: string): { ok: true } | { ok: false; reason: string } {
+  const clean = text.trim();
+  if (!clean) {
+    return { ok: false, reason: "Reminder message cannot be empty." };
+  }
+  for (const rule of BLOCKED_SCRIPT_PATTERNS) {
+    if (rule.pattern.test(clean)) {
+      return { ok: false, reason: rule.reason };
+    }
+  }
+  return { ok: true };
 }
