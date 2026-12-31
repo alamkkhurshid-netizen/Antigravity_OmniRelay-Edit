@@ -83,6 +83,14 @@ export async function GET(request: Request) {
   let lowBalanceSkipped = 0;
 
   const dueCall1 = (activeReminders ?? []).filter((r: any) => {
+    const dateMatch = String(r.template_id || "").match(/@(\d{4}-\d{2}-\d{2})$/);
+    if (dateMatch) {
+      return (
+        dateMatch[1] === istDate &&
+        r.last_triggered_date !== istDate &&
+        isScheduleDueNow(String(r.schedule_time), ist.totalMinutes)
+      );
+    }
     const days = Array.isArray(r.days_of_week) ? r.days_of_week : [1, 2, 3, 4, 5, 6, 7];
     return (
       days.includes(ist.weekdayIso) &&

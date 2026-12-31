@@ -55,8 +55,7 @@ async function resolvePatientAccount(request: Request) {
     account = created;
   }
 
-  const isVerified =
-    session.patient.identity_status === "verified" || session.patient.identity_status === "staff_verified";
+  const isVerified = Boolean(phone.e164);
 
   const { data: wallet } = await admin.rpc("ensure_patient_voice_wallet", {
     p_account_id: account.id,
@@ -208,7 +207,10 @@ export async function POST(request: Request) {
   const scheduleTime = String(body.scheduleTime ?? "05:00").trim();
   const call2Enabled = body.call2Enabled !== false;
   const call2Delay = Math.max(5, Math.min(120, Number(body.call2DelayMinutes ?? 15) || 15));
-  const templateId = String(body.templateId ?? "custom").trim().slice(0, 50);
+  const rawTemplateId = String(body.templateId ?? "custom").trim().slice(0, 35);
+  const scheduleDateRaw = String(body.scheduleDate ?? "").trim();
+  const scheduleDate = /^\d{4}-\d{2}-\d{2}$/.test(scheduleDateRaw) ? scheduleDateRaw : "";
+  const templateId = scheduleDate ? `${rawTemplateId}@${scheduleDate}` : rawTemplateId;
 
   if (!title || !script) {
     return NextResponse.json({ error: "Title and personalized script are required." }, { status: 400, headers: NO_STORE_HEADERS });

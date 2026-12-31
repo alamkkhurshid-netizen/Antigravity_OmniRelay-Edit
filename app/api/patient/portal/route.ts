@@ -286,7 +286,9 @@ export async function GET(request: Request) {
   const patientPhoneRaw = String((data as Record<string, any>)?.patient?.phone ?? "");
   const phoneDigits = patientPhoneRaw.replace(/\D/g, "");
   const patientLast10 = phoneDigits.length >= 10 ? phoneDigits.slice(-10) : "";
-  const canReadRecords = deviceTrusted && (portalScope === "records" || portalScope === "all");
+  const canReadRecords =
+    deviceTrusted &&
+    (portalScope === "records" || portalScope === "all" || portalScope === "bookings");
   let enrichedDocs = canReadRecords ? ((data as Record<string, any>)?.documents ?? []) : [];
   let doctorMessages: Array<Record<string, unknown>> = [];
   let consultationMoms: Array<Record<string, unknown>> = [];

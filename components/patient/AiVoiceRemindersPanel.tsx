@@ -100,6 +100,7 @@ export function AiVoiceRemindersPanel({
   const [category, setCategory] = useState<AiReminderCategory>("workout");
   const [toneStyle, setToneStyle] = useState<AiReminderTone>("high_energy_coach");
   const [scheduleTime, setScheduleTime] = useState("05:00");
+  const [scheduleDate, setScheduleDate] = useState("");
   const [customScript, setCustomScript] = useState(AI_VOICE_REMINDER_TEMPLATES[0].scriptTemplate);
   const [call2Enabled, setCall2Enabled] = useState(true);
   const [call2Mode, setCall2Mode] = useState<Call2Mode>("always_confirm");
@@ -226,6 +227,7 @@ export function AiVoiceRemindersPanel({
           templateId: selectedTemplateId,
           customScript,
           scheduleTime,
+          scheduleDate: scheduleDate || null,
           call2Enabled,
           call2Mode,
           call2DelayMinutes: call2Delay,
@@ -535,6 +537,57 @@ export function AiVoiceRemindersPanel({
                 className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-mono text-slate-900"
               />
             </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 items-end">
+            <div>
+              <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                Schedule Frequency
+              </label>
+              <div className="grid grid-cols-2 gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setScheduleDate("")}
+                  className={`rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold cursor-pointer transition ${
+                    !scheduleDate
+                      ? "bg-[#071426] text-white border-[#071426]"
+                      : "bg-white text-slate-700 border-slate-200"
+                  }`}
+                >
+                  Repeat Daily
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!scheduleDate) {
+                      setScheduleDate(new Date().toISOString().slice(0, 10));
+                    }
+                  }}
+                  className={`rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold cursor-pointer transition ${
+                    scheduleDate
+                      ? "bg-[#199A8E] text-white border-[#199A8E]"
+                      : "bg-white text-slate-700 border-slate-200"
+                  }`}
+                >
+                  Specific Date
+                </button>
+              </div>
+            </div>
+            {scheduleDate && (
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                  Reminder Date (Birthday / Event / Visit)
+                </label>
+                <input
+                  type="date"
+                  required
+                  value={scheduleDate}
+                  min={new Date().toISOString().slice(0, 10)}
+                  onChange={(e) => setScheduleDate(e.target.value)}
+                  className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-900"
+                />
+              </div>
+            )}
           </div>
 
           <div>
