@@ -604,7 +604,7 @@ export function SynthyconGuide({
           const form = new FormData();
           form.append("audio", blob, "voice-command.webm");
           form.append("language", voiceLangRef.current === "Hindi" ? "hi" : "en");
-          const res = await fetch("/api/encounters/transcribe-chunk", {
+          const res = await fetch("/api/onboarding/voice-transcribe", {
             method: "POST",
             body: form,
           });

@@ -125,10 +125,12 @@ async function postSubscribeToWebhooks(
     );
 
     if (!response.ok) {
-      throw new HTTPException(response.status as ContentfulStatusCode, {
-        message: "Could not override callback URL",
-        cause: await response.json().catch(() => ({})),
-      });
+      const errDetail = await response.json().catch(() => ({}));
+      console.warn(
+        "[embedded_signup] Non-fatal: Could not override callback URL; keeping default app webhook subscription.",
+        JSON.stringify(errDetail),
+      );
+      return true;
     }
   }
 
