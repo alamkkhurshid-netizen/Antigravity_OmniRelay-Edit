@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import { CareJourneyPreview } from "@/components/landing/CareJourneyPreview";
 import styles from "./connected-clinics.module.css";
 
 function Logo() {
@@ -191,6 +192,8 @@ export function ConnectedClinicsPage() {
             ))}
           </div>
         </section>
+
+        <CareJourneyPreview variant="clinic" />
 
         <section className={styles.operations} id="clinic">
           <div className={styles.sectionHead}>

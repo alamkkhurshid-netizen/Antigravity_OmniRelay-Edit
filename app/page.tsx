@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { CareJourneyPreview } from "@/components/landing/CareJourneyPreview";
 import {
   Navbar,
   SynthyconSplash,
@@ -264,6 +265,7 @@ export default function Home() {
         <UseCasesSection />
         <GlobalHealthcareReadySection />
         <CareContinuumSection />
+        <CareJourneyPreview variant="home" />
         <TechStackSection />
         <IntegrationsGridSection />
         <WorkflowAndChannelsSection />
