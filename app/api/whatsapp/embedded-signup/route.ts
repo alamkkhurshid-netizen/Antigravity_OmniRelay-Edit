@@ -225,6 +225,35 @@ export async function POST(request: Request) {
       });
     }
 
+    // Subscribe clinic WABA to live Synthycon webhook (non-fatal, keeps App-level default webhook untouched)
+    const verifyToken = (process.env.WHATSAPP_VERIFY_TOKEN || "").trim();
+    if (verifyToken) {
+      const { data: wabaToken } = await adminClient.rpc("get_whatsapp_access_token", {
+        p_organization_id: organization.id,
+        p_phone_number_id: resolvedPhoneNumberId,
+      });
+      if (wabaToken) {
+        const graphVersion = process.env.WHATSAPP_CLOUD_API_VERSION || "v24.0";
+        const overrideUrl = `${supabaseUrl.replace(/\/+$/, "")}/functions/v1/whatsapp-webhook`;
+        await fetch(
+          `https://graph.facebook.com/${graphVersion}/${encodeURIComponent(resolvedWabaId)}/subscribed_apps`,
+          {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${wabaToken}`,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              override_callback_uri: overrideUrl,
+              verify_token: verifyToken,
+            }),
+          }
+        ).catch((subErr) =>
+          console.warn("WABA override webhook subscription skipped (non-fatal):", subErr)
+        );
+      }
+    }
+
     // Auto-submit & sync standard Meta message templates + publish Express Booking Flow
     await syncClinicStandardTemplates(adminClient, organization.id);
     await provisionWhatsAppBookingFlowForOrg(adminClient, organization.id).catch((flowErr) =>
