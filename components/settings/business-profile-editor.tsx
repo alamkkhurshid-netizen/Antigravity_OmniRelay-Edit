@@ -1,7 +1,17 @@
 "use client";
 
+import { Upload } from "lucide-react";
 import { categories } from "@/app/app/settings/types";
 import { Required } from "@/app/app/settings/utils";
+import { ClinicBuildingVector } from "@/components/icons/MedicalVectors";
+import {
+  SettingsCard,
+  StatusPill,
+  settingsHelpCls,
+  settingsInputCls,
+  settingsLabelCls,
+  settingsSecondaryBtnCls,
+} from "@/components/settings/settings-ui";
 
 interface BusinessProfileEditorProps {
   name: string;
@@ -23,10 +33,22 @@ interface BusinessProfileEditorProps {
 }
 
 export function BusinessProfileEditor({
-  name, setName, category, setCategory, description, setDescription,
-  phone, setPhone, email, setEmail, website, setWebsite,
-  logoUrl, setLogoUrl,
-  businessPhoneError, websiteError
+  name,
+  setName,
+  category,
+  setCategory,
+  description,
+  setDescription,
+  phone,
+  setPhone,
+  email,
+  setEmail,
+  website,
+  setWebsite,
+  logoUrl,
+  setLogoUrl,
+  businessPhoneError,
+  websiteError,
 }: BusinessProfileEditorProps) {
   function handleLogoFile(file: File | undefined) {
     if (!file) return;
@@ -49,79 +71,149 @@ export function BusinessProfileEditor({
     };
     reader.readAsDataURL(file);
   }
+
   return (
-    <section className="foundation-section">
-      <header>
-        <div>
-          <span className="app-eyebrow">{category === "Healthcare" ? "CLINIC & COMPANY PROFILE" : "BUSINESS & COMPANY PROFILE"}</span>
-          <h2>{category === "Healthcare" ? "Clinic brand and public identity" : "Tell Synthycon how your business operates"}</h2>
-          <p style={{ fontSize: "13px", color: "#64748b", marginTop: "4px" }}>
-            This is your patient-facing organization identity ({category === "Healthcare" ? "Clinic/Hospital Name, Helpline, and Website" : "Company Name, Helpline, and Website"}) displayed at the top of booking pages, WhatsApp greetings, and receipts.
-          </p>
-        </div>
-        <span className="section-status">Patient-facing</span>
-      </header>
-      <p className="required-note"><Required /> Required for clinic booking and customer communications.</p>
-      <div className="form-grid">
-        <label>
-          {category === "Healthcare" ? "Clinic / Hospital name" : "Business name"}<Required />
-          <input value={name} onChange={(e) => setName(e.target.value)} placeholder={category === "Healthcare" ? "Neoclinic Multispeciality" : "Business Name"} required minLength={2} aria-invalid={!name.trim()} />
-          <small className="field-help">Appears as the main brand title on WhatsApp and the booking portal.</small>
+    <SettingsCard
+      eyebrow={category === "Healthcare" ? "CLINIC & COMPANY PROFILE" : "BUSINESS & COMPANY PROFILE"}
+      title={category === "Healthcare" ? "Clinic brand and public identity" : "Tell Synthycon how your business operates"}
+      subtitle={`Displayed on booking portals, WhatsApp greetings, digital prescriptions, and receipts (${category === "Healthcare" ? "Clinic Name, Helpline & Website" : "Company Name, Helpline & Website"}).`}
+      icon={<ClinicBuildingVector className="h-5 w-5" />}
+      status={<StatusPill tone="indigo">Patient-facing</StatusPill>}
+    >
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <label className={settingsLabelCls}>
+          {category === "Healthcare" ? "Clinic / Hospital name" : "Business name"}
+          <Required />
+          <input
+            className={settingsInputCls}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder={category === "Healthcare" ? "Neoclinic Multispeciality" : "Business Name"}
+            required
+            minLength={2}
+            aria-invalid={!name.trim()}
+          />
+          <span className={settingsHelpCls}>Main brand title on WhatsApp and the booking portal.</span>
         </label>
-        <label>
-          Category<Required />
-          <select value={category} onChange={(e) => setCategory(e.target.value)} required>
-            {categories.map((item) => <option key={item}>{item}</option>)}
+
+        <label className={settingsLabelCls}>
+          Category
+          <Required />
+          <select
+            className={settingsInputCls}
+            value={category}
+            onChange={(e) => setCategory(e.target.value)}
+            required
+          >
+            {categories.map((item) => (
+              <option key={item}>{item}</option>
+            ))}
           </select>
         </label>
-        <label className="wide">
+
+        <label className={`${settingsLabelCls} sm:col-span-2`}>
           Description
-          <textarea value={description} onChange={(e) => setDescription(e.target.value)} placeholder="What do you offer and who do you serve?" />
+          <textarea
+            className={`${settingsInputCls} min-h-[84px]`}
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            placeholder="What do you offer and who do you serve?"
+          />
         </label>
-        <label>
-          Business phone<Required />
-          <input type="tel" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+91 98315 82626" required aria-invalid={Boolean(businessPhoneError)} />
-          {businessPhoneError && <small className="field-error">Use 8–15 digits; you may include +, spaces, brackets or hyphens.</small>}
+
+        <label className={settingsLabelCls}>
+          Business phone
+          <Required />
+          <input
+            className={settingsInputCls}
+            type="tel"
+            inputMode="tel"
+            value={phone}
+            onChange={(e) => setPhone(e.target.value)}
+            placeholder="+91 98315 82626"
+            required
+            aria-invalid={Boolean(businessPhoneError)}
+          />
+          {businessPhoneError && (
+            <span className="mt-1 block text-[11px] font-semibold text-rose-600">
+              Use 8–15 digits; you may include +, spaces, brackets or hyphens.
+            </span>
+          )}
         </label>
-        <label>
-          Business email<Required />
-          <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="care@business.com" required aria-invalid={!email.trim()} />
+
+        <label className={settingsLabelCls}>
+          Business email
+          <Required />
+          <input
+            className={settingsInputCls}
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="care@business.com"
+            required
+            aria-invalid={!email.trim()}
+          />
         </label>
-        <label className="wide">
+
+        <label className={`${settingsLabelCls} sm:col-span-2`}>
           Website
-          <input type="url" value={website} onChange={(e) => setWebsite(e.target.value)} placeholder="https://yourbusiness.com" aria-invalid={Boolean(websiteError)} />
-          {websiteError && <small className="field-error">Enter the full address, for example https://yourbusiness.com.</small>}
+          <input
+            className={settingsInputCls}
+            type="url"
+            value={website}
+            onChange={(e) => setWebsite(e.target.value)}
+            placeholder="https://yourbusiness.com"
+            aria-invalid={Boolean(websiteError)}
+          />
+          {websiteError && (
+            <span className="mt-1 block text-[11px] font-semibold text-rose-600">
+              Enter the full address, for example https://yourbusiness.com.
+            </span>
+          )}
         </label>
-        <div className="wide" id="company-logo">
-          <span style={{ display: "block", fontSize: "13px", fontWeight: 700, color: "#1e293b", marginBottom: "6px" }}>
+
+        <div id="company-logo" className="sm:col-span-2 rounded-xl border border-slate-200/80 bg-slate-50/70 p-4">
+          <span className="block text-xs font-bold text-slate-800 mb-2">
             Company Logo (White-Label Workspace Icon)
           </span>
-          <div style={{ display: "flex", alignItems: "center", gap: "12px", flexWrap: "wrap" }}>
+          <div className="flex flex-wrap items-center gap-3">
             {logoUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={logoUrl} alt="Company logo" style={{ width: "44px", height: "44px", objectFit: "contain", borderRadius: "10px", border: "1px solid #cbd5e1", background: "#fff", padding: "3px" }} />
+              <img
+                src={logoUrl}
+                alt="Company logo"
+                className="h-12 w-12 rounded-xl border border-slate-200 bg-white object-contain p-1"
+              />
             ) : (
-              <span style={{ width: "44px", height: "44px", display: "grid", placeItems: "center", borderRadius: "10px", background: "linear-gradient(135deg,#2E37A4,#0F766E)", color: "#fff", fontWeight: 700, fontSize: "16px" }}>
+              <span className="grid h-12 w-12 place-items-center rounded-xl bg-gradient-to-br from-[#2E37A4] to-[#0F766E] text-base font-bold text-white">
                 {(name || "S").trim().charAt(0).toUpperCase()}
               </span>
             )}
-            <label style={{ display: "inline-flex", alignItems: "center", gap: "6px", padding: "8px 14px", borderRadius: "10px", border: "1px solid #cbd5e1", background: "#f8fafc", cursor: "pointer", fontSize: "13px", fontWeight: 600, color: "#0f172a" }}>
+            <label className={settingsSecondaryBtnCls}>
+              <Upload className="h-3.5 w-3.5" />
               Upload logo (PNG/JPG/SVG)
-              <input type="file" accept="image/*" style={{ display: "none" }} onChange={(e) => handleLogoFile(e.target.files?.[0])} />
+              <input
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={(e) => handleLogoFile(e.target.files?.[0])}
+              />
             </label>
             {logoUrl && (
               <button
                 type="button"
                 onClick={() => setLogoUrl("")}
-                style={{ padding: "8px 12px", borderRadius: "10px", border: "1px solid #fecaca", background: "#fef2f2", color: "#b91c1c", fontSize: "12px", fontWeight: 600, cursor: "pointer" }}
+                className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-100 cursor-pointer"
               >
                 Remove
               </button>
             )}
           </div>
-          <small className="field-help">Shown in the left workspace card so your team sees your own brand. Click Save business setup below after uploading.</small>
+          <span className={settingsHelpCls}>
+            Shown in the sidebar workspace card so your team sees your own brand. Click Save business setup below after uploading.
+          </span>
         </div>
       </div>
-    </section>
+    </SettingsCard>
   );
 }

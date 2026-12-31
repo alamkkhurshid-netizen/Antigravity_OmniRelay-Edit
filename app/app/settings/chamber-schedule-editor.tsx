@@ -1,8 +1,18 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { Plus, Trash2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { DoctorRosterImportModal } from "@/components/doctor-roster-import-modal";
+import { CalendarScheduleVector } from "@/components/icons/MedicalVectors";
+import {
+  SettingsCard,
+  StatusPill,
+  settingsInputCls,
+  settingsLabelCls,
+  settingsPrimaryBtnCls,
+  settingsSecondaryBtnCls,
+} from "@/components/settings/settings-ui";
 
 type Resource={id:string;name:string};
 type Location={id?:string;name:string};
@@ -95,64 +105,358 @@ export function ChamberScheduleEditor({organizationId,resources,locations,servic
   const paymentsReady=paymentGateway?.status==="test"||paymentGateway?.status==="live";
   const doctorCalendar = calendarConnections?.find(c => c.resource_id === resourceId);
 
-  return <section className="foundation-section chamber-schedule" id="chamber-schedules">
-    <header>
-      <div>
-        <span className="app-eyebrow">{category==="Healthcare"?"DOCTOR–CHAMBER SCHEDULING":"PROVIDER SCHEDULING"}</span>
-        <h2>Set where and when each provider works</h2>
-        <p>Each {category==="Healthcare"?"chamber":"location"} can have its own services, fees, dates and multiple daily sessions.</p>
-      </div>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-        {category === "Healthcare" && <DoctorRosterImportModal triggerLabel="Bulk Import CSV" />}
-        <span className="section-status">Live booking rules</span>
-      </div>
-    </header>
-    {!resources.length||!savedLocations.length?<p className="provider-note">Save a provider and at least one {category==="Healthcare"?"chamber":"location"} before configuring schedules.</p>:<>
-      <div className="schedule-context">
-        <label>Provider<select value={resourceId} onChange={(e)=>load(e.target.value,locationId)}>{resources.map((item)=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
-        <label>{category==="Healthcare"?"Chamber":"Location"}<select value={locationId} onChange={(e)=>load(resourceId,e.target.value)}>{savedLocations.map((item)=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
-        <label>Effective from<input type="date" value={effectiveFrom} onChange={(e)=>setEffectiveFrom(e.target.value)}/></label>
-        <label>Effective until<input type="date" min={effectiveFrom} value={effectiveTo} onChange={(e)=>setEffectiveTo(e.target.value)}/></label>
-        <label>Booking window<select value={bookingWindow} onChange={(e)=>setBookingWindow(Number(e.target.value))}>{[14,30,60,90,180].map((item)=><option value={item} key={item}>{item} days</option>)}</select></label>
-        <label className="assignment-toggle"><input type="checkbox" checked={active} onChange={(e)=>setActive(e.target.checked)}/> Accept bookings at this {category==="Healthcare"?"chamber":"location"}</label>
-      </div>
-      <div className="payment-readiness" style={{marginTop: '12px', marginBottom: '12px'}}>
-        <div>
-          <span>GOOGLE CALENDAR</span>
-          <b>{doctorCalendar ? (category==="Healthcare"?"Doctor Calendar Connected":"Provider Calendar Connected") : "Connect Personal Calendar"}</b>
-          <small>{doctorCalendar ? "This provider's appointments sync directly to Google Calendar." : `Sync this specific ${category==="Healthcare"?"doctor's":"provider's"} appointments to their own Google Calendar.`}</small>
+  return (
+    <SettingsCard
+      id="chamber-schedules"
+      eyebrow={category === "Healthcare" ? "DOCTOR–CHAMBER SCHEDULING" : "PROVIDER SCHEDULING"}
+      title="Set where and when each provider works"
+      subtitle={`Each ${category === "Healthcare" ? "chamber" : "location"} can have its own services, fees, dates and multiple daily sessions.`}
+      icon={<CalendarScheduleVector className="h-5 w-5" />}
+      status={<StatusPill tone="indigo">Live booking rules</StatusPill>}
+      action={
+        category === "Healthcare" ? (
+          <DoctorRosterImportModal
+            triggerClassName="inline-flex items-center gap-1.5 rounded-xl border border-teal-500/30 bg-teal-50 px-3.5 py-2 text-xs font-semibold text-teal-800 hover:bg-teal-100 transition cursor-pointer"
+            triggerLabel="Bulk Import CSV"
+          />
+        ) : undefined
+      }
+    >
+      {!resources.length || !savedLocations.length ? (
+        <p className="text-xs text-slate-500">
+          Save a provider and at least one {category === "Healthcare" ? "chamber" : "location"} before configuring schedules.
+        </p>
+      ) : (
+        <div className="space-y-5">
+          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3 rounded-xl border border-slate-200/80 bg-slate-50/70 p-4">
+            <label className={settingsLabelCls}>
+              Provider
+              <select className={settingsInputCls} value={resourceId} onChange={(e) => load(e.target.value, locationId)}>
+                {resources.map((item) => (
+                  <option key={item.id} value={item.id}>{item.name}</option>
+                ))}
+              </select>
+            </label>
+            <label className={settingsLabelCls}>
+              {category === "Healthcare" ? "Chamber" : "Location"}
+              <select className={settingsInputCls} value={locationId} onChange={(e) => load(resourceId, e.target.value)}>
+                {savedLocations.map((item) => (
+                  <option key={item.id} value={item.id}>{item.name}</option>
+                ))}
+              </select>
+            </label>
+            <label className={settingsLabelCls}>
+              Booking window
+              <select className={settingsInputCls} value={bookingWindow} onChange={(e) => setBookingWindow(Number(e.target.value))}>
+                {[14, 30, 60, 90, 180].map((item) => (
+                  <option value={item} key={item}>{item} days</option>
+                ))}
+              </select>
+            </label>
+            <label className={settingsLabelCls}>
+              Effective from
+              <input className={settingsInputCls} type="date" value={effectiveFrom} onChange={(e) => setEffectiveFrom(e.target.value)} />
+            </label>
+            <label className={settingsLabelCls}>
+              Effective until
+              <input className={settingsInputCls} type="date" min={effectiveFrom} value={effectiveTo} onChange={(e) => setEffectiveTo(e.target.value)} />
+            </label>
+            <div className="flex items-end pb-1">
+              <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-800 cursor-pointer">
+                <input
+                  type="checkbox"
+                  className="h-4 w-4 rounded border-slate-300 text-[#2E37A4]"
+                  checked={active}
+                  onChange={(e) => setActive(e.target.checked)}
+                />
+                Accept bookings at this {category === "Healthcare" ? "chamber" : "location"}
+              </label>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-200/80 bg-slate-50/50 p-4">
+              <div>
+                <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">GOOGLE CALENDAR</span>
+                <b className="block text-xs font-bold text-slate-900 mt-0.5">
+                  {doctorCalendar
+                    ? category === "Healthcare" ? "Doctor Calendar Connected" : "Provider Calendar Connected"
+                    : "Connect Personal Calendar"}
+                </b>
+                <small className="block text-[11px] text-slate-500 mt-0.5">
+                  {doctorCalendar
+                    ? "Appointments sync directly to Google Calendar."
+                    : `Sync this ${category === "Healthcare" ? "doctor's" : "provider's"} appointments to Google Calendar.`}
+                </small>
+              </div>
+              {!doctorCalendar ? (
+                <a
+                  href={`/api/auth/google-calendar?organizationId=${organizationId}&resourceId=${resourceId}`}
+                  className={settingsSecondaryBtnCls}
+                >
+                  Connect
+                </a>
+              ) : (
+                <StatusPill tone="success">Ready</StatusPill>
+              )}
+            </div>
+
+            <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-200/80 bg-slate-50/50 p-4">
+              <div>
+                <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">PATIENT PAYMENT COLLECTION</span>
+                <b className="block text-xs font-bold text-slate-900 mt-0.5">
+                  {paymentsReady
+                    ? `${paymentGateway?.account_label || paymentGateway?.provider || "Direct Gateway"} connected`
+                    : `Pay at ${category === "Healthcare" ? "clinic" : "location"} is active`}
+                </b>
+                <small className="block text-[11px] text-slate-500 mt-0.5">
+                  {paymentsReady
+                    ? "Online deposits settle directly to your account."
+                    : "Connect Razorpay/Cashfree/UPI in Channels & Safety to unlock online pay."}
+                </small>
+              </div>
+              <StatusPill tone={paymentsReady ? "success" : "neutral"}>
+                {paymentsReady ? "Direct Pay Ready" : "Safe Default"}
+              </StatusPill>
+            </div>
+          </div>
+
+          <div className="space-y-3">
+            <h3 className="text-sm font-bold text-slate-900">Services, pricing and payment policy</h3>
+            <div className="space-y-3">
+              {serviceRows.map((row, index) => {
+                const service = services[index];
+                return (
+                  <article
+                    key={row.service_id}
+                    className="rounded-xl border border-slate-200/90 bg-slate-50/40 p-4 space-y-3"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <label className="inline-flex items-center gap-2 text-sm font-bold text-slate-900 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          className="h-4 w-4 rounded border-slate-300 text-[#2E37A4]"
+                          checked={row.active}
+                          onChange={(e) => patchService(index, { active: e.target.checked })}
+                        />
+                        {service.name}
+                      </label>
+                      <div className="flex flex-wrap items-center gap-3">
+                        <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600">
+                          Duration
+                          <input
+                            type="number"
+                            min="5"
+                            step="5"
+                            className="w-20 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-900"
+                            value={row.duration_minutes}
+                            onChange={(e) => patchService(index, { duration_minutes: Number(e.target.value) })}
+                          />
+                          <span>min</span>
+                        </label>
+                        <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600">
+                          Buffer
+                          <input
+                            type="number"
+                            min="0"
+                            step="5"
+                            className="w-20 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-900"
+                            value={row.buffer_minutes}
+                            onChange={(e) => patchService(index, { buffer_minutes: Number(e.target.value) })}
+                          />
+                          <span>min</span>
+                        </label>
+                        <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600">
+                          Fee ₹
+                          <input
+                            type="number"
+                            min="0"
+                            className="w-24 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-900"
+                            value={row.price_paise == null ? "" : row.price_paise / 100}
+                            onChange={(e) =>
+                              patchService(index, { price_paise: e.target.value ? Number(e.target.value) * 100 : null })
+                            }
+                          />
+                        </label>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-3 border-t border-slate-200/70 pt-3">
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                        Payment options:
+                      </span>
+                      <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          className="h-3.5 w-3.5 rounded border-slate-300 text-[#2E37A4]"
+                          checked={row.allowed_payment_modes?.includes("pay_at_location")}
+                          onChange={() => togglePayment(index, "pay_at_location")}
+                        />
+                        Pay at {category === "Healthcare" ? "clinic" : "location"}
+                      </label>
+                      <label
+                        className={`inline-flex items-center gap-1.5 text-xs font-semibold ${
+                          paymentsReady ? "text-slate-700 cursor-pointer" : "text-slate-400 cursor-not-allowed"
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          className="h-3.5 w-3.5 rounded border-slate-300 text-[#2E37A4]"
+                          disabled={!paymentsReady}
+                          checked={row.allowed_payment_modes?.includes("full_online")}
+                          onChange={() => togglePayment(index, "full_online")}
+                        />
+                        Full online
+                      </label>
+                      <label
+                        className={`inline-flex items-center gap-1.5 text-xs font-semibold ${
+                          paymentsReady ? "text-slate-700 cursor-pointer" : "text-slate-400 cursor-not-allowed"
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          className="h-3.5 w-3.5 rounded border-slate-300 text-[#2E37A4]"
+                          disabled={!paymentsReady}
+                          checked={row.allowed_payment_modes?.includes("deposit_online")}
+                          onChange={() => togglePayment(index, "deposit_online")}
+                        />
+                        Online deposit
+                      </label>
+                      {row.allowed_payment_modes?.includes("deposit_online") && (
+                        <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700">
+                          Deposit ₹
+                          <input
+                            type="number"
+                            min="1"
+                            max={row.price_paise ? row.price_paise / 100 : undefined}
+                            className="w-24 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs text-slate-900"
+                            value={row.deposit_paise == null ? "" : row.deposit_paise / 100}
+                            onChange={(e) =>
+                              patchService(index, {
+                                deposit_paise: e.target.value ? Number(e.target.value) * 100 : null,
+                              })
+                            }
+                          />
+                        </label>
+                      )}
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="space-y-3 border-t border-slate-100 pt-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 className="text-sm font-bold text-slate-900">Weekly sessions</h3>
+                <p className="text-xs text-slate-500">
+                  Add morning/evening sessions separately. Overlapping work at another{" "}
+                  {category === "Healthcare" ? "chamber" : "location"} is rejected.
+                </p>
+              </div>
+              <button
+                type="button"
+                className={settingsSecondaryBtnCls}
+                onClick={() =>
+                  setSessions([
+                    ...sessions,
+                    {
+                      resource_id: resourceId,
+                      location_id: locationId,
+                      weekday: 1,
+                      start_time: "09:00",
+                      end_time: "13:00",
+                      slot_interval_minutes: 15,
+                    },
+                  ])
+                }
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Add session
+              </button>
+            </div>
+
+            {sessions.length ? (
+              <div className="space-y-2">
+                {sessions.map((item, index) => (
+                  <article
+                    key={`${item.id ?? "new"}-${index}`}
+                    className="flex flex-wrap items-center gap-2.5 rounded-xl border border-slate-200/80 bg-slate-50/60 px-3.5 py-2.5"
+                  >
+                    <select
+                      aria-label="Day"
+                      className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-800"
+                      value={item.weekday}
+                      onChange={(e) => patchSession(index, { weekday: Number(e.target.value) })}
+                    >
+                      {days.map((day, i) => (
+                        <option value={i} key={day}>{day}</option>
+                      ))}
+                    </select>
+                    <input
+                      aria-label="Start time"
+                      type="time"
+                      className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-mono text-slate-800"
+                      value={item.start_time}
+                      onChange={(e) => patchSession(index, { start_time: e.target.value })}
+                    />
+                    <span className="text-xs text-slate-400 font-semibold">to</span>
+                    <input
+                      aria-label="End time"
+                      type="time"
+                      className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-mono text-slate-800"
+                      value={item.end_time}
+                      onChange={(e) => patchSession(index, { end_time: e.target.value })}
+                    />
+                    <select
+                      aria-label="Slot interval"
+                      className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-800"
+                      value={item.slot_interval_minutes}
+                      onChange={(e) => patchSession(index, { slot_interval_minutes: Number(e.target.value) })}
+                    >
+                      {[10, 15, 20, 30, 60].map((minutes) => (
+                        <option key={minutes} value={minutes}>{minutes} min slots</option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      aria-label="Remove session"
+                      onClick={() => setSessions((rows) => rows.filter((_, i) => i !== index))}
+                      className="ml-auto rounded-lg border border-rose-200 bg-rose-50 p-1.5 text-rose-600 hover:bg-rose-100 cursor-pointer"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </article>
+                ))}
+              </div>
+            ) : (
+              <p className="text-xs text-slate-500">
+                No {category === "Healthcare" ? "chamber-specific" : "location-specific"} sessions yet. Add the first session; until then the legacy provider hours remain the fallback.
+              </p>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
+            <span className="text-xs text-slate-500">
+              Changes affect new availability immediately. Existing appointments remain intact.
+            </span>
+            <button
+              type="button"
+              className={settingsPrimaryBtnCls}
+              onClick={save}
+              disabled={busy}
+            >
+              {busy ? "Validating schedule…" : `Save ${category === "Healthcare" ? "chamber" : "location"} schedule`}
+            </button>
+          </div>
+          {message && (
+            <p className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-semibold text-emerald-800" role="status">
+              {message}
+            </p>
+          )}
         </div>
-        {!doctorCalendar ? (
-          <a href={`/api/auth/google-calendar?organizationId=${organizationId}&resourceId=${resourceId}`} className="secondary-button" style={{textDecoration: 'none'}}>Connect</a>
-        ) : (
-          <i className="ready">READY</i>
-        )}
-      </div>
-      <div className="payment-readiness"><div><span>PATIENT PAYMENT COLLECTION</span><b>{paymentsReady?`${paymentGateway?.account_label||paymentGateway?.provider||"Direct Gateway"} connected`:`Pay at ${category==="Healthcare"?"clinic":"location"} is active`}</b><small>{paymentsReady?"Online deposit and full-payment settle directly to your configured hospital account.":"Connect your own Razorpay, Cashfree, Direct Clinic UPI, or Route Split account in the Channels tab to unlock online payments."}</small></div><i className={paymentsReady?"ready":""}>{paymentsReady?"DIRECT PAY READY":"SAFE DEFAULT"}</i></div>
-      <div className="chamber-service-list"><h3>Services, pricing and payment policy</h3>{serviceRows.map((row,index)=>{const service=services[index];return <article key={row.service_id}>
-        <label className="service-toggle"><input type="checkbox" checked={row.active} onChange={(e)=>patchService(index,{active:e.target.checked})}/><b>{service.name}</b></label>
-        <label>Duration<input type="number" min="5" step="5" value={row.duration_minutes} onChange={(e)=>patchService(index,{duration_minutes:Number(e.target.value)})}/><span>min</span></label>
-        <label>Buffer<input type="number" min="0" step="5" value={row.buffer_minutes} onChange={(e)=>patchService(index,{buffer_minutes:Number(e.target.value)})}/><span>min</span></label>
-        <label>Fee ₹<input type="number" min="0" value={row.price_paise==null?"":row.price_paise/100} onChange={(e)=>patchService(index,{price_paise:e.target.value?Number(e.target.value)*100:null})}/></label>
-        <fieldset className="payment-policy"><legend>Patient payment options</legend>
-          <label><input type="checkbox" checked={row.allowed_payment_modes?.includes("pay_at_location")} onChange={()=>togglePayment(index,"pay_at_location")}/><span><b>Pay at {category==="Healthcare"?"clinic":"location"}</b><small>Collect after visit</small></span></label>
-          <label className={!paymentsReady?"disabled":""}><input type="checkbox" disabled={!paymentsReady} checked={row.allowed_payment_modes?.includes("full_online")} onChange={()=>togglePayment(index,"full_online")}/><span><b>Full online</b><small>Confirm after payment</small></span></label>
-          <label className={!paymentsReady?"disabled":""}><input type="checkbox" disabled={!paymentsReady} checked={row.allowed_payment_modes?.includes("deposit_online")} onChange={()=>togglePayment(index,"deposit_online")}/><span><b>Online deposit</b><small>Balance at {category==="Healthcare"?"clinic":"location"}</small></span></label>
-        </fieldset>
-        {row.allowed_payment_modes?.includes("deposit_online")&&<label>Deposit ₹<input type="number" min="1" max={row.price_paise?row.price_paise/100:undefined} value={row.deposit_paise==null?"":row.deposit_paise/100} onChange={(e)=>patchService(index,{deposit_paise:e.target.value?Number(e.target.value)*100:null})}/></label>}
-      </article>})}</div>
-      <div className="session-editor"><header><div><h3>Weekly sessions</h3><p>Add morning/evening sessions separately. Overlapping work at another {category==="Healthcare"?"chamber":"location"} is rejected.</p></div><button type="button" className="secondary-button" onClick={()=>setSessions([...sessions,{resource_id:resourceId,location_id:locationId,weekday:1,start_time:"09:00",end_time:"13:00",slot_interval_minutes:15}])}>+ Add session</button></header>
-        {sessions.length?<div>{sessions.map((item,index)=><article key={`${item.id??"new"}-${index}`}>
-          <select aria-label="Day" value={item.weekday} onChange={(e)=>patchSession(index,{weekday:Number(e.target.value)})}>{days.map((day,i)=><option value={i} key={day}>{day}</option>)}</select>
-          <input aria-label="Start time" type="time" value={item.start_time} onChange={(e)=>patchSession(index,{start_time:e.target.value})}/>
-          <span>to</span>
-          <input aria-label="End time" type="time" value={item.end_time} onChange={(e)=>patchSession(index,{end_time:e.target.value})}/>
-          <select aria-label="Slot interval" value={item.slot_interval_minutes} onChange={(e)=>patchSession(index,{slot_interval_minutes:Number(e.target.value)})}>{[10,15,20,30,60].map((minutes)=><option key={minutes} value={minutes}>{minutes} min slots</option>)}</select>
-          <button type="button" aria-label="Remove session" onClick={()=>setSessions((rows)=>rows.filter((_,i)=>i!==index))}>×</button>
-        </article>)}</div>:<p className="provider-note">No {category==="Healthcare"?"chamber-specific":"location-specific"} sessions yet. Add the first session; until then the legacy provider hours remain the fallback.</p>}
-      </div>
-      <div className="schedule-save"><span>Changes affect new availability immediately. Existing appointments remain intact.</span><button type="button" className="primary-button" onClick={save} disabled={busy}>{busy?"Validating schedule…":`Save ${category==="Healthcare"?"chamber":"location"} schedule`}</button></div>
-      {message&&<p className="form-message" role="status">{message}</p>}
-    </>}
-  </section>;
+      )}
+    </SettingsCard>
+  );
 }

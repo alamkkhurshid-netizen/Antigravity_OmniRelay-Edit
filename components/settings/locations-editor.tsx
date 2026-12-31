@@ -1,10 +1,20 @@
 "use client";
 
 import { useState } from "react";
-import { Trash2, Copy, Building2, Upload } from "lucide-react";
+import { Copy, Plus } from "lucide-react";
 import { Location } from "@/app/app/settings/types";
 import { Required, validPhone, validPostalCode } from "@/app/app/settings/utils";
 import { DoctorRosterImportModal } from "@/components/doctor-roster-import-modal";
+import { ClinicBuildingVector } from "@/components/icons/MedicalVectors";
+import {
+  InlineConfirmDelete,
+  SettingsCard,
+  StatusPill,
+  settingsHelpCls,
+  settingsInputCls,
+  settingsLabelCls,
+  settingsSecondaryBtnCls,
+} from "@/components/settings/settings-ui";
 
 interface LocationsEditorProps {
   category: string;
@@ -16,21 +26,16 @@ interface LocationsEditorProps {
 }
 
 export function LocationsEditor({
-  category, locations, setLocations, changeLocation, changeAddress, deleteLocation
+  category,
+  locations,
+  setLocations,
+  changeLocation,
+  changeAddress,
+  deleteLocation,
 }: LocationsEditorProps) {
   const [deletingIndex, setDeletingIndex] = useState<number | null>(null);
 
   const handleDelete = async (index: number) => {
-    const loc = locations[index];
-    if (!loc) return;
-    const itemLabel = category === "Healthcare" ? "chamber" : "location";
-    const locName = loc.name || `${itemLabel} #${index + 1}`;
-    
-    const confirmed = window.confirm(
-      `Are you sure you want to delete "${locName}"? This will permanently remove this ${itemLabel} and its associated schedules.`
-    );
-    if (!confirmed) return;
-
     if (deleteLocation) {
       setDeletingIndex(index);
       try {
@@ -56,171 +61,246 @@ export function LocationsEditor({
   };
 
   return (
-    <section className="foundation-section">
-      <header className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <span className="app-eyebrow">LOCATIONS</span>
-          <h2>{category === "Healthcare" ? "Chambers, branches and service points" : "Branches and service points"}</h2>
-        </div>
-        <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
+    <SettingsCard
+      eyebrow="LOCATIONS & CHAMBERS"
+      title={category === "Healthcare" ? "Chambers, branches and service points" : "Branches and service points"}
+      subtitle="Required for each physical or virtual location that accepts bookings."
+      icon={<ClinicBuildingVector className="h-5 w-5" />}
+      action={
+        <div className="flex flex-wrap items-center gap-2">
           {category === "Healthcare" && (
             <DoctorRosterImportModal
-              triggerClassName="inline-flex items-center gap-1.5 rounded-lg border border-teal-500/40 bg-teal-50 px-3.5 py-2 text-xs font-bold text-teal-700 hover:bg-teal-100 transition-all cursor-pointer shadow-sm"
-              triggerLabel="Bulk Upload Chambers & Roster (Excel / CSV)"
+              triggerClassName="inline-flex items-center gap-1.5 rounded-xl border border-teal-500/30 bg-teal-50 px-3.5 py-2 text-xs font-semibold text-teal-800 hover:bg-teal-100 transition cursor-pointer"
+              triggerLabel="Bulk Import Chambers (Excel / CSV)"
               onSuccess={() => window.location.reload()}
             />
           )}
           <button
             type="button"
-            className="secondary-button"
-            onClick={() => setLocations([...locations, {
-              name: `${category === "Healthcare" ? "Chamber" : "Location"} ${locations.length + 1}`,
-              location_type: category === "Healthcare" ? "chamber" : "branch",
-              phone: locations[0]?.phone || "",
-              timezone: "Asia/Kolkata",
-              address: locations[0]?.address?.city ? { ...locations[0].address } : {}
-            }])}
+            className={settingsSecondaryBtnCls}
+            onClick={() =>
+              setLocations([
+                ...locations,
+                {
+                  name: `${category === "Healthcare" ? "Chamber" : "Location"} ${locations.length + 1}`,
+                  location_type: category === "Healthcare" ? "chamber" : "branch",
+                  phone: locations[0]?.phone || "",
+                  timezone: "Asia/Kolkata",
+                  address: locations[0]?.address?.city ? { ...locations[0].address } : {},
+                },
+              ])
+            }
           >
-            + Add {category === "Healthcare" ? "chamber" : "location"}
+            <Plus className="h-3.5 w-3.5" />
+            Add {category === "Healthcare" ? "chamber" : "location"}
           </button>
         </div>
-      </header>
-      <p className="required-note"><Required /> Required for each location that accepts bookings.</p>
-      <div className="editor-stack">
+      }
+    >
+      <div className="space-y-4">
         {locations.map((location, index) => (
-          <article className="editor-card" key={location.id ?? index}>
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "16px", paddingBottom: "12px", borderBottom: "1px solid #f1f5f9", flexWrap: "wrap", gap: "10px" }}>
-              <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                <Building2 style={{ width: "16px", height: "16px", color: "#0d9488" }} />
-                <span style={{ fontSize: "15px", fontWeight: 700, color: "#0f172a" }}>
+          <article
+            key={location.id ?? index}
+            className="rounded-xl border border-slate-200/90 bg-slate-50/50 p-4 sm:p-5 space-y-4"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-slate-200/70 pb-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <ClinicBuildingVector className="h-4 w-4 text-[#0F766E]" />
+                <span className="text-sm font-bold text-slate-900">
                   {category === "Healthcare" ? `Chamber #${index + 1}` : `Location #${index + 1}`}
                   {location.name ? `: ${location.name}` : ""}
                 </span>
                 {location.id ? (
-                  <span style={{ fontSize: "12px", fontWeight: 600, color: "#059669", backgroundColor: "#ecfdf5", border: "1px solid #a7f3d0", padding: "2px 8px", borderRadius: "9999px" }}>
-                    Active
-                  </span>
+                  <StatusPill tone="success">Active</StatusPill>
                 ) : (
-                  <span style={{ fontSize: "12px", fontWeight: 600, color: "#d97706", backgroundColor: "#fffbeb", border: "1px solid #fde68a", padding: "2px 8px", borderRadius: "9999px" }}>
-                    Unsaved
-                  </span>
+                  <StatusPill tone="amber">Unsaved</StatusPill>
                 )}
               </div>
 
-              <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+              <div className="flex flex-wrap items-center gap-2">
                 {index > 0 && locations[0]?.address?.city && (
                   <button
                     type="button"
                     onClick={() => copyAddressFromPrimary(index)}
-                    style={{
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: "4px",
-                      fontSize: "12px",
-                      fontWeight: 500,
-                      color: "#0284c7",
-                      backgroundColor: "#f0f9ff",
-                      border: "1px solid #bae6fd",
-                      borderRadius: "6px",
-                      padding: "4px 8px",
-                      cursor: "pointer",
-                    }}
+                    className="inline-flex items-center gap-1 rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1 text-[11px] font-semibold text-sky-700 hover:bg-sky-100 cursor-pointer"
                     title="Fill address from primary chamber"
                   >
-                    <Copy style={{ width: "12px", height: "12px" }} />
+                    <Copy className="h-3 w-3" />
                     Same address as Chamber 1
                   </button>
                 )}
-
-                <button
-                  type="button"
-                  onClick={() => handleDelete(index)}
-                  disabled={deletingIndex === index}
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: "6px",
-                    fontSize: "12px",
-                    fontWeight: 600,
-                    color: "#e11d48",
-                    backgroundColor: "#fff1f2",
-                    border: "1px solid #ffe4e6",
-                    borderRadius: "8px",
-                    padding: "5px 12px",
-                    cursor: deletingIndex === index ? "wait" : "pointer",
-                    transition: "all 0.15s ease",
-                  }}
-                  title={`Delete ${location.name || "this location"}`}
-                >
-                  <Trash2 style={{ width: "13px", height: "13px" }} />
-                  <span>{deletingIndex === index ? "Deleting…" : `Delete ${category === "Healthcare" ? "Chamber" : "Location"}`}</span>
-                </button>
+                <InlineConfirmDelete
+                  label={`Delete ${category === "Healthcare" ? "Chamber" : "Location"}`}
+                  busy={deletingIndex === index}
+                  onConfirm={() => handleDelete(index)}
+                />
               </div>
             </div>
 
-            <div className="form-grid">
-              <label>
-                Location name<Required />
-                <input value={location.name} onChange={(e) => changeLocation(index, { name: e.target.value })} required minLength={2} aria-invalid={!location.name.trim()} />
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <label className={settingsLabelCls}>
+                Location name
+                <Required />
+                <input
+                  className={settingsInputCls}
+                  value={location.name}
+                  onChange={(e) => changeLocation(index, { name: e.target.value })}
+                  required
+                  minLength={2}
+                  aria-invalid={!location.name.trim()}
+                />
               </label>
-              <label>
-                Type<Required />
-                <select value={location.location_type} onChange={(e) => changeLocation(index, { location_type: e.target.value })} required>
-                  {["chamber", "clinic", "branch", "restaurant", "virtual"].map((item) => <option key={item}>{item}</option>)}
+
+              <label className={settingsLabelCls}>
+                Type
+                <Required />
+                <select
+                  className={settingsInputCls}
+                  value={location.location_type}
+                  onChange={(e) => changeLocation(index, { location_type: e.target.value })}
+                  required
+                >
+                  {["chamber", "clinic", "branch", "restaurant", "virtual"].map((item) => (
+                    <option key={item}>{item}</option>
+                  ))}
                 </select>
               </label>
-              <label className="wide">
-                Address<Required />
-                <input value={location.address?.line1 ?? ""} onChange={(e) => changeAddress(index, { line1: e.target.value })} placeholder="Street, building, landmark" required />
+
+              <label className={`${settingsLabelCls} sm:col-span-2`}>
+                Address
+                <Required />
+                <input
+                  className={settingsInputCls}
+                  value={location.address?.line1 ?? ""}
+                  onChange={(e) => changeAddress(index, { line1: e.target.value })}
+                  placeholder="Street, building, landmark"
+                  required
+                />
               </label>
-              <label>
-                City<Required />
-                <input value={location.address?.city ?? ""} onChange={(e) => changeAddress(index, { city: e.target.value })} required />
+
+              <label className={settingsLabelCls}>
+                City
+                <Required />
+                <input
+                  className={settingsInputCls}
+                  value={location.address?.city ?? ""}
+                  onChange={(e) => changeAddress(index, { city: e.target.value })}
+                  required
+                />
               </label>
-              <label>
-                State<Required />
-                <input value={location.address?.state ?? ""} onChange={(e) => changeAddress(index, { state: e.target.value })} required />
+
+              <label className={settingsLabelCls}>
+                State
+                <Required />
+                <input
+                  className={settingsInputCls}
+                  value={location.address?.state ?? ""}
+                  onChange={(e) => changeAddress(index, { state: e.target.value })}
+                  required
+                />
               </label>
-              <label>
-                Postal code<Required />
-                <input inputMode="numeric" maxLength={6} value={location.address?.postal_code ?? ""} onChange={(e) => changeAddress(index, { postal_code: e.target.value.replace(/\D/g, "").slice(0, 6) })} placeholder="700066" required aria-invalid={Boolean(!location.address?.postal_code || !validPostalCode(location.address.postal_code))} />
-                {location.address?.postal_code && !validPostalCode(location.address.postal_code) && <small className="field-error">Enter a 6-digit postal code.</small>}
+
+              <label className={settingsLabelCls}>
+                Postal code
+                <Required />
+                <input
+                  className={settingsInputCls}
+                  inputMode="numeric"
+                  maxLength={6}
+                  value={location.address?.postal_code ?? ""}
+                  onChange={(e) =>
+                    changeAddress(index, { postal_code: e.target.value.replace(/\D/g, "").slice(0, 6) })
+                  }
+                  placeholder="700066"
+                  required
+                  aria-invalid={Boolean(
+                    !location.address?.postal_code || !validPostalCode(location.address.postal_code)
+                  )}
+                />
+                {location.address?.postal_code && !validPostalCode(location.address.postal_code) && (
+                  <span className="mt-1 block text-[11px] font-semibold text-rose-600">
+                    Enter a 6-digit postal code.
+                  </span>
+                )}
               </label>
-              <label>
-                Location phone<Required />
-                <input type="tel" inputMode="tel" value={location.phone ?? ""} onChange={(e) => changeLocation(index, { phone: e.target.value })} placeholder="+91 98315 82626" required aria-invalid={Boolean(!location.phone || !validPhone(location.phone))} />
-                {location.phone && !validPhone(location.phone) && <small className="field-error">Enter an 8–15 digit phone number.</small>}
+
+              <label className={settingsLabelCls}>
+                Location phone
+                <Required />
+                <input
+                  className={settingsInputCls}
+                  type="tel"
+                  inputMode="tel"
+                  value={location.phone ?? ""}
+                  onChange={(e) => changeLocation(index, { phone: e.target.value })}
+                  placeholder="+91 98315 82626"
+                  required
+                  aria-invalid={Boolean(!location.phone || !validPhone(location.phone))}
+                />
+                {location.phone && !validPhone(location.phone) && (
+                  <span className="mt-1 block text-[11px] font-semibold text-rose-600">
+                    Enter an 8–15 digit phone number.
+                  </span>
+                )}
               </label>
-              <label className="wide">
+
+              <label className={`${settingsLabelCls} sm:col-span-2`}>
                 Google Maps share link
-                <input type="url" value={location.google_maps_url ?? ""} onChange={(e) => changeLocation(index, { google_maps_url: e.target.value })} placeholder="https://share.google/..." />
-                <small className="field-help">Shown in WhatsApp clinic timings and the public directory as a tappable map link.</small>
+                <input
+                  className={settingsInputCls}
+                  type="url"
+                  value={location.google_maps_url ?? ""}
+                  onChange={(e) => changeLocation(index, { google_maps_url: e.target.value })}
+                  placeholder="https://share.google/..."
+                />
+                <span className={settingsHelpCls}>
+                  Shown in WhatsApp clinic timings and the public directory as a tappable map link.
+                </span>
               </label>
-              <label>
+
+              <label className={settingsLabelCls}>
                 Google Place ID (optional)
-                <input value={location.google_place_id ?? ""} onChange={(e) => changeLocation(index, { google_place_id: e.target.value })} placeholder="ChIJ..." />
-                <small className="field-help">Auto-generates the direct Google Review link.</small>
+                <input
+                  className={settingsInputCls}
+                  value={location.google_place_id ?? ""}
+                  onChange={(e) => changeLocation(index, { google_place_id: e.target.value })}
+                  placeholder="ChIJ..."
+                />
+                <span className={settingsHelpCls}>Auto-generates the direct Google Review link.</span>
               </label>
-              <label>
+
+              <label className={settingsLabelCls}>
                 Direct Google Review URL (optional)
-                <input type="url" value={location.google_review_url ?? ""} onChange={(e) => changeLocation(index, { google_review_url: e.target.value })} placeholder="https://g.page/r/.../review" />
-                <small className="field-help">Overrides Place ID / Maps link for review invites.</small>
+                <input
+                  className={settingsInputCls}
+                  type="url"
+                  value={location.google_review_url ?? ""}
+                  onChange={(e) => changeLocation(index, { google_review_url: e.target.value })}
+                  placeholder="https://g.page/r/.../review"
+                />
+                <span className={settingsHelpCls}>Overrides Place ID / Maps link for review invites.</span>
               </label>
-              <label className="wide">
-                <span style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+
+              <div className="sm:col-span-2 rounded-xl border border-slate-200/80 bg-white px-4 py-3">
+                <label className="inline-flex items-center gap-2.5 text-xs font-semibold text-slate-800 cursor-pointer">
                   <input
                     type="checkbox"
+                    className="h-4 w-4 rounded border-slate-300 text-[#2E37A4]"
                     checked={Boolean(location.review_automation_enabled)}
-                    onChange={(e) => changeLocation(index, { review_automation_enabled: e.target.checked })}
+                    onChange={(e) =>
+                      changeLocation(index, { review_automation_enabled: e.target.checked })
+                    }
                   />
                   Auto-send Google Review invite after visit completes
+                </label>
+                <span className={settingsHelpCls}>
+                  Sends a WhatsApp + email review link {location.review_delay_minutes ?? 120} min after visit (90-day cooldown per customer).
                 </span>
-                <small className="field-help">Sends a WhatsApp + email review link {location.review_delay_minutes ?? 120} min after visit (90-day cooldown per customer).</small>
-              </label>
+              </div>
             </div>
           </article>
         ))}
       </div>
-    </section>
+    </SettingsCard>
   );
 }
