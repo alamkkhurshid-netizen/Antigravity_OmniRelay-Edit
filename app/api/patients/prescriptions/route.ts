@@ -163,6 +163,27 @@ export async function POST(request: Request) {
     );
   }
 
+  const rxApptId = clean(payload.appointmentId);
+  if (rxApptId) {
+    try {
+      const { data: apptRow } = await supabase
+        .from("appointments")
+        .select("id,status")
+        .eq("id", rxApptId)
+        .eq("organization_id", organization.id)
+        .maybeSingle();
+      if (apptRow && ["pending", "confirmed", "arrived", "in_consultation"].includes(apptRow.status)) {
+        await supabase.rpc("update_appointment_status", {
+          p_organization_id: organization.id,
+          p_appointment_id: rxApptId,
+          p_status: "completed",
+        });
+      }
+    } catch {
+      // Non-fatal appointment completion
+    }
+  }
+
   let whatsappResult: { sent: boolean; mode?: string; error?: string | null } | null = null;
   if (payload.autoSendWhatsapp !== false) {
     try {

@@ -215,7 +215,7 @@ export async function POST(request: Request) {
         const { error: statusErr } = await supabase.rpc("update_appointment_status", {
           p_organization_id: organization.id,
           p_appointment_id: appointmentId,
-          p_next_status: "completed",
+          p_status: "completed",
         });
         if (!statusErr) {
           appointmentCompleted = true;

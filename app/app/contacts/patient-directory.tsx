@@ -503,14 +503,18 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
     const doctorClean=rxDoctorName.trim();
     const rxByTag=doctorClean?`[RxBy: ${doctorClean}]`:"";
     const packedDiagnosis=[baseDiagnosis,clinicalTag,rxByTag].filter(Boolean).join(" ")||null;
+    const rxApptId=linkedEncounter?.appointment_id??drawerOnlyMode?.initialAppointmentId??null;
     const response=await fetch("/api/patients/prescriptions",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
-      patientId:active.id,encounterId:encounterId||null,appointmentId:linkedEncounter?.appointment_id??null,
+      patientId:active.id,encounterId:encounterId||null,appointmentId:rxApptId,
       diagnosis:packedDiagnosis,advice:rxAdvice||data.get("advice"),testsRequested:rxTestsRequested||data.get("testsRequested"),
       followUpAt:followUpAtRaw||null,autoSendWhatsapp:rxAutoSendWhatsapp,doctorName:doctorClean||null,medicines,
     })});
     const result=await response.json().catch(()=>({})) as {prescription?:Prescription;reminderCount?:number;whatsappSent?:boolean;whatsappMode?:string|null;whatsappError?:string|null;warning?:string|null;error?:string};
     if(!response.ok||!result.prescription)setError(result.error??"Prescription could not be issued.");
     else{
+      if(rxApptId){
+        drawerOnlyMode?.onAppointmentCompleted?.(rxApptId);
+      }
       recordFrequentMedicines(medicines.map((m)=>({
         medicineName:m.medicineName,
         genericName:m.catalogueSelection?.genericName??null,
