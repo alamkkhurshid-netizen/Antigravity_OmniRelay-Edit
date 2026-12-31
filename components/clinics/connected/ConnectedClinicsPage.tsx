@@ -91,7 +91,7 @@ export function ConnectedClinicsPage() {
                 <a href="#journey">
                   Watch the journey <span>↓</span>
                 </a>
-                <Link href="/solutions">Explore the platform ↗</Link>
+                <Link href="/login?mode=signup">Explore the platform ↗</Link>
               </div>
               <div className={styles.heroFacts}>
                 <span>
