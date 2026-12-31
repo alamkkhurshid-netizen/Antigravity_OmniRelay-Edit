@@ -139,7 +139,7 @@ export async function POST(request: Request) {
       ...cleanMedicine,
       medicine_name: entry?.display_name ?? medicine.medicine_name,
       medicine_identifier: entry?.source_identifier ?? cdn_snapshot?.source_identifier ?? null,
-      medicine_source: entry ? "cdci_flat" : (cdn_snapshot ? "cdn_india_catalog" : "manual"),
+      medicine_source: entry ? "cdci_flat" : "manual",
       catalogue_snapshot: entry ?? cdn_snapshot ?? {},
     };
   });
