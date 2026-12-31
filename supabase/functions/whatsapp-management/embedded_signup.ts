@@ -126,6 +126,35 @@ async function postSubscribeToWebhooks(
 
     if (!response.ok) {
       const errDetail = await response.json().catch(() => ({}));
+      const sysToken =
+        Deno.env.get("WHATSAPP_SYSTEM_TOKEN")?.trim() ||
+        Deno.env.get("META_SYSTEM_USER_ACCESS_TOKEN")?.trim();
+      if (sysToken && sysToken !== business_access_token) {
+        const retryRes = await fetch(
+          `https://graph.facebook.com/${API_VERSION}/${waba_id}/subscribed_apps`,
+          {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${sysToken}`,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              override_callback_uri: url,
+              verify_token: token,
+            }),
+          },
+        );
+        if (retryRes.ok) {
+          const retryData = await retryRes.json().catch(() => ({}));
+          return Boolean(retryData?.success ?? true);
+        }
+        const retryErr = await retryRes.json().catch(() => ({}));
+        console.warn(
+          "[embedded_signup] Non-fatal: Could not override callback URL with OAuth or System token; keeping default app webhook subscription.",
+          JSON.stringify({ oauthErr: errDetail, retryErr }),
+        );
+        return true;
+      }
       console.warn(
         "[embedded_signup] Non-fatal: Could not override callback URL; keeping default app webhook subscription.",
         JSON.stringify(errDetail),
