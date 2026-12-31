@@ -484,7 +484,7 @@ export function AppointmentDrawer({
                   {["confirmed", "arrived", "in_consultation"].includes(activeAppointment.status) && <button onClick={() => updateStatus(activeAppointment.id, "completed")} disabled={busy}>Complete & document</button>}
                   {["confirmed"].includes(activeAppointment.status) && <button onClick={() => updateStatus(activeAppointment.id, "no_show")} disabled={busy}>Mark no-show</button>}
                 </div>
-                <div className="drawer-actions !grid !grid-cols-2 !gap-2 !overflow-visible">
+                <div className="drawer-actions !grid !grid-cols-2 !gap-2 !overflow-visible !pb-16">
                   {activeAppointment.customer_phone && (
                     <>
                       <button
