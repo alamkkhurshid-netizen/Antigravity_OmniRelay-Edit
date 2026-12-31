@@ -225,7 +225,7 @@ export async function POST(request: Request) {
       });
     }
 
-    // Subscribe clinic WABA to live Synthycon webhook (non-fatal, keeps App-level default webhook untouched)
+    // Subscribe clinic WABA to live Synthycon webhook (with retry for Meta Coexistence propagation)
     const verifyToken = (process.env.WHATSAPP_VERIFY_TOKEN || "").trim();
     if (verifyToken) {
       const { data: wabaToken } = await adminClient.rpc("get_whatsapp_access_token", {
@@ -235,22 +235,35 @@ export async function POST(request: Request) {
       if (wabaToken) {
         const graphVersion = process.env.WHATSAPP_CLOUD_API_VERSION || "v24.0";
         const overrideUrl = `${supabaseUrl.replace(/\/+$/, "")}/functions/v1/whatsapp-webhook`;
-        await fetch(
-          `https://graph.facebook.com/${graphVersion}/${encodeURIComponent(resolvedWabaId)}/subscribed_apps`,
-          {
-            method: "POST",
-            headers: {
-              Authorization: `Bearer ${wabaToken}`,
-              "Content-Type": "application/json",
-            },
-            body: JSON.stringify({
-              override_callback_uri: overrideUrl,
-              verify_token: verifyToken,
-            }),
+        const delays = [0, 1500, 3000];
+        for (let attempt = 0; attempt < delays.length; attempt++) {
+          if (delays[attempt] > 0) {
+            await new Promise((r) => setTimeout(r, delays[attempt]));
           }
-        ).catch((subErr) =>
-          console.warn("WABA override webhook subscription skipped (non-fatal):", subErr)
-        );
+          try {
+            const subRes = await fetch(
+              `https://graph.facebook.com/${graphVersion}/${encodeURIComponent(resolvedWabaId)}/subscribed_apps`,
+              {
+                method: "POST",
+                headers: {
+                  Authorization: `Bearer ${wabaToken}`,
+                  "Content-Type": "application/json",
+                },
+                body: JSON.stringify({
+                  override_callback_uri: overrideUrl,
+                  verify_token: verifyToken,
+                }),
+              }
+            );
+            if (subRes.ok) {
+              break;
+            }
+            const errTxt = await subRes.text().catch(() => "");
+            console.warn(`WABA override webhook attempt ${attempt + 1} failed (${subRes.status}):`, errTxt);
+          } catch (subErr) {
+            console.warn(`WABA override webhook attempt ${attempt + 1} threw (non-fatal):`, subErr);
+          }
+        }
       }
     }
 
