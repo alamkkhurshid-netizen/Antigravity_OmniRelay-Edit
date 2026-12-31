@@ -213,6 +213,7 @@ async function postInternalNextApi(
 }
 
 Deno.serve(async (req) => {
+  if (req.method === "GET") return json({ ok: true, service: "whatsapp-booking-concierge" });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
   const authHeader = req.headers.get("authorization") ?? "";

@@ -754,8 +754,15 @@ Deno.serve(async (request: Request) => {
     });
   }
 
-  // Boundary 1: Meta GET verification
+  // Boundary 1: Keep-warm health ping + Meta GET verification
   if (request.method === "GET") {
+    const reqUrl = new URL(request.url);
+    if (!reqUrl.searchParams.has("hub.mode")) {
+      return new Response(JSON.stringify({ ok: true, service: "whatsapp-webhook" }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
     return handleGetVerification(request);
   }
 
@@ -1063,36 +1070,67 @@ Deno.serve(async (request: Request) => {
             messageType: parsedContent.type,
           });
 
-          // Phase 6 acceptance condition:
-          // Once a signed inbound webhook message is processed successfully,
-          // advance status from connected / acceptance_testing to live
-          if (tenant.connection_id) {
-            await client
-              .from("channel_connections")
-              .update({
-                status: "live",
-                last_verified_at: new Date().toISOString(),
-                updated_at: new Date().toISOString(),
-              })
-              .eq("id", tenant.connection_id)
-              .in("status", ["connected", "acceptance_testing"]);
-
-            await client
-              .from("whatsapp_onboarding_runs")
-              .update({
-                status: "live",
-                updated_at: new Date().toISOString(),
-              })
-              .eq("organization_id", tenant.organization_id)
-              .eq("phone_number_id", phoneNumberId)
-              .in("status", ["connected", "acceptance_testing"]);
-          }
-
-          // Invoke booking concierge directly using live runtime service key so inbound
-          // replies never stall if pg_net / Vault edge_functions_token is misaligned.
+          // Run live status updates, instant WhatsApp typing indicator, and booking concierge concurrently
           const edgeBaseUrl = Deno.env.get("SUPABASE_URL");
           const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-          if (edgeBaseUrl && serviceRoleKey && ingestResult.message_id) {
+
+          const liveUpdatesPromise = tenant.connection_id
+            ? Promise.allSettled([
+                client
+                  .from("channel_connections")
+                  .update({
+                    status: "live",
+                    last_verified_at: new Date().toISOString(),
+                    updated_at: new Date().toISOString(),
+                  })
+                  .eq("id", tenant.connection_id)
+                  .in("status", ["connected", "acceptance_testing"]),
+                client
+                  .from("whatsapp_onboarding_runs")
+                  .update({
+                    status: "live",
+                    updated_at: new Date().toISOString(),
+                  })
+                  .eq("organization_id", tenant.organization_id)
+                  .eq("phone_number_id", phoneNumberId)
+                  .in("status", ["connected", "acceptance_testing"]),
+              ])
+            : Promise.resolve();
+
+          const typingIndicatorPromise = (async () => {
+            if (!messageId || !phoneNumberId) return;
+            try {
+              const { data: waToken } = await client.rpc("get_whatsapp_access_token", {
+                p_organization_id: tenant.organization_id,
+                p_phone_number_id: phoneNumberId,
+              });
+              if (typeof waToken === "string" && waToken.trim()) {
+                const graphVer = Deno.env.get("WHATSAPP_CLOUD_API_VERSION") || "v24.0";
+                await fetch(
+                  `https://graph.facebook.com/${graphVer}/${encodeURIComponent(phoneNumberId)}/messages`,
+                  {
+                    method: "POST",
+                    headers: {
+                      Authorization: `Bearer ${waToken.trim()}`,
+                      "Content-Type": "application/json",
+                    },
+                    body: JSON.stringify({
+                      messaging_product: "whatsapp",
+                      status: "read",
+                      message_id: messageId,
+                      typing_indicator: { type: "text" },
+                    }),
+                    signal: AbortSignal.timeout(3000),
+                  },
+                );
+              }
+            } catch {
+              // Non-fatal typing indicator
+            }
+          })();
+
+          const conciergePromise = (async () => {
+            if (!edgeBaseUrl || !serviceRoleKey || !ingestResult.message_id) return;
             try {
               const conciergeRes = await fetch(
                 `${edgeBaseUrl.replace(/\/+$/, "")}/functions/v1/whatsapp-booking-concierge`,
@@ -1120,7 +1158,9 @@ Deno.serve(async (request: Request) => {
                 error: conciergeErr instanceof Error ? conciergeErr.message : String(conciergeErr),
               });
             }
-          }
+          })();
+
+          await Promise.allSettled([conciergePromise, typingIndicatorPromise, liveUpdatesPromise]);
         } else {
           log.info("Duplicate or existing incoming message skipped", {
             providerMessageId: messageId,
