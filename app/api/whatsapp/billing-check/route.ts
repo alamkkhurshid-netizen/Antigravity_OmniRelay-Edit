@@ -51,6 +51,7 @@ export async function POST() {
   let ownershipType = "";
   let hasCreditLine = false;
   let hasHealthPaymentBlock = false;
+  let wabaHealthAvailable = false;
   let canSendHealth = "";
 
   let vaultToken: string | null = null;
@@ -118,6 +119,9 @@ export async function POST() {
             (ent.errors || []).some((er) => Number(er.error_code) === 141006 || Number(er.error_code) === 131042) ||
             (ent.entity_type === "WABA" && ent.can_send_message === "BLOCKED")
         );
+        wabaHealthAvailable = entities.some(
+          (ent) => ent.entity_type === "WABA" && ent.can_send_message === "AVAILABLE"
+        );
       }
     } catch {
       // Non-fatal Graph API probe
@@ -126,7 +130,8 @@ export async function POST() {
 
   const caps = (conn.capabilities || {}) as Record<string, unknown>;
   const has131042 = Boolean(billingEvents) || hasHealthPaymentBlock;
-  const confirmedByOwner = hasHealthPaymentBlock ? false : Boolean(caps.meta_billing_confirmed);
+  const autoVerifiedByMeta = !has131042 && wabaHealthAvailable;
+  const confirmedByOwner = hasHealthPaymentBlock ? false : Boolean(caps.meta_billing_confirmed) || autoVerifiedByMeta;
 
   const nextCaps = {
     ...caps,
@@ -135,6 +140,7 @@ export async function POST() {
     meta_credit_line_attached: hasCreditLine,
     meta_health_can_send: canSendHealth || null,
     meta_payment_blocked_141006: hasHealthPaymentBlock,
+    meta_billing_confirmed: confirmedByOwner,
     meta_billing_checked_at: new Date().toISOString(),
   };
 

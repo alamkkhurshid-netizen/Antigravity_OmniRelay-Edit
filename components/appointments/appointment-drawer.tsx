@@ -484,33 +484,33 @@ export function AppointmentDrawer({
                   {["confirmed", "arrived", "in_consultation"].includes(activeAppointment.status) && <button onClick={() => updateStatus(activeAppointment.id, "completed")} disabled={busy}>Complete & document</button>}
                   {["confirmed"].includes(activeAppointment.status) && <button onClick={() => updateStatus(activeAppointment.id, "no_show")} disabled={busy}>Mark no-show</button>}
                 </div>
-                <div className="drawer-actions">
+                <div className="drawer-actions !grid !grid-cols-2 !gap-2 !overflow-visible">
                   {activeAppointment.customer_phone && (
                     <>
                       <button
                         type="button"
-                        className="secondary-button !border-sky-500/50 !bg-sky-50 !text-sky-800 hover:!bg-sky-100 flex items-center justify-center gap-1.5 font-bold"
+                        className="secondary-button !w-full !border-sky-500/50 !bg-sky-50 !text-sky-800 hover:!bg-sky-100 flex items-center justify-center gap-1.5 font-bold !whitespace-normal !text-center"
                         onClick={() => {
                           setVoiceCallOpen(!voiceCallOpen);
                           setVoiceCallFeedback(null);
                         }}
                       >
-                        <PhoneCall className="size-3.5 text-sky-600" />
+                        <PhoneCall className="size-3.5 shrink-0 text-sky-600" />
                         <span>AI Outbound Call</span>
                       </button>
                       <button
                         type="button"
-                        className="secondary-button !border-emerald-500/50 !bg-emerald-50 !text-emerald-800 hover:!bg-emerald-100 flex items-center justify-center gap-1.5 font-bold"
+                        className="secondary-button !w-full !border-emerald-500/50 !bg-emerald-50 !text-emerald-800 hover:!bg-emerald-100 flex items-center justify-center gap-1.5 font-bold !whitespace-normal !text-center"
                         onClick={() => setActiveTab("vault")}
                       >
-                        <FolderArchive className="size-3.5 text-emerald-600" />
+                        <FolderArchive className="size-3.5 shrink-0 text-emerald-600" />
                         <span>View Health Vault</span>
                       </button>
                     </>
                   )}
-                  <button className="secondary-button" onClick={() => setRescheduling(!rescheduling)}>{rescheduling ? "Keep current time" : "Reschedule"}</button>
-                  {substituteResources.length > 0 && <button className="secondary-button" onClick={() => { setSubstituteOpen(!substituteOpen); setSubstituteResourceId(substituteResources[0]?.id ?? ""); setSubstituteDate(dateKey(new Date(activeAppointment.starts_at))); setSubstituteSlot("") }}>Offer substitute doctor</button>}
-                  <button className="danger-button" onClick={() => cancelAppointment(activeAppointment.id)} disabled={busy}>Cancel appointment</button>
+                  <button className="secondary-button !w-full !whitespace-normal !text-center" onClick={() => setRescheduling(!rescheduling)}>{rescheduling ? "Keep current time" : "Reschedule"}</button>
+                  {substituteResources.length > 0 && <button className="secondary-button !w-full !whitespace-normal !text-center" onClick={() => { setSubstituteOpen(!substituteOpen); setSubstituteResourceId(substituteResources[0]?.id ?? ""); setSubstituteDate(dateKey(new Date(activeAppointment.starts_at))); setSubstituteSlot("") }}>Offer substitute doctor</button>}
+                  <button className="danger-button !w-full !col-span-2 !whitespace-normal !text-center" onClick={() => cancelAppointment(activeAppointment.id)} disabled={busy}>Cancel appointment</button>
                 </div>
               </>
             )}
