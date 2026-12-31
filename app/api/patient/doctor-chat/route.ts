@@ -234,13 +234,45 @@ export async function POST(request: Request) {
     }
 
     if (!conversation) {
-      const { data: newConv } = await admin
+      let resolvedOrgAddr = String(connection?.external_phone_number_id || "");
+      if (!resolvedOrgAddr) {
+        const { data: existingOrgAddr } = await admin
+          .from("organizations_addresses")
+          .select("address")
+          .eq("organization_id", organization.id)
+          .limit(1)
+          .maybeSingle();
+        resolvedOrgAddr = existingOrgAddr?.address || "whatsapp_phone";
+      }
+
+      const { data: existingContactAddr } = await admin
+        .from("contacts_addresses")
+        .select("address")
+        .eq("organization_id", organization.id)
+        .eq("service", "whatsapp")
+        .in("address", variants)
+        .limit(1)
+        .maybeSingle();
+      const resolvedContactAddr = existingContactAddr?.address || cleanPhone;
+
+      await Promise.all([
+        admin.from("organizations_addresses").upsert(
+          { organization_id: organization.id, service: "whatsapp", address: resolvedOrgAddr, status: "connected" },
+          { onConflict: "organization_id,address", ignoreDuplicates: true }
+        ),
+        admin.from("contacts_addresses").upsert(
+          { organization_id: organization.id, service: "whatsapp", address: resolvedContactAddr, status: "active" },
+          { onConflict: "organization_id,service,address", ignoreDuplicates: true }
+        ),
+      ]);
+
+      const { data: newConv, error: convErr } = await admin
         .from("conversations")
         .insert({
           organization_id: organization.id,
           service: "whatsapp",
-          organization_address: phoneId,
-          contact_address: cleanPhone,
+          organization_address: resolvedOrgAddr,
+          contact_address: resolvedContactAddr,
           name: patientName,
           status: "active",
           ai_paused: true,
@@ -252,6 +284,9 @@ export async function POST(request: Request) {
         .select()
         .single();
 
+      if (convErr) {
+        console.error("[DOCTOR_CHAT_POST] Conversation creation error:", convErr.message);
+      }
       conversation = newConv;
     } else {
       await admin

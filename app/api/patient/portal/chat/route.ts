@@ -398,19 +398,49 @@ export async function POST(request: Request) {
     }
 
     const now = new Date().toISOString();
-    const orgAddress = existingConv?.organization_address || waConn?.external_phone_number_id || "whatsapp_phone";
+    let orgAddress = existingConv?.organization_address || waConn?.external_phone_number_id || "";
+    if (!orgAddress) {
+      const { data: existingOrgAddr } = await admin
+        .from("organizations_addresses")
+        .select("address")
+        .eq("organization_id", activeOrgId)
+        .limit(1)
+        .maybeSingle();
+      orgAddress = existingOrgAddr?.address || "whatsapp_phone";
+    }
 
     // 1. Find or create active visit-anchored conversation (never clobber doctor_direct badge silently)
     let conversation = existingConv;
 
     if (!conversation) {
+      const { data: existingContactAddr } = await admin
+        .from("contacts_addresses")
+        .select("address")
+        .eq("organization_id", activeOrgId)
+        .eq("service", "whatsapp")
+        .in("address", variants)
+        .limit(1)
+        .maybeSingle();
+      const resolvedContactAddr = existingContactAddr?.address || phone;
+
+      await Promise.all([
+        admin.from("organizations_addresses").upsert(
+          { organization_id: activeOrgId, service: "whatsapp", address: orgAddress, status: "connected" },
+          { onConflict: "organization_id,address", ignoreDuplicates: true }
+        ),
+        admin.from("contacts_addresses").upsert(
+          { organization_id: activeOrgId, service: "whatsapp", address: resolvedContactAddr, status: "active" },
+          { onConflict: "organization_id,service,address", ignoreDuplicates: true }
+        ),
+      ]);
+
       const { data: newConv, error: convErr } = await admin
         .from("conversations")
         .insert({
           organization_id: activeOrgId,
           service: "whatsapp",
           organization_address: orgAddress,
-          contact_address: phone,
+          contact_address: resolvedContactAddr,
           name: session.patient.full_name || "Patient",
           status: "active",
           ai_paused: requestedScope !== "clinic_desk",
