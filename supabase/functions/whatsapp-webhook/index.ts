@@ -658,30 +658,43 @@ async function processStatusReconciliation(
       if ((providerStatus === "delivered" || providerStatus === "sent") && existingMsg.organization_id) {
         const msgCat = String(existingStatus.category || existingStatus.message_category || "utility").toLowerCase();
         const normCat = ["utility", "marketing", "authentication", "service"].includes(msgCat) ? msgCat : "utility";
-        await client
-          .schema("billing")
-          .rpc("record_and_deduct", {
-            p_organization_id: existingMsg.organization_id,
-            p_meta_message_id: providerMessageId,
-            p_category: normCat,
-            p_channel: "whatsapp",
-            p_country_code: "IN",
-            p_quantity: 1,
-          })
-          .catch(() => null);
+        try {
+          const { error: deductError } = await client
+            .schema("billing")
+            .rpc("record_and_deduct", {
+              p_organization_id: existingMsg.organization_id,
+              p_meta_message_id: providerMessageId,
+              p_category: normCat,
+              p_channel: "whatsapp",
+              p_country_code: "IN",
+              p_quantity: 1,
+            });
+          if (deductError) {
+            console.warn("billing.record_and_deduct error", { code: deductError.code, message: deductError.message });
+          }
+        } catch (deductErr) {
+          console.warn("billing.record_and_deduct exception", String(deductErr));
+        }
       }
 
       // Flag Meta WABA billing failure (131042) immediately for dashboard & Integrations banners
       const errCode = Number(st.errors?.[0]?.code || 0);
       if (providerStatus === "failed" && errCode === 131042 && existingMsg.organization_id) {
-        await client.from("operational_events").insert({
-          organization_id: existingMsg.organization_id,
-          event_source: "whatsapp_billing",
-          severity: "critical",
-          error_code: "META_131042_PAYMENT_ISSUE",
-          safe_message: "Meta rejected WhatsApp delivery (131042): Please add a valid payment method in Meta Business Billing.",
-          metadata: { provider_message_id: providerMessageId, meta_error: st.errors?.[0] || null },
-        }).catch(() => null);
+        try {
+          const { error: opEventError } = await client.from("operational_events").insert({
+            organization_id: existingMsg.organization_id,
+            event_source: "whatsapp_billing",
+            severity: "critical",
+            error_code: "META_131042_PAYMENT_ISSUE",
+            safe_message: "Meta rejected WhatsApp delivery (131042): Please add a valid payment method in Meta Business Billing.",
+            metadata: { provider_message_id: providerMessageId, meta_error: st.errors?.[0] || null },
+          });
+          if (opEventError) {
+            console.warn("operational_events insert error", { code: opEventError.code, message: opEventError.message });
+          }
+        } catch (opEventErr) {
+          console.warn("operational_events insert exception", String(opEventErr));
+        }
       }
     }
 
