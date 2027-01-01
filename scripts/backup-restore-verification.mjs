@@ -81,13 +81,7 @@ async function main() {
   console.log("================================================================================");
   console.log("Scope: Producing schema & synthetic fixtures -> Restoring into disposable DB\n");
 
-  // Step 1: Write and Checksum Synthetic Fixture Backup
-  const fixturePath = path.join(backupsDir, "synthetic_fixture_data.sql");
-  fs.writeFileSync(fixturePath, syntheticFixtureSql, "utf8");
-  const fixtureChecksum = await computeChecksum(fixturePath);
-  console.log(`[Backup Production] Synthetic Fixtures: ${fixturePath}`);
-  console.log(`[Fixture SHA-256]:  ${fixtureChecksum}`);
-
+  // Verify schema backup exists BEFORE creating or writing artifacts
   const schemaPath = path.join(backupsDir, "staging_schema_backup.sql");
   if (!fs.existsSync(schemaPath)) {
     throw new Error(`Schema backup not found at ${schemaPath}`);
@@ -96,6 +90,13 @@ async function main() {
   const schemaSizeKb = Math.round(fs.statSync(schemaPath).size / 1024);
   console.log(`[Backup Production] Schema Backup:      ${schemaPath} (${schemaSizeKb} KB)`);
   console.log(`[Schema SHA-256]:   ${schemaChecksum}`);
+
+  // Step 1: Write and Checksum Synthetic Fixture Backup
+  const fixturePath = path.join(backupsDir, "synthetic_fixture_data.sql");
+  fs.writeFileSync(fixturePath, syntheticFixtureSql, "utf8");
+  const fixtureChecksum = await computeChecksum(fixturePath);
+  console.log(`[Backup Production] Synthetic Fixtures: ${fixturePath}`);
+  console.log(`[Fixture SHA-256]:  ${fixtureChecksum}`);
 
   // Save checksum manifest
   const manifestPath = path.join(backupsDir, "backup_manifest.sha256");
@@ -213,14 +214,20 @@ async function main() {
     `);
 
     const res = tableCounts[0];
-    console.log(`  [Restored Tables]:            ${res.public_tables} public tables`);
-    console.log(`  [RLS Enforcement]:            ${res.rls_tables} / ${res.public_tables} tables have RLS (100%)`);
+    const publicTables = parseInt(res.public_tables, 10);
+    const rlsTables = parseInt(res.rls_tables, 10);
+    const rlsPct = publicTables > 0 ? ((rlsTables / publicTables) * 100).toFixed(1) : "0.0";
+    console.log(`  [Restored Tables]:            ${publicTables} public tables`);
+    console.log(`  [RLS Enforcement]:            ${rlsTables} / ${publicTables} tables have RLS (${rlsPct}%)`);
     console.log(`  [Restored Organization]:      ${res.org_count} fixture verified`);
     console.log(`  [Restored Location Fixture]:  ${res.loc_fixture_count} fixture verified`);
     console.log(`  [Restored Doctor Fixtures]:   ${res.resource_fixture_count} fixtures verified`);
     console.log(`  [Restored Service Fixtures]:  ${res.service_fixture_count} fixtures verified`);
     console.log(`  [Restored Runtime Controls]:  ${res.controls_count} controls verified`);
 
+    if (publicTables === 0 || rlsTables !== publicTables) {
+      throw new Error(`RLS enforcement verification FAILED: ${rlsTables}/${publicTables} tables have RLS!`);
+    }
     if (
       parseInt(res.org_count, 10) !== 1 ||
       parseInt(res.loc_fixture_count, 10) !== 1 ||
@@ -231,12 +238,14 @@ async function main() {
       throw new Error("Fixture verification count mismatch!");
     }
 
-    // Verify Checksum Re-calculation
+    // Verify Checksum Re-calculation for both fixture and schema backups
     const postCheckFixture = await computeChecksum(fixturePath);
-    if (postCheckFixture !== fixtureChecksum) {
-      throw new Error("Fixture checksum altered during verification!");
+    const postCheckSchema = await computeChecksum(schemaPath);
+    if (postCheckFixture !== fixtureChecksum || postCheckSchema !== schemaChecksum) {
+      throw new Error("Backup checksum altered during verification!");
     }
     console.log(`  [Fixture Checksum]:       MATCH (${postCheckFixture})`);
+    console.log(`  [Schema Checksum]:        MATCH (${postCheckSchema})`);
 
     // Step 6: Execute verify-recovery-readiness.sql
     console.log(`\n[Readiness Audit] Running scripts/verify-recovery-readiness.sql...`);
@@ -246,17 +255,16 @@ async function main() {
 
   } finally {
     await disposableClient.end();
-  }
-
-  // Step 7: Teardown Disposable Database (Do not retain ephemeral test DB)
-  console.log(`\n[Teardown] Cleaning up disposable database ${DISPOSABLE_DB_NAME}...`);
-  const cleanupClient = new Client({ connectionString: LOCAL_PG_BASE });
-  await cleanupClient.connect();
-  try {
-    await cleanupClient.query(`DROP DATABASE IF EXISTS ${DISPOSABLE_DB_NAME};`);
-    console.log(`[Teardown] Disposable database dropped cleanly.`);
-  } finally {
-    await cleanupClient.end();
+    // Step 7: Always teardown disposable DB even on verification failure (zero residue)
+    console.log(`\n[Teardown] Cleaning up disposable database ${DISPOSABLE_DB_NAME}...`);
+    const cleanupClient = new Client({ connectionString: LOCAL_PG_BASE });
+    await cleanupClient.connect();
+    try {
+      await cleanupClient.query(`DROP DATABASE IF EXISTS ${DISPOSABLE_DB_NAME};`);
+      console.log(`[Teardown] Disposable database dropped cleanly.`);
+    } finally {
+      await cleanupClient.end();
+    }
   }
 
   console.log("\n================================================================================");

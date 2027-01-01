@@ -36,16 +36,16 @@ export async function POST(req: Request) {
       return NextResponse.json({ message: "Ignored: Not an insert event" });
     }
 
-    const { id, rationale, source_error } = payload.record;
+    const { id, diagnosis, source_error } = payload.record;
 
     // Sanitize string interpolations to prevent phishing/formatting manipulation
     const cleanId = String(id || "").replace(/[^a-zA-Z0-9_-]/g, "");
     const rawErrorMessage = typeof source_error === "object" ? source_error?.message : String(source_error || "Unknown error");
     const cleanErrorMessage = String(rawErrorMessage || "Unknown error").slice(0, 300).replace(/[*_~`]/g, "");
-    const cleanRationale = String(rationale || "Automated diagnosis staged for review.").slice(0, 300).replace(/[*_~`]/g, "");
+    const cleanDiagnosis = String(diagnosis || "Automated diagnosis staged for review.").slice(0, 300).replace(/[*_~`]/g, "");
 
     // 3. Format the WhatsApp Message
-    const messageText = `🚨 *Super CTO Alert* 🚨\n\n*Error:* ${cleanErrorMessage}\n\n*Diagnosis:* ${cleanRationale}\n\n*Ticket ID:* ${cleanId || "N/A"}`;
+    const messageText = `🚨 *Super CTO Alert* 🚨\n\n*Error:* ${cleanErrorMessage}\n\n*Diagnosis:* ${cleanDiagnosis}\n\n*Ticket ID:* ${cleanId || "N/A"}`;
 
     // 4. Send the WhatsApp Message via Meta Graph API
     const phoneNumberId = process.env.WHATSAPP_PHONE_ID;

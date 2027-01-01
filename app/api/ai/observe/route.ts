@@ -152,9 +152,19 @@ export async function POST(req: Request) {
     const result = await model.generateContent(prompt);
     let responseText = result.response.text();
     responseText = responseText.replace(/```json/g, "").replace(/```/g, "").trim();
-    const aiResponse = JSON.parse(responseText);
+    let aiResponse: {
+      diagnosis?: string;
+      affected_files?: string[];
+      proposed_patch?: string;
+      risk_level?: string;
+    };
+    try {
+      aiResponse = JSON.parse(responseText);
+    } catch {
+      return NextResponse.json({ error: "Invalid AI diagnosis response format" }, { status: 502 });
+    }
 
-    // 6. Save into Governance Queue
+    // 6. Save into Governance Queue (enum allows 'pending' | 'approved' | 'rejected'; no organization_id column)
     const { data, error: dbError } = await supabase
       .from("ai_governance_queue")
       .insert([
@@ -163,14 +173,16 @@ export async function POST(req: Request) {
             message: safeMessage,
             stack: safeStack,
             context: safeContext,
+            organization_id: orgId,
             timestamp: new Date().toISOString()
           },
-          diagnosis: aiResponse.diagnosis,
-          affected_files: aiResponse.affected_files,
-          proposed_patch: aiResponse.proposed_patch,
-          risk_level: aiResponse.risk_level,
-          status: "pending_review",
-          organization_id: orgId
+          diagnosis: String(aiResponse.diagnosis || "Automated diagnosis staged.").slice(0, 4000),
+          affected_files: Array.isArray(aiResponse.affected_files) ? aiResponse.affected_files : [],
+          proposed_patch: String(aiResponse.proposed_patch || "").slice(0, 20000),
+          risk_level: ["low", "medium", "high"].includes(String(aiResponse.risk_level || "").toLowerCase())
+            ? String(aiResponse.risk_level).toLowerCase()
+            : "medium",
+          status: "pending"
         }
       ])
       .select();
@@ -187,6 +199,6 @@ export async function POST(req: Request) {
     });
   } catch (error: any) {
     console.error("[Super CTO] Observe Error:", error);
-    return NextResponse.json({ error: error.message || "Internal server error" }, { status: 500 });
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }
