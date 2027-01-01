@@ -423,7 +423,7 @@ export function VoiceStep({
           }}
           className="inline-flex h-11 items-center justify-center rounded-xl bg-[#2E37A4] px-6 text-sm font-semibold text-white shadow-sm hover:bg-[#242c8a] transition cursor-pointer"
         >
-          Confirm Voice AI &amp; Continue →
+          Confirm Voice AI &amp; Continue
         </button>
       </div>
     </div>

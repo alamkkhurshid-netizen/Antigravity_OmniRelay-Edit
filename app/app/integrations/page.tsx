@@ -298,7 +298,7 @@ export default async function IntegrationsPage() {
         </div>
 
         <p className="border-t border-slate-100 pt-3 text-xs font-medium text-slate-700 leading-relaxed">
-          <strong className="font-bold text-slate-900">Existing WhatsApp Business app number:</strong> choose Coexistence only when Meta offers it. If it is not offered, exit without changes and review eligibility; Synthycon will never silently migrate or replace that number. <strong className="font-bold text-slate-900">New spare SIM:</strong> choose Meta&apos;s new-phone-number path instead—Coexistence is not required.
+          <strong className="font-bold text-slate-900">Existing WhatsApp Business app number:</strong> choose Coexistence only when Meta offers it. If it is not offered, exit without changes and review eligibility; Synthycon will never silently migrate or replace that number. <strong className="font-bold text-slate-900">New spare SIM:</strong> choose Meta&apos;s new-phone-number path instead. Coexistence is not required.
         </p>
       </section>
 

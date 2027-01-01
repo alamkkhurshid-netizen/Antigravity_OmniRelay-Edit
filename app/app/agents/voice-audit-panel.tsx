@@ -166,7 +166,7 @@ export function VoiceAuditPanel() {
                 <ul className="space-y-1 text-xs text-muted-foreground">
                   {latestAudit.unmet_patient_intents.map((item: any, i: number) => (
                     <li key={i}>
-                      <span className="font-medium text-foreground">{item.topic}</span> ({item.count}x) — e.g. &ldquo;{item.sample}&rdquo;
+                      <span className="font-medium text-foreground">{item.topic}</span> ({item.count}x), e.g. &ldquo;{item.sample}&rdquo;
                     </li>
                   ))}
                 </ul>

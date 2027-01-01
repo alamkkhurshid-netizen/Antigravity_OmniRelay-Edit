@@ -585,7 +585,7 @@ export function FloatingOnboardingModal({
               disabled={busy}
               className="h-11 w-full rounded-xl bg-[#2E37A4] text-sm font-semibold text-white hover:bg-[#242c8a] cursor-pointer"
             >
-              {busy ? "Linking Doctor Pass…" : "Activate Visiting Doctor Portal →"}
+              {busy ? "Linking Doctor Pass…" : "Activate Visiting Doctor Portal"}
             </button>
           </form>
         </div>

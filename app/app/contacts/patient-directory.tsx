@@ -1219,7 +1219,7 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
             return <button onClick={()=>selectPatient(patient.id,"summary")} key={patient.id} className="grid min-w-[920px] grid-cols-[1.5fr_1fr_1.1fr_70px_140px_130px] items-center gap-4 px-5 py-3 text-left transition-colors duration-200 hover:bg-slate-50/80 cursor-pointer">
               <span className="flex items-center gap-3">
                 <i className="flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-gradient-to-br from-[#0F766E] to-[#514eff] font-bold text-white shadow-sm overflow-hidden">
-                  {patient.avatar_url?<img src={patient.avatar_url} alt="" className="size-full object-cover"/>:patient.full_name.slice(0,1).toUpperCase()}
+                  {patient.avatar_url?<img src={patient.avatar_url} alt="" width={36} height={36} className="size-full object-cover"/>:patient.full_name.slice(0,1).toUpperCase()}
                 </i>
                 <div className="flex flex-col"><b className="text-[13px] font-bold text-slate-900">{patient.full_name}</b><small className="mt-0.5 text-xs font-medium text-slate-500">{patient.age!=null?`${patient.age} yrs`:"Age N/A"}{patient.locality?` · ${patient.locality}`:""}</small></div>
               </span>
@@ -1234,7 +1234,7 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
               </span>
               <span className="flex items-center gap-1.5">
                 <span className="inline-flex items-center gap-1 rounded-lg border border-teal-200 bg-teal-50 px-2.5 py-1 text-xs font-bold text-[#0F766E]">
-                  <HeartPulse className="size-3"/> {cpRow?"Summary →":"Open →"}
+                  <HeartPulse className="size-3"/> {cpRow?"Summary":"Open"}
                 </span>
               </span>
             </button>;
@@ -1251,7 +1251,7 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
             <div className="flex items-center gap-3.5 min-w-0">
               <div className="flex flex-col items-center gap-1 shrink-0">
                 <i className="flex size-12 items-center justify-center overflow-hidden rounded-2xl bg-gradient-to-br from-[#2E37A4] to-[#0F766E] text-base font-extrabold not-italic text-white shadow-xs">
-                  {active.avatar_url?<img src={active.avatar_url} alt={`${active.full_name} profile`} className="size-full object-cover"/>:active.full_name.slice(0,1).toUpperCase()}
+                  {active.avatar_url?<img src={active.avatar_url} alt={`${active.full_name} profile`} width={48} height={48} className="size-full object-cover"/>:active.full_name.slice(0,1).toUpperCase()}
                 </i>
                 <div className="flex items-center gap-2 text-xs">
                   <label className="cursor-pointer font-semibold text-[#2E37A4] hover:text-[#232a82]">
@@ -1403,7 +1403,7 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
                     rel="noreferrer"
                     className="inline-flex items-center gap-1 rounded-xl border border-emerald-300 bg-white px-3 py-1.5 text-xs font-bold text-emerald-800 shadow-2xs hover:bg-emerald-100"
                   >
-                    View / print prescription →
+                    View / print prescription
                   </a>
                 )}
                 {issuedPrescriptionId&&active?.phone&&active.care_communications_consent&&(
@@ -2165,7 +2165,7 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
                           Patient-Uploaded Reports ({patientUploads.length})
                         </span>
                         <button type="button" onClick={()=>openMode("none","history")} className="text-xs font-bold text-[#2E37A4] hover:underline cursor-pointer">
-                          All Files ({activeDocuments.length}) →
+                          All Files ({activeDocuments.length})
                         </button>
                       </div>
                       {activeDocuments.length===0?(
@@ -2232,7 +2232,7 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-bold uppercase tracking-wider text-slate-400">Latest Prescription ({activePrescriptions.length})</span>
                         <button type="button" onClick={()=>openMode("none","chat")} className="text-xs font-bold text-emerald-700 hover:underline cursor-pointer">
-                          Message Patient →
+                          Message Patient
                         </button>
                       </div>
                       {activePrescriptions[0]?(
@@ -2288,7 +2288,7 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
                 ):crmChatLoading?(
                   <p className="text-xs text-slate-600 text-center py-10">Loading conversation…</p>
                 ):crmChatMessages.length===0?(
-                  <p className="text-xs text-slate-600 text-center py-10">No messages yet. Send a message below — it appears live inside the patient&apos;s Care App.</p>
+                  <p className="text-xs text-slate-600 text-center py-10">No messages yet. Send a message below: it appears live inside the patient&apos;s Care App.</p>
                 ):(
                   crmChatMessages.map((m)=>{
                     const isOutgoing=m.direction==="outgoing";

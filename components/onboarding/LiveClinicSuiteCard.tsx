@@ -177,8 +177,8 @@ export function LiveClinicSuiteCard({
             {normalizedPlan === "free"
               ? "Zero card required. Your clinic profile stays active with full control."
               : billingChoice === "trial_7d"
-                ? "Configure your entire clinic first. Verify UPI AutoPay or Card only at the end — cancel free in 1 click before Day 7."
-                : "Your clinic suite activates 100% live immediately after final checkout — zero post-setup settings needed."}
+                ? "Configure your entire clinic first. Verify UPI AutoPay or Card only at the end. Cancel free in 1 click before Day 7."
+                : "Your clinic suite activates 100% live immediately after final checkout, with zero post-setup settings needed."}
           </p>
         </div>
       </div>

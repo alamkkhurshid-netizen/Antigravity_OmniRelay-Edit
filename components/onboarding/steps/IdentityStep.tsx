@@ -176,7 +176,7 @@ export function IdentityStep({
           Tell us about your clinic or hospital
         </h2>
         <p className="mt-1 text-xs sm:text-sm text-slate-500">
-          Everything—Maya&apos;s greeting, branch addresses, booking links &amp; Google reviews—uses these details automatically.
+          Everything (Maya&apos;s greeting, branch addresses, booking links &amp; Google reviews) uses these details automatically.
         </p>
       </div>
 
@@ -472,7 +472,7 @@ export function IdentityStep({
           disabled={busy}
           className="inline-flex h-11 items-center justify-center rounded-xl bg-[#2E37A4] px-6 text-sm font-semibold text-white shadow-sm hover:bg-[#242c8a] transition cursor-pointer disabled:opacity-60"
         >
-          {busy ? "Creating Workspace…" : "Save & Continue →"}
+          {busy ? "Creating Workspace…" : "Save & Continue"}
         </button>
       </div>
     </form>

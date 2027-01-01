@@ -528,7 +528,7 @@ export function VoiceSetupWizard({
                     onChange={(e: any) => setFormData(prev => ({ ...prev, receptionist_eq_tone: e.target.value }))}
                   >
                     {RECEPTIONIST_EQ_TONES.map(t => (
-                      <option key={t.id} value={t.id}>{t.title} — {t.desc.split(",")[0]}</option>
+                      <option key={t.id} value={t.id}>{t.title}: {t.desc.split(",")[0]}</option>
                     ))}
                   </select>
                 </div>
@@ -637,7 +637,7 @@ export function VoiceSetupWizard({
                         onChange={(e: any) => setFormData(prev => ({ ...prev, sales_eq_style: e.target.value }))}
                       >
                         {SALES_EQ_STYLES.map(s => (
-                          <option key={s.id} value={s.id}>{s.title} — {s.desc.split(",")[0]}</option>
+                          <option key={s.id} value={s.id}>{s.title}: {s.desc.split(",")[0]}</option>
                         ))}
                       </select>
                     </div>
@@ -749,7 +749,7 @@ export function VoiceSetupWizard({
                           <div className="pt-1 border-t border-dashed space-y-1.5">
                             <div className="flex flex-wrap items-center justify-between gap-2">
                               <span className="text-xs text-muted-foreground uppercase font-semibold">
-                                Package Brochure PDF (Optional — Sent on WhatsApp)
+                                Package Brochure PDF (Optional, sent on WhatsApp)
                               </span>
                               <label className="inline-flex items-center gap-1.5 rounded border border-teal-500/40 bg-teal-500/10 hover:bg-teal-500/20 px-2.5 py-1 text-xs font-semibold text-teal-700 dark:text-teal-300 cursor-pointer">
                                 <Upload className="h-3 w-3" />

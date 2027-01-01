@@ -191,7 +191,7 @@ export function DoctorsStep({
           imported_count?: number;
         };
         if (res.status === 401 || data.code === "SESSION_EXPIRED") {
-          setError("Your sign-in session expired — redirecting to Sign In to resume your clinic setup…");
+          setError("Your sign-in session expired. Redirecting to Sign In to resume your clinic setup…");
           window.setTimeout(() => {
             window.location.assign(`/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
           }, 1200);
@@ -228,7 +228,7 @@ export function DoctorsStep({
           Add your OPD doctors cleanly
         </h2>
         <p className="mt-1 text-xs sm:text-sm text-slate-500">
-          Have 10–30+ doctors? Upload one CSV/Excel sheet in 15 seconds—or add doctors one-by-one.
+          Have 10–30+ doctors? Upload one CSV/Excel sheet in 15 seconds, or add doctors one-by-one.
         </p>
       </div>
 
@@ -457,7 +457,7 @@ export function DoctorsStep({
           disabled={busy}
           className="inline-flex h-11 items-center justify-center rounded-xl bg-[#2E37A4] px-6 text-sm font-semibold text-white shadow-sm hover:bg-[#242c8a] transition cursor-pointer disabled:opacity-60"
         >
-          {busy ? "Importing Schedules…" : "Save Doctors & Continue →"}
+          {busy ? "Importing Schedules…" : "Save Doctors & Continue"}
         </button>
       </div>
     </div>

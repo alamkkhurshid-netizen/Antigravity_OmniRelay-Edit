@@ -157,7 +157,7 @@ export function AppointmentManager({
         <article><span>Locations</span><b>{locations.length}</b><small>Available for booking</small></article>
         <article><span>Appointments</span><b>{appointments.filter((item) => item.status !== "cancelled").length}</b><small>Current schedule</small></article>
         <button type="button" className="reminder-metric text-left cursor-pointer" onClick={() => state.setNotificationOpen(!state.notificationOpen)}>
-          <span>Reminders queued</span><b>{reminderCount}</b><small>Open notification operations →</small>
+          <span>Reminders queued</span><b>{reminderCount}</b><small>Open notification operations</small>
         </button>
       </div>
 

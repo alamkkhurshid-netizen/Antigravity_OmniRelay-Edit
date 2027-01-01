@@ -638,7 +638,7 @@ export function AppShell({
           {workspaceLogoUrl && !isVisitingDoctorOnly ? (
             <span className="grid size-8 shrink-0 place-items-center overflow-hidden rounded-lg border border-slate-200 bg-white">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img className="size-full object-contain p-0.5" src={workspaceLogoUrl} alt={workspaceName} />
+              <img className="size-full object-contain p-0.5" src={workspaceLogoUrl} width={32} height={32} alt={workspaceName} />
             </span>
           ) : (
             <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-gradient-to-br from-[#2E37A4] to-[#0F766E] text-xs font-bold text-white shadow-xs">
@@ -740,7 +740,7 @@ export function AppShell({
           <b className="text-sm font-semibold text-[#2E37A4]">7 days to explore</b>
           <span className="my-1.5 text-xs leading-5 text-slate-500">Connect a channel and launch your first workflow.</span>
           <Link className="text-xs font-bold text-[#0F766E] hover:underline" href="/app/billing">
-            View plans →
+            View plans
           </Link>
         </div>
         )}
@@ -1101,7 +1101,7 @@ export function AppShell({
                 kycBanner.level === "critical" ? "bg-rose-600 hover:bg-rose-700" : "bg-[#0F766E] hover:bg-[#0b5c55]"
               }`}
             >
-              Verify Clinic →
+              Verify Clinic
             </Link>
           </section>
         )}
@@ -1147,7 +1147,7 @@ export function AppShell({
               onClick={() => setResumeOverlayOpen(true)}
               className="shrink-0 rounded-xl bg-[#2E37A4] px-4 py-2 text-xs font-semibold text-white hover:bg-[#242c8a] transition cursor-pointer"
             >
-              Resume Setup →
+              Resume Setup
             </button>
           </section>
         )}

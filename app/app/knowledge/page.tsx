@@ -4,7 +4,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { KnowledgeWorkspace, KnowledgeItem } from "./knowledge-workspace";
 
 export const metadata = {
-  title: "Knowledge Base — Synthycon",
+  title: "Knowledge Base | Synthycon",
   description: "Manage clinic facts, FAQs, and policies that power the WhatsApp AI Concierge.",
 };
 

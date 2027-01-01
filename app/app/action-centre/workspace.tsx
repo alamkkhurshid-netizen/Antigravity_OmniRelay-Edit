@@ -47,7 +47,7 @@ export function ActionCentreWorkspace({
       <WorkspaceHero
         tag="WORKSPACE / ACTION CENTRE"
         title="One review. Routine work moves safely."
-        subtitle="Synthycon separates safe operational actions from cases that need a person—without patient-by-patient checking."
+        subtitle="Synthycon separates safe operational actions from cases that need a person, without patient-by-patient checking."
         action={
           <aside className="flex min-w-48 flex-col justify-center rounded-xl border border-slate-200 bg-slate-50 p-3 shadow-2xs">
             <div className="flex items-baseline gap-2">

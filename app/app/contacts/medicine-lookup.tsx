@@ -397,7 +397,7 @@ export function MedicineLookup({
               <div className="min-w-0">
                 <div className="text-sm font-bold text-slate-900">Use &ldquo;{value.trim()}&rdquo;</div>
                 <div className="text-xs text-slate-600">
-                  Not in catalog — saves automatically to your clinic&apos;s Rx history
+                  Not in catalog. Saves automatically to your clinic&apos;s Rx history
                 </div>
               </div>
             </button>

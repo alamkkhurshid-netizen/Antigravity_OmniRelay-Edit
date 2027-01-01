@@ -272,7 +272,7 @@ export function ConnectedNetworkCard() {
         <div className="rounded-xl border-2 border-amber-400 bg-amber-50 p-3.5 space-y-2">
           <div className="flex items-center gap-2 text-xs font-extrabold text-amber-900">
             <AlertTriangle className="size-4 text-amber-600" />
-            Chamber Gap Under 30 Minutes — Confirmation Required
+            Chamber Gap Under 30 Minutes: Confirmation Required
           </div>
           <p className="text-xs text-amber-800">
             You set a {travelBuffer}-minute buffer between chambers (under 30 mins). This may leave minimal travel time between clinics. Are you sure you want to proceed?
@@ -524,7 +524,7 @@ export function ConnectedNetworkCard() {
                       }
                       className="w-full rounded border border-slate-200 bg-slate-50 px-2 py-1 text-xs text-slate-700"
                     >
-                      <option value="">Unmapped — select local calendar to enable auto-sync</option>
+                      <option value="">Unmapped (select local calendar to enable auto-sync)</option>
                       {clinicResources.map((r) => (
                         <option key={r.id} value={r.id}>
                           Calendar: {r.name}

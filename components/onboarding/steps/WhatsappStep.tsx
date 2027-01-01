@@ -236,7 +236,7 @@ export function WhatsappStep({
           <div className="flex items-start gap-2 text-[11px] text-slate-500 border-t border-slate-200/80 pt-2.5">
             <ShieldCheck className="size-3.5 text-[#0F766E] shrink-0 mt-0.5" />
             <span>
-              Zero manual tokens or webhook configuration needed—SynthyCon auto-binds your clinic&apos;s Phone Number ID and submits your standard Meta utility templates on completion.
+              Zero manual tokens or webhook configuration needed. SynthyCon auto-binds your clinic&apos;s Phone Number ID and submits your standard Meta utility templates on completion.
             </span>
           </div>
         </div>
@@ -268,7 +268,7 @@ export function WhatsappStep({
             onClick={onConnectedContinue}
             className="inline-flex h-11 items-center justify-center rounded-xl bg-[#2E37A4] px-6 text-sm font-semibold text-white shadow-sm hover:bg-[#242c8a] transition cursor-pointer"
           >
-            {isLastStep ? "Complete Setup & Enter CRM →" : "Continue to Final Activation →"}
+            {isLastStep ? "Complete Setup & Enter CRM" : "Continue to Final Activation"}
           </button>
         ) : null}
       </div>

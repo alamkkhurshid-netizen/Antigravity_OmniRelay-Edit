@@ -5,7 +5,7 @@ import { getWorkspace } from "@/lib/workspace";
 import { OfferManager } from "./offer-manager";
 
 export const metadata = {
-  title: "Offers & Loyalty — Retail Management",
+  title: "Offers & Loyalty | Retail Management",
 };
 
 export default async function RetailOffersPage() {

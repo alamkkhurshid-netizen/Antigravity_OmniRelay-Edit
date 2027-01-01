@@ -101,7 +101,7 @@ export function AutomationControlPanel({ workflows, runs, rolloutReadiness, nowI
         <div className="automation-worker-alert" role="alert">
           <b>Worker attention required</b>
           <span>{stalled.length ? `${stalled.length} execution${stalled.length === 1 ? "" : "s"} running longer than 15 minutes` : ""}{stalled.length && delayed.length ? " · " : ""}{delayed.length ? `${delayed.length} queued execution${delayed.length === 1 ? "" : "s"} delayed by more than 5 minutes` : ""}</span>
-          <button type="button" onClick={openAttentionRuns}>Review queued execution{attentionRuns.length === 1 ? "" : "s"} →</button>
+          <button type="button" onClick={openAttentionRuns}>Review queued execution{attentionRuns.length === 1 ? "" : "s"}</button>
         </div>
       ) : (
         <div className="automation-worker-ok" role="status"><b>Worker health normal</b><span>No stalled executions or overdue retries in this clinic workspace.</span></div>

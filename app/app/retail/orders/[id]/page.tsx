@@ -157,7 +157,7 @@ export default async function RetailOrderDetailPage({
                   rel="noopener noreferrer"
                   className="text-xs font-semibold text-indigo-600 hover:text-indigo-800 underline"
                 >
-                  Track Package Online →
+                  Track Package Online
                 </a>
               </div>
             )}

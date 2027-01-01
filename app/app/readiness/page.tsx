@@ -99,7 +99,7 @@ export default async function ReadinessPage() {
         </div>
       </div>
     </section>
-    <section className="readiness-gates"><header><div><span className="app-eyebrow">AUTOMATIC EVIDENCE</span><h3>Live system checks</h3></div><span>{gates.filter((gate) => gate.ready).length}/{gates.length} passing</span></header><div>{gates.map((gate) => <article className={gate.ready ? "ready" : "blocked"} key={gate.title}><i>{gate.ready ? "✓" : "!"}</i><div><b>{gate.title}</b><span>{gate.detail}</span></div><Link href={gate.href}>{gate.ready ? "Review" : "Resolve"} →</Link></article>)}</div></section>
+    <section className="readiness-gates"><header><div><span className="app-eyebrow">AUTOMATIC EVIDENCE</span><h3>Live system checks</h3></div><span>{gates.filter((gate) => gate.ready).length}/{gates.length} passing</span></header><div>{gates.map((gate) => <article className={gate.ready ? "ready" : "blocked"} key={gate.title}><i>{gate.ready ? "✓" : "!"}</i><div><b>{gate.title}</b><span>{gate.detail}</span></div><Link href={gate.href}>{gate.ready ? "Review" : "Resolve"}</Link></article>)}</div></section>
     <section className="readiness-rule"><b>Phase 1 closure direction</b><span>Prove one controlled patient lifecycle: WhatsApp booking, completed visit, care-plan or prescription handoff, named follow-up owner, and one consented reminder outcome. This records evidence only; it does not send messages or change patient records.</span></section>
     <ReadinessWorkspace initialChecks={manualChecks ?? []} lifecycleEvidence={lifecycleEvidence} evidenceHistory={(readinessAudit ?? []) as ReadinessAuditEvent[]}/>
     <PilotControl initial={pilotControl as PilotControlType|null}/>

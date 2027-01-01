@@ -423,7 +423,7 @@ export function WhatsAppConnect({
             disabled={registering || pin.length !== 6}
             className="inline-flex h-9 items-center justify-center rounded-lg bg-slate-900 px-4 text-xs font-bold text-white shadow-xs transition hover:bg-slate-800 disabled:opacity-40"
           >
-            {registering ? "Registering with Meta…" : "Complete Registration →"}
+            {registering ? "Registering with Meta…" : "Complete Registration"}
           </button>
         </form>
       </div>
@@ -526,7 +526,7 @@ export function WhatsAppConnect({
         {!sdkReady && state === "error"
           ? "Retry Meta SDK"
           : state === "idle" || state === "error"
-          ? "Connect with Meta →"
+          ? "Connect with Meta"
           : "Connecting…"}
       </button>
     </div>

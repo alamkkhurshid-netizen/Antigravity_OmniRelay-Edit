@@ -192,7 +192,7 @@ export function PaymentsStep({
           How should patients pay your clinic?
         </h2>
         <p className="mt-1 text-xs sm:text-sm text-slate-500">
-          Select one or more options—most clinics enable both <b className="text-slate-700">Direct UPI</b> and <b className="text-slate-700">Pay at Clinic</b>.
+          Select one or more options. Most clinics enable both <b className="text-slate-700">Direct UPI</b> and <b className="text-slate-700">Pay at Clinic</b>.
         </p>
       </div>
 
@@ -360,7 +360,7 @@ export function PaymentsStep({
           disabled={busy}
           className="inline-flex h-11 items-center justify-center rounded-xl bg-[#2E37A4] px-6 text-sm font-semibold text-white shadow-sm hover:bg-[#242c8a] transition cursor-pointer disabled:opacity-60"
         >
-          {busy ? "Verifying & Saving…" : "Save Payment Options →"}
+          {busy ? "Verifying & Saving…" : "Save Payment Options"}
         </button>
       </div>
     </form>

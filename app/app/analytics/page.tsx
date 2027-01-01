@@ -159,7 +159,7 @@ export default async function AnalyticsPage() {
             <p className="text-xs text-slate-500">Post-visit review invites, link opens, Google button taps, and reception QR scans.</p>
           </div>
           <Link href="/app/reviews" className="text-xs font-semibold text-teal-700 hover:underline">
-            Open Reviews Dashboard →
+            Open Reviews Dashboard
           </Link>
         </div>
         <div className="mt-4 grid gap-3 sm:grid-cols-4">

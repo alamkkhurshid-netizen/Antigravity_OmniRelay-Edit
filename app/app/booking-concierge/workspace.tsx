@@ -117,7 +117,7 @@ export function BookingConciergeWorkspace({
     if (key === "6") return "Clinic timings & location\n\nCurrent clinic locations, address links, and recorded doctor timings are shared here.";
     if (key === "7") return "Connecting you with the recorded clinic front-desk helpline number.";
     if (key === "8") return "Unrecognised menu choice (8). Reply 1 to book, 2 for My bookings, or 9 for human assistance.";
-    if (key === "9") return "AI concierge paused — handing conversation immediately to a human clinic coordinator.";
+    if (key === "9") return "AI concierge paused. Handing conversation immediately to a human clinic coordinator.";
     return `${form.welcome_message}\n\n1. Choose appointment (Recommended)\n2. My bookings\n3. Last visit / prescription\n4. Repeat my last appointment\n5. Doctor directory & brochure\n6. Clinic timings & location\n7. Speak to front desk\n9. Human assistance`;
   }, [submittedInput, form.welcome_message, form.allow_secure_history]);
 

@@ -425,10 +425,10 @@ export function ActivationStep({
           <ShieldCheck className="size-3.5 text-[#0F766E] shrink-0 mt-0.5" />
           <span>
             {billingChoice === "trial_7d"
-              ? `RBI ₹1 refundable Card / UPI AutoPay verification. Auto-debit of ₹${totalInr.toLocaleString("en-IN")}/mo starts on ${chargeDateLabel} — cancel free anytime in 1 click from Billing.`
+              ? `RBI ₹1 refundable Card / UPI AutoPay verification. Auto-debit of ₹${totalInr.toLocaleString("en-IN")}/mo starts on ${chargeDateLabel}. Cancel free anytime in 1 click from Billing.`
               : `Auto-debit of ₹${totalInr.toLocaleString("en-IN")}/mo via UPI AutoPay or Card keeps Voice & WhatsApp live without interruption. Cancel anytime.`}
             {totalInr >= 15000 &&
-              " Note: Plans at or above ₹15,000/mo exceed RBI's standard UPI AutoPay ceiling — please use a Debit/Credit Card or eNACH inside checkout."}
+              " Note: Plans at or above ₹15,000/mo exceed RBI's standard UPI AutoPay ceiling. Please use a Debit/Credit Card or eNACH inside checkout."}
           </span>
         </p>
 
@@ -502,7 +502,7 @@ export function ActivationStep({
               }}
               className="inline-flex items-center rounded-md bg-white px-2.5 py-1 text-[11px] font-semibold text-[#2E37A4] border border-rose-200 hover:bg-slate-50 cursor-pointer"
             >
-              Switch to Direct Plan (Live Cashfree PG Checkout) →
+              Switch to Direct Plan (Live Cashfree PG Checkout)
             </button>
           )}
         </div>
@@ -526,8 +526,8 @@ export function ActivationStep({
           {busy
             ? "Connecting Gateway…"
             : billingChoice === "trial_7d"
-              ? "Verify Card / UPI & Launch Clinic →"
-              : `Pay ₹${totalInr.toLocaleString("en-IN")} & Launch Clinic →`}
+              ? "Verify Card / UPI & Launch Clinic"
+              : `Pay ₹${totalInr.toLocaleString("en-IN")} & Launch Clinic`}
         </button>
       </div>
     </div>

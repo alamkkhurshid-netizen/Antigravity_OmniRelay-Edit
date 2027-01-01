@@ -74,7 +74,7 @@ export function ReportsHubClient({
   function copyWhatsAppSummary(payload: PeriodReportPayload) {
     const m = payload.metrics;
     const text = [
-      `*${organizationName} — ${m.month}*`,
+      `*${organizationName} · ${m.month}*`,
       `Visits: ${m.funnel.completed} completed / ${m.funnel.booked} booked (${m.funnel.completionRate}% completion, ${m.funnel.noShowRate}% no-show)`,
       `Revenue: ${formatInrFromPaise(m.financials.grossRevenuePaise)} gross (${formatInrFromPaise(m.financials.onlineRevenuePaise)} online)`,
       `Automation: ${m.automation.dispatched} reminders sent (~${m.automation.staffHoursSaved} staff hrs saved)`,
@@ -418,7 +418,7 @@ export function ReportsHubClient({
                   <h3 className="text-sm font-bold text-slate-900">AI Visibility Radar History</h3>
                 </div>
                 <Link href="/app/reviews?tab=geo" className="text-xs font-semibold text-[#2E37A4] hover:underline">
-                  Run New Audit →
+                  Run New Audit
                 </Link>
               </div>
               {!(weekly?.geoAeo.recentAudits.length) ? (
@@ -454,7 +454,7 @@ export function ReportsHubClient({
                   <h3 className="text-sm font-bold text-slate-900">Google Maps Geo-Grid Scans</h3>
                 </div>
                 <Link href="/app/reviews?tab=grid" className="text-xs font-semibold text-[#2E37A4] hover:underline">
-                  Open Geo-Grid →
+                  Open Geo-Grid
                 </Link>
               </div>
               {!(weekly?.geoAeo.recentGeoGridScans.length) ? (

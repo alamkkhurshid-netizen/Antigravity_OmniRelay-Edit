@@ -422,7 +422,7 @@ export function CampaignWorkspace({
     if (!r.ok) {
       setError(d.error ?? "Campaign could not be updated.");
     } else if (actionName === "send_test") {
-      setError(`Test message dispatched to ${extra?.testPhone || "phone"} — check WhatsApp.`);
+      setError(`Test message dispatched to ${extra?.testPhone || "phone"}. Check WhatsApp.`);
     }
     router.refresh();
     setBusy(false);
@@ -830,7 +830,7 @@ export function CampaignWorkspace({
                   Appointment Action
                   <select value={f.action} onChange={(e) => setF({ ...f, action: e.target.value })}>
                     <option value="reschedule_required">Mark future appointments for rescheduling</option>
-                    <option value="notify_only">Notify only — staff will decide each appointment</option>
+                    <option value="notify_only">Notify only (staff will decide each appointment)</option>
                   </select>
                 </label>
               </>
@@ -1032,6 +1032,8 @@ export function CampaignWorkspace({
                     <img
                       src={f.mediaUrl}
                       alt="Campaign Flyer"
+                      width={400}
+                      height={128}
                       className="w-full h-full object-cover"
                       onError={(e) => {
                         (e.currentTarget as HTMLElement).style.display = "none";

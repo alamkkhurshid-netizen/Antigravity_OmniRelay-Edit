@@ -69,7 +69,7 @@ export function CancelMandateCard({
         <div>
           {cancelAtPeriodEnd ? (
             <>
-              <b className="text-slate-900">Auto-Debit Cancelled — ₹0 Future Charges</b>
+              <b className="text-slate-900">Auto-Debit Cancelled (₹0 Future Charges)</b>
               <span className="block text-slate-600">
                 Access continues until {endLabel}. {feedback || ""}
               </span>

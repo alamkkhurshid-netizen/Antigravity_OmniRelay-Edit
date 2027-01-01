@@ -162,7 +162,7 @@ export function GeoGridPanel({ locationId, locationName }: Props) {
             </span>
           </div>
           <p className="mt-1 text-xs text-slate-500">
-            Track where {locationName || "your clinic"} ranks on Google Maps across a neighborhood grid — no Google GBP API wait required.
+            Track where {locationName || "your clinic"} ranks on Google Maps across a neighborhood grid, with no Google GBP API wait required.
           </p>
         </div>
       </div>
@@ -302,7 +302,7 @@ export function GeoGridPanel({ locationId, locationName }: Props) {
                     className={`flex h-11 items-center justify-center rounded-lg border text-sm font-bold transition ${getRankBadgeClass(
                       pt.rank
                     )} ${isSelected ? "ring-2 ring-slate-900 ring-offset-1" : ""}`}
-                    title={`(${pt.lat}, ${pt.lng}) — Rank ${pt.rank ?? "20+"}`}
+                    title={`(${pt.lat}, ${pt.lng}) · Rank ${pt.rank ?? "20+"}`}
                   >
                     {pt.rank ?? "20+"}
                   </button>

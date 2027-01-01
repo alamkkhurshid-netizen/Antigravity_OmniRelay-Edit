@@ -105,9 +105,9 @@ export function useWorkspaceSettings(
       if (error) {
         setBusy(false);
         if (error.code === "23503" || error.message.includes("violates foreign key")) {
-          alert(`Cannot delete "${loc.name}" because active appointments are linked to it.`);
+          setMessage(`Cannot delete "${loc.name}" because active appointments are linked to it.`);
         } else {
-          alert(`Failed to delete location: ${error.message}`);
+          setMessage(`Failed to delete location: ${error.message}`);
         }
         return;
       }
@@ -131,7 +131,7 @@ export function useWorkspaceSettings(
 
       if (error) {
         setBusy(false);
-        alert(`Failed to delete department: ${error.message}`);
+        setMessage(`Failed to delete department: ${error.message}`);
         return;
       }
       setBusy(false);
@@ -177,13 +177,13 @@ export function useWorkspaceSettings(
         });
         const data = await res.json();
         if (!res.ok) {
-          alert(data.error || "Failed to remove doctor.");
+          setMessage(data.error || "Failed to remove doctor.");
           setBusy(false);
           return;
         }
         setMessage(data.message || `Doctor ${doc.name} was removed.`);
       } catch (err: any) {
-        alert(err.message || "Failed to remove doctor.");
+        setMessage(err.message || "Failed to remove doctor.");
         setBusy(false);
         return;
       }

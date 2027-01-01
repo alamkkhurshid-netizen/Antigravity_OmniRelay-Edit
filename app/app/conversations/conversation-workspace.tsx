@@ -45,7 +45,7 @@ export function ConversationWorkspace({
         <span className="app-eyebrow">SHARED INBOX</span>
         <h2>Connect WhatsApp to open your inbox.</h2>
         <p>Incoming customer messages, booking context and human handoffs will appear here after the channel is live.</p>
-        <a href="/app/integrations">Connect WhatsApp →</a>
+        <a href="/app/integrations">Connect WhatsApp</a>
       </div>
     );
   }

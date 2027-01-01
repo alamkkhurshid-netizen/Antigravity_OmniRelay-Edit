@@ -129,7 +129,7 @@ export function PlanStep({
           disabled={busy}
           className="inline-flex h-11 items-center justify-center rounded-xl bg-[#2E37A4] px-6 text-sm font-semibold text-white shadow-sm hover:bg-[#242c8a] transition cursor-pointer disabled:opacity-60"
         >
-          Continue with {ONBOARDING_PLAN_CARDS.find((c) => c.id === selectedPlan)?.name} →
+          Continue with {ONBOARDING_PLAN_CARDS.find((c) => c.id === selectedPlan)?.name}
         </button>
       </div>
     </div>

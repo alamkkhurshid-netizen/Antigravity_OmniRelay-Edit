@@ -137,7 +137,7 @@ export function CatalogManager({ initialProducts, organizationId }: { initialPro
             >
               {product.image_url ? (
                 <>
-                  <img src={product.image_url} alt="Product" className="h-full w-full object-cover" />
+                  <img src={product.image_url} alt="Product" width={320} height={320} className="h-full w-full object-cover" />
                   <div className="absolute inset-0 flex items-center justify-center bg-black/40 opacity-0 transition-opacity group-hover/img:opacity-100">
                     <span className="flex items-center gap-2 rounded-lg bg-white/90 px-3 py-1.5 text-xs font-bold text-slate-900">
                       <Upload className="size-3" /> Change Photo

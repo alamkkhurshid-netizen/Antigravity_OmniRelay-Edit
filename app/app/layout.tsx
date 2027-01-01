@@ -243,7 +243,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
     if (voiceEnabled && remaining <= 0 && (overageRate <= 0 || walletBal < overageRate)) {
       voiceAlertBanner = {
         level: "critical",
-        title: "Voice AI Paused — Plan Minutes & Wallet Exhausted",
+        title: "Voice AI Paused: Plan Minutes & Wallet Exhausted",
         detail:
           quota > 0
             ? `All ${quota} included minutes used (${used}/${quota} mins) and wallet balance (₹${(walletBal / 100).toFixed(0)}) is below the overage rate. Top up in Billing to resume calls.`

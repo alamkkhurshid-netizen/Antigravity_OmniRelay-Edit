@@ -89,7 +89,7 @@ export default async function MyChambersPage() {
               </span>
               <span className="text-xs font-medium text-slate-500">{myDoc.specialty || "Consultant"}</span>
             </div>
-            <h1 className="text-lg font-bold text-slate-900 mt-0.5">Dr. {myDoc.full_name} — All Chambers Schedule</h1>
+            <h1 className="text-lg font-bold text-slate-900 mt-0.5">Dr. {myDoc.full_name} · All Chambers Schedule</h1>
           </div>
         </div>
         <div className="flex items-center gap-2">

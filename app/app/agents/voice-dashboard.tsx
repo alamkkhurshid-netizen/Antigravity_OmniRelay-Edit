@@ -321,7 +321,7 @@ export function VoiceDashboard({
                 className="text-xs h-7 text-blue-600 hover:text-blue-700 hover:bg-blue-500/10"
                 onClick={() => setIsWizardOpen(true)}
               >
-                Edit Sales Agent →
+                Edit Sales Agent
               </Button>
             </div>
           </CardContent>
