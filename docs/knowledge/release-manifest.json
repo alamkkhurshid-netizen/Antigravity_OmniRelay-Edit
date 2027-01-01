@@ -1,7 +1,23 @@
 {
   "schema_version": 1,
-  "latest_release": "2027-01-01-crm-copilot-parity",
+  "latest_release": "2027-01-02-maya-sales-and-ask-copilot",
   "releases": [
+    {
+      "id": "2027-01-02-maya-sales-and-ask-copilot",
+      "record": "docs/knowledge/releases/2027-01-02-maya-sales-and-ask-copilot.md",
+      "guide_reviewed_on": "2027-01-01",
+      "product_areas": [
+        "Action Centre Zero-PHI Ask Copilot Button (3a99dd2)",
+        "Maya Website AI Sales Consultant & Deterministic Plan Calculator",
+        "Complete Live Public Website RAG Sync & Abuse Hardening"
+      ],
+      "guide_articles": [
+        "crm-2027-01-01-updates",
+        "quick-actions-command-bar"
+      ],
+      "rag_impact": "guide_only",
+      "verified_by": ["typecheck (TSC_EXIT=0)", "npx tsx --test (53/53 PASS)", "code-reviewer R2 blocker fixed + security-reviewer R1 remediated (R2 hit 429)", "knowledge:release-gate"]
+    },
     {
       "id": "2027-01-01-crm-copilot-parity",
       "record": "docs/knowledge/releases/2027-01-01-crm-copilot-parity.md",

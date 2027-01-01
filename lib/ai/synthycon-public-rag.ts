@@ -336,6 +336,128 @@ export const PUBLIC_SYNTHYCON_CORPUS: PublicRagChunk[] = [
     actionLabel: "Compare vs Competitors",
     actionHref: "/alternatives/bolna",
   },
+  {
+    id: "route_zero_markup",
+    title: "0% WhatsApp Markup Page & Official Meta Rates",
+    keywords: [
+      "0% markup",
+      "zero markup",
+      "meta rate",
+      "utility rate",
+      "marketing rate",
+      "0.12",
+      "0.78",
+      "whatsapp calculator",
+      "waba pricing",
+    ],
+    content:
+      "On /0-percent-whatsapp-markup, Synthycon explains how clinics pay Meta's official Cloud API rate card directly with strictly 0% platform markup: ₹0.12 per utility message (confirmations, 24h/2h reminders, delays) and ₹0.78 per marketing message in India, plus GST.",
+    actionLabel: "See 0% Markup Breakdown",
+    actionHref: "/0-percent-whatsapp-markup",
+  },
+  {
+    id: "route_pricing_bundles_addons",
+    title: "Multi-Branch Chains, AI Growth GEO Bundles, Care Pass & Setup Waiver",
+    keywords: [
+      "bundle",
+      "geo",
+      "aeo",
+      "maps",
+      "addon",
+      "add-on",
+      "3499",
+      "3999",
+      "2499",
+      "21999",
+      "44999",
+      "64999",
+      "18498",
+      "setup fee",
+      "9999",
+      "annual",
+      "quarterly",
+      "care pass price",
+      "249",
+      "2988",
+      "299",
+    ],
+    content:
+      "On /pricing: single-clinic plans can add the GEO/AEO AI Search & Maps Autopilot (+₹3,499/mo on Pro Growth saving ₹1,500, or +₹3,999/mo on other single plans saving ₹1,000). Multi-branch bundles: Chain Core ₹18,498/mo (2 branches, 1,000 mins), Specialty Flagship ₹21,999/mo (3 branches, 1,500 mins), Diagnostic & Network ₹44,999/mo (10 branches, 3,500 mins), Enterprise Group ₹64,999+/mo (15–50+ branches). Extra branches are +₹2,499/mo (+$29). The ₹9,999 setup fee is waived on Quarterly or Annual agreements. Consumer Patient Care Pass is ₹249/mo (₹2,988/yr or $3/mo), unlocked free for patients of partner clinics. Note: there is no ₹299/mo clinic plan; Voice Starter is ₹2,999/mo + GST.",
+    actionLabel: "Open Pricing Calculator",
+    actionHref: "/pricing",
+  },
+  {
+    id: "route_alternatives",
+    title: "Alternatives & Competitor Comparisons",
+    keywords: ["alternatives", "vs wati", "vs gallabox", "vs bolna", "vs retell", "vs vapi", "vs practo", "comparison"],
+    content:
+      "The /alternatives hub compares Synthycon side-by-side against Wati, Gallabox, Bolna, Vapi, Retell, and Practo across WhatsApp markup, voice latency, digital prescriptions, Patient Care Pass, and total clinic ownership.",
+    actionLabel: "Compare Alternatives",
+    actionHref: "/alternatives",
+  },
+  {
+    id: "route_audit_and_voice_audit",
+    title: "Live Voice Demo & Free Clinic Consultation",
+    keywords: ["audit", "voice audit", "missed call audit", "revenue leak audit", "free audit", "ai visibility check"],
+    content:
+      "Clinics can test 4 live Myna voice workflows directly on the homepage (/#hero-try) and book a free 15-minute consultation and missed-call leakage walkthrough on /book-a-demo.",
+    actionLabel: "Book Free Walkthrough",
+    actionHref: "/book-a-demo",
+  },
+  {
+    id: "route_solutions_doctors_clinics",
+    title: "Specialty Clinics, Visiting Doctors & Booking Microsites",
+    keywords: ["solutions", "for doctors", "clinics", "directory", "microsite", "doc id", "dental", "ivf", "pediatrics", "cardiology", "dermatology", "ortho", "eye"],
+    content:
+      "Visit /for-doctors for independent and visiting doctors managing DOC-ID multi-clinic schedules, and /clinics to browse live clinic booking microsites across specialties including Dental, IVF, Pediatrics, Ortho, Eye, Diagnostics, Dermatology, and Multi-Specialty.",
+    actionLabel: "Explore Clinics",
+    actionHref: "/clinics",
+  },
+  {
+    id: "route_knowledge_and_learn",
+    title: "Learning Guides & Clinic Playbooks",
+    keywords: ["knowledge", "learn", "docs", "guide", "guides", "help", "articles", "tutorials", "documentation"],
+    content:
+      "The public learning hub at /learn publishes clinic automation guides, WhatsApp template best practices, Care Pass adoption tips, and step-by-step comparisons.",
+    actionLabel: "Visit Learning Hub",
+    actionHref: "/learn",
+  },
+  {
+    id: "route_security_compliance_policies",
+    title: "Security, Compliance, Privacy, Data Deletion & Refund Policy",
+    keywords: ["security", "compliance", "dpdp", "hipaa", "privacy", "terms", "data deletion", "refund", "refund policy", "cancellation policy", "encryption"],
+    content:
+      "Trust and legal pages live at /security (encryption, RBAC, Zero-PHI guards, RLS), /compliance (DPDP Act controls, TRAI calling windows, Meta consent ledger), /privacy, /terms, /data-deletion (erasure instructions), and /refund-policy. Note: Synthycon aligns with DPDP, HIPAA, ISO 27001, and SOC 2 security controls — never claim formal HIPAA/SOC 2/ISO certification or BAA unless confirmed in a signed enterprise agreement.",
+    actionLabel: "View Security & Compliance",
+    actionHref: "/security",
+  },
+  {
+    id: "route_vaccine_calculator",
+    title: "Free IAP/UIP Vaccination Schedule Calculator",
+    keywords: ["vaccine", "vaccination", "calculator", "iap", "uip", "immunization", "baby vaccine", "child vaccine", "tools"],
+    content:
+      "The free tool at /tools/vaccination-schedule-calculator generates an IAP/UIP-aligned immunization schedule from a child's date of birth, helping pediatric clinics and parents track upcoming doses cleanly.",
+    actionLabel: "Open Vaccine Calculator",
+    actionHref: "/tools/vaccination-schedule-calculator",
+  },
+  {
+    id: "route_camp_contact_about",
+    title: "Health Camps, About Synthycon & Contact Support",
+    keywords: ["camp", "health camp", "about", "contact", "email", "support", "whatsapp number", "phone", "synthycon.com", "reach us"],
+    content:
+      "Synthycon (synthycon.com, a Therasynergy Biomedex company) supports health camp registration microsites, shares company background on /about, handles enquiries on /contact, and books 15-minute live walkthroughs on /book-a-demo or WhatsApp +91 93304 83304.",
+    actionLabel: "Contact & Demo",
+    actionHref: "/contact",
+  },
+  {
+    id: "copilot_and_wallet_billing",
+    title: "Wallet Recharge, Billing & Clinic AI Copilot Limits",
+    keywords: ["recharge", "top up", "topup", "wallet", "add money", "billing", "autopay", "can copilot recharge", "copilot recharge"],
+    content:
+      "Clinic AI Copilot can check your live wallet balance and Voice AI minutes, and explain Action Centre wallet alerts in plain English — however it cannot charge cards or recharge wallets autonomously. Owners recharge safely on /app/billing via Razorpay or Cashfree (UPI, card, or autopay).",
+    actionLabel: "Open Billing",
+    actionHref: "/pricing",
+  },
 ];
 
 // Only trigger static FAQ cache on short, direct standalone queries so multi-part questions always use full RAG!
@@ -401,7 +523,7 @@ const FAQ_CACHE: Array<{ patterns: RegExp[]; match: PublicFaqMatch }> = [
       id: "faq_languages",
       audioUrl: "/audio/faq/faq_languages.mp3",
       answer:
-        "Myna supports over 25 languages including English, Hindi, Hinglish, Bengali, Tamil, Telugu, Kannada, Malayalam, Marathi, and Gujarati — hosted in Mumbai Core cloud or your own private hospital VPC.",
+        "Myna supports Indian English, Hindi, Hinglish, and Bengali/Banglish live out of the box, with additional Indian regional packs (Tamil, Telugu, Kannada, Malayalam, Marathi, Gujarati) configurable on clinic request — hosted in Mumbai Core cloud or private hospital VPC.",
       actionLabel: "Hear 10 Languages",
       actionHref: "/#hero-try",
     },

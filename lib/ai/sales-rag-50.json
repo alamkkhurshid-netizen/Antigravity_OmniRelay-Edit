@@ -705,8 +705,8 @@
       "without voice",
       "geo standalone"
     ],
-    "spoken_summary": "Yes! We offer an AI Search (GEO/AEO) & Maps Standalone plan at 4,999 rupees per month, or you can add the GEO/AEO Growth engine onto clinic plans as a 3,499 rupee per month add-on.",
-    "facts": "GEO Standalone plan: ₹4,999/mo ($59/mo); GEO/AEO Growth Add-On onto clinic plans: +₹3,499/mo.",
+    "spoken_summary": "Yes! We offer an AI Search (GEO/AEO) & Maps Standalone plan at 4,999 rupees per month, or you can add the GEO/AEO Growth engine onto Pro Growth for 3,499 rupees per month (3,999 rupees on other single-clinic plans).",
+    "facts": "GEO Standalone plan: ₹4,999/mo ($59/mo); GEO/AEO Growth Add-On: +₹3,499/mo on Pro Growth (save ₹1,500) or +₹3,999/mo on other single-clinic plans (save ₹1,000).",
     "actionLabel": "Compare Plans",
     "actionHref": "/pricing"
   },
