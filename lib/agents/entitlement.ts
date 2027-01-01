@@ -1,11 +1,15 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { checkFeatureEntitlement } from "@/lib/billing/subscription";
 
-export type ManagedAgentKey = "admin_watchdog_agent" | "growth_officer_agent";
+export type ManagedAgentKey = "admin_watchdog_agent" | "growth_officer_agent" | "support_agent";
 
-const ORG_FLAG_BY_AGENT: Record<ManagedAgentKey, "premium_admin_agent_active" | "premium_growth_agent_active"> = {
+const ORG_FLAG_BY_AGENT: Record<
+  ManagedAgentKey,
+  "premium_admin_agent_active" | "premium_growth_agent_active" | "premium_support_agent_active"
+> = {
   admin_watchdog_agent: "premium_admin_agent_active",
   growth_officer_agent: "premium_growth_agent_active",
+  support_agent: "premium_support_agent_active",
 };
 
 export interface AgentAccessResult {

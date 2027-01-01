@@ -3,6 +3,7 @@ import { requireClinicMember } from "@/lib/workspace";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createKnowledgeEmbedding, vectorLiteral } from "@/lib/rag-embeddings";
 import { fetchWithGeminiFallback } from "@/lib/ai/model-resolver";
+import { canRunAgentForOrg } from "@/lib/agents/entitlement";
 
 export async function POST(req: Request) {
   try {
@@ -17,32 +18,17 @@ export async function POST(req: Request) {
       .single();
 
     const admin = createAdminClient();
-    const { data: ent } = await admin
-      .from("entitlements")
-      .select("status, trial_ends_at, grace_ends_at, plan_id")
-      .eq("organization_id", organization.id)
-      .maybeSingle();
-
-    const nowMs = Date.now();
-    const inactive =
-      !ent ||
-      ["suspended", "cancelled", "expired"].includes(String(ent.status)) ||
-      (ent.status === "trialing" && ent.trial_ends_at && new Date(ent.trial_ends_at).getTime() < nowMs) ||
-      (ent.status === "past_due" && ent.grace_ends_at && new Date(ent.grace_ends_at).getTime() < nowMs);
-    if (inactive) {
-      return NextResponse.json(
-        { success: false, error: "Workspace subscription is inactive or expired." },
-        { status: 402 }
-      );
-    }
-
-    if (!orgData?.premium_support_agent_active) {
+    const supportAccess = await canRunAgentForOrg(admin, organization.id, "support_agent");
+    if (!supportAccess.allowed) {
+      const inactiveStatus = ["suspended", "cancelled", "expired"].includes(String(supportAccess.status || ""));
       return NextResponse.json(
         {
           success: false,
-          error: "PRO Tier Required: The AI Support Lead is only available on premium plans.",
+          error:
+            supportAccess.reason ||
+            "PRO Tier Required: The AI Support Lead is only available on eligible plans.",
         },
-        { status: 403 }
+        { status: inactiveStatus ? 402 : 403 }
       );
     }
 
@@ -89,7 +75,7 @@ export async function POST(req: Request) {
     }
 
     const prompt = `
-You are the Synthycon AI Customer Support & Care Coordinator for ${orgData.name || "the clinic"}.
+You are the Synthycon AI Customer Support & Care Coordinator for ${orgData?.name || "the clinic"}.
 Analyze the incoming message and draft a polite, concise, non-diagnostic reply based STRICTLY on the verified clinic knowledge below. Do not diagnose or prescribe.
 
 Verified Knowledge Base:

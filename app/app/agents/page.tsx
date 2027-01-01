@@ -20,6 +20,7 @@ export default async function AgentsPage() {
     { data: voiceConfig },
     adminEnt,
     growthEnt,
+    supportEnt,
   ] = await Promise.all([
     supabase.from("rag_knowledge_items").select("*").eq("organization_id", organization.id).order("updated_at", { ascending: false }),
     supabase.from("ai_agent_profiles").select("*").eq("organization_id", organization.id).order("created_at"),
@@ -28,6 +29,7 @@ export default async function AgentsPage() {
     supabase.from("voice_agent_configs").select("*").eq("org_id", organization.id).maybeSingle(),
     canRunAgentForOrg(admin, organization.id, "admin_watchdog_agent"),
     canRunAgentForOrg(admin, organization.id, "growth_officer_agent"),
+    canRunAgentForOrg(admin, organization.id, "support_agent"),
   ]);
 
   const effectiveOrgInfo = orgInfo
@@ -35,6 +37,7 @@ export default async function AgentsPage() {
         ...orgInfo,
         premium_admin_agent_active: Boolean(adminEnt?.allowed),
         premium_growth_agent_active: Boolean(growthEnt?.allowed),
+        premium_support_agent_active: Boolean(supportEnt?.allowed),
       }
     : null;
 
