@@ -142,7 +142,16 @@ export async function POST(request: Request) {
         payload.data?.cf_payment_id ||
         ""
     );
-    const cfOrderMeta = String(payload.data?.order?.order_id || payload.data?.link_id || cfSubMeta || "");
+    const cfOrderMeta = String(
+      payload.data?.order?.order_id ||
+        payload.data?.refund?.order_id ||
+        payload.data?.link_id ||
+        cfSubMeta ||
+        ""
+    );
+    const cfRefundIdMeta = String(payload.data?.refund?.cf_refund_id || payload.data?.refund?.refund_id || "");
+    const cfRefundStatusMeta = String(payload.data?.refund?.refund_status || "").toUpperCase();
+    const cfRefundMeta = cfRefundIdMeta ? `${cfRefundIdMeta}:${cfRefundStatusMeta || "na"}` : "";
     const rzpHeaderId = request.headers.get("x-razorpay-event-id");
     const rzpEntityPayId = String(payload.payload?.payment?.entity?.id || "");
     const rzpEntityOrderId = String(
@@ -150,7 +159,7 @@ export async function POST(request: Request) {
     );
 
     const providerEventId = isCashfree
-      ? `cf:${rawEventType}:${cfOrderMeta || "none"}:${cfPayMeta || String(payload.event_time || "") || payloadDigest.slice(0, 16)}`
+      ? `cf:${rawEventType}:${cfOrderMeta || "none"}:${cfRefundMeta || cfPayMeta || String(payload.event_time || "") || payloadDigest.slice(0, 16)}`
       : rzpHeaderId || `rzp:${rawEventType}:${rzpEntityOrderId || "none"}:${rzpEntityPayId || payloadDigest.slice(0, 16)}`;
 
     const { data: existingWh } = await adminSupabase
@@ -387,22 +396,28 @@ export async function POST(request: Request) {
         }
         const cfRefundStatus = String(refundData.refund_status || (type === "refund.processed" ? "SUCCESS" : "FAILED")).toUpperCase();
         const cfReason = String(refundData.status_description || refundData.refund_note || "");
-        const { data: refRes, error: refErr } = await adminSupabase.rpc("process_booking_refund_webhook", {
+        const { data: refRes, error: refErr } = await adminSupabase.rpc("process_booking_refund_webhook_v2", {
           p_provider_refund_id: cfRefundId || null,
           p_provider_order_id: cfOrderId || null,
           p_status: cfRefundStatus,
           p_failure_reason: cfReason || null,
+          p_expected_organization_id: verifiedViaByo ? byoOrgId : null,
         });
         if (refErr) {
           await markWebhookStatus("failed", refErr.message);
           return NextResponse.json({ error: "Refund webhook processing failed" }, { status: 500 });
         }
         const rr = (refRes || {}) as Record<string, any>;
-        if (verifiedViaByo && rr.organization_id && String(rr.organization_id) !== byoOrgId) {
+        if (rr.org_mismatch || (verifiedViaByo && rr.organization_id && String(rr.organization_id) !== byoOrgId)) {
           await markWebhookStatus("failed", "BYO refund organization mismatch");
           return NextResponse.json({ error: "Forbidden webhook scope" }, { status: 403 });
         }
-        if (rr.found && rr.customer_phone && cfRefundStatus === "SUCCESS") {
+        if (
+          rr.found &&
+          !rr.already_succeeded &&
+          rr.customer_phone &&
+          ["SUCCESS", "PROCESSED", "COMPLETED"].includes(cfRefundStatus)
+        ) {
           const rs = Math.max(0, Math.round(Number(rr.amount_paise || 0) / 100));
           await dispatchWhatsAppMessageForOrg(adminSupabase, {
             organizationId: String(rr.organization_id),
