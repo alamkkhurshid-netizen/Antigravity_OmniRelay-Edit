@@ -154,6 +154,8 @@ async function resolveTenant(
       .eq("channel", "whatsapp")
       .eq("external_account_id", wabaId)
       .in("status", ["live", "connected", "acceptance_testing", "test", "pending"])
+      .order("updated_at", { ascending: false })
+      .limit(1)
       .maybeSingle();
 
     if (wabaConn?.organization_id) {
@@ -1154,6 +1156,7 @@ Deno.serve(async (request: Request) => {
                     "Content-Type": "application/json",
                   },
                   body: JSON.stringify({ message_id: ingestResult.message_id }),
+                  signal: AbortSignal.timeout(10000),
                 },
               );
               if (!conciergeRes.ok) {

@@ -123,10 +123,16 @@ export function bookingMenu(welcomeMessage, patientName = "", clinicName = "") {
   return `${greeting}\n\n1. Choose appointment (Recommended)\n2. My bookings\n3. Last visit / prescription${repeat}\n5. Doctor directory & brochure\n6. Clinic timings & location\n7. Speak to front desk\n9. Human assistance\n\nUse the menu below. Type MENU anytime to restart.`;
 }
 
-export function nextSevenDates(now = Date.now()) {
+export function nextSevenDates(now = Date.now(), timeZone = "Asia/Kolkata") {
+  const formatter = new Intl.DateTimeFormat("en-CA", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  });
   return Array.from({ length: 7 }, (_, index) => {
     const date = new Date(now + (index + 1) * 86_400_000);
-    return date.toISOString().slice(0, 10);
+    return formatter.format(date);
   });
 }
 

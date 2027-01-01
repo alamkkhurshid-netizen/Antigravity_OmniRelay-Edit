@@ -346,13 +346,32 @@ Deno.serve(async (req) => {
     }
 
     if (!resolvedAccessToken) {
-      const { data: addrRow } = await db
-        .from("organizations_addresses")
-        .select("extra,address")
-        .eq("organization_id", message.organization_id)
-        .eq("service", "whatsapp")
-        .or(`address.eq.${resolvedPhoneId},status.eq.connected`)
-        .maybeSingle();
+      let addrRow: { extra?: unknown; address?: string | null } | null = null;
+      const safePhoneId = /^\d+$/.test(String(resolvedPhoneId || "")) ? String(resolvedPhoneId) : "";
+      if (safePhoneId) {
+        const { data: exactAddr } = await db
+          .from("organizations_addresses")
+          .select("extra,address")
+          .eq("organization_id", message.organization_id)
+          .eq("service", "whatsapp")
+          .eq("address", safePhoneId)
+          .order("created_at", { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        addrRow = exactAddr;
+      }
+      if (!addrRow) {
+        const { data: connectedAddr } = await db
+          .from("organizations_addresses")
+          .select("extra,address")
+          .eq("organization_id", message.organization_id)
+          .eq("service", "whatsapp")
+          .eq("status", "connected")
+          .order("created_at", { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        addrRow = connectedAddr;
+      }
 
       const extra = addrRow?.extra as { access_token?: string } | null;
       resolvedAccessToken = extra?.access_token || Deno.env.get("META_SYSTEM_USER_ACCESS_TOKEN") || Deno.env.get("WHATSAPP_SYSTEM_TOKEN") || null;
