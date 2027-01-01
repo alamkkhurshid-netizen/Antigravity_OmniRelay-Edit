@@ -10,7 +10,7 @@ export default async function ActionCentrePage() {
   const canManageNotifications = ["owner", "admin"].includes(memberRole ?? "member");
   const since = isoBeforeNow(30 * 24 * 60 * 60 * 1000);
 
-  const [{ data: careRuns }, { data: appointmentRuns }, { data: tasks }, { data: deployments }, { data: bookingRequests }, {data:waitlist}, {data:disruptions}, {data:emergencyRecipients}, {data:assignments}, {data:readinessChecks}, {data:pilotControl}, {data: aiDrafts}, {data: carrierRecoveryEvents}] = await Promise.all([
+  const [{ data: careRuns }, { data: appointmentRuns }, { data: tasks }, { data: deployments }, { data: bookingRequests }, {data:waitlist}, {data:disruptions}, {data:emergencyRecipients}, {data:assignments}, {data:readinessChecks}, {data:pilotControl}, {data: aiDrafts, error: aiDraftsErr}, {data: carrierRecoveryEvents}] = await Promise.all([
     supabase.from("care_reminder_runs")
       .select("id,status,scheduled_for,attempt_count,max_attempts,failure_reason,channel,patient:patient_profiles(full_name,phone,care_communications_consent),reminder:care_reminders(title,reminder_type,approval_mode)")
       .eq("organization_id", organization.id).gte("scheduled_for", since).order("scheduled_for", { ascending: false }).limit(300),
@@ -32,9 +32,13 @@ export default async function ActionCentrePage() {
     supabase.from("action_centre_assignments").select("item_kind,subject_id,assigned_to,status,updated_at").eq("organization_id",organization.id).neq("status","released").limit(300),
     supabase.from("production_readiness_checks").select("id,check_key,status,notes,updated_at").eq("organization_id", organization.id).eq("status", "blocked").order("updated_at", { ascending: false }).limit(20),
     supabase.from("clinic_pilot_controls").select("pilot_owner_name,rollback_owner_name,planned_start_date,health_status,health_note,reviewed_at").eq("organization_id", organization.id).maybeSingle(),
-    supabase.from("ai_agent_drafts").select("id,agent_type,draft_kind,title,summary,payload,status,created_at,updated_at,dedupe_key").eq("organization_id", organization.id).eq("status", "pending_approval").order("created_at", { ascending: false }).limit(200),
+    supabase.from("ai_agent_drafts").select("id,agent_role,proposed_action,draft_payload,impact_summary,status,created_at,updated_at,dedupe_key").eq("organization_id", organization.id).eq("status", "pending_approval").order("created_at", { ascending: false }).limit(200),
     supabase.from("operational_events").select("id,created_at,safe_message,severity,error_code,metadata").eq("organization_id", organization.id).eq("event_source", "voice_carrier_recovery").is("resolved_at", null).order("created_at", { ascending: false }).limit(50),
   ]);
+
+  if (aiDraftsErr) {
+    console.error("[ActionCentre] Failed to load ai_agent_drafts:", aiDraftsErr.message);
+  }
 
   return <ActionCentreWorkspace careRuns={careRuns as any ?? []} appointmentRuns={appointmentRuns as any ?? []} tasks={tasks as any ?? []} deployments={deployments as any ?? []} bookingRequests={bookingRequests as any ?? []} waitlist={waitlist as any ?? []} disruptions={disruptions as any ?? []} emergencyRecipients={emergencyRecipients as any ?? []} assignments={assignments as any ?? []} readinessChecks={readinessChecks??[]} pilotControl={pilotControl} aiDrafts={aiDrafts as any ?? []} carrierRecoveryEvents={(carrierRecoveryEvents as CarrierRecoveryEvent[] | null) ?? []} currentUserId={user?.id??""} canManageNotifications={canManageNotifications} nowIso={isoNow()} />;
 }

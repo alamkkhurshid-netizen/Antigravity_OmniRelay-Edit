@@ -7,7 +7,6 @@ import {
 } from "./types";
 
 const when = (value:string) => new Intl.DateTimeFormat("en-IN", { day:"numeric", month:"short", hour:"numeric", minute:"2-digit", timeZone:"Asia/Kolkata" }).format(new Date(value));
-const clinicDay = (value:string) => new Intl.DateTimeFormat("en-CA", { timeZone:"Asia/Kolkata" }).format(new Date(value));
 
 export function useActionCentre({
   careRuns, appointmentRuns, tasks, bookingRequests, waitlist, disruptions, emergencyRecipients,
@@ -40,8 +39,21 @@ export function useActionCentre({
   
   const withOwner=(item:Omit<ExceptionItem,"assignment">):ExceptionItem=>({...item,assignment:assignments.find(a=>a.item_kind===item.kind&&a.subject_id===item.id)});
   
-  const pilotDecisionFresh = Boolean(pilotControl && clinicDay(pilotControl.reviewed_at) === clinicDay(nowIso));
-  const pilotControlException = !pilotControl || pilotControl.health_status === "hold" || !pilotDecisionFresh ? withOwner({id:"clinic-pilot-control",kind:"blocked" as const,type:"Clinic pilot launch hold",name:!pilotControl?"Pilot decision is missing":pilotControl.health_status === "hold"?"Pilot decision is HOLD":"Pilot GO decision needs renewal",detail:!pilotControl?"Record the named pilot owner, rollback owner and daily GO/HOLD decision before any controlled clinic day.":pilotControl.health_status === "hold"?`Held by ${pilotControl.pilot_owner_name}. Rollback owner: ${pilotControl.rollback_owner_name}.${pilotControl.planned_start_date?` Planned start: ${pilotControl.planned_start_date}.`:""}${pilotControl.health_note?` ${pilotControl.health_note}`:""}`:`GO was recorded on ${when(pilotControl.reviewed_at)}. Reconfirm the named owners and GO decision for today’s clinic day.`,priority:"urgent",rank:99,href:"/app/readiness"}) : null;
+  // Only surface a Clinic Pilot Launch Hold when an operator explicitly sets status = "hold".
+  // Normal live clinics must not be nagged every morning to fill an internal pilot form.
+  const pilotControlException =
+    pilotControl && pilotControl.health_status === "hold"
+      ? withOwner({
+          id: "clinic-pilot-control",
+          kind: "blocked" as const,
+          type: "Clinic pilot launch hold",
+          name: "Pilot decision is HOLD",
+          detail: `Held by ${pilotControl.pilot_owner_name}. Rollback owner: ${pilotControl.rollback_owner_name}.${pilotControl.planned_start_date ? ` Planned start: ${pilotControl.planned_start_date}.` : ""}${pilotControl.health_note ? ` ${pilotControl.health_note}` : ""}`,
+          priority: "urgent",
+          rank: 99,
+          href: "/app/readiness",
+        })
+      : null;
   
   const exceptions:ExceptionItem[]=[
     ...(pilotControlException?[pilotControlException]:[]),
