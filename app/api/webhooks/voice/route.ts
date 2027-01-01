@@ -120,12 +120,13 @@ async function queueVoiceCallbackFollowup(
   const clinicName = org?.name || "Clinic";
   const displayName = opts.patientName || patientMatch?.full_name || "Caller";
 
+  const dedupeCategory = String(opts.contextSource || "missed_call").split(":")[0].replace(/[^a-z0-9_]/gi, "_").toLowerCase();
   await upsertDedupedAgentDraft(supabaseAdmin, {
     organizationId: opts.orgId,
     agentRole: "admin_agent",
     contextSource: opts.contextSource,
     proposedAction: "admin_unbooked_inquiry_recovery",
-    dedupeKey: `adm_voice_missed_${todayIst}_${digits}`,
+    dedupeKey: `adm_voice_${dedupeCategory}_${todayIst}_${digits}`,
     draftPayload: {
       text: `${opts.title} — ${opts.summary} Approve to send quick self-booking link via omnirelay_booking_resume.`,
       booking_url: bookingUrl,

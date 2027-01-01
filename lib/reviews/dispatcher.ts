@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { checkFeatureEntitlement } from "@/lib/billing/subscription";
+import { resolveClinicWhatsAppCredentials } from "@/lib/whatsapp/meta-template-sync";
 import { renderReviewRequestEmail, resolveEmailSender, sendEmail, type EmailVertical } from "@/lib/email";
 import { buildTopicPromptedReviewMessage } from "@/lib/geo/zero-phi-reply";
 import { buildReviewLandingUrl, generateReviewShortCode, resolveGoogleReviewUrl } from "./links";
@@ -40,59 +41,70 @@ function normalizePhoneForMeta(phone: string): string {
 }
 
 async function sendWhatsAppReviewMessage(params: {
+  admin: SupabaseClient;
+  organizationId: string;
   phone: string;
   customerName: string;
   orgName: string;
   landingUrl: string;
 }): Promise<{ success: boolean; wamid?: string; error?: string }> {
-  const phoneId = process.env.WHATSAPP_PHONE_ID;
-  const token = process.env.WHATSAPP_SYSTEM_TOKEN;
-  if (!phoneId || !token) {
-    return { success: false, error: "WhatsApp credentials not configured" };
-  }
-
   const to = normalizePhoneForMeta(params.phone);
   if (!to) return { success: false, error: "Invalid recipient phone" };
 
-  const templateName = process.env.WHATSAPP_REVIEW_TEMPLATE_NAME;
-  const payload = templateName
-    ? {
-        messaging_product: "whatsapp",
-        recipient_type: "individual",
-        to,
-        type: "template",
-        template: {
-          name: templateName,
-          language: { code: "en" },
-          components: [
-            {
-              type: "body",
-              parameters: [
-                { type: "text", text: params.customerName || "Valued Guest" },
-                { type: "text", text: params.orgName },
-                { type: "text", text: params.landingUrl },
-              ],
-            },
-          ],
+  const last10 = to.slice(-10);
+  if (last10.length === 10) {
+    const { data: optOut } = await params.admin
+      .from("communication_opt_outs")
+      .select("id")
+      .eq("organization_id", params.organizationId)
+      .eq("channel", "whatsapp")
+      .in("scope", ["all", "care", "marketing"])
+      .ilike("address", `%${last10}`)
+      .limit(1)
+      .maybeSingle();
+    if (optOut?.id) {
+      return { success: false, error: "Recipient opted out of WhatsApp messages" };
+    }
+  }
+
+  const clinicCreds = await resolveClinicWhatsAppCredentials(params.admin, params.organizationId).catch(() => null);
+  const phoneId = clinicCreds?.phoneNumberId;
+  const token = clinicCreds?.accessToken;
+  const graphVersion = clinicCreds?.graphVersion || "v21.0";
+  if (!phoneId || !token) {
+    return { success: false, error: "Clinic WhatsApp credentials not connected" };
+  }
+
+  const templateName = process.env.WHATSAPP_REVIEW_TEMPLATE_NAME || "omnirelay_care_update";
+  const bodyParams = process.env.WHATSAPP_REVIEW_TEMPLATE_NAME
+    ? [
+        { type: "text", text: params.customerName || "Valued Guest" },
+        { type: "text", text: params.orgName },
+        { type: "text", text: params.landingUrl },
+      ]
+    : [
+        { type: "text", text: params.customerName || "Valued Guest" },
+        { type: "text", text: params.orgName },
+        {
+          type: "text",
+          text: `Thank you for visiting ${params.orgName}. Share your quick experience here: ${params.landingUrl}`,
         },
-      }
-    : {
-        messaging_product: "whatsapp",
-        recipient_type: "individual",
-        to,
-        type: "text",
-        text: {
-          preview_url: true,
-          body: buildTopicPromptedReviewMessage({
-            customerName: params.customerName,
-            orgName: params.orgName,
-            landingUrl: params.landingUrl,
-          }),
-        },
-      };
+      ];
+
+  const payload = {
+    messaging_product: "whatsapp",
+    recipient_type: "individual",
+    to,
+    type: "template",
+    template: {
+      name: templateName,
+      language: { code: "en" },
+      components: [{ type: "body", parameters: bodyParams }],
+    },
+  };
 
   try {
-    const res = await fetch(`https://graph.facebook.com/v21.0/${phoneId}/messages`, {
+    const res = await fetch(`https://graph.facebook.com/${graphVersion}/${phoneId}/messages`, {
       method: "POST",
       headers: {
         Authorization: `Bearer ${token}`,
@@ -298,6 +310,8 @@ export async function dispatchDueReviewRequests(
 
     if (req.customer_phone && (req.channel === "whatsapp" || req.channel === "whatsapp_and_email")) {
       const wa = await sendWhatsAppReviewMessage({
+        admin,
+        organizationId: req.organization_id,
         phone: req.customer_phone,
         customerName: req.customer_name,
         orgName,

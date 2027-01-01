@@ -312,8 +312,12 @@ export async function runAbandonedBookingRecovery(admin: SupabaseClient) {
       const voiceAgentUrl = (
         process.env.VOICE_AGENT_SERVER_URL ||
         process.env.VOICE_ENGINE_URL ||
-        "https://130.210.29.75.sslip.io"
-      ).replace(/\/+$/, "");
+        ""
+      ).trim().replace(/\/+$/, "");
+      if (!voiceAgentUrl) {
+        console.warn("[abandoned-recovery] VOICE_ENGINE_URL / VOICE_AGENT_SERVER_URL not configured; skipping voice escalation.");
+        continue;
+      }
       const voiceSecret = (process.env.VOICE_ENGINE_API_KEY || process.env.VOICE_SERVER_SECRET || "").trim();
       const resp = await fetch(`${voiceAgentUrl}/api/outbound-booking-recovery`, {
         method: "POST",
@@ -399,8 +403,12 @@ export async function runAbandonedBookingRecovery(admin: SupabaseClient) {
       const voiceAgentUrl = (
         process.env.VOICE_AGENT_SERVER_URL ||
         process.env.VOICE_ENGINE_URL ||
-        "https://130.210.29.75.sslip.io"
-      ).replace(/\/+$/, "");
+        ""
+      ).trim().replace(/\/+$/, "");
+      if (!voiceAgentUrl) {
+        console.warn("[abandoned-recovery] VOICE_ENGINE_URL / VOICE_AGENT_SERVER_URL not configured; skipping backfill voice escalation.");
+        continue;
+      }
       const voiceSecret = (process.env.VOICE_ENGINE_API_KEY || process.env.VOICE_SERVER_SECRET || "").trim();
       const resp = await fetch(`${voiceAgentUrl}/api/outbound-booking-recovery`, {
         method: "POST",
