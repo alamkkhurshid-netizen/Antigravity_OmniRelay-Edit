@@ -22,6 +22,7 @@ export function OrderDetailActions({
 }: Props) {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [showFulfillmentModal, setShowFulfillmentModal] = useState(false);
   const [carrier, setCarrier] = useState(currentCarrier || "");
   const [trackingNumber, setTrackingNumber] = useState(currentTrackingNumber || "");
@@ -32,6 +33,7 @@ export function OrderDetailActions({
 
   const handleStatusChange = async (nextStatus: RetailOrderStatus, extraPayload: Record<string, unknown> = {}) => {
     setLoading(true);
+    setActionError(null);
     try {
       const res = await fetch(`/api/retail/orders/${orderId}`, {
         method: "PATCH",
@@ -44,12 +46,12 @@ export function OrderDetailActions({
 
       if (!res.ok) {
         const data = await res.json();
-        alert(data.error || "Failed to update order status");
+        setActionError(data.error || "Failed to update order status.");
       } else {
         router.refresh();
       }
     } catch {
-      alert("Error updating order status");
+      setActionError("Error updating order status.");
     } finally {
       setLoading(false);
       setShowFulfillmentModal(false);
@@ -57,7 +59,12 @@ export function OrderDetailActions({
   };
 
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex flex-wrap items-center gap-2">
+      {actionError && (
+        <span role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-xs font-semibold text-rose-800">
+          {actionError}
+        </span>
+      )}
       {/* If next step is shipping, prompt for fulfillment details */}
       {primaryNext && (
         <button

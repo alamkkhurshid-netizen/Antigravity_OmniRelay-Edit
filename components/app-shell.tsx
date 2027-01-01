@@ -777,7 +777,7 @@ export function AppShell({
                     disabled={branchSwitching}
                     value={activeBranchId || "all"}
                     onChange={(e) => void handleSelectBranch(e.target.value, false)}
-                    className="bg-transparent text-xs font-semibold text-slate-800 outline-none cursor-pointer max-w-[170px]"
+                    className="bg-transparent text-xs font-semibold text-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0F766E] rounded-sm cursor-pointer max-w-[170px]"
                   >
                     <option value="all">All Branches ({branches.length})</option>
                     {branches.map((b) => (

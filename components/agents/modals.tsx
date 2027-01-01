@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent } from "react";
+import { FormEvent, useEffect } from "react";
 import { KnowledgeDocument, Agent } from "@/app/app/agents/types";
 import { sourceLabels } from "@/app/app/agents/use-knowledge-workspace";
 
@@ -12,9 +12,15 @@ interface AddKnowledgeModalProps {
 }
 
 export function AddKnowledgeModal({ showForm, setShowForm, busy, addKnowledge }: AddKnowledgeModalProps) {
+  useEffect(() => {
+    if (!showForm) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setShowForm(false); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [showForm, setShowForm]);
   if (!showForm) return null;
   return (
-    <div className="knowledge-modal-backdrop" onClick={()=>setShowForm(false)}>
+    <div className="knowledge-modal-backdrop" role="presentation" onClick={()=>setShowForm(false)}>
       <form className="knowledge-modal" onSubmit={addKnowledge} onClick={(event)=>event.stopPropagation()}>
         <header>
           <div><span className="app-eyebrow">NEW SOURCE</span><h3>Add trusted knowledge</h3></div>
@@ -50,9 +56,15 @@ interface EditKnowledgeModalProps {
 }
 
 export function EditKnowledgeModal({ editing, setEditing, busy, saveEdit }: EditKnowledgeModalProps) {
+  useEffect(() => {
+    if (!editing) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setEditing(null); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [editing, setEditing]);
   if (!editing) return null;
   return (
-    <div className="knowledge-modal-backdrop" onClick={()=>setEditing(null)}>
+    <div className="knowledge-modal-backdrop" role="presentation" onClick={()=>setEditing(null)}>
       <form className="knowledge-modal" onSubmit={saveEdit} onClick={(event)=>event.stopPropagation()}>
         <header>
           <div><span className="app-eyebrow">EDIT FAQ</span><h3>Review the patient answer</h3></div>
@@ -62,8 +74,8 @@ export function EditKnowledgeModal({ editing, setEditing, busy, saveEdit }: Edit
         <label>Clinic-approved answer<textarea name="content" required minLength={10} maxLength={20000} defaultValue={editing.content}/></label>
         <label>Patient-use status
           <select name="status" defaultValue={editing.status}>
-            <option value="draft">Draft — not available to patients</option>
-            <option value="approved">Approved — eligible for concierge answers</option>
+            <option value="draft">Draft: not available to patients</option>
+            <option value="approved">Approved: eligible for concierge answers</option>
             <option value="archived">Disabled</option>
           </select>
         </label>
@@ -86,9 +98,15 @@ interface AgentSettingsModalProps {
 }
 
 export function AgentSettingsModal({ showAgentSettings, setShowAgentSettings, activeAgent, busy, saveAgentSettings }: AgentSettingsModalProps) {
+  useEffect(() => {
+    if (!showAgentSettings) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setShowAgentSettings(false); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [showAgentSettings, setShowAgentSettings]);
   if (!showAgentSettings || !activeAgent) return null;
   return (
-    <div className="knowledge-modal-backdrop" onClick={()=>setShowAgentSettings(false)}>
+    <div className="knowledge-modal-backdrop" role="presentation" onClick={()=>setShowAgentSettings(false)}>
       <form className="knowledge-modal agent-settings-modal" onSubmit={saveAgentSettings} onClick={(event)=>event.stopPropagation()}>
         <header>
           <div><span className="app-eyebrow">CONCIERGE CONTROLS</span><h3>Configure the supervised agent</h3></div>
@@ -99,8 +117,8 @@ export function AgentSettingsModal({ showAgentSettings, setShowAgentSettings, ac
         <label>Human handoff message<textarea name="handoff_message" required minLength={10} maxLength={500} defaultValue={activeAgent.handoff_message}/></label>
         <label>Operating state
           <select name="status" defaultValue={activeAgent.status}>
-            <option value="training">Training — patient use disabled</option>
-            <option value="ready">Ready — supervised pilot</option>
+            <option value="training">Training: patient use disabled</option>
+            <option value="ready">Ready: supervised pilot</option>
             <option value="paused">Paused</option>
             {activeAgent.status==="live"&&<option value="live">Live</option>}
           </select>

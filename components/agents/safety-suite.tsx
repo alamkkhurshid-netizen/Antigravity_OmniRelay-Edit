@@ -13,38 +13,34 @@ export function SafetySuite({
   safetyTesting, safetyResults, runSafetySuite
 }: SafetySuiteProps) {
   return (
-    <section className="mb-8 overflow-hidden rounded-2xl border border-slate-200 bg-slate-900 text-white shadow-lg transition-all hover:shadow-xl relative">
-      {/* Background Glow */}
-      <div className="absolute -top-24 -right-24 h-64 w-64 rounded-full bg-indigo-500/20 blur-3xl" />
-      <div className="absolute -bottom-24 -left-24 h-64 w-64 rounded-full bg-[#0F766E]/20 blur-3xl" />
-
+    <section className="mb-8 overflow-hidden rounded-2xl border border-slate-700 bg-slate-900 text-white shadow-sm relative">
       <div className="grid md:grid-cols-[1fr_400px] relative z-10">
         
         {/* Left Side: Copy */}
         <div className="p-6 md:p-8">
           <div className="mb-6 flex items-start gap-4">
-            <div className="grid size-12 shrink-0 place-items-center rounded-2xl bg-indigo-500/20 text-indigo-400 border border-indigo-500/30 shadow-[0_0_15px_rgba(99,102,241,0.2)]">
+            <div className="grid size-12 shrink-0 place-items-center rounded-2xl bg-teal-500/15 text-teal-300 border border-teal-400/30">
               <ShieldCheck className="size-6" />
             </div>
             <div>
-              <span className="mb-2 block text-xs font-bold uppercase tracking-widest text-[#0F766E]">
+              <span className="mb-2 block text-xs font-bold uppercase tracking-wider text-teal-300">
                 PRE-LAUNCH SAFETY TEST
               </span>
               <h3 className="mb-2 text-2xl font-bold text-white">
                 Prove the concierge knows when to stop.
               </h3>
-              <p className="text-sm leading-relaxed text-slate-400 max-w-md">
-                Four deterministic checks verify business answers, clinical handoff and urgent escalation. This does not send any patient message.
+              <p className="text-sm leading-relaxed text-slate-300 max-w-md">
+                Four deterministic checks verify business answers, desk handoff and urgent escalation. This does not send any patient message.
               </p>
             </div>
           </div>
         </div>
 
         {/* Right Side: Action and Results */}
-        <div className="border-t border-slate-700/50 bg-slate-800/50 backdrop-blur-sm p-6 md:border-l md:border-t-0 md:p-8 flex flex-col justify-center">
+        <div className="border-t border-slate-700/60 bg-slate-800/70 p-6 md:border-l md:border-t-0 md:p-8 flex flex-col justify-center">
           
           <button 
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-500 px-4 py-3.5 text-sm font-semibold text-white shadow-[0_0_20px_rgba(99,102,241,0.3)] transition-all hover:-translate-y-0.5 hover:bg-indigo-400 hover:shadow-[0_0_25px_rgba(99,102,241,0.5)] disabled:pointer-events-none disabled:opacity-50" 
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#0F766E] px-4 py-3.5 text-sm font-semibold text-white transition-colors hover:bg-[#115E59] disabled:pointer-events-none disabled:opacity-50" 
             type="button" 
             disabled={safetyTesting} 
             onClick={() => void runSafetySuite()}

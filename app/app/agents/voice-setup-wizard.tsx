@@ -66,6 +66,7 @@ export function VoiceSetupWizard({
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
   const [uploadingPkgIdx, setUploadingPkgIdx] = useState<number | null>(null);
   const [pkgUploadError, setPkgUploadError] = useState<string | null>(null);
+  const [wizardNotice, setWizardNotice] = useState<string | null>(null);
 
   const copyToClipboard = (text: string, id: string) => {
     navigator.clipboard?.writeText(text);
@@ -270,7 +271,7 @@ export function VoiceSetupWizard({
       if (!res.ok) throw new Error(data.error || "Save failed");
       if (onComplete) onComplete(data.config);
     } catch (err: any) {
-      alert("Error saving voice configuration: " + err.message);
+      setWizardNotice("Error saving voice configuration: " + (err?.message || "Save failed"));
     } finally {
       setSaving(false);
     }
@@ -278,7 +279,7 @@ export function VoiceSetupWizard({
 
   const handleTestCall = async () => {
     if (!testCallPhone.trim()) {
-      alert("Please enter a valid 10-digit mobile number.");
+      setWizardNotice("Please enter a valid 10-digit mobile number.");
       return;
     }
     setTestCalling(true);
@@ -363,6 +364,13 @@ export function VoiceSetupWizard({
           ))}
         </div>
       </div>
+
+      {wizardNotice && (
+        <div role="alert" className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-semibold text-rose-800">
+          <span>{wizardNotice}</span>
+          <button type="button" onClick={() => setWizardNotice(null)} className="text-rose-700 hover:text-rose-950 font-bold" aria-label="Dismiss message">×</button>
+        </div>
+      )}
 
       {/* STEP 1: BUSINESS VERTICAL & DUAL AI AGENT CONFIGURATION */}
       {step === 1 && (
@@ -902,9 +910,10 @@ export function VoiceSetupWizard({
             <Button 
               onClick={() => {
                 if (!formData.receptionist_phone.trim()) {
-                  alert("Please enter an escalation/transfer phone number before proceeding.");
+                  setWizardNotice("Please enter an escalation/transfer phone number before proceeding.");
                   return;
                 }
+                setWizardNotice(null);
                 setStep(3);
               }} 
               className="bg-emerald-600 hover:bg-emerald-700 text-white"

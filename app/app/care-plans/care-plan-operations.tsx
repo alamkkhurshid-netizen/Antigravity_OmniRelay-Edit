@@ -170,7 +170,7 @@ export function CarePlanOperations({
         action={
           <div className="flex flex-wrap items-center gap-3 z-10">
             <Link
-              className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-gradient-to-r from-teal-400 to-blue-500 px-3.5 text-xs font-bold text-slate-950 shadow-[0_0_20px_rgba(45,212,191,0.25)] transition-all hover:from-teal-300 hover:to-blue-400 hover:scale-[1.02]"
+              className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-[#0F766E] px-3.5 text-xs font-bold text-white transition-colors hover:bg-[#115E59]"
               href="/app/contacts"
             >
               Create plan <ArrowUpRight size={14} />
@@ -251,7 +251,7 @@ export function CarePlanOperations({
               <Search size={14} className="text-slate-500 shrink-0" />
               <span className="sr-only">Search care plans</span>
               <input
-                className="w-full bg-transparent text-xs font-medium text-slate-900 outline-none placeholder:text-slate-600"
+                className="w-full bg-transparent text-xs font-medium text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0F766E] rounded-sm placeholder:text-slate-600"
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
                 placeholder="Search patient or plan"

@@ -123,6 +123,13 @@ export function AppointmentDrawer({
   const [loadingChat, setLoadingChat] = useState(false);
   const [replyScope, setReplyScope] = useState<"doctor_direct" | "clinic_desk">("doctor_direct");
   const [postVisitWindowOpen, setPostVisitWindowOpen] = useState(true);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setActiveAppointment(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [setActiveAppointment]);
   const [whatsappWindowOpen, setWhatsappWindowOpen] = useState(false);
   const [doctorReplyText, setDoctorReplyText] = useState("");
   const [sendingDoctorReply, setSendingDoctorReply] = useState(false);
@@ -341,7 +348,7 @@ export function AppointmentDrawer({
   };
 
   return (
-    <div className="appointment-drawer-backdrop" onClick={() => setActiveAppointment(null)}>
+    <div className="appointment-drawer-backdrop" role="presentation" onClick={() => setActiveAppointment(null)}>
       <aside className="appointment-drawer !max-w-xl flex flex-col" onClick={(e) => e.stopPropagation()}>
         {/* Top Header */}
         <header className="border-b border-slate-100 pb-3">

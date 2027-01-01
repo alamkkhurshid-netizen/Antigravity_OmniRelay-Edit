@@ -922,6 +922,13 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
   },[activeId]);
 
   useEffect(()=>{
+    if(!activeId)return;
+    const onKey=(e:KeyboardEvent)=>{if(e.key==="Escape")closeActiveDrawer();};
+    window.addEventListener("keydown",onKey);
+    return()=>window.removeEventListener("keydown",onKey);
+  },[activeId]);
+
+  useEffect(()=>{
     if(!activeId||drawerTab!=="chat"||!activePhone)return;
     let cancelled=false;
     let activeController: AbortController | null = null;
@@ -1066,7 +1073,7 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
       <div className="mt-2 xl:mt-0">
         <label className="flex h-11 items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-slate-900 transition-colors focus-within:border-[#2E37A4] focus-within:bg-white">
           <svg className="size-4 text-[#2E37A4]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
-          <input className="w-full bg-transparent text-sm font-medium outline-none placeholder:text-slate-400" value={query} onChange={(event)=>setQuery(event.target.value)} placeholder="Search patient, phone, concern or PIN"/>
+          <input className="w-full bg-transparent text-sm font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0F766E] rounded-sm placeholder:text-slate-600" value={query} onChange={(event)=>setQuery(event.target.value)} placeholder="Search patient, phone, concern or PIN"/>
         </label>
       </div>
     </section>
@@ -1236,7 +1243,7 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
       </div>}
     </section>
   </main>}
-    {active&&<div className={`fixed inset-0 ${drawerOnlyMode?"z-[75]":"z-50"} flex justify-end bg-slate-950/55 backdrop-blur-xs`} onClick={closeActiveDrawer}>
+    {active&&<div className={`fixed inset-0 ${drawerOnlyMode?"z-[75]":"z-50"} flex justify-end bg-slate-950/55 backdrop-blur-xs`} role="presentation" onClick={closeActiveDrawer}>
       <aside className="flex h-full w-full max-w-[780px] flex-col overflow-hidden border-l border-slate-200 bg-slate-50 shadow-2xl" onClick={(event)=>event.stopPropagation()}>
         {/* Patient Drawer Header */}
         <header className="relative shrink-0 border-b border-slate-200 bg-white px-5 py-4 text-slate-900">

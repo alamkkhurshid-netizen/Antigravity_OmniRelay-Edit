@@ -89,6 +89,7 @@ export function FlowCanvas({ organizationId }: { organizationId: string }) {
   const [nodes, , onNodesChange] = useNodesState(initialNodes);
   const [edges, setEdges, onEdgesChange] = useEdgesState(initialEdges);
   const [saving, setSaving] = useState(false);
+  const [flowNotice, setFlowNotice] = useState<{ tone: "ok" | "err"; text: string } | null>(null);
   const supabase = createClient();
 
   const onConnect = useCallback(
@@ -98,6 +99,7 @@ export function FlowCanvas({ organizationId }: { organizationId: string }) {
 
   const handleSave = async () => {
     setSaving(true);
+    setFlowNotice(null);
     const { error } = await supabase
       .from("retail_flows")
       .insert({
@@ -110,15 +112,27 @@ export function FlowCanvas({ organizationId }: { organizationId: string }) {
       
     setSaving(false);
     if (error) {
-      alert("Failed to save flow");
+      setFlowNotice({ tone: "err", text: "Failed to save flow." });
     } else {
-      alert("Flow deployed successfully!");
+      setFlowNotice({ tone: "ok", text: "Flow deployed successfully." });
     }
   };
 
   return (
     <div className="h-full w-full relative">
-      <div className="absolute top-4 right-4 z-10">
+      <div className="absolute top-4 right-4 z-10 flex flex-col items-end gap-2">
+        {flowNotice && (
+          <div
+            role={flowNotice.tone === "err" ? "alert" : "status"}
+            className={`rounded-lg border px-3 py-1.5 text-xs font-semibold shadow-sm ${
+              flowNotice.tone === "err"
+                ? "border-rose-200 bg-rose-50 text-rose-800"
+                : "border-emerald-200 bg-emerald-50 text-emerald-800"
+            }`}
+          >
+            {flowNotice.text}
+          </div>
+        )}
         <button 
           onClick={handleSave}
           disabled={saving}

@@ -58,7 +58,7 @@ export function ClinicOperationsWorkspace({ today }: { today: string }) {
                   type="date"
                   value={state.date}
                   onChange={(event) => state.setDate(event.target.value)}
-                  className="text-xs font-semibold text-slate-800 bg-transparent outline-none cursor-pointer"
+                  className="text-xs font-semibold text-slate-800 bg-transparent focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0F766E] rounded-sm cursor-pointer"
                 />
               </div>
             </div>

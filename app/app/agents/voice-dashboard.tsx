@@ -166,7 +166,7 @@ export function VoiceDashboard({
                     </Badge>
                   </CardTitle>
                   <CardDescription className="text-xs">
-                    Patient Triage, Appointments &amp; Reception Desk
+                    Reception Call Routing, Appointments &amp; Front Desk
                   </CardDescription>
                 </div>
               </div>

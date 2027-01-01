@@ -44,6 +44,7 @@ export function CapiSetupModal({ metaAppId }: { metaAppId?: string }) {
   const [selectedAdAccount, setSelectedAdAccount] = useState("");
   const [pixels, setPixels] = useState<any[]>([]);
   const [isLoadingData, setIsLoadingData] = useState(false);
+  const [oauthError, setOauthError] = useState<string | null>(null);
 
   // Handlers
   const handleManualSubmit = async () => {
@@ -57,13 +58,14 @@ export function CapiSetupModal({ metaAppId }: { metaAppId?: string }) {
   };
 
   const handleOauthConnect = () => {
+    setOauthError(null);
     if (!metaAppId) {
-      alert("Error: Meta App ID is missing from environment variables.");
+      setOauthError("Meta App ID is missing from environment variables.");
       return;
     }
     
     if (typeof window === "undefined" || !(window as any).FB) {
-      alert("Facebook SDK is loading or blocked. Please try again in a moment.");
+      setOauthError("Facebook SDK is loading or blocked. Please try again in a moment.");
       return;
     }
 
@@ -85,7 +87,7 @@ export function CapiSetupModal({ metaAppId }: { metaAppId?: string }) {
             setAdAccounts(accResponse.data || []);
           } else {
             console.error("Error fetching ad accounts:", accResponse.error);
-            alert("Could not load Ad Accounts. Are you sure this user has Ads access?");
+            setOauthError("Could not load Ad Accounts. Confirm this user has Ads access.");
           }
         });
       } else {
@@ -240,6 +242,12 @@ export function CapiSetupModal({ metaAppId }: { metaAppId?: string }) {
                       <ShieldCheck className="size-4 text-emerald-500" /> Synthycon never sees your password
                     </div>
                   </div>
+
+                  {oauthError && (
+                    <div role="alert" className="mt-4 w-full max-w-sm rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-800">
+                      {oauthError}
+                    </div>
+                  )}
 
                   <div className="mt-8 flex gap-3">
                     <button onClick={() => setActiveTab("choose")} className="rounded-xl border border-slate-200 px-5 py-2.5 text-sm font-bold text-slate-600 hover:bg-slate-50">Back</button>

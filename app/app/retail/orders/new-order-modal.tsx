@@ -8,6 +8,7 @@ import { useRouter } from "next/navigation";
 export function NewOrderModal({ organizationId }: { organizationId: string }) {
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
   const router = useRouter();
 
   const [formData, setFormData] = useState({
@@ -38,8 +39,9 @@ export function NewOrderModal({ organizationId }: { organizationId: string }) {
     setSaving(false);
     
     if (error) {
-      alert("Failed to create order");
+      setFormError(error.message || "Failed to create order.");
     } else {
+      setFormError(null);
       setOpen(false);
       setFormData({ customer_name: "", customer_phone: "", customer_address: "", total_amount: "", payment_status: "pending" });
       router.refresh();
@@ -60,10 +62,15 @@ export function NewOrderModal({ organizationId }: { organizationId: string }) {
           <div className="w-full max-w-md overflow-hidden rounded-2xl bg-white shadow-2xl">
             <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
               <h2 className="text-lg font-bold text-slate-900">Create Manual Order</h2>
-              <button onClick={() => setOpen(false)} className="rounded-full p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600">
+              <button type="button" onClick={() => setOpen(false)} aria-label="Close modal" className="rounded-full p-1 text-slate-600 hover:bg-slate-100 hover:text-slate-900">
                 <X className="size-5" />
               </button>
             </div>
+            {formError && (
+              <div role="alert" className="mx-5 mt-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-800">
+                {formError}
+              </div>
+            )}
             
             <form onSubmit={handleSubmit} className="flex flex-col gap-4 p-5">
               <label className="flex flex-col gap-1.5 text-sm font-semibold text-slate-700">
