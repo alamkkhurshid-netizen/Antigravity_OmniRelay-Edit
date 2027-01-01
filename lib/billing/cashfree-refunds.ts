@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getCashfreeBaseUrl } from "@/lib/billing/cashfree";
-import { dispatchWhatsAppMessageForOrg } from "@/lib/billing/booking-payment-link";
+import { triggerSlotOpenedBackfill } from "@/lib/whatsapp/slot-backfill";
 
 export interface RefundExecutionResult {
   handled: boolean;
@@ -346,109 +346,8 @@ export async function notifyUnbookedCustomersOnReleasedSlot(
   params: { organizationId: string; appointmentId: string }
 ): Promise<{ notified: number }> {
   try {
-    const { data: appt } = await admin
-      .from("appointments")
-      .select("id, resource_id, location_id, starts_at, ends_at, resource:booking_resources(name, timezone)")
-      .eq("id", params.appointmentId)
-      .maybeSingle();
-
-    if (!appt || new Date(appt.starts_at).getTime() <= Date.now() + 30 * 60_000) {
-      return { notified: 0 };
-    }
-
-    // If formal waitlist already sent an exclusive offer for this slot, do not race with broadcast
-    const { data: pendingWaitOffer } = await admin
-      .from("waitlist_offers")
-      .select("id")
-      .eq("organization_id", params.organizationId)
-      .eq("resource_id", appt.resource_id)
-      .eq("starts_at", appt.starts_at)
-      .eq("status", "pending")
-      .limit(1)
-      .maybeSingle();
-
-    if (pendingWaitOffer?.id) {
-      return { notified: 0 };
-    }
-
-    const cutoffIso = new Date(Date.now() - 48 * 3600 * 1000).toISOString();
-    const { data: unbookedSessions } = await admin
-      .from("whatsapp_booking_sessions")
-      .select("id, conversation_id, state, abandoned_followup_stage, updated_at, conversation:conversations(contact_address)")
-      .eq("organization_id", params.organizationId)
-      .in("state", ["location", "express_date", "solo_date", "department", "express_doctor", "quick_name", "payment"])
-      .gte("updated_at", cutoffIso)
-      .is("abandoned_recovered_at", null)
-      .order("updated_at", { ascending: false })
-      .limit(15);
-
-    if (!unbookedSessions?.length) {
-      return { notified: 0 };
-    }
-
-    const resObj = Array.isArray(appt.resource) ? appt.resource[0] : appt.resource;
-    const docLabel = String(resObj?.name || "Doctor").replace(/^dr\.?\s*/i, "Dr. ");
-    const slotLabel = new Intl.DateTimeFormat("en-IN", {
-      weekday: "short",
-      day: "numeric",
-      month: "short",
-      hour: "numeric",
-      minute: "2-digit",
-      hour12: true,
-      timeZone: String(resObj?.timezone || "Asia/Kolkata"),
-    }).format(new Date(appt.starts_at));
-
-    const { data: optOuts } = await admin
-      .from("communication_opt_outs")
-      .select("address")
-      .eq("organization_id", params.organizationId)
-      .eq("channel", "whatsapp")
-      .in("scope", ["all", "care"]);
-
-    const optedOutLast10 = new Set((optOuts ?? []).map((o) => String(o.address || "").replace(/\D/g, "").slice(-10)));
-    const seenPhones = new Set<string>();
-    let notified = 0;
-
-    for (const s of unbookedSessions as Array<Record<string, any>>) {
-      if (notified >= 5) break;
-      const convObj = Array.isArray(s.conversation) ? s.conversation[0] : s.conversation;
-      const rawPhone = String(convObj?.contact_address || "");
-      const digits = rawPhone.replace(/\D/g, "");
-      const last10 = digits.slice(-10);
-      if (last10.length < 10 || seenPhones.has(last10) || optedOutLast10.has(last10)) continue;
-      seenPhones.add(last10);
-
-      // Skip if this patient already booked another active upcoming visit
-      const { data: activeVisit } = await admin
-        .from("appointments")
-        .select("id")
-        .eq("organization_id", params.organizationId)
-        .in("status", ["pending", "payment_pending", "confirmed", "arrived"])
-        .gte("starts_at", new Date().toISOString())
-        .ilike("customer_phone", `%${last10}`)
-        .limit(1)
-        .maybeSingle();
-
-      if (activeVisit?.id) continue;
-
-      const sent = await dispatchWhatsAppMessageForOrg(admin, {
-        organizationId: params.organizationId,
-        recipientPhone: digits,
-        bodyText: `Good news! An earlier consultation slot just opened up with *${docLabel}* on *${slotLabel}*.\n\nTap below to lock it immediately:`,
-        buttons: [
-          { id: "quick_booking", title: "⚡ Express Book" },
-          { id: "main_menu", title: "Main Menu" },
-        ],
-        footer: "Reply STOP anytime to pause notifications",
-        source: "waitlist_released_slot_nudge",
-      }).catch(() => null);
-
-      if (sent) {
-        notified++;
-      }
-    }
-
-    return { notified };
+    const res = await triggerSlotOpenedBackfill(admin, params);
+    return { notified: res.sent };
   } catch (err) {
     console.warn("[Waitlist Abandoned Reachout] Non-blocking error:", err);
     return { notified: 0 };
