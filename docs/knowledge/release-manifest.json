@@ -1,7 +1,25 @@
 {
   "schema_version": 1,
-  "latest_release": "2026-12-27-jan1-production-release-remediation",
+  "latest_release": "2027-01-01-crm-copilot-parity",
   "releases": [
+    {
+      "id": "2027-01-01-crm-copilot-parity",
+      "record": "docs/knowledge/releases/2027-01-01-crm-copilot-parity.md",
+      "guide_reviewed_on": "2027-01-01",
+      "product_areas": [
+        "Product Knowledge & Guide Corpus Sync (2027-01-01)",
+        "Care Pass Voice Reminders R2",
+        "Redesigned Appointment & Patient Drawers (e75d358)",
+        "Anti-Slop CRM Hardening",
+        "Copilot Durable Replay Fail-Closed Guard"
+      ],
+      "guide_articles": [
+        "crm-2027-01-01-updates",
+        "quick-actions-command-bar"
+      ],
+      "rag_impact": "guide_only",
+      "verified_by": ["typecheck", "tsx --test", "guide-coverage.test.mjs", "omni-relay-guide.test.mjs", "clinic-copilot.test.mjs", "knowledge:release-gate"]
+    },
     {
       "id": "2026-12-27-jan1-production-release-remediation",
       "record": "docs/knowledge/releases/2026-12-27-jan1-production-release-remediation.md",

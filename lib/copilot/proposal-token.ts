@@ -123,7 +123,10 @@ export function verifyCopilotProposal(params: {
   return { ok: true, data: parsed };
 }
 
-export async function claimCopilotProposalAtomically(data: SignedCopilotProposalData): Promise<boolean> {
+export async function claimCopilotProposalAtomically(
+  data: SignedCopilotProposalData,
+  options?: { failClosed?: boolean }
+): Promise<boolean> {
   const replayKey = `${data.organizationId}:${data.idempotencyKey}`;
   if (consumedKeys.has(replayKey)) return false;
   try {
@@ -141,8 +144,13 @@ export async function claimCopilotProposalAtomically(data: SignedCopilotProposal
       consumedKeys.set(replayKey, data.expiresAt || Date.now() + PROPOSAL_TTL_MS);
       return true;
     }
-  } catch {
-    // Fallback to in-memory map if admin env is absent in isolated unit tests
+    if (error) {
+      console.error("[CopilotProposal] Durable claim RPC error:", error.message);
+      if (options?.failClosed) return false;
+    }
+  } catch (err) {
+    console.error("[CopilotProposal] Durable claim exception:", err instanceof Error ? err.message : String(err));
+    if (options?.failClosed) return false;
   }
   consumedKeys.set(replayKey, data.expiresAt || Date.now() + PROPOSAL_TTL_MS);
   return true;

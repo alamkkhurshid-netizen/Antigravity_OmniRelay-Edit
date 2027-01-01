@@ -131,7 +131,8 @@ test("All P0 schema fixes, object fetchPeriodSummary call, fail-closed Visiting 
   assert.match(qaRouteSrc, /ADMIN_ONLY_ACTIONS/);
   assert.match(copilotRouteSrc, /verifyCopilotProposal/);
   assert.match(copilotRouteSrc, /ADMIN_ONLY_COPILOT_ACTIONS/);
-  assert.match(copilotRouteSrc, /thinkingBudget:\s*0/);
+  assert.match(copilotRouteSrc, /preferredModel:\s*"gemini-flash-latest"/);
+  assert.equal(copilotRouteSrc.includes("thinkingBudget: 0"), false);
 
   // Fail-closed Visiting Doctor guard
   assert.match(engineSrc, /if \(isVisitingDoctorOnly && !ctx\.scopedResourceId\)/);

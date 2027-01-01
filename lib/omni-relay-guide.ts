@@ -32,9 +32,9 @@ export const guideSupport = {
 
 export const guideKnowledgeStatus = {
   source: "Verified Synthycon product catalogue",
-  reviewedOn: "2026-12-26",
+  reviewedOn: "2027-01-01",
   scope:
-    "Complete Synthycon platform capabilities: Quick Actions (Single-Owner & Multi-Specialty OPD, Walk-In Tokens, Live Queue), Vaccines & Cold-Chain, Admin Agent Watchdog, Growth Officer Day 14/30/90/180 lifecycle, Missed Call Recovery, Reviews & GEO/AEO Radar, Weekly/Monthly/Quarterly Reports, Care Pass Vitals/OCR & MoM Scribe, Campaigns & CSV Upload, 16 WhatsApp Templates, My Chambers Isolation, Plans/Pricing/0% Meta Markup, and Go-Live Readiness.",
+    "Complete Synthycon platform capabilities: Quick Actions (Single-Owner & Multi-Specialty OPD, Walk-In Tokens, Live Queue), Clinic Copilot (15+ signed preview-and-confirm actions incl. bulk doctor reschedule, booking, status updates, voice reminders, Care Tasks, broadcasts, reviews, and owner-only billing/controls), Care Pass Voice Reminders R2 (one-time safe defaults, IST dates, Call-2 skip, DTMF 9 opt-out, OTP lockout), Redesigned Appointment & Patient Drawers (More Actions menu, Cancel confirmation dialog, formatted phones/labels, draft-only WA presets, RxConfirmSheet above consultation mode), Vaccines & Cold-Chain, Admin Agent Watchdog, Growth Officer lifecycle, Missed Call Recovery, Reviews & GEO/AEO Radar, Weekly/Monthly/Quarterly Reports, Care Pass Vitals/OCR & MoM Scribe, Campaigns & CSV Upload, 16 WhatsApp Templates, My Chambers Isolation, Plans/Pricing/0% Meta Markup (synthycon.com, Care Pass ₹249/mo), and Go-Live Readiness.",
 };
 
 function cardToGuideContext(card: KnowledgeCard): GuideContext {

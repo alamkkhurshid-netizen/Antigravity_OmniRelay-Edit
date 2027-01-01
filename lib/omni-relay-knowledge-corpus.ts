@@ -1021,6 +1021,33 @@ export const OMNIRELAY_MASTER_KNOWLEDGE: KnowledgeCard[] = [
       "Asking Guide how Emergency Leave works returns exact steps and a link to Quick Actions without ever reading your appointment database."
     ],
     quickAction: { label: "Open Action Centre", href: "/app/action-centre" }
+  },
+  {
+    id: "crm-2027-01-01-updates",
+    title: "2027-01-01 CRM, Care Pass Voice Reminders R2 & Copilot Safety Updates",
+    category: "Release & Safety Updates",
+    paths: ["/app/appointments", "/app/contacts", "/app/action-centre", "/app/integrations", "/patient"],
+    keywords: [
+      "more actions", "cancel appointment dialog", "care pass voice reminders", "call 2 skip",
+      "dtmf 9", "opt out", "rx confirm", "one time reminder", "copilot actions", "bulk reschedule",
+      "synthycon.com", "249", "runtime controls", "expires_at", "family otp", "medical icon"
+    ],
+    aliases: ["what changed", "latest updates", "new drawer", "tennis reminder fix", "copilot 400 fix"],
+    what: "Covers all live updates through 01 Jan 2027: redesigned Appointment & Patient Drawers (single status-driven primary CTA, More Actions overflow menu, AlertDialog cancel confirmation, draft-only WhatsApp presets, formatted +91 phones and human-readable status labels, RxConfirmSheet raised above consultation mode, abort-safe PHI loading, server-resolved caller ID), Care Pass Voice Reminders R2 (one-time safe defaults, IST dates, Call-2 skip, DTMF 9 opt-out, OTP cooldown/lockout/CAS), anti-slop CRM hardening (zero browser alert popups, inline banners, route error boundaries), 2/day express-slot cap & holiday/leave reschedule guards, direct_byo refund parity, canonical synthycon.com branding (₹249/mo Care Pass), and Clinic Copilot Gemini tool schema + system_runtime_controls.expires_at fixes.",
+    why: "Prevents accidental cancellations, cross-patient data flashes, unintended recurring voice reminder calls, and stale product answers inside Guide and Copilot.",
+    how: [
+      "On /app/appointments, click a visit to see one status-driven primary CTA plus More Actions for Start Consultation, Complete Visit, AI Outbound Call, Reschedule, Assign Substitute, Mark No-Show, or Cancel Appointment (with confirmation dialog).",
+      "On Care Pass reminders, new reminders default to one-time in IST. Patients can skip Call 2 from the UI or press DTMF 9 on the call to opt out.",
+      "Use Clinic Copilot for signed preview-and-confirm workflows across scheduling, reminders, tasks, campaigns, and reports; every write requires clicking Confirm & Execute."
+    ],
+    watchOut: [
+      "Automated WhatsApp cancellation and emergency notices require patient care consent, connected WhatsApp, and approved Meta templates (cancellation / emergency_notice) under /app/integrations.",
+      "Clinic Copilot never signs prescriptions, edits diagnoses/dosages, deletes patient records, or modifies API keys/bank settings."
+    ],
+    examples: [
+      "Asking 'How do I cancel Dr. Soumya's visits today?' routes to either Emergency change on /app/appointments or Clinic Copilot's emergency_leave preview card."
+    ],
+    quickAction: { label: "Open Appointments", href: "/app/appointments" }
   }
 ];
 
