@@ -5,7 +5,6 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter }
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { 
-  Bot, 
   Volume2, 
   Clock, 
   PhoneCall, 
@@ -332,7 +331,7 @@ export function VoiceSetupWizard({
           <div>
             <div className="flex items-center gap-2">
               <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
-                <Bot className="h-5 w-5" />
+                <PhoneCall className="h-5 w-5" />
               </span>
               <h2 className="text-2xl font-bold tracking-tight">AI Voice Receptionist Setup</h2>
             </div>
@@ -379,7 +378,7 @@ export function VoiceSetupWizard({
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <CardTitle className="text-lg flex items-center gap-2">
-                  <Bot className="h-5 w-5 text-emerald-500" />
+                  <Building2 className="h-5 w-5 text-emerald-600" />
                   Step 1: Choose Business Vertical & Dual AI Agents
                 </CardTitle>
                 <CardDescription>

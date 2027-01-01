@@ -253,7 +253,7 @@ export default async function PrescriptionPage({ params }: { params: Promise<{ i
           {/* Prescriber & Patient Cards */}
           <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
             <section className="rounded-lg border border-slate-200/80 bg-[#f3f7f9] p-4">
-              <div className="text-xs font-bold uppercase tracking-widest text-slate-500">PRESCRIBER</div>
+              <div className="text-xs font-bold uppercase tracking-wider text-slate-600">PRESCRIBER</div>
               <div className="mt-1 text-sm font-bold text-slate-900">{doctorName}</div>
               <div className="text-xs text-slate-600">
                 {[providerProfile?.qualifications, providerProfile?.specialization].filter(Boolean).join(" · ") || clinicName}
@@ -277,7 +277,7 @@ export default async function PrescriptionPage({ params }: { params: Promise<{ i
             </section>
 
             <section className="rounded-lg border border-slate-200/80 bg-[#f3f7f9] p-4">
-              <div className="text-xs font-bold uppercase tracking-widest text-slate-500">PATIENT</div>
+              <div className="text-xs font-bold uppercase tracking-wider text-slate-600">PATIENT</div>
               <div className="mt-1 text-sm font-bold text-slate-900">{patient?.full_name || "Patient"}</div>
               <div className="text-xs text-slate-600">{patientDobAge}</div>
               <dl className="mt-3 grid grid-cols-[78px_1fr] gap-y-1 text-xs">
@@ -302,7 +302,7 @@ export default async function PrescriptionPage({ params }: { params: Promise<{ i
           {/* RX MEDICATIONS LIST */}
           <section className="mt-6">
             <div className="flex items-center justify-between border-b border-slate-300 pb-1.5">
-              <div className="flex items-center gap-3 text-xs font-bold uppercase tracking-widest text-[#2E37A4]">
+              <div className="flex items-center gap-3 text-xs font-bold uppercase tracking-wider text-[#2E37A4]">
                 <span>RX</span>
                 <span className="text-slate-500">MEDICATIONS</span>
               </div>
@@ -454,7 +454,7 @@ export default async function PrescriptionPage({ params }: { params: Promise<{ i
 
           {/* After-Visit Summary Heading */}
           <div className="mt-5">
-            <div className="text-xs font-bold uppercase tracking-widest text-[#2E37A4]">AFTER-VISIT SUMMARY</div>
+            <div className="text-xs font-bold uppercase tracking-wider text-[#2E37A4]">AFTER-VISIT SUMMARY</div>
             <h2 className="mt-1 text-2xl font-bold tracking-tight text-slate-900">Your medication schedule</h2>
             <p className="mt-1 text-xs text-slate-500">
               {patient?.full_name || "Patient"}

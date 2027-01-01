@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowLeft, CalendarDays, CheckCircle2, Clapperboard, Layers, PlaySquare, Rocket, Sparkles } from "lucide-react";
+import { ArrowLeft, CalendarDays, CheckCircle2, Clapperboard, Layers, PlaySquare, Rocket } from "lucide-react";
 import Link from "next/link";
 import { scheduleContent, deployContent } from "./actions";
 
@@ -64,7 +64,7 @@ export default function CalendarPage() {
       <section className="mb-8 rounded-2xl border border-indigo-100 bg-indigo-50/50 p-6">
         <div className="flex items-start gap-4">
           <div className="grid size-10 shrink-0 place-items-center rounded-full bg-indigo-600 text-white">
-            <Sparkles size={20} />
+            <CalendarDays size={20} />
           </div>
           <div>
             <h2 className="text-lg font-bold text-slate-900">The AI Content Strategy</h2>

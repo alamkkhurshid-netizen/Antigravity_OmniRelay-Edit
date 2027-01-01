@@ -1,7 +1,7 @@
 "use client";
 
 import { useTransition, useState } from "react";
-import { Sparkles, Loader2, AlertCircle } from "lucide-react";
+import { ImagePlus, Loader2, AlertCircle } from "lucide-react";
 import { generateCreatives } from "./actions";
 
 export function GenerateForm() {
@@ -38,7 +38,7 @@ export function GenerateForm() {
           {isPending ? (
             <><Loader2 className="size-4 animate-spin" /> Verifying...</>
           ) : (
-            <><Sparkles className="size-4" /> Generate Ads</>
+            <><ImagePlus className="size-4" /> Generate Ads</>
           )}
         </button>
       </form>

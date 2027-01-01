@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowRight, Package, Smartphone, Store, Sparkles, Building2, Users, TrendingUp, Megaphone, Workflow, Target, CalendarDays, Tag } from "lucide-react";
+import { ArrowRight, Package, Smartphone, Store, ImagePlus, Building2, Users, TrendingUp, Megaphone, Workflow, Target, CalendarDays, Tag } from "lucide-react";
 import { getWorkspace } from "@/lib/workspace";
 
 export default async function RetailDashboard() {
@@ -66,7 +66,7 @@ export default async function RetailDashboard() {
         </Link>
         <Link href="/app/retail/creative" className="group flex flex-col items-center gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition-all hover:-translate-y-1 hover:border-fuchsia-300 hover:shadow-md">
           <div className="flex size-12 items-center justify-center rounded-xl bg-fuchsia-50 text-fuchsia-600 transition-colors group-hover:bg-fuchsia-100">
-            <Sparkles className="size-6" />
+            <ImagePlus className="size-6" />
           </div>
           <span className="text-sm font-bold text-slate-700 group-hover:text-fuchsia-600 text-center leading-tight">Creative Engine</span>
         </Link>
@@ -144,7 +144,7 @@ export default async function RetailDashboard() {
           <div className="relative mt-8">
             <button
               disabled
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-slate-100 px-4 py-3 text-sm font-bold text-slate-400 transition-all"
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-slate-100 px-4 py-3 text-sm font-bold text-slate-600 cursor-not-allowed transition-all"
             >
               Coming Soon
             </button>

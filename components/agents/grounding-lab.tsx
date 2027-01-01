@@ -2,7 +2,7 @@
 
 import { FormEvent } from "react";
 import { Preview } from "@/app/app/agents/types";
-import { Beaker, Sparkles, AlertTriangle, ShieldCheck, PlayCircle } from "lucide-react";
+import { Beaker, UserRound, AlertTriangle, ShieldCheck, PlayCircle } from "lucide-react";
 
 interface GroundingLabProps {
   testQuestion: string;
@@ -29,12 +29,12 @@ export function GroundingLab({
               Test before the agent talks to a patient.
             </h3>
             <p className="text-sm leading-relaxed text-slate-500">
-              Ask a real patient question. Synthycon shows the exact approved sources and live clinic facts it can use—or hands the question to staff when evidence is missing.
+              Ask a real patient question. Synthycon shows the exact approved sources and live clinic facts it can use, or hands the question to staff when evidence is missing.
             </p>
           </div>
 
           <div className="mt-6">
-            <span className="mb-3 block text-xs font-bold uppercase tracking-wider text-slate-400">
+            <span className="mb-3 block text-xs font-bold uppercase tracking-wider text-slate-600">
               Example questions
             </span>
             <div className="flex flex-wrap gap-2">
@@ -64,7 +64,7 @@ export function GroundingLab({
                 maxLength={500} 
                 required 
                 placeholder="Ask the concierge a question…"
-                className="h-24 w-full resize-none rounded-xl border border-slate-200 bg-white p-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#2E37A4] focus:outline-none focus:ring-2 focus:ring-[#2E37A4]/20"
+                className="h-24 w-full resize-none rounded-xl border border-slate-200 bg-white p-3 text-sm text-slate-900 placeholder:text-slate-500 focus:border-[#2E37A4] focus:outline-none focus:ring-2 focus:ring-[#2E37A4]/20"
               />
             </label>
             
@@ -86,7 +86,7 @@ export function GroundingLab({
               }`}>
                 <header className="mb-2 flex items-center justify-between">
                   <b className="flex items-center gap-1.5 text-sm font-bold">
-                    {preview.confidence === "grounded" ? <><ShieldCheck className="size-4" /> Grounded answer</> : preview.confidence === "limited" ? <><AlertTriangle className="size-4" /> Limited evidence</> : <><Sparkles className="size-4" /> Human handoff</>}
+                    {preview.confidence === "grounded" ? <><ShieldCheck className="size-4" /> Grounded answer</> : preview.confidence === "limited" ? <><AlertTriangle className="size-4" /> Limited evidence</> : <><UserRound className="size-4" /> Human handoff</>}
                   </b>
                   <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-bold uppercase tracking-wider ${
                     preview.confidence === "grounded" ? "bg-emerald-200/50 text-emerald-800" : preview.confidence === "limited" ? "bg-amber-200/50 text-amber-800" : "bg-rose-200/50 text-rose-800"

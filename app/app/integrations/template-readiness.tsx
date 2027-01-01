@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Copy, Check, Sparkles, AlertCircle, ArrowUpRight, Bot, BellRing, ChevronDown, ChevronUp } from "lucide-react";
+import { Copy, Check, RefreshCw, AlertCircle, ArrowUpRight, MessageSquare, BellRing, ChevronDown, ChevronUp } from "lucide-react";
 
 type Template = {
   id: string;
@@ -401,7 +401,7 @@ export function TemplateReadiness({
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div className="rounded-xl border border-teal-200/80 bg-teal-50/50 p-3.5 shadow-2xs">
             <div className="flex items-center gap-2 text-teal-900 font-bold text-xs uppercase tracking-wider">
-              <Bot className="size-4 text-teal-700" />
+              <MessageSquare className="size-4 text-teal-700" />
               <span>1. Inbound Patient Booking (Live Immediately)</span>
             </div>
             <p className="mt-1.5 text-xs text-slate-700 leading-relaxed font-medium">
@@ -432,7 +432,7 @@ export function TemplateReadiness({
       {/* 2. SECTION HEADER WITH ACTIONS */}
       <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-slate-200/80 bg-slate-50/70 px-5 py-4">
         <div>
-          <span className="text-xs font-bold uppercase tracking-widest text-teal-800">PRODUCTION TEMPLATE HEALTH</span>
+          <span className="text-xs font-bold uppercase tracking-wider text-teal-800">PRODUCTION TEMPLATE HEALTH</span>
           <h3 className="mt-0.5 text-base font-bold text-slate-900 leading-snug">Meta Utility Templates & Dispatch Status</h3>
           <p className="mt-1 max-w-2xl text-xs font-medium text-slate-600 leading-relaxed">
             Templates included in your plan are auto-submitted to Meta during WhatsApp onboarding. Use <strong className="text-slate-800">&quot;Refresh Meta Status&quot;</strong> anytime to pull live approvals or <strong className="text-slate-800">&quot;Submit & Sync All&quot;</strong> to re-submit missing ones.
@@ -453,7 +453,7 @@ export function TemplateReadiness({
                 disabled={busy === "activate_all" || busy === "sync_status"}
                 className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg bg-teal-700 px-3.5 text-xs font-bold text-white hover:bg-teal-800 shadow-2xs transition disabled:opacity-50"
               >
-                <Sparkles size={13} />
+                <RefreshCw size={13} />
                 {busy === "activate_all" ? "Syncing with Meta…" : "Submit & Sync All to Meta"}
               </button>
             </>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Check, CheckCircle2, Copy, Mic2, PhoneForwarded, RotateCcw, Sparkles, Square, Volume2 } from "lucide-react";
+import { Check, CheckCircle2, Copy, Mic2, PhoneForwarded, RotateCcw, Square, Volume2 } from "lucide-react";
 import { DEFAULT_SHARED_PLIVO_DID, sanitizeClinicVirtualDid } from "@/lib/voice/forwarding";
 
 const LANGUAGE_CHOICES = ["English", "Hindi", "Bengali", "Tamil", "Telugu", "Marathi", "Gujarati", "Kannada"];
@@ -209,7 +209,7 @@ export function VoiceStep({
       <div className="rounded-xl border border-[#18bfc5]/40 bg-teal-50/60 p-3.5 space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#0F766E]">
-            <Sparkles className="size-3.5" /> Spoken Greeting ({clinicName || "Clinic"})
+            <Volume2 className="size-3.5" /> Spoken Greeting ({clinicName || "Clinic"})
           </span>
           <div className="flex items-center gap-2">
             {customGreeting !== null && (

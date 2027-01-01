@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Check, Plus, Search, Sparkles } from "lucide-react";
+import { Check, Plus, Search } from "lucide-react";
 import {
   CORE_INDIAN_OPD_MEDICINES,
   loadFrequentMedicines,
@@ -365,7 +365,7 @@ export function MedicineLookup({
       ) : (
         value.trim().length >= 2 && (
           <div className="mt-1.5 flex items-center gap-1.5 text-xs font-medium text-slate-500">
-            <Sparkles className="size-3 text-[#2E37A4]" />
+            <Search className="size-3 text-[#2E37A4]" />
             <span>
               {loading
                 ? "Searching 2.4L+ Indian index & clinic formulary…"

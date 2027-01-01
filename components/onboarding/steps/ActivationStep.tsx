@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { CheckCircle2, Lock, ShieldCheck, Sparkles } from "lucide-react";
+import { CheckCircle2, Lock, ShieldCheck } from "lucide-react";
 import {
   ONBOARDING_PLAN_CARDS,
   planIncludesPayments,
@@ -333,7 +333,7 @@ export function ActivationStep({
     <div className="space-y-4">
       <div>
         <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-[#0F766E]">
-          <Sparkles className="size-3.5" /> Final Step · Go Live
+          <CheckCircle2 className="size-3.5" /> Final Step · Go Live
         </span>
         <h2 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900">
           {clinicName ? `${clinicName} is ready to launch` : "Your clinic suite is built & ready"}

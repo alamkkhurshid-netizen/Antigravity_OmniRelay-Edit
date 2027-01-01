@@ -5,7 +5,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
-  Sparkles,
+  ShieldCheck,
   CheckCircle2,
   XCircle,
   RotateCcw,
@@ -85,7 +85,7 @@ export function VoiceAuditPanel() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
             <CardTitle className="text-base font-bold flex items-center gap-2">
-              <Sparkles className="h-4 w-4 text-teal-500" />
+              <ShieldCheck className="h-4 w-4 text-teal-600" />
               Weekly Voice Quality Audit &amp; Self-Improvement Loop
             </CardTitle>
             <CardDescription className="text-xs">

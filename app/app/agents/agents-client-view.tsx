@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { PhoneCall, BookOpen, Sparkles, Bot } from "lucide-react";
+import { PhoneCall, BookOpen, ShieldCheck, UsersRound } from "lucide-react";
 import { VoiceDashboard } from "./voice-dashboard";
 import { PremiumUpsell } from "./premium-upsell";
 import { KnowledgeWorkspace } from "./knowledge-workspace";
@@ -62,7 +62,7 @@ export function AgentsClientView({
                 : "bg-white text-slate-700 hover:bg-slate-50 border border-slate-200"
             }`}
           >
-            <Bot className={`h-4 w-4 ${activeTab === "executive" ? "text-teal-300" : "text-slate-500"}`} />
+            <UsersRound className={`h-4 w-4 ${activeTab === "executive" ? "text-teal-300" : "text-slate-500"}`} />
             <span>Executive Agents</span>
             <span
               className={`rounded-full px-2 py-0.5 text-xs font-bold ${
@@ -138,7 +138,7 @@ export function AgentsClientView({
         <div className="space-y-4">
           <div className="p-4 rounded-xl bg-muted/30 border text-xs text-muted-foreground flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <Sparkles className="h-4 w-4 text-emerald-500 flex-shrink-0" />
+              <ShieldCheck className="h-4 w-4 text-emerald-600 flex-shrink-0" />
               <span>
                 <strong>Unified Agent Grounding:</strong> Knowledge items, doctor schedules, and clinic FAQs uploaded here are instantly indexed and shared across both your <strong>Voice AI Agents (Maya &amp; Rohan)</strong> and <strong>Support Lead AI (WhatsApp)</strong>.
               </span>

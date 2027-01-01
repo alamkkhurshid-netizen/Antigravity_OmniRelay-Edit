@@ -357,7 +357,7 @@ export function CapiSetupModal({ metaAppId }: { metaAppId?: string }) {
                       </p>
                       
                       <div className="aspect-video w-full rounded-xl bg-slate-100 border border-slate-200 flex flex-col items-center justify-center overflow-hidden shadow-inner">
-                        <span className="text-xs font-bold tracking-widest text-slate-400 mb-3">EXAMPLE</span>
+                        <span className="text-xs font-bold tracking-wider text-slate-600 mb-3">EXAMPLE</span>
                         <div className="text-sm font-mono text-slate-600 bg-white p-3 rounded-lg shadow-sm border border-slate-200 flex flex-col gap-1 text-center">
                           <span className="text-xs text-slate-400 font-sans uppercase">Dataset ID</span>
                           <span className="font-bold text-slate-900">102938475610293</span>
@@ -391,7 +391,7 @@ export function CapiSetupModal({ metaAppId }: { metaAppId?: string }) {
                       </p>
                       
                       <div className="aspect-[21/9] w-full rounded-xl bg-slate-100 border border-slate-200 flex flex-col items-center justify-center overflow-hidden shadow-inner px-8">
-                         <span className="text-xs font-bold tracking-widest text-slate-400 mb-3">EXAMPLE</span>
+                         <span className="text-xs font-bold tracking-wider text-slate-600 mb-3">EXAMPLE</span>
                         <div className="text-xs font-mono text-slate-600 bg-white p-3 rounded-lg shadow-sm border border-slate-200 text-center w-full truncate">
                           EAAGm0PX4ZCxyzABC123...
                         </div>

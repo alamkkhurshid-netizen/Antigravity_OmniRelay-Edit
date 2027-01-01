@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckCircle2, Sparkles } from "lucide-react";
+import { CheckCircle2 } from "lucide-react";
 import {
   ONBOARDING_PLAN_CARDS,
   type OnboardingBillingChoice,
@@ -88,7 +88,7 @@ export function PlanStep({
                   <b className="text-sm font-semibold text-slate-900">{card.name}</b>
                   {card.badge ? (
                     <span className="inline-flex items-center gap-1 rounded-full bg-[#0F766E] px-2 py-0.5 text-[10px] font-bold text-white">
-                      <Sparkles className="size-2.5" /> {card.badge}
+                      <CheckCircle2 className="size-2.5" /> {card.badge}
                     </span>
                   ) : active ? (
                     <CheckCircle2 className="size-4 text-[#2E37A4] shrink-0" />

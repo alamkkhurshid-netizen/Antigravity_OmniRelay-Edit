@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowLeft, Sparkles, Play, Video } from "lucide-react";
+import { ArrowLeft, ImagePlus, Play, Video } from "lucide-react";
 import { getWorkspace } from "@/lib/workspace";
 import { GenerateForm } from "./generate-form";
 
@@ -23,7 +23,7 @@ export default async function CreativeVelocityPage() {
           </Link>
           <div className="flex items-center gap-2">
             <div className="flex size-8 items-center justify-center rounded-lg bg-fuchsia-100 text-fuchsia-600">
-              <Sparkles className="size-5" />
+              <ImagePlus className="size-5" />
             </div>
             <h1 className="text-2xl font-bold tracking-tight text-slate-900">Creative Velocity Engine</h1>
           </div>

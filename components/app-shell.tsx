@@ -9,7 +9,6 @@ import {
   BellRing,
   BookOpen,
   BookOpenCheck,
-  Bot,
   Building2,
   CalendarClock,
   CalendarDays,
@@ -24,6 +23,7 @@ import {
   Globe,
   HeartPulse,
   House,
+  ImagePlus,
   LineChart,
   Megaphone,
   Menu,
@@ -31,17 +31,18 @@ import {
   Package,
   PanelLeftClose,
   PanelLeftOpen,
+  PhoneCall,
   PlugZap,
   Radar,
   Search,
   Settings2,
   ShieldCheck,
   ShoppingBag,
-  Sparkles,
   Star,
   Stethoscope,
   Store,
   Syringe,
+  Tag,
   Target,
   TrendingUp,
   Users,
@@ -116,7 +117,7 @@ const navGroups: ReadonlyArray<{ label: string; items: readonly NavItem[] }> = [
       ["GEO & AEO Radar", "/app/reviews?tab=geo", Globe],
       ["Knowledge base", "/app/knowledge", BookOpen],
       ["Integrations", "/app/integrations", PlugZap],
-      ["AI agents", "/app/agents", Bot],
+      ["AI agents", "/app/agents", PhoneCall],
     ],
   },
   {
@@ -149,7 +150,7 @@ const retailNavGroups: ReadonlyArray<{ label: string; items: readonly NavItem[] 
       ["Store Hub", "/app/retail", Store],
       ["Order Pipeline", "/app/retail/orders", Package],
       ["Digital Catalog", "/app/retail/catalog", ShoppingBag],
-      ["Offers & Loyalty", "/app/retail/offers", Sparkles],
+      ["Offers & Loyalty", "/app/retail/offers", Tag],
       ["Revenue Analytics", "/app/retail/analytics", TrendingUp],
     ],
   },
@@ -165,14 +166,14 @@ const retailNavGroups: ReadonlyArray<{ label: string; items: readonly NavItem[] 
     items: [
       ["Flow Builder", "/app/retail/flows", Workflow],
       ["Broadcast Campaigns", "/app/retail/broadcasts", Megaphone],
-      ["Commerce AI Agents", "/app/agents", Bot],
+      ["Commerce AI Agents", "/app/agents", PhoneCall],
     ],
   },
   {
     label: "Marketing & Growth",
     items: [
       ["Meta Ads Autopilot", "/app/retail/marketing", Target],
-      ["Creative Engine", "/app/retail/creative", Sparkles],
+      ["Creative Engine", "/app/retail/creative", ImagePlus],
       ["Content Calendar", "/app/retail/calendar", CalendarDays],
       ["Trend Radar", "/app/retail/trends", Radar],
       ["Google Reviews", "/app/reviews", Star],
@@ -956,7 +957,7 @@ export function AppShell({
                         window.dispatchEvent(new Event("omnirelay:start-tour"));
                       }}
                     >
-                      <Sparkles className="size-3.5 text-[#2E37A4]" />
+                      <BookOpen className="size-3.5 text-[#2E37A4]" />
                       Take a tour
                     </button>
                   )}

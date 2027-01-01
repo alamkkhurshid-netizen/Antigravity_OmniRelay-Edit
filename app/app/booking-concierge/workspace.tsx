@@ -2,7 +2,7 @@
 
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, CheckCircle2, Clock, MessageSquare, ShieldCheck, Sparkles, Users } from "lucide-react";
+import { ArrowRight, CheckCircle2, Clock, MessageSquare, ShieldCheck, Smartphone, Users } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { WorkspaceHero } from "@/components/workspace-hero";
 
@@ -351,7 +351,7 @@ export function BookingConciergeWorkspace({
                 <small className="text-xs text-slate-500">Interactive menu tester · zero messages billed</small>
               </div>
             </div>
-            <Sparkles className="size-4 text-[#2E37A4]" />
+            <Smartphone className="size-4 text-[#2E37A4]" />
           </header>
 
           <div className="flex-1 bg-[#F5F7FA] p-4 space-y-3 min-h-[260px]">

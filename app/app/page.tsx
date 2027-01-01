@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import {
   ArrowRight,
   ArrowUpRight,
+  BarChart3,
   Building2,
   CalendarDays,
   CheckCircle2,
@@ -10,7 +11,6 @@ import {
   Clock,
   MessageSquare,
   ShieldCheck,
-  Sparkles,
   UsersRound,
 } from "lucide-react";
 import { getWorkspace } from "@/lib/workspace";
@@ -31,7 +31,7 @@ export default async function DashboardPage() {
   if (!organization) {
     return (
       <section className="mx-auto my-12 max-w-md rounded-xl border border-slate-200 bg-white p-8 text-center shadow-xs">
-        <span className="text-xs font-bold tracking-widest text-slate-400 uppercase">First things first</span>
+        <span className="text-xs font-bold tracking-wider text-slate-600 uppercase">First things first</span>
         <h2 className="mt-2 text-lg font-bold text-slate-900">Build your Synthycon workspace</h2>
         <p className="mt-2 text-xs text-slate-500 leading-relaxed">
           Tell us about your business. We’ll recommend channels, AI agents and workflows that fit your clinic.
@@ -414,9 +414,9 @@ export default async function DashboardPage() {
               className="flex w-full sm:w-auto items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-2xs transition-colors"
               href="/app/analytics"
             >
-              <Sparkles className="size-3.5 text-[#2E37A4]" />
+              <BarChart3 className="size-3.5 text-[#2E37A4]" />
               <span>Deep Analytics</span>
-              <ArrowRight className="size-3.5 text-slate-400" />
+              <ArrowRight className="size-3.5 text-slate-500" />
             </Link>
             <Link
               className="flex w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-[#2E37A4] hover:bg-[#232a82] px-4 py-2 text-xs font-semibold text-white shadow-xs transition-colors"
@@ -571,7 +571,7 @@ export default async function DashboardPage() {
                   >
                     {step.complete ? "Ready" : "Action required"}
                   </span>
-                  <ArrowRight className="size-3 text-slate-400 group-hover:text-slate-700 group-hover:translate-x-0.5 transition" />
+                  <ArrowRight className="size-3 text-slate-500 group-hover:text-slate-700 group-hover:translate-x-0.5 transition" />
                 </div>
               </Link>
             ))}
@@ -583,10 +583,10 @@ export default async function DashboardPage() {
           <div>
             <div className="flex items-center justify-between">
               <span className="inline-flex items-center gap-1 rounded-md bg-teal-50 px-2 py-0.5 text-xs font-bold text-teal-700 border border-teal-200/50 uppercase tracking-wide">
-                <Sparkles className="size-3" />
-                AI Assistant
+                <MessageSquare className="size-3" />
+                Booking Concierge
               </span>
-              <span className="text-xs text-slate-400 font-medium">WhatsApp OPD</span>
+              <span className="text-xs text-slate-600 font-medium">WhatsApp OPD</span>
             </div>
             <h3 className="mt-2.5 text-sm font-bold text-slate-900 leading-snug">
               Automated Patient Booking Concierge

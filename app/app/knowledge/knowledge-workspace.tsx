@@ -7,7 +7,7 @@ import {
   Plus, 
   RotateCw, 
   Trash2, 
-  Sparkles, 
+  MessageSquare, 
   CheckCircle2, 
   Clock, 
   Send, 
@@ -318,7 +318,7 @@ export function KnowledgeWorkspace({
                 : "border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300"
             }`}
           >
-            <Sparkles className="size-4 text-[#0F766E]" />
+            <MessageSquare className="size-4 text-[#0F766E]" />
             AI RAG Playground
           </button>
         </nav>
@@ -329,7 +329,7 @@ export function KnowledgeWorkspace({
         <div className="space-y-6">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="relative flex-1 max-w-md">
-              <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
+              <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-500" />
               <Input
                 placeholder="Search FAQs, policies, keywords..."
                 value={searchQuery}

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Plus, Tag, Calendar, Check, Loader2, Award, Sparkles } from "lucide-react";
+import { Plus, Tag, Calendar, Check, Loader2, Award } from "lucide-react";
 
 interface Discount {
   id: string;
@@ -233,7 +233,7 @@ export function OfferManager({ initialDiscounts }: Props) {
                 <span className="text-xs font-bold bg-purple-100 text-purple-700 px-2 py-0.5 rounded-full">15% OFF</span>
               </div>
               <h3 className="text-base font-extrabold text-slate-900 flex items-center gap-1">
-                Platinum <Sparkles className="size-4 text-purple-600" />
+                Platinum <Award className="size-4 text-purple-600" />
               </h3>
               <p className="text-xs text-slate-500 mt-1">Top 5% of all buyers across your store.</p>
               <ul className="mt-4 space-y-1.5 text-xs text-slate-600">

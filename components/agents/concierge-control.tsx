@@ -1,7 +1,7 @@
 "use client";
 
 import { Agent } from "@/app/app/agents/types";
-import { Bot, CheckCircle2, Circle, Settings2, Activity } from "lucide-react";
+import { MessageSquare, CheckCircle2, Circle, Settings2, Activity } from "lucide-react";
 
 interface ConciergeControlProps {
   activeAgent?: Agent;
@@ -24,7 +24,7 @@ export function ConciergeControl({
           <div className="mb-6 flex items-start justify-between">
             <div>
               <span className="mb-3 inline-flex items-center gap-1.5 rounded-full bg-[#2E37A4]/10 px-2.5 py-1 text-xs font-bold uppercase tracking-wider text-[#2E37A4]">
-                <Bot className="size-3" /> Clinic AI Concierge
+                <MessageSquare className="size-3" /> Clinic AI Concierge
               </span>
               <h3 className="mb-2 text-2xl font-bold text-slate-900">
                 {activeAgent?.name ?? "Appointment Concierge"}

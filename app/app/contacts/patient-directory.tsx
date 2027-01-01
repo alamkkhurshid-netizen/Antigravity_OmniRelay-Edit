@@ -1133,18 +1133,18 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
     <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-teal-50 to-emerald-50 p-5 sm:p-6 shadow-sm border border-teal-100">
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
         <div className="max-w-xl">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-teal-100/80 px-2 py-0.5 text-xs font-bold tracking-widest text-teal-800 uppercase">CLINIC PILOT READINESS</span>
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-teal-100/80 px-2 py-0.5 text-xs font-bold tracking-wider text-teal-800 uppercase">CLINIC PILOT READINESS</span>
           <h3 className="mt-3 text-xl font-bold text-teal-950 sm:text-2xl">{readyPatients} of {patientRows.length} patient journeys ready</h3>
           <p className="mt-2 text-sm font-medium leading-relaxed text-teal-800/80">Checks profile data, the clinical visit, a prescription or document, the next care action and communication consent.</p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <div className="flex min-w-[100px] flex-col items-center justify-center rounded-xl bg-white/70 px-3 py-4 text-center shadow-sm backdrop-blur-md">
+          <div className="flex min-w-[100px] flex-col items-center justify-center rounded-xl border border-slate-200/80 bg-white px-3 py-4 text-center shadow-xs">
             <span className="text-2xl font-bold text-teal-900">{documentedVisits}</span><span className="mt-1 text-xs font-bold uppercase tracking-wider text-teal-700">Visits docs</span>
           </div>
-          <div className="flex min-w-[100px] flex-col items-center justify-center rounded-xl bg-white/70 px-3 py-4 text-center shadow-sm backdrop-blur-md">
+          <div className="flex min-w-[100px] flex-col items-center justify-center rounded-xl border border-slate-200/80 bg-white px-3 py-4 text-center shadow-xs">
             <span className="text-2xl font-bold text-teal-900">{activatedCarePlans}</span><span className="mt-1 text-xs font-bold uppercase tracking-wider text-teal-700">Care plans</span>
           </div>
-          <div className={`flex min-w-[100px] flex-col items-center justify-center rounded-xl px-3 py-4 text-center shadow-sm backdrop-blur-md transition-colors ${patientRows.length-readyPatients ? 'bg-orange-100/90 shadow-orange-100/50 border border-orange-200/50' : 'bg-white/70'}`}>
+          <div className={`flex min-w-[100px] flex-col items-center justify-center rounded-xl px-3 py-4 text-center shadow-xs transition-colors ${patientRows.length-readyPatients ? 'bg-orange-50 border border-orange-200' : 'bg-white border border-slate-200/80'}`}>
             <span className={`text-2xl font-bold ${patientRows.length-readyPatients ? 'text-orange-700' : 'text-teal-900'}`}>{patientRows.length-readyPatients}</span><span className={`mt-1 text-xs font-bold uppercase tracking-wider ${patientRows.length-readyPatients ? 'text-orange-700' : 'text-teal-700'}`}>Needs action</span>
           </div>
         </div>
@@ -1155,7 +1155,7 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
     <section className="flex flex-col rounded-2xl bg-white shadow-[0_4px_20px_#05234206] border border-slate-100/80 overflow-hidden">
       <header className="flex flex-col items-start justify-between gap-4 border-b border-slate-100 bg-slate-50/50 p-5 sm:flex-row sm:items-center">
         <div>
-          <span className="text-xs font-bold tracking-widest text-slate-400 uppercase">Directory</span>
+          <span className="text-xs font-bold tracking-wider text-slate-600 uppercase">Directory</span>
           <h3 className="mt-1 text-xl font-bold text-slate-900">{query||filter!=="all"||doctorFilter||chamberFilter||dateFilter?`${rows.length} matching patients`:`${rows.length} patients`}</h3>
         </div>
         <div className="flex flex-wrap items-center gap-1.5 p-1 bg-slate-100/80 rounded-[14px]">
@@ -1227,7 +1227,7 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
               <span className="text-[13px] font-medium text-slate-600 line-clamp-2">{patient.health_concern||"Not specified"}</span>
               <strong className="text-[14px] font-extrabold text-[#0785c1]">{visits.length}</strong>
               <span className="flex flex-col items-start gap-1">
-                <b className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold uppercase tracking-widest ${journey.ready?"bg-[#e9faf2] text-[#087a54]":"bg-slate-100 text-slate-600"}`}>
+                <b className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold uppercase tracking-wider ${journey.ready?"bg-[#e9faf2] text-[#087a54]":"bg-slate-100 text-slate-600"}`}>
                   {journey.ready?"✓ ":""}{journey.nextAction}
                 </b>
                 <small className="text-xs font-medium text-slate-500">{journey.completed}/{journey.total} complete</small>
@@ -1426,7 +1426,7 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
             <form className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-4" onSubmit={saveEncounter}>
               <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                 <div>
-                  <span className="text-xs font-bold uppercase tracking-widest text-[#2E37A4]">CLINICAL VISIT</span>
+                  <span className="text-xs font-bold uppercase tracking-wider text-[#2E37A4]">CLINICAL VISIT</span>
                   <h4 className="text-base font-bold text-slate-900">Record Patient Encounter</h4>
                 </div>
                 <button type="button" onClick={()=>openMode("none")} className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"><X className="size-4"/></button>
@@ -1528,7 +1528,7 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
             <form className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-4" onSubmit={saveProfile}>
               <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                 <div>
-                  <span className="text-xs font-bold uppercase tracking-widest text-[#2E37A4]">PATIENT PROFILE</span>
+                  <span className="text-xs font-bold uppercase tracking-wider text-[#2E37A4]">PATIENT PROFILE</span>
                   <h4 className="text-base font-bold text-slate-900">Edit Demographics &amp; Consent</h4>
                 </div>
                 <button type="button" onClick={()=>setEditing(false)} className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"><X className="size-4"/></button>
@@ -1567,7 +1567,7 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
               <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 shadow-2xs space-y-4">
                 <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                   <div>
-                    <span className="text-xs font-bold uppercase tracking-widest text-[#2E37A4]">SYNTHYCON DIGITAL RX</span>
+                    <span className="text-xs font-bold uppercase tracking-wider text-[#2E37A4]">SYNTHYCON DIGITAL RX</span>
                     <h4 className="text-base font-bold text-slate-900">Issue Clinical Prescription</h4>
                   </div>
                   <button type="button" onClick={()=>setPrescribing(false)} className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"><X className="size-4"/></button>
@@ -1918,7 +1918,7 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
           {creatingCarePlan&&(
             <form key={carePlanTemplate} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-4" onSubmit={saveCarePlan}>
               <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                <div><span className="text-xs font-bold uppercase tracking-widest text-[#2E37A4]">CONTINUED CARE</span><h4 className="text-base font-bold text-slate-900">Create Structured Care Plan</h4></div>
+                <div><span className="text-xs font-bold uppercase tracking-wider text-[#2E37A4]">CONTINUED CARE</span><h4 className="text-base font-bold text-slate-900">Create Structured Care Plan</h4></div>
                 <button type="button" onClick={()=>setCreatingCarePlan(false)} className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 cursor-pointer"><X className="size-4"/></button>
               </div>
               <div className="flex flex-wrap gap-1.5">
@@ -1949,7 +1949,7 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
           {managingFamily&&(
             <form className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-4" onSubmit={saveGuardian}>
               <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                <div><span className="text-xs font-bold uppercase tracking-widest text-[#2E37A4]">HOUSEHOLD ACCESS</span><h4 className="text-base font-bold text-slate-900">Add Booking Contact</h4></div>
+                <div><span className="text-xs font-bold uppercase tracking-wider text-[#2E37A4]">HOUSEHOLD ACCESS</span><h4 className="text-base font-bold text-slate-900">Add Booking Contact</h4></div>
                 <button type="button" onClick={()=>setManagingFamily(false)} className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 cursor-pointer"><X className="size-4"/></button>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1966,7 +1966,7 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
           {creatingTask&&(
             <form className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-4" onSubmit={saveTask}>
               <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                <div><span className="text-xs font-bold uppercase tracking-widest text-[#2E37A4]">STAFF ACTION</span><h4 className="text-base font-bold text-slate-900">Add Care Task</h4></div>
+                <div><span className="text-xs font-bold uppercase tracking-wider text-[#2E37A4]">STAFF ACTION</span><h4 className="text-base font-bold text-slate-900">Add Care Task</h4></div>
                 <button type="button" onClick={()=>setCreatingTask(false)} className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 cursor-pointer"><X className="size-4"/></button>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1985,7 +1985,7 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
           {schedulingVoiceFollowup&&(
             <form className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-4" onSubmit={saveVoiceFollowup}>
               <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                <div><span className="text-xs font-bold uppercase tracking-widest text-[#2E37A4]">VOICE AI REMINDER</span><h4 className="text-base font-bold text-slate-900">Schedule Outbound AI Call</h4></div>
+                <div><span className="text-xs font-bold uppercase tracking-wider text-[#2E37A4]">VOICE AI REMINDER</span><h4 className="text-base font-bold text-slate-900">Schedule Outbound AI Call</h4></div>
                 <button type="button" onClick={()=>setSchedulingVoiceFollowup(false)} className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 cursor-pointer"><X className="size-4"/></button>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -2007,7 +2007,7 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
           {uploading&&(
             <form className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-4" onSubmit={uploadDocument}>
               <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                <div><span className="text-xs font-bold uppercase tracking-widest text-[#2E37A4]">PRIVATE DOCUMENT</span><h4 className="text-base font-bold text-slate-900">Upload Clinical File</h4></div>
+                <div><span className="text-xs font-bold uppercase tracking-wider text-[#2E37A4]">PRIVATE DOCUMENT</span><h4 className="text-base font-bold text-slate-900">Upload Clinical File</h4></div>
                 <button type="button" onClick={()=>setUploading(false)} className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 cursor-pointer"><X className="size-4"/></button>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -2385,7 +2385,7 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
                 <section className={`rounded-2xl border p-4 shadow-2xs ${activeJourney.ready?"border-emerald-200 bg-emerald-50/50":"border-slate-200 bg-white"}`}>
                   <div className="flex items-center justify-between gap-3">
                     <div>
-                      <span className="text-xs font-bold uppercase tracking-widest text-[#2E37A4]">PATIENT JOURNEY</span>
+                      <span className="text-xs font-bold uppercase tracking-wider text-[#2E37A4]">PATIENT JOURNEY</span>
                       <h4 className="text-sm font-bold text-slate-900">{activeJourney.ready?"Ready for continued care":activeJourney.nextAction}</h4>
                     </div>
                     <strong className="text-lg font-extrabold text-[#2E37A4]">{activeJourney.percent}%</strong>
@@ -2413,7 +2413,7 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
               </div>
 
               <div className="rounded-2xl border border-slate-200 bg-white p-4 space-y-2">
-                <span className="text-xs font-bold uppercase tracking-widest text-slate-400 block">Latest Health Concern</span>
+                <span className="text-xs font-bold uppercase tracking-wider text-slate-600 block">Latest Health Concern</span>
                 <p className="text-sm font-semibold text-slate-900">{active.health_concern||"Not specified"}</p>
                 {active.patient_summary&&<p className="text-xs text-slate-600 leading-relaxed">{active.patient_summary}</p>}
                 <div className="flex flex-wrap gap-2 pt-2 border-t border-slate-100 text-xs">
@@ -2430,7 +2430,7 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
                   <div className="rounded-2xl border border-teal-200 bg-teal-50/40 p-4 space-y-3">
                     <div className="flex items-center justify-between gap-2">
                       <div>
-                        <span className="text-xs font-bold uppercase tracking-widest text-[#0F766E]">CARE PASS HEALTH BRIEF</span>
+                        <span className="text-xs font-bold uppercase tracking-wider text-[#0F766E]">CARE PASS HEALTH BRIEF</span>
                         <h4 className="text-sm font-bold text-slate-900">Patient-Logged Vitals &amp; Habits</h4>
                       </div>
                       {cp.pat_code&&<span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-white border border-teal-200 text-[#0F766E]">{cp.pat_code}</span>}
@@ -2466,7 +2466,7 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
               <div className="rounded-2xl border border-slate-200 bg-white p-4 space-y-3">
                 <div className="flex items-center justify-between">
                   <div>
-                    <span className="text-xs font-bold uppercase tracking-widest text-slate-400">HOUSEHOLD &amp; GUARDIANS</span>
+                    <span className="text-xs font-bold uppercase tracking-wider text-slate-600">HOUSEHOLD &amp; GUARDIANS</span>
                     <h4 className="text-sm font-bold text-slate-900">{activeGuardians.length} booking contact{activeGuardians.length===1?"":"s"}</h4>
                   </div>
                   {canManageFamily&&<button type="button" onClick={()=>openMode("family")} className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 text-xs font-bold text-slate-700 hover:bg-slate-100 cursor-pointer"><UserPlus className="size-3.5"/> Add</button>}
@@ -2489,7 +2489,7 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
             <div className="space-y-4">
               <div className="rounded-2xl border border-slate-200 bg-white p-4 space-y-3">
                 <div className="flex items-center justify-between gap-2 flex-wrap">
-                  <div><span className="text-xs font-bold uppercase tracking-widest text-[#2E37A4]">DIGITAL PRESCRIPTIONS</span><h4 className="text-sm font-bold text-slate-900">{activePrescriptions.length} Issued</h4></div>
+                  <div><span className="text-xs font-bold uppercase tracking-wider text-[#2E37A4]">DIGITAL PRESCRIPTIONS</span><h4 className="text-sm font-bold text-slate-900">{activePrescriptions.length} Issued</h4></div>
                   <div className="flex items-center gap-2">
                     <label className="inline-flex h-8 items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-2.5 text-xs font-bold text-amber-900 hover:bg-amber-100 cursor-pointer">
                       <Camera className="size-3.5"/> {crmScanningRx?"Scanning...":"Scan Paper Rx"}
@@ -2527,7 +2527,7 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
 
               <div className="rounded-2xl border border-slate-200 bg-white p-4 space-y-3">
                 <div className="flex items-center justify-between gap-2">
-                  <div><span className="text-xs font-bold uppercase tracking-widest text-slate-400">CLINICAL DOCUMENTS</span><h4 className="text-sm font-bold text-slate-900">{activeDocuments.length} Files</h4></div>
+                  <div><span className="text-xs font-bold uppercase tracking-wider text-slate-600">CLINICAL DOCUMENTS</span><h4 className="text-sm font-bold text-slate-900">{activeDocuments.length} Files</h4></div>
                   <div className="flex items-center gap-2">
                     {activeDocuments.length>0&&(
                       <button
@@ -2629,7 +2629,7 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
               </div>
 
               <div className="rounded-2xl border border-slate-200 bg-white p-4 space-y-3">
-                <div><span className="text-xs font-bold uppercase tracking-widest text-slate-400">CLINICAL ENCOUNTERS</span><h4 className="text-sm font-bold text-slate-900">{clinicalTimeline.length} Visits</h4></div>
+                <div><span className="text-xs font-bold uppercase tracking-wider text-slate-600">CLINICAL ENCOUNTERS</span><h4 className="text-sm font-bold text-slate-900">{clinicalTimeline.length} Visits</h4></div>
                 {clinicalTimeline.length===0?<p className="text-xs text-slate-500">No clinical visit recorded yet.</p>:clinicalTimeline.map((item)=>(
                   <div key={item.id} className="rounded-xl border border-slate-100 bg-slate-50/70 p-3 text-xs space-y-2">
                     <div className="flex items-center justify-between"><b className="text-slate-900">{item.diagnosis||item.encounter_type.replaceAll("_"," ")}</b><span className="text-slate-400">{dateLabel(item.occurred_at)}</span></div>
@@ -2651,7 +2651,7 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
               </div>
 
               <div className="rounded-2xl border border-slate-200 bg-white p-4 space-y-3">
-                <div><span className="text-xs font-bold uppercase tracking-widest text-slate-400">APPOINTMENT HISTORY</span><h4 className="text-sm font-bold text-slate-900">{timeline.length} Bookings</h4></div>
+                <div><span className="text-xs font-bold uppercase tracking-wider text-slate-600">APPOINTMENT HISTORY</span><h4 className="text-sm font-bold text-slate-900">{timeline.length} Bookings</h4></div>
                 {timeline.length===0?<p className="text-xs text-slate-500">No linked appointments.</p>:timeline.map((item)=>(
                   <div key={item.id} className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50/70 p-3 text-xs">
                     <div><b className="text-slate-900">{item.service?.name||"Appointment"}</b><span className="block text-slate-500">{dateLabel(item.starts_at)} · {item.resource?.name||"Provider"}</span></div>
@@ -2668,7 +2668,7 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
               <PatientImmunizationPanel patientId={active.id} patientDob={active.date_of_birth}/>
               <div className="rounded-2xl border border-slate-200 bg-white p-4 space-y-3">
                 <div className="flex items-center justify-between">
-                  <div><span className="text-xs font-bold uppercase tracking-widest text-[#2E37A4]">VOICE AI FOLLOW-UPS</span><h4 className="text-sm font-bold text-slate-900">{voiceFollowups.length} Scheduled</h4></div>
+                  <div><span className="text-xs font-bold uppercase tracking-wider text-[#2E37A4]">VOICE AI FOLLOW-UPS</span><h4 className="text-sm font-bold text-slate-900">{voiceFollowups.length} Scheduled</h4></div>
                   <button type="button" onClick={()=>openMode("voice_followup")} className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-200 px-2.5 text-xs font-bold text-slate-700 cursor-pointer"><Phone className="size-3.5"/> Schedule</button>
                 </div>
                 {voiceFollowups.length===0?<p className="text-xs text-slate-500">No outbound voice follow-up scheduled yet.</p>:voiceFollowups.map((item)=>(
@@ -2693,7 +2693,7 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
               </div>
 
               <div className="rounded-2xl border border-slate-200 bg-white p-4 space-y-3">
-                <div><span className="text-xs font-bold uppercase tracking-widest text-slate-400">ENCOUNTER FOLLOW-UPS</span><h4 className="text-sm font-bold text-slate-900">{activeFollowUps.length} Pending</h4></div>
+                <div><span className="text-xs font-bold uppercase tracking-wider text-slate-600">ENCOUNTER FOLLOW-UPS</span><h4 className="text-sm font-bold text-slate-900">{activeFollowUps.length} Pending</h4></div>
                 {activeFollowUps.length===0?<p className="text-xs text-slate-500">No encounter follow-up pending.</p>:activeFollowUps.map((item)=>(
                   <div key={item.id} className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50 p-3 text-xs">
                     <div><b className="text-slate-900">{dateLabel(item.follow_up_at!)}</b><span className="block text-slate-500">{item.diagnosis||item.clinical_note}</span></div>
@@ -2704,7 +2704,7 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
 
               <div className="rounded-2xl border border-slate-200 bg-white p-4 space-y-3">
                 <div className="flex items-center justify-between">
-                  <div><span className="text-xs font-bold uppercase tracking-widest text-slate-400">CARE PLANS &amp; STAFF TASKS</span><h4 className="text-sm font-bold text-slate-900">{activeCarePlans.length} Plans · {activeTasks.length} Tasks</h4></div>
+                  <div><span className="text-xs font-bold uppercase tracking-wider text-slate-600">CARE PLANS &amp; STAFF TASKS</span><h4 className="text-sm font-bold text-slate-900">{activeCarePlans.length} Plans · {activeTasks.length} Tasks</h4></div>
                   <div className="flex gap-1.5">
                     {canManageFamily&&<button type="button" onClick={()=>openMode("care_plan")} className="h-8 rounded-lg border border-slate-200 px-2.5 text-xs font-bold text-slate-700 cursor-pointer">＋ Plan</button>}
                     <button type="button" onClick={()=>openMode("task")} className="h-8 rounded-lg border border-slate-200 px-2.5 text-xs font-bold text-slate-700 cursor-pointer">＋ Task</button>
@@ -2725,7 +2725,7 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
               </div>
 
               <div className="rounded-2xl border border-slate-200 bg-white p-4 space-y-2.5">
-                <div><span className="text-xs font-bold uppercase tracking-widest text-slate-400">CONSENT AUDIT LOG</span><h4 className="text-sm font-bold text-slate-900">{activeConsentEvents.length} Recorded Decisions</h4></div>
+                <div><span className="text-xs font-bold uppercase tracking-wider text-slate-600">CONSENT AUDIT LOG</span><h4 className="text-sm font-bold text-slate-900">{activeConsentEvents.length} Recorded Decisions</h4></div>
                 {activeConsentEvents.length===0?<p className="text-xs text-slate-500">No consent decision recorded yet.</p>:activeConsentEvents.map((item)=>(
                   <div key={item.id} className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50 px-3 py-2 text-xs">
                     <div><b className="text-slate-900">{item.consent_type==="marketing"?"Marketing":"Care reminders"}</b><span className="ml-2 text-slate-500">{dateLabel(item.captured_at)} · {item.source.replaceAll("_"," ")}</span></div>

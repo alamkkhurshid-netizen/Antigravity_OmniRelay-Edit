@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { CheckCircle2, Clock3, CreditCard, Mic2, ShieldCheck, Sparkles, Stethoscope, MessageSquare } from "lucide-react";
+import { CheckCircle2, Clock3, CreditCard, Mic2, ShieldCheck, Stethoscope, MessageSquare } from "lucide-react";
 import {
   ONBOARDING_PLAN_CARDS,
   planIncludesPayments,
@@ -67,7 +67,7 @@ export function LiveClinicSuiteCard({
             className="h-6 w-auto"
           />
           <span className="inline-flex items-center gap-1.5 rounded-full border border-[#18bfc5]/30 bg-[#18bfc5]/10 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#9decf0]">
-            <Sparkles className="size-3" /> Live Preview
+            <ShieldCheck className="size-3" /> Live Preview
           </span>
         </div>
 

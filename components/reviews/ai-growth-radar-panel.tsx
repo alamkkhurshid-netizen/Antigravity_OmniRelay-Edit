@@ -7,10 +7,10 @@ import {
   Globe,
   Loader2,
   MessageSquare,
+  Radar,
   RefreshCw,
   Send,
   ShieldAlert,
-  Sparkles,
   TrendingUp,
 } from "lucide-react";
 
@@ -377,7 +377,7 @@ export function AiGrowthRadarPanel({
             onClick={() => void runRadarAudit()}
             className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2 text-xs font-bold text-white hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
           >
-            {busy === "audit" ? <Loader2 className="size-3.5 animate-spin" /> : <Sparkles className="size-3.5" />}
+            {busy === "audit" ? <Loader2 className="size-3.5 animate-spin" /> : <Radar className="size-3.5" />}
             Run AI Visibility Radar
           </button>
         </div>

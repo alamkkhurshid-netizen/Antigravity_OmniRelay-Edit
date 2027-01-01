@@ -354,7 +354,7 @@ export function VaccineHubClient({
     <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6 space-y-6">
       <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-[#0F766E]">
+          <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#0F766E]">
             <Syringe className="size-3.5" /> HOSPITAL, CLINIC &amp; SOLO IMMUNIZATION HUB
           </span>
           <h1 className="mt-1 text-2xl font-extrabold text-slate-900">

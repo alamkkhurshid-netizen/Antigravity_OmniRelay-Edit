@@ -15,7 +15,7 @@ import {
   FileText, 
   ChevronDown, 
   ChevronUp,
-  Sparkles,
+  HeartHandshake,
   CheckCircle2,
   AlertCircle
 } from "lucide-react";
@@ -196,7 +196,7 @@ export function VoiceDashboard({
             <div className="space-y-1.5">
               <div className="flex items-center justify-between text-muted-foreground">
                 <span className="flex items-center gap-1.5">
-                  <Sparkles className="h-3.5 w-3.5 text-emerald-500" />
+                  <HeartHandshake className="h-3.5 w-3.5 text-emerald-600" />
                   Emotional Intelligence (EQ):
                 </span>
                 <span className="font-medium text-foreground capitalize">
@@ -233,7 +233,7 @@ export function VoiceDashboard({
                 className="text-xs h-7 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-500/10"
                 onClick={() => setIsWizardOpen(true)}
               >
-                Edit Receptionist →
+                Edit Receptionist
               </Button>
             </div>
           </CardContent>
@@ -284,7 +284,7 @@ export function VoiceDashboard({
             <div className="space-y-1.5">
               <div className="flex items-center justify-between text-muted-foreground">
                 <span className="flex items-center gap-1.5">
-                  <Sparkles className="h-3.5 w-3.5 text-blue-500" />
+                  <HeartHandshake className="h-3.5 w-3.5 text-blue-600" />
                   Emotional Intelligence (EQ):
                 </span>
                 <span className="font-medium text-foreground capitalize">

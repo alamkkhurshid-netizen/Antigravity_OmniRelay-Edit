@@ -4,13 +4,13 @@ import { useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
-  Bot,
   Check,
   Loader2,
   Play,
   Rocket,
   Shield,
-  Sparkles,
+  Terminal,
+  UsersRound,
   X,
 } from "lucide-react";
 
@@ -127,7 +127,7 @@ export function PremiumUpsell({
               isAllActive ? "bg-[#0F766E]" : "bg-[#2E37A4]"
             }`}
           >
-            <Sparkles className="size-5" />
+            <UsersRound className="size-5" />
           </div>
           <div>
             <h2 className="text-xl font-bold text-slate-900">
@@ -374,7 +374,7 @@ export function PremiumUpsell({
               onClick={() => setCtoOpen((o) => !o)}
               className="mt-6 flex w-full items-center justify-center gap-2 rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-slate-800 cursor-pointer"
             >
-              <Bot className="size-4" />
+              <Terminal className="size-4" />
               {ctoOpen ? "Close Super CTO" : "Ask Super CTO"}
             </button>
           ) : (

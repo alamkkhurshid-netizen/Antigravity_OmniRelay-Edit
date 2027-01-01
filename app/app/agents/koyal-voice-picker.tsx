@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
-import { Volume2, CheckCircle2, Sparkles, Loader2 } from "lucide-react";
+import { Volume2, CheckCircle2, Mic, Loader2 } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -97,7 +97,7 @@ export function KoyalVoicePicker({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <CardTitle className="text-base font-bold flex items-center gap-2">
-              <Sparkles className="h-4 w-4 text-teal-600" />
+              <Mic className="h-4 w-4 text-teal-600" />
               Koyal AI Voice Catalog ({voices.length} Voices)
             </CardTitle>
             <CardDescription className="text-xs mt-1">
