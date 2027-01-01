@@ -7,7 +7,7 @@ import s from "./journey.module.css";
 const moments = [
   ["Monday evening", "Meera finds the clinic", "Unclear booking details", "Local search · South Kolkata", "Connect local profile to reception", "Clinic", "Evening OPD inquiry", "Local profile · specialty, hours and booking"],
   ["8:40 PM", "She calls after closing", "Reception closed", "Meera’s incoming call", "Inbound voice agent checks availability and books", "Patient", "Tue · 9:30 AM confirmed", "WhatsApp confirmation"],
-  ["Before her first visit", "The clinic gives Meera a free SynthiCare Care Pass", "Family health records are scattered", "Paper prescriptions · lab PDFs", "Give the patient a digital family diary", "Patient", "Meera’s SynthiCare Care Pass", "A gift from her clinic · Free for the patient"],
+  ["Before her first visit", "The clinic gives Meera a free Synthycon Care Pass", "Family health records are scattered", "Paper prescriptions · lab PDFs", "Give the patient a digital family diary", "Patient", "Meera’s Synthycon Care Pass", "A gift from her clinic · Free for the patient"],
   ["Setting up her diary", "Meera keeps a separate history for each parent", "Past records are hard to retrieve", "Meera’s prescription · her father’s lab report", "Scan with OCR and file by family profile", "Patient", "Saved prescriptions and lab reports", "Ready for future reference and the relevant doctor’s review"],
   ["8:00 AM", "Her doctor gets the schedule", "Separate chamber diaries", "Meera’s 9:30 booking", "Send the morning roster", "Doctor", "Meera · 9:30 AM · Chamber 02", "Visiting doctor’s schedule"],
   ["Elsewhere in the clinic · Chamber 03", "A doctor cancels the evening session", "Patients are still expecting to see the doctor", "Evening roster · Chamber 03", "Cancel every affected booking and automatically notify each patient", "Patient", "Your evening appointment is cancelled", "An outbound voice agent calls each affected patient to offer the next available slots"],
@@ -15,13 +15,13 @@ const moments = [
   ["Meanwhile · another patient", "A cancellation opens a chair", "Afternoon slot empty", "2:00 PM cancellation", "Offer slot to the waitlist", "Clinic", "2:00 PM · replacement accepted", "Meera keeps her 9:30 visit"],
   ["Tuesday morning", "Meera arrives for her visit", "Arrival unseen in chamber", "Reception · token 08", "Sync the live queue", "Doctor", "Token 08 · Meera ready", "Chamber 02"],
   ["During consultation", "The test plan goes home", "Spoken instructions fade", "“Follow up after tests”", "Draft MoM → doctor approves", "Patient", "Follow up after tests", "Care Pass · approved MoM + Rx"],
-  ["Back at home", "Her prescription becomes a daily reminder", "Medication times are easy to forget", "Doctor-approved prescription", "Save the Rx and set medicine reminders", "Patient", "Medicine reminder in SynthiCare", "Original prescription stays in Meera’s diary"],
+  ["Back at home", "Her prescription becomes a daily reminder", "Medication times are easy to forget", "Doctor-approved prescription", "Save the Rx and set medicine reminders", "Patient", "Medicine reminder in Synthycon Care Pass", "Original prescription stays in Meera’s diary"],
   ["After the tests", "Her report gets reviewed", "Lab PDF awaiting review", "Meera adds her report to Care Pass", "Route to Doctor Easy View", "Doctor", "Current + prior results", "Compare readings · approve guidance"],
   ["After review", "Meera knows the next step", "Guidance still at clinic", "Doctor-approved message", "Deliver to Patient Easy View", "Patient", "Reviewed report + next steps", "Care Pass · post-visit communication"],
   ["Between visits", "A home reading reaches her doctor", "Reading stays in notebook", "Mon 08:15 · 126/82 mmHg", "Sync Meera’s Care Pass log", "Doctor", "Mon 08:15 · 126/82 mmHg", "BP · blood sugar · weight"],
   ["Time to return", "Meera books directly from her diary", "Which doctor did she visit?", "Connected doctors she visited · clinic details", "Book from a doctor profile or choose a doctor at the clinic", "Clinic", "Follow-up appointment booked", "Book, cancel or reschedule in Care Pass"],
   ["Return visit", "Her history arrives with her", "Prior details scattered", "Meera’s follow-up booking", "Bring her records into one view", "Doctor", "Prior MoM + reports + home trends", "Same patient · next consultation"],
-  ["Later that month", "The clinic adds a Saturday OPD", "New hours are only on the reception noticeboard", "Clinic uploads Saturday hours and doctor availability", "Publish the update and choose how to announce it", "Patient", "Saturday OPD · bookings open", "Clinic announcement in SynthyCare"],
+  ["Later that month", "The clinic adds a Saturday OPD", "New hours are only on the reception noticeboard", "Clinic uploads Saturday hours and doctor availability", "Publish the update and choose how to announce it", "Patient", "Saturday OPD · bookings open", "Clinic announcement in Synthycon Care Pass"],
   ["From announcement to appointment", "Meera books a Saturday visit for her father", "An announcement alone cannot reserve a slot", "Meera opens the clinic’s WhatsApp broadcast", "Check slots and book in WhatsApp", "Clinic", "Saturday · 10:00 AM confirmed", "Father’s appointment on the clinic roster"],
   ["After care", "The clinic hears how the visit went", "Feedback ends at the reception desk", "Meera completes her follow-up", "Request feedback by call or WhatsApp", "Clinic", "Meera’s feedback received", "Weekly and monthly feedback summaries"],
   ["Public feedback", "Meera shares her experience on Google", "Patients often forget to leave a review", "The clinic invites patients to leave an honest review", "Send an optional Google review link", "Clinic", "Meera chooses to post a Google review", "Her experience becomes visible to future patients"],
@@ -112,7 +112,7 @@ export function EcosystemJourneyPage() {
                   <h3>Saturday OPD · bookings open</h3>
                   <div>
                     {[
-                      ["SynthiCare broadcast", "Publish the clinic’s latest notice to all its patients in the app."],
+                      ["Synthycon Care Pass broadcast", "Publish the clinic’s latest notice to all its patients in the app."],
                       ["WhatsApp broadcast", "Send the announcement to subscribed patients with a booking link."],
                       ["Outbound voice agent", "Run a promotional calling campaign for patients who opted in to marketing calls."],
                     ].map(([channel, chAction]) => (
@@ -146,7 +146,7 @@ export function EcosystemJourneyPage() {
               {time === "Before her first visit" && (
                 <section className={s.pass} aria-label="Digital health diary">
                   <small>A gift from your clinic</small>
-                  <h3>SynthiCare Care Pass</h3>
+                  <h3>Synthycon Care Pass</h3>
                   <span>Meera’s family health diary · Free for patients</span>
                   <dl>
                     {[

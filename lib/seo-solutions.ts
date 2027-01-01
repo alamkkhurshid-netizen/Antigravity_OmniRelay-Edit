@@ -295,7 +295,7 @@ export const SEO_SOLUTIONS: Record<string, SolutionPageData> = {
           "Answers simultaneous patient enquiries in regional languages and books doctor slots without adding receptionist headcount.",
       },
       {
-        title: "Zero-Login SynthyCare Pass",
+        title: "Zero-Login Synthycon Care Pass",
         description:
           "Patients access QR arrival tokens, 2-page Digital Rx PDFs, pill alarms, and clinic maps right on mobile.",
       },

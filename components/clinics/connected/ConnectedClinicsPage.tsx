@@ -244,7 +244,7 @@ export function ConnectedClinicsPage() {
 
         <section className={styles.care} id="care">
           <div className={styles.careHeading}>
-            <span className={styles.eyebrow}>SYNTHICARE · A GIFT FROM THE CLINIC</span>
+            <span className={styles.eyebrow}>SYNTHYCON · A GIFT FROM THE CLINIC</span>
             <h2>Meera leaves with more than a prescription.</h2>
             <p>
               Her free Care Pass is a family health diary. It connects appointments, medicines,
@@ -253,7 +253,7 @@ export function ConnectedClinicsPage() {
           </div>
           <div className={styles.careDisplays}>
             <article className={styles.patientApp}>
-              <span>SYNTHICARE · FAMILY</span>
+              <span>SYNTHYCON · FAMILY</span>
               <h3>Health, held together.</h3>
               <div className={styles.family}>
                 <b>Meera</b>
@@ -321,7 +321,7 @@ export function ConnectedClinicsPage() {
               <small>SHARE</small>
               <strong>Clinic announcements</strong>
               <p>
-                Reach connected patients through SynthiCare, opted-in WhatsApp and outbound voice.
+                Reach connected patients through Synthycon Care Pass, opted-in WhatsApp and outbound voice.
               </p>
             </div>
             <div>

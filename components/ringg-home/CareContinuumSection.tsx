@@ -90,7 +90,7 @@ const PILLARS: PillarConfig[] = [
   {
     id: 3,
     num: "03",
-    title: "SynthyCare Patient Companion",
+    title: "Synthycon Patient Companion",
     subtitle: "3D AI Companion, morning/medicine voice calls & Care Pass",
     chips: ["Care Pass (₹249/mo · ₹0 clinic)", "3D Companion", "2-Call AI Loop"],
     liveSentence:

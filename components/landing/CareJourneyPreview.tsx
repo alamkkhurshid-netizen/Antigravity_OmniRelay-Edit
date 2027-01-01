@@ -11,7 +11,7 @@ const STAGES = [
     badge: "8:40 PM · Before Visit",
     title: "After-hours call becomes a confirmed booking + free Care Pass",
     gap: "Reception closed & paper prescriptions scattered",
-    action: "AI voice books Tue 9:30 AM and gifts Meera a free SynthiCare family diary with OCR scanning",
+    action: "AI voice books Tue 9:30 AM and gifts Meera a free Synthycon family diary with OCR scanning",
     reaches: "Patient + Doctor · Confirmed slot & organized family history",
   },
   {
@@ -47,7 +47,7 @@ const STAGES = [
     badge: "Growth Loop",
     title: "Saturday OPD broadcasts, honest reviews & AI search discovery",
     gap: "New OPD hours stay on a noticeboard and happy visits go unshared",
-    action: "Broadcasts across SynthiCare, WhatsApp & voice, post-visit Google review nudges, and SEO/GEO tracking",
+    action: "Broadcasts across Synthycon Care Pass, WhatsApp & voice, post-visit Google review nudges, and SEO/GEO tracking",
     reaches: "Clinic · Repeat visits & next local family inquiry",
   },
 ];
