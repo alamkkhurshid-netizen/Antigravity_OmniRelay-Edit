@@ -249,7 +249,8 @@ export async function POST(req: NextRequest) {
         p_expires_at: new Date(Date.now() + 10 * 60 * 1000).toISOString(),
       });
       if (nonceErr) {
-        console.warn("[Voice Webhook] Durable nonce check unavailable:", nonceErr.message);
+        console.error("[Voice Webhook] Durable nonce check unavailable (failing closed):", nonceErr.message);
+        return NextResponse.json({ error: "Replay protection unavailable" }, { status: 503 });
       } else if (consumed === false) {
         console.warn("[Voice Webhook] Cross-instance replay blocked for event:", eventId ? eventId : "(sig-redacted)");
         return NextResponse.json({ error: "Duplicate webhook event rejected" }, { status: 409 });
