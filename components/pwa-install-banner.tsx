@@ -112,7 +112,7 @@ export function PwaInstallBanner() {
   if (!visible && !manualHelpOpen) return null;
 
   return (
-    <div className="fixed bottom-4 left-1/2 z-40 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 rounded-2xl border border-slate-700/80 bg-[#0b192c]/95 px-4 py-3 text-white shadow-2xl backdrop-blur-md">
+    <div className="fixed bottom-20 left-4 z-40 w-[calc(100%-2rem)] max-w-sm rounded-2xl border border-slate-700/80 bg-[#0b192c]/95 px-4 py-3 text-white shadow-lg backdrop-blur-md lg:bottom-4 lg:left-64">
       <div className="flex items-start gap-3">
         <div className="grid size-10 shrink-0 place-items-center rounded-xl border border-emerald-400/30 bg-emerald-500/20 text-emerald-400">
           {manualHelpOpen && !deferredPrompt ? <Smartphone className="size-5" /> : <Download className="size-5" />}

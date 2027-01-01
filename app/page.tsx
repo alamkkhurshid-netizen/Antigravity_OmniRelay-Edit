@@ -28,17 +28,17 @@ import {
 
 export const metadata: Metadata = {
   title: {
-    absolute: "Synthycon — AI Voice, WhatsApp & GEO Revenue Engine",
+    absolute: "Synthycon: AI Voice, WhatsApp & GEO Revenue Engine",
   },
   description:
-    "24/7 AI voice agent, 0% markup WhatsApp, Consultation MOM, pediatric vaccines & GEO AI Search Radar—the revenue engine for clinics and service teams.",
+    "24/7 AI voice agent, 0% markup WhatsApp, Consultation MOM, pediatric vaccines & GEO AI Search Radar: the revenue engine for clinics and service teams.",
   alternates: {
     canonical: "/",
   },
   openGraph: {
-    title: "Synthycon — AI Voice, WhatsApp & GEO Revenue Engine",
+    title: "Synthycon: AI Voice, WhatsApp & GEO Revenue Engine",
     description:
-      "24/7 AI voice agent, 0% markup WhatsApp, Consultation MOM, pediatric vaccines & GEO AI Search Radar—the revenue engine for clinics and service teams.",
+      "24/7 AI voice agent, 0% markup WhatsApp, Consultation MOM, pediatric vaccines & GEO AI Search Radar: the revenue engine for clinics and service teams.",
     url: "/",
     type: "website",
     images: [
@@ -46,7 +46,7 @@ export const metadata: Metadata = {
         url: "/og-synthycon-home.png",
         width: 1200,
         height: 630,
-        alt: "Synthycon — Outcome-Led Revenue Growth Engine with AI Voice Agents, WhatsApp & GEO",
+        alt: "Synthycon: Outcome-Led Revenue Growth Engine with AI Voice Agents, WhatsApp & GEO",
       },
     ],
   },
@@ -155,7 +155,7 @@ const homeGraph = graph([
     "@type": "WebPage",
     "@id": `${SITE}/#webpage`,
     url: SITE,
-    name: "Synthycon — AI Voice, WhatsApp & GEO Revenue Engine",
+    name: "Synthycon: AI Voice, WhatsApp & GEO Revenue Engine",
     isPartOf: ref(SITE_ID),
     about: ref(ORG_ID),
     primaryImageOfPage: ref(`${SITE}/#logo`),
@@ -206,7 +206,7 @@ const homeGraph = graph([
         name: "Which languages does Synthycon's AI Voice Agent support?",
         acceptedAnswer: {
           "@type": "Answer",
-          text: "Maya speaks natural Indian English, Hindi/Hinglish, and Bengali/Banglish live out of the box—and additional regional Indian or international language packs can be configured per clinic on request.",
+          text: "Maya speaks natural Indian English, Hindi/Hinglish, and Bengali/Banglish live out of the box, and additional regional Indian or international language packs can be configured per clinic on request.",
         },
       },
       {
@@ -214,7 +214,7 @@ const homeGraph = graph([
         name: "Do you charge any markup on WhatsApp Business API messages?",
         acceptedAnswer: {
           "@type": "Answer",
-          text: "No. Synthycon charges 0% WhatsApp API markup — you connect your official Meta WhatsApp Business Account directly and pay Meta's standard rates with zero platform surcharge.",
+          text: "No. Synthycon charges 0% WhatsApp API markup. You connect your official Meta WhatsApp Business Account directly and pay Meta's standard rates with zero platform surcharge.",
         },
       },
       {
@@ -246,7 +246,7 @@ const homeGraph = graph([
         name: "Is Synthycon a medical device under CDSCO rules?",
         acceptedAnswer: {
           "@type": "Answer",
-          text: "No. Synthycon handles administrative workflows—appointment booking, reminders, consultation MOM transcription for doctor review, vaccination follow-ups, and reception operations. It does not diagnose, triage, interpret reports, or recommend treatment.",
+          text: "No. Synthycon handles administrative workflows: appointment booking, reminders, consultation MOM transcription for doctor review, vaccination follow-ups, and reception operations. It does not diagnose, triage, interpret reports, or recommend treatment.",
         },
       },
     ],

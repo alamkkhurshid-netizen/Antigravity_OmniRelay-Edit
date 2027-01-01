@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import Image from "next/image";
-import { Zap, User, Mic, MessageSquare, Sparkles, ArrowRight } from "lucide-react";
+import { Zap, User, Mic, MessageSquare, ArrowRight } from "lucide-react";
+import { MedicalIcon } from "@/components/icons/medical";
 
 const HIGHLIGHT_CLASSES = [
   "text-[#C2410C] font-semibold",
@@ -66,7 +67,7 @@ const CONTEXT_TURNS: MultilingualTurn[] = [
     badgeClass: "bg-orange-50 text-[#C2410C] border-orange-200",
     incoming: "“कल सुबह 11 बजे डॉ. सेन का स्लॉट मिलेगा?”",
     incomingGloss: "Caller asks in Hindi for tomorrow 11 AM slot",
-    reply: "“जी हाँ, कल सुबह 11:30 AM का स्लॉट बुक हो गया है — WhatsApp भेज दिया।”",
+    reply: "“जी हाँ, कल सुबह 11:30 AM का स्लॉट बुक हो गया है। WhatsApp भेज दिया।”",
     replyGloss: "Synthycon understands & replies in Hindi + confirms slot",
     channel: "Voice Call + WhatsApp",
   },
@@ -76,7 +77,7 @@ const CONTEXT_TURNS: MultilingualTurn[] = [
     badgeClass: "bg-emerald-50 text-[#15803D] border-emerald-200",
     incoming: "“কাল সকালে ডাঃ সেনগুপ্তর অ্যাপয়েন্টমেন্ট পাওয়া যাবে?”",
     incomingGloss: "Caller asks in Bengali for tomorrow morning OPD",
-    reply: "“হ্যাঁ, কাল সকাল ১১:৩০-এ আপনার স্লট কনফার্ম হয়েছে — Care Pass পাঠিয়ে দিলাম।”",
+    reply: "“হ্যাঁ, কাল সকাল ১১:৩০-এ আপনার স্লট কনফার্ম হয়েছে। Care Pass পাঠিয়ে দিলাম।”",
     replyGloss: "Same-language Bengali response + instant Care Pass",
     channel: "Voice Call + Care Pass",
   },
@@ -96,7 +97,7 @@ const CONTEXT_TURNS: MultilingualTurn[] = [
     badgeClass: "bg-teal-50 text-teal-800 border-teal-200",
     incoming: "“நாளை காலை 11 மணிக்கு மருத்துவரை பார்க்க முடியுமா?”",
     incomingGloss: "Caller asks in Tamil for doctor consultation",
-    reply: "“நிச்சயமாக, நாளை 11:30 AM நேரம் உறுதி செய்யப்பட்டது — WhatsApp அனுப்பியுள்ளோம்.”",
+    reply: "“நிச்சயமாக, நாளை 11:30 AM நேரம் உறுதி செய்யப்பட்டது. WhatsApp அனுப்பியுள்ளோம்.”",
     replyGloss: "Instant Tamil understanding + confirmed booking",
     channel: "Voice Call + WhatsApp",
   },
@@ -160,7 +161,7 @@ export function TechStackSection() {
             Natural patient conversations, built for India &amp; global clinics.
           </h2>
           <p className="text-sm sm:text-base text-gray-600 leading-relaxed">
-            Patients speak naturally in English, Hindi/Hinglish, or Bengali/Banglish live—Maya detects the language mid-sentence and books verified doctor slots with zero “Press 1” phone menus.
+            Patients speak naturally in English, Hindi/Hinglish, or Bengali/Banglish live. Maya detects the language mid-sentence and books verified doctor slots with zero “Press 1” phone menus.
           </p>
         </div>
 
@@ -172,7 +173,7 @@ export function TechStackSection() {
                 Native Indian &amp; Global Multilingual Fluency
               </h3>
               <p className="text-sm text-gray-600">
-                Live out of the box in English, Hindi &amp; Bengali—with additional Indian &amp; international packs configured on clinic request.
+                Live out of the box in English, Hindi &amp; Bengali, with additional Indian &amp; international packs configured on clinic request.
               </p>
             </div>
 
@@ -291,14 +292,14 @@ export function TechStackSection() {
             <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
               <div className="space-y-1 max-w-xl">
                 <div className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#0F766E]">
-                  <Sparkles className="w-3.5 h-3.5" />
+                  <MedicalIcon name="patient-portal" size={14} />
                   Bidirectional Multilingual Memory
                 </div>
                 <h3 className="text-lg font-semibold text-gray-950">
                   Unified Cross-Channel Context
                 </h3>
                 <p className="text-xs sm:text-sm text-gray-600">
-                  Every call and WhatsApp chat updates one live patient profile—Maya remembers context and replies in the caller’s exact language.
+                  Every call and WhatsApp chat updates one live patient profile. Maya remembers context and replies in the caller’s exact language.
                 </p>
               </div>
 

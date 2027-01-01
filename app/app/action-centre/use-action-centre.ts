@@ -89,7 +89,7 @@ export function useActionCentre({
   const routine=useMemo(()=>[
     {label:"Medication and care reminders",count:releasable.length+automaticCare.length,detail:`${releasable.length} ready for release · ${automaticCare.length} already automatic`,tone:"care"},
     {label:"Appointment lifecycle messages",count:automaticAppointments.length,detail:"Confirmation, reminder, reschedule and follow-up events due now",tone:"appointment"},
-    {label:"Human review retained",count:exceptions.length,detail:"Clinical, consent or delivery exceptions are never batch-sent",tone:"exception"},
+    {label:"Human review retained",count:exceptions.length,detail:"Priority, consent or delivery exceptions are never batch-sent",tone:"exception"},
   ],[releasable.length,automaticCare.length,automaticAppointments.length,exceptions.length]);
 
   const deployable=releasable.length;

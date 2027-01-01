@@ -32,10 +32,14 @@ export function SecuritySection() {
           Enterprise-Grade Security &amp; Patient Data Isolation
         </h2>
         <p className="text-sm text-slate-600 leading-relaxed max-w-3xl mx-auto">
-          Your clinic and customer records remain 100% yours. Synthycon enforces strict PostgreSQL
-          tenant isolation (RLS), DPDP consent tracking, dial-time TRAI NDNC scrubbing, and PCI-DSS
-          payments via Razorpay &amp; Cashfree.{" "}
-          <strong className="text-[#071426]">Your data never trains public models.</strong>
+          Your clinic and customer records remain 100% yours. Synthycon runs on Supabase, Vercel,
+          Plivo, Razorpay &amp; Cashfree (infrastructure partners carrying SOC 2 Type II / ISO 27001
+          / PCI-DSS certifications) and enforces PostgreSQL RLS, DPDP consent tracking, and
+          dial-time TRAI NDNC scrubbing.{" "}
+          <strong className="text-[#071426]">
+            Synthycon itself is not yet independently SOC 2 / ISO certified and does not issue HIPAA
+            BAAs. Your data never trains public models.
+          </strong>
         </p>
 
         <div className="mt-8 grid grid-cols-2 sm:grid-cols-4 gap-4 items-center justify-items-center">

@@ -10,7 +10,7 @@ const LEGACY_ITEMS = [
 
 const SYNTHYCON_ITEMS = [
   "Natural EN · HI · BN Voice AI grounded in your live CRM",
-  "0% WhatsApp API markup — pay official Meta rates directly",
+  "0% WhatsApp API markup: pay official Meta rates directly",
   "Flat monthly INR plans with unlimited doctors included",
   "Unified Booking, 2-Page Digital Rx, Care Pass & 5★ Reviews",
 ];

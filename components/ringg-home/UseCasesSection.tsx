@@ -15,7 +15,6 @@ import {
   FileText,
   Clock,
   PhoneForwarded,
-  Sparkles,
   CheckCircle2,
   ArrowRight,
   Loader2,
@@ -61,7 +60,7 @@ const USE_CASES: Record<TabKey, UseCaseItem[]> = {
       previewHeader: "IVF & Fertility Desk",
       previewLang: "Bengali · Ad Lead Pickup",
       dialogue: [
-        { speaker: "maya", text: "Nomoshkar! Saw your fertility consultation request — prefer Salt Lake or South Kolkata centre?" },
+        { speaker: "maya", text: "Nomoshkar! Saw your fertility consultation request. Prefer Salt Lake or South Kolkata centre?" },
         { speaker: "caller", text: "Salt Lake branch, ei week-er Friday bikal hole bhalo hoy." },
         { speaker: "maya", text: "Friday 4:30 PM confirmed with our senior specialist. Sharing the clinic map and checklist on WhatsApp." },
       ],
@@ -75,7 +74,7 @@ const USE_CASES: Record<TabKey, UseCaseItem[]> = {
       previewHeader: "Procedure Inquiry Desk",
       previewLang: "Voice + Pre-Visit Guide",
       dialogue: [
-        { speaker: "maya", text: "Hello! Saw your dental implant enquiry — would you like tomorrow's specialist evaluation slot and fee breakdown?" },
+        { speaker: "maya", text: "Hello! Saw your dental implant enquiry. Would you like tomorrow's specialist evaluation slot and fee breakdown?" },
         { speaker: "caller", text: "Yes, evening around 6 PM works if Dr. Sen is available." },
         { speaker: "maya", text: "Confirmed for tomorrow 6:00 PM! Sending your clinic pin and estimate PDF on WhatsApp right now." },
       ],
@@ -147,7 +146,7 @@ const USE_CASES: Record<TabKey, UseCaseItem[]> = {
       previewHeader: "Recall Automation",
       previewLang: "TRAI Hygiene Clean",
       dialogue: [
-        { speaker: "maya", text: "Hi! Your 6-month dental checkup is due next week — want me to reserve Saturday morning for you?" },
+        { speaker: "maya", text: "Hi! Your 6-month dental checkup is due next week. Want me to reserve Saturday morning for you?" },
         { speaker: "caller", text: "Sure, 11 AM works." },
         { speaker: "maya", text: "Reserved Saturday 11:00 AM! Confirmation sent on WhatsApp." },
       ],
@@ -321,7 +320,7 @@ export function UseCasesSection() {
               </h2>
             </div>
             <p className="text-sm text-gray-600 leading-relaxed">
-              Live out of the box for clinics, hospitals &amp; diagnostics — and customizable for hospitality, retail, and multi-branch service teams.
+              Live out of the box for clinics, hospitals &amp; diagnostics, and customizable for hospitality, retail, and multi-branch service teams.
             </p>
 
             <div
@@ -443,7 +442,7 @@ export function UseCasesSection() {
                         : "text-gray-600 hover:text-gray-950"
                     }`}
                   >
-                    <Sparkles className="w-3 h-3" />
+                    <PhoneCall className="w-3 h-3" />
                     Build Custom Voice Flow
                   </button>
                 </div>
@@ -506,7 +505,7 @@ export function UseCasesSection() {
                         Need a custom Synthycon Voice flow for your business?
                       </div>
                       <div className="text-xs text-gray-500">
-                        Share your routing rules, languages &amp; CRM — we build it for you.
+                        Share your routing rules, languages &amp; CRM, and we build it for you.
                       </div>
                     </div>
                     <button
@@ -525,14 +524,14 @@ export function UseCasesSection() {
                     <div className="space-y-5">
                       <div className="space-y-1.5">
                         <div className="inline-flex items-center gap-1.5 rounded-full bg-teal-50 border border-teal-200 px-2.5 py-0.5 text-xs font-semibold text-teal-800">
-                          <Sparkles className="w-3 h-3" />
+                          <PhoneCall className="w-3 h-3" />
                           Custom Workflow Architecture
                         </div>
                         <h3 className="text-xl font-semibold tracking-tight text-gray-950">
                           Build your custom Synthycon Voice flow
                         </h3>
                         <p className="text-xs text-gray-500 leading-relaxed">
-                          Tell us your industry, languages, and target workflow (bookings, recalls, orders, or support) — our engineering team configures it directly on top of your existing tools.
+                          Tell us your industry, languages, and target workflow (bookings, recalls, orders, or support). Our engineering team configures it directly on top of your existing tools.
                         </p>
                       </div>
 

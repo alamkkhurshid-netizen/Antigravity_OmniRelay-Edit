@@ -28,7 +28,7 @@ const CHANNEL_WORKFLOWS: Record<ChannelKey, ChannelWorkflowConfig> = {
     badge: "PSTN + WhatsApp Call",
     title: "24/7 Multilingual Phone & WhatsApp Calling",
     subtitle:
-      "Maya picks up inbound calls, dials reminders, qualifies ad clicks, and hands off seamlessly.",
+      "Maya picks up inbound calls, dials reminders, qualifies ad clicks, and hands off to reception with full call context.",
     bullets: [
       "Auto-switches across English, Hindi, Bengali & regional accents",
       "Real-time slot verification before confirming appointments",

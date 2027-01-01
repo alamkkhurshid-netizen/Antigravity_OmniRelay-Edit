@@ -55,7 +55,7 @@ export function PriorityReviewQueue({
         </div>
         <div className="flex items-center gap-2">
           <span className="rounded-full bg-rose-50 px-2.5 py-0.5 text-xs font-bold text-rose-700 border border-rose-200/60">
-            {exceptions.length} items
+            {exceptions.length} {exceptions.length === 1 ? "item" : "items"}
           </span>
         </div>
       </header>

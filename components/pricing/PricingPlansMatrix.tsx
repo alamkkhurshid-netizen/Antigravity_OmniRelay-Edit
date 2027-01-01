@@ -11,9 +11,9 @@ import {
   Minus,
   Plus,
   ShieldCheck,
-  Sparkles,
   Stethoscope,
 } from "lucide-react";
+import { MedicalIcon } from "@/components/icons/medical";
 import { GlareHover, MagicCard, NumberTicker } from "@/components/ui/magic-blocks";
 
 type CurrencyCode = "INR" | "USD";
@@ -548,7 +548,7 @@ export function PricingPlansMatrix() {
               </span>
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-1.5 text-xs sm:text-[13px] font-semibold text-slate-950">
-                  <Sparkles className="h-3.5 w-3.5 text-[#4F46E5]" />
+                  <MedicalIcon name="health-dashboard" size={14} className="text-[#4F46E5]" />
                   <span>Add AI Search (GEO/AEO) &amp; Google Maps Autopilot</span>
                   <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
                     {currency === "INR" ? "Save ₹1,000–₹1,500/mo" : "Save $14–$19/mo"}
@@ -784,7 +784,7 @@ export function PricingPlansMatrix() {
                 Complete Plan Deliverables Breakdown
               </h3>
               <p className="text-xs text-gray-600 mt-0.5">
-                Exact capabilities included in every Phase 1 plan — zero hidden add-ons for doctors or reminders.
+                Exact capabilities included in every Phase 1 plan, with zero hidden add-ons for doctors or reminders.
               </p>
             </div>
             <span className="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-[11px] font-semibold text-emerald-800 self-start sm:self-auto">
@@ -1015,7 +1015,7 @@ export function PricingPlansMatrix() {
                   </span>
                 </div>
                 <p className="mt-1.5 text-sm text-gray-600 leading-relaxed">
-                  For specialists practicing across multiple linked polyclinics or hospitals — includes your portable DOC-ID schedule, cross-clinic slot lock, and 8:00 AM sitting alerts.
+                  For specialists practicing across multiple linked polyclinics or hospitals. Includes your portable DOC-ID schedule, cross-clinic slot lock, and 8:00 AM sitting alerts.
                 </p>
               </div>
             </div>
@@ -1049,7 +1049,7 @@ export function PricingPlansMatrix() {
                 </div>
                 <p className="mt-1.5 text-sm text-gray-600 leading-relaxed">
                   Normally {currency === "INR" ? "₹249/month (₹2,988/year)" : "$3/month"}, unlocked{" "}
-                  {symbol}0 for registered patients of active Synthycon clinics — includes 2-Page Digital Rx, offline pill alarms, 3D companion AI reminder calls, Consultation MOM summaries, and doctor-controlled follow-up.
+                  {symbol}0 for registered patients of active Synthycon clinics. Includes 2-Page Digital Rx, offline pill alarms, 3D companion AI reminder calls, Consultation MOM summaries, and doctor-controlled follow-up.
                 </p>
               </div>
             </div>

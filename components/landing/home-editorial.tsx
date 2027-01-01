@@ -24,12 +24,12 @@ import {
   Search,
   Server,
   ShieldCheck,
-  Sparkles,
   TrendingUp,
   UserCheck,
   Users,
   Zap,
 } from "lucide-react";
+import { MedicalIcon } from "@/components/icons/medical";
 import { Logo } from "./shared";
 
 const SERIF = "font-[family-name:var(--font-editorial)]";
@@ -94,7 +94,7 @@ export function EditorialNavbar() {
               href="/login?mode=signup"
               className="inline-flex items-center justify-center px-5 h-11 rounded-xl bg-[#F97316] !text-white text-sm font-semibold"
             >
-              Get Started
+              Start Free Trial
             </Link>
           </div>
         </nav>
@@ -116,7 +116,7 @@ export function EditorialNavbar() {
             href="/login?mode=signup"
             className="hidden lg:inline-flex items-center gap-1.5 justify-center px-4 h-10 rounded-xl bg-[#F97316] hover:bg-[#EA580C] !text-white text-sm font-semibold transition-colors shadow-sm"
           >
-            Get Started
+            Start Free Trial
             <ArrowRight className="w-3.5 h-3.5" />
           </Link>
           <button
@@ -165,7 +165,7 @@ export function EditorialHero() {
               </h1>
               <p className="text-sm sm:text-base text-slate-300 leading-relaxed max-w-lg mb-6">
                 Powered by <strong className="text-white">Synthycon Voice</strong> and{" "}
-                <strong className="text-white">Synthycon Flow</strong> — automating 24/7
+                <strong className="text-white">Synthycon Flow</strong>: automating 24/7
                 multilingual calls, WhatsApp bookings, follow-ups, payments and growth across
                 industries.
               </p>
@@ -305,7 +305,7 @@ export function ProductExperienceSection() {
           </h2>
           <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
             See how Synthycon helps a business handle a patient enquiry, book a doctor-verified
-            slot and keep the patient informed — all automatically.
+            slot and keep the patient informed, all automatically.
           </p>
         </div>
 
@@ -440,7 +440,7 @@ const CAPABILITIES = [
     desc: "Deposits, online UPI/card payment links and instant 18% GST receipts.",
   },
   {
-    icon: Sparkles,
+    icon: Check,
     color: "text-[#16A34A] bg-[#16A34A]/10",
     title: "Weekly Call Audit",
     desc: "Human-approved weekly prompt and phonetic name updates from real call reviews.",
@@ -630,17 +630,17 @@ export function CarePassEditorialSection() {
         <div className="grid lg:grid-cols-12 gap-8 items-center">
           <div className="lg:col-span-6 space-y-4">
             <span className="inline-flex items-center gap-2 rounded-full border border-[#F97316]/30 bg-[#F97316]/10 px-3.5 py-1 text-[11px] font-bold uppercase tracking-wider text-[#C2410C]">
-              <Sparkles className="w-3.5 h-3.5" />
+              <MedicalIcon name="care-team" size={14} />
               Complimentary Patient Retention Service
             </span>
             <h2 className={`${SERIF} text-3xl sm:text-4xl font-bold text-[#0B1F3A] leading-tight`}>
               Gift Every Patient a{" "}
-              <span className="text-[#F97316] italic">₹2,988/Year Care Pass</span> — Free for 12 Months.
+              <span className="text-[#F97316] italic">₹2,988/Year Care Pass</span>, Free for 12 Months.
             </h2>
             <p className="text-sm text-slate-600 leading-relaxed max-w-xl">
               Instead of sending patients home with a paper slip, gift them an exclusive,
               clinic-invited <strong className="text-[#0B1F3A]">₹2,988/year digital Care Pass</strong>{" "}
-              at zero cost to them — syncing prescriptions, lab reports, doctor remarks, daily
+              at zero cost to them: syncing prescriptions, lab reports, doctor remarks, daily
               habits, and bookings directly with your CRM.
             </p>
             <div className="flex flex-wrap items-center gap-3 pt-1">
@@ -896,7 +896,7 @@ export function FinalCtaBand() {
             href="/login?mode=signup"
             className="inline-flex items-center justify-center px-6 h-12 rounded-xl border border-white/25 bg-white/5 hover:bg-white/10 text-white text-sm font-semibold transition-colors"
           >
-            Get Started
+            Start Free Trial
           </Link>
         </div>
       </div>

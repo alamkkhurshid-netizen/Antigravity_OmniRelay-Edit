@@ -9,7 +9,7 @@ export function FooterSection() {
           <Logo reverse />
           <p className="text-xs text-slate-400 leading-relaxed max-w-sm">
             Multilingual AI Voice Receptionist (Maya on Myna Voice Engine), Zero-Markup WhatsApp Automation, Digital Rx &amp;
-            Patient Care Pass OS — built in India for clinics and service businesses.
+            Patient Care Pass OS, built in India for clinics and service businesses.
           </p>
           <div className="inline-flex w-fit items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-[11px] font-semibold text-emerald-300">
             <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />

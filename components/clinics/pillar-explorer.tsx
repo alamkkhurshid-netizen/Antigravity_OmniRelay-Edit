@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronDown, CheckCircle2, Sparkles } from "lucide-react";
+import { ChevronDown, CheckCircle2 } from "lucide-react";
+import { MedicalIcon } from "@/components/icons/medical";
 import { CLINIC_PILLARS } from "@/lib/clinic-pillars-data";
 
 export function PillarExplorer() {
@@ -13,11 +14,11 @@ export function PillarExplorer() {
       <div className="max-w-6xl mx-auto">
         <div className="text-center max-w-3xl mx-auto">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-[#087fb9]/10 px-3 py-1 text-[11px] font-bold uppercase tracking-widest text-[#087fb9]">
-            <Sparkles className="h-3.5 w-3.5" />
+            <MedicalIcon name="health-dashboard" size={14} />
             Complete 6-Pillar Clinic OS
           </span>
           <h2 className="mt-3 text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight">
-            Everything Your Clinic Needs — What, Why &amp; How It Delivers ROI
+            Everything Your Clinic Needs: What, Why &amp; How It Delivers ROI
           </h2>
           <p className="mt-3 text-slate-600 text-sm sm:text-base">
             Explore all 6 pillars powering modern Indian clinics, polyclinics, and multi-specialty hospitals.
@@ -118,7 +119,7 @@ export function PillarExplorer() {
             {CLINIC_PILLARS.map((pillar) => (
               <div key={pillar.id}>
                 <h4 className="text-sm font-extrabold uppercase tracking-wider text-[#087fb9]">
-                  {pillar.label} — {pillar.headline}
+                  {pillar.label}: {pillar.headline}
                 </h4>
                 <div className="mt-2 overflow-x-auto rounded-xl border border-slate-200">
                   <table className="w-full text-left text-xs">

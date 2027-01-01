@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowRight, ChevronDown, Sparkles } from "lucide-react";
+import { ArrowRight, ChevronDown } from "lucide-react";
+import { MedicalIcon } from "@/components/icons/medical";
 
 const CARE_PASS_HIGHLIGHTS = [
   {
@@ -46,17 +47,17 @@ export function CarePassShowcaseSection() {
         <div className="grid lg:grid-cols-12 gap-8 items-center">
           <div className="lg:col-span-6 space-y-4">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-[#087fb9]/10 px-3 py-1 text-[11px] font-bold uppercase tracking-widest text-[#087fb9]">
-              <Sparkles className="h-3.5 w-3.5" />
+              <MedicalIcon name="care-team" size={14} />
               Complimentary Patient Retention Service
             </span>
             <h2 className="text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight leading-tight">
               Gift Every Patient a{" "}
-              <span className="text-[#087fb9]">₹2,988/Year Care Pass</span> — Free for 12 Months.
+              <span className="text-[#087fb9]">₹2,988/Year Care Pass</span>, Free for 12 Months.
             </h2>
             <p className="text-sm sm:text-base text-slate-600 leading-relaxed max-w-xl">
               Instead of sending patients home with a paper slip, gift them an exclusive,
               clinic-invited <strong className="text-slate-900">₹2,988/year digital Care Pass</strong>{" "}
-              at zero cost to them — syncing prescriptions, lab reports, doctor remarks, daily
+              at zero cost to them: syncing prescriptions, lab reports, doctor remarks, daily
               habits, and bookings directly with your CRM.
             </p>
             <div className="flex flex-wrap items-center gap-3 pt-1">

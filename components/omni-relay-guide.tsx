@@ -775,7 +775,7 @@ export function SynthyconGuide({
           setOpen(true);
           setNudgeBubble("");
         }}
-        aria-label={isOnboardingPage ? "Open Aarav Onboarding Manager" : "AI Copilot & Guide — Open Synthycon Guide"}
+        aria-label={isOnboardingPage ? "Open Aarav Onboarding Manager" : "AI Copilot & Guide: Open Synthycon Guide"}
       >
         {isOnboardingPage ? (
           <AaravBubbleMark className="size-6 shrink-0" />

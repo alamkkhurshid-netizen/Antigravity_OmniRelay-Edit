@@ -19,7 +19,7 @@ const DELIVERABLES = [
   {
     key: "HUMAN HANDOFF",
     title: "Shared Team Inbox & Warm Call Transfer",
-    desc: "When a caller needs urgent help or a receptionist, Maya bridges the call straight to your desk phone and halts AI minute billing—while keeping full transcripts in your shared CRM.",
+    desc: "When a caller needs urgent help or a receptionist, Maya bridges the call straight to your desk phone and halts AI minute billing while keeping full transcripts in your shared CRM.",
     metric: "Stops AI billing on transfer",
   },
   {

@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { Check, Minus, Sparkles } from "lucide-react";
+import { Check, Minus } from "lucide-react";
+import { MedicalIcon } from "@/components/icons/medical";
 import { PatientJourneySimulator } from "@/components/pricing/patient-journey-simulator";
 
 interface TierCard {
@@ -78,8 +79,8 @@ export function ClinicPricingSection() {
       <div className="max-w-7xl mx-auto">
         <div className="text-center max-w-3xl mx-auto">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-teal-50 border border-teal-200 px-3 py-1 text-xs font-semibold text-teal-800">
-            <Sparkles className="h-3.5 w-3.5" />
-            Flat Clinic Pricing — Unlimited Doctors Included
+            <MedicalIcon name="clinic" size={14} />
+            Flat Clinic Pricing (Unlimited Doctors Included)
           </span>
           <h2 className="mt-4 text-3xl sm:text-4xl font-bold tracking-tight text-slate-900">
             Simple Monthly Plans Built for Indian Clinics &amp; Hospitals
@@ -88,7 +89,7 @@ export function ClinicPricingSection() {
             No per-doctor fee multipliers. Selected plans include the{" "}
             <strong className="text-slate-900">₹2,988/yr Synthycon Care Pass (Free for 12 Months)</strong>{" "}
             for your patients.{" "}
-            <strong className="text-emerald-700">0% WhatsApp API markup — you pay directly to Meta.</strong>{" "}
+            <strong className="text-emerald-700">0% WhatsApp API markup: you pay directly to Meta.</strong>{" "}
             All Synthycon SaaS prices exclusive of 18% GST.
           </p>
         </div>

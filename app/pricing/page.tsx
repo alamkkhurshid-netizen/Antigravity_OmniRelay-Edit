@@ -19,16 +19,16 @@ import {
 } from "@/lib/seo/jsonld";
 
 export const metadata: Metadata = {
-  title: "Pricing — Outcome-Led Plans for Hospitals & Clinics",
+  title: "Pricing: Outcome-Led Plans for Hospitals & Clinics",
   description:
     "Transparent INR & USD plans engineered to recover missed calls and empty slots from day one. Start free as a visiting doctor (₹0) or launch Clinic Core from ₹999/month (+18% GST) with 0% WhatsApp API markup.",
   alternates: {
     canonical: "/pricing",
   },
   openGraph: {
-    title: "Synthycon Pricing — Outcome-Led Hospital & Clinic Plans",
+    title: "Synthycon Pricing: Outcome-Led Hospital & Clinic Plans",
     description:
-      "₹0 Visiting Doctor, ₹999 Clinic Core, ₹1,499 Voice Flex, ₹2,999 Voice Starter, ₹4,999 Pro Growth, ₹14,999 Hospital OS & Enterprise — with 0% WhatsApp API markup.",
+      "₹0 Visiting Doctor, ₹999 Clinic Core, ₹1,499 Voice Flex, ₹2,999 Voice Starter, ₹4,999 Pro Growth, ₹14,999 Hospital OS & Enterprise, with 0% WhatsApp API markup.",
     url: "/pricing",
     type: "website",
   },
@@ -50,7 +50,7 @@ const pricingGraph = graph([
   orgStub(),
   webPage({
     path: "/pricing",
-    name: "Synthycon Pricing — Outcome-Led Hospital & Clinic Plans",
+    name: "Synthycon Pricing: Outcome-Led Hospital & Clinic Plans",
     description:
       "Transparent INR & USD plans engineered to recover missed calls and empty slots from day one.",
   }),
@@ -119,7 +119,7 @@ export default function PricingPage() {
             </h1>
 
             <p className="mx-auto max-w-2xl text-[14.5px] sm:text-base text-gray-600 leading-relaxed">
-              Every plan keeps your existing phone number and doctor calendar — recovering missed calls, preventing empty OPD slots, and converting satisfied visits into repeat care and 5★ reviews.
+              Every plan keeps your existing phone number and doctor calendar: recovering missed calls, preventing empty OPD slots, and converting satisfied visits into repeat care and 5★ reviews.
             </p>
 
             <div className="mx-auto inline-flex flex-wrap items-center justify-center gap-2 rounded-2xl sm:rounded-full border border-emerald-200 bg-emerald-50/90 px-4 py-2 text-xs sm:text-[13px] font-medium text-emerald-950">

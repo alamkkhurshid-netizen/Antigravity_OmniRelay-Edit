@@ -5,6 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import {
   ArrowRight,
+  Loader2,
   Mic,
   MicOff,
   PhoneOff,
@@ -292,7 +293,7 @@ export function SynthyconVoiceWidget() {
       audio.onerror = () => {
         audioRef.current = null;
         revokeCurrentObjectUrl();
-        setMicHint("Audio blocked or unavailable — tap 'Play voice' below to listen.");
+        setMicHint("Audio blocked or unavailable. Tap 'Play voice' below to listen.");
         resumeListeningIfActive();
       };
       void audio.play().catch(() => {
@@ -486,7 +487,7 @@ export function SynthyconVoiceWidget() {
           if (silenceSubmitTimer !== null) window.clearTimeout(silenceSubmitTimer);
           const errCode = ev?.error || "";
           if (errCode === "not-allowed" || errCode === "service-not-allowed") {
-            setMicHint("Microphone permission denied — allow mic access in browser bar or type below.");
+            setMicHint("Microphone permission denied. Allow mic access in browser bar or type below.");
             endVoiceSession();
             return;
           }
@@ -546,11 +547,11 @@ export function SynthyconVoiceWidget() {
           mr.start();
         })
         .catch(() => {
-          setMicHint("Microphone permission needed — or type your question below.");
+          setMicHint("Microphone permission needed, or type your question below.");
           endVoiceSession();
         });
     } else {
-      setMicHint("Live browser microphone not available here — please type below.");
+      setMicHint("Live browser microphone not available here. Please type below.");
       endVoiceSession();
     }
   }, [endVoiceSession, stopRecognitionHardware, submitQuestion]);
@@ -617,7 +618,7 @@ export function SynthyconVoiceWidget() {
             unlockAudioElement();
             setOpen(true);
           }}
-          aria-label="Talk to Myna AI — Open Synthycon AI Support"
+          aria-label="Talk to Myna AI: Open Synthycon AI Support"
           className="group inline-flex items-center gap-2.5 rounded-full bg-[#071426] hover:bg-slate-900 border border-white/15 px-4 py-2.5 text-xs sm:text-sm font-semibold text-white shadow-2xl shadow-slate-950/35 transition-all cursor-pointer"
         >
           <span className="relative flex h-2.5 w-2.5">
@@ -753,7 +754,7 @@ export function SynthyconVoiceWidget() {
             {thinking && (
               <div className="flex justify-start">
                 <div className="inline-flex items-center gap-1.5 rounded-2xl border border-gray-200 bg-white px-3 py-2 text-xs text-gray-600">
-                  <Sparkles className="w-3.5 h-3.5 text-[#4F46E5] animate-spin" />
+                  <Loader2 className="w-3.5 h-3.5 text-[#4F46E5] animate-spin" />
                   <span>Myna is thinking...</span>
                 </div>
               </div>

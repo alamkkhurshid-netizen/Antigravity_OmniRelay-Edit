@@ -20,6 +20,7 @@ import {
   Stethoscope,
   Wind,
 } from "lucide-react";
+import { MedicalIcon } from "@/components/icons/medical";
 import {
   formatInIst,
   type DoseItemV2,
@@ -404,7 +405,7 @@ export function NixtioHome({
                     <path d="M-5 15 L65 42 M18 -5 L38 65 M-5 48 L65 20" stroke="#CBD5E1" strokeWidth="4" fill="none" />
                   </svg>
                   <span className="relative z-10 size-8 rounded-full bg-[#4442C9] text-white flex items-center justify-center shadow-md">
-                    <Stethoscope className="size-4" />
+                    <MedicalIcon name="stethoscope" size={16} />
                   </span>
                 </button>
               </div>
@@ -767,7 +768,7 @@ export function NixtioHome({
           <div className="flex items-center justify-between gap-2">
             <div>
               <div className="flex items-center gap-2">
-                <HeartPulse className="size-4 text-rose-500 shrink-0" />
+                <MedicalIcon name="vital-signs" size={16} className="text-rose-500 shrink-0" />
                 <h3 className="text-[14.5px] font-extrabold text-[#0F172A]">Quick Vitals Log</h3>
               </div>
               <p className="text-[11px] font-medium text-slate-500 mt-0.5">
@@ -855,7 +856,7 @@ export function NixtioHome({
           <section className="rounded-[24px] bg-white p-4 shadow-sm border border-slate-200/75 space-y-2.5">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <Pill className="size-4 text-[#4442C9]" />
+                <MedicalIcon name="capsule" size={16} className="text-[#4442C9]" />
                 <h3 className="text-[14px] font-extrabold text-[#0F172A]">Today&apos;s Medicines</h3>
               </div>
               <button

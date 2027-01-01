@@ -20,7 +20,7 @@ const MODULES = [
     icon: MessageCircle,
     title: "Zero-Markup WhatsApp & Care Pass",
     badge: "Direct Meta Billing",
-    desc: "Give patients a Care Pass (₹249/mo · ₹2,988/yr value, ₹0 for registered patients) with 3D AI reminders—while paying Meta directly with 0% markup.",
+    desc: "Give patients a Care Pass (₹249/mo · ₹2,988/yr value, ₹0 for registered patients) with 3D AI reminders while paying Meta directly with 0% markup.",
     href: "/pricing#simulator",
   },
   {

@@ -22,7 +22,7 @@ export function CtaSection() {
             Put Synthycon on your front desk before your next missed call.
           </h2>
           <p className="text-sm sm:text-base text-slate-300 mb-8 leading-relaxed">
-            Launch your custom AI Voice + WhatsApp workflow for clinics, hospitality, or retail—with
+            Launch your custom AI Voice + WhatsApp workflow for clinics, hospitality, or retail, with
             unlimited doctors, 0% WhatsApp API markup, and transparent INR plans.
           </p>
 

@@ -25,6 +25,7 @@ import {
   Users,
   X,
 } from "lucide-react";
+import { MedicalIcon, resolveSpecialtyIconName } from "@/components/icons/medical";
 
 export type DirectoryClinic = {
   organization_id: string;
@@ -972,7 +973,7 @@ export function Doctor360Sheet({
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-3 min-w-0">
                 <div className="size-14 rounded-full bg-white text-[#199A8E] grid place-items-center shrink-0">
-                  <Stethoscope className="size-6" />
+                  <MedicalIcon name={resolveSpecialtyIconName(doctor.specialty)} size={24} />
                 </div>
                 <div className="min-w-0">
                   <h3 className="text-base font-semibold text-[#101623] truncate">{doctor.full_name}</h3>
@@ -1288,7 +1289,7 @@ export function DoctorsDirectoryModal({
               >
                 <div className="flex items-center gap-3 min-w-0">
                   <div className="size-12 rounded-full bg-[#E8F3F1] text-[#199A8E] grid place-items-center shrink-0">
-                    <Stethoscope className="size-5" />
+                    <MedicalIcon name={resolveSpecialtyIconName(doc.specialty)} size={20} />
                   </div>
                   <div className="min-w-0">
                     <div className="text-sm font-semibold text-[#101623] truncate">{doc.full_name}</div>

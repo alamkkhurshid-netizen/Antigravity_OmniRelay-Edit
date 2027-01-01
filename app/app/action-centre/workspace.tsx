@@ -189,7 +189,9 @@ export function ActionCentreWorkspace({
       />
 
       {/* 7. RECENT DEPLOYMENTS AUDIT TRAIL */}
-      <AuditTrail deployments={deployments} />
+      <div className="pb-24">
+        <AuditTrail deployments={deployments} />
+      </div>
     </div>
   );
 }

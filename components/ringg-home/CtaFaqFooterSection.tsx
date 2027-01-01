@@ -12,11 +12,11 @@ const FAQS = [
   },
   {
     q: "Which languages does Synthycon's AI Voice Agent support?",
-    a: "Maya speaks natural Indian English, Hindi/Hinglish, and Bengali/Banglish live out of the box—and additional regional Indian or international language packs can be configured per clinic on request.",
+    a: "Maya speaks natural Indian English, Hindi/Hinglish, and Bengali/Banglish live out of the box, and additional regional Indian or international language packs can be configured per clinic on request.",
   },
   {
     q: "Do you charge any markup on WhatsApp Business API messages?",
-    a: "No. Synthycon charges 0% WhatsApp API markup — you connect your official Meta WhatsApp Business Account directly and pay Meta's standard rates with zero platform surcharge.",
+    a: "No. Synthycon charges 0% WhatsApp API markup. You connect your official Meta WhatsApp Business Account directly and pay Meta's standard rates with zero platform surcharge.",
   },
   {
     q: "Does Synthycon work for IVF clinics, dental chains, and non-medical businesses?",
@@ -32,7 +32,7 @@ const FAQS = [
   },
   {
     q: "Is Synthycon a medical device under CDSCO rules?",
-    a: "No. Synthycon handles administrative workflows—appointment booking, reminders, consultation MOM transcription for doctor review, vaccination follow-ups, and reception operations. It does not diagnose, triage, interpret reports, or recommend treatment.",
+    a: "No. Synthycon handles administrative workflows: appointment booking, reminders, consultation MOM transcription for doctor review, vaccination follow-ups, and reception operations. It does not diagnose, triage, interpret reports, or recommend treatment.",
   },
   {
     q: "What new clinical and patient features are included now?",
@@ -135,7 +135,7 @@ export function SiteFooter() {
               </div>
             </div>
             <p className="text-xs text-gray-400 leading-relaxed max-w-sm">
-              Outcome-led Revenue Growth &amp; Operations Engine — recovering missed enquiries, automating 0% markup WhatsApp journeys, and turning patient satisfaction into repeat visits and 5★ reviews.
+              Outcome-led Revenue Growth &amp; Operations Engine: recovering missed enquiries, automating 0% markup WhatsApp journeys, and turning patient satisfaction into repeat visits and 5★ reviews.
             </p>
             <div className="text-xs text-gray-400 space-y-1">
               <div>Kolkata, West Bengal, India</div>
@@ -256,10 +256,10 @@ export function CtaFaqFooterSection() {
             Written Performance Guarantee · Verified Against Your Billing Register
           </div>
           <h2 className="text-2xl sm:text-3xl font-semibold tracking-tight text-white">
-            Measured on your clinic&apos;s own register—not vanity screenshots.
+            Measured on your clinic&apos;s own register, not vanity screenshots.
           </h2>
           <p className="text-sm sm:text-base text-slate-300 leading-relaxed">
-            <strong className="text-white">Day 18: The Profit Audit.</strong> Run Synthycon&apos;s Revenue Engine on your clinic line for fourteen days. On day eighteen we sit with your own billing register—not our dashboard—and count the appointments recovered from calls your desk used to miss. If that number does not cover the fee, stop immediately—zero lock-in.
+            <strong className="text-white">Day 18: The Profit Audit.</strong> Run Synthycon&apos;s Revenue Engine on your clinic line for fourteen days. On day eighteen we sit with your own billing register (not our dashboard) and count the appointments recovered from calls your desk used to miss. If that number does not cover the fee, stop immediately, with zero lock-in.
           </p>
           <p className="text-xs text-slate-400">
             Zero invented logo walls: verified partner outcomes and named clinic benchmarks publish strictly with written hospital consent.
@@ -274,7 +274,7 @@ export function CtaFaqFooterSection() {
             Ten minutes to set up. Your clinic number stays the same.
           </h2>
           <p className="text-base sm:text-lg text-gray-600 max-w-2xl mx-auto leading-relaxed">
-            Import your doctor roster, fees, and sitting hours from a spreadsheet—keeping your existing phone number, HMS, Google listing, and <strong className="font-semibold text-gray-950">0% Meta WhatsApp markup</strong>.
+            Import your doctor roster, fees, and sitting hours from a spreadsheet while keeping your existing phone number, HMS, Google listing, and <strong className="font-semibold text-gray-950">0% Meta WhatsApp markup</strong>.
           </p>
           <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
             <Link

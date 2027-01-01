@@ -80,10 +80,10 @@ export function PlatformPillarsSection() {
             COMPLETE 8-PILLAR PLATFORM
           </span>
           <h2 className="mt-3 text-3xl sm:text-4xl font-extrabold tracking-tight text-slate-900">
-            Everything Synthycon Offers — Built for Clinics, Retail &amp; Service Brands
+            Everything Synthycon Offers, Built for Clinics, Retail &amp; Service Brands
           </h2>
           <p className="mt-3 text-base text-slate-600">
-            One unified operating system combining Voice AI, WhatsApp, Email, Customer Portal, Google Growth, and Payments—tailored per vertical.
+            One unified operating system combining Voice AI, WhatsApp, Email, Customer Portal, Google Growth, and Payments, tailored per vertical.
           </p>
         </div>
 

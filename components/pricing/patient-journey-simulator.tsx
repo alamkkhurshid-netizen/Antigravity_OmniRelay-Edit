@@ -430,7 +430,7 @@ export function PatientJourneySimulator({
           <div className="rounded-xl border border-amber-400/25 bg-amber-400/10 px-3.5 py-2.5 text-[11px] text-amber-100 leading-relaxed">
             <CheckCircle2 className="inline w-3.5 h-3.5 mr-1 text-amber-300 -mt-0.5" />
             <strong>Zero WhatsApp Overcharge:</strong> Unlike Wati/Gallabox resellers, Synthycon charges{" "}
-            <strong>0% markup</strong> on Meta conversations — <strong>you pay directly to Meta</strong>.
+            <strong>0% markup</strong> on Meta conversations: <strong>you pay directly to Meta</strong>.
           </div>
 
           <Link

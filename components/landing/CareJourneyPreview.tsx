@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Sparkles } from "lucide-react";
+import { ArrowRight } from "lucide-react";
+import { MedicalIcon } from "@/components/icons/medical";
 
 const STAGES = [
   {
@@ -70,7 +71,7 @@ export function CareJourneyPreview({ variant = "home" }: { variant?: "home" | "c
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-6">
           <div>
             <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.16em] text-indigo-700">
-              <Sparkles className="size-3.5" />
+              <MedicalIcon name="medical-history" size={14} />
               Meera’s 22-Step Outpatient Journey
             </span>
             <h2 className="mt-2 text-2xl sm:text-3xl font-semibold tracking-tight text-slate-900">

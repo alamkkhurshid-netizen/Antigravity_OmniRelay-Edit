@@ -137,7 +137,7 @@ export function IntegrationsGridSection() {
             One intelligent layer to connect your entire clinic stack.
           </h2>
           <p className="text-[14px] sm:text-[15px] text-gray-600 leading-relaxed">
-            Inbound calls, WhatsApp messages, and Meta ad leads flow directly into your existing calendars, HMS, payment links, and patient records—with zero software rip-and-replace.
+            Inbound calls, WhatsApp messages, and Meta ad leads flow directly into your existing calendars, HMS, payment links, and patient records with zero software rip-and-replace.
           </p>
         </div>
 

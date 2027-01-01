@@ -16,7 +16,6 @@ import {
   Mic,
   Server,
   ShieldCheck,
-  Sparkles,
   Star,
   Stethoscope,
   Syringe,
@@ -25,6 +24,7 @@ import {
   Users,
   X,
 } from "lucide-react";
+import { MedicalIcon } from "@/components/icons/medical";
 import { CLINIC_FAQS, CLINIC_PILLARS, PATIENT_JOURNEY_STEPS } from "@/lib/clinic-pillars-data";
 import { PatientJourneySimulator } from "@/components/pricing/patient-journey-simulator";
 import { PatientExperienceSandbox } from "@/components/sandbox/patient-experience-sandbox";
@@ -49,7 +49,7 @@ export function ClinicEditorialHero() {
             </h1>
             <p className="text-sm sm:text-base text-slate-300 leading-relaxed max-w-lg mb-6">
               An AI-powered clinic platform that handles appointments, patient communication,
-              follow-ups and clinic operations — across Voice, WhatsApp and more, with zero
+              follow-ups and clinic operations across Voice, WhatsApp and more, with zero
               per-doctor fees.
             </p>
             <div className="flex flex-wrap items-center gap-4">
@@ -113,7 +113,7 @@ const CLINIC_SIX_PILLARS = [
     icon: MessageCircle,
     color: "text-[#16A34A] bg-[#16A34A]/10",
     title: "WhatsApp Confirmations & 0% Markup",
-    desc: "Booking cards, 24h/2h reminders, lab prep checklists, and 1-tap rescheduling—paid at Meta's published rate with zero markup.",
+    desc: "Booking cards, 24h/2h reminders, lab prep checklists, and 1-tap rescheduling, paid at Meta's published rate with zero markup.",
     example:
       "Right after a call or web booking, the patient receives an official Meta WhatsApp confirmation with Doctor Name, Fee, Chamber, and a 1-tap Express Booking link.",
   },
@@ -215,7 +215,7 @@ export function ClinicIntelligenceGrid() {
             <div className="flex flex-wrap items-start justify-between gap-4 pb-5 border-b border-[#E8E1D5]">
               <div>
                 <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#F97316]">
-                  <Sparkles className="w-3.5 h-3.5" /> {activePillar.label}
+                  <MedicalIcon name="health-dashboard" size={14} /> {activePillar.label}
                 </span>
                 <h3 className={`${SERIF} text-2xl font-bold text-[#0B1F3A] mt-1`}>
                   {activePillar.headline}
@@ -302,7 +302,7 @@ export function ClinicDashboardPreview() {
                 <Activity className="w-4 h-4 text-[#4ADE80]" />
                 <span>Synthycon Clinic Performance</span>
                 <span className="rounded bg-white/15 px-2 py-0.5 text-[10px] font-medium text-amber-200">
-                  Illustrative — sample data
+                  Illustrative sample data
                 </span>
               </div>
               <div className="flex items-center gap-2 text-[11px] text-slate-300">
@@ -494,7 +494,7 @@ const CLINIC_PLANS = [
     name: "Clinic Core",
     price: "₹999",
     desc: "Unlimited doctors, Quick Actions Live Queue, Digital Rx, Vaccines, Care Pass & 0% WABA.",
-    cta: "Get Started",
+    cta: "Start Clinic Core",
     href: "/login?mode=signup&plan=starter",
     popular: false,
   },
@@ -503,7 +503,7 @@ const CLINIC_PLANS = [
     name: "Voice Starter",
     price: "₹2,999",
     desc: "150 Voice AI mins/mo + Day-Before Follow-Ups, 8 AM Brief & Capped Copilot/Scribe.",
-    cta: "Get Started",
+    cta: "Start Voice Starter",
     href: "/login?mode=signup&plan=voice_starter",
     popular: false,
   },
@@ -532,7 +532,7 @@ export function ClinicCarePassShowcase() {
   const highlights = [
     {
       title: "3D Companion & Personalized AI Call Scheduler",
-      desc: "Animated Care Companion guides patients to set morning wake-up, workout, or medication voice calls—complete with a 2-call reminder & confirmation loop.",
+      desc: "Animated Care Companion guides patients to set morning wake-up, workout, or medication voice calls, complete with a 2-call reminder & confirmation loop.",
       benefit: "Daily patient engagement",
     },
     {
@@ -568,18 +568,18 @@ export function ClinicCarePassShowcase() {
         <div className="grid lg:grid-cols-12 gap-8 items-center">
           <div className="lg:col-span-6 space-y-4">
             <span className="inline-flex items-center gap-2 rounded-full border border-[#18bfc5]/40 bg-[#18bfc5]/10 px-3.5 py-1 text-[11px] font-bold uppercase tracking-wider text-[#18bfc5]">
-              <Sparkles className="w-3.5 h-3.5" />
+              <MedicalIcon name="care-team" size={14} />
               Complimentary Premium Patient Service
             </span>
             <h2 className={`${SERIF} text-3xl sm:text-4xl font-bold text-white leading-tight`}>
               Gift Every Patient a{" "}
-              <span className="text-[#FB923C] italic">₹2,988/Year Care Pass</span> — Free for 12 Months.
+              <span className="text-[#FB923C] italic">₹2,988/Year Care Pass</span>, Free for 12 Months.
             </h2>
             <p className="text-sm text-slate-300 leading-relaxed max-w-xl">
               Position your clinic above every competitor. Instead of sending patients home with a
               paper slip, gift them an exclusive, clinic-invited{" "}
               <strong className="text-white">₹2,988/year digital Care Pass</strong> at zero cost to
-              them — syncing prescriptions, lab reports, doctor remarks, daily habits, and bookings
+              them: syncing prescriptions, lab reports, doctor remarks, daily habits, and bookings
               directly with your CRM.
             </p>
             <div className="flex flex-wrap items-center gap-3 pt-1">
@@ -682,7 +682,7 @@ export function ClinicEditorialPricing() {
           <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
             Unlimited doctors included on every plan. Zero per-booking commissions.{" "}
             <strong className="text-[#065F46]">
-              0% WhatsApp API markup — charges as per Meta (you pay directly to Meta).
+              0% WhatsApp API markup: charges as per Meta (you pay directly to Meta).
             </strong>{" "}
             Selected plans include the{" "}
             <strong className="text-[#0B1F3A]">₹2,988/yr Synthycon Care Pass (Free for 12 Months)</strong>.

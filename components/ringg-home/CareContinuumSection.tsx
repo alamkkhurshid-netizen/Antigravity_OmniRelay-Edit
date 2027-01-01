@@ -122,7 +122,7 @@ const PILLARS: PillarConfig[] = [
     subtitle: "Controlled post-visit follow-up & urgent handoffs",
     chips: ["Scheduled Consult", "Priority Desk", "Safety Bounds"],
     liveSentence:
-      "Time-boxed post-visit check-in active — doctor keeps full clinical control.",
+      "Time-boxed post-visit check-in active. Doctor keeps full clinical control.",
     detailSteps: [
       {
         title: "Scheduled Tele-Consult",

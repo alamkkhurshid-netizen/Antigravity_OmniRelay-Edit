@@ -283,7 +283,7 @@ export function RevenueLeakRealitySection() {
             </h2>
             <p className="mt-3 text-sm leading-relaxed text-gray-600 sm:text-base">
               Every missed ring, unconfirmed slot, and forgotten Google review quietly drains patient trust before your doctor ever walks in. Four numbers from your own front desk show what you{" "}
-              <span className="font-semibold text-gray-950">Missed Today</span> (estimate from published studies below—verify against your billing register on Day 18).
+              <span className="font-semibold text-gray-950">Missed Today</span> (estimate from published studies below; verify against your billing register on Day 18).
             </p>
           </div>
 
@@ -612,7 +612,7 @@ export function RevenueLeakRealitySection() {
                 href="/login?mode=signup"
                 className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#4F46E5] px-5 py-3 text-sm font-bold text-white shadow-lg shadow-indigo-500/25 transition hover:bg-[#4338CA]"
               >
-                Stop the Leak — Sign Up
+                Stop the Leak: Sign Up
                 <ArrowRight className="h-4 w-4" />
               </Link>
               <a

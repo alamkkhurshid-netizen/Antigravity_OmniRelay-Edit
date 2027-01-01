@@ -7,9 +7,9 @@ import {
   Phone,
   X,
   BarChart3,
-  Sparkles,
   ChevronDown,
 } from "lucide-react";
+import { MedicalIcon } from "@/components/icons/medical";
 import { CountryFlagSvg } from "./CountryFlagSvg";
 import { HeroStackLogoCluster } from "./HeroStackLogoCluster";
 
@@ -306,7 +306,7 @@ export function HeroSection() {
         {/* Revenue-Engine positioning + zero-lock-in compliance line */}
         <div className="space-y-2 max-w-2xl mx-auto">
           <p className="text-[14px] sm:text-base text-gray-700 leading-relaxed">
-            An AI Revenue Engine for clinics and service teams: every call answered or called back automatically in Bengali, Hindi &amp; English—slots locked live and confirmed on WhatsApp at 0% markup.
+            An AI Revenue Engine for clinics and service teams: every call answered or called back automatically in Bengali, Hindi &amp; English, with slots locked live and confirmed on WhatsApp at 0% markup.
           </p>
           <p className="text-xs sm:text-sm text-gray-600">
             Every enquiry attended, patients left satisfied, driving revisits, referrals &amp; GEO AI search visibility · Fixed monthly fee, zero per-booking commission.
@@ -357,7 +357,7 @@ export function HeroSection() {
         {/* Compact Single Trust & Outcome Hook Strip (raises phone showcase above the fold) */}
         <div className="space-y-1.5">
           <p className="text-xs text-gray-600 px-2">
-            Instant interactive preview — no sales spam, no credit card.
+            Instant interactive preview. No sales spam, no credit card.
           </p>
           <div className="flex flex-wrap items-center justify-center gap-2 text-xs px-2">
             <span className="inline-flex items-center gap-1.5 rounded-full border border-teal-200 bg-teal-50/80 px-3 py-1 font-medium text-teal-900">
@@ -408,7 +408,7 @@ export function HeroSection() {
           {/* Floating Popover Overview Bar */}
           <div className="inline-flex flex-wrap items-center justify-center gap-2 rounded-2xl sm:rounded-full border border-slate-800 bg-[#071426] text-white px-4 py-1.5 text-xs shadow-md max-w-full">
             <span className="inline-flex items-center gap-1 rounded-full bg-teal-500/20 text-teal-300 px-2 py-0.5 text-xs font-semibold">
-              <Sparkles className="w-3 h-3" />
+              <MedicalIcon name="health-dashboard" size={12} />
               {selectedPop.badge}
             </span>
             <span className="font-semibold">{selectedPop.title}:</span>

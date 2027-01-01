@@ -73,7 +73,7 @@ export function SecuritySection() {
             </h2>
 
             <p className="text-[15px] sm:text-base text-slate-300 leading-relaxed">
-              Synthycon is built deliberately on the administrative side of clinic operations—orchestrating{" "}
+              Synthycon is built deliberately on the administrative side of clinic operations, orchestrating{" "}
               <strong className="text-white font-semibold">Maya on the Myna Voice Engine</strong>{" "}
               (powered by Sarvam, Deepgram, Gemini, Cartesia &amp; Groq) without diagnosing, advising, or gating reviews.
             </p>
@@ -111,7 +111,7 @@ export function SecuritySection() {
             <div>
               <div className="font-semibold text-teal-300">Whose certifications these are</div>
               <div>
-                Synthycon runs on <strong className="text-white">Supabase, Vercel, Plivo &amp; Razorpay</strong> — cloud infrastructure independently certified to SOC 2 Type II and ISO 27001. Those certificates belong to them.
+                Synthycon runs on <strong className="text-white">Supabase, Vercel, Plivo &amp; Razorpay</strong>, cloud infrastructure independently certified to SOC 2 Type II and ISO 27001. Those certificates belong to them.
               </div>
             </div>
             <div>
@@ -134,7 +134,7 @@ export function SecuritySection() {
                 {INFRA_AND_ALIGNMENT_BADGES.map((badge) => (
                   <div
                     key={badge.name}
-                    title={`${badge.name} — ${badge.note}`}
+                    title={`${badge.name}: ${badge.note}`}
                     className="flex items-center gap-2 rounded-lg border border-white/10 bg-white/[0.06] px-2 py-1.5"
                   >
                     <div className="h-7 w-7 rounded bg-white p-0.5 shrink-0 flex items-center justify-center overflow-hidden">
