@@ -582,22 +582,55 @@ export async function POST(request: Request) {
     if (!appt || crossOrgBlocked || acctPhone.e164.length < 10 || apptPhone.e164 !== acctPhone.e164) {
       return NextResponse.json({ error: "Appointment not found for this Care Pass." }, { status: 404, headers: HEADERS });
     }
-    if (!["holiday_affected", "awaiting_patient_choice"].includes(String(appt.reschedule_status ?? ""))) {
+    if (!["rescheduling_required", "pending", "confirmed"].includes(String(appt.status ?? ""))) {
+      return NextResponse.json({ error: "Only active upcoming holiday-affected visits qualify for holiday refund." }, { status: 409, headers: HEADERS });
+    }
+    if (String(appt.reschedule_status ?? "") !== "awaiting_patient_choice") {
       return NextResponse.json({ error: "Only doctor-holiday affected visits qualify for holiday refund." }, { status: 409, headers: HEADERS });
     }
 
-    const { error } = await admin
-      .from("appointments")
-      .update({
-        reschedule_status: "refund_initiated",
-        status: "cancelled",
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", appointmentId)
-      .eq("organization_id", appt.organization_id);
+    const { data: cancelRes, error: cancelErr } = await admin.rpc("patient_request_holiday_refund_atomic", {
+      p_organization_id: appt.organization_id,
+      p_appointment_id: appointmentId,
+      p_actor_type: "patient_portal",
+      p_source: "care_pass",
+    });
+    if (cancelErr) return NextResponse.json({ error: cancelErr.message }, { status: 409, headers: HEADERS });
+    const cancelObj = (cancelRes || {}) as { ok?: boolean; cancelled?: boolean; already_cancelled?: boolean; reason?: string };
+    if (!cancelObj.ok) {
+      const msg =
+        cancelObj.reason === "past_appointment"
+          ? "Past appointments cannot be refunded online."
+          : cancelObj.reason === "not_holiday_affected"
+            ? "Only doctor-holiday affected visits qualify for holiday refund."
+            : "This appointment cannot be refunded right now.";
+      return NextResponse.json({ error: msg }, { status: 409, headers: HEADERS });
+    }
+    if (cancelObj.already_cancelled || !cancelObj.cancelled) {
+      return NextResponse.json({ ok: true, status: "cancelled", organization_id: appt.organization_id }, { headers: HEADERS });
+    }
 
-    if (error) return NextResponse.json({ error: error.message }, { status: 409, headers: HEADERS });
-    return NextResponse.json({ ok: true }, { headers: HEADERS });
+    const [refundSettled] = await Promise.allSettled([
+      processBookingRefundForAppointment(admin, appointmentId),
+      notifyStaffAndDoctorBookingEmail(admin, {
+        organizationId: appt.organization_id,
+        appointmentId,
+        action: "cancelled",
+        reason: "doctor_holiday_refund",
+      }),
+      triggerSlotOpenedBackfill(admin, {
+        organizationId: appt.organization_id,
+        appointmentId,
+      }),
+    ]);
+    const refundResult = refundSettled.status === "fulfilled" ? refundSettled.value : null;
+    if (refundSettled.status === "rejected") {
+      console.warn("[Workspace Holiday Refund] Refund processing failed:", refundSettled.reason);
+    }
+    return NextResponse.json(
+      { ok: true, status: "cancelled", organization_id: appt.organization_id, ...(refundResult ? { refund: refundResult } : {}) },
+      { headers: HEADERS }
+    );
   }
 
   if (action === "save_profile") {
@@ -1041,43 +1074,50 @@ export async function POST(request: Request) {
     }
     const newStartsAt = String(body.starts_at ?? "").trim();
     const parsedStart = new Date(newStartsAt);
-    if (!newStartsAt || Number.isNaN(parsedStart.getTime()) || parsedStart.getTime() < Date.now() - 5 * 60 * 1000) {
+    if (!newStartsAt || Number.isNaN(parsedStart.getTime()) || parsedStart.getTime() <= Date.now()) {
       return NextResponse.json({ error: "Valid future starts_at timestamp is required." }, { status: 400, headers: HEADERS });
     }
-    const oldStart = new Date(String(targetAppt.starts_at)).getTime();
-    const oldEnd = new Date(String(targetAppt.ends_at || targetAppt.starts_at)).getTime();
-    const durationMs = Number.isFinite(oldEnd - oldStart) && oldEnd > oldStart ? oldEnd - oldStart : 30 * 60 * 1000;
-    const newEndsAt = new Date(parsedStart.getTime() + durationMs).toISOString();
 
-    if (targetAppt.resource_id) {
-      const { data: conflicts } = await admin
-        .from("appointments")
-        .select("id")
-        .eq("organization_id", targetAppt.organization_id)
-        .eq("resource_id", targetAppt.resource_id)
-        .neq("id", apptId)
-        .not("status", "in", '("cancelled","no_show")')
-        .lt("starts_at", newEndsAt)
-        .gt("ends_at", parsedStart.toISOString())
-        .limit(1);
-      if (conflicts && conflicts.length > 0) {
-        return NextResponse.json({ error: "Selected time slot is no longer available." }, { status: 409, headers: HEADERS });
-      }
+    const { data: reschedRes, error: reschedErr } = await admin.rpc("patient_reschedule_appointment_atomic", {
+      p_organization_id: targetAppt.organization_id,
+      p_appointment_id: apptId,
+      p_starts_at: parsedStart.toISOString(),
+      p_actor_type: "patient_portal",
+      p_source: "care_pass",
+    });
+    if (reschedErr) return NextResponse.json({ error: reschedErr.message }, { status: 409, headers: HEADERS });
+    const reschedObj = (reschedRes || {}) as { ok?: boolean; status?: string; starts_at?: string; reason?: string };
+    if (!reschedObj.ok) {
+      const msg =
+        reschedObj.reason === "past_slot"
+          ? "Valid future starts_at timestamp is required."
+          : reschedObj.reason === "past_appointment"
+            ? "Past appointments cannot be rescheduled."
+            : reschedObj.reason === "slot_taken"
+              ? "That time was just booked. Please choose another slot."
+              : reschedObj.reason === "doctor_unavailable"
+                ? "Selected time is not available due to doctor leave or holiday."
+                : reschedObj.reason === "slot_unavailable"
+                  ? "Selected time slot is no longer available."
+                  : "This appointment cannot be rescheduled.";
+      return NextResponse.json({ error: msg }, { status: reschedObj.reason === "past_slot" ? 400 : 409, headers: HEADERS });
     }
 
-    const { error } = await admin
-      .from("appointments")
-      .update({
-        starts_at: parsedStart.toISOString(),
-        ends_at: newEndsAt,
-        status: "confirmed",
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", apptId)
-      .eq("organization_id", targetAppt.organization_id);
-    if (error) return NextResponse.json({ error: error.message }, { status: 409, headers: HEADERS });
+    await notifyStaffAndDoctorBookingEmail(admin, {
+      organizationId: targetAppt.organization_id,
+      appointmentId: apptId,
+      action: "rescheduled",
+    }).catch((err) => {
+      console.warn("[Workspace Reschedule] Staff email notification failed:", err);
+    });
+
     return NextResponse.json(
-      { ok: true, status: "confirmed", starts_at: parsedStart.toISOString(), organization_id: targetAppt.organization_id },
+      {
+        ok: true,
+        status: reschedObj.status ?? targetAppt.status,
+        starts_at: reschedObj.starts_at ?? parsedStart.toISOString(),
+        organization_id: targetAppt.organization_id,
+      },
       { headers: HEADERS }
     );
   }
