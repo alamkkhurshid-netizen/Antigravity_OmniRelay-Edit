@@ -8,6 +8,14 @@ import {
   formatIstShort,
   sendApprovedWhatsAppTemplate,
 } from "@/lib/agents/draft-helpers";
+import {
+  createExecutionReceipt,
+  formatReceiptSummary,
+  loadOrgContactSuppression,
+  recordFailure,
+  recordSkip,
+  type ExecutionReceipt,
+} from "@/lib/agents/contact-guard";
 import { validateZeroPhiReviewReply } from "@/lib/geo/zero-phi-reply";
 import { dispatchPatientVaultWhatsapp } from "@/lib/patient/send-rx-whatsapp";
 
@@ -202,6 +210,7 @@ export async function resolveAgentDraft(
   const clinicName = String(draft.draft_payload?.clinic_name || orgRel?.name || "Synthycon Clinic");
   const payload = (draft.draft_payload ?? {}) as Record<string, any>;
   let summaryMessage = "Action approved and executed.";
+  let executionReceipt: ExecutionReceipt | null = null;
 
   const rollbackDraft = async (errMsg: string) => {
     await admin
@@ -275,13 +284,60 @@ export async function resolveAgentDraft(
     }
 
     // -----------------------------------------------------------------------
-    // 3. ADM-1: SCHEDULE COLLISION EMERGENCY RESCHEDULE
+    // 3. ADM-1: SCHEDULE COLLISION EMERGENCY RESCHEDULE (with reception fallback)
     // -----------------------------------------------------------------------
     else if (draft.proposed_action === "admin_collision_reschedule") {
       const list = Array.isArray(payload.affected_patients) ? payload.affected_patients : [];
-      let sent = 0;
+      const receipt = createExecutionReceipt();
+      let callbackTasks = 0;
+
       for (const item of list) {
-        if (!item?.whatsapp_ready || !item?.patient_phone) continue;
+        if (item?.appointment_id) {
+          const { data: liveAppt } = await admin
+            .from("appointments")
+            .select("status, patient_id")
+            .eq("id", item.appointment_id)
+            .eq("organization_id", draft.organization_id)
+            .maybeSingle();
+          if (!liveAppt || !["pending", "payment_pending", "confirmed"].includes(String(liveAppt.status))) {
+            recordSkip(receipt, "appointment_resolved");
+            continue;
+          }
+          if (!item.patient_id && liveAppt.patient_id) {
+            item.patient_id = liveAppt.patient_id;
+          }
+        }
+
+        if (!item?.whatsapp_ready || !item?.patient_phone) {
+          if (item?.patient_id) {
+            await admin.from("patient_care_tasks").insert({
+              organization_id: draft.organization_id,
+              patient_id: item.patient_id,
+              appointment_id: item.appointment_id || null,
+              task_type: "care",
+              title: `Call to reschedule: ${String(item.patient_name || "Patient")}`,
+              details: `${item.doctor_name || "Doctor"} (${item.reason || "Schedule update"}) · ${formatIstShort(String(item.starts_at))} · Phone: ${item.patient_phone || "Missing"}`,
+              priority: "high",
+              status: "open",
+              created_by: gate.user.id,
+            });
+            callbackTasks++;
+          } else {
+            await admin.from("operational_events").insert({
+              organization_id: draft.organization_id,
+              event_source: "admin_agent_callback",
+              severity: "warning",
+              error_code: "non_whatsapp_collision_callback",
+              safe_message: `Call to reschedule ${String(item.patient_name || "Patient")} (${item.patient_phone || "no phone"}) for ${item.doctor_name || "Doctor"}.`,
+              metadata: { appointment_id: item.appointment_id || null },
+            });
+            callbackTasks++;
+          }
+          recordSkip(receipt, "routed_to_reception_callback");
+          continue;
+        }
+
+        receipt.attempted++;
         const r = await sendApprovedWhatsAppTemplate({
           admin,
           organizationId: draft.organization_id,
@@ -295,25 +351,49 @@ export async function resolveAgentDraft(
           ],
           category: "utility",
         });
-        if (r.success) sent++;
+        if (r.success) receipt.sent++;
+        else recordFailure(receipt, r.error);
       }
-      if (list.some((p: any) => p.whatsapp_ready) && sent === 0) {
+
+      if (receipt.attempted > 0 && receipt.sent === 0 && callbackTasks === 0) {
         return await rollbackDraft("No emergency WhatsApp notices could be delivered. Check WABA credentials/wallet.");
       }
-      summaryMessage = `Sent ${sent} emergency reschedule notice(s).`;
+      receipt.extra = { callback_tasks_created: callbackTasks };
+      executionReceipt = receipt;
+      summaryMessage = formatReceiptSummary(
+        "Emergency reschedule",
+        receipt,
+        callbackTasks > 0 ? `${callbackTasks} non-WhatsApp patient(s) queued for reception callback.` : undefined
+      );
     }
 
     // -----------------------------------------------------------------------
-    // 4. ADM-2: SAME-DAY UNCONFIRMED / UNPAID SLOT NUDGE
+    // 4. ADM-2: SAME-DAY UNCONFIRMED / UNPAID SLOT NUDGE (live status re-check)
     // -----------------------------------------------------------------------
     else if (draft.proposed_action === "admin_same_day_nudge") {
       const list = Array.isArray(payload.recipients) ? payload.recipients : [];
-      let sent = 0;
+      const receipt = createExecutionReceipt();
       for (const item of list) {
-        if (!item?.patient_phone) continue;
+        if (!item?.patient_phone) {
+          recordSkip(receipt, "missing_phone");
+          continue;
+        }
+        if (item.appointment_id) {
+          const { data: liveAppt } = await admin
+            .from("appointments")
+            .select("status")
+            .eq("id", item.appointment_id)
+            .eq("organization_id", draft.organization_id)
+            .maybeSingle();
+          if (!liveAppt || !["pending", "payment_pending"].includes(String(liveAppt.status))) {
+            recordSkip(receipt, "already_confirmed_or_closed");
+            continue;
+          }
+        }
         const dt = new Date(String(item.starts_at));
         const dateLabel = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "long", timeZone: "Asia/Kolkata" }).format(dt);
         const timeLabel = new Intl.DateTimeFormat("en-IN", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" }).format(dt);
+        receipt.attempted++;
         const r = await sendApprovedWhatsAppTemplate({
           admin,
           organizationId: draft.organization_id,
@@ -329,16 +409,18 @@ export async function resolveAgentDraft(
           ],
           category: "utility",
         });
-        if (r.success) sent++;
+        if (r.success) receipt.sent++;
+        else recordFailure(receipt, r.error);
       }
-      if (list.length > 0 && sent === 0) {
+      if (receipt.attempted > 0 && receipt.sent === 0 && receipt.skipped === 0) {
         return await rollbackDraft("Could not dispatch same-day confirmation nudges. Check WhatsApp credentials/wallet.");
       }
-      summaryMessage = `Dispatched ${sent} same-day confirmation reminder(s).`;
+      executionReceipt = receipt;
+      summaryMessage = formatReceiptSummary("Same-day nudges", receipt);
     }
 
     // -----------------------------------------------------------------------
-    // 5. ADM-3 & GRW-2: BOOKING RESUME / MISSED VISIT WIN-BACK
+    // 5. ADM-3 & GRW-2: BOOKING RESUME / MISSED VISIT WIN-BACK (suppression re-check)
     // -----------------------------------------------------------------------
     else if (
       draft.proposed_action === "admin_unbooked_inquiry_recovery" ||
@@ -349,10 +431,22 @@ export async function resolveAgentDraft(
           ? payload.leads
           : payload.recipients;
       const list = Array.isArray(rawList) ? rawList : [];
-      let sent = 0;
+      const suppression = await loadOrgContactSuppression(admin, draft.organization_id);
+      const receipt = createExecutionReceipt();
       for (const item of list) {
         const phone = String(item?.phone || item?.patient_phone || "").trim();
-        if (!phone) continue;
+        if (!phone) {
+          recordSkip(receipt, "missing_phone");
+          continue;
+        }
+        const reason = suppression.isSuppressed(phone, {
+          skipAutoRecovered: draft.proposed_action !== "admin_unbooked_inquiry_recovery",
+        });
+        if (reason) {
+          recordSkip(receipt, reason);
+          continue;
+        }
+        receipt.attempted++;
         const r = await sendApprovedWhatsAppTemplate({
           admin,
           organizationId: draft.organization_id,
@@ -362,7 +456,7 @@ export async function resolveAgentDraft(
           category: "utility",
         });
         if (r.success) {
-          sent++;
+          receipt.sent++;
           if (draft.proposed_action === "growth_missed_visit_winback" && item?.source_id) {
             await recordTouchbaseSafe(admin, {
               organization_id: draft.organization_id,
@@ -375,16 +469,19 @@ export async function resolveAgentDraft(
               status: "sent",
             });
           }
+        } else {
+          recordFailure(receipt, r.error);
         }
       }
-      if (list.length > 0 && sent === 0) {
+      if (receipt.attempted > 0 && receipt.sent === 0 && receipt.skipped === 0) {
         return await rollbackDraft("Failed to deliver booking-resume templates.");
       }
-      summaryMessage = `Sent ${sent} booking recovery message(s).`;
+      executionReceipt = receipt;
+      summaryMessage = formatReceiptSummary("Booking recovery", receipt);
     }
 
     // -----------------------------------------------------------------------
-    // 6. ADM-4: WAITLIST SLOT OFFER
+    // 6. ADM-4: WAITLIST SLOT OFFER (live empty-slot & waiting re-check)
     // -----------------------------------------------------------------------
     else if (draft.proposed_action === "admin_waitlist_fill") {
       const matches = Array.isArray(payload.matches) ? payload.matches : [];
@@ -392,10 +489,40 @@ export async function resolveAgentDraft(
       const bookingSlug = bookingUrlStr.includes("/book/")
         ? bookingUrlStr.split("/book/")[1]?.split(/[?#]/)[0]?.trim() || ""
         : "";
-      let offered = 0;
+      const receipt = createExecutionReceipt();
       for (const m of matches) {
-        if (!m?.patient_phone) continue;
+        if (!m?.patient_phone) {
+          recordSkip(receipt, "missing_phone");
+          continue;
+        }
+        if (m.waitlist_id) {
+          const { data: liveWl } = await admin
+            .from("appointment_waitlist")
+            .select("status")
+            .eq("id", m.waitlist_id)
+            .maybeSingle();
+          if (liveWl && liveWl.status !== "waiting") {
+            recordSkip(receipt, "waitlist_already_handled");
+            continue;
+          }
+        }
+        if (m.resource_id && m.slot_starts_at) {
+          const { data: taken } = await admin
+            .from("appointments")
+            .select("id")
+            .eq("organization_id", draft.organization_id)
+            .eq("resource_id", m.resource_id)
+            .eq("starts_at", m.slot_starts_at)
+            .in("status", ["pending", "payment_pending", "confirmed", "arrived"])
+            .limit(1)
+            .maybeSingle();
+          if (taken?.id) {
+            recordSkip(receipt, "slot_already_rebooked");
+            continue;
+          }
+        }
         const dueDate = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "long", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" }).format(new Date(String(m.slot_starts_at)));
+        receipt.attempted++;
         const r = await sendApprovedWhatsAppTemplate({
           admin,
           organizationId: draft.organization_id,
@@ -412,16 +539,19 @@ export async function resolveAgentDraft(
           category: "utility",
         });
         if (r.success) {
-          offered++;
+          receipt.sent++;
           if (m.waitlist_id) {
             await admin
               .from("appointment_waitlist")
               .update({ status: "offered", offer_expires_at: new Date(Date.now() + 30 * 60000).toISOString() })
               .eq("id", m.waitlist_id);
           }
+        } else {
+          recordFailure(receipt, r.error);
         }
       }
-      summaryMessage = `Sent ${offered} priority waitlist slot offer(s).`;
+      executionReceipt = receipt;
+      summaryMessage = formatReceiptSummary("Waitlist offers", receipt);
     }
 
     // -----------------------------------------------------------------------
@@ -430,9 +560,24 @@ export async function resolveAgentDraft(
     else if (draft.proposed_action === "admin_clinical_backlog") {
       const dueVaccines = Array.isArray(payload.due_vaccines) ? payload.due_vaccines : [];
       const bookingUrl = String(payload.booking_url || "https://synthycon.com/patient");
-      let sent = 0;
+      const receipt = createExecutionReceipt();
       for (const fu of dueVaccines) {
-        if (!fu?.patient_phone) continue;
+        if (!fu?.patient_phone) {
+          recordSkip(receipt, "missing_phone");
+          continue;
+        }
+        if (fu.id) {
+          const { data: liveFu } = await admin
+            .from("patient_followups")
+            .select("last_notified_at, status")
+            .eq("id", fu.id)
+            .maybeSingle();
+          if (liveFu && (liveFu.last_notified_at || liveFu.status !== "pending")) {
+            recordSkip(receipt, "already_notified");
+            continue;
+          }
+        }
+        receipt.attempted++;
         const wa = await dispatchPatientVaultWhatsapp({
           admin,
           organizationId: draft.organization_id,
@@ -443,14 +588,42 @@ export async function resolveAgentDraft(
         }).catch(() => null);
 
         if (wa?.deliveryStatus === "sent" || wa?.deliveryStatus === "queued") {
-          sent++;
+          receipt.sent++;
           await admin
             .from("patient_followups")
             .update({ last_notified_at: new Date().toISOString() })
             .eq("id", fu.id);
+        } else {
+          recordFailure(receipt, wa?.deliveryStatus || "whatsapp_failed");
         }
       }
-      summaryMessage = `Released ${sent} due vaccine recall(s); doctor report alerts remain linked for remark sign-off.`;
+      const unreviewed = Number(payload.unreviewed_count ?? 0);
+      const overdueTasks = Number(payload.overdue_tasks ?? 0);
+      receipt.extra = { reports_awaiting_doctor: unreviewed, overdue_tasks: overdueTasks };
+      executionReceipt = receipt;
+      summaryMessage = formatReceiptSummary(
+        "Vaccine recalls",
+        receipt,
+        `Manual review still required: ${unreviewed} unreviewed report(s), ${overdueTasks} overdue care task(s).`
+      );
+    }
+
+    // -----------------------------------------------------------------------
+    // 7b. ADM-6: CHANNEL, TEMPLATE & WALLET GUARD ACKNOWLEDGMENT
+    // -----------------------------------------------------------------------
+    else if (draft.proposed_action === "admin_channel_wallet_guard") {
+      const alerts = Array.isArray(payload.alerts) ? payload.alerts : [];
+      await admin.from("operational_events").insert({
+        organization_id: draft.organization_id,
+        event_source: "admin_agent_infra_ack",
+        severity: "warning",
+        error_code: "infra_guard_acknowledged",
+        safe_message: `Admin acknowledged ${alerts.length} infra/wallet alert(s): ${alerts.join(" ")}`.slice(0, 480),
+        resolved_at: new Date().toISOString(),
+        metadata: { draft_id: draft.id, missing_templates: payload.missing_templates ?? [] },
+      });
+      summaryMessage =
+        "Alert acknowledged. Complete fixes in Integrations (/app/integrations) or Billing (/app/billing).";
     }
 
     // -----------------------------------------------------------------------
@@ -628,11 +801,29 @@ export async function resolveAgentDraft(
       summaryMessage = "Scheduled Google Business Profile visibility update post.";
     }
 
-    // Mark draft approved & executed cleanly
+    // Log partial failures explicitly to operational_events
+    if (executionReceipt && executionReceipt.failed > 0) {
+      await admin.from("operational_events").insert({
+        organization_id: draft.organization_id,
+        event_source: "admin_agent_execution",
+        severity: "warning",
+        error_code: `${draft.proposed_action}_partial_failure`,
+        safe_message: `${draft.proposed_action}: ${executionReceipt.sent} sent, ${executionReceipt.skipped} skipped, ${executionReceipt.failed} failed.`,
+        metadata: {
+          draft_id: draft.id,
+          receipt: executionReceipt,
+        },
+      });
+    }
+
+    // Mark draft approved & executed cleanly (persisting execution_receipt inside draft_payload)
     await admin
       .from("ai_agent_drafts")
       .update({
         status: "approved",
+        ...(executionReceipt
+          ? { draft_payload: { ...payload, execution_receipt: executionReceipt } }
+          : {}),
         executed_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
       })
@@ -641,7 +832,7 @@ export async function resolveAgentDraft(
     revalidatePath("/app/action-centre");
     revalidatePath("/app/agents");
     revalidatePath("/app/reviews");
-    return { success: true, message: summaryMessage };
+    return { success: true, message: summaryMessage, receipt: executionReceipt };
   } catch (execErr) {
     console.error("[resolveAgentDraft Execution Error]:", execErr);
     return await rollbackDraft(execErr instanceof Error ? execErr.message : "Execution error");

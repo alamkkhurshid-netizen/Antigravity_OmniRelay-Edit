@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { loadOrgContactSuppression } from "./contact-guard";
 import {
   formatIstShort,
   getClinicBookingUrl,
@@ -23,6 +24,60 @@ function isTransientFailure(reason: string | null): boolean {
   return !PERMANENT_META_ERRORS.some((code) => lower.includes(code));
 }
 
+export async function runSilentReminderMaintenance(
+  admin: SupabaseClient,
+  organizationId?: string
+): Promise<number> {
+  const now = new Date();
+  const nowIso = now.toISOString();
+  const todayIst = istDateKey(now);
+  const yesterdayIso = new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString();
+
+  let q = admin
+    .from("reminder_events")
+    .select("id, organization_id, attempts, failure_reason")
+    .eq("status", "failed")
+    .lt("attempts", 2)
+    .gte("scheduled_for", yesterdayIso)
+    .limit(organizationId ? 20 : 100);
+  if (organizationId) q = q.eq("organization_id", organizationId);
+
+  const { data: failedReminders } = await q;
+  const retryRows = (failedReminders ?? []).filter((r) => isTransientFailure(r.failure_reason));
+  if (retryRows.length === 0) return 0;
+
+  const retryIds = retryRows.map((r) => r.id);
+  const { error } = await admin
+    .from("reminder_events")
+    .update({
+      status: "scheduled",
+      next_attempt_at: nowIso,
+      failure_reason: null,
+      updated_at: nowIso,
+    })
+    .in("id", retryIds);
+  if (error) return 0;
+
+  const countsByOrg = new Map<string, number>();
+  for (const r of retryRows) {
+    const oid = String(r.organization_id);
+    countsByOrg.set(oid, (countsByOrg.get(oid) ?? 0) + 1);
+  }
+  const eventRows = Array.from(countsByOrg.entries()).map(([oid, count]) => ({
+    organization_id: oid,
+    event_source: "admin_agent_maintenance",
+    severity: "warning",
+    error_code: "transient_reminder_retry",
+    safe_message: `Admin Agent silently queued 1x transient retry for ${count} reminder(s).`,
+    resolved_at: nowIso,
+    metadata: { retried_count: count, date: todayIst },
+  }));
+  if (eventRows.length > 0) {
+    await admin.from("operational_events").insert(eventRows);
+  }
+  return retryRows.length;
+}
+
 export async function runAdminScanForOrg(
   admin: SupabaseClient,
   organizationId: string,
@@ -33,14 +88,17 @@ export async function runAdminScanForOrg(
   const nowIso = now.toISOString();
   const yesterdayIso = new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString();
   const twoHoursAgoIso = new Date(now.getTime() - 2 * 60 * 60 * 1000).toISOString();
-  const sixHoursAheadIso = new Date(now.getTime() + 6 * 60 * 60 * 1000).toISOString();
+  const endOfTodayIstIso = `${todayIst}T23:59:59+05:30`;
   const sevenDaysAheadIso = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000).toISOString();
 
-  const { data: org } = await admin
-    .from("organizations")
-    .select("id, name, extra, morning_brief_enabled, owner_whatsapp_phone, premium_admin_agent_active")
-    .eq("id", organizationId)
-    .maybeSingle();
+  const [{ data: org }, suppression] = await Promise.all([
+    admin
+      .from("organizations")
+      .select("id, name, extra, morning_brief_enabled, owner_whatsapp_phone, premium_admin_agent_active")
+      .eq("id", organizationId)
+      .maybeSingle(),
+    loadOrgContactSuppression(admin, organizationId, now),
+  ]);
 
   const clinicName = org?.name || "Synthycon Clinic";
   const bookingUrl = await getClinicBookingUrl(admin, organizationId);
@@ -53,45 +111,7 @@ export async function runAdminScanForOrg(
   // LAYER A: SILENT ZERO-CLICK BACKGROUND MAINTENANCE
   // =========================================================================
   if (opts.runSilentMaintenance) {
-    const { data: failedReminders } = await admin
-      .from("reminder_events")
-      .select("id, attempts, failure_reason")
-      .eq("organization_id", organizationId)
-      .eq("status", "failed")
-      .lt("attempts", 2)
-      .gte("scheduled_for", yesterdayIso)
-      .limit(20);
-
-    const retryIds = (failedReminders ?? [])
-      .filter((r) => isTransientFailure(r.failure_reason))
-      .map((r) => r.id);
-
-    if (retryIds.length > 0) {
-      const { error } = await admin
-        .from("reminder_events")
-        .update({
-          status: "scheduled",
-          next_attempt_at: nowIso,
-          failure_reason: null,
-          updated_at: nowIso,
-        })
-        .in("id", retryIds);
-      if (!error) {
-        silentRetriedReminders = retryIds.length;
-      }
-    }
-
-    if (silentRetriedReminders > 0) {
-      await admin.from("operational_events").insert({
-        organization_id: organizationId,
-        event_source: "admin_agent_maintenance",
-        severity: "warning",
-        error_code: "transient_reminder_retry",
-        safe_message: `Admin Agent silently queued 1x transient retry for ${silentRetriedReminders} reminder(s).`,
-        resolved_at: nowIso,
-        metadata: { retried_count: silentRetriedReminders, date: todayIst },
-      });
-    }
+    silentRetriedReminders = await runSilentReminderMaintenance(admin, organizationId);
   }
 
   // =========================================================================
@@ -110,7 +130,7 @@ export async function runAdminScanForOrg(
   if (activeExceptions && activeExceptions.length > 0) {
     const { data: upcomingAppts } = await admin
       .from("appointments")
-      .select("id, customer_name, customer_phone, resource_id, starts_at, status, care_communications_consent")
+      .select("id, patient_id, customer_name, customer_phone, resource_id, starts_at, status, care_communications_consent")
       .eq("organization_id", organizationId)
       .in("status", ["pending", "payment_pending", "confirmed"])
       .gte("starts_at", nowIso)
@@ -118,6 +138,7 @@ export async function runAdminScanForOrg(
 
     const collidedPatients: Array<{
       appointment_id: string;
+      patient_id: string | null;
       patient_name: string;
       patient_phone: string | null;
       starts_at: string;
@@ -138,12 +159,21 @@ export async function runAdminScanForOrg(
         if (apptMs >= excStart && apptMs <= excEnd) {
           collidedPatients.push({
             appointment_id: appt.id,
+            patient_id: appt.patient_id ?? null,
             patient_name: appt.customer_name,
             patient_phone: appt.customer_phone,
             starts_at: appt.starts_at,
             reason: exc.reason || "Doctor schedule adjustment",
             doctor_name: docName,
-            whatsapp_ready: Boolean(appt.customer_phone && appt.care_communications_consent !== false),
+            whatsapp_ready: Boolean(
+              appt.customer_phone &&
+                appt.care_communications_consent !== false &&
+                suppression.isSuppressed(appt.customer_phone, {
+                  skipBooked: true,
+                  skipAutoRecovered: true,
+                  skipBackfill: true,
+                }) === null
+            ),
           });
         }
       }
@@ -178,15 +208,15 @@ export async function runAdminScanForOrg(
     }
   }
 
-  // --- ADM-2: Same-Day High No-Show Risk (pending / payment_pending within 6h) ---
+  // --- ADM-2: Same-Day High No-Show Risk (remaining unconfirmed/unpaid slots today IST) ---
   const { data: riskySlots } = await admin
     .from("appointments")
     .select("id, customer_name, customer_phone, starts_at, status, resource:booking_resources(name), service:organization_services(price_paise)")
     .eq("organization_id", organizationId)
     .in("status", ["pending", "payment_pending"])
     .gte("starts_at", nowIso)
-    .lte("starts_at", sixHoursAheadIso)
-    .limit(50);
+    .lte("starts_at", endOfTodayIstIso)
+    .limit(80);
 
   if (riskySlots && riskySlots.length > 0) {
     const revenueAtRiskInr = riskySlots.reduce((sum, a: any) => {
@@ -216,7 +246,7 @@ export async function runAdminScanForOrg(
         proposedAction: "admin_same_day_nudge",
         dedupeKey: `adm_same_day_nudge_${todayIst}`,
         draftPayload: {
-          text: `${recipients.length} same-day appointment(s) within 6 hours are still unconfirmed/unpaid (₹${revenueAtRiskInr.toLocaleString("en-IN")} at risk). Approve to fire instant confirmation nudges.`,
+          text: `${recipients.length} remaining same-day appointment(s) today are still unconfirmed/unpaid (₹${revenueAtRiskInr.toLocaleString("en-IN")} at risk). Approve to fire instant confirmation nudges (live status re-checked before send).`,
           booking_url: bookingUrl,
           clinic_name: clinicName,
           recipients,
@@ -272,6 +302,7 @@ export async function runAdminScanForOrg(
   for (const call of recentCalls ?? []) {
     const digits = String(call.contact_phone ?? "").replace(/\D/g, "").slice(-10);
     if (!digits || bookedDigits.has(digits)) continue;
+    if (suppression.isSuppressed(call.contact_phone) !== null) continue;
     if (["booked", "appointment_booked", "completed_booking"].includes(String(call.outcome ?? "").toLowerCase())) {
       continue;
     }
@@ -289,6 +320,7 @@ export async function runAdminScanForOrg(
   for (const chat of pausedChats ?? []) {
     const digits = String(chat.contact_address ?? "").replace(/\D/g, "").slice(-10);
     if (!digits || bookedDigits.has(digits)) continue;
+    if (suppression.isSuppressed(chat.contact_address) !== null) continue;
     if (!droppedLeadsMap.has(digits)) {
       droppedLeadsMap.set(digits, {
         phone: String(chat.contact_address),
@@ -326,8 +358,8 @@ export async function runAdminScanForOrg(
     }
   }
 
-  // --- ADM-4: Cancelled Slot -> Waitlist Recovery ---
-  const [{ data: waitingList }, { data: recentCancels }] = await Promise.all([
+  // --- ADM-4: Cancelled Slot -> Waitlist Recovery (live-empty slot + 1:1 matching) ---
+  const [{ data: waitingList }, { data: recentCancels }, { data: futureActiveAppts }] = await Promise.all([
     admin
       .from("appointment_waitlist")
       .select("id, patient_name, patient_phone, resource_id, service_id, preferred_date")
@@ -343,11 +375,27 @@ export async function runAdminScanForOrg(
       .eq("status", "cancelled")
       .gte("starts_at", nowIso)
       .limit(20),
+    admin
+      .from("appointments")
+      .select("resource_id, starts_at")
+      .eq("organization_id", organizationId)
+      .in("status", ["pending", "payment_pending", "confirmed", "arrived"])
+      .gte("starts_at", nowIso)
+      .limit(300),
   ]);
 
   if (waitingList?.length && recentCancels?.length) {
+    const occupiedSlotKeys = new Set(
+      (futureActiveAppts ?? [])
+        .filter((a) => a.resource_id && a.starts_at)
+        .map((a) => `${a.resource_id}|${new Date(String(a.starts_at)).getTime()}`)
+    );
+    const matchedWaitlistIds = new Set<string>();
+    const matchedSlotKeys = new Set<string>();
+
     const matches: Array<{
       waitlist_id: string;
+      resource_id: string | null;
       patient_name: string;
       patient_phone: string;
       slot_starts_at: string;
@@ -355,16 +403,24 @@ export async function runAdminScanForOrg(
     }> = [];
 
     for (const cancelAppt of recentCancels as any[]) {
+      const slotKey = `${cancelAppt.resource_id ?? ""}|${new Date(String(cancelAppt.starts_at)).getTime()}`;
+      if (occupiedSlotKeys.has(slotKey) || matchedSlotKeys.has(slotKey)) continue;
+
       const candidate = waitingList.find(
         (w) =>
+          !matchedWaitlistIds.has(w.id) &&
           w.patient_phone &&
+          suppression.isSuppressed(w.patient_phone, { skipAutoRecovered: true }) === null &&
           (!w.resource_id || w.resource_id === cancelAppt.resource_id) &&
           (!w.preferred_date || w.preferred_date === String(cancelAppt.starts_at).slice(0, 10))
       );
       if (candidate) {
+        matchedWaitlistIds.add(candidate.id);
+        matchedSlotKeys.add(slotKey);
         const doc = Array.isArray(cancelAppt.resource) ? cancelAppt.resource[0] : cancelAppt.resource;
         matches.push({
           waitlist_id: candidate.id,
+          resource_id: cancelAppt.resource_id ?? null,
           patient_name: candidate.patient_name,
           patient_phone: candidate.patient_phone,
           slot_starts_at: cancelAppt.starts_at,

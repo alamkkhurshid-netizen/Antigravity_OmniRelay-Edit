@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { getWorkspace } from "@/lib/workspace";
-import { checkFeatureEntitlement } from "@/lib/billing/subscription";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { canRunAgentForOrg } from "@/lib/agents/entitlement";
 import { resolveSharedPlivoDid, sanitizeClinicVirtualDid } from "@/lib/voice/forwarding";
 import { AgentsClientView } from "./agents-client-view";
 
@@ -10,6 +11,7 @@ export default async function AgentsPage() {
   const { supabase, organization } = await getWorkspace();
   if (!organization) redirect("/onboarding");
 
+  const admin = createAdminClient();
   const [
     { data: documents },
     { data: agents },
@@ -24,8 +26,8 @@ export default async function AgentsPage() {
     supabase.from("organizations").select("premium_support_agent_active, premium_cto_agent_active, premium_growth_agent_active, premium_admin_agent_active").eq("id", organization.id).single(),
     supabase.from("voice_call_logs").select("*").eq("org_id", organization.id).order("created_at", { ascending: false }).limit(50),
     supabase.from("voice_agent_configs").select("*").eq("org_id", organization.id).maybeSingle(),
-    checkFeatureEntitlement(organization.id, "admin_watchdog_agent").catch(() => null),
-    checkFeatureEntitlement(organization.id, "growth_officer_agent").catch(() => null),
+    canRunAgentForOrg(admin, organization.id, "admin_watchdog_agent"),
+    canRunAgentForOrg(admin, organization.id, "growth_officer_agent"),
   ]);
 
   const effectiveOrgInfo = orgInfo

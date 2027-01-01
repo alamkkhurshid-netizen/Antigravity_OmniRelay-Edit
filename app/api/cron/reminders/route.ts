@@ -7,8 +7,9 @@ import { resolveClinicWhatsAppCredentials } from "@/lib/whatsapp/meta-template-s
 import { createShortCarePassLink } from "@/lib/whatsapp/short-links";
 import { notifyStaffAndDoctorBookingEmail } from "@/lib/email/booking-notifications";
 import { runAbandonedBookingRecovery } from "@/lib/whatsapp/abandoned-recovery";
-import { runAdminScanForOrg } from "@/lib/agents/admin-scanner";
+import { runAdminScanForOrg, runSilentReminderMaintenance } from "@/lib/agents/admin-scanner";
 import { runGrowthScanForOrg } from "@/lib/agents/growth-scanner";
+import { canRunAgentForOrg } from "@/lib/agents/entitlement";
 import {
   dispatchDueReviewRequests,
   sweepCompletedAppointmentsForReviews,
@@ -172,6 +173,15 @@ async function handleReminderDispatch(request: Request) {
     }
   } catch (holdErr) {
     console.warn("[Reminders Cron] Voice hold sweep error:", holdErr);
+  }
+
+  // ==========================================
+  // PART 0.5: GLOBAL TRANSIENT REMINDER RETRY (heals BEFORE dispatch in same sweep)
+  // ==========================================
+  try {
+    await runSilentReminderMaintenance(admin);
+  } catch (retryErr) {
+    console.warn("[Reminders Cron] Silent transient retry error:", retryErr);
   }
 
   // ==========================================
@@ -593,29 +603,29 @@ async function handleReminderDispatch(request: Request) {
   // PART 4: MORNING ADMIN & GROWTH AGENT SCANS (Bounded batch)
   // ==========================================
   try {
-    const scanCooldown = new Date(Date.now() - 18 * 3600 * 1000).toISOString();
+    const scanCooldown = new Date(Date.now() - 6 * 3600 * 1000).toISOString();
     const { data: agentOrgs } = await admin
       .from("organizations")
-      .select("id, premium_admin_agent_active, premium_growth_agent_active, last_admin_scan_at, last_growth_scan_at")
+      .select("id, last_admin_scan_at, last_growth_scan_at")
       .or(`last_admin_scan_at.is.null,last_admin_scan_at.lt.${scanCooldown},last_growth_scan_at.is.null,last_growth_scan_at.lt.${scanCooldown}`)
       .order("last_admin_scan_at", { ascending: true, nullsFirst: true })
       .limit(20);
 
     for (const aOrg of agentOrgs ?? []) {
       const orgId = String(aOrg.id);
-      const [adminEnt, growthEnt, briefEnt] = await Promise.all([
-        checkFeatureEntitlement(orgId, "admin_watchdog_agent").catch(() => null),
-        checkFeatureEntitlement(orgId, "growth_officer_agent").catch(() => null),
+      const [adminAccess, growthAccess, briefEnt] = await Promise.all([
+        canRunAgentForOrg(admin, orgId, "admin_watchdog_agent"),
+        canRunAgentForOrg(admin, orgId, "growth_officer_agent"),
         checkFeatureEntitlement(orgId, "morning_brief").catch(() => null),
       ]);
-      const adminAllowed = Boolean(adminEnt?.allowed) && (adminEnt?.status === "trialing" || aOrg.premium_admin_agent_active === true);
-      const growthAllowed = Boolean(growthEnt?.allowed) && (growthEnt?.status === "trialing" || aOrg.premium_growth_agent_active === true);
+      const adminAllowed = adminAccess.allowed;
+      const growthAllowed = growthAccess.allowed;
       const morningBriefAllowed = Boolean(briefEnt?.allowed);
 
       const adminDue = !aOrg.last_admin_scan_at || aOrg.last_admin_scan_at < scanCooldown;
       if ((adminAllowed || morningBriefAllowed) && adminDue) {
         await runAdminScanForOrg(admin, orgId, {
-          runSilentMaintenance: adminAllowed,
+          runSilentMaintenance: false,
           sendMorningBrief: morningBriefAllowed,
         }).catch(() => null);
         results.admin_scans_completed++;
