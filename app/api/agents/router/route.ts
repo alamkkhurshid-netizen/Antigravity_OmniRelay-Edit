@@ -4,12 +4,18 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { createKnowledgeEmbedding, vectorLiteral } from "@/lib/rag-embeddings";
 import { fetchWithGeminiFallback } from "@/lib/ai/model-resolver";
 import { canRunAgentForOrg } from "@/lib/agents/entitlement";
+import { checkRateLimit } from "@/lib/rate-limit";
 
 export async function POST(req: Request) {
   try {
     const gate = await requireClinicMember("member");
     if (!gate.ok) return NextResponse.json({ error: gate.error }, { status: gate.status });
     const { supabase, organization } = gate;
+
+    const rl = checkRateLimit(`agent_router:${organization.id}`, 20, 60 * 1000);
+    if (!rl.success) {
+      return NextResponse.json({ error: "Rate limit exceeded. Please wait." }, { status: 429 });
+    }
 
     const { data: orgData } = await supabase
       .from("organizations")
@@ -57,13 +63,16 @@ export async function POST(req: Request) {
     let ragContext = "No relevant verified clinic knowledge documents found.";
     try {
       const embedding = await createKnowledgeEmbedding(userMessage, "QUESTION_ANSWERING");
-      const admin = createAdminClient();
-      const { data: matchedDocs } = await admin.rpc("match_rag_knowledge_chunks", {
+      const { data: matchedDocs, error: ragErr } = await admin.rpc("match_rag_knowledge_chunks", {
         query_embedding: vectorLiteral(embedding),
         match_threshold: 0.55,
         match_count: 5,
         p_organization_id: organization.id,
       });
+      if (ragErr) {
+        console.error("[Router RAG] RPC error:", ragErr.message);
+        return NextResponse.json({ error: "Clinic knowledge base unavailable. Please retry." }, { status: 503 });
+      }
 
       if (matchedDocs && matchedDocs.length > 0) {
         ragContext = matchedDocs
@@ -71,9 +80,11 @@ export async function POST(req: Request) {
           .join("\n\n---\n\n");
       }
     } catch (ragErr) {
-      console.warn("[Router RAG] Vector lookup fallback:", ragErr);
+      console.error("[Router RAG] Vector lookup error:", ragErr);
+      return NextResponse.json({ error: "Clinic knowledge base unavailable. Please retry." }, { status: 503 });
     }
 
+    const safeEventType = String(body.event_type ?? "inquiry").replace(/[^a-zA-Z0-9_.-]/g, "").slice(0, 60) || "inquiry";
     const prompt = `
 You are the Synthycon AI Customer Support & Care Coordinator for ${orgData?.name || "the clinic"}.
 Analyze the incoming message and draft a polite, concise, non-diagnostic reply based STRICTLY on the verified clinic knowledge below. Do not diagnose or prescribe.
@@ -81,8 +92,10 @@ Analyze the incoming message and draft a polite, concise, non-diagnostic reply b
 Verified Knowledge Base:
 ${ragContext}
 
-Incoming Event (${body.source ?? "whatsapp"} · ${body.event_type ?? "inquiry"}):
-${JSON.stringify(body.payload ?? {})}
+Incoming Event (${safeSource} · ${safeEventType}):
+<user_message>
+${userMessage}
+</user_message>
 
 Return valid JSON only:
 {

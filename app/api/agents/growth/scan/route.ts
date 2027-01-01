@@ -3,11 +3,17 @@ import { requireClinicMember } from "@/lib/workspace";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { runGrowthScanForOrg } from "@/lib/agents/growth-scanner";
 import { canRunAgentForOrg } from "@/lib/agents/entitlement";
+import { checkRateLimit } from "@/lib/rate-limit";
 
 export async function POST() {
   try {
     const gate = await requireClinicMember("admin");
     if (!gate.ok) return NextResponse.json({ error: gate.error }, { status: gate.status });
+
+    const rl = checkRateLimit(`growth_scan:${gate.organization.id}`, 6, 60 * 1000);
+    if (!rl.success) {
+      return NextResponse.json({ error: "Too many scans requested. Please wait a minute." }, { status: 429 });
+    }
 
     const admin = createAdminClient();
     const access = await canRunAgentForOrg(admin, gate.organization.id, "growth_officer_agent");
@@ -27,7 +33,7 @@ export async function POST() {
   } catch (error) {
     console.error("[Growth Agent Scan Error]", error);
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Failed to run Growth Agent scan." },
+      { error: "Failed to run Growth Agent scan." },
       { status: 500 }
     );
   }

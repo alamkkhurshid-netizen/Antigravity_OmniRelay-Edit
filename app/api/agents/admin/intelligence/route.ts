@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { checkRateLimit } from "@/lib/rate-limit";
 
 export async function POST() {
   try {
@@ -12,6 +13,11 @@ export async function POST() {
 
     const { data: isOperator } = await supabase.rpc("is_oem_operator");
     if (!isOperator) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+
+    const rl = checkRateLimit(`oem_intel:${user.id}`, 4, 60 * 1000);
+    if (!rl.success) {
+      return NextResponse.json({ error: "Too many intelligence scans requested." }, { status: 429 });
+    }
 
     // 1. Identify Churn Risk Organizations
     // Logic: Organizations created more than 3 days ago that have ZERO marketing campaigns.

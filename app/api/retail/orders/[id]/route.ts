@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getWorkspace } from "@/lib/workspace";
+import { requireClinicMember } from "@/lib/workspace";
 import {
   isValidStatusTransition,
   appendOrderTimeline,
@@ -8,16 +8,22 @@ import {
   OrderTimelineEvent,
 } from "@/lib/retail/orders";
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export async function GET(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const { id } = await params;
-    const { supabase, organization } = await getWorkspace();
-    if (!organization) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    if (!UUID_RE.test(id)) {
+      return NextResponse.json({ error: "Invalid order ID" }, { status: 400 });
     }
+    const gate = await requireClinicMember("member");
+    if (!gate.ok) {
+      return NextResponse.json({ error: gate.error }, { status: gate.status });
+    }
+    const { supabase, organization } = gate;
 
     const { data: order, error } = await supabase
       .from("retail_orders")
@@ -32,8 +38,8 @@ export async function GET(
 
     return NextResponse.json({ order });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : "Internal Server Error";
-    return NextResponse.json({ error: message }, { status: 500 });
+    console.error("[Retail Order GET]", err);
+    return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
   }
 }
 
@@ -43,10 +49,14 @@ export async function PATCH(
 ) {
   try {
     const { id } = await params;
-    const { supabase, organization } = await getWorkspace();
-    if (!organization) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    if (!UUID_RE.test(id)) {
+      return NextResponse.json({ error: "Invalid order ID" }, { status: 400 });
     }
+    const gate = await requireClinicMember("admin");
+    if (!gate.ok) {
+      return NextResponse.json({ error: gate.error }, { status: gate.status });
+    }
+    const { supabase, organization } = gate;
 
     const body = await request.json();
     const { status, carrier, tracking_number, tracking_url, notes, payment_status } = body;
