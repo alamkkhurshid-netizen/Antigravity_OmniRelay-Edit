@@ -263,19 +263,16 @@ export const COPILOT_TOOL_DECLARATIONS = [
     name: "get_hospital_deep_profile",
     description:
       "Get clinic/hospital branches (address, phone, Google Maps link), named doctors & active weekly shifts, services with INR prices/durations, and booking URL.",
-    parameters: { type: "OBJECT", properties: {} },
   },
   {
     name: "get_wallet_and_voice_balance",
     description:
       "Get prepaid wallet balance (INR & paise), low-balance thresholds, active SaaS plan, Voice AI included minutes vs used/remaining, and overage rate (Owner/Admin only).",
-    parameters: { type: "OBJECT", properties: {} },
   },
   {
     name: "get_monthly_whatsapp_cost",
     description:
       "Get month-to-date WhatsApp messaging count & cost (INR) broken down by Utility, Marketing, Free 24h Window, and unconfigured-rate items, plus live vs shadow billing status (Owner/Admin only).",
-    parameters: { type: "OBJECT", properties: {} },
   },
   {
     name: "get_clinic_analytics_and_recommendations",
@@ -292,25 +289,21 @@ export const COPILOT_TOOL_DECLARATIONS = [
     name: "get_action_centre_and_ops_summary",
     description:
       "Inspect pending Action Centre items: AI drafts (with IDs/headlines), WhatsApp booking requests, open/overdue care tasks, missed-call logs & caller details, and failed reminders.",
-    parameters: { type: "OBJECT", properties: {} },
   },
   {
     name: "get_reviews_and_geo_details",
     description:
       "Inspect synced Google Business Profile reviews (ratings & comments), GBP connection status, private patient feedback, and latest GEO/AEO AI Search visibility audit scores (Owner/Admin only).",
-    parameters: { type: "OBJECT", properties: {} },
   },
   {
     name: "get_campaigns_and_waitlist_summary",
     description:
       "Inspect recent WhatsApp/Marketing campaigns (status, sent/delivered/failed counts), active Care Plans count, and waiting patients on the appointment waitlist.",
-    parameters: { type: "OBJECT", properties: {} },
   },
   {
     name: "get_vaccine_and_coldchain_alerts",
     description:
       "Check active cold-chain vaccine lots (expiring <=30d or low doses_remaining <=5), recent vaccination drives, and due/scheduled/overdue immunization records.",
-    parameters: { type: "OBJECT", properties: {} },
   },
   {
     name: "lookup_patient_appointments",

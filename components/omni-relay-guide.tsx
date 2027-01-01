@@ -1387,9 +1387,9 @@ export function SynthyconGuide({
                       <span>Raise Support Ticket</span>
                     </button>
 
-                    <div className="flex items-center gap-1.5 text-xs text-slate-500">
-                      <ShieldCheck className="size-3.5 text-slate-400" />
-                      <a href={supportHref} className="font-semibold text-slate-600 hover:text-[#2E37A4] hover:underline">
+                    <div className="flex items-center gap-1.5 text-xs text-slate-600">
+                      <ShieldCheck className="size-3.5 text-slate-600" aria-hidden="true" />
+                      <a href={supportHref} className="font-semibold text-slate-700 hover:text-[#2E37A4] hover:underline">
                         Email support
                       </a>
                     </div>
@@ -1399,10 +1399,10 @@ export function SynthyconGuide({
             </div>
           )}
 
-          <footer className="shrink-0 bg-slate-50 py-2 text-center text-xs font-medium uppercase tracking-wider text-slate-400 border-t border-slate-100">
+          <footer className="shrink-0 border-t border-slate-100 bg-slate-50 px-3 py-2 text-center text-xs font-medium uppercase tracking-wider text-slate-600">
             {mode === "copilot"
-              ? "Signed Clinic Copilot · Mutations require explicit preview confirmation."
-              : "Informational only · Do not enter patient, customer, payment or secret data."}
+              ? "Signed Clinic Copilot · Mutations require preview confirmation."
+              : "Informational only · Do not enter patient, payment or secret data."}
           </footer>
         </aside>
       )}

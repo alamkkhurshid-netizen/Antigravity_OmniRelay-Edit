@@ -584,10 +584,9 @@ export async function POST(request: Request) {
     let finalText = "";
 
     for (let round = 0; round < 3; round++) {
-      const { response: llmRes } = await fetchWithGeminiFallback({
+      const { response: llmRes, model: usedModel } = await fetchWithGeminiFallback({
         apiKey,
-        preferredModel: "gemini-2.5-flash",
-        pinPreferredModel: true,
+        preferredModel: "gemini-flash-latest",
         buildUrl: (m) =>
           `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`,
         body: {
@@ -597,13 +596,13 @@ export async function POST(request: Request) {
           generationConfig: {
             temperature: 0.15,
             maxOutputTokens: 900,
-            thinkingConfig: { thinkingBudget: 0 },
           },
         },
       });
 
       if (!llmRes?.ok) {
-        console.error("[Clinic Copilot] Gemini upstream error:", llmRes?.status);
+        const errSnippet = llmRes ? (await llmRes.text().catch(() => "")).slice(0, 240) : "no_response";
+        console.error("[Clinic Copilot] Gemini upstream error:", llmRes?.status, usedModel, errSnippet);
         return NextResponse.json({ error: "Clinic Copilot is temporarily unavailable. Please try again." }, { status: 503 });
       }
 
@@ -647,15 +646,14 @@ export async function POST(request: Request) {
           },
         });
       }
-      contents.push({ role: "function", parts: responseParts });
+      contents.push({ role: "user", parts: responseParts });
     }
 
     // Final synthesis turn if round 3 executed tools cleanly without text output
     if (!finalText && consultedTools.length > 0 && pendingProposals.length === 0) {
       const { response: summaryRes } = await fetchWithGeminiFallback({
         apiKey,
-        preferredModel: "gemini-2.5-flash",
-        pinPreferredModel: true,
+        preferredModel: "gemini-flash-latest",
         buildUrl: (m) =>
           `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`,
         body: {
@@ -664,7 +662,6 @@ export async function POST(request: Request) {
           generationConfig: {
             temperature: 0.15,
             maxOutputTokens: 900,
-            thinkingConfig: { thinkingBudget: 0 },
           },
         },
       });
