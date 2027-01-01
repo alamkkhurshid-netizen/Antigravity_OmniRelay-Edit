@@ -47,8 +47,9 @@ export async function triggerSlotOpenedBackfill(
     await Promise.all([
       admin
         .from("whatsapp_booking_sessions")
-        .select("id, context, conversation:conversations(contact_address)")
+        .select("id, context, state, conversation:conversations(contact_address)")
         .eq("organization_id", organizationId)
+        .in("state", ["location", "express_date", "solo_date", "department", "express_doctor", "quick_name", "payment"])
         .is("abandoned_recovered_at", null)
         .gte("updated_at", lookback48h)
         .order("updated_at", { ascending: false })
@@ -68,12 +69,12 @@ export async function triggerSlotOpenedBackfill(
         .select("customer_phone")
         .eq("organization_id", organizationId)
         .in("status", ["pending", "payment_pending", "confirmed", "arrived"])
-        .gte("created_at", lookback48h),
+        .gte("starts_at", now.toISOString()),
       admin
         .from("communication_opt_outs")
         .select("address")
         .eq("organization_id", organizationId)
-        .in("channel", ["whatsapp", "voice"])
+        .eq("channel", "whatsapp")
         .in("scope", ["all", "care"]),
       admin
         .from("slot_backfill_offers")

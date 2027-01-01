@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getWorkspace } from "@/lib/workspace";
+import { requireClinicMember } from "@/lib/workspace";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { normalizeDoctorRegId } from "@/lib/network/reg-id";
 
@@ -24,14 +24,11 @@ type DoctorImportRow = {
 
 export async function POST(request: Request) {
   try {
-    const { supabase, organization, user } = await getWorkspace();
-
-    if (!user) {
-      return NextResponse.json({ error: "Sign in required." }, { status: 401 });
+    const gate = await requireClinicMember("admin");
+    if (!gate.ok) {
+      return NextResponse.json({ error: gate.error }, { status: gate.status });
     }
-    if (!organization) {
-      return NextResponse.json({ error: "Workspace not found." }, { status: 409 });
-    }
+    const { supabase, organization } = gate;
 
     const { data: allowed, error: limitError } = await supabase.rpc("consume_api_rate_limit", {
       p_bucket: "doctor_bulk_import",
@@ -158,6 +155,16 @@ export async function POST(request: Request) {
       }
     }
 
+    if (!body.commit) {
+      return NextResponse.json({
+        valid: true,
+        committed: false,
+        row_count: sanitizedRows.length,
+        imported_count: 0,
+        errors: [],
+      });
+    }
+
     // 2. Ensure all referenced chambers exist in business_locations
     const chamberNames = Array.from(new Set(sanitizedRows.map((r) => r.chamber)));
     const { data: existingLocations } = await supabase
@@ -173,10 +180,11 @@ export async function POST(request: Request) {
     const missingChambers = chamberNames.filter((name) => !locationMap.has(name.toLowerCase()));
     if (missingChambers.length > 0) {
       const primaryLoc = (existingLocations || [])[0] as any;
-      const defaultAddress = primaryLoc?.address && Object.keys(primaryLoc.address).length > 0 && primaryLoc.address.city
-        ? primaryLoc.address
-        : { line1: "Main Clinic Campus", city: "Kolkata", state: "West Bengal", postal_code: "700066" };
-      const defaultPhone = primaryLoc?.phone || "+91 98315 82626";
+      const defaultAddress =
+        primaryLoc?.address && Object.keys(primaryLoc.address).length > 0 && primaryLoc.address.city
+          ? primaryLoc.address
+          : {};
+      const defaultPhone = primaryLoc?.phone || null;
 
       const toInsert = missingChambers.map((name) => ({
         organization_id: organization.id,

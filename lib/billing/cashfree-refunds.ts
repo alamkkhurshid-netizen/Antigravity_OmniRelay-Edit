@@ -66,6 +66,23 @@ export async function processBookingRefundForAppointment(
 
   // Direct UPI P2P cannot be programmatically reversed -> create serious_action alert for clinic desk
   if (payRow.provider === "upi_direct" || settlementMode === "direct_upi" || !payRow.provider_order_id) {
+    const { data: admins } = await admin
+      .from("organization_members")
+      .select("user_id")
+      .eq("organization_id", payRow.organization_id)
+      .in("role", ["owner", "admin"])
+      .limit(10);
+    const notifRows = (admins ?? []).map((a) => ({
+      organization_id: payRow.organization_id,
+      recipient_user_id: a.user_id,
+      notification_type: "serious_action",
+      priority: "high",
+      title: `Manual Refund Required (${rsAmount}/-)`,
+      body: `Patient cancelled an eligible UPI-paid booking. Issue ₹${rsAmount} refund via clinic UPI app and update desk record.`,
+      href: "/app/appointments",
+      entity_type: "appointment",
+      entity_id: appointmentId,
+    }));
     await Promise.all([
       admin
         .from("booking_refunds")
@@ -75,16 +92,7 @@ export async function processBookingRefundForAppointment(
           updated_at: new Date().toISOString(),
         })
         .eq("id", refundRow.id),
-      admin.from("app_notifications").insert({
-        organization_id: payRow.organization_id,
-        notification_type: "serious_action",
-        priority: "high",
-        title: `Manual Refund Required (${rsAmount}/-)`,
-        body: `Patient cancelled an eligible UPI-paid booking. Issue ₹${rsAmount} refund via clinic UPI app and update desk record.`,
-        href: "/app/appointments",
-        entity_type: "appointment",
-        entity_id: appointmentId,
-      }),
+      ...(notifRows.length > 0 ? [admin.from("app_notifications").insert(notifRows)] : []),
     ]);
 
     return {
@@ -163,21 +171,29 @@ export async function processBookingRefundForAppointment(
     const cfJson = (await cfRes.json().catch(() => ({}))) as Record<string, any>;
     if (!cfRes.ok) {
       const errMsg = String(cfJson.message || cfJson.error || `Cashfree refund failed (${cfRes.status})`);
+      const { data: admins } = await admin
+        .from("organization_members")
+        .select("user_id")
+        .eq("organization_id", payRow.organization_id)
+        .in("role", ["owner", "admin"])
+        .limit(10);
+      const notifRows = (admins ?? []).map((a) => ({
+        organization_id: payRow.organization_id,
+        recipient_user_id: a.user_id,
+        notification_type: "serious_action",
+        priority: "high",
+        title: `Auto-Refund Retry Needed (${rsAmount}/-)`,
+        body: `Cashfree refund could not execute automatically: ${errMsg.slice(0, 180)}`,
+        href: "/app/appointments",
+        entity_type: "appointment",
+        entity_id: appointmentId,
+      }));
       await Promise.all([
         admin
           .from("booking_refunds")
           .update({ status: "failed", failure_reason: errMsg.slice(0, 300), updated_at: new Date().toISOString() })
           .eq("id", refundRow.id),
-        admin.from("app_notifications").insert({
-          organization_id: payRow.organization_id,
-          notification_type: "serious_action",
-          priority: "high",
-          title: `Auto-Refund Retry Needed (${rsAmount}/-)`,
-          body: `Cashfree refund could not execute automatically: ${errMsg.slice(0, 180)}`,
-          href: "/app/appointments",
-          entity_type: "appointment",
-          entity_id: appointmentId,
-        }),
+        ...(notifRows.length > 0 ? [admin.from("app_notifications").insert(notifRows)] : []),
       ]);
       return { handled: true, status: "failed", refundId: refundRow.id, message: errMsg };
     }

@@ -526,10 +526,6 @@ export async function POST(request: Request) {
         .eq("status", "booked"),
       ...(cancelledAppt?.organization_id
         ? [
-            notifyUnbookedCustomersOnReleasedSlot(admin, {
-              organizationId: cancelledAppt.organization_id,
-              appointmentId: body.appointmentId,
-            }),
             notifyStaffAndDoctorBookingEmail(admin, {
               organizationId: cancelledAppt.organization_id,
               appointmentId: body.appointmentId,

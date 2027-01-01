@@ -9,6 +9,8 @@ import {
   verifyPatientPortalSession,
 } from "@/lib/patient/security";
 import { dispatchSynthyconAuthOtp } from "@/lib/whatsapp/platform-otp";
+import { processBookingRefundForAppointment } from "@/lib/billing/cashfree-refunds";
+import { notifyStaffAndDoctorBookingEmail } from "@/lib/email/booking-notifications";
 
 const HEADERS = NO_STORE_HEADERS;
 const BOOKING_SCOPES = new Set(["all", "bookings"]);
@@ -993,7 +995,39 @@ export async function POST(request: Request) {
         .eq("organization_id", targetAppt.organization_id)
         .in("status", ["pending", "payment_pending", "confirmed", "rescheduling_required"]);
       if (error) return NextResponse.json({ error: error.message }, { status: 409, headers: HEADERS });
-      return NextResponse.json({ ok: true, status: "cancelled", organization_id: targetAppt.organization_id }, { headers: HEADERS });
+      const nowIso = new Date().toISOString();
+      const [refundResult] = await Promise.all([
+        processBookingRefundForAppointment(admin, apptId).catch(() => null),
+        admin
+          .from("reminder_events")
+          .update({ status: "cancelled", updated_at: nowIso })
+          .eq("appointment_id", apptId)
+          .eq("status", "scheduled"),
+        admin
+          .from("immunization_records")
+          .update({ status: "due", booking_appointment_id: null, updated_at: nowIso })
+          .eq("booking_appointment_id", apptId)
+          .eq("status", "scheduled"),
+        admin
+          .from("patient_followups")
+          .update({ status: "pending", appointment_id: null, updated_at: nowIso })
+          .eq("appointment_id", apptId)
+          .eq("status", "booked"),
+        notifyStaffAndDoctorBookingEmail(admin, {
+          organizationId: targetAppt.organization_id,
+          appointmentId: apptId,
+          action: "cancelled",
+        }).catch(() => null),
+      ]);
+      return NextResponse.json(
+        {
+          ok: true,
+          status: "cancelled",
+          organization_id: targetAppt.organization_id,
+          ...(refundResult ? { refund: refundResult } : {}),
+        },
+        { headers: HEADERS }
+      );
     }
 
     if (!["pending", "confirmed", "rescheduling_required"].includes(String(targetAppt.status))) {

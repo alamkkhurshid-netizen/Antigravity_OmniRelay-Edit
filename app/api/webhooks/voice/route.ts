@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import crypto from "crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { consumeVoiceMinutes, checkAndDispatchVoiceAlertsFromState } from "@/lib/billing/voice-quota";
+import { processBookingRefundForAppointment } from "@/lib/billing/cashfree-refunds";
+import { notifyStaffAndDoctorBookingEmail } from "@/lib/email/booking-notifications";
 import {
   getClinicBookingUrl,
   istDateKey,
@@ -427,17 +429,41 @@ export async function POST(req: NextRequest) {
       case "outbound.reminder_cancelled": {
         const apptId = data?.appointment_id;
         const followupId = data?.followup_id;
+        const nowIso = new Date().toISOString();
         if (apptId && apptId !== "app_default" && orgId) {
-          await supabaseAdmin
+          const { data: cancelledRow } = await supabaseAdmin
             .from("appointments")
             .update({
               status: "cancelled",
               notes: `[Voice AI Outbound] Patient cancelled slot during reminder call.`,
-              updated_at: new Date().toISOString(),
+              updated_at: nowIso,
             })
             .eq("id", apptId)
             .eq("organization_id", orgId)
-            .in("status", ["scheduled", "confirmed", "pending", "rescheduling_required"]);
+            .in("status", ["scheduled", "confirmed", "pending", "payment_pending", "rescheduling_required"])
+            .select("id")
+            .maybeSingle();
+          if (cancelledRow?.id) {
+            await Promise.allSettled([
+              supabaseAdmin
+                .from("reminder_events")
+                .update({ status: "cancelled", updated_at: nowIso })
+                .eq("appointment_id", apptId)
+                .eq("status", "scheduled"),
+              supabaseAdmin
+                .from("immunization_records")
+                .update({ status: "due", booking_appointment_id: null, updated_at: nowIso })
+                .eq("booking_appointment_id", apptId)
+                .eq("status", "scheduled"),
+              processBookingRefundForAppointment(supabaseAdmin, String(apptId)),
+              notifyStaffAndDoctorBookingEmail(supabaseAdmin, {
+                organizationId: orgId,
+                appointmentId: String(apptId),
+                action: "cancelled",
+                reason: "Cancelled during outbound voice reminder call",
+              }),
+            ]);
+          }
         }
         if (followupId && orgId) {
           await supabaseAdmin

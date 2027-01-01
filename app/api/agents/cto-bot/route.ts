@@ -48,7 +48,15 @@ export async function POST(request: Request) {
   try {
     const gate = await requireClinicMember("member");
     if (!gate.ok) return NextResponse.json({ error: gate.error }, { status: gate.status });
-    const { organization, user } = gate;
+    const { organization, user, supabase } = gate;
+
+    const { data: isOperator } = await supabase.rpc("is_oem_operator");
+    if (!isOperator) {
+      return NextResponse.json(
+        { error: "Forbidden: Super CTO architecture assistant is restricted to internal OEM operators." },
+        { status: 403 }
+      );
+    }
 
     const rateLimit = checkRateLimit(`cto_bot_${user.id}`, 10, 60 * 1000);
     if (!rateLimit.success) {

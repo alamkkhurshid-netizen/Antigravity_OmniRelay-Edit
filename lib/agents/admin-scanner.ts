@@ -96,7 +96,7 @@ export async function runSilentReminderMaintenance(
 export async function runAdminScanForOrg(
   admin: SupabaseClient,
   organizationId: string,
-  opts: { runSilentMaintenance?: boolean; sendMorningBrief?: boolean } = {}
+  opts: { runSilentMaintenance?: boolean; sendMorningBrief?: boolean; briefOnly?: boolean } = {}
 ): Promise<AdminScanResult> {
   const now = new Date();
   const todayIst = istDateKey(now);
@@ -132,7 +132,7 @@ export async function runAdminScanForOrg(
   // =========================================================================
   // LAYER B: 6 EXECUTIVE SCENARIOS (QUEUED IN 5-MINUTE APPROVAL DESK)
   // =========================================================================
-
+  if (!opts.briefOnly) {
   // --- ADM-1: Doctor Leave / Schedule Exception Collisions ---
   const { data: activeExceptions } = await admin
     .from("schedule_exceptions")
@@ -606,6 +606,7 @@ export async function runAdminScanForOrg(
     .from("organizations")
     .update({ last_admin_scan_at: nowIso })
     .eq("id", organizationId);
+  }
 
   // =========================================================================
   // OPTIONAL 08:00 AM OWNER MORNING WHATSAPP BRIEF
@@ -641,6 +642,17 @@ export async function runAdminScanForOrg(
         category: "utility",
       });
       morningBriefSent = briefRes.success;
+      if (morningBriefSent) {
+        await admin.from("operational_events").insert({
+          organization_id: organizationId,
+          event_source: "admin_agent_brief",
+          severity: "info",
+          error_code: "morning_brief_sent",
+          safe_message: `Morning brief sent to clinic owner for ${todayIst}.`,
+          resolved_at: nowIso,
+          metadata: { date: todayIst },
+        });
+      }
     }
   }
 

@@ -600,16 +600,46 @@ async function handleReminderDispatch(request: Request) {
   }
 
   // ==========================================
-  // PART 4: MORNING ADMIN & GROWTH AGENT SCANS (Bounded batch)
+  // PART 4: MORNING ADMIN & GROWTH AGENT SCANS (Entitled-only, no free-org starvation)
   // ==========================================
   try {
     const scanCooldown = new Date(Date.now() - 6 * 3600 * 1000).toISOString();
-    const { data: agentOrgs } = await admin
-      .from("organizations")
-      .select("id, last_admin_scan_at, last_growth_scan_at")
-      .or(`last_admin_scan_at.is.null,last_admin_scan_at.lt.${scanCooldown},last_growth_scan_at.is.null,last_growth_scan_at.lt.${scanCooldown}`)
-      .order("last_admin_scan_at", { ascending: true, nullsFirst: true })
-      .limit(20);
+    const nowIstHour = Number(
+      new Intl.DateTimeFormat("en-GB", {
+        timeZone: "Asia/Kolkata",
+        hour: "2-digit",
+        hour12: false,
+      }).format(new Date())
+    );
+    const isMorningBriefWindow = nowIstHour >= 7 && nowIstHour <= 10;
+    const todayIst = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Kolkata",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(new Date());
+
+    // Only fetch organizations with active/trialing entitlements to prevent free/expired org starvation
+    const { data: activeEnts } = await admin
+      .from("entitlements")
+      .select("organization_id")
+      .in("status", ["active", "trialing"])
+      .in("plan_id", ["voice_starter", "pro_growth", "hospital", "specialty_flagship", "network_chain"])
+      .limit(200);
+
+    const eligibleOrgIds = Array.from(
+      new Set((activeEnts ?? []).map((e) => String(e.organization_id)).filter(Boolean))
+    );
+
+    const { data: agentOrgs } = eligibleOrgIds.length
+      ? await admin
+          .from("organizations")
+          .select("id, last_admin_scan_at, last_growth_scan_at")
+          .in("id", eligibleOrgIds)
+          .or(`last_admin_scan_at.is.null,last_admin_scan_at.lt.${scanCooldown},last_growth_scan_at.is.null,last_growth_scan_at.lt.${scanCooldown}`)
+          .order("last_admin_scan_at", { ascending: true, nullsFirst: true })
+          .limit(20)
+      : { data: [] };
 
     for (const aOrg of agentOrgs ?? []) {
       const orgId = String(aOrg.id);
@@ -620,16 +650,35 @@ async function handleReminderDispatch(request: Request) {
       ]);
       const adminAllowed = adminAccess.allowed;
       const growthAllowed = growthAccess.allowed;
-      const morningBriefAllowed = Boolean(briefEnt?.allowed);
+      const morningBriefAllowed = Boolean(briefEnt?.allowed) && isMorningBriefWindow;
+
+      let briefAlreadySentToday = false;
+      if (morningBriefAllowed) {
+        const { count: sentBriefCount } = await admin
+          .from("operational_events")
+          .select("id", { count: "exact", head: true })
+          .eq("organization_id", orgId)
+          .eq("error_code", "morning_brief_sent")
+          .gte("created_at", `${todayIst}T00:00:00+05:30`);
+        briefAlreadySentToday = (sentBriefCount ?? 0) > 0;
+      }
 
       const adminDue = !aOrg.last_admin_scan_at || aOrg.last_admin_scan_at < scanCooldown;
-      if ((adminAllowed || morningBriefAllowed) && adminDue) {
+      if (adminAllowed && adminDue) {
         await runAdminScanForOrg(admin, orgId, {
           runSilentMaintenance: false,
-          sendMorningBrief: morningBriefAllowed,
+          sendMorningBrief: morningBriefAllowed && !briefAlreadySentToday,
         }).catch(() => null);
         results.admin_scans_completed++;
+      } else if (!adminAllowed && morningBriefAllowed && !briefAlreadySentToday) {
+        // voice_starter gets Morning Brief without leaking the 6 Admin Watchdog scenarios
+        await runAdminScanForOrg(admin, orgId, {
+          runSilentMaintenance: false,
+          sendMorningBrief: true,
+          briefOnly: true,
+        }).catch(() => null);
       }
+
       const growthDue = !aOrg.last_growth_scan_at || aOrg.last_growth_scan_at < scanCooldown;
       if (growthAllowed && growthDue) {
         await runGrowthScanForOrg(admin, orgId).catch(() => null);
