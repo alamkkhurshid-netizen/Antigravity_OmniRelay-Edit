@@ -722,7 +722,7 @@ export async function POST(request: Request) {
     }
     const { data: member } = await admin
       .from("patient_family_members")
-      .select("id, full_name, phone_e164")
+      .select("id, full_name, phone_e164, consent_otp_hash, consent_otp_expires_at")
       .eq("id", memberId)
       .eq("account_id", account.id)
       .maybeSingle();
@@ -747,16 +747,49 @@ export async function POST(request: Request) {
       }
     }
 
+    const nowMs = Date.now();
+    const todayIst = getIstDateKey();
+    let dailyCount = 0;
+    const prevEncoded = String(member.consent_otp_hash || "");
+    if (prevEncoded.startsWith("v2|")) {
+      const parts = prevEncoded.split("|");
+      const prevIssuedMs = Number(parts[3] ?? 0);
+      if (Number.isFinite(prevIssuedMs) && nowMs - prevIssuedMs < 60 * 1000) {
+        return NextResponse.json(
+          { error: "Please wait 60 seconds before requesting another OTP." },
+          { status: 429, headers: HEADERS }
+        );
+      }
+      const [prevDay, prevCntStr] = String(parts[4] || "").split(":");
+      if (prevDay === todayIst) {
+        dailyCount = Number(prevCntStr) || 0;
+      }
+    } else if (member.consent_otp_expires_at) {
+      const legacyIssuedMs = new Date(member.consent_otp_expires_at).getTime() - 10 * 60 * 1000;
+      if (Number.isFinite(legacyIssuedMs) && nowMs - legacyIssuedMs < 60 * 1000) {
+        return NextResponse.json(
+          { error: "Please wait 60 seconds before requesting another OTP." },
+          { status: 429, headers: HEADERS }
+        );
+      }
+    }
+    if (dailyCount >= 8) {
+      return NextResponse.json(
+        { error: "Daily WhatsApp OTP limit reached for this family member. Try again tomorrow." },
+        { status: 429, headers: HEADERS }
+      );
+    }
+
     const otpCode = String(crypto.randomInt(100000, 1000000));
-    const otpHash = crypto.createHash("sha256").update(`${memberId}:${otpCode}`).digest("hex");
-    const expiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
+    const otpHash = crypto.createHash("sha256").update(`${memberId}:${norm.e164}:${otpCode}`).digest("hex");
+    const expiresAt = new Date(nowMs + 10 * 60 * 1000).toISOString();
+    // Keep unverified phone pending in consent_otp_hash until OTP verification succeeds
+    const encodedPending = `v2|${norm.e164}|0|${nowMs}|${todayIst}:${dailyCount + 1}|${otpHash}`;
 
     const { error: updErr } = await admin
       .from("patient_family_members")
       .update({
-        phone_e164: norm.e164,
-        phone_verified_at: null,
-        consent_otp_hash: otpHash,
+        consent_otp_hash: encodedPending,
         consent_otp_expires_at: expiresAt,
       })
       .eq("id", memberId)
@@ -778,7 +811,7 @@ export async function POST(request: Request) {
       );
     }
 
-    return NextResponse.json({ ok: true, phone_e164: norm.e164 }, { headers: HEADERS });
+    return NextResponse.json({ ok: true, pending_phone_e164: norm.e164 }, { headers: HEADERS });
   }
 
   if (action === "verify_family_phone_otp") {
@@ -790,7 +823,7 @@ export async function POST(request: Request) {
 
     const { data: member } = await admin
       .from("patient_family_members")
-      .select("id, consent_otp_hash, consent_otp_expires_at")
+      .select("id, phone_e164, consent_otp_hash, consent_otp_expires_at")
       .eq("id", memberId)
       .eq("account_id", account.id)
       .maybeSingle();
@@ -803,15 +836,71 @@ export async function POST(request: Request) {
     if (new Date(member.consent_otp_expires_at).getTime() < Date.now()) {
       return NextResponse.json({ error: "OTP expired. Please request a new OTP." }, { status: 400, headers: HEADERS });
     }
-    const expectedHash = crypto.createHash("sha256").update(`${memberId}:${otp}`).digest("hex");
-    if (expectedHash !== member.consent_otp_hash) {
-      return NextResponse.json({ error: "Invalid OTP code. Please check WhatsApp and try again." }, { status: 400, headers: HEADERS });
+
+    const rawStored = String(member.consent_otp_hash);
+    let pendingPhone: string | null = null;
+    let attempts = 0;
+    let issuedAtMs = 0;
+    let dailyMeta = "";
+    let storedHashHex = rawStored;
+    if (rawStored.startsWith("v2|")) {
+      const parts = rawStored.split("|");
+      pendingPhone = parts[1] || null;
+      attempts = Number(parts[2] ?? 0) || 0;
+      issuedAtMs = Number(parts[3] ?? 0) || 0;
+      dailyMeta = parts[4] || "";
+      storedHashHex = parts[5] || "";
+    }
+
+    if (attempts >= 5) {
+      await admin
+        .from("patient_family_members")
+        .update({ consent_otp_hash: null, consent_otp_expires_at: null })
+        .eq("id", memberId)
+        .eq("account_id", account.id);
+      return NextResponse.json(
+        { error: "Too many invalid attempts. Please request a new OTP." },
+        { status: 429, headers: HEADERS }
+      );
+    }
+
+    const expectedHash = crypto
+      .createHash("sha256")
+      .update(pendingPhone ? `${memberId}:${pendingPhone}:${otp}` : `${memberId}:${otp}`)
+      .digest("hex");
+    const expBuf = Buffer.from(expectedHash, "hex");
+    const stoBuf = /^[0-9a-f]{64}$/i.test(storedHashHex) ? Buffer.from(storedHashHex, "hex") : Buffer.alloc(0);
+    const matched = expBuf.length === stoBuf.length && crypto.timingSafeEqual(expBuf, stoBuf);
+
+    if (!matched) {
+      const nextAttempts = attempts + 1;
+      const lockout = nextAttempts >= 5;
+      await admin
+        .from("patient_family_members")
+        .update(
+          lockout
+            ? { consent_otp_hash: null, consent_otp_expires_at: null }
+            : pendingPhone
+            ? { consent_otp_hash: `v2|${pendingPhone}|${nextAttempts}|${issuedAtMs}|${dailyMeta}|${storedHashHex}` }
+            : { consent_otp_hash: null, consent_otp_expires_at: null }
+        )
+        .eq("id", memberId)
+        .eq("account_id", account.id);
+      return NextResponse.json(
+        {
+          error: lockout
+            ? "Too many invalid attempts. Please request a new OTP."
+            : "Invalid OTP code. Please check WhatsApp and try again.",
+        },
+        { status: lockout ? 429 : 400, headers: HEADERS }
+      );
     }
 
     const verifiedAt = new Date().toISOString();
     const { data: updated, error: verErr } = await admin
       .from("patient_family_members")
       .update({
+        ...(pendingPhone ? { phone_e164: pendingPhone } : {}),
         phone_verified_at: verifiedAt,
         consent_otp_hash: null,
         consent_otp_expires_at: null,
