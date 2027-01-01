@@ -30,11 +30,50 @@ function isWithinTraiWindowIst(): boolean {
     minute: "2-digit",
     hour12: false,
   }).formatToParts(new Date());
-  const hh = Number(parts.find((p) => p.type === "hour")?.value ?? 0);
+  const hh = Number(parts.find((p) => p.type === "hour")?.value ?? 0) % 24;
   const mm = Number(parts.find((p) => p.type === "minute")?.value ?? 0);
   const total = hh * 60 + mm;
   // Stricter unified window matching abandoned-recovery.ts: 09:00-20:30 IST
   return total >= 9 * 60 && total < 20 * 60 + 30;
+}
+
+async function updateCallRunMerged(
+  admin: SupabaseClient,
+  callRunId: string,
+  baseMetadata: Record<string, unknown>,
+  patch: {
+    status?: string;
+    session_id?: string;
+    provider_call_sid?: string;
+    metadata?: Record<string, unknown>;
+  }
+): Promise<boolean> {
+  const nextMetadata = patch.metadata
+    ? { ...baseMetadata, ...patch.metadata }
+    : baseMetadata;
+  Object.assign(baseMetadata, nextMetadata);
+
+  const payload: Record<string, unknown> = {
+    updated_at: new Date().toISOString(),
+  };
+  if (patch.status !== undefined) payload.status = patch.status;
+  if (patch.session_id !== undefined) payload.session_id = patch.session_id;
+  if (patch.provider_call_sid !== undefined) payload.provider_call_sid = patch.provider_call_sid;
+  if (patch.metadata !== undefined) payload.metadata = nextMetadata;
+
+  const { error: updateErr } = await admin
+    .from("patient_ai_voice_call_runs")
+    .update(payload)
+    .eq("id", callRunId);
+  if (updateErr) {
+    console.error("[ai-voice-dispatch] call run update failed", {
+      callRunId,
+      status: patch.status,
+      error: updateErr.message,
+    });
+    return false;
+  }
+  return true;
 }
 
 export async function dispatchPatientVoiceCallRun(params: {
@@ -45,6 +84,8 @@ export async function dispatchPatientVoiceCallRun(params: {
   reminder: {
     id: string;
     active?: boolean;
+    deleted_at?: string | null;
+    call_2_enabled?: boolean;
     caller_display_name: string;
     title: string;
     category: AiReminderCategory;
@@ -58,6 +99,7 @@ export async function dispatchPatientVoiceCallRun(params: {
   callStage: 1 | 2;
   simulateSandbox?: boolean;
   ownerDisplayName?: string | null;
+  existingMetadata?: Record<string, unknown> | null;
 }): Promise<{
   ok: boolean;
   mode: "live" | "sandbox";
@@ -68,31 +110,58 @@ export async function dispatchPatientVoiceCallRun(params: {
   const { admin, callRunId, accountId, phoneE164, reminder, callStage } = params;
   const isFamilyTarget = Boolean(reminder.target_family_member_id && reminder.target_phone_e164);
 
-  if (reminder.active === false) {
-    await admin
+  const baseMetadata: Record<string, unknown> = params.existingMetadata
+    ? { ...params.existingMetadata }
+    : {};
+  if (!params.existingMetadata) {
+    const { data: runRow, error: runReadErr } = await admin
       .from("patient_ai_voice_call_runs")
-      .update({ status: "skipped_inactive", updated_at: new Date().toISOString() })
-      .eq("id", callRunId);
+      .select("metadata")
+      .eq("id", callRunId)
+      .maybeSingle();
+    if (runReadErr) {
+      console.error("[ai-voice-dispatch] failed reading existing metadata", {
+        callRunId,
+        error: runReadErr.message,
+      });
+    } else if (runRow?.metadata && typeof runRow.metadata === "object") {
+      Object.assign(baseMetadata, runRow.metadata as Record<string, unknown>);
+    }
+  }
+
+  if (
+    reminder.active === false ||
+    Boolean(reminder.deleted_at) ||
+    (callStage === 2 && reminder.call_2_enabled === false)
+  ) {
+    await updateCallRunMerged(admin, callRunId, baseMetadata, {
+      status: "skipped_inactive",
+    });
     return {
       ok: false,
       mode: isLivePatientVoiceCallsEnabled() ? "live" : "sandbox",
       status: "skipped_inactive",
-      detail: "Reminder is inactive.",
+      detail: "Reminder is inactive, deleted, or Call 2 is disabled.",
     };
   }
 
   if (isFamilyTarget) {
-    const { data: fam } = await admin
+    const { data: fam, error: famErr } = await admin
       .from("patient_family_members")
       .select("opted_out_at, phone_verified_at")
       .eq("id", reminder.target_family_member_id!)
       .eq("account_id", accountId)
       .maybeSingle();
-    if (!fam || !fam.phone_verified_at || fam.opted_out_at) {
-      await admin
-        .from("patient_ai_voice_call_runs")
-        .update({ status: "skipped_opted_out", updated_at: new Date().toISOString() })
-        .eq("id", callRunId);
+    if (famErr || !fam || !fam.phone_verified_at || fam.opted_out_at) {
+      if (famErr) {
+        console.error("[ai-voice-dispatch] family consent check failed", {
+          callRunId,
+          error: famErr.message,
+        });
+      }
+      await updateCallRunMerged(admin, callRunId, baseMetadata, {
+        status: "skipped_opted_out",
+      });
       return {
         ok: false,
         mode: isLivePatientVoiceCallsEnabled() ? "live" : "sandbox",
@@ -101,10 +170,9 @@ export async function dispatchPatientVoiceCallRun(params: {
       };
     }
     if (isLivePatientVoiceCallsEnabled() && !params.simulateSandbox && !isWithinTraiWindowIst()) {
-      await admin
-        .from("patient_ai_voice_call_runs")
-        .update({ status: "skipped_trai_window", updated_at: new Date().toISOString() })
-        .eq("id", callRunId);
+      await updateCallRunMerged(admin, callRunId, baseMetadata, {
+        status: "skipped_trai_window",
+      });
       return {
         ok: false,
         mode: "live",
@@ -114,18 +182,35 @@ export async function dispatchPatientVoiceCallRun(params: {
     }
   }
 
-  const { data: walletData } = await admin.rpc("ensure_patient_voice_wallet", {
+  const { data: walletData, error: walletErr } = await admin.rpc("ensure_patient_voice_wallet", {
     p_account_id: accountId,
     p_grant_bonus: false,
   });
+  if (walletErr) {
+    console.error("[ai-voice-dispatch] wallet check failed", {
+      callRunId,
+      accountId,
+      error: walletErr.message,
+    });
+    await updateCallRunMerged(admin, callRunId, baseMetadata, {
+      status: "failed",
+      metadata: { error: `wallet_check_failed: ${walletErr.message}` },
+    });
+    return {
+      ok: false,
+      mode: isLivePatientVoiceCallsEnabled() ? "live" : "sandbox",
+      status: "failed",
+      detail: "Could not verify wallet balance.",
+    };
+  }
+
   const wallet = walletData as { balance_paise: number; active_rate_per_min_paise: number } | null;
   const minPulsePaise = Math.ceil(Number(wallet?.active_rate_per_min_paise ?? 399) / 2);
 
   if (!wallet || wallet.balance_paise < minPulsePaise) {
-    await admin
-      .from("patient_ai_voice_call_runs")
-      .update({ status: "skipped_low_balance", updated_at: new Date().toISOString() })
-      .eq("id", callRunId);
+    await updateCallRunMerged(admin, callRunId, baseMetadata, {
+      status: "skipped_low_balance",
+    });
     return {
       ok: false,
       mode: isLivePatientVoiceCallsEnabled() ? "live" : "sandbox",
@@ -149,49 +234,53 @@ export async function dispatchPatientVoiceCallRun(params: {
   const liveReady = isLivePatientVoiceCallsEnabled() && !params.simulateSandbox;
 
   if (!liveReady) {
-    // Sandbox dry-run: simulates a 24s (1-pulse) confirmed Call 1 (which auto-schedules Call 2 if enabled)
-    await admin
-      .from("patient_ai_voice_call_runs")
-      .update({
-        session_id: sessionId,
-        provider_call_sid: `sandbox_${sessionId}`,
-        metadata: { script, tone: reminder.tone_style, mode: "sandbox" },
-      })
-      .eq("id", callRunId);
-
-    const { data: debitResult } = await admin.rpc("debit_patient_voice_call_run", {
-      p_call_run_id: callRunId,
-      p_duration_seconds: 24,
-      p_dtmf_or_intent: "1",
-      p_final_status: "confirmed",
+    // Sandbox dry-run: NEVER debit real wallet funds and NEVER auto-schedule Call 2
+    const saved = await updateCallRunMerged(admin, callRunId, baseMetadata, {
+      status: "dry_run",
+      session_id: sessionId,
+      provider_call_sid: `sandbox_${sessionId}`,
+      metadata: { script, tone: reminder.tone_style, mode: "sandbox" },
     });
+
+    if (!saved) {
+      return {
+        ok: false,
+        mode: "sandbox",
+        status: "failed",
+        detail: "Failed to persist sandbox dry-run state.",
+      };
+    }
 
     return {
       ok: true,
       mode: "sandbox",
-      status: "confirmed",
+      status: "dry_run",
       callSid: `sandbox_${sessionId}`,
-      detail: `Sandbox test simulated (24s, 1 pulse). New wallet balance: ₹${(Number((debitResult as any)?.balance_paise ?? 0) / 100).toFixed(2)}.`,
+      detail: `Sandbox dry-run recorded (no wallet debit, no Call 2 scheduled). Current balance: ₹${(Number(wallet.balance_paise) / 100).toFixed(2)}.`,
     };
   }
 
   const callerId = process.env.DEFAULT_OUTBOUND_CALLER_ID || "08047283676";
-  await admin
-    .from("patient_ai_voice_call_runs")
-    .update({
-      status: "dialing",
-      session_id: sessionId,
-      metadata: { script, tone: reminder.tone_style, mode: "live" },
-      updated_at: new Date().toISOString(),
-    })
-    .eq("id", callRunId);
+  const claimedDial = await updateCallRunMerged(admin, callRunId, baseMetadata, {
+    status: "dialing",
+    session_id: sessionId,
+    metadata: { script, tone: reminder.tone_style, mode: "live" },
+  });
+  if (!claimedDial) {
+    return {
+      ok: false,
+      mode: "live",
+      status: "failed",
+      detail: "Failed to transition call run to dialing.",
+    };
+  }
 
   const voiceEngineUrl = getVoiceEngineUrl();
   if (!voiceEngineUrl) {
-    await admin
-      .from("patient_ai_voice_call_runs")
-      .update({ status: "failed", metadata: { script, error: "VOICE_ENGINE_URL not configured" }, updated_at: new Date().toISOString() })
-      .eq("id", callRunId);
+    await updateCallRunMerged(admin, callRunId, baseMetadata, {
+      status: "failed",
+      metadata: { script, error: "VOICE_ENGINE_URL not configured" },
+    });
     return { ok: false, mode: "live", status: "failed", detail: "VOICE_ENGINE_URL is not configured." };
   }
 
@@ -202,6 +291,7 @@ export async function dispatchPatientVoiceCallRun(params: {
         "Content-Type": "application/json",
         "x-api-key": getVoiceEngineKey(),
         Authorization: `Bearer ${getVoiceEngineKey()}`,
+        "Idempotency-Key": callRunId,
       },
       body: JSON.stringify({
         to_phone: phoneE164,
@@ -218,7 +308,6 @@ export async function dispatchPatientVoiceCallRun(params: {
           call_stage: callStage,
           tone_style: reminder.tone_style,
           script,
-          bypass_trai_window: !isFamilyTarget,
           user_opt_in_at: reminder.opt_in_consent_at,
         },
       }),
@@ -227,14 +316,10 @@ export async function dispatchPatientVoiceCallRun(params: {
 
     const json = (await resp.json().catch(() => ({}))) as { call_sid?: string; detail?: any };
     if (!resp.ok) {
-      await admin
-        .from("patient_ai_voice_call_runs")
-        .update({
-          status: "failed",
-          metadata: { script, error: json?.detail || `HTTP ${resp.status}` },
-          updated_at: new Date().toISOString(),
-        })
-        .eq("id", callRunId);
+      await updateCallRunMerged(admin, callRunId, baseMetadata, {
+        status: "failed",
+        metadata: { script, error: json?.detail || `HTTP ${resp.status}` },
+      });
       return {
         ok: false,
         mode: "live",
@@ -243,24 +328,16 @@ export async function dispatchPatientVoiceCallRun(params: {
       };
     }
 
-    await admin
-      .from("patient_ai_voice_call_runs")
-      .update({
-        provider_call_sid: json.call_sid || sessionId,
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", callRunId);
+    await updateCallRunMerged(admin, callRunId, baseMetadata, {
+      provider_call_sid: json.call_sid || sessionId,
+    });
 
     return { ok: true, mode: "live", status: "dialing", callSid: json.call_sid || sessionId };
   } catch (err) {
-    await admin
-      .from("patient_ai_voice_call_runs")
-      .update({
-        status: "failed",
-        metadata: { script, error: err instanceof Error ? err.message : "Network error" },
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", callRunId);
+    await updateCallRunMerged(admin, callRunId, baseMetadata, {
+      status: "failed",
+      metadata: { script, error: err instanceof Error ? err.message : "Network error" },
+    });
     return { ok: false, mode: "live", status: "failed", detail: "Voice engine temporarily unreachable." };
   }
 }
