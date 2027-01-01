@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { getVoiceEngineUrl } from "@/lib/voice/config";
 import { timingSafeTokenEqual } from "@/lib/voice/security";
 import { getVoiceQuotaStatus } from "@/lib/billing/voice-quota";
 import { isWithinTraiCallingHours } from "@/lib/encounters/followup-voice-cron";
@@ -39,7 +40,7 @@ export async function GET(request: Request) {
   const fromIso = new Date(now.getTime() - 42 * 3600_000).toISOString();
   const toIso = new Date(now.getTime() - 18 * 3600_000).toISOString();
   const traiOk = isWithinTraiCallingHours(now);
-  const voiceUrl = (process.env.VOICE_ENGINE_URL || "https://130.210.29.75.sslip.io").replace(/\/$/, "");
+  const voiceUrl = getVoiceEngineUrl();
   const voiceKey = getVoiceEngineKey();
   const fallbackCallerId = (process.env.DEFAULT_OUTBOUND_CALLER_ID || process.env.EXOTEL_CALLER_ID || "").trim();
 

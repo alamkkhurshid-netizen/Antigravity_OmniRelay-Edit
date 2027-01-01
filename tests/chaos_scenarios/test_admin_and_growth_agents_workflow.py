@@ -516,3 +516,110 @@ SELECT 'pass' AS verdict;
 """
     rows = run_transactional_sql(sql)
     assert rows == [{"verdict": "pass"}]
+
+
+def test_new_booking_trigger_no_double_dr_and_owner_admin_only(chaos_seed: int) -> None:
+    """Verifies Phase C trigger fix: no 'Dr. Dr.' prefix and notifies owners/admins only (not member)."""
+    org_id = seeded_uuid(chaos_seed, "nb:org")
+    loc_id = seeded_uuid(chaos_seed, "nb:loc")
+    res_id = seeded_uuid(chaos_seed, "nb:res")
+    svc_id = seeded_uuid(chaos_seed, "nb:svc")
+    appt_id = seeded_uuid(chaos_seed, "nb:appt")
+    owner_id = seeded_uuid(chaos_seed, "nb:owner")
+    member_id = seeded_uuid(chaos_seed, "nb:member")
+
+    sql = f"""
+INSERT INTO auth.users (id, email) VALUES
+  ('{owner_id}', 'chaos-nb-owner-{chaos_seed}@example.invalid'),
+  ('{member_id}', 'chaos-nb-member-{chaos_seed}@example.invalid')
+ON CONFLICT (id) DO NOTHING;
+INSERT INTO public.organizations (id, name) VALUES ('{org_id}', 'CHAOS_NB_{chaos_seed}');
+INSERT INTO public.agents (organization_id, user_id, name, ai, extra) VALUES
+  ('{org_id}', '{owner_id}', 'Chaos Owner', false, '{{"role":"owner","status":"active"}}'::jsonb),
+  ('{org_id}', '{member_id}', 'Chaos Member', false, '{{"role":"member","status":"active"}}'::jsonb);
+INSERT INTO public.business_locations (id, organization_id, name, active)
+VALUES ('{loc_id}', '{org_id}', 'Chaos NB Branch', true);
+INSERT INTO public.booking_resources (id, organization_id, name, active)
+VALUES ('{res_id}', '{org_id}', 'Dr. Double Check', true);
+INSERT INTO public.organization_services (id, organization_id, name, service_type, duration_minutes, buffer_minutes, active, booking_enabled)
+VALUES ('{svc_id}', '{org_id}', 'OPD', 'appointment', 20, 0, true, true);
+
+INSERT INTO public.appointments (
+  id, organization_id, resource_id, location_id, service_id,
+  customer_name, customer_phone, starts_at, ends_at, status
+) VALUES (
+  '{appt_id}', '{org_id}', '{res_id}', '{loc_id}', '{svc_id}',
+  'NB Patient', '+919999444001',
+  now() + interval '6 hours', now() + interval '6 hours 20 minutes', 'confirmed'
+);
+
+DO $$
+DECLARE
+  v_recips uuid[];
+  v_title text;
+BEGIN
+  SELECT array_agg(recipient_user_id), max(title)
+  INTO v_recips, v_title
+  FROM public.app_notifications
+  WHERE organization_id = '{org_id}'::uuid
+    AND entity_type = 'appointment'
+    AND entity_id = '{appt_id}'::uuid;
+
+  IF v_title LIKE '%Dr. Dr.%' THEN
+    RAISE EXCEPTION 'INVARIANT VIOLATED: double prefix in title=%', v_title;
+  END IF;
+  IF v_title NOT LIKE '%with Dr. Double Check%' THEN
+    RAISE EXCEPTION 'INVARIANT VIOLATED: unexpected title=%', v_title;
+  END IF;
+  IF NOT ('{owner_id}'::uuid = ANY(coalesce(v_recips, ARRAY[]::uuid[]))) THEN
+    RAISE EXCEPTION 'INVARIANT VIOLATED: owner % missing from recips=%', '{owner_id}', v_recips;
+  END IF;
+  IF '{member_id}'::uuid = ANY(coalesce(v_recips, ARRAY[]::uuid[])) THEN
+    RAISE EXCEPTION 'INVARIANT VIOLATED: member % should NOT be notified, recips=%', '{member_id}', v_recips;
+  END IF;
+END $$;
+
+SELECT 'pass' AS verdict;
+"""
+    rows = run_transactional_sql(sql)
+    assert rows == [{"verdict": "pass"}]
+
+
+def test_voice_webhook_durable_nonce_blocks_cross_instance_replay(chaos_seed: int) -> None:
+    """Verifies public.consume_voice_request_nonce consumes once and blocks replay."""
+    org_id = seeded_uuid(chaos_seed, "nonce:org")
+    nonce_id = f"vw:chaos-{chaos_seed}"
+    sql = f"""
+INSERT INTO public.organizations (id, name) VALUES ('{org_id}', 'CHAOS_NONCE_{chaos_seed}');
+
+SELECT
+  public.consume_voice_request_nonce('{nonce_id}', '{org_id}'::uuid, now() + interval '10 minutes') AS first_call,
+  public.consume_voice_request_nonce('{nonce_id}', '{org_id}'::uuid, now() + interval '10 minutes') AS replay_call;
+"""
+    rows = run_transactional_sql(sql)
+    assert rows == [{"first_call": True, "replay_call": False}]
+
+
+def test_billing_invoice_mailer_event_and_org_init_without_auth_uid(chaos_seed: int) -> None:
+    """Verifies Phase C org init trigger succeeds with auth.uid() = NULL and billing warning event passes CHECK."""
+    org_id = seeded_uuid(chaos_seed, "init_null:org")
+    sql = f"""
+DO $$
+BEGIN
+  PERFORM set_config('request.jwt.claim.sub', '', true);
+  PERFORM set_config('request.jwt.claims', '{{}}', true);
+
+  INSERT INTO public.organizations (id, name) VALUES ('{org_id}', 'CHAOS_NOUID_{chaos_seed}');
+
+  INSERT INTO public.operational_events (
+    organization_id, event_source, severity, error_code, safe_message, resolved_at
+  ) VALUES (
+    '{org_id}'::uuid, 'billing_invoice_mailer', 'warning', 'inv_chaos_{chaos_seed}',
+    'Sent GST Invoice CHAOS-1', now()
+  );
+END $$;
+
+SELECT 'pass' AS verdict;
+"""
+    rows = run_transactional_sql(sql)
+    assert rows == [{"verdict": "pass"}]

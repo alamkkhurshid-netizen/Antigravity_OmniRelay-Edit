@@ -1,27 +1,27 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getVoiceEngineUrl } from "@/lib/voice/config";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
   const startTime = Date.now();
-  const configuredEngineUrl = process.env.VOICE_ENGINE_URL;
-  const isProduction = process.env.NODE_ENV === "production";
+  const configuredEngineUrl = getVoiceEngineUrl();
 
-  // Require explicit engine URL in production
-  if (isProduction && !configuredEngineUrl) {
+  // Require explicit engine URL (no hardcoded third-party sslip.io fallback)
+  if (!configuredEngineUrl) {
     return NextResponse.json(
       {
         liveness: "ok",
         readiness: "unconfigured",
         status: "degraded",
-        error: "VOICE_ENGINE_URL is not configured in production environment.",
+        error: "VOICE_ENGINE_URL is not configured.",
         timestamp: new Date().toISOString(),
       },
       { status: 503 }
     );
   }
 
-  const engineUrl = configuredEngineUrl || "https://130.210.29.75.sslip.io";
+  const engineUrl = configuredEngineUrl;
 
   // Check operator authorization for detailed infrastructure diagnostics
   const authHeader = req.headers.get("authorization") || req.headers.get("x-api-key") || "";

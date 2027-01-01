@@ -116,11 +116,11 @@ export async function POST(request: Request) {
   const admin = createAdminClient();
   const [{ data: _orgGeo }, ent] = await Promise.all([
     admin.from("organizations").select("geo_audit_enabled").eq("id", organization.id).maybeSingle(),
-    checkFeatureEntitlement(organization.id, "geo_ai_growth"),
+    checkFeatureEntitlement(organization.id, "geo_ai_growth").catch(() => null),
   ]);
-  if (!ent.allowed) {
+  if (!ent?.allowed) {
     return NextResponse.json(
-      { error: ent.reason || "AI Search (GEO/AEO) & Visibility Radar requires the GEO/AEO Growth Add-On or Specialty Flagship plan." },
+      { error: ent?.reason || "AI Search (GEO/AEO) & Visibility Radar requires the GEO/AEO Growth Add-On or Specialty Flagship plan." },
       { status: 402, headers: NO_STORE_HEADERS }
     );
   }

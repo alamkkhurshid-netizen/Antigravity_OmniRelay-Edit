@@ -42,7 +42,10 @@ export async function GET(request: NextRequest) {
       await recordVoiceTranscriptAccessAudit(organization.id, user.id, [recRow.id], request);
     }
 
-    const engineUrl = (process.env.VOICE_ENGINE_URL || "https://130.210.29.75.sslip.io").replace(/\/$/, "");
+    const engineUrl = (process.env.VOICE_ENGINE_URL || process.env.VOICE_AGENT_SERVER_URL || "").trim().replace(/\/+$/, "");
+    if (!engineUrl) {
+      return NextResponse.json({ error: "VOICE_ENGINE_URL is not configured on the server." }, { status: 503 });
+    }
     const apiKey =
       process.env.VOICE_ENGINE_API_KEY ||
       process.env.OMNIRELAY_VOICE_API_KEY ||

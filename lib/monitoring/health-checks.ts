@@ -84,7 +84,12 @@ export async function runSystemHealthChecks(): Promise<SystemHealthReport> {
     })(),
     (async () => {
       try {
-        const voiceEngineUrl = process.env.VOICE_ENGINE_URL || "https://130.210.29.75.sslip.io";
+        const voiceEngineUrl = (process.env.VOICE_ENGINE_URL || process.env.VOICE_AGENT_SERVER_URL || "").trim().replace(/\/+$/, "");
+        if (!voiceEngineUrl) {
+          voiceStatus.status = "degraded";
+          voiceStatus.message = "VOICE_ENGINE_URL not configured";
+          return;
+        }
         const voiceRes = await fetch(`${voiceEngineUrl.replace(/\/$/, "")}/health`, {
           signal: AbortSignal.timeout(4000),
         });

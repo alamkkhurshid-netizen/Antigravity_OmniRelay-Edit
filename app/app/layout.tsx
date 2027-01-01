@@ -121,7 +121,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
       ? supabase.from("onboarding_profiles").select("business_category,business_name,primary_phone,clinic_mode,onboarding_state,created_at").eq("organization_id", organization.id).maybeSingle()
       : Promise.resolve({ data: null }),
     organization?.id
-      ? supabase.from("entitlements").select("plan_id,status,trial_ends_at,current_period_end,grace_ends_at,cancel_at_period_end,voice_minutes_used,voice_minutes_quota_override,mandate_status").eq("organization_id", organization.id).maybeSingle()
+      ? supabase.from("entitlements").select("plan_id,status,features,trial_ends_at,current_period_end,grace_ends_at,cancel_at_period_end,voice_minutes_used,voice_minutes_quota_override,mandate_status").eq("organization_id", organization.id).maybeSingle()
       : Promise.resolve({ data: null }),
     cachedPlans !== null
       ? Promise.resolve({ data: cachedPlans })
@@ -358,6 +358,18 @@ export default async function DashboardLayout({ children }: { children: React.Re
         }
       : null;
 
+  const entFeaturesObj = (entitlement?.features as Record<string, unknown> | null) ?? null;
+  const planFeaturesObj = (matchedPlan?.features as Record<string, unknown> | undefined) ?? undefined;
+  const resolveSidebarFlag = (key: string): boolean => {
+    if (entFeaturesObj && typeof entFeaturesObj[key] === "boolean") {
+      return Boolean(entFeaturesObj[key]);
+    }
+    return Boolean(planFeaturesObj?.[key]);
+  };
+  const geoAiAllowed = isOperator === true || resolveSidebarFlag("geo_ai_growth");
+  const googleReviewsAllowed =
+    isOperator === true || geoAiAllowed || resolveSidebarFlag("google_reviews_enabled");
+
   return (
     <AppShell
       email={user.email ?? "member"}
@@ -369,9 +381,9 @@ export default async function DashboardLayout({ children }: { children: React.Re
       workspaceName={workspaceName}
       workspaceLogoUrl={workspaceLogoUrl}
       workspacePlanLabel={workspacePlanLabel}
-      copilotAllowed={
-        Boolean((matchedPlan?.features as Record<string, unknown> | undefined)?.clinic_copilot)
-      }
+      copilotAllowed={Boolean(planFeaturesObj?.clinic_copilot)}
+      googleReviewsAllowed={googleReviewsAllowed}
+      geoAiAllowed={geoAiAllowed}
       trialBanner={trialBanner}
       voiceAlertBanner={voiceAlertBanner}
       kycBanner={kycBanner}

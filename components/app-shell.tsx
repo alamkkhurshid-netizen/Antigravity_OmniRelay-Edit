@@ -284,6 +284,8 @@ export function AppShell({
   workspaceLogoUrl = null,
   workspacePlanLabel = "Free Plan",
   copilotAllowed = true,
+  googleReviewsAllowed = true,
+  geoAiAllowed = true,
   trialBanner = null,
   voiceAlertBanner = null,
   kycBanner = null,
@@ -307,6 +309,8 @@ export function AppShell({
   workspaceLogoUrl?: string | null;
   workspacePlanLabel?: string;
   copilotAllowed?: boolean;
+  googleReviewsAllowed?: boolean;
+  geoAiAllowed?: boolean;
   trialBanner?: { level: "trial" | "expired" | "past_due" | "cancelling"; title: string; detail: string; href: string } | null;
   voiceAlertBanner?: { level: "warning" | "critical"; title: string; detail: string; href: string } | null;
   kycBanner?: { level: "warning" | "critical"; title: string; detail: string; href: string } | null;
@@ -526,7 +530,19 @@ export function AppShell({
   }
 
   const isRetail = !isVisitingDoctorOnly && (businessCategory === "Retail & e-commerce" || pathname.startsWith("/app/retail"));
-  const activeNav = isVisitingDoctorOnly ? doctorNavGroups : isRetail ? retailNavGroups : navGroups;
+  const baseNav = isVisitingDoctorOnly ? doctorNavGroups : isRetail ? retailNavGroups : navGroups;
+  const activeNav = isVisitingDoctorOnly
+    ? baseNav
+    : baseNav
+        .map((group) => ({
+          ...group,
+          items: group.items.filter(([, href]) => {
+            if (href === "/app/reviews?tab=geo" && !geoAiAllowed) return false;
+            if (href === "/app/reviews" && !googleReviewsAllowed && !geoAiAllowed) return false;
+            return true;
+          }),
+        }))
+        .filter((group) => group.items.length > 0);
 
   return (
     <div className="flex min-h-dvh bg-[#F5F7FA] text-slate-900">

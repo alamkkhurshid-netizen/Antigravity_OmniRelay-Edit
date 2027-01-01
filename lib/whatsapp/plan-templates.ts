@@ -38,6 +38,7 @@ const TEMPLATE_FEATURE_REQUIREMENTS: Record<
   care_campaign: { anyOf: ["whatsapp_reminders", "patient_inbox"], requiresWhatsapp: true },
   express_followup_reminder: { anyOf: ["whatsapp_reminders", "care_pass"], requiresWhatsapp: true },
   day1_experience_check: { anyOf: ["whatsapp_reminders", "google_reviews_enabled"], requiresWhatsapp: true },
+  review_request: { anyOf: ["google_reviews_enabled", "geo_ai_growth"], requiresWhatsapp: true },
 
   // Voice AI Hold / Payment Option Template
   payment_options_voice: { anyOf: ["voice_ai_agent", "ai_voice_enabled"], requiresWhatsapp: true },

@@ -238,6 +238,24 @@ export async function POST(req: NextRequest) {
 
     const supabaseAdmin = createAdminClient();
 
+    // Durable cross-instance replay protection backed by Postgres voice_service_nonces
+    if (orgId) {
+      const nonceKey = eventId
+        ? `vw:${eventId}`
+        : `vw:${crypto.createHash("sha256").update(`${timestamp}:${signature}`).digest("hex").slice(0, 48)}`;
+      const { data: consumed, error: nonceErr } = await supabaseAdmin.rpc("consume_voice_request_nonce", {
+        p_request_id: nonceKey,
+        p_org_id: orgId,
+        p_expires_at: new Date(Date.now() + 10 * 60 * 1000).toISOString(),
+      });
+      if (nonceErr) {
+        console.warn("[Voice Webhook] Durable nonce check unavailable:", nonceErr.message);
+      } else if (consumed === false) {
+        console.warn("[Voice Webhook] Cross-instance replay blocked for event:", eventId ? eventId : "(sig-redacted)");
+        return NextResponse.json({ error: "Duplicate webhook event rejected" }, { status: 409 });
+      }
+    }
+
     console.log(`[Voice Webhook] Received authenticated event: '${event}' for org '${orgId}'`);
 
     switch (event) {

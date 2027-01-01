@@ -276,6 +276,20 @@ export const STANDARD_TEMPLATES = [
     sample_values: ["Rahul Sharma", "Neoclinic", "Regular blood sugar monitoring is recommended for diabetic care. Contact us to schedule your routine review."]
   },
   {
+    event_type: "review_request",
+    provider_template_name: "omnirelay_review_request",
+    language_code: "en",
+    group_key: "reviews-feedback",
+    category: "UTILITY",
+    variable_map: {
+      "1": "patient_name",
+      "2": "clinic_name",
+      "3": "review_link"
+    },
+    body_text: "Hello {{1}}, thank you for visiting {{2}}. Please take 15 seconds to share your clinic experience here: {{3}}",
+    sample_values: ["Rahul Sharma", "Neoclinic", "https://synthycon.com/r/DEMO123"]
+  },
+  {
     event_type: "booking_otp",
     provider_template_name: "omnirelay_booking_otp",
     language_code: "en",

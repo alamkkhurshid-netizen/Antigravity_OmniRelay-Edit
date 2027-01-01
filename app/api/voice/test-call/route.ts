@@ -5,10 +5,9 @@ import { checkFeatureEntitlement } from "@/lib/billing/subscription";
 import { getVoiceQuotaStatus } from "@/lib/billing/voice-quota";
 import { parseServiceControls } from "@/lib/service-controls";
 import { resolveAuthorizedCallerId } from "@/lib/voice/security";
+import { getVoiceEngineUrl } from "@/lib/voice/config";
 
 export const dynamic = "force-dynamic";
-
-const VOICE_ENGINE_URL = process.env.VOICE_ENGINE_URL || "https://130.210.29.75.sslip.io";
 const VOICE_ENGINE_API_KEY =
   process.env.VOICE_ENGINE_API_KEY ||
   process.env.OMNIRELAY_VOICE_API_KEY ||
@@ -18,11 +17,12 @@ const VOICE_ENGINE_API_KEY =
 
 export async function POST(request: Request) {
   try {
-    if (!VOICE_ENGINE_API_KEY) {
-      console.error("[VOICE_TEST_CALL] Missing VOICE_ENGINE_API_KEY configuration.");
+    const engineUrl = getVoiceEngineUrl();
+    if (!VOICE_ENGINE_API_KEY || !engineUrl) {
+      console.error("[VOICE_TEST_CALL] Missing VOICE_ENGINE_URL or VOICE_ENGINE_API_KEY configuration.");
       return NextResponse.json(
-        { error: "Voice Engine API key is not configured on the server." },
-        { status: 500 }
+        { error: "Voice Engine is not configured on the server." },
+        { status: 503 }
       );
     }
 
@@ -91,7 +91,7 @@ export async function POST(request: Request) {
     };
 
     try {
-      const response = await fetch(`${VOICE_ENGINE_URL}/dial`, {
+      const response = await fetch(`${getVoiceEngineUrl()}/dial`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",

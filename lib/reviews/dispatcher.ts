@@ -108,7 +108,35 @@ async function sendWhatsAppReviewMessage(params: {
   }
 
   const envTemplate = (process.env.WHATSAPP_REVIEW_TEMPLATE_NAME || "").trim();
-  const templateName = envTemplate || "omnirelay_care_update";
+  // Prefer dedicated approved omnirelay_review_request template so review traffic
+  // never puts clinical omnirelay_care_update at Meta policy risk.
+  let templateName = envTemplate || "omnirelay_care_update";
+  if (!envTemplate) {
+    const { data: dedicatedTpl } = await params.admin
+      .from("channel_message_templates")
+      .select("provider_template_name")
+      .eq("organization_id", params.organizationId)
+      .eq("channel", "whatsapp")
+      .eq("provider_template_name", "omnirelay_review_request")
+      .eq("status", "approved")
+      .limit(1)
+      .maybeSingle();
+    if (dedicatedTpl?.provider_template_name) {
+      templateName = String(dedicatedTpl.provider_template_name);
+    }
+  } else {
+    const { data: envTplRow } = await params.admin
+      .from("channel_message_templates")
+      .select("status")
+      .eq("organization_id", params.organizationId)
+      .eq("channel", "whatsapp")
+      .eq("provider_template_name", envTemplate)
+      .limit(1)
+      .maybeSingle();
+    if (envTplRow && envTplRow.status !== "approved") {
+      return { success: false, error: `Template ${envTemplate} is not approved (${envTplRow.status})` };
+    }
+  }
   const safeName = sanitizeTemplateParam(params.customerName, "Valued Guest");
   const safeOrg = sanitizeTemplateParam(params.orgName, "Our Clinic");
   const safeUrl = sanitizeTemplateParam(params.landingUrl, params.landingUrl);
@@ -158,7 +186,34 @@ async function sendWhatsAppReviewMessage(params: {
     );
     const data = await res.json().catch(() => ({}));
     if (res.ok && data.messages?.[0]?.id) {
-      return { success: true, wamid: data.messages[0].id };
+      const wamid = String(data.messages[0].id);
+      // Best-effort unified inbox log when an active WhatsApp conversation exists
+      try {
+        const { data: conv } = await params.admin
+          .from("conversations")
+          .select("id")
+          .eq("organization_id", params.organizationId)
+          .eq("service", "whatsapp")
+          .ilike("contact_address", `%${last10}`)
+          .order("updated_at", { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        if (conv?.id) {
+          await params.admin.from("messages").insert({
+            organization_id: params.organizationId,
+            conversation_id: conv.id,
+            service: "whatsapp",
+            direction: "outgoing",
+            type: "template",
+            external_id: wamid,
+            body: `[Review Request] ${safeOrg}: ${safeUrl}`,
+            status: "sent",
+          });
+        }
+      } catch {
+        // Non-blocking audit trail
+      }
+      return { success: true, wamid };
     }
     return { success: false, error: String(data?.error?.message || JSON.stringify(data)).slice(0, 240) };
   } catch (err) {
@@ -241,18 +296,22 @@ export async function sweepCompletedAppointmentsForReviews(
     const loc = locationMap.get(appt.location_id);
     if (!loc) continue;
 
-    // Enforce per-customer cooldown
+    // Enforce per-customer cooldown using canonical last-10 digits
     const cooldownDays = loc.review_cooldown_days ?? 90;
     const cooldownCutoff = new Date(now - cooldownDays * 24 * 60 * 60 * 1000).toISOString();
     if (appt.customer_phone) {
-      const { data: recentSent } = await admin
+      const last10 = String(appt.customer_phone).replace(/\D/g, "").slice(-10);
+      const cooldownQuery = admin
         .from("review_requests")
         .select("id")
         .eq("organization_id", appt.organization_id)
-        .eq("customer_phone", appt.customer_phone)
         .in("status", ["sent", "clicked", "feedback_submitted", "queued"])
         .gte("created_at", cooldownCutoff)
         .limit(1);
+      const { data: recentSent } =
+        last10.length === 10
+          ? await cooldownQuery.ilike("customer_phone", `%${last10}`)
+          : await cooldownQuery.eq("customer_phone", appt.customer_phone);
       if (recentSent?.length) {
         summary.skipped_cooldown++;
         continue;

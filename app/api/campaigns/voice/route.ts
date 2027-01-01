@@ -5,10 +5,11 @@ import { getVoiceQuotaStatus } from "@/lib/billing/voice-quota";
 import { parseServiceControls } from "@/lib/service-controls";
 import { resolveAuthorizedCallerId } from "@/lib/voice/security";
 import { normalizePhoneNumber } from "@/lib/campaign-csv";
+import { getVoiceEngineUrl } from "@/lib/voice/config";
 
 export const dynamic = "force-dynamic";
 
-const VOICE_ENGINE_URL = process.env.VOICE_ENGINE_URL || "https://130.210.29.75.sslip.io";
+const VOICE_ENGINE_URL = getVoiceEngineUrl();
 const VOICE_ENGINE_API_KEY =
   process.env.VOICE_ENGINE_API_KEY ||
   process.env.OMNIRELAY_VOICE_API_KEY ||
@@ -18,8 +19,9 @@ const VOICE_ENGINE_API_KEY =
 
 export async function POST(request: Request) {
   try {
-    if (!VOICE_ENGINE_API_KEY) {
-      return NextResponse.json({ error: "Voice Engine API key is not configured on the server." }, { status: 500 });
+    const engineUrl = getVoiceEngineUrl();
+    if (!VOICE_ENGINE_API_KEY || !engineUrl) {
+      return NextResponse.json({ error: "Voice Engine URL / API key is not configured on the server." }, { status: 503 });
     }
 
     const { supabase, organization } = await getWorkspace();
@@ -108,7 +110,7 @@ export async function POST(request: Request) {
     }
 
     const callerId = await resolveAuthorizedCallerId(supabase, organization.id);
-    const voiceResp = await fetch(`${VOICE_ENGINE_URL.replace(/\/$/, "")}/api/voice/outbound/campaign`, {
+    const voiceResp = await fetch(`${getVoiceEngineUrl()}/api/voice/outbound/campaign`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",

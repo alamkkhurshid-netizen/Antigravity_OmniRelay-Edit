@@ -5,8 +5,7 @@ import {
   type AiReminderCategory,
   type AiReminderTone,
 } from "@/lib/patient/ai-voice-reminders";
-
-const VOICE_ENGINE_URL = process.env.VOICE_ENGINE_URL || "https://130.210.29.75.sslip.io";
+import { getVoiceEngineUrl } from "@/lib/voice/config";
 
 export function isLivePatientVoiceCallsEnabled(): boolean {
   const mode = (process.env.PATIENT_VOICE_CALLS_MODE || "sandbox").trim().toLowerCase();
@@ -187,8 +186,17 @@ export async function dispatchPatientVoiceCallRun(params: {
     })
     .eq("id", callRunId);
 
+  const voiceEngineUrl = getVoiceEngineUrl();
+  if (!voiceEngineUrl) {
+    await admin
+      .from("patient_ai_voice_call_runs")
+      .update({ status: "failed", metadata: { script, error: "VOICE_ENGINE_URL not configured" }, updated_at: new Date().toISOString() })
+      .eq("id", callRunId);
+    return { ok: false, mode: "live", status: "failed", detail: "VOICE_ENGINE_URL is not configured." };
+  }
+
   try {
-    const resp = await fetch(`${VOICE_ENGINE_URL.replace(/\/$/, "")}/api/voice/dial`, {
+    const resp = await fetch(`${voiceEngineUrl}/api/voice/dial`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",

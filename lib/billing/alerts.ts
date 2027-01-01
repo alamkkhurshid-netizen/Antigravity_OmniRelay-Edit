@@ -349,14 +349,18 @@ export async function sendGstInvoiceEmailIfNeeded(params: {
   });
 
   if (mail.success && !mail.simulated) {
-    await admin.from("operational_events").insert({
+    const { error: evErr } = await admin.from("operational_events").insert({
       organization_id: params.organizationId,
       event_source: "billing_invoice_mailer",
-      severity: "info",
+      severity: "warning",
       error_code: errorCode,
       safe_message: `Sent GST Invoice ${params.invoiceNumber} to ${toEmail}`,
+      resolved_at: new Date().toISOString(),
       metadata: { invoice_number: params.invoiceNumber, reference_id: params.referenceId },
     });
+    if (evErr) {
+      console.warn("[Billing Invoice Mailer] Failed to record sent marker:", evErr.message);
+    }
     return { sent: true };
   }
 
