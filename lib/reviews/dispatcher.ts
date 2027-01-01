@@ -96,11 +96,11 @@ async function sendWhatsAppReviewMessage(params: {
     return { success: false, error: "Clinic WhatsApp credentials not connected" };
   }
 
-  // Enforce wallet preflight before Graph API send
+  // Enforce wallet preflight before Graph API send (Meta bills review solicitations as MARKETING)
   try {
-    const walletCheck = await canSendMessage(params.organizationId, "utility", "whatsapp");
+    const walletCheck = await canSendMessage(params.organizationId, "marketing", "whatsapp");
     if (!walletCheck.allowed) {
-      return { success: false, error: "Insufficient WhatsApp wallet balance" };
+      return { success: false, error: "Insufficient WhatsApp wallet balance for review request" };
     }
   } catch (err) {
     console.warn("[ReviewDispatcher] Wallet preflight error:", err);

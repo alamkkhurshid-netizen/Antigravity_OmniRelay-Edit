@@ -280,14 +280,14 @@ export const STANDARD_TEMPLATES = [
     provider_template_name: "omnirelay_review_request",
     language_code: "en",
     group_key: "reviews-feedback",
-    category: "UTILITY",
+    category: "MARKETING",
     variable_map: {
       "1": "patient_name",
       "2": "clinic_name",
       "3": "review_link"
     },
-    body_text: "Hello {{1}}, thank you for visiting {{2}}. Please take 15 seconds to share your clinic experience here: {{3}}",
-    sample_values: ["Rahul Sharma", "Neoclinic", "https://synthycon.com/r/DEMO123"]
+    body_text: "Hi {{1}}, thank you for visiting {{2}}! Your 30-second feedback helps local patients and customers find us. Share your experience here: {{3}} Thank You",
+    sample_values: ["Priya", "Neoclinic", "https://synthycon.com/r/DEMO123"]
   },
   {
     event_type: "booking_otp",
