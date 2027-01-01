@@ -16,16 +16,19 @@ export async function POST(req: Request) {
       .eq("id", organization.id)
       .single();
 
-    const { data: ent } = await supabase
+    const admin = createAdminClient();
+    const { data: ent } = await admin
       .from("entitlements")
-      .select("status, trial_ends_at")
+      .select("status, trial_ends_at, grace_ends_at, plan_id")
       .eq("organization_id", organization.id)
       .maybeSingle();
 
+    const nowMs = Date.now();
     const inactive =
       !ent ||
       ["suspended", "cancelled", "expired"].includes(String(ent.status)) ||
-      (ent.status === "trialing" && ent.trial_ends_at && new Date(ent.trial_ends_at).getTime() < Date.now());
+      (ent.status === "trialing" && ent.trial_ends_at && new Date(ent.trial_ends_at).getTime() < nowMs) ||
+      (ent.status === "past_due" && ent.grace_ends_at && new Date(ent.grace_ends_at).getTime() < nowMs);
     if (inactive) {
       return NextResponse.json(
         { success: false, error: "Workspace subscription is inactive or expired." },
@@ -48,7 +51,11 @@ export async function POST(req: Request) {
       event_type?: string;
       payload?: { message?: string; customer_phone?: string; patient_name?: string };
     };
-    const userMessage = String(body.payload?.message ?? "").trim();
+    const ALLOWED_SOURCES = new Set(["whatsapp", "email", "web", "portal", "voice"]);
+    const safeSource = ALLOWED_SOURCES.has(String(body.source || "").toLowerCase())
+      ? String(body.source).toLowerCase()
+      : "whatsapp";
+    const userMessage = String(body.payload?.message ?? "").trim().slice(0, 4000);
     if (!userMessage) {
       return NextResponse.json({ error: "Message payload is required." }, { status: 400 });
     }
@@ -119,36 +126,54 @@ Return valid JSON only:
     }
 
     const raw = await llmRes.json();
-    const rawText = raw?.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
-    const aiDecision = JSON.parse(rawText) as {
+    const rawText = String(raw?.candidates?.[0]?.content?.parts?.[0]?.text || "{}");
+    let aiDecision: {
       agent_role?: string;
       proposed_action?: string;
       draft_payload?: Record<string, unknown>;
-    };
+    } = {};
+    try {
+      const parsed = JSON.parse(rawText);
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+        aiDecision = parsed as typeof aiDecision;
+      }
+    } catch {
+      return NextResponse.json({ error: "Support LLM returned malformed JSON." }, { status: 502 });
+    }
 
     const ALLOWED_ROLES = new Set(["Customer Support"]);
     const ALLOWED_ACTIONS = new Set(["send_whatsapp_message"]);
     const safeRole = ALLOWED_ROLES.has(String(aiDecision.agent_role)) ? String(aiDecision.agent_role) : "Customer Support";
     const safeAction = ALLOWED_ACTIONS.has(String(aiDecision.proposed_action)) ? String(aiDecision.proposed_action) : "send_whatsapp_message";
 
-    const admin = createAdminClient();
-    await admin.from("ai_agent_drafts").insert({
+    // Strict allowlist — never spread raw LLM draft_payload or let LLM override recipient_phone
+    const safeDraftPayload = {
+      text: String(aiDecision.draft_payload?.text ?? "").trim().slice(0, 2000),
+      recipient_phone: String(body.payload?.customer_phone ?? "").trim(),
+      patient_name: String(body.payload?.patient_name ?? "Patient").trim().slice(0, 120),
+    };
+    if (!safeDraftPayload.text) {
+      return NextResponse.json({ error: "Support LLM produced an empty draft." }, { status: 502 });
+    }
+
+    const { error: insertErr } = await admin.from("ai_agent_drafts").insert({
       organization_id: organization.id,
       agent_role: safeRole,
-      context_source: `${body.source ?? "whatsapp"}:${Date.now()}`,
+      context_source: `${safeSource}:${Date.now()}`,
       proposed_action: safeAction,
-      draft_payload: {
-        ...(aiDecision.draft_payload ?? {}),
-        recipient_phone: body.payload?.customer_phone || aiDecision.draft_payload?.recipient_phone,
-        patient_name: body.payload?.patient_name || aiDecision.draft_payload?.patient_name,
-      },
+      draft_payload: safeDraftPayload,
       impact_summary: {
         count: 1,
         category: "admin",
-        headline: `Support draft for ${body.payload?.patient_name || body.payload?.customer_phone || "patient"}`,
+        headline: `Support draft for ${safeDraftPayload.patient_name || safeDraftPayload.recipient_phone || "patient"}`,
       },
       status: "pending_approval",
     });
+
+    if (insertErr) {
+      console.error("[Router] Draft insert failed:", insertErr.message);
+      return NextResponse.json({ error: "Failed to queue support draft." }, { status: 500 });
+    }
 
     return NextResponse.json({
       success: true,

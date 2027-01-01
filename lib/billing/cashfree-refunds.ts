@@ -10,6 +10,61 @@ export interface RefundExecutionResult {
   message?: string;
 }
 
+async function notifyRefundAdmins(
+  admin: SupabaseClient,
+  params: {
+    organizationId: string;
+    appointmentId: string;
+    title: string;
+    body: string;
+  }
+): Promise<void> {
+  const { data: agents, error } = await admin
+    .from("agents")
+    .select("user_id, extra")
+    .eq("organization_id", params.organizationId)
+    .eq("ai", false)
+    .not("user_id", "is", null)
+    .limit(25);
+
+  if (error) {
+    console.error("[Refund Alert] Failed to query public.agents:", error.message);
+    return;
+  }
+
+  const recipientIds = Array.from(
+    new Set(
+      (agents ?? [])
+        .filter((a) => {
+          const extra = (a.extra as Record<string, unknown> | null) ?? {};
+          const role = String(extra.role || "member").toLowerCase();
+          const status = String(extra.status || "active").toLowerCase();
+          return (role === "owner" || role === "admin") && status !== "inactive" && Boolean(a.user_id);
+        })
+        .map((a) => String(a.user_id))
+    )
+  ).slice(0, 10);
+
+  if (recipientIds.length === 0) return;
+
+  const notifRows = recipientIds.map((uid) => ({
+    organization_id: params.organizationId,
+    recipient_user_id: uid,
+    notification_type: "serious_action",
+    priority: "high",
+    title: params.title,
+    body: params.body,
+    href: "/app/appointments",
+    entity_type: "appointment",
+    entity_id: params.appointmentId,
+  }));
+
+  const { error: insErr } = await admin.from("app_notifications").insert(notifRows);
+  if (insErr) {
+    console.error("[Refund Alert] Failed to insert app_notifications:", insErr.message);
+  }
+}
+
 /**
  * Executes idempotent Cashfree PG / EasySplit refund (or creates manual desk alert for Direct UPI / zero-key)
  * after an online-paid appointment is cancelled >= 4 hours ahead or hit a late-payment slot conflict.
@@ -51,6 +106,16 @@ export async function processBookingRefundForAppointment(
       .select("*")
       .maybeSingle();
     refundRow = inserted ?? null;
+
+    // Handle concurrent insert conflict gracefully
+    if (!refundRow) {
+      const { data: existingAfterRace } = await admin
+        .from("booking_refunds")
+        .select("*")
+        .eq("booking_payment_id", payRow.id)
+        .maybeSingle();
+      refundRow = existingAfterRace ?? null;
+    }
   }
 
   if (!refundRow) {
@@ -60,29 +125,15 @@ export async function processBookingRefundForAppointment(
   if (refundRow.status === "succeeded") {
     return { handled: true, status: "succeeded", refundId: refundRow.id, amountPaise: refundRow.amount_paise };
   }
+  if (refundRow.status === "processing") {
+    return { handled: true, status: "processing", refundId: refundRow.id, amountPaise: refundRow.amount_paise };
+  }
 
   const rsAmount = Math.max(0, Math.round(Number(payRow.amount_paise || 0) / 100));
   const settlementMode = String(payRow.settlement_mode || "direct_byo");
 
   // Direct UPI P2P cannot be programmatically reversed -> create serious_action alert for clinic desk
   if (payRow.provider === "upi_direct" || settlementMode === "direct_upi" || !payRow.provider_order_id) {
-    const { data: admins } = await admin
-      .from("organization_members")
-      .select("user_id")
-      .eq("organization_id", payRow.organization_id)
-      .in("role", ["owner", "admin"])
-      .limit(10);
-    const notifRows = (admins ?? []).map((a) => ({
-      organization_id: payRow.organization_id,
-      recipient_user_id: a.user_id,
-      notification_type: "serious_action",
-      priority: "high",
-      title: `Manual Refund Required (${rsAmount}/-)`,
-      body: `Patient cancelled an eligible UPI-paid booking. Issue ₹${rsAmount} refund via clinic UPI app and update desk record.`,
-      href: "/app/appointments",
-      entity_type: "appointment",
-      entity_id: appointmentId,
-    }));
     await Promise.all([
       admin
         .from("booking_refunds")
@@ -91,8 +142,14 @@ export async function processBookingRefundForAppointment(
           failure_reason: "Direct UPI payments require manual clinic desk UPI transfer.",
           updated_at: new Date().toISOString(),
         })
-        .eq("id", refundRow.id),
-      ...(notifRows.length > 0 ? [admin.from("app_notifications").insert(notifRows)] : []),
+        .eq("id", refundRow.id)
+        .in("status", ["pending", "failed", "manual_desk_required"]),
+      notifyRefundAdmins(admin, {
+        organizationId: payRow.organization_id,
+        appointmentId,
+        title: `Manual Refund Required (${rsAmount}/-)`,
+        body: `Patient cancelled an eligible UPI-paid booking. Issue ₹${rsAmount} refund via clinic UPI app and update desk record.`,
+      }),
     ]);
 
     return {
@@ -120,19 +177,47 @@ export async function processBookingRefundForAppointment(
   }
 
   if (!appId || !secretKey) {
-    await admin
-      .from("booking_refunds")
-      .update({
-        status: "manual_desk_required",
-        failure_reason: "Gateway credentials missing for automatic refund.",
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", refundRow.id);
+    await Promise.all([
+      admin
+        .from("booking_refunds")
+        .update({
+          status: "manual_desk_required",
+          failure_reason: "Gateway credentials missing for automatic refund.",
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", refundRow.id)
+        .in("status", ["pending", "failed"]),
+      notifyRefundAdmins(admin, {
+        organizationId: payRow.organization_id,
+        appointmentId,
+        title: `Manual Refund Required (${rsAmount}/-)`,
+        body: "Gateway credentials are missing for automatic refund. Please issue ₹" + rsAmount + " manually from the payment dashboard.",
+      }),
+    ]);
     return {
       handled: true,
       status: "manual_desk_required",
       refundId: refundRow.id,
       amountPaise: payRow.amount_paise,
+    };
+  }
+
+  // Atomic CAS claim prevents concurrent callers from double-POSTing or clobbering status='succeeded'
+  const { data: claimedRefund } = await admin
+    .from("booking_refunds")
+    .update({ status: "processing", updated_at: new Date().toISOString() })
+    .eq("id", refundRow.id)
+    .in("status", ["pending", "failed"])
+    .select("id")
+    .maybeSingle();
+
+  if (!claimedRefund) {
+    return {
+      handled: true,
+      status: "processing",
+      refundId: refundRow.id,
+      amountPaise: refundRow.amount_paise,
+      message: "Refund already being processed by another worker.",
     };
   }
 
@@ -165,35 +250,25 @@ export async function processBookingRefundForAppointment(
           Accept: "application/json",
         },
         body: JSON.stringify(refundPayload),
+        signal: AbortSignal.timeout(12000),
       }
     );
 
     const cfJson = (await cfRes.json().catch(() => ({}))) as Record<string, any>;
     if (!cfRes.ok) {
       const errMsg = String(cfJson.message || cfJson.error || `Cashfree refund failed (${cfRes.status})`);
-      const { data: admins } = await admin
-        .from("organization_members")
-        .select("user_id")
-        .eq("organization_id", payRow.organization_id)
-        .in("role", ["owner", "admin"])
-        .limit(10);
-      const notifRows = (admins ?? []).map((a) => ({
-        organization_id: payRow.organization_id,
-        recipient_user_id: a.user_id,
-        notification_type: "serious_action",
-        priority: "high",
-        title: `Auto-Refund Retry Needed (${rsAmount}/-)`,
-        body: `Cashfree refund could not execute automatically: ${errMsg.slice(0, 180)}`,
-        href: "/app/appointments",
-        entity_type: "appointment",
-        entity_id: appointmentId,
-      }));
       await Promise.all([
         admin
           .from("booking_refunds")
           .update({ status: "failed", failure_reason: errMsg.slice(0, 300), updated_at: new Date().toISOString() })
-          .eq("id", refundRow.id),
-        ...(notifRows.length > 0 ? [admin.from("app_notifications").insert(notifRows)] : []),
+          .eq("id", refundRow.id)
+          .eq("status", "processing"),
+        notifyRefundAdmins(admin, {
+          organizationId: payRow.organization_id,
+          appointmentId,
+          title: `Auto-Refund Retry Needed (${rsAmount}/-)`,
+          body: `Cashfree refund could not execute automatically: ${errMsg.slice(0, 180)}`,
+        }),
       ]);
       return { handled: true, status: "failed", refundId: refundRow.id, message: errMsg };
     }
@@ -227,10 +302,19 @@ export async function processBookingRefundForAppointment(
     };
   } catch (err) {
     const errMsg = err instanceof Error ? err.message : "Refund network failure";
-    await admin
-      .from("booking_refunds")
-      .update({ status: "failed", failure_reason: errMsg.slice(0, 300), updated_at: new Date().toISOString() })
-      .eq("id", refundRow.id);
+    await Promise.all([
+      admin
+        .from("booking_refunds")
+        .update({ status: "failed", failure_reason: errMsg.slice(0, 300), updated_at: new Date().toISOString() })
+        .eq("id", refundRow.id)
+        .eq("status", "processing"),
+      notifyRefundAdmins(admin, {
+        organizationId: payRow.organization_id,
+        appointmentId,
+        title: `Auto-Refund Retry Needed (${rsAmount}/-)`,
+        body: `Cashfree refund network error: ${errMsg.slice(0, 180)}`,
+      }),
+    ]);
     return { handled: true, status: "failed", refundId: refundRow.id, message: errMsg };
   }
 }

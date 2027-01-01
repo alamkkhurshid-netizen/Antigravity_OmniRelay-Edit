@@ -139,8 +139,64 @@ export async function POST(request: Request) {
     if (!rem) {
       return NextResponse.json({ error: "Reminder not found." }, { status: 404, headers: NO_STORE_HEADERS });
     }
+    if (!rem.active) {
+      return NextResponse.json({ error: "This reminder is paused. Enable it before testing a call." }, { status: 400, headers: NO_STORE_HEADERS });
+    }
 
     const istDate = getIstDateKey();
+    const isFamilyTarget = Boolean(rem.target_family_member_id && rem.target_phone_e164);
+
+    // Gate paid wallet, family opt-out/verification, TRAI hours & daily cap BEFORE creating call_runs row
+    if (isFamilyTarget) {
+      if (Number((ctx.wallet as any)?.total_recharged_paise ?? 0) <= 0) {
+        return NextResponse.json(
+          { error: "Free ₹20 trial is for your own number only. Recharge ₹99+ to call verified family members." },
+          { status: 402, headers: NO_STORE_HEADERS }
+        );
+      }
+      const { data: fam } = await admin
+        .from("patient_family_members")
+        .select("opted_out_at, phone_verified_at, full_name")
+        .eq("id", rem.target_family_member_id)
+        .eq("account_id", account.id)
+        .maybeSingle();
+      if (!fam || !fam.phone_verified_at || fam.opted_out_at) {
+        return NextResponse.json(
+          { error: `${fam?.full_name || "Family member"} is unverified or has opted out of AI calls.` },
+          { status: 403, headers: NO_STORE_HEADERS }
+        );
+      }
+      if (isLivePatientVoiceCallsEnabled()) {
+        const parts = new Intl.DateTimeFormat("en-GB", {
+          timeZone: "Asia/Kolkata",
+          hour: "2-digit",
+          minute: "2-digit",
+          hour12: false,
+        }).formatToParts(new Date());
+        const mins =
+          Number(parts.find((p) => p.type === "hour")?.value ?? 0) * 60 +
+          Number(parts.find((p) => p.type === "minute")?.value ?? 0);
+        if (mins < 9 * 60 || mins >= 20 * 60 + 30) {
+          return NextResponse.json(
+            { error: "Family AI reminder calls can only be placed between 09:00 and 20:30 IST." },
+            { status: 400, headers: NO_STORE_HEADERS }
+          );
+        }
+      }
+      const { count: dailyCount } = await admin
+        .from("patient_ai_voice_call_runs")
+        .select("id", { count: "exact", head: true })
+        .eq("account_id", account.id)
+        .eq("run_date", istDate)
+        .in("status", ["scheduled", "dialing", "confirmed", "completed"]);
+      if ((dailyCount ?? 0) >= 2) {
+        return NextResponse.json(
+          { error: "Daily cap of 2 AI reminder calls for family members reached today." },
+          { status: 429, headers: NO_STORE_HEADERS }
+        );
+      }
+    }
+
     // Avoid overwriting an already-executed daily Call 1 row by checking existing run first
     const { data: existingRun } = await admin
       .from("patient_ai_voice_call_runs")
@@ -175,12 +231,6 @@ export async function POST(request: Request) {
     }
 
     const targetPhone = rem.target_phone_e164 || account.phone_e164;
-    if (rem.target_family_member_id && Number((ctx.wallet as any)?.total_recharged_paise ?? 0) <= 0) {
-      return NextResponse.json(
-        { error: "Free ₹20 trial is for your own number only. Recharge ₹99+ to call verified family members." },
-        { status: 402, headers: NO_STORE_HEADERS }
-      );
-    }
 
     const dispatch = await dispatchPatientVoiceCallRun({
       admin,
@@ -331,12 +381,13 @@ export async function PATCH(request: Request) {
       if (existingRem?.target_family_member_id) {
         const { data: fam } = await admin
           .from("patient_family_members")
-          .select("opted_out_at, full_name")
+          .select("opted_out_at, phone_verified_at, full_name")
           .eq("id", existingRem.target_family_member_id)
+          .eq("account_id", account.id)
           .maybeSingle();
-        if (fam?.opted_out_at) {
+        if (!fam || !fam.phone_verified_at || fam.opted_out_at) {
           return NextResponse.json(
-            { error: `${fam.full_name || "Family member"} opted out of AI calls and cannot be reactivated.` },
+            { error: `${fam?.full_name || "Family member"} must have a verified phone and not be opted out of AI calls.` },
             { status: 400, headers: NO_STORE_HEADERS }
           );
         }

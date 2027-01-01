@@ -4,6 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { consumeVoiceMinutes, checkAndDispatchVoiceAlertsFromState } from "@/lib/billing/voice-quota";
 import { processBookingRefundForAppointment } from "@/lib/billing/cashfree-refunds";
 import { notifyStaffAndDoctorBookingEmail } from "@/lib/email/booking-notifications";
+import { triggerSlotOpenedBackfill } from "@/lib/whatsapp/slot-backfill";
 import {
   getClinicBookingUrl,
   istDateKey,
@@ -190,7 +191,7 @@ function verifySignature(rawBody: string, signature: string | null, timestampStr
     if (now - ts > 600) voiceWebhookReplayCache.delete(k);
   }
   if (voiceWebhookReplayCache.has(dedupKey)) {
-    console.warn("[Voice Webhook] Replay attack detected for key:", dedupKey);
+    console.warn("[Voice Webhook] Replay attack detected for event:", eventId ? eventId : "(sig-redacted)");
     return false;
   }
 
@@ -232,7 +233,8 @@ export async function POST(req: NextRequest) {
 
     const event = eventName || payload?.event;
     const data = payload?.data || payload;
-    const orgId = payload?.org_id || data?.org_id || data?.organization_id;
+    const rawOrgId = payload?.org_id || data?.org_id || data?.organization_id;
+    const orgId = typeof rawOrgId === "string" && UUID_RE.test(rawOrgId) ? rawOrgId : undefined;
 
     const supabaseAdmin = createAdminClient();
 
@@ -430,38 +432,32 @@ export async function POST(req: NextRequest) {
       case "outbound.reminder_cancelled": {
         const apptId = data?.appointment_id;
         const followupId = data?.followup_id;
-        const nowIso = new Date().toISOString();
-        if (apptId && apptId !== "app_default" && orgId) {
-          const { data: cancelledRow } = await supabaseAdmin
-            .from("appointments")
-            .update({
-              status: "cancelled",
-              notes: `[Voice AI Outbound] Patient cancelled slot during reminder call.`,
-              updated_at: nowIso,
-            })
-            .eq("id", apptId)
-            .eq("organization_id", orgId)
-            .in("status", ["scheduled", "confirmed", "pending", "payment_pending", "rescheduling_required"])
-            .select("id")
-            .maybeSingle();
-          if (cancelledRow?.id) {
+        if (apptId && apptId !== "app_default" && UUID_RE.test(String(apptId)) && orgId) {
+          const { data: cancelRes, error: cancelErr } = await supabaseAdmin.rpc(
+            "patient_cancel_appointment_atomic",
+            {
+              p_organization_id: orgId,
+              p_appointment_id: String(apptId),
+              p_actor_type: "voice_agent",
+              p_source: "outbound_voice_reminder",
+              p_note: "[Voice AI Outbound] Patient cancelled slot during reminder call.",
+            }
+          );
+          const cancelObj = (cancelRes || {}) as { cancelled?: boolean; reason?: string };
+          if (cancelErr) {
+            console.warn("[Voice Webhook] Cancel RPC blocked/failed:", cancelErr.message);
+          } else if (cancelObj.cancelled) {
             await Promise.allSettled([
-              supabaseAdmin
-                .from("reminder_events")
-                .update({ status: "cancelled", updated_at: nowIso })
-                .eq("appointment_id", apptId)
-                .eq("status", "scheduled"),
-              supabaseAdmin
-                .from("immunization_records")
-                .update({ status: "due", booking_appointment_id: null, updated_at: nowIso })
-                .eq("booking_appointment_id", apptId)
-                .eq("status", "scheduled"),
               processBookingRefundForAppointment(supabaseAdmin, String(apptId)),
               notifyStaffAndDoctorBookingEmail(supabaseAdmin, {
                 organizationId: orgId,
                 appointmentId: String(apptId),
                 action: "cancelled",
                 reason: "Cancelled during outbound voice reminder call",
+              }),
+              triggerSlotOpenedBackfill(supabaseAdmin, {
+                organizationId: orgId,
+                appointmentId: String(apptId),
               }),
             ]);
           }
@@ -626,6 +622,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ success: true, event });
   } catch (err: any) {
     console.error("[Voice Webhook] Event processing failed:", err);
-    return NextResponse.json({ error: err.message }, { status: 500 });
+    return NextResponse.json({ error: "Internal webhook processing error." }, { status: 500 });
   }
 }

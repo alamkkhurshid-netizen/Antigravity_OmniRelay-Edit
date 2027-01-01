@@ -11,6 +11,7 @@ import {
 import { dispatchSynthyconAuthOtp } from "@/lib/whatsapp/platform-otp";
 import { processBookingRefundForAppointment } from "@/lib/billing/cashfree-refunds";
 import { notifyStaffAndDoctorBookingEmail } from "@/lib/email/booking-notifications";
+import { triggerSlotOpenedBackfill } from "@/lib/whatsapp/slot-backfill";
 
 const HEADERS = NO_STORE_HEADERS;
 const BOOKING_SCOPES = new Set(["all", "bookings"]);
@@ -988,37 +989,42 @@ export async function POST(request: Request) {
       if (!["pending", "payment_pending", "confirmed", "rescheduling_required"].includes(String(targetAppt.status))) {
         return NextResponse.json({ error: "Only active upcoming appointments can be cancelled." }, { status: 409, headers: HEADERS });
       }
-      const { error } = await admin
-        .from("appointments")
-        .update({ status: "cancelled", updated_at: new Date().toISOString() })
-        .eq("id", apptId)
-        .eq("organization_id", targetAppt.organization_id)
-        .in("status", ["pending", "payment_pending", "confirmed", "rescheduling_required"]);
-      if (error) return NextResponse.json({ error: error.message }, { status: 409, headers: HEADERS });
-      const nowIso = new Date().toISOString();
-      const [refundResult] = await Promise.all([
-        processBookingRefundForAppointment(admin, apptId).catch(() => null),
-        admin
-          .from("reminder_events")
-          .update({ status: "cancelled", updated_at: nowIso })
-          .eq("appointment_id", apptId)
-          .eq("status", "scheduled"),
-        admin
-          .from("immunization_records")
-          .update({ status: "due", booking_appointment_id: null, updated_at: nowIso })
-          .eq("booking_appointment_id", apptId)
-          .eq("status", "scheduled"),
-        admin
-          .from("patient_followups")
-          .update({ status: "pending", appointment_id: null, updated_at: nowIso })
-          .eq("appointment_id", apptId)
-          .eq("status", "booked"),
+      const { data: cancelRes, error: cancelErr } = await admin.rpc("patient_cancel_appointment_atomic", {
+        p_organization_id: targetAppt.organization_id,
+        p_appointment_id: apptId,
+        p_actor_type: "patient_portal",
+        p_source: "care_pass",
+      });
+      if (cancelErr) {
+        return NextResponse.json({ error: cancelErr.message }, { status: 409, headers: HEADERS });
+      }
+      const cancelObj = (cancelRes || {}) as { ok?: boolean; cancelled?: boolean; already_cancelled?: boolean; reason?: string };
+      if (!cancelObj.ok) {
+        const reasonMsg =
+          cancelObj.reason === "past_appointment"
+            ? "Past appointments cannot be cancelled."
+            : "Only active upcoming appointments can be cancelled.";
+        return NextResponse.json({ error: reasonMsg }, { status: 409, headers: HEADERS });
+      }
+      if (cancelObj.already_cancelled || !cancelObj.cancelled) {
+        return NextResponse.json({ ok: true, status: "cancelled", organization_id: targetAppt.organization_id }, { headers: HEADERS });
+      }
+      const [refundSettled] = await Promise.allSettled([
+        processBookingRefundForAppointment(admin, apptId),
         notifyStaffAndDoctorBookingEmail(admin, {
           organizationId: targetAppt.organization_id,
           appointmentId: apptId,
           action: "cancelled",
-        }).catch(() => null),
+        }),
+        triggerSlotOpenedBackfill(admin, {
+          organizationId: targetAppt.organization_id,
+          appointmentId: apptId,
+        }),
       ]);
+      const refundResult = refundSettled.status === "fulfilled" ? refundSettled.value : null;
+      if (refundSettled.status === "rejected") {
+        console.warn("[Workspace Cancel] Refund processing failed:", refundSettled.reason);
+      }
       return NextResponse.json(
         {
           ok: true,

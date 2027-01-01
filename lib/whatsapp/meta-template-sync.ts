@@ -41,7 +41,9 @@ export function mapMetaTemplateStatus(metaStatus?: string | null): CanonicalTemp
 export async function resolveClinicWhatsAppCredentials(
   admin: SupabaseClient,
   organizationId: string,
+  opts?: { requireWabaId?: boolean },
 ): Promise<ClinicWhatsAppCredentials | null> {
+  const requireWabaId = opts?.requireWabaId !== false;
   const [{ data: addr }, { data: conn }] = await Promise.all([
     admin
       .from("organizations_addresses")
@@ -58,7 +60,7 @@ export async function resolveClinicWhatsAppCredentials(
       .eq("organization_id", organizationId)
       .eq("channel", "whatsapp")
       .eq("provider", "meta_cloud")
-      .in("status", ["live", "connected", "test", "pending", "pending_registration", "pending_verification"])
+      .in("status", ["live", "connected", "test"])
       .order("updated_at", { ascending: false })
       .limit(1)
       .maybeSingle(),
@@ -67,7 +69,7 @@ export async function resolveClinicWhatsAppCredentials(
   const extra = (addr?.extra as Record<string, unknown> | null) ?? {};
   const phoneNumberId = String(addr?.address || conn?.external_phone_number_id || "").trim();
   const wabaId = String(extra.waba_id || conn?.external_account_id || "").trim();
-  if (!phoneNumberId || !wabaId) return null;
+  if (!phoneNumberId || (requireWabaId && !wabaId)) return null;
 
   let accessToken = "";
   try {
@@ -85,7 +87,9 @@ export async function resolveClinicWhatsAppCredentials(
   if (!accessToken && typeof extra.access_token === "string" && extra.access_token.trim()) {
     accessToken = extra.access_token.trim();
   }
-  if (!accessToken) {
+  // Only allow platform System User token fallback when explicitly opted in on the clinic address
+  // (avoids silently masking missing/revoked BYO-WABA tenant tokens while preserving explicit platform-managed setups)
+  if (!accessToken && extra.uses_platform_token === true) {
     accessToken = String(
       process.env.WHATSAPP_SYSTEM_TOKEN || process.env.META_SYSTEM_USER_ACCESS_TOKEN || "",
     ).trim();
@@ -93,7 +97,7 @@ export async function resolveClinicWhatsAppCredentials(
   if (!accessToken) return null;
 
   const graphVersion =
-    typeof extra.graph_api_version === "string" && extra.graph_api_version.trim()
+    typeof extra.graph_api_version === "string" && /^v\d+\.\d+$/.test(extra.graph_api_version.trim())
       ? extra.graph_api_version.trim()
       : process.env.WHATSAPP_CLOUD_API_VERSION || "v24.0";
 

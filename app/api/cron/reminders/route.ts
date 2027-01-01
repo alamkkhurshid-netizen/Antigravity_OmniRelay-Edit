@@ -619,29 +619,72 @@ async function handleReminderDispatch(request: Request) {
       day: "2-digit",
     }).format(new Date());
 
-    // Only fetch organizations with active/trialing entitlements to prevent free/expired org starvation
-    const { data: activeEnts } = await admin
-      .from("entitlements")
-      .select("organization_id")
-      .in("status", ["active", "trialing"])
-      .in("plan_id", ["voice_starter", "pro_growth", "hospital", "specialty_flagship", "network_chain"])
-      .limit(200);
+    // Fetch all eligible entitlements (including grace-period past_due & feature overrides)
+    // and chunk organization IDs to avoid URI Too Long & arbitrary .limit(200) starvation.
+    const nowMs = Date.now();
+    const eligibleOrgIdsSet = new Set<string>();
+    const PAGE_SIZE = 500;
+    for (let offset = 0; offset < 5000; offset += PAGE_SIZE) {
+      const { data: entPage } = await admin
+        .from("entitlements")
+        .select("organization_id, status, plan_id, features, trial_ends_at, grace_ends_at")
+        .in("status", ["active", "trialing", "past_due"])
+        .order("organization_id", { ascending: true })
+        .range(offset, offset + PAGE_SIZE - 1);
 
-    const eligibleOrgIds = Array.from(
-      new Set((activeEnts ?? []).map((e) => String(e.organization_id)).filter(Boolean))
-    );
+      if (!entPage || entPage.length === 0) break;
+      for (const e of entPage) {
+        const st = String(e.status || "");
+        if (st === "trialing" && e.trial_ends_at && new Date(String(e.trial_ends_at)).getTime() < nowMs) continue;
+        if (st === "past_due" && e.grace_ends_at && new Date(String(e.grace_ends_at)).getTime() < nowMs) continue;
+        const plan = String(e.plan_id || "").toLowerCase();
+        const feat = (e.features as Record<string, unknown> | null) ?? {};
+        const hasPlanOrOverride =
+          ["voice_starter", "pro_growth", "plan_pro", "pro", "plan_growth", "growth", "hospital", "specialty_flagship", "network_chain"].includes(plan) ||
+          feat.admin_watchdog_agent === true ||
+          feat.growth_officer_agent === true ||
+          feat.morning_brief === true;
+        if (hasPlanOrOverride) {
+          eligibleOrgIdsSet.add(String(e.organization_id));
+        }
+      }
+      if (entPage.length < PAGE_SIZE) break;
+    }
 
-    const { data: agentOrgs } = eligibleOrgIds.length
-      ? await admin
-          .from("organizations")
-          .select("id, last_admin_scan_at, last_growth_scan_at")
-          .in("id", eligibleOrgIds)
-          .or(`last_admin_scan_at.is.null,last_admin_scan_at.lt.${scanCooldown},last_growth_scan_at.is.null,last_growth_scan_at.lt.${scanCooldown}`)
-          .order("last_admin_scan_at", { ascending: true, nullsFirst: true })
-          .limit(20)
-      : { data: [] };
+    const eligibleOrgIds = Array.from(eligibleOrgIdsSet);
+    const agentOrgs: Array<{
+      id: string;
+      last_admin_scan_at: string | null;
+      last_growth_scan_at: string | null;
+      last_morning_brief_date: string | null;
+      last_morning_brief_attempt_at: string | null;
+    }> = [];
 
-    for (const aOrg of agentOrgs ?? []) {
+    // Chunk .in("id", ...) to keep GET URLs compact (<2KB)
+    for (let i = 0; i < eligibleOrgIds.length && agentOrgs.length < 40; i += 40) {
+      const chunk = eligibleOrgIds.slice(i, i + 40);
+      const { data: orgChunk } = await admin
+        .from("organizations")
+        .select("id, last_admin_scan_at, last_growth_scan_at, last_morning_brief_date, last_morning_brief_attempt_at")
+        .in("id", chunk)
+        .or(`last_admin_scan_at.is.null,last_admin_scan_at.lt.${scanCooldown},last_growth_scan_at.is.null,last_growth_scan_at.lt.${scanCooldown}`)
+        .order("last_admin_scan_at", { ascending: true, nullsFirst: true })
+        .limit(20);
+      if (orgChunk) {
+        agentOrgs.push(...(orgChunk as typeof agentOrgs));
+      }
+    }
+
+    agentOrgs.sort((a, b) => {
+      const ta = a.last_admin_scan_at ? new Date(a.last_admin_scan_at).getTime() : 0;
+      const tb = b.last_admin_scan_at ? new Date(b.last_admin_scan_at).getTime() : 0;
+      return ta - tb;
+    });
+
+    const selectedAgentOrgs = agentOrgs.slice(0, 20);
+    const attemptIsoNow = new Date().toISOString();
+
+    for (const aOrg of selectedAgentOrgs) {
       const orgId = String(aOrg.id);
       const [adminAccess, growthAccess, briefEnt] = await Promise.all([
         canRunAgentForOrg(admin, orgId, "admin_watchdog_agent"),
@@ -652,37 +695,62 @@ async function handleReminderDispatch(request: Request) {
       const growthAllowed = growthAccess.allowed;
       const morningBriefAllowed = Boolean(briefEnt?.allowed) && isMorningBriefWindow;
 
-      let briefAlreadySentToday = false;
-      if (morningBriefAllowed) {
-        const { count: sentBriefCount } = await admin
-          .from("operational_events")
-          .select("id", { count: "exact", head: true })
-          .eq("organization_id", orgId)
-          .eq("error_code", "morning_brief_sent")
-          .gte("created_at", `${todayIst}T00:00:00+05:30`);
-        briefAlreadySentToday = (sentBriefCount ?? 0) > 0;
-      }
+      const briefAlreadySentToday = aOrg.last_morning_brief_date === todayIst;
+      const briefAttemptedToday =
+        Boolean(aOrg.last_morning_brief_attempt_at) &&
+        new Intl.DateTimeFormat("en-CA", {
+          timeZone: "Asia/Kolkata",
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit",
+        }).format(new Date(String(aOrg.last_morning_brief_attempt_at))) === todayIst;
 
       const adminDue = !aOrg.last_admin_scan_at || aOrg.last_admin_scan_at < scanCooldown;
       if (adminAllowed && adminDue) {
-        await runAdminScanForOrg(admin, orgId, {
+        const res = await runAdminScanForOrg(admin, orgId, {
           runSilentMaintenance: false,
-          sendMorningBrief: morningBriefAllowed && !briefAlreadySentToday,
-        }).catch(() => null);
-        results.admin_scans_completed++;
-      } else if (!adminAllowed && morningBriefAllowed && !briefAlreadySentToday) {
-        // voice_starter gets Morning Brief without leaking the 6 Admin Watchdog scenarios
-        await runAdminScanForOrg(admin, orgId, {
-          runSilentMaintenance: false,
-          sendMorningBrief: true,
-          briefOnly: true,
-        }).catch(() => null);
+          sendMorningBrief: morningBriefAllowed && !briefAlreadySentToday && !briefAttemptedToday,
+        }).catch((err) => {
+          console.warn("[Admin Scan Cron] Org failed:", orgId, err);
+          return null;
+        });
+        if (!res) {
+          // Stamp attempt so a broken org rotates to back of queue instead of starving others
+          await admin.from("organizations").update({ last_admin_scan_at: attemptIsoNow }).eq("id", orgId);
+        } else {
+          results.admin_scans_completed++;
+        }
+      } else if (!adminAllowed) {
+        if (morningBriefAllowed && !briefAlreadySentToday && !briefAttemptedToday) {
+          // voice_starter / admin-paused org gets Morning Brief without leaking the 6 Admin Watchdog scenarios
+          await runAdminScanForOrg(admin, orgId, {
+            runSilentMaintenance: false,
+            sendMorningBrief: true,
+            briefOnly: true,
+          }).catch((err) => {
+            console.warn("[Morning Brief Cron] Org failed:", orgId, err);
+            return null;
+          });
+        }
+        // Always advance last_admin_scan_at so non-watchdog / paused orgs never pin NULLS FIRST
+        if (adminDue) {
+          await admin.from("organizations").update({ last_admin_scan_at: attemptIsoNow }).eq("id", orgId);
+        }
       }
 
       const growthDue = !aOrg.last_growth_scan_at || aOrg.last_growth_scan_at < scanCooldown;
       if (growthAllowed && growthDue) {
-        await runGrowthScanForOrg(admin, orgId).catch(() => null);
-        results.growth_scans_completed++;
+        const gRes = await runGrowthScanForOrg(admin, orgId).catch((err) => {
+          console.warn("[Growth Scan Cron] Org failed:", orgId, err);
+          return null;
+        });
+        if (!gRes) {
+          await admin.from("organizations").update({ last_growth_scan_at: attemptIsoNow }).eq("id", orgId);
+        } else {
+          results.growth_scans_completed++;
+        }
+      } else if (!growthAllowed && growthDue) {
+        await admin.from("organizations").update({ last_growth_scan_at: attemptIsoNow }).eq("id", orgId);
       }
     }
   } catch (agentCronErr) {

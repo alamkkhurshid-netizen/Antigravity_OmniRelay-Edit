@@ -156,12 +156,46 @@ export async function POST(request: Request) {
     }
 
     if (!body.commit) {
+      const validationErrors: Array<{ row: number; message: string }> = [];
+      const timeRe = /^([01]\d|2[0-3]):[0-5]\d$/;
+      sanitizedRows.forEach((row, idx) => {
+        if (!row.doctor_name || row.doctor_name.length < 2 || row.doctor_name.length > 120) {
+          validationErrors.push({
+            row: idx + 1,
+            message: `Invalid doctor_name "${row.doctor_name || ""}" (must be 2–120 characters).`,
+          });
+        }
+        if (row.department && row.department.length > 80) {
+          validationErrors.push({
+            row: idx + 1,
+            message: `Department "${row.department}" exceeds 80 characters.`,
+          });
+        }
+        if (!timeRe.test(row.start_time) || !timeRe.test(row.end_time)) {
+          validationErrors.push({
+            row: idx + 1,
+            message: `Invalid shift time "${row.start_time}-${row.end_time}" (expected HH:MM 24-hour format).`,
+          });
+        } else if (row.start_time >= row.end_time) {
+          validationErrors.push({
+            row: idx + 1,
+            message: `Shift start_time (${row.start_time}) must be before end_time (${row.end_time}).`,
+          });
+        }
+        if (!row.weekdays || row.weekdays.length === 0) {
+          validationErrors.push({
+            row: idx + 1,
+            message: `At least one weekday is required.`,
+          });
+        }
+      });
+
       return NextResponse.json({
-        valid: true,
+        valid: validationErrors.length === 0,
         committed: false,
         row_count: sanitizedRows.length,
         imported_count: 0,
-        errors: [],
+        errors: validationErrors,
       });
     }
 

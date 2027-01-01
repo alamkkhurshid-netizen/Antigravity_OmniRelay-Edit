@@ -199,17 +199,60 @@ export async function POST(request: Request) {
       );
     }
 
-    const otpCode = String(crypto.randomInt(100000, 1000000));
-    const expiresAt = Date.now() + 10 * 60 * 1000;
-    const secret = process.env.SUPABASE_SECRET_KEY || process.env.SANDBOX_SIGNING_SECRET;
+    const secret =
+      process.env.OTP_SIGNING_SECRET ||
+      process.env.SANDBOX_SIGNING_SECRET ||
+      process.env.SUPABASE_SECRET_KEY;
     if (!secret) {
       return NextResponse.json({ error: "Server signing secret is not configured." }, { status: 500 });
     }
-    const sig = crypto
+
+    // Rate-limit OTP requests: 60s cooldown & max 3 per 15 min per (user, regCode)
+    const fifteenMinAgo = new Date(Date.now() - 15 * 60 * 1000).toISOString();
+    const { data: recentChallenges } = await db
+      .from("doctor_claim_otp_challenges")
+      .select("id, created_at")
+      .eq("user_id", user.id)
+      .eq("reg_code", regCode)
+      .gte("created_at", fifteenMinAgo)
+      .order("created_at", { ascending: false });
+    if ((recentChallenges ?? []).length >= 3) {
+      return NextResponse.json(
+        { error: "Too many OTP requests for this registration number. Please wait 15 minutes." },
+        { status: 429 }
+      );
+    }
+    const lastCreated = recentChallenges?.[0]?.created_at;
+    if (lastCreated && Date.now() - new Date(String(lastCreated)).getTime() < 60 * 1000) {
+      return NextResponse.json(
+        { error: "Please wait 60 seconds before requesting another OTP." },
+        { status: 429 }
+      );
+    }
+
+    const otpCode = String(crypto.randomInt(100000, 1000000));
+    const expiresAtIso = new Date(Date.now() + 10 * 60 * 1000).toISOString();
+    const otpHash = crypto
       .createHmac("sha256", secret)
-      .update(`${user.id}:${doc.id}:${regCode}:${otpCode}:${expiresAt}`)
+      .update(`doctor_claim_otp:${user.id}:${doc.id}:${regCode}:${otpCode}`)
       .digest("hex");
-    const challengeToken = `${doc.id}|${regCode}|${expiresAt}|${sig}`;
+
+    const { data: challenge, error: chErr } = await db
+      .from("doctor_claim_otp_challenges")
+      .insert({
+        doctor_id: doc.id,
+        user_id: user.id,
+        reg_code: regCode,
+        otp_hash: otpHash,
+        attempts: 0,
+        max_attempts: 5,
+        expires_at: expiresAtIso,
+      })
+      .select("id")
+      .single();
+    if (chErr || !challenge) {
+      return NextResponse.json({ error: "Could not initialize OTP challenge." }, { status: 500 });
+    }
 
     const otpRes = await dispatchSynthyconAuthOtp({
       admin: db,
@@ -218,12 +261,16 @@ export async function POST(request: Request) {
       purposeLabel: `Doctor ID Claim (${regCode})`,
     });
     if (!otpRes.ok) {
+      await db
+        .from("doctor_claim_otp_challenges")
+        .update({ consumed_at: new Date().toISOString() })
+        .eq("id", challenge.id);
       return NextResponse.json({ error: otpRes.error || "Could not send WhatsApp OTP." }, { status: 502 });
     }
 
     return NextResponse.json({
       ok: true,
-      challenge_token: challengeToken,
+      challenge_token: challenge.id,
       masked_phone: normPhone.masked,
       doctor_name: doc.full_name,
       doc_code: regCode,
@@ -231,29 +278,79 @@ export async function POST(request: Request) {
   }
 
   if (action === "claim_by_reg_verify_otp") {
-    const challengeToken = String(body.challenge_token ?? "");
+    const challengeId = String(body.challenge_token ?? "").trim();
     const otp = String(body.otp ?? "").trim();
-    const parts = challengeToken.split("|");
-    if (parts.length !== 4 || !/^\d{6}$/.test(otp)) {
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(challengeId) || !/^\d{6}$/.test(otp)) {
       return NextResponse.json({ error: "Invalid OTP or challenge token." }, { status: 400 });
     }
-    const [docId, regCode, expStr, sig] = parts;
-    const expiresAt = Number(expStr);
-    if (!Number.isFinite(expiresAt) || expiresAt < Date.now()) {
-      return NextResponse.json({ error: "OTP expired. Please request a new code." }, { status: 400 });
-    }
-    const secret = process.env.SUPABASE_SECRET_KEY || process.env.SANDBOX_SIGNING_SECRET;
+    const secret =
+      process.env.OTP_SIGNING_SECRET ||
+      process.env.SANDBOX_SIGNING_SECRET ||
+      process.env.SUPABASE_SECRET_KEY;
     if (!secret) {
       return NextResponse.json({ error: "Server signing secret is not configured." }, { status: 500 });
     }
-    const expectedSig = crypto
+
+    const { data: challenge } = await db
+      .from("doctor_claim_otp_challenges")
+      .select("*")
+      .eq("id", challengeId)
+      .eq("user_id", user.id)
+      .is("consumed_at", null)
+      .maybeSingle();
+
+    if (!challenge) {
+      return NextResponse.json({ error: "OTP challenge is invalid or already used." }, { status: 400 });
+    }
+    if (new Date(String(challenge.expires_at)).getTime() < Date.now()) {
+      await db
+        .from("doctor_claim_otp_challenges")
+        .update({ consumed_at: new Date().toISOString() })
+        .eq("id", challenge.id);
+      return NextResponse.json({ error: "OTP expired. Please request a new code." }, { status: 400 });
+    }
+    if (Number(challenge.attempts) >= Number(challenge.max_attempts ?? 5)) {
+      await db
+        .from("doctor_claim_otp_challenges")
+        .update({ consumed_at: new Date().toISOString() })
+        .eq("id", challenge.id);
+      return NextResponse.json({ error: "Too many failed attempts. Request a new OTP." }, { status: 429 });
+    }
+
+    // Increment attempt counter before comparing (prevents concurrent brute-force races)
+    const nextAttempts = Number(challenge.attempts) + 1;
+    await db
+      .from("doctor_claim_otp_challenges")
+      .update({ attempts: nextAttempts })
+      .eq("id", challenge.id);
+
+    const expectedHash = crypto
       .createHmac("sha256", secret)
-      .update(`${user.id}:${docId}:${regCode}:${otp}:${expiresAt}`)
+      .update(`doctor_claim_otp:${user.id}:${challenge.doctor_id}:${challenge.reg_code}:${otp}`)
       .digest("hex");
-    const sigBuf = Buffer.from(sig, "utf8");
-    const expBuf = Buffer.from(expectedSig, "utf8");
+    const sigBuf = Buffer.from(String(challenge.otp_hash), "utf8");
+    const expBuf = Buffer.from(expectedHash, "utf8");
     if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
+      if (nextAttempts >= Number(challenge.max_attempts ?? 5)) {
+        await db
+          .from("doctor_claim_otp_challenges")
+          .update({ consumed_at: new Date().toISOString() })
+          .eq("id", challenge.id);
+      }
       return NextResponse.json({ error: "Invalid 6-digit OTP code." }, { status: 400 });
+    }
+
+    const nowIso = new Date().toISOString();
+    // Atomically consume challenge so it is strictly single-use
+    const { data: consumed } = await db
+      .from("doctor_claim_otp_challenges")
+      .update({ consumed_at: nowIso })
+      .eq("id", challenge.id)
+      .is("consumed_at", null)
+      .select("id")
+      .maybeSingle();
+    if (!consumed) {
+      return NextResponse.json({ error: "OTP challenge was already used." }, { status: 409 });
     }
 
     const { data: claimed, error: claimErr } = await db
@@ -261,9 +358,9 @@ export async function POST(request: Request) {
       .update({
         user_id: user.id,
         claim_status: "claimed",
-        updated_at: new Date().toISOString(),
+        updated_at: nowIso,
       })
-      .eq("id", docId)
+      .eq("id", challenge.doctor_id)
       .is("user_id", null)
       .select("*")
       .single();

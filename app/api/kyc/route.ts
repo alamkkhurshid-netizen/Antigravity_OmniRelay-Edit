@@ -154,13 +154,14 @@ export async function POST(req: NextRequest) {
       },
     };
 
+    const nextStatus = existing?.status === "approved" ? "submitted" : existing?.status || "not_submitted";
     const { error: upsertErr } = await admin
       .from("organization_kyc_verifications")
       .upsert(
         {
           organization_id: organization.id,
           docs: nextDocs,
-          status: existing?.status === "approved" ? "submitted" : existing?.status || "not_submitted",
+          status: nextStatus,
           updated_at: nowIso,
         },
         { onConflict: "organization_id" }
@@ -170,7 +171,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: upsertErr.message }, { status: 500 });
     }
 
-    return NextResponse.json({ ok: true, docType, docs: nextDocs });
+    return NextResponse.json({ ok: true, docType, status: nextStatus, docs: nextDocs });
   }
 
   const body = (await req.json().catch(() => ({}))) as { action?: string };

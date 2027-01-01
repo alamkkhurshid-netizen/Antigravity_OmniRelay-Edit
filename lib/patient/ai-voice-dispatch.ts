@@ -24,6 +24,20 @@ function getVoiceEngineKey(): string {
   ).trim();
 }
 
+function isWithinTraiWindowIst(): boolean {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Kolkata",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).formatToParts(new Date());
+  const hh = Number(parts.find((p) => p.type === "hour")?.value ?? 0);
+  const mm = Number(parts.find((p) => p.type === "minute")?.value ?? 0);
+  const total = hh * 60 + mm;
+  // Stricter unified window matching abandoned-recovery.ts: 09:00-20:30 IST
+  return total >= 9 * 60 && total < 20 * 60 + 30;
+}
+
 export async function dispatchPatientVoiceCallRun(params: {
   admin: SupabaseClient;
   callRunId: string;
@@ -31,6 +45,7 @@ export async function dispatchPatientVoiceCallRun(params: {
   phoneE164: string;
   reminder: {
     id: string;
+    active?: boolean;
     caller_display_name: string;
     title: string;
     category: AiReminderCategory;
@@ -38,6 +53,8 @@ export async function dispatchPatientVoiceCallRun(params: {
     custom_script: string;
     call_2_delay_minutes: number;
     opt_in_consent_at: string;
+    target_family_member_id?: string | null;
+    target_phone_e164?: string | null;
   };
   callStage: 1 | 2;
   simulateSandbox?: boolean;
@@ -50,6 +67,53 @@ export async function dispatchPatientVoiceCallRun(params: {
   detail?: string;
 }> {
   const { admin, callRunId, accountId, phoneE164, reminder, callStage } = params;
+  const isFamilyTarget = Boolean(reminder.target_family_member_id && reminder.target_phone_e164);
+
+  if (reminder.active === false) {
+    await admin
+      .from("patient_ai_voice_call_runs")
+      .update({ status: "skipped_inactive", updated_at: new Date().toISOString() })
+      .eq("id", callRunId);
+    return {
+      ok: false,
+      mode: isLivePatientVoiceCallsEnabled() ? "live" : "sandbox",
+      status: "skipped_inactive",
+      detail: "Reminder is inactive.",
+    };
+  }
+
+  if (isFamilyTarget) {
+    const { data: fam } = await admin
+      .from("patient_family_members")
+      .select("opted_out_at, phone_verified_at")
+      .eq("id", reminder.target_family_member_id!)
+      .eq("account_id", accountId)
+      .maybeSingle();
+    if (!fam || !fam.phone_verified_at || fam.opted_out_at) {
+      await admin
+        .from("patient_ai_voice_call_runs")
+        .update({ status: "skipped_opted_out", updated_at: new Date().toISOString() })
+        .eq("id", callRunId);
+      return {
+        ok: false,
+        mode: isLivePatientVoiceCallsEnabled() ? "live" : "sandbox",
+        status: "skipped_opted_out",
+        detail: "Family member is unverified or opted out of AI calls.",
+      };
+    }
+    if (isLivePatientVoiceCallsEnabled() && !params.simulateSandbox && !isWithinTraiWindowIst()) {
+      await admin
+        .from("patient_ai_voice_call_runs")
+        .update({ status: "skipped_trai_window", updated_at: new Date().toISOString() })
+        .eq("id", callRunId);
+      return {
+        ok: false,
+        mode: "live",
+        status: "skipped_trai_window",
+        detail: "Family AI calls are only allowed between 09:00 and 20:30 IST.",
+      };
+    }
+  }
 
   const { data: walletData } = await admin.rpc("ensure_patient_voice_wallet", {
     p_account_id: accountId,
@@ -146,7 +210,7 @@ export async function dispatchPatientVoiceCallRun(params: {
           call_stage: callStage,
           tone_style: reminder.tone_style,
           script,
-          bypass_trai_window: true,
+          bypass_trai_window: !isFamilyTarget,
           user_opt_in_at: reminder.opt_in_consent_at,
         },
       }),

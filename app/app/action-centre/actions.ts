@@ -18,6 +18,8 @@ import {
 } from "@/lib/agents/contact-guard";
 import { validateZeroPhiReviewReply } from "@/lib/geo/zero-phi-reply";
 import { dispatchPatientVaultWhatsapp } from "@/lib/patient/send-rx-whatsapp";
+import { canRunAgentForOrg } from "@/lib/agents/entitlement";
+import { checkFeatureEntitlement } from "@/lib/billing/subscription";
 
 async function recordTouchbaseSafe(
   admin: ReturnType<typeof createAdminClient>,
@@ -650,11 +652,18 @@ export async function resolveAgentDraft(
     // 8. GRW-1: POST-VISIT TOUCHBASE LADDER (DAY 14 / 30 / 90 / 180)
     // -----------------------------------------------------------------------
     else if (draft.proposed_action === "growth_post_visit_ladder") {
+      const growthAccess = await canRunAgentForOrg(admin, draft.organization_id, "growth_officer_agent");
+      if (!growthAccess.allowed) {
+        return await rollbackDraft("Growth Officer Agent entitlement is inactive or paused.");
+      }
       const cohorts = Array.isArray(payload.cohorts) ? payload.cohorts : [];
+      const suppression = await loadOrgContactSuppression(admin, draft.organization_id);
       const bookingUrl = String(payload.booking_url || "https://synthycon.com/patient");
       let sent = 0;
       for (const c of cohorts) {
         if (!c?.patient_phone) continue;
+        const last10 = String(c.patient_phone).replace(/\D/g, "").slice(-10);
+        if (last10.length < 10 || suppression.optedOut.has(last10)) continue;
         const isMarketing = c.stage === "day_30" || c.stage === "day_180";
         const msgCopy =
           c.stage === "day_30"
@@ -699,13 +708,20 @@ export async function resolveAgentDraft(
       draft.proposed_action === "growth_repeat_lab_recall" ||
       draft.proposed_action === "growth_vitals_inactivity"
     ) {
+      const growthAccess = await canRunAgentForOrg(admin, draft.organization_id, "growth_officer_agent");
+      if (!growthAccess.allowed) {
+        return await rollbackDraft("Growth Officer Agent entitlement is inactive or paused.");
+      }
       const recipients = Array.isArray(payload.recipients) ? payload.recipients : [];
+      const suppression = await loadOrgContactSuppression(admin, draft.organization_id);
       const bookingUrl = String(payload.booking_url || "https://synthycon.com/patient");
       const isLab = draft.proposed_action === "growth_repeat_lab_recall";
       let sent = 0;
 
       for (const item of recipients) {
         if (!item?.patient_phone) continue;
+        const last10 = String(item.patient_phone).replace(/\D/g, "").slice(-10);
+        if (last10.length < 10 || suppression.optedOut.has(last10)) continue;
         const msg = isLab
           ? `It has been ~90 days since your ${item.report_title || "lab report"} was uploaded. Upload fresh tests or book a follow-up in Care Pass: ${bookingUrl}`
           : `Our clinic monitors your logged ${item.goal_title || "BP / Sugar / Weight"} trend before visits. Please update a quick reading in Care Pass: ${bookingUrl}`;
@@ -741,6 +757,10 @@ export async function resolveAgentDraft(
     // 10. GRW-3: ZERO-PHI GOOGLE REVIEW REPLIES
     // -----------------------------------------------------------------------
     else if (draft.proposed_action === "growth_gbp_review_replies") {
+      const geoEnt = await checkFeatureEntitlement(draft.organization_id, "geo_ai_growth").catch(() => null);
+      if (!geoEnt?.allowed) {
+        return await rollbackDraft("GEO & AI Growth entitlement is required to approve Google Business Profile review replies.");
+      }
       const reviews = Array.isArray(payload.reviews) ? payload.reviews : [];
       const { data: gbpConns } = await admin
         .from("gbp_connections")
@@ -797,6 +817,10 @@ export async function resolveAgentDraft(
     // 11. GRW-4: GEO VISIBILITY GBP POST SCHEDULE
     // -----------------------------------------------------------------------
     else if (draft.proposed_action === "growth_geo_visibility_post") {
+      const geoEnt = await checkFeatureEntitlement(draft.organization_id, "geo_ai_growth").catch(() => null);
+      if (!geoEnt?.allowed) {
+        return await rollbackDraft("GEO & AI Growth entitlement is required to schedule Google Business Profile posts.");
+      }
       const { data: loc } = await admin
         .from("business_locations")
         .select("id")

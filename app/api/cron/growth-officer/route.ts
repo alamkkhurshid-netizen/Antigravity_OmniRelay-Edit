@@ -60,25 +60,35 @@ export async function GET(req: Request) {
     let geoClinicsAudited = 0;
     try {
       const sixDaysAgo = new Date(Date.now() - 6 * 86400000).toISOString();
-      const { data: geoOrgs } = await supabase
-        .from("organizations")
-        .select("id, name, category")
-        .eq("geo_audit_enabled", true)
-        .order("created_at", { ascending: true })
-        .limit(25);
+      // Paginate through all geo_audit_enabled orgs (capped at 200/sweep) so orgs #26+ aren't starved
+      const dueGeoOrgs: Array<{ id: string; name: string; category: string | null }> = [];
+      for (let offset = 0; offset < 200 && dueGeoOrgs.length < 25; offset += 50) {
+        const { data: geoPage } = await supabase
+          .from("organizations")
+          .select("id, name, category")
+          .eq("geo_audit_enabled", true)
+          .order("created_at", { ascending: true })
+          .range(offset, offset + 49);
+        if (!geoPage || geoPage.length === 0) break;
 
-      for (const gOrg of geoOrgs ?? []) {
-        const geoEnt = await checkFeatureEntitlement(String(gOrg.id), "geo_ai_growth").catch(() => null);
-        if (!geoEnt?.allowed) continue;
+        for (const gOrg of geoPage) {
+          if (dueGeoOrgs.length >= 25) break;
+          const geoEnt = await checkFeatureEntitlement(String(gOrg.id), "geo_ai_growth").catch(() => null);
+          if (!geoEnt?.allowed) continue;
 
-        const { count: recentCount } = await supabase
-          .from("ai_visibility_audits")
-          .select("*", { count: "exact", head: true })
-          .eq("organization_id", gOrg.id)
-          .eq("is_prospect", false)
-          .gte("created_at", sixDaysAgo);
-        if ((recentCount ?? 0) > 0) continue;
+          const { count: recentCount } = await supabase
+            .from("ai_visibility_audits")
+            .select("*", { count: "exact", head: true })
+            .eq("organization_id", gOrg.id)
+            .eq("is_prospect", false)
+            .gte("created_at", sixDaysAgo);
+          if ((recentCount ?? 0) > 0) continue;
+          dueGeoOrgs.push(gOrg as { id: string; name: string; category: string | null });
+        }
+        if (geoPage.length < 50) break;
+      }
 
+      for (const gOrg of dueGeoOrgs) {
         const { data: loc } = await supabase
           .from("business_locations")
           .select("address, phone")
@@ -99,7 +109,7 @@ export async function GET(req: Request) {
           maxPrompts: 5,
         });
 
-        await supabase.from("ai_visibility_audits").insert({
+        const { error: auditErr } = await supabase.from("ai_visibility_audits").insert({
           share_code: report.shareCode,
           organization_id: gOrg.id,
           is_prospect: false,
@@ -121,6 +131,10 @@ export async function GET(req: Request) {
           engine_status: report.engineStatus,
           summary_text: report.summaryText,
         });
+        if (auditErr) {
+          console.warn("[Growth Officer] Failed inserting ai_visibility_audits:", gOrg.id, auditErr.message);
+          continue;
+        }
         const growthAccess = await canRunAgentForOrg(supabase, String(gOrg.id), "growth_officer_agent");
         if (growthAccess.allowed) {
           await runGrowthScanForOrg(supabase, String(gOrg.id)).catch(() => null);

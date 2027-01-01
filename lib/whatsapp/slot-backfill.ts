@@ -68,8 +68,7 @@ export async function triggerSlotOpenedBackfill(
         .from("appointments")
         .select("customer_phone")
         .eq("organization_id", organizationId)
-        .in("status", ["pending", "payment_pending", "confirmed", "arrived"])
-        .gte("starts_at", now.toISOString()),
+        .or(`status.in.(arrived,in_consultation),and(status.in.(pending,payment_pending,confirmed),starts_at.gte.${now.toISOString()})`),
       admin
         .from("communication_opt_outs")
         .select("address")

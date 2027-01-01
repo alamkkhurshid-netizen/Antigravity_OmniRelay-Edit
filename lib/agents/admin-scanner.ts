@@ -613,6 +613,15 @@ export async function runAdminScanForOrg(
   // =========================================================================
   let morningBriefSent = false;
   if (opts.sendMorningBrief && org?.morning_brief_enabled !== false) {
+    // Record attempt immediately so missing phone / transient Meta failure doesn't retry 120x/morning
+    const { error: attemptErr } = await admin
+      .from("organizations")
+      .update({ last_morning_brief_attempt_at: nowIso })
+      .eq("id", organizationId);
+    if (attemptErr) {
+      console.warn("[Admin Scanner] Failed to stamp last_morning_brief_attempt_at:", attemptErr.message);
+    }
+
     const extraObj = (org?.extra as Record<string, unknown> | null) ?? {};
     const ownerPhone = String(org?.owner_whatsapp_phone || extraObj.phone || "").trim();
     if (ownerPhone) {
@@ -643,15 +652,16 @@ export async function runAdminScanForOrg(
       });
       morningBriefSent = briefRes.success;
       if (morningBriefSent) {
-        await admin.from("operational_events").insert({
-          organization_id: organizationId,
-          event_source: "admin_agent_brief",
-          severity: "info",
-          error_code: "morning_brief_sent",
-          safe_message: `Morning brief sent to clinic owner for ${todayIst}.`,
-          resolved_at: nowIso,
-          metadata: { date: todayIst },
-        });
+        const { error: dateErr } = await admin
+          .from("organizations")
+          .update({
+            last_morning_brief_date: todayIst,
+            last_morning_brief_attempt_at: nowIso,
+          })
+          .eq("id", organizationId);
+        if (dateErr) {
+          console.error("[Admin Scanner] Failed to stamp last_morning_brief_date:", dateErr.message);
+        }
       }
     }
   }

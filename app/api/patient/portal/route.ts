@@ -2,11 +2,9 @@ import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { supabaseUrl } from "@/lib/supabase/config";
 import { signClinicalObjectUrl } from "@/lib/storage/clinical-vault";
-import {
-  notifyUnbookedCustomersOnReleasedSlot,
-  processBookingRefundForAppointment,
-} from "@/lib/billing/cashfree-refunds";
+import { processBookingRefundForAppointment } from "@/lib/billing/cashfree-refunds";
 import { notifyStaffAndDoctorBookingEmail } from "@/lib/email/booking-notifications";
+import { triggerSlotOpenedBackfill } from "@/lib/whatsapp/slot-backfill";
 
 function adminClient() {
   const secret = process.env.SUPABASE_SECRET_KEY;
@@ -512,7 +510,10 @@ export async function POST(request: Request) {
       .eq("id", body.appointmentId)
       .maybeSingle();
 
-    refundResult = (await processBookingRefundForAppointment(admin, body.appointmentId)) as unknown as Record<string, unknown>;
+    refundResult = (await processBookingRefundForAppointment(admin, body.appointmentId).catch((err) => {
+      console.warn("[Patient Portal Cancel] Refund execution failed:", err);
+      return null;
+    })) as unknown as Record<string, unknown> | null;
     await Promise.allSettled([
       admin
         .from("immunization_records")
@@ -530,6 +531,10 @@ export async function POST(request: Request) {
               organizationId: cancelledAppt.organization_id,
               appointmentId: body.appointmentId,
               action: "cancelled",
+            }),
+            triggerSlotOpenedBackfill(admin, {
+              organizationId: cancelledAppt.organization_id,
+              appointmentId: body.appointmentId,
             }),
           ]
         : []),

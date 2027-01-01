@@ -140,6 +140,21 @@ export async function runAbandonedBookingRecovery(admin: SupabaseClient) {
       .limit(10);
 
     for (const cand of (stage2Candidates ?? []) as Array<Record<string, any>>) {
+      const voiceAgentUrl = (
+        process.env.VOICE_AGENT_SERVER_URL ||
+        process.env.VOICE_ENGINE_URL ||
+        ""
+      ).trim().replace(/\/+$/, "");
+      const voiceSecret = (
+        process.env.VOICE_ENGINE_API_KEY ||
+        process.env.VOICE_SERVER_SECRET ||
+        ""
+      ).trim();
+      const canDialVoice =
+        process.env.ENABLE_ABANDONED_VOICE_CALL === "true" &&
+        Boolean(voiceAgentUrl) &&
+        Boolean(voiceSecret);
+
       const { data: claimed2 } = await admin
         .from("whatsapp_booking_sessions")
         .update({
@@ -192,22 +207,13 @@ export async function runAbandonedBookingRecovery(admin: SupabaseClient) {
 
       if (voiceOptOut?.id || !voiceEnt?.allowed) continue;
 
-      const voiceAgentUrl = (
-        process.env.VOICE_AGENT_SERVER_URL ||
-        process.env.VOICE_ENGINE_URL ||
-        "https://130.210.29.75.sslip.io"
-      ).replace(/\/+$/, "");
-      const voiceSecret = (
-        process.env.VOICE_ENGINE_API_KEY ||
-        process.env.VOICE_SERVER_SECRET ||
-        ""
-      ).trim();
-      if (voiceAgentUrl && process.env.ENABLE_ABANDONED_VOICE_CALL === "true") {
-        await fetch(`${voiceAgentUrl}/api/outbound-booking-recovery`, {
+      if (canDialVoice) {
+        const resp = await fetch(`${voiceAgentUrl}/api/outbound-booking-recovery`, {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
-            ...(voiceSecret ? { Authorization: `Bearer ${voiceSecret}`, "x-api-key": voiceSecret } : {}),
+            Authorization: `Bearer ${voiceSecret}`,
+            "x-api-key": voiceSecret,
           },
           body: JSON.stringify({
             organizationId: cand.organization_id,
@@ -216,15 +222,16 @@ export async function runAbandonedBookingRecovery(admin: SupabaseClient) {
             doctorName: cand.context?.resource?.name || null,
             source: "abandoned_whatsapp",
           }),
+          signal: AbortSignal.timeout(10000),
         }).catch(() => null);
-        summary.stage2_voice_queued++;
+        if (resp?.ok) summary.stage2_voice_queued++;
       } else {
         await admin.from("operational_events").insert({
           organization_id: cand.organization_id,
           event_source: "abandoned_booking_voice_hook",
-          severity: "info",
+          severity: "warning",
           error_code: "ABANDONED_VOICE_ELIGIBLE",
-          safe_message: `Patient session eligible for single Stage-2 AI recovery call (awaiting ENABLE_ABANDONED_VOICE_CALL voice activation).`,
+          safe_message: `Patient session eligible for single Stage-2 AI recovery call (awaiting VOICE_ENGINE_URL / VOICE_ENGINE_API_KEY / ENABLE_ABANDONED_VOICE_CALL).`,
           metadata: { session_id: cand.id },
         });
       }
@@ -234,6 +241,21 @@ export async function runAbandonedBookingRecovery(admin: SupabaseClient) {
   // =========================================================================
   // STAGE 3: Voice Mid-Call Drop-Offs (>= 35s, did not book) -> WA (15m) -> Voice (90m)
   // =========================================================================
+  const stageVoiceUrl = (
+    process.env.VOICE_AGENT_SERVER_URL ||
+    process.env.VOICE_ENGINE_URL ||
+    ""
+  ).trim().replace(/\/+$/, "");
+  const stageVoiceSecret = (
+    process.env.VOICE_ENGINE_API_KEY ||
+    process.env.VOICE_SERVER_SECRET ||
+    ""
+  ).trim();
+  const stageVoiceReady =
+    process.env.ENABLE_ABANDONED_VOICE_CALL === "true" &&
+    Boolean(stageVoiceUrl) &&
+    Boolean(stageVoiceSecret);
+
   const { data: voiceDropCandidates } = await admin
     .from("voice_call_logs")
     .select("id, org_id, contact_phone, created_at, dropoff_recovery_stage, dropoff_wa_sent_at")
@@ -275,6 +297,21 @@ export async function runAbandonedBookingRecovery(admin: SupabaseClient) {
     }
 
     if (vc.dropoff_recovery_stage === 0) {
+      const { data: waOptOut, error: waOptErr } = await admin
+        .from("communication_opt_outs")
+        .select("id")
+        .eq("organization_id", orgId)
+        .eq("channel", "whatsapp")
+        .in("scope", ["all", "care"])
+        .ilike("address", `%${last10}`)
+        .limit(1)
+        .maybeSingle();
+      if (waOptErr) continue; // fail closed
+      if (waOptOut?.id) {
+        await admin.from("voice_call_logs").update({ dropoff_recovery_stage: 3 }).eq("id", vc.id);
+        continue;
+      }
+
       const { data: claimed } = await admin
         .from("voice_call_logs")
         .update({ dropoff_recovery_stage: 1, dropoff_wa_sent_at: now.toISOString() })
@@ -298,8 +335,26 @@ export async function runAbandonedBookingRecovery(admin: SupabaseClient) {
       vc.dropoff_wa_sent_at &&
       vc.dropoff_wa_sent_at <= stage2MinAgo &&
       isWithinTraiCallingHoursIst(now) &&
-      process.env.ENABLE_ABANDONED_VOICE_CALL === "true"
+      stageVoiceReady
     ) {
+      const [{ data: voiceOptOut, error: vOptErr }, voiceEnt] = await Promise.all([
+        admin
+          .from("communication_opt_outs")
+          .select("id")
+          .eq("organization_id", orgId)
+          .in("channel", ["voice", "whatsapp"])
+          .in("scope", ["all", "care"])
+          .ilike("address", `%${last10}`)
+          .limit(1)
+          .maybeSingle(),
+        checkFeatureEntitlement(orgId, "voice_ai_agent").catch(() => null),
+      ]);
+      if (vOptErr) continue; // fail closed
+      if (voiceOptOut?.id || !voiceEnt?.allowed) {
+        await admin.from("voice_call_logs").update({ dropoff_recovery_stage: 3 }).eq("id", vc.id);
+        continue;
+      }
+
       const { data: claimed2 } = await admin
         .from("voice_call_logs")
         .update({ dropoff_recovery_stage: 2, dropoff_voice_attempted_at: now.toISOString() })
@@ -309,23 +364,15 @@ export async function runAbandonedBookingRecovery(admin: SupabaseClient) {
         .maybeSingle();
       if (!claimed2?.id) continue;
 
-      const voiceAgentUrl = (
-        process.env.VOICE_AGENT_SERVER_URL ||
-        process.env.VOICE_ENGINE_URL ||
-        ""
-      ).trim().replace(/\/+$/, "");
-      if (!voiceAgentUrl) {
-        console.warn("[abandoned-recovery] VOICE_ENGINE_URL / VOICE_AGENT_SERVER_URL not configured; skipping voice escalation.");
-        continue;
-      }
-      const voiceSecret = (process.env.VOICE_ENGINE_API_KEY || process.env.VOICE_SERVER_SECRET || "").trim();
-      const resp = await fetch(`${voiceAgentUrl}/api/outbound-booking-recovery`, {
+      const resp = await fetch(`${stageVoiceUrl}/api/outbound-booking-recovery`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          ...(voiceSecret ? { Authorization: `Bearer ${voiceSecret}`, "x-api-key": voiceSecret } : {}),
+          Authorization: `Bearer ${stageVoiceSecret}`,
+          "x-api-key": stageVoiceSecret,
         },
         body: JSON.stringify({ organizationId: orgId, phone: rawPhone, sessionId: vc.id, source: "voice_dropoff" }),
+        signal: AbortSignal.timeout(10000),
       }).catch(() => null);
       if (resp?.ok) summary.voice_dropoff_voice_queued++;
     }
@@ -334,7 +381,7 @@ export async function runAbandonedBookingRecovery(admin: SupabaseClient) {
   // =========================================================================
   // STAGE 4: Cancellation Slot-Backfill Voice Escalation (45m after WA if slot STILL open)
   // =========================================================================
-  if (isWithinTraiCallingHoursIst(now) && process.env.ENABLE_ABANDONED_VOICE_CALL === "true") {
+  if (isWithinTraiCallingHoursIst(now) && stageVoiceReady) {
     const backfill45mAgo = new Date(now.getTime() - 45 * 60_000).toISOString();
     const minSlotFuture = new Date(now.getTime() + 30 * 60_000).toISOString();
     const { data: backfillRows } = await admin
@@ -356,23 +403,31 @@ export async function runAbandonedBookingRecovery(admin: SupabaseClient) {
       branch_name: string | null;
     }>) {
       const voiceEnt = await checkFeatureEntitlement(offer.organization_id, "voice_ai_agent").catch(() => null);
-      if (!voiceEnt?.allowed) continue;
+      if (!voiceEnt?.allowed) {
+        // Advance unentitled offer past stage 1 so it cannot starve paying clinics' .limit(10) queue
+        await admin.from("slot_backfill_offers").update({ stage: 4 }).eq("id", offer.id);
+        continue;
+      }
 
       const last10 = String(offer.patient_phone || "").replace(/\D/g, "").slice(-10);
-      if (last10.length === 10) {
-        const { data: optedOut } = await admin
-          .from("communication_opt_outs")
-          .select("id")
-          .eq("organization_id", offer.organization_id)
-          .eq("channel", "whatsapp")
-          .in("scope", ["all", "care"])
-          .ilike("address", `%${last10}`)
-          .limit(1)
-          .maybeSingle();
-        if (optedOut?.id) {
-          await admin.from("slot_backfill_offers").update({ stage: 4 }).eq("id", offer.id);
-          continue;
-        }
+      if (last10.length < 10) {
+        await admin.from("slot_backfill_offers").update({ stage: 4 }).eq("id", offer.id);
+        continue;
+      }
+
+      const { data: optedOut, error: optErr } = await admin
+        .from("communication_opt_outs")
+        .select("id")
+        .eq("organization_id", offer.organization_id)
+        .in("channel", ["voice", "whatsapp"])
+        .in("scope", ["all", "care"])
+        .ilike("address", `%${last10}`)
+        .limit(1)
+        .maybeSingle();
+      if (optErr) continue; // fail closed
+      if (optedOut?.id) {
+        await admin.from("slot_backfill_offers").update({ stage: 4 }).eq("id", offer.id);
+        continue;
       }
 
       if (offer.resource_id) {
@@ -400,21 +455,12 @@ export async function runAbandonedBookingRecovery(admin: SupabaseClient) {
         .maybeSingle();
       if (!claimedOffer?.id) continue;
 
-      const voiceAgentUrl = (
-        process.env.VOICE_AGENT_SERVER_URL ||
-        process.env.VOICE_ENGINE_URL ||
-        ""
-      ).trim().replace(/\/+$/, "");
-      if (!voiceAgentUrl) {
-        console.warn("[abandoned-recovery] VOICE_ENGINE_URL / VOICE_AGENT_SERVER_URL not configured; skipping backfill voice escalation.");
-        continue;
-      }
-      const voiceSecret = (process.env.VOICE_ENGINE_API_KEY || process.env.VOICE_SERVER_SECRET || "").trim();
-      const resp = await fetch(`${voiceAgentUrl}/api/outbound-booking-recovery`, {
+      const resp = await fetch(`${stageVoiceUrl}/api/outbound-booking-recovery`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          ...(voiceSecret ? { Authorization: `Bearer ${voiceSecret}`, "x-api-key": voiceSecret } : {}),
+          Authorization: `Bearer ${stageVoiceSecret}`,
+          "x-api-key": stageVoiceSecret,
         },
         body: JSON.stringify({
           organizationId: offer.organization_id,
@@ -424,6 +470,7 @@ export async function runAbandonedBookingRecovery(admin: SupabaseClient) {
           branchName: offer.branch_name,
           source: "slot_backfill",
         }),
+        signal: AbortSignal.timeout(10000),
       }).catch(() => null);
       if (resp?.ok) summary.backfill_voice_queued++;
     }

@@ -246,14 +246,18 @@ export async function runGrowthScanForOrg(
 
   // =========================================================================
   // GRW-3: UN-REPLIED GOOGLE REVIEWS (gbp_reviews) -> ZERO-PHI REPLIES
+  // Strictly gated to clinics with `geo_ai_growth` entitlement.
   // =========================================================================
-  const { data: unRepliedReviews } = await admin
-    .from("gbp_reviews")
-    .select("id, external_review_id, reviewer_name, rating, review_text, ai_reply_draft")
-    .eq("organization_id", organizationId)
-    .in("reply_state", ["NONE", "DRAFT"])
-    .order("review_created_at", { ascending: false })
-    .limit(20);
+  const geoEnt = await checkFeatureEntitlement(organizationId, "geo_ai_growth").catch(() => null);
+  const { data: unRepliedReviews } = geoEnt?.allowed
+    ? await admin
+        .from("gbp_reviews")
+        .select("id, external_review_id, reviewer_name, rating, review_text, ai_reply_draft")
+        .eq("organization_id", organizationId)
+        .in("reply_state", ["NONE", "DRAFT"])
+        .order("review_created_at", { ascending: false })
+        .limit(20)
+    : { data: [] };
 
   if (unRepliedReviews && unRepliedReviews.length > 0) {
     const preparedReviews = unRepliedReviews.map((rev) => {
@@ -304,7 +308,6 @@ export async function runGrowthScanForOrg(
   // GRW-4: WEEKLY AI SEARCH DRIFT (ai_visibility_audits -> GBP POST DRAFT)
   // Strictly gated to clinics with `geo_ai_growth` entitlement.
   // =========================================================================
-  const geoEnt = await checkFeatureEntitlement(organizationId, "geo_ai_growth").catch(() => null);
   if (geoEnt?.allowed) {
     const { data: latestAudit } = await admin
       .from("ai_visibility_audits")
@@ -347,22 +350,26 @@ export async function runGrowthScanForOrg(
   const labMinIso = new Date(now.getTime() - 115 * 86400000).toISOString();
   const labMaxIso = new Date(now.getTime() - 80 * 86400000).toISOString();
 
-  const [{ data: oldAbnormalLabs }, { data: recentRetests }] = await Promise.all([
-    admin
-      .from("patient_documents")
-      .select("id, patient_id, title, created_at, abnormal_count, parsed_summary, patient:patient_profiles(full_name, phone, care_communications_consent)")
-      .eq("organization_id", organizationId)
-      .gt("abnormal_count", 0)
-      .gte("created_at", labMinIso)
-      .lte("created_at", labMaxIso)
-      .limit(50),
-    admin
-      .from("patient_documents")
-      .select("patient_id")
-      .eq("organization_id", organizationId)
-      .gt("created_at", labMaxIso)
-      .limit(300),
-  ]);
+  const { data: oldAbnormalLabs } = await admin
+    .from("patient_documents")
+    .select("id, patient_id, title, created_at, abnormal_count, parsed_summary, patient:patient_profiles(full_name, phone, care_communications_consent)")
+    .eq("organization_id", organizationId)
+    .gt("abnormal_count", 0)
+    .gte("created_at", labMinIso)
+    .lte("created_at", labMaxIso)
+    .limit(50);
+
+  const labCandidateIds = Array.from(
+    new Set((oldAbnormalLabs ?? []).map((d: any) => String(d.patient_id)).filter(Boolean))
+  );
+  const { data: recentRetests } = labCandidateIds.length
+    ? await admin
+        .from("patient_documents")
+        .select("patient_id")
+        .eq("organization_id", organizationId)
+        .in("patient_id", labCandidateIds)
+        .gt("created_at", labMaxIso)
+    : { data: [] };
   const retestedPatientIds = new Set((recentRetests ?? []).map((r) => String(r.patient_id)));
 
   const labRecallList: Array<{
@@ -373,6 +380,7 @@ export async function runGrowthScanForOrg(
     report_title: string;
     report_date: string;
   }> = [];
+  const seenLabPhones = new Set<string>();
 
   for (const doc of (oldAbnormalLabs ?? []) as any[]) {
     if (retestedPatientIds.has(String(doc.patient_id))) continue;
@@ -380,8 +388,10 @@ export async function runGrowthScanForOrg(
     const digits = String(pat?.phone ?? "").replace(/\D/g, "").slice(-10);
     if (!digits || pat?.care_communications_consent === false || optOutDigits.has(digits)) continue;
     if (upcomingPatientIds.has(doc.patient_id) || upcomingPhones.has(digits)) continue;
+    if (seenLabPhones.has(digits) || recentlyTouchedDigits.has(digits)) continue;
     const dedupeCheck = `lab_90:${doc.id}:${doc.patient_id}`;
     if (sentStageKeys.has(dedupeCheck)) continue;
+    seenLabPhones.add(digits);
 
     labRecallList.push({
       source_id: doc.id,
