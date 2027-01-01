@@ -36,6 +36,31 @@ const supportedPaymentModes=["pay_at_location","deposit_online","full_online"] a
 const paymentModeLabel=(mode:string)=>({pay_at_location:"Pay at clinic",deposit_online:"Pay deposit",full_online:"Pay now"}[mode]??mode);
 const inr=(paise:number|null|undefined)=>`₹${Math.max(0,Number(paise??0))/100}`.replace(/\.0+$/,"" );
 const getSiteBaseUrl=(settings:any)=>String(settings?.patient_portal_base_url||"https://synthycon.com").replace(/\/+$/,"");
+const TRUSTED_INTERNAL_ORIGINS = new Set([
+  "https://synthycon.com",
+  "https://www.synthycon.com",
+  "https://omnirelay.in",
+  "https://www.omnirelay.in",
+]);
+function getTrustedInternalApiOrigin(): string {
+  const envRaw = String(
+    Deno.env.get("APP_ORIGIN") ||
+      Deno.env.get("NEXT_PUBLIC_SITE_URL") ||
+      Deno.env.get("SITE_URL") ||
+      ""
+  ).trim().replace(/\/+$/, "");
+  const candidate = envRaw || "https://synthycon.com";
+  try {
+    const parsed = new URL(candidate);
+    if (parsed.protocol !== "https:") return "";
+    const origin = parsed.origin.replace(/\/+$/, "");
+    if (TRUSTED_INTERNAL_ORIGINS.has(origin)) return origin;
+    if (envRaw && candidate === origin) return origin;
+    return "";
+  } catch {
+    return "";
+  }
+}
 const formatCareCardUrl=(baseUrl:string,access:any)=>access?.short_code?`${baseUrl}/p/${encodeURIComponent(String(access.short_code))}`:access?.token?`${baseUrl}/patient?token=${access.token}`:"";
 
 function formatQuickSlotTitle(startsAt: string, dateIso: string, timeZone = "Asia/Kolkata") {
@@ -193,19 +218,25 @@ function runInBackground(promise: Promise<unknown>) {
 }
 
 async function postInternalNextApi(
-  appOrigin: string,
+  _untrustedAppOrigin: string,
   path: string,
   organizationId: string,
   appointmentId: string,
   extraPayload: Record<string, unknown> = {}
 ) {
-  if (!appOrigin || !organizationId || !appointmentId) return;
+  const trustedOrigin = getTrustedInternalApiOrigin();
+  if (!trustedOrigin || !organizationId || !appointmentId) return;
+  if (!path.startsWith("/") || path.startsWith("//")) {
+    console.warn(`[Concierge] Internal call blocked invalid path: ${path}`);
+    return;
+  }
   try {
     const headers = await signInternalEdgeHeaders(organizationId, appointmentId);
-    await fetch(`${appOrigin.replace(/\/+$/, "")}${path}`, {
+    await fetch(`${trustedOrigin}${path}`, {
       method: "POST",
       headers,
       body: JSON.stringify({ organizationId, appointmentId, ...extraPayload }),
+      signal: AbortSignal.timeout(10000),
     });
   } catch (err) {
     console.warn(`[Concierge] Internal call ${path} non-blocking error:`, err);
@@ -1169,8 +1200,9 @@ Deno.serve(async (req) => {
       });
       if (!bookErr && bookRes?.ok) {
         let payUrl = `${baseUrl}/booking/pay/${encodeURIComponent(bookRes.booking_reference)}?token=${encodeURIComponent(bookRes.manage_token)}`;
-        try {
-          const linkApi = await fetch(`${baseUrl}/api/payments/whatsapp-link`, {
+        const internalApiOrigin = getTrustedInternalApiOrigin();
+        if (internalApiOrigin) try {
+          const linkApi = await fetch(`${internalApiOrigin}/api/payments/whatsapp-link`, {
             method: "POST",
             headers: {
               Authorization: `Bearer ${serviceKey}`,
@@ -1186,6 +1218,7 @@ Deno.serve(async (req) => {
               doctor_name: bookRes.doctor_name || context.resource?.name,
               payment_mode: selectedPaymentMode,
             }),
+            signal: AbortSignal.timeout(10000),
           });
           if (linkApi.ok) {
             const linkJson = await linkApi.json().catch(() => null);
