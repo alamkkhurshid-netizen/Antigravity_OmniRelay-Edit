@@ -2,6 +2,15 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { dispatchWhatsAppMessageForOrg } from "@/lib/billing/booking-payment-link";
 import { checkFeatureEntitlement } from "@/lib/billing/subscription";
 
+const BOOKED_APPOINTMENT_STATUSES = [
+  "pending",
+  "payment_pending",
+  "confirmed",
+  "arrived",
+  "in_consultation",
+  "completed",
+];
+
 function isWithinTraiCallingHoursIst(now = new Date()): boolean {
   const hm = new Intl.DateTimeFormat("en-GB", {
     timeZone: "Asia/Kolkata",
@@ -70,15 +79,17 @@ export async function runAbandonedBookingRecovery(admin: SupabaseClient) {
     const last10 = phoneDigits.slice(-10);
     if (last10.length < 10) continue;
 
-    const { data: recentAppt } = await admin
+    const { data: recentAppt, error: recentApptErr } = await admin
       .from("appointments")
       .select("id")
       .eq("organization_id", cand.organization_id)
-      .in("status", ["pending", "payment_pending", "confirmed", "arrived"])
+      .in("status", BOOKED_APPOINTMENT_STATUSES)
       .ilike("customer_phone", `%${last10}`)
       .gte("created_at", cand.updated_at)
       .limit(1)
       .maybeSingle();
+
+    if (recentApptErr) continue; // fail closed
 
     if (recentAppt?.id) {
       summary.stage1_skipped_booked++;
@@ -89,7 +100,7 @@ export async function runAbandonedBookingRecovery(admin: SupabaseClient) {
       continue;
     }
 
-    const { data: waOptOut } = await admin
+    const { data: waOptOut, error: waOptErr } = await admin
       .from("communication_opt_outs")
       .select("id")
       .eq("organization_id", cand.organization_id)
@@ -99,6 +110,7 @@ export async function runAbandonedBookingRecovery(admin: SupabaseClient) {
       .limit(1)
       .maybeSingle();
 
+    if (waOptErr) continue; // fail closed
     if (waOptOut?.id) continue;
 
     const clinicName = orgObj?.name || (cand.context?.clinic_name as string) || "Clinic";
@@ -174,15 +186,17 @@ export async function runAbandonedBookingRecovery(admin: SupabaseClient) {
       const last10 = phoneDigits.slice(-10);
       if (last10.length < 10) continue;
 
-      const { data: recentAppt } = await admin
+      const { data: recentAppt, error: recentApptErr } = await admin
         .from("appointments")
         .select("id")
         .eq("organization_id", cand.organization_id)
-        .in("status", ["pending", "payment_pending", "confirmed", "arrived"])
+        .in("status", BOOKED_APPOINTMENT_STATUSES)
         .ilike("customer_phone", `%${last10}`)
         .gte("created_at", cand.updated_at)
         .limit(1)
         .maybeSingle();
+
+      if (recentApptErr) continue; // fail closed
 
       if (recentAppt?.id) {
         await admin
@@ -192,7 +206,7 @@ export async function runAbandonedBookingRecovery(admin: SupabaseClient) {
         continue;
       }
 
-      const [{ data: voiceOptOut }, voiceEnt] = await Promise.all([
+      const [{ data: voiceOptOut, error: voiceOptErr }, voiceEnt] = await Promise.all([
         admin
           .from("communication_opt_outs")
           .select("id")
@@ -205,6 +219,7 @@ export async function runAbandonedBookingRecovery(admin: SupabaseClient) {
         checkFeatureEntitlement(cand.organization_id, "voice_ai_agent").catch(() => null),
       ]);
 
+      if (voiceOptErr) continue; // fail closed
       if (voiceOptOut?.id || !voiceEnt?.allowed) continue;
 
       if (canDialVoice) {
@@ -281,15 +296,17 @@ export async function runAbandonedBookingRecovery(admin: SupabaseClient) {
     const last10 = rawPhone.slice(-10);
     if (!orgId || last10.length < 10) continue;
 
-    const { data: bookedAfter } = await admin
+    const { data: bookedAfter, error: bookedAfterErr } = await admin
       .from("appointments")
       .select("id")
       .eq("organization_id", orgId)
-      .in("status", ["pending", "payment_pending", "confirmed", "arrived"])
+      .in("status", BOOKED_APPOINTMENT_STATUSES)
       .ilike("customer_phone", `%${last10}`)
       .gte("created_at", vc.created_at)
       .limit(1)
       .maybeSingle();
+
+    if (bookedAfterErr) continue; // fail closed
 
     if (bookedAfter?.id) {
       await admin.from("voice_call_logs").update({ dropoff_recovery_stage: 3 }).eq("id", vc.id);
@@ -431,15 +448,16 @@ export async function runAbandonedBookingRecovery(admin: SupabaseClient) {
       }
 
       if (offer.resource_id) {
-        const { data: taken } = await admin
+        const { data: taken, error: takenErr } = await admin
           .from("appointments")
           .select("id")
           .eq("organization_id", offer.organization_id)
           .eq("resource_id", offer.resource_id)
           .eq("starts_at", offer.slot_starts_at)
-          .in("status", ["pending", "payment_pending", "confirmed", "arrived"])
+          .in("status", BOOKED_APPOINTMENT_STATUSES)
           .limit(1)
           .maybeSingle();
+        if (takenErr) continue; // fail closed
         if (taken?.id) {
           await admin.from("slot_backfill_offers").update({ stage: 4 }).eq("id", offer.id);
           continue;
