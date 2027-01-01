@@ -1,7 +1,23 @@
 {
   "schema_version": 1,
-  "latest_release": "2027-01-02-maya-sales-and-ask-copilot",
+  "latest_release": "2027-01-02-copilot-page-context",
   "releases": [
+    {
+      "id": "2027-01-02-copilot-page-context",
+      "record": "docs/knowledge/releases/2027-01-02-copilot-page-context.md",
+      "guide_reviewed_on": "2027-01-01",
+      "product_areas": [
+        "Page-Context-Aware Clinic Copilot (pathname)",
+        "Zero-LLM Instant Meta & Ops Error Explainer (131026 etc.)",
+        "Team Operations Ask Copilot Button & Broadened operational_events"
+      ],
+      "guide_articles": [
+        "crm-2027-01-01-updates",
+        "quick-actions-command-bar"
+      ],
+      "rag_impact": "guide_only",
+      "verified_by": ["typecheck (TSC_EXIT=0)", "npx tsx --test (56/56)", "knowledge:release-gate"]
+    },
     {
       "id": "2027-01-02-maya-sales-and-ask-copilot",
       "record": "docs/knowledge/releases/2027-01-02-maya-sales-and-ask-copilot.md",

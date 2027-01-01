@@ -5,6 +5,8 @@ export interface AskCopilotPayload {
   message: string;
   sourcePage: string;
   alertCode?: string;
+  errorCode?: string;
+  eventSource?: string;
   category?: string;
   destinationHref?: string;
 }

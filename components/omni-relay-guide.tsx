@@ -369,7 +369,7 @@ export function SynthyconGuide({
     value = question,
     spokenReply = voiceSpeak,
     targetMode = mode,
-    options?: { explainAlert?: boolean }
+    options?: { explainAlert?: boolean; alertErrorCode?: string; alertSource?: string }
   ): Promise<boolean> {
     const prompt = value.trim();
     if (prompt.length < 2 || busy) return false;
@@ -392,7 +392,10 @@ export function SynthyconGuide({
             action: "chat",
             question: prompt,
             history: previous,
+            pathname,
             explainAlert: options?.explainAlert === true,
+            alertErrorCode: options?.alertErrorCode,
+            alertSource: options?.alertSource,
           }),
         });
         const data = (await response.json().catch(() => ({}))) as {
@@ -518,7 +521,13 @@ export function SynthyconGuide({
           ? buildAskCopilotPrompt({ ...detail, title: safeTitle, message: safeMessage })
           : guideFallbackQueryForAlert({ ...detail, title: safeTitle, message: safeMessage });
 
-      void askRef.current(prompt, false, targetMode, { explainAlert: targetMode === "copilot" }).then((ok) => {
+      void askRef
+        .current(prompt, false, targetMode, {
+          explainAlert: targetMode === "copilot",
+          alertErrorCode: detail.errorCode,
+          alertSource: detail.eventSource,
+        })
+        .then((ok) => {
         if (!ok && lastAlertAskRef.current.key === dedupeKey) {
           lastAlertAskRef.current = { key: "", at: 0 };
         }

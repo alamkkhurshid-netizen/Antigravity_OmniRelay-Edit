@@ -17,6 +17,11 @@ import {
   executeConfirmedExtendedAction,
 } from "@/lib/copilot/extended-executors";
 import {
+  describeCopilotPage,
+  sanitizeCopilotPathname,
+  tryInstantAlertExplanation,
+} from "@/lib/copilot/error-explainer";
+import {
   claimCopilotProposalAtomically,
   markCopilotProposalConsumed,
   verifyCopilotProposal,
@@ -140,6 +145,9 @@ export async function POST(request: Request) {
       history?: ChatHistoryItem[];
       proposalToken?: string;
       explainAlert?: boolean;
+      pathname?: string;
+      alertErrorCode?: string;
+      alertSource?: string;
     };
 
     // =========================================================================
@@ -600,6 +608,27 @@ export async function POST(request: Request) {
       .filter((x): x is { role: "user" | "model"; parts: Array<{ text: string }> } => x !== null);
 
     const isExplainAlert = body.explainAlert === true;
+    const currentPathname = sanitizeCopilotPathname(body.pathname);
+    const currentPageLabel = describeCopilotPage(currentPathname);
+
+    // ₹0 zero-LLM fast-path for known Meta/operational error codes (e.g., 131026, 131047, wallet_low)
+    const instant = tryInstantAlertExplanation({
+      question,
+      isExplainAlert,
+      alertErrorCode: body.alertErrorCode ? String(body.alertErrorCode).slice(0, 60) : null,
+      alertSource: body.alertSource ? String(body.alertSource).slice(0, 60) : null,
+    });
+    if (instant) {
+      return NextResponse.json({
+        ok: true,
+        replyText: instant.replyText,
+        pendingProposals: [],
+        pendingProposal: null,
+        consultedTools: ["known_error_dictionary"],
+        instantFastPath: true,
+      });
+    }
+
     const activeToolDeclarations = isExplainAlert
       ? COPILOT_TOOL_DECLARATIONS.filter((decl) => !decl.name.startsWith("propose_"))
       : COPILOT_TOOL_DECLARATIONS;
@@ -607,6 +636,7 @@ export async function POST(request: Request) {
     const todayIst = todayIstDateKey();
     const systemPrompt =
       `You are Synthycon Clinic Copilot for "${orgName}" (IST today: ${todayIst}).\n` +
+      `Current page: ${currentPageLabel}.\n` +
       `Authenticated actor: ${isVisitingDoctorOnly ? "Visiting Doctor (chamber-scoped)" : isOwnerOrAdmin ? `Clinic ${memberRole} (full clinic/hospital admin)` : "Clinic Reception Staff (non-financial ops)"}.\n\n` +
       `RULES:\n` +
       `1. Know everything about "${orgName}" ONLY by calling your live tools. Always query before quoting counts, doctor shifts, wallet balance, voice minutes, WhatsApp spend, cold-chain vaccines, reviews/GEO scores, campaigns, Action Centre items, or patient details. Never guess numbers.\n` +

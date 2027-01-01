@@ -19,6 +19,7 @@ import {
   EXTENDED_COPILOT_TOOL_NAMES,
   executeExtendedCopilotProposalTool,
 } from "@/lib/copilot/extended-tools";
+import { lookupKnownOperationalError } from "@/lib/copilot/error-explainer";
 
 export interface CopilotActorContext {
   admin: SupabaseClient;
@@ -1034,7 +1035,7 @@ export async function executeCopilotTool(
       };
     }
 
-    const [draftsRes, bookingReqRes, tasksRes, missedEventsRes, voiceLogsRes, failedRemRes] = await Promise.all([
+    const [draftsRes, bookingReqRes, tasksRes, missedEventsRes, allOpsEventsRes, voiceLogsRes, failedRemRes] = await Promise.all([
       ctx.admin
         .from("ai_agent_drafts")
         .select("id, agent_role, proposed_action, impact_summary, created_at")
@@ -1064,6 +1065,15 @@ export async function executeCopilotTool(
         .is("resolved_at", null)
         .order("created_at", { ascending: false })
         .limit(10),
+      isOwnerOrAdmin(ctx)
+        ? ctx.admin
+            .from("operational_events")
+            .select("id, event_source, severity, error_code, safe_message, created_at")
+            .eq("organization_id", ctx.organizationId)
+            .is("resolved_at", null)
+            .order("created_at", { ascending: false })
+            .limit(12)
+        : Promise.resolve({ data: [], error: null }),
       ctx.admin
         .from("voice_call_logs")
         .select("id, contact_phone, outcome, duration_seconds, summary, created_at")
@@ -1079,7 +1089,21 @@ export async function executeCopilotTool(
 
     if (draftsRes.error) console.error("[Copilot drafts error]:", draftsRes.error.message);
     if (bookingReqRes.error) console.error("[Copilot bookingReq error]:", bookingReqRes.error.message);
+    if (allOpsEventsRes.error) console.error("[Copilot opsEvents error]:", allOpsEventsRes.error.message);
     if (voiceLogsRes.error) console.error("[Copilot voiceLogs error]:", voiceLogsRes.error.message);
+
+    const enrichedOpsEvents = (allOpsEventsRes.data ?? []).map((ev) => {
+      const known = lookupKnownOperationalError(String(ev.event_source ?? ""), String(ev.error_code ?? ""));
+      return {
+        id: ev.id,
+        eventSource: ev.event_source,
+        severity: ev.severity,
+        errorCode: ev.error_code,
+        safeMessage: ev.safe_message,
+        createdAt: ev.created_at,
+        ...(known ? { knownExplanation: `${known.title}: ${known.meaning} Action: ${known.steps[0]}` } : {}),
+      };
+    });
 
     return {
       output: {
@@ -1097,6 +1121,7 @@ export async function executeCopilotTool(
         })),
         openCareTasks: tasksRes.data ?? [],
         unresolvedMissedCallEvents: missedEventsRes.data ?? [],
+        unresolvedOperationalEvents: enrichedOpsEvents,
         recentVoiceCalls: (voiceLogsRes.data ?? []).map((v) => ({
           id: v.id,
           caller: maskPhone(v.contact_phone ? String(v.contact_phone) : null),
