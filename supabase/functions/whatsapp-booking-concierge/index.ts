@@ -768,27 +768,57 @@ Deno.serve(async (req) => {
     const sentimentExp = pendingExp.sentiment === "neutral" ? "neutral" : "negative";
     const ratingExp = Number(pendingExp.rating || (sentimentExp === "neutral" ? 3 : 2));
 
-    await Promise.allSettled([
-      db.from("patient_feedback").insert({
-        organization_id: message.organization_id,
-        appointment_id: pendingExp.appointment_id || null,
-        patient_name: patientNameExp,
-        patient_phone: contactPhone,
-        doctor_id: pendingExp.doctor_id || null,
-        doctor_name: docNameExp,
-        sentiment: sentimentExp,
-        rating: ratingExp,
-        category_tags: detectedTags,
-        follow_up_needed: true,
-        action_note: inbound.slice(0, 400),
-        summary: `WhatsApp Day+1 feedback (${detectedTags.join(", ")}): ${inbound.slice(0, 200)}`,
-        google_review_sent: false,
-        escalation_status: "open",
-        channel: "whatsapp",
-        care_pass_opened_at_call: Boolean(pendingExp.care_pass_opened),
-      }),
-      pendingExp.location_id
-        ? db.from("private_feedback").insert({
+    const { data: adminAgents, error: adminAgentsErr } = await db
+      .from("agents")
+      .select("user_id, extra")
+      .eq("organization_id", message.organization_id)
+      .eq("ai", false)
+      .not("user_id", "is", null)
+      .limit(25);
+    if (adminAgentsErr) {
+      console.warn("[Concierge] agents lookup error for feedback alert:", adminAgentsErr.message);
+    }
+    const adminRecipientIds = Array.from(
+      new Set(
+        (adminAgents ?? [])
+          .filter((a: any) => {
+            const extra = (a?.extra && typeof a.extra === "object") ? a.extra : {};
+            const role = String(extra.role || "member").toLowerCase();
+            const agentStatus = String(extra.status || "active").toLowerCase();
+            return (role === "owner" || role === "admin") && agentStatus !== "inactive" && Boolean(a?.user_id);
+          })
+          .map((a: any) => String(a.user_id))
+      )
+    ).slice(0, 10);
+
+    const feedbackTasks: Promise<unknown>[] = [
+      (async () => {
+        const { error: pfErr } = await db.from("patient_feedback").insert({
+          organization_id: message.organization_id,
+          appointment_id: pendingExp.appointment_id || null,
+          patient_name: patientNameExp,
+          patient_phone: contactPhone,
+          doctor_id: pendingExp.doctor_id || null,
+          doctor_name: docNameExp,
+          sentiment: sentimentExp,
+          rating: ratingExp,
+          category_tags: detectedTags,
+          follow_up_needed: true,
+          action_note: inbound.slice(0, 400),
+          summary: `WhatsApp Day+1 feedback (${detectedTags.join(", ")}): ${inbound.slice(0, 200)}`,
+          google_review_sent: false,
+          escalation_status: "open",
+          channel: "whatsapp",
+          care_pass_opened_at_call: Boolean(pendingExp.care_pass_opened),
+        });
+        if (pfErr) console.warn("[Concierge] patient_feedback insert error:", pfErr.message);
+      })(),
+    ];
+
+    if (pendingExp.location_id) {
+      feedbackTasks.push(
+        (async () => {
+          const { error: privErr } = await db.from("private_feedback").insert({
             organization_id: message.organization_id,
             location_id: pendingExp.location_id,
             rating: ratingExp,
@@ -796,19 +826,33 @@ Deno.serve(async (req) => {
             customer_name: patientNameExp,
             customer_contact: contactPhone,
             resolved: false,
-          })
-        : Promise.resolve(),
-      db.from("app_notifications").insert({
-        organization_id: message.organization_id,
-        notification_type: "serious_action",
-        priority: "high",
-        title: `Patient Experience Alert (${docNameExp})`,
-        body: `${patientNameExp} (${contactPhone}): "${inbound.slice(0, 180)}"`,
-        href: "/app/reports",
-        entity_type: "patient_feedback",
-        escalation_level: 2,
-      }),
-    ]);
+          });
+          if (privErr) console.warn("[Concierge] private_feedback insert error:", privErr.message);
+        })()
+      );
+    }
+
+    if (adminRecipientIds.length > 0) {
+      feedbackTasks.push(
+        (async () => {
+          const notifRows = adminRecipientIds.map((uid) => ({
+            organization_id: message.organization_id,
+            recipient_user_id: uid,
+            notification_type: "serious_action",
+            priority: "high",
+            title: `Patient Experience Alert (${docNameExp})`,
+            body: `${patientNameExp} (${contactPhone}): "${inbound.slice(0, 180)}"`,
+            href: "/app/reports",
+            entity_type: "patient_feedback",
+            escalation_level: 2,
+          }));
+          const { error: notifErr } = await db.from("app_notifications").insert(notifRows);
+          if (notifErr) console.warn("[Concierge] app_notifications insert error:", notifErr.message);
+        })()
+      );
+    }
+
+    await Promise.allSettled(feedbackTasks);
 
     let carePassNudge = "";
     if (!pendingExp.care_pass_opened && contactPhone.length >= 10) {
