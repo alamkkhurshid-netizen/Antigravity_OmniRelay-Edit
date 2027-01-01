@@ -21,6 +21,12 @@ import {
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { guideContextForPath, guideSupport } from "@/lib/omni-relay-guide";
+import {
+  ASK_COPILOT_EVENT,
+  buildAskCopilotPrompt,
+  guideFallbackQueryForAlert,
+  type AskCopilotPayload,
+} from "@/lib/copilot/ask-copilot-event";
 
 interface PendingProposal {
   id: string;
@@ -359,9 +365,14 @@ export function SynthyconGuide({
     speakFallbackBrowser(clean);
   }
 
-  async function ask(value = question, spokenReply = voiceSpeak, targetMode = mode) {
+  async function ask(
+    value = question,
+    spokenReply = voiceSpeak,
+    targetMode = mode,
+    options?: { explainAlert?: boolean }
+  ): Promise<boolean> {
     const prompt = value.trim();
-    if (prompt.length < 2 || busy) return;
+    if (prompt.length < 2 || busy) return false;
 
     const currentList = targetMode === "copilot" ? copilotMessages : guideMessages;
     const previous = currentList.slice(-6).map((m) => ({ role: m.role, text: m.text }));
@@ -377,7 +388,12 @@ export function SynthyconGuide({
         const response = await fetch("/api/clinic-copilot", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ action: "chat", question: prompt, history: previous }),
+          body: JSON.stringify({
+            action: "chat",
+            question: prompt,
+            history: previous,
+            explainAlert: options?.explainAlert === true,
+          }),
         });
         const data = (await response.json().catch(() => ({}))) as {
           error?: string;
@@ -385,7 +401,7 @@ export function SynthyconGuide({
           pendingProposals?: PendingProposal[];
           pendingProposal?: PendingProposal | null;
         };
-        if (unmountedRef.current) return;
+        if (unmountedRef.current) return false;
         if (!response.ok) {
           throw new Error(data.error ?? "Clinic Copilot could not process that request.");
         }
@@ -402,14 +418,15 @@ export function SynthyconGuide({
           )
         );
         if (spokenReply) speakText(reply);
+        return true;
       } catch (caught) {
-        if (unmountedRef.current) return;
+        if (unmountedRef.current) return false;
         setList((current) => current.slice(0, -1));
         setError(caught instanceof Error ? caught.message : "Clinic Copilot could not respond right now.");
+        return false;
       } finally {
         if (!unmountedRef.current) setBusy(false);
       }
-      return;
     }
 
     // Read-Only Product Guide SSE Stream
@@ -448,10 +465,12 @@ export function SynthyconGuide({
       if (!unmountedRef.current && spokenReply) {
         speakText(fullReply.replace(/\[\[ESCALATE_GAP\]\]/g, "").replace(/\[\[GO:[^\]]+\]\]/g, ""));
       }
+      return true;
     } catch (caught) {
-      if (unmountedRef.current) return;
+      if (unmountedRef.current) return false;
       setList((current) => current.slice(0, -1));
       setError(caught instanceof Error ? caught.message : "Synthycon Guide could not answer right now.");
+      return false;
     } finally {
       if (!unmountedRef.current) setBusy(false);
     }
@@ -459,10 +478,56 @@ export function SynthyconGuide({
 
   const askRef = useRef(ask);
   const modeRef = useRef(mode);
+  const lastAlertAskRef = useRef<{ key: string; at: number }>({ key: "", at: 0 });
   useEffect(() => {
     askRef.current = ask;
     modeRef.current = mode;
   });
+
+  // Global listener allowing any screen's <AskCopilotButton /> to pop open Copilot
+  // (or Product Guide on Clinic Core plans) with a Zero-PHI alert explanation request.
+  useEffect(() => {
+    function handleAskCopilotEvent(ev: Event) {
+      const detail = (ev as CustomEvent<AskCopilotPayload>).detail;
+      if (!detail) return;
+      const safeTitle = String(detail.title ?? "").trim();
+      const safeMessage = String(detail.message ?? "").trim();
+      if (!safeTitle && !safeMessage) return;
+
+      const targetMode: "copilot" | "guide" = !guideOnly && copilotAllowed ? "copilot" : "guide";
+      setMode(targetMode);
+      setOpen(true);
+      setTicketOpen(false);
+      setNudgeBubble("");
+
+      if (busyRef.current) {
+        setError("Copilot is still answering the previous alert. Please try again in a moment.");
+        return;
+      }
+
+      const dedupeKey = `${detail.sourcePage ?? ""}|${detail.alertCode ?? ""}|${safeTitle}|${safeMessage}`;
+      const now = Date.now();
+      if (lastAlertAskRef.current.key === dedupeKey && now - lastAlertAskRef.current.at < 10_000) {
+        return;
+      }
+      lastAlertAskRef.current = { key: dedupeKey, at: now };
+      setError("");
+
+      const prompt =
+        targetMode === "copilot"
+          ? buildAskCopilotPrompt({ ...detail, title: safeTitle, message: safeMessage })
+          : guideFallbackQueryForAlert({ ...detail, title: safeTitle, message: safeMessage });
+
+      void askRef.current(prompt, false, targetMode, { explainAlert: targetMode === "copilot" }).then((ok) => {
+        if (!ok && lastAlertAskRef.current.key === dedupeKey) {
+          lastAlertAskRef.current = { key: "", at: 0 };
+        }
+      });
+    }
+
+    window.addEventListener(ASK_COPILOT_EVENT, handleAskCopilotEvent);
+    return () => window.removeEventListener(ASK_COPILOT_EVENT, handleAskCopilotEvent);
+  }, [guideOnly, copilotAllowed]);
 
   // Flight-attendant auto-greeting & 60-second inactivity nudge strictly on /onboarding
   useEffect(() => {
@@ -890,8 +955,8 @@ export function SynthyconGuide({
               </div>
             </div>
 
-            {/* Dual Mode Switch (hidden on pre-workspace / public pages so Support Guide works cleanly) */}
-            {!guideOnly && (
+            {/* Dual Mode Switch (hidden on pre-workspace / Clinic Core pages so Support Guide works cleanly) */}
+            {!guideOnly && copilotAllowed && (
               <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-slate-100 p-1">
                 <button
                   type="button"

@@ -1,9 +1,11 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useRef, useEffect } from "react";
 import Link from "next/link";
-import { ArrowUpRight, CheckCircle2, FileText, UserRoundCheck } from "lucide-react";
+import { ArrowUpRight, CheckCircle2, FileText, MoreHorizontal, UserRoundCheck } from "lucide-react";
 import { ExceptionItem } from "@/app/app/action-centre/types";
+import { AskCopilotButton } from "@/components/copilot/ask-copilot-button";
+import { sanitizeSafeRoutePath, type AskCopilotPayload } from "@/lib/copilot/ask-copilot-event";
 
 interface PriorityReviewQueueProps {
   exceptions: ExceptionItem[];
@@ -19,6 +21,171 @@ interface PriorityReviewQueueProps {
   resolveCarrierRecovery?: (item: ExceptionItem, action: "claim" | "resolve" | "retry") => void;
   resolveEmergencyRecipient?: (item: ExceptionItem) => void;
   resolveScheduleDisruption?: (item: ExceptionItem) => void;
+}
+
+/**
+ * Builds a strictly Zero-PHI Ask Copilot payload for an Action Centre item.
+ * Patient-bound rows NEVER include item.name, free-text clinical notes, or query strings.
+ */
+function buildSafeAskPayload(item: ExceptionItem): AskCopilotPayload {
+  const safeHref = sanitizeSafeRoutePath(item.href);
+  const base = {
+    sourcePage: "/app/action-centre",
+    alertCode: item.kind,
+    destinationHref: safeHref || undefined,
+  };
+
+  if (item.kind === "agent_draft") {
+    const rawHighlights = item.impact_summary?.highlights ?? [];
+    const safeInfraLines = rawHighlights.filter(
+      (line) =>
+        /^(?:Wallet balance\s+₹[\d,.]+\s+is below alert threshold\s+₹[\d,.]+\.?|WhatsApp channel mode is '[a-z_ -]+'\s*\([^)]{1,40}\)\.?|Meta template\s+[^<>]{1,60}\s+is\s+(?:rejected|paused|pending|missing|unapproved)\.?)$/i.test(
+          line.trim()
+        )
+    );
+    if (safeInfraLines.length > 0) {
+      return {
+        ...base,
+        title: "Admin Agent infrastructure alert",
+        message: safeInfraLines.slice(0, 3).join(" "),
+      };
+    }
+    return {
+      ...base,
+      title: "AI workflow draft awaiting approval",
+      message:
+        "An AI-generated draft is waiting for clinic review in Action Centre. Check live Action Centre summary and wallet balance to explain what it covers and what to do next.",
+    };
+  }
+  if (item.kind === "booking_approval") {
+    return {
+      ...base,
+      title: "Pending WhatsApp booking approval",
+      message: "A patient booking request is waiting for clinic review and approval.",
+    };
+  }
+  if (item.kind === "waitlist") {
+    return {
+      ...base,
+      title: "Appointment waitlist request",
+      message: "A waitlisted booking needs slot review or callback.",
+    };
+  }
+  if (item.kind === "care_task") {
+    return {
+      ...base,
+      title: "Patient follow-up care task",
+      message: "A staff follow-up task is open in Action Centre and needs claiming or completion.",
+    };
+  }
+  if (item.kind === "care_retry" || item.kind === "appointment_retry") {
+    return {
+      ...base,
+      title: item.kind === "care_retry" ? "Failed care reminder delivery" : "Failed appointment reminder delivery",
+      message: "An automated reminder failed to deliver and is ready for review and retry.",
+    };
+  }
+  if (item.kind === "emergency_recipient") {
+    return {
+      ...base,
+      title: "Emergency broadcast recipient failed",
+      message: "One recipient did not receive an emergency notice and needs manual contact.",
+    };
+  }
+  if (item.kind === "carrier_recovery") {
+    return {
+      ...base,
+      title: "Carrier recovery task",
+      message: "An outbound voice call failed at the carrier level and needs manual contact or retry.",
+    };
+  }
+  if (item.kind === "schedule_disruption") {
+    return {
+      ...base,
+      title: "Doctor schedule disruption",
+      message: "A schedule block or emergency leave is active and affected patients may need notice.",
+    };
+  }
+  return {
+    ...base,
+    title: "Blocked notification or system alert",
+    message: "This Action Centre item is blocked from automatic sending and needs clinic review.",
+  };
+}
+
+function DraftOverflowMenu({
+  itemName,
+  disabled,
+  onReject,
+}: {
+  itemName: string;
+  disabled: boolean;
+  onReject: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const rejectItemRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    rejectItemRef.current?.focus();
+    function onPointerDown(ev: MouseEvent) {
+      if (containerRef.current && !containerRef.current.contains(ev.target as Node)) {
+        setOpen(false);
+      }
+    }
+    function onKeyDown(ev: KeyboardEvent) {
+      if (ev.key === "Escape") {
+        ev.preventDefault();
+        setOpen(false);
+        triggerRef.current?.focus();
+      }
+    }
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open]);
+
+  return (
+    <div ref={containerRef} className="relative inline-block">
+      <button
+        ref={triggerRef}
+        type="button"
+        disabled={disabled}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label={`More actions for ${itemName}`}
+        onClick={() => setOpen((prev) => !prev)}
+        className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+      >
+        <MoreHorizontal className="size-4" aria-hidden="true" />
+      </button>
+      {open && (
+        <div
+          role="menu"
+          className="absolute right-0 z-50 mt-1.5 min-w-[10rem] rounded-xl border border-slate-200 bg-white p-1 shadow-lg"
+        >
+          <button
+            ref={rejectItemRef}
+            type="button"
+            role="menuitem"
+            disabled={disabled}
+            onClick={() => {
+              setOpen(false);
+              onReject();
+            }}
+            className="flex w-full cursor-pointer items-center rounded-lg px-3 py-2 text-left text-xs font-semibold text-rose-700 transition hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            Reject &amp; Train
+          </button>
+        </div>
+      )}
+    </div>
+  );
 }
 
 export function PriorityReviewQueue({
@@ -46,9 +213,9 @@ export function PriorityReviewQueue({
   }, [exceptions, activeTab]);
 
   return (
-    <section id="priority-review-queue" className="sandbox-step-queue scroll-mt-6 overflow-hidden rounded-xl border border-slate-200/80 bg-white shadow-2xs">
+    <section id="priority-review-queue" className="sandbox-step-queue scroll-mt-6 rounded-xl border border-slate-200/80 bg-white shadow-2xs">
       {/* Header */}
-      <header className="flex flex-col gap-2 border-b border-slate-100 bg-slate-50/60 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+      <header className="flex flex-col gap-2 rounded-t-xl border-b border-slate-100 bg-slate-50/60 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <span className="text-xs font-bold uppercase tracking-wider text-slate-700">PRIORITIZED CLINIC QUEUE</span>
           <h2 className="or-type-section mt-2">Approvals, waitlists and exceptions</h2>
@@ -124,10 +291,10 @@ export function PriorityReviewQueue({
           )}
         </div>
       )}
-      
+
       {notice && <p className="m-3 rounded-lg border border-emerald-200 bg-emerald-50/70 p-2.5 text-xs font-semibold text-emerald-800" role="status">{notice}</p>}
       {error && <p className="m-3 rounded-lg border border-rose-200 bg-rose-50/70 p-2.5 text-xs font-semibold text-rose-800" role="alert">{error}</p>}
-      
+
       {exceptions.length === 0 ? (
         <div className="grid min-h-36 place-items-center p-6 text-center">
           <CheckCircle2 className="mb-1.5 text-emerald-600" size={24}/>
@@ -140,11 +307,16 @@ export function PriorityReviewQueue({
         </div>
       ) : (
         <div className="divide-y divide-slate-100">
-          {filteredExceptions.slice(0, 30).map(item => {
+          {filteredExceptions.slice(0, 30).map((item, rowIndex) => {
             const claimedByYou = item.assignment?.assigned_to === currentUserId;
             const claimedByOther = !!item.assignment?.assigned_to && !claimedByYou;
+            const askPayload = buildSafeAskPayload(item);
+            const isLastRow = rowIndex === Math.min(filteredExceptions.length, 30) - 1;
             return (
-              <article className="group flex flex-col gap-3 px-4 py-3 transition hover:bg-slate-50/60 sm:flex-row sm:items-start" key={`${item.type}-${item.id}`}>
+              <article
+                className={`group flex flex-col gap-3 px-4 py-3 transition hover:bg-slate-50/60 sm:flex-row sm:items-start ${isLastRow ? "rounded-b-xl" : ""}`}
+                key={`${item.type}-${item.id}`}
+              >
                 {/* Priority Badge */}
                 <span className={`inline-flex shrink-0 items-center justify-center rounded-md px-2 py-0.5 text-xs font-bold border ${
                   item.priority === "urgent" ? "bg-rose-50 text-rose-700 border-rose-200/60" : "bg-amber-50 text-amber-700 border-amber-200/60"
@@ -156,7 +328,9 @@ export function PriorityReviewQueue({
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <b className="text-xs font-bold text-slate-900">{item.name}</b>
-                    <span className="text-xs font-medium text-slate-600">· {item.type}</span>
+                    {item.type && !item.type.toLowerCase().includes(item.name.toLowerCase()) && (
+                      <span className="text-xs font-medium text-slate-600">· {item.type}</span>
+                    )}
                   </div>
                   <span className="mt-0.5 block whitespace-pre-wrap text-xs font-medium leading-relaxed text-slate-700">{item.detail}</span>
                   {item.kind === "agent_draft" && item.impact_summary && (
@@ -205,12 +379,15 @@ export function PriorityReviewQueue({
                       <button className={`${buttonBase} bg-[#2E37A4] text-white hover:bg-[#232a82]`} type="button" onClick={() => resolveDraft(item,"approve")} disabled={working === item.id}>
                         {working === item.id ? "Approving…" : "Approve"}
                       </button>
+                      <AskCopilotButton payload={askPayload} disabled={working === item.id} />
                       <button className={`sandbox-step-discuss ${buttonBase} border border-slate-200 bg-white text-slate-700 hover:bg-slate-50`} type="button" onClick={() => resolveDraft(item,"edit")} disabled={working === item.id}>
                         Discuss / Refine
                       </button>
-                      <button className={`${buttonBase} border border-slate-200 bg-white text-rose-700 hover:bg-rose-50`} type="button" onClick={() => resolveDraft(item,"reject")} disabled={working === item.id}>
-                        Reject &amp; Train
-                      </button>
+                      <DraftOverflowMenu
+                        itemName={item.name}
+                        disabled={working === item.id}
+                        onReject={() => resolveDraft(item, "reject")}
+                      />
                     </>
                   ) : item.kind === "care_task" ? (
                     <>
@@ -232,6 +409,7 @@ export function PriorityReviewQueue({
                           Release
                         </button>
                       )}
+                      <AskCopilotButton payload={askPayload} disabled={working === item.id} />
                       <Link className={`${buttonBase} border border-slate-200 bg-white text-slate-700 hover:bg-slate-50`} href={item.href}>
                         Open <ArrowUpRight size={13} aria-hidden="true"/>
                       </Link>
@@ -259,11 +437,15 @@ export function PriorityReviewQueue({
                       {claimedByOther && (
                         <span className="self-center text-xs italic text-slate-600">Claimed by colleague</span>
                       )}
+                      <AskCopilotButton payload={askPayload} disabled={working === item.id} />
                     </>
                   ) : item.kind === "care_retry" || item.kind === "appointment_retry" ? (
-                    <button className={`${buttonBase} bg-[#2E37A4] text-white hover:bg-[#232a82]`} type="button" onClick={() => retry(item)} disabled={working === item.id}>
-                      {working === item.id ? "Releasing…" : "Review & retry"}
-                    </button>
+                    <>
+                      <button className={`${buttonBase} bg-[#2E37A4] text-white hover:bg-[#232a82]`} type="button" onClick={() => retry(item)} disabled={working === item.id}>
+                        {working === item.id ? "Releasing…" : "Review & retry"}
+                      </button>
+                      <AskCopilotButton payload={askPayload} disabled={working === item.id} />
+                    </>
                   ) : item.kind === "emergency_recipient" ? (
                     <>
                       <button
@@ -274,6 +456,7 @@ export function PriorityReviewQueue({
                       >
                         {working === item.id ? "Resolving…" : "Mark contacted & resolve"}
                       </button>
+                      <AskCopilotButton payload={askPayload} disabled={working === item.id} />
                       <Link className={`${buttonBase} border border-slate-200 bg-white text-slate-700 hover:bg-slate-50`} href="/app/campaigns">
                         Campaigns <ArrowUpRight size={13} aria-hidden="true"/>
                       </Link>
@@ -283,6 +466,7 @@ export function PriorityReviewQueue({
                       <button className={`${buttonBase} border border-slate-200 bg-white text-slate-700 hover:bg-slate-50`} type="button" onClick={() => coordinate(item,item.assignment?.assigned_to === currentUserId ? "review" : "claim")} disabled={working === item.id}>
                         {item.assignment?.assigned_to === currentUserId ? "Mark reviewed" : "Claim"}
                       </button>
+                      <AskCopilotButton payload={askPayload} disabled={working === item.id} />
                       <Link className={`${buttonBase} border border-slate-200 bg-white text-slate-700 hover:bg-slate-50`} href={item.href}>
                         Broadcast notice
                       </Link>
@@ -299,14 +483,18 @@ export function PriorityReviewQueue({
                       </Link>
                     </>
                   ) : item.id === "clinic-pilot-control" ? (
-                    <Link className={`${buttonBase} bg-[#2E37A4] text-white hover:bg-[#232a82] font-bold`} href="/app/readiness#pilot-control">
-                      Record Pilot GO Decision
-                    </Link>
+                    <>
+                      <Link className={`${buttonBase} bg-[#2E37A4] text-white hover:bg-[#232a82] font-bold`} href="/app/readiness#pilot-control">
+                        Record Pilot GO Decision
+                      </Link>
+                      <AskCopilotButton payload={askPayload} />
+                    </>
                   ) : (
                     <>
                       <button className={`${buttonBase} border border-slate-200 bg-white text-slate-700 hover:bg-slate-50`} type="button" onClick={() => coordinate(item,item.assignment?.assigned_to === currentUserId ? "review" : "claim")} disabled={working === item.id || item.kind === "blocked"}>
                         {item.assignment?.assigned_to === currentUserId ? "Mark reviewed" : "Claim"}
                       </button>
+                      <AskCopilotButton payload={askPayload} disabled={working === item.id} />
                       <Link className={`${buttonBase} border border-slate-200 bg-white text-slate-700 hover:bg-slate-50`} href={item.href}>
                         Open <ArrowUpRight size={13} aria-hidden="true"/>
                       </Link>
