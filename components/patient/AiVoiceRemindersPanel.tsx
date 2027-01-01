@@ -1,11 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   CheckCircle2,
   Flame,
   Loader2,
   Pause,
+  Pencil,
   PhoneCall,
   Play,
   Plus,
@@ -49,6 +50,7 @@ interface ReminderRow {
   template_id: string | null;
   custom_script: string;
   schedule_time: string;
+  schedule_date?: string | null;
   call_2_enabled: boolean;
   call_2_mode: Call2Mode;
   call_2_delay_minutes: number;
@@ -68,7 +70,45 @@ interface CallRunRow {
   duration_seconds: number;
   billed_pulses: number;
   billed_paise: number;
+  is_test?: boolean;
   created_at: string;
+}
+
+function getTodayIstDate(): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kolkata",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+}
+
+function formatIstDateTime(iso: string): string {
+  const dt = new Date(iso);
+  if (Number.isNaN(dt.getTime())) return iso;
+  return new Intl.DateTimeFormat("en-IN", {
+    timeZone: "Asia/Kolkata",
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: true,
+  }).format(dt);
+}
+
+function getReminderOneTimeDate(rem: ReminderRow): string | null {
+  if (rem.schedule_date && /^\d{4}-\d{2}-\d{2}$/.test(rem.schedule_date)) {
+    return rem.schedule_date;
+  }
+  const m = String(rem.template_id || "").match(/@(\d{4}-\d{2}-\d{2})$/);
+  return m ? m[1] : null;
+}
+
+function makeIdempotencyKey(): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+  return `rem_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
 }
 
 export function AiVoiceRemindersPanel({
@@ -79,6 +119,7 @@ export function AiVoiceRemindersPanel({
   presetRequest?: { templateId: string; scheduleTime?: string; nonce: number } | null;
 }) {
   const firstDefault = String(defaultName || "").trim().split(/\s+/)[0] || "Champion";
+  const todayIst = getTodayIstDate();
 
   const [loading, setLoading] = useState(true);
   const [isDemoMode, setIsDemoMode] = useState(false);
@@ -105,8 +146,14 @@ export function AiVoiceRemindersPanel({
   const [showRecharge, setShowRecharge] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [notice, setNotice] = useState<string>("");
+  const [noticeTone, setNoticeTone] = useState<"info" | "error">("info");
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
 
-  // Form states
+  // Synchronous double-submit lock
+  const submitLockRef = useRef(false);
+
+  // Safe default form states: One-time (today IST), Call 2 OFF, Smart Retry
   const [targetFamilyMemberId, setTargetFamilyMemberId] = useState<string>("");
   const [callerName, setCallerName] = useState(firstDefault);
   const [selectedTemplateId, setSelectedTemplateId] = useState("wakeup_beast");
@@ -114,11 +161,39 @@ export function AiVoiceRemindersPanel({
   const [category, setCategory] = useState<AiReminderCategory>("workout");
   const [toneStyle, setToneStyle] = useState<AiReminderTone>("high_energy_coach");
   const [scheduleTime, setScheduleTime] = useState("05:00");
-  const [scheduleDate, setScheduleDate] = useState("");
+  const [recurrence, setRecurrence] = useState<"once" | "daily">("once");
+  const [scheduleDate, setScheduleDate] = useState<string>(todayIst);
   const [customScript, setCustomScript] = useState(AI_VOICE_REMINDER_TEMPLATES[0].scriptTemplate);
-  const [call2Enabled, setCall2Enabled] = useState(true);
-  const [call2Mode, setCall2Mode] = useState<Call2Mode>("always_confirm");
+  const [call2Enabled, setCall2Enabled] = useState(false);
+  const [call2Mode, setCall2Mode] = useState<Call2Mode>("retry_if_unconfirmed");
   const [call2Delay, setCall2Delay] = useState(15);
+
+  const showNotice = useCallback((msg: string, tone: "info" | "error" = "info") => {
+    setNotice(msg);
+    setNoticeTone(tone);
+  }, []);
+
+  const resetBuilderForm = useCallback(() => {
+    setEditingId(null);
+    setTargetFamilyMemberId("");
+    setCallerName(firstDefault);
+    setSelectedTemplateId("custom");
+    setTitle("");
+    setCategory("custom");
+    setToneStyle("high_energy_coach");
+    setScheduleTime("09:00");
+    setRecurrence("once");
+    setScheduleDate(getTodayIstDate());
+    setCustomScript(`Hey {{name}}, this is your Synthycon reminder!`);
+    setCall2Enabled(false);
+    setCall2Mode("retry_if_unconfirmed");
+    setCall2Delay(15);
+  }, [firstDefault]);
+
+  const reminderTitleMap = useMemo(
+    () => new Map(reminders.map((r) => [r.id, r.title])),
+    [reminders]
+  );
 
   const loadData = useCallback(async () => {
     try {
@@ -129,6 +204,8 @@ export function AiVoiceRemindersPanel({
         return;
       }
       if (!resp.ok) {
+        const errJson = await resp.json().catch(() => ({}));
+        showNotice(errJson.error || "Could not load AI voice reminders. Please refresh.", "error");
         setLoading(false);
         return;
       }
@@ -141,11 +218,11 @@ export function AiVoiceRemindersPanel({
       setRecentRuns(Array.isArray(data.recentRuns) ? data.recentRuns : []);
       setTransactions(Array.isArray(data.transactions) ? data.transactions : []);
     } catch {
-      // ignore transient offline state
+      showNotice("Network issue loading AI voice reminders. Please try again.", "error");
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [showNotice]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -171,31 +248,35 @@ export function AiVoiceRemindersPanel({
         const vJson = await vResp.json().catch(() => ({}));
         if (cancelled) return;
         if (vResp.ok) {
-          setNotice(`Wallet recharged! New balance: ₹${((vJson.result?.balance_paise ?? 0) / 100).toFixed(2)}.`);
+          showNotice(`Wallet recharged! New balance: ₹${((vJson.result?.balance_paise ?? 0) / 100).toFixed(2)}.`, "info");
           params.delete("wallet_order_id");
           const nextSearch = params.toString();
           window.history.replaceState({}, "", `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ""}`);
           await loadData();
         } else {
-          setNotice(vJson.error || "Payment verification pending.");
+          showNotice(vJson.error || "Payment verification pending.", "error");
         }
       } catch {
-        // ignore transient verify error
+        showNotice("Could not verify wallet payment right now.", "error");
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [loadData]);
+  }, [loadData, showNotice]);
 
   const applyTemplate = useCallback((tplId: string) => {
     setSelectedTemplateId(tplId);
+    setRecurrence("once");
+    setScheduleDate(getTodayIstDate());
     if (tplId === "custom") {
       setCategory("custom");
       setTitle("Personal AI Reminder");
       setCustomScript(
         `Hey {{name}}, this is your custom Synthycon reminder! Stay focused and complete your task now.`
       );
+      setCall2Enabled(false);
+      setCall2Mode("retry_if_unconfirmed");
       return;
     }
     const found = AI_VOICE_REMINDER_TEMPLATES.find((t) => t.id === tplId);
@@ -204,7 +285,8 @@ export function AiVoiceRemindersPanel({
     setToneStyle(found.defaultTone);
     setScheduleTime(found.defaultTime);
     setCall2Delay(found.defaultDelayMin);
-    setCall2Mode(found.call2Mode);
+    setCall2Mode("retry_if_unconfirmed");
+    setCall2Enabled(false);
     setTitle(found.label);
     setCustomScript(found.scriptTemplate);
   }, []);
@@ -212,6 +294,7 @@ export function AiVoiceRemindersPanel({
   useEffect(() => {
     if (!presetRequest) return;
     const timer = window.setTimeout(() => {
+      setEditingId(null);
       setShowBuilder(true);
       setShowRecharge(false);
       applyTemplate(presetRequest.templateId);
@@ -222,49 +305,88 @@ export function AiVoiceRemindersPanel({
     return () => window.clearTimeout(timer);
   }, [applyTemplate, presetRequest]);
 
-  async function handleCreateReminder(e: React.FormEvent) {
+  function startEditReminder(rem: ReminderRow) {
+    const oneTimeDate = getReminderOneTimeDate(rem);
+    setEditingId(rem.id);
+    setTargetFamilyMemberId(rem.target_family_member_id || "");
+    setCallerName(rem.caller_display_name);
+    setTitle(rem.title);
+    setCategory(rem.category);
+    setToneStyle(rem.tone_style);
+    setScheduleTime(rem.schedule_time);
+    setRecurrence(oneTimeDate ? "once" : "daily");
+    setScheduleDate(oneTimeDate || getTodayIstDate());
+    setCustomScript(rem.custom_script);
+    setCall2Enabled(Boolean(rem.call_2_enabled));
+    setCall2Mode(rem.call_2_mode || "retry_if_unconfirmed");
+    setCall2Delay(rem.call_2_delay_minutes || 15);
+    setShowRecharge(false);
+    setShowBuilder(true);
+  }
+
+  async function handleSaveReminder(e: React.FormEvent) {
     e.preventDefault();
+    if (submitLockRef.current) return;
     if (isDemoMode) {
-      setNotice("Preview mode: log in with your Care Pass link to activate live morning AI calls.");
+      showNotice("Preview mode: log in with your Care Pass link to activate live AI calls.", "info");
       return;
     }
+    submitLockRef.current = true;
     setBusyId("create");
     setNotice("");
     try {
+      const isEditing = Boolean(editingId);
+      const idempotencyKey = isEditing ? undefined : makeIdempotencyKey();
       const resp = await fetch("/api/patient/ai-voice-reminders", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
+        method: isEditing ? "PATCH" : "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {}),
+        },
         body: JSON.stringify({
+          ...(isEditing ? { id: editingId } : { templateId: selectedTemplateId, idempotencyKey }),
           callerDisplayName: callerName,
           title,
           category,
           toneStyle,
-          templateId: selectedTemplateId,
           customScript,
           scheduleTime,
-          scheduleDate: scheduleDate || null,
+          recurrence,
+          scheduleDate: recurrence === "once" ? scheduleDate || getTodayIstDate() : null,
           call2Enabled,
           call2Mode,
           call2DelayMinutes: call2Delay,
-          targetFamilyMemberId: targetFamilyMemberId || null,
+          ...(isEditing ? {} : { targetFamilyMemberId: targetFamilyMemberId || null }),
         }),
       });
-      const json = await resp.json();
+      const json = await resp.json().catch(() => ({}));
       if (!resp.ok) {
-        setNotice(json.error || "Could not create reminder.");
+        showNotice(json.error || "Could not save reminder.", "error");
         return;
       }
+      const savedTitle = title;
+      const savedTime = scheduleTime;
+      const savedRec = recurrence;
+      const savedDate = recurrence === "once" ? (scheduleDate || getTodayIstDate()) : null;
+      const savedCall2 = call2Enabled;
       setShowBuilder(false);
-      setNotice(`Saved "${title}" for ${scheduleTime} IST with 2-Call Confirmation!`);
+      resetBuilderForm();
+      showNotice(
+        `Saved "${savedTitle}" for ${savedTime} IST (${savedRec === "daily" ? "Daily" : `One-time on ${savedDate}`}${savedCall2 ? " · with Call 2 check-in" : " · single call"}).`,
+        "info"
+      );
       await loadData();
+    } catch {
+      showNotice("Network error while saving reminder. Please try again.", "error");
     } finally {
+      submitLockRef.current = false;
       setBusyId(null);
     }
   }
 
   async function handleTestCall(remId: string) {
     if (isDemoMode) {
-      setNotice("Preview mode: open your verified Care Pass to test a call.");
+      showNotice("Preview mode: open your verified Care Pass to test a call.", "info");
       return;
     }
     setBusyId(`test_${remId}`);
@@ -275,14 +397,40 @@ export function AiVoiceRemindersPanel({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "test_call_now", reminderId: remId }),
       });
-      const json = await resp.json();
-      setNotice(
+      const json = await resp.json().catch(() => ({}));
+      showNotice(
         json.dispatch?.detail ||
           (resp.ok
             ? `Call dispatched (${json.dispatch?.mode || telecomMode})!`
-            : json.error || "Could not start test call.")
+            : json.error || "Could not start test call."),
+        resp.ok ? "info" : "error"
       );
       await loadData();
+    } catch {
+      showNotice("Network error while placing test call.", "error");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handleSkipCall2(remId: string) {
+    if (isDemoMode) return;
+    setBusyId(`skip2_${remId}`);
+    try {
+      const resp = await fetch("/api/patient/ai-voice-reminders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "confirm_today", reminderId: remId }),
+      });
+      const json = await resp.json().catch(() => ({}));
+      if (!resp.ok) {
+        showNotice(json.error || "Could not skip Call 2.", "error");
+        return;
+      }
+      showNotice(json.message || "Call 2 skipped.", "info");
+      await loadData();
+    } catch {
+      showNotice("Network error while skipping Call 2.", "error");
     } finally {
       setBusyId(null);
     }
@@ -292,12 +440,20 @@ export function AiVoiceRemindersPanel({
     if (isDemoMode) return;
     setBusyId(`toggle_${rem.id}`);
     try {
-      await fetch("/api/patient/ai-voice-reminders", {
+      const resp = await fetch("/api/patient/ai-voice-reminders", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id: rem.id, active: !rem.active }),
       });
+      const json = await resp.json().catch(() => ({}));
+      if (!resp.ok) {
+        showNotice(json.error || "Could not update reminder status.", "error");
+        return;
+      }
+      showNotice(rem.active ? `Paused "${rem.title}".` : `Resumed "${rem.title}".`, "info");
       await loadData();
+    } catch {
+      showNotice("Network error while updating reminder.", "error");
     } finally {
       setBusyId(null);
     }
@@ -307,10 +463,19 @@ export function AiVoiceRemindersPanel({
     if (isDemoMode) return;
     setBusyId(`del_${id}`);
     try {
-      await fetch(`/api/patient/ai-voice-reminders?id=${encodeURIComponent(id)}`, {
+      const resp = await fetch(`/api/patient/ai-voice-reminders?id=${encodeURIComponent(id)}`, {
         method: "DELETE",
       });
+      const json = await resp.json().catch(() => ({}));
+      if (!resp.ok) {
+        showNotice(json.error || "Could not delete reminder.", "error");
+        return;
+      }
+      setConfirmDeleteId(null);
+      showNotice("Reminder deleted and any pending Call 2 cancelled.", "info");
       await loadData();
+    } catch {
+      showNotice("Network error while deleting reminder.", "error");
     } finally {
       setBusyId(null);
     }
@@ -318,7 +483,7 @@ export function AiVoiceRemindersPanel({
 
   async function handleRechargePack(packId: string) {
     if (isDemoMode) {
-      setNotice("Preview mode: open your verified Care Pass link to recharge via UPI.");
+      showNotice("Preview mode: open your verified Care Pass link to recharge via UPI.", "info");
       return;
     }
     setBusyId(`pack_${packId}`);
@@ -332,9 +497,9 @@ export function AiVoiceRemindersPanel({
           return_path: typeof window !== "undefined" ? window.location.pathname : "/patient",
         }),
       });
-      const order = await resp.json();
+      const order = await resp.json().catch(() => ({}));
       if (!resp.ok) {
-        setNotice(order.error || "Recharge checkout failed.");
+        showNotice(order.error || "Recharge checkout failed.", "error");
         return;
       }
 
@@ -360,13 +525,13 @@ export function AiVoiceRemindersPanel({
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ order_id: order.order_id }),
           });
-          const vJson = await vResp.json();
+          const vJson = await vResp.json().catch(() => ({}));
           if (vResp.ok) {
             setShowRecharge(false);
-            setNotice(`Wallet recharged! New balance: ₹${((vJson.result?.balance_paise ?? 0) / 100).toFixed(2)}.`);
+            showNotice(`Wallet recharged! New balance: ₹${((vJson.result?.balance_paise ?? 0) / 100).toFixed(2)}.`, "info");
             await loadData();
           } else {
-            setNotice(vJson.error || "Verification pending.");
+            showNotice(vJson.error || "Verification pending.", "error");
           }
         }
       } else if (order.gateway === "razorpay" && order.order_id) {
@@ -395,15 +560,18 @@ export function AiVoiceRemindersPanel({
             });
             if (vResp.ok) {
               setShowRecharge(false);
-              setNotice("Wallet recharged successfully!");
+              showNotice("Wallet recharged successfully!", "info");
               await loadData();
+            } else {
+              const vJson = await vResp.json().catch(() => ({}));
+              showNotice(vJson.error || "Payment verification failed.", "error");
             }
           },
         });
         rzp.open();
       }
     } catch (err) {
-      setNotice(err instanceof Error ? err.message : "Could not open recharge gateway.");
+      showNotice(err instanceof Error ? err.message : "Could not open recharge gateway.", "error");
     } finally {
       setBusyId(null);
     }
@@ -427,7 +595,7 @@ export function AiVoiceRemindersPanel({
               </span>
             </div>
             <p className="text-[11px] text-slate-300 mt-1">
-              5 AM workout wake-up, motivational pep talk, tasks &amp; medicine calls in your name — with 2-Call Confirmation.
+              One-time or daily workout, task &amp; medicine calls in your name — optional Call 2 confirmation.
             </p>
           </div>
           <div className="text-right shrink-0">
@@ -447,7 +615,13 @@ export function AiVoiceRemindersPanel({
           <button
             type="button"
             onClick={() => {
-              setShowBuilder((v) => !v);
+              if (showBuilder) {
+                setShowBuilder(false);
+                resetBuilderForm();
+              } else {
+                resetBuilderForm();
+                setShowBuilder(true);
+              }
               setShowRecharge(false);
             }}
             className="inline-flex items-center gap-1.5 rounded-xl bg-[#199A8E] hover:bg-[#148278] px-3 py-1.5 text-xs font-semibold text-white cursor-pointer transition"
@@ -470,7 +644,13 @@ export function AiVoiceRemindersPanel({
       </div>
 
       {notice && (
-        <div className="mx-4 mt-3 rounded-xl bg-teal-50 border border-teal-200 px-3 py-2 text-xs font-medium text-teal-900">
+        <div
+          className={`mx-4 mt-3 rounded-xl border px-3 py-2 text-xs font-medium ${
+            noticeTone === "error"
+              ? "bg-rose-50 border-rose-200 text-rose-900"
+              : "bg-teal-50 border-teal-200 text-teal-900"
+          }`}
+        >
           {notice}
         </div>
       )}
@@ -526,54 +706,56 @@ export function AiVoiceRemindersPanel({
 
       {/* Custom / Template AI Call Builder Form */}
       {showBuilder && (
-        <form onSubmit={handleCreateReminder} className="p-4 border-b border-[#E8F3F1] bg-[#FBFBFB] space-y-3">
-          <div>
-            <label className="block text-[11px] font-semibold text-slate-700 mb-1">
-              Who is this AI call for?
-            </label>
-            <select
-              value={targetFamilyMemberId}
-              onChange={(e) => {
-                const nextId = e.target.value;
-                setTargetFamilyMemberId(nextId);
-                if (!nextId) {
-                  setCallerName(firstDefault);
-                } else {
-                  const fam = familyMembers.find((f) => f.id === nextId);
-                  if (fam) {
-                    setCallerName(fam.full_name.trim().split(/\s+/)[0] || fam.full_name);
+        <form onSubmit={handleSaveReminder} className="p-4 border-b border-[#E8F3F1] bg-[#FBFBFB] space-y-3">
+          {!editingId && (
+            <div>
+              <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                Who is this AI call for?
+              </label>
+              <select
+                value={targetFamilyMemberId}
+                onChange={(e) => {
+                  const nextId = e.target.value;
+                  setTargetFamilyMemberId(nextId);
+                  if (!nextId) {
+                    setCallerName(firstDefault);
+                  } else {
+                    const fam = familyMembers.find((f) => f.id === nextId);
+                    if (fam) {
+                      setCallerName(fam.full_name.trim().split(/\s+/)[0] || fam.full_name);
+                    }
                   }
-                }
-              }}
-              className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-900"
-            >
-              <option value="">Myself (My registered number)</option>
-              {familyMembers.map((fam) => {
-                const isVerified = Boolean(fam.phone_e164 && fam.phone_verified_at && !fam.opted_out_at);
-                const hasRecharged = Number(wallet.total_recharged_paise ?? 0) > 0;
-                const disabled = !isVerified || !hasRecharged;
-                const statusLabel = fam.opted_out_at
-                  ? "Opted out"
-                  : !fam.phone_e164
-                  ? "No phone added"
-                  : !fam.phone_verified_at
-                  ? "Verify WhatsApp OTP first"
-                  : !hasRecharged
-                  ? "Recharge ₹99+ to unlock"
-                  : fam.phone_e164;
-                return (
-                  <option key={fam.id} value={fam.id} disabled={disabled}>
-                    {fam.full_name} ({fam.relation}) · {statusLabel}
-                  </option>
-                );
-              })}
-            </select>
-            {Number(wallet.total_recharged_paise ?? 0) <= 0 && familyMembers.length > 0 && (
-              <p className="mt-1 text-[10px] text-amber-700 font-medium">
-                Free ₹20 trial calls your own number only. Recharge ₹99+ to call verified family members.
-              </p>
-            )}
-          </div>
+                }}
+                className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-900"
+              >
+                <option value="">Myself (My registered number)</option>
+                {familyMembers.map((fam) => {
+                  const isVerified = Boolean(fam.phone_e164 && fam.phone_verified_at && !fam.opted_out_at);
+                  const hasRecharged = Number(wallet.total_recharged_paise ?? 0) > 0;
+                  const disabled = !isVerified || !hasRecharged;
+                  const statusLabel = fam.opted_out_at
+                    ? "Opted out"
+                    : !fam.phone_e164
+                    ? "No phone added"
+                    : !fam.phone_verified_at
+                    ? "Verify WhatsApp OTP first"
+                    : !hasRecharged
+                    ? "Recharge ₹99+ to unlock"
+                    : fam.phone_e164;
+                  return (
+                    <option key={fam.id} value={fam.id} disabled={disabled}>
+                      {fam.full_name} ({fam.relation}) · {statusLabel}
+                    </option>
+                  );
+                })}
+              </select>
+              {Number(wallet.total_recharged_paise ?? 0) <= 0 && familyMembers.length > 0 && (
+                <p className="mt-1 text-[10px] text-amber-700 font-medium">
+                  Free ₹20 trial calls your own number only. Recharge ₹99+ to call verified family members.
+                </p>
+              )}
+            </div>
+          )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <div>
@@ -611,42 +793,41 @@ export function AiVoiceRemindersPanel({
               <div className="grid grid-cols-2 gap-1.5">
                 <button
                   type="button"
-                  onClick={() => setScheduleDate("")}
+                  onClick={() => {
+                    setRecurrence("once");
+                    if (!scheduleDate) setScheduleDate(getTodayIstDate());
+                  }}
                   className={`rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold cursor-pointer transition ${
-                    !scheduleDate
+                    recurrence === "once"
+                      ? "bg-[#199A8E] text-white border-[#199A8E]"
+                      : "bg-white text-slate-700 border-slate-200"
+                  }`}
+                >
+                  One-Time Date
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setRecurrence("daily")}
+                  className={`rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold cursor-pointer transition ${
+                    recurrence === "daily"
                       ? "bg-[#071426] text-white border-[#071426]"
                       : "bg-white text-slate-700 border-slate-200"
                   }`}
                 >
                   Repeat Daily
                 </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (!scheduleDate) {
-                      setScheduleDate(new Date().toISOString().slice(0, 10));
-                    }
-                  }}
-                  className={`rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold cursor-pointer transition ${
-                    scheduleDate
-                      ? "bg-[#199A8E] text-white border-[#199A8E]"
-                      : "bg-white text-slate-700 border-slate-200"
-                  }`}
-                >
-                  Specific Date
-                </button>
               </div>
             </div>
-            {scheduleDate && (
+            {recurrence === "once" && (
               <div>
                 <label className="block text-[11px] font-semibold text-slate-700 mb-1">
-                  Reminder Date (Birthday / Event / Visit)
+                  Reminder Date (IST)
                 </label>
                 <input
                   type="date"
                   required
                   value={scheduleDate}
-                  min={new Date().toISOString().slice(0, 10)}
+                  min={getTodayIstDate()}
                   onChange={(e) => setScheduleDate(e.target.value)}
                   className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-900"
                 />
@@ -654,38 +835,40 @@ export function AiVoiceRemindersPanel({
             )}
           </div>
 
-          <div>
-            <label className="block text-[11px] font-semibold text-slate-700 mb-1">
-              Readymade Templates or Write Custom
-            </label>
-            <div className="flex flex-wrap gap-1.5">
-              {AI_VOICE_REMINDER_TEMPLATES.map((tpl) => (
+          {!editingId && (
+            <div>
+              <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                Readymade Templates or Write Custom
+              </label>
+              <div className="flex flex-wrap gap-1.5">
+                {AI_VOICE_REMINDER_TEMPLATES.map((tpl) => (
+                  <button
+                    key={tpl.id}
+                    type="button"
+                    onClick={() => applyTemplate(tpl.id)}
+                    className={`rounded-full px-2.5 py-1 text-[11px] font-semibold border cursor-pointer transition ${
+                      selectedTemplateId === tpl.id
+                        ? "bg-[#199A8E] text-white border-[#199A8E]"
+                        : "bg-white text-slate-700 border-slate-200 hover:border-[#199A8E]"
+                    }`}
+                  >
+                    {tpl.label}
+                  </button>
+                ))}
                 <button
-                  key={tpl.id}
                   type="button"
-                  onClick={() => applyTemplate(tpl.id)}
+                  onClick={() => applyTemplate("custom")}
                   className={`rounded-full px-2.5 py-1 text-[11px] font-semibold border cursor-pointer transition ${
-                    selectedTemplateId === tpl.id
-                      ? "bg-[#199A8E] text-white border-[#199A8E]"
-                      : "bg-white text-slate-700 border-slate-200 hover:border-[#199A8E]"
+                    selectedTemplateId === "custom"
+                      ? "bg-[#071426] text-white border-[#071426]"
+                      : "bg-white text-slate-700 border-slate-200"
                   }`}
                 >
-                  {tpl.label}
+                  + Custom Message
                 </button>
-              ))}
-              <button
-                type="button"
-                onClick={() => applyTemplate("custom")}
-                className={`rounded-full px-2.5 py-1 text-[11px] font-semibold border cursor-pointer transition ${
-                  selectedTemplateId === "custom"
-                    ? "bg-[#071426] text-white border-[#071426]"
-                    : "bg-white text-slate-700 border-slate-200"
-                }`}
-              >
-                + Custom Message
-              </button>
+              </div>
             </div>
-          </div>
+          )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <div>
@@ -697,6 +880,7 @@ export function AiVoiceRemindersPanel({
                 required
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
+                placeholder="e.g. 4pm Tennis Court"
                 className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-900"
               />
             </div>
@@ -731,12 +915,12 @@ export function AiVoiceRemindersPanel({
             />
           </div>
 
-          {/* 2-Call Confirmation Cadence Card */}
+          {/* Optional Call 2 Confirmation Cadence Card */}
           <div className="rounded-xl border border-teal-200 bg-teal-50/50 p-3 space-y-2">
             <label className="flex items-center justify-between gap-2 cursor-pointer">
               <span className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
                 <Sparkles className="w-3.5 h-3.5 text-[#199A8E]" />
-                Enable Call 2 Confirmation Check-In
+                Optional Call 2 Follow-Up Check-In
               </span>
               <input
                 type="checkbox"
@@ -756,8 +940,8 @@ export function AiVoiceRemindersPanel({
                     onChange={(e) => setCall2Mode(e.target.value as Call2Mode)}
                     className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px]"
                   >
-                    <option value="always_confirm">Strict 2-Call (Always confirm completion)</option>
                     <option value="retry_if_unconfirmed">Smart Save (Only call if Call 1 unconfirmed)</option>
+                    <option value="always_confirm">Strict Follow-Up (Always call again)</option>
                   </select>
                 </div>
                 <div>
@@ -781,7 +965,7 @@ export function AiVoiceRemindersPanel({
           </div>
 
           <p className="text-[10.5px] text-slate-500">
-            By saving, you consent to receive personal scheduled AI calls at your chosen hour (including early mornings). Press 9 on any call to pause tomorrow.
+            By saving, you consent to receive personal scheduled AI calls at your chosen hour. Say &ldquo;Stop&rdquo; or press 9 on any call to pause it.
           </p>
 
           <button
@@ -789,7 +973,13 @@ export function AiVoiceRemindersPanel({
             disabled={busyId === "create"}
             className="w-full rounded-xl bg-[#199A8E] hover:bg-[#148278] py-2 text-xs font-bold text-white cursor-pointer disabled:opacity-60"
           >
-            {busyId === "create" ? "Saving AI Call Schedule..." : "Save 2-Call AI Reminder"}
+            {busyId === "create"
+              ? "Saving AI Call Schedule..."
+              : editingId
+              ? "Update AI Reminder"
+              : call2Enabled
+              ? "Save Reminder (with Call 2)"
+              : "Save AI Reminder"}
           </button>
         </form>
       )}
@@ -806,100 +996,165 @@ export function AiVoiceRemindersPanel({
               No personal AI voice calls configured yet
             </div>
             <p className="text-[11px] text-slate-500">
-              Tap <strong>New AI Call Schedule</strong> above to set a 5:00 AM workout wake-up or custom medicine call with{" "}
+              Tap <strong>New AI Call Schedule</strong> above to set a one-time or daily reminder call with{" "}
               <strong>₹{(wallet.balance_paise / 100).toFixed(0)} balance</strong>.
             </p>
           </div>
         ) : (
           <div className="space-y-2.5">
-            {reminders.map((rem) => (
-              <div
-                key={rem.id}
-                className="rounded-xl border border-[#E8F3F1] bg-[#FBFBFB] p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
-              >
-                <div className="min-w-0 space-y-0.5">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="font-mono text-xs font-bold text-[#199A8E] bg-[#E8F3F1] px-2 py-0.5 rounded-md">
-                      {rem.schedule_time}
-                    </span>
-                    <span className="text-xs font-bold text-slate-900 truncate">{rem.title}</span>
-                    {rem.streak_count > 0 && (
-                      <span className="inline-flex items-center gap-0.5 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
-                        <Flame className="w-2.5 h-2.5" /> {rem.streak_count}
+            {reminders.map((rem) => {
+              const oneTimeDate = getReminderOneTimeDate(rem);
+              const hasScheduledCall2 = recentRuns.some(
+                (run) => run.reminder_id === rem.id && run.call_stage === 2 && run.status === "scheduled"
+              );
+              return (
+                <div
+                  key={rem.id}
+                  className={`rounded-xl border p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 ${
+                    rem.active ? "border-[#E8F3F1] bg-[#FBFBFB]" : "border-slate-200 bg-slate-50/70 opacity-80"
+                  }`}
+                >
+                  <div className="min-w-0 space-y-0.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="font-mono text-xs font-bold text-[#199A8E] bg-[#E8F3F1] px-2 py-0.5 rounded-md">
+                        {rem.schedule_time}
                       </span>
-                    )}
-                  </div>
-                  <div className="text-[11px] text-slate-600 flex flex-wrap items-center gap-2">
-                    <span className="inline-flex items-center gap-1">
-                      <Volume2 className="w-3 h-3 text-slate-400" /> Calls &ldquo;{rem.caller_display_name}&rdquo; ·{" "}
-                      {AI_VOICE_TONE_LABELS[rem.tone_style]?.title || rem.tone_style}
-                    </span>
-                    {rem.call_2_enabled && (
-                      <span className="text-[#0F766E] font-medium">
-                        + Call 2 ({rem.call_2_delay_minutes}m ·{" "}
-                        {rem.call_2_mode === "always_confirm" ? "Strict" : "Smart Retry"})
+                      <span className="text-xs font-bold text-slate-900 truncate">{rem.title}</span>
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[9.5px] font-bold uppercase ${
+                          oneTimeDate
+                            ? "bg-sky-100 text-sky-900"
+                            : "bg-indigo-100 text-indigo-900"
+                        }`}
+                      >
+                        {oneTimeDate ? `ONE-TIME · ${oneTimeDate}` : "DAILY"}
                       </span>
-                    )}
+                      {!rem.active && (
+                        <span className="rounded-full bg-slate-200 px-2 py-0.5 text-[9.5px] font-bold uppercase text-slate-700">
+                          PAUSED
+                        </span>
+                      )}
+                      {rem.streak_count > 0 && (
+                        <span className="inline-flex items-center gap-0.5 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
+                          <Flame className="w-2.5 h-2.5" /> {rem.streak_count}
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-[11px] text-slate-600 flex flex-wrap items-center gap-2">
+                      <span className="inline-flex items-center gap-1">
+                        <Volume2 className="w-3 h-3 text-slate-400" /> Calls &ldquo;{rem.caller_display_name}&rdquo; ·{" "}
+                        {AI_VOICE_TONE_LABELS[rem.tone_style]?.title || rem.tone_style}
+                      </span>
+                      {rem.call_2_enabled && (
+                        <span className="text-[#0F766E] font-medium">
+                          + Call 2 ({rem.call_2_delay_minutes}m ·{" "}
+                          {rem.call_2_mode === "always_confirm" ? "Strict" : "Smart Retry"})
+                        </span>
+                      )}
+                    </div>
                   </div>
-                </div>
 
-                <div className="flex items-center gap-1.5 shrink-0">
-                  <button
-                    type="button"
-                    disabled={busyId === `test_${rem.id}`}
-                    onClick={() => void handleTestCall(rem.id)}
-                    className="inline-flex items-center gap-1 rounded-lg bg-[#071426] hover:bg-slate-800 px-2.5 py-1 text-[11px] font-semibold text-white cursor-pointer"
-                  >
-                    <PhoneCall className="w-3 h-3" />
-                    {busyId === `test_${rem.id}` ? "Calling..." : "Test Call"}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void handleToggleActive(rem)}
-                    aria-label={rem.active ? "Pause reminder" : "Resume reminder"}
-                    className="rounded-lg border border-slate-200 bg-white p-1.5 text-slate-700 hover:bg-slate-100 cursor-pointer"
-                  >
-                    {rem.active ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5 text-[#199A8E]" />}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void handleDelete(rem.id)}
-                    aria-label="Delete reminder"
-                    className="rounded-lg border border-slate-200 bg-white p-1.5 text-rose-600 hover:bg-rose-50 cursor-pointer"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
+                  <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                    {hasScheduledCall2 && (
+                      <button
+                        type="button"
+                        disabled={busyId === `skip2_${rem.id}`}
+                        onClick={() => void handleSkipCall2(rem.id)}
+                        className="rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 px-2 py-1 text-[11px] font-semibold text-amber-900 cursor-pointer"
+                      >
+                        Skip Call 2
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      disabled={!rem.active || busyId === `test_${rem.id}`}
+                      onClick={() => void handleTestCall(rem.id)}
+                      className="inline-flex items-center gap-1 rounded-lg bg-[#071426] hover:bg-slate-800 px-2.5 py-1 text-[11px] font-semibold text-white cursor-pointer disabled:opacity-50"
+                    >
+                      <PhoneCall className="w-3 h-3" />
+                      {busyId === `test_${rem.id}` ? "Calling..." : "Test Call"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => startEditReminder(rem)}
+                      aria-label="Edit reminder"
+                      className="rounded-lg border border-slate-200 bg-white p-1.5 text-slate-700 hover:bg-slate-100 cursor-pointer"
+                    >
+                      <Pencil className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busyId === `toggle_${rem.id}`}
+                      onClick={() => void handleToggleActive(rem)}
+                      aria-label={rem.active ? "Pause reminder" : "Resume reminder"}
+                      className="rounded-lg border border-slate-200 bg-white p-1.5 text-slate-700 hover:bg-slate-100 cursor-pointer"
+                    >
+                      {rem.active ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5 text-[#199A8E]" />}
+                    </button>
+                    {confirmDeleteId === rem.id ? (
+                      <div className="inline-flex items-center gap-1">
+                        <button
+                          type="button"
+                          disabled={busyId === `del_${rem.id}`}
+                          onClick={() => void handleDelete(rem.id)}
+                          className="rounded-lg bg-rose-600 hover:bg-rose-700 px-2 py-1 text-[10.5px] font-bold text-white cursor-pointer"
+                        >
+                          {busyId === `del_${rem.id}` ? "..." : "Confirm"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteId(null)}
+                          className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-[10.5px] font-medium text-slate-600 cursor-pointer"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteId(rem.id)}
+                        aria-label="Delete reminder"
+                        className="rounded-lg border border-slate-200 bg-white p-1.5 text-rose-600 hover:bg-rose-50 cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
 
-        {/* Recent 2-Call Logs & 30s Pulse Billing */}
+        {/* Recent Activity & 30s Pulse Billing */}
         {recentRuns.length > 0 && (
           <div className="pt-2 border-t border-slate-100 space-y-1.5">
             <div className="text-[10.5px] font-bold uppercase tracking-wider text-slate-500">
-              Recent 2-Call Activity &amp; 30s Pulse Billing
+              Recent Call Activity &amp; 30s Pulse Billing
             </div>
             <div className="space-y-1">
-              {recentRuns.slice(0, 5).map((run) => (
-                <div
-                  key={run.id}
-                  className="flex items-center justify-between text-[11px] bg-slate-50 rounded-lg px-2.5 py-1.5"
-                >
-                  <span className="font-medium text-slate-800">
-                    Call {run.call_stage} · {run.run_date} ·{" "}
-                    <span className="uppercase text-[10px] font-bold text-[#199A8E]">
-                      {run.status.replaceAll("_", " ")}
+              {recentRuns.slice(0, 6).map((run) => {
+                const runTitle = reminderTitleMap.get(run.reminder_id) || "Reminder";
+                return (
+                  <div
+                    key={run.id}
+                    className="flex flex-wrap items-center justify-between gap-2 text-[11px] bg-slate-50 rounded-lg px-2.5 py-1.5"
+                  >
+                    <span className="font-medium text-slate-800 truncate">
+                      {runTitle} · Call {run.call_stage}
+                      {run.is_test ? " (Test)" : ""} · {formatIstDateTime(run.scheduled_for || run.created_at)} IST ·{" "}
+                      <span className="uppercase text-[10px] font-bold text-[#199A8E]">
+                        {run.status.replaceAll("_", " ")}
+                      </span>
                     </span>
-                  </span>
-                  <span className="font-mono text-slate-600">
-                    {run.duration_seconds > 0
-                      ? `${run.duration_seconds}s (${run.billed_pulses}p = ₹${(run.billed_paise / 100).toFixed(2)})`
-                      : "₹0.00"}
-                  </span>
-                </div>
-              ))}
+                    <span className="font-mono text-slate-600 shrink-0">
+                      {run.duration_seconds > 0
+                        ? `${run.duration_seconds}s (${run.billed_pulses}p = ₹${(run.billed_paise / 100).toFixed(2)})`
+                        : "₹0.00"}
+                    </span>
+                  </div>
+                );
+              })}
             </div>
           </div>
         )}
@@ -926,7 +1181,7 @@ export function AiVoiceRemindersPanel({
                     className="flex items-center justify-between text-[11px] bg-slate-50 rounded-lg px-2.5 py-1.5"
                   >
                     <span className="font-medium text-slate-800">
-                      {label} · {new Date(tx.created_at).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}
+                      {label} · {new Date(tx.created_at).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short" })}
                     </span>
                     <span className={`font-mono font-bold ${isCredit ? "text-emerald-700" : "text-rose-700"}`}>
                       {isCredit ? "+" : "-"}₹{amtInr}
