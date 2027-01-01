@@ -98,7 +98,7 @@ async function countFamilyDailyCall1Runs(
     .eq("run_date", runDate)
     .eq("call_stage", 1)
     .in("reminder_id", famIds)
-    .in("status", ["scheduled", "dialing", "answered", "confirmed", "snoozed"]);
+    .in("status", ["scheduled", "dialing", "answered", "confirmed", "snoozed", "missed", "opted_out"]);
   if (error) return { count: 0, error: error.message };
   return { count: count ?? 0, error: null };
 }
@@ -310,10 +310,12 @@ export async function POST(request: Request) {
     const { data: run, error: runErr } = existingRun
       ? await admin
           .from("patient_ai_voice_call_runs")
-          .update({ is_test: true, updated_at: new Date().toISOString() })
+          .update({ is_test: true, status: "dialing", updated_at: new Date().toISOString() })
           .eq("id", existingRun.id)
+          .eq("account_id", account.id)
+          .eq("status", "scheduled")
           .select("*")
-          .single()
+          .maybeSingle()
       : await admin
           .from("patient_ai_voice_call_runs")
           .insert({
@@ -328,8 +330,12 @@ export async function POST(request: Request) {
           .select("*")
           .single();
 
-    if (runErr || !run) {
-      return NextResponse.json({ error: runErr?.message || "Could not create test call run." }, { status: 400, headers: NO_STORE_HEADERS });
+    if (runErr) {
+      const code = (runErr as any).code === "23505" ? 409 : 400;
+      return NextResponse.json({ error: code === 409 ? "Today's reminder call is already running." : runErr.message }, { status: code, headers: NO_STORE_HEADERS });
+    }
+    if (!run) {
+      return NextResponse.json({ error: "Today's reminder call is already being processed." }, { status: 409, headers: NO_STORE_HEADERS });
     }
 
     const targetPhone = rem.target_phone_e164 || account.phone_e164;
@@ -392,7 +398,7 @@ export async function POST(request: Request) {
   if (!title || !script) {
     return NextResponse.json({ error: "Title and personalized script are required." }, { status: 400, headers: NO_STORE_HEADERS });
   }
-  const mod = moderateCustomReminderScript(`${title} ${script}`);
+  const mod = moderateCustomReminderScript(`${callerName} ${title} ${script}`);
   if (!mod.ok) {
     return NextResponse.json({ error: mod.reason }, { status: 400, headers: NO_STORE_HEADERS });
   }
@@ -565,13 +571,33 @@ export async function PATCH(request: Request) {
 
   const updates: Record<string, unknown> = { updated_at: new Date().toISOString() };
   if (typeof body.active === "boolean") {
+    if (body.active === true && !existingRem.active) {
+      const { count: activeCount, error: countErr } = await admin
+        .from("patient_ai_voice_reminders")
+        .select("id", { count: "exact", head: true })
+        .eq("account_id", account.id)
+        .eq("active", true)
+        .is("deleted_at", null);
+      if (countErr) {
+        return NextResponse.json({ error: "Failed checking active reminder limit." }, { status: 500, headers: NO_STORE_HEADERS });
+      }
+      if ((activeCount ?? 0) >= MAX_ACTIVE_REMINDERS) {
+        return NextResponse.json(
+          { error: `Maximum of ${MAX_ACTIVE_REMINDERS} active reminders reached. Pause or delete one first.` },
+          { status: 409, headers: NO_STORE_HEADERS }
+        );
+      }
+    }
     if (body.active === true && existingRem.target_family_member_id) {
-      const { data: fam } = await admin
+      const { data: fam, error: famErr } = await admin
         .from("patient_family_members")
         .select("opted_out_at, phone_verified_at, full_name")
         .eq("id", existingRem.target_family_member_id)
         .eq("account_id", account.id)
         .maybeSingle();
+      if (famErr) {
+        return NextResponse.json({ error: "Failed checking family consent status." }, { status: 500, headers: NO_STORE_HEADERS });
+      }
       if (!fam || !fam.phone_verified_at || fam.opted_out_at) {
         return NextResponse.json(
           { error: `${fam?.full_name || "Family member"} must have a verified phone and not be opted out of AI calls.` },
@@ -582,18 +608,20 @@ export async function PATCH(request: Request) {
     updates.active = body.active;
   }
 
+  const nextCaller = typeof body.callerDisplayName === "string" ? body.callerDisplayName.trim().slice(0, 60) : existingRem.caller_display_name;
   const nextTitle = typeof body.title === "string" ? body.title.trim().slice(0, 100) : existingRem.title;
   const nextScript = typeof body.customScript === "string" ? body.customScript.trim().slice(0, 600) : existingRem.custom_script;
-  if (typeof body.title === "string" || typeof body.customScript === "string") {
+  if (typeof body.title === "string" || typeof body.customScript === "string" || typeof body.callerDisplayName === "string") {
     if (!nextTitle || !nextScript) {
       return NextResponse.json({ error: "Title and personalized script are required." }, { status: 400, headers: NO_STORE_HEADERS });
     }
-    const mod = moderateCustomReminderScript(`${nextTitle} ${nextScript}`);
+    const mod = moderateCustomReminderScript(`${nextCaller} ${nextTitle} ${nextScript}`);
     if (!mod.ok) {
       return NextResponse.json({ error: mod.reason }, { status: 400, headers: NO_STORE_HEADERS });
     }
     if (typeof body.title === "string") updates.title = nextTitle;
     if (typeof body.customScript === "string") updates.custom_script = nextScript;
+    if (typeof body.callerDisplayName === "string" && nextCaller) updates.caller_display_name = nextCaller;
   }
 
   if (typeof body.scheduleTime === "string") {
@@ -612,12 +640,12 @@ export async function PATCH(request: Request) {
     updates.schedule_time = body.scheduleTime;
   }
 
+  const istDate = getIstDateKey();
   if (body.recurrence === "daily") {
     updates.schedule_date = null;
     updates.template_id = String(existingRem.template_id || "custom").replace(/@\d{4}-\d{2}-\d{2}$/, "");
   } else if (typeof body.scheduleDate === "string" && body.scheduleDate.trim()) {
     const d = body.scheduleDate.trim();
-    const istDate = getIstDateKey();
     if (!isValidCalendarDate(d) || d < istDate) {
       return NextResponse.json({ error: "Reminder date must be a valid date today or in the future." }, { status: 400, headers: NO_STORE_HEADERS });
     }
@@ -626,14 +654,20 @@ export async function PATCH(request: Request) {
     updates.template_id = `${baseTpl}@${d}`;
   }
 
+  const effectiveNextDate = updates.schedule_date !== undefined ? updates.schedule_date : existingRem.schedule_date;
+  const effectiveNextTime = String(updates.schedule_time ?? existingRem.schedule_time);
+  if (effectiveNextDate === istDate && parseHhmmToMins(effectiveNextTime) < getCurrentIstMins() - 1) {
+    return NextResponse.json(
+      { error: "That time has already passed today (IST). Choose a later time or tomorrow's date." },
+      { status: 400, headers: NO_STORE_HEADERS }
+    );
+  }
+
   if (typeof body.toneStyle === "string" && VALID_TONES.has(body.toneStyle as AiReminderTone)) {
     updates.tone_style = body.toneStyle;
   }
   if (typeof body.category === "string" && VALID_CATEGORIES.has(body.category as AiReminderCategory)) {
     updates.category = body.category;
-  }
-  if (typeof body.callerDisplayName === "string" && body.callerDisplayName.trim()) {
-    updates.caller_display_name = body.callerDisplayName.trim().slice(0, 60);
   }
   if (typeof body.call2Enabled === "boolean") updates.call_2_enabled = body.call2Enabled;
   if (typeof body.call2Mode === "string" && VALID_MODES.has(body.call2Mode as Call2Mode)) {
@@ -658,7 +692,10 @@ export async function PATCH(request: Request) {
 
   // Cancel any pending Call 2 when pausing or disabling Call 2
   if (updates.active === false || updates.call_2_enabled === false) {
-    await cancelPendingCall2(admin, account.id, id, "skipped_inactive");
+    const cancelRes = await cancelPendingCall2(admin, account.id, id, "skipped_inactive");
+    if (cancelRes.error) {
+      return NextResponse.json({ error: "Reminder updated, but failed cancelling pending Call 2." }, { status: 500, headers: NO_STORE_HEADERS });
+    }
   }
 
   return NextResponse.json({ ok: true, reminder: updated }, { headers: NO_STORE_HEADERS });
@@ -693,7 +730,10 @@ export async function DELETE(request: Request) {
     return NextResponse.json({ error: "Reminder not found." }, { status: 404, headers: NO_STORE_HEADERS });
   }
 
-  await cancelPendingCall2(admin, account.id, id, "skipped_inactive");
+  const cancelRes = await cancelPendingCall2(admin, account.id, id, "skipped_inactive");
+  if (cancelRes.error) {
+    return NextResponse.json({ error: "Reminder deleted, but failed cancelling pending Call 2." }, { status: 500, headers: NO_STORE_HEADERS });
+  }
 
   return NextResponse.json({ ok: true }, { headers: NO_STORE_HEADERS });
 }

@@ -148,7 +148,7 @@ assert.match(
 
 // Ensure family cap check occurs BEFORE claiming last_triggered_date
 const capIdx = cronSrc.indexOf("skipped_daily_cap");
-const claimIdx = cronSrc.indexOf("last_triggered_date: istDate");
+const claimIdx = cronSrc.search(/last_triggered_date:\s*(istDate|runDate)/);
 assert.ok(
   capIdx > 0 && claimIdx > 0 && capIdx < claimIdx,
   "Family 2/day cap check must execute BEFORE claiming last_triggered_date"

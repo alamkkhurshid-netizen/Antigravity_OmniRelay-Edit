@@ -189,15 +189,32 @@ export async function GET(request: Request) {
   }
 
   if (expiredOneTimeIds.length > 0) {
-    const { error: expRemErr } = await admin
-      .from("patient_ai_voice_reminders")
-      .update({ active: false, updated_at: nowIso })
-      .in("id", expiredOneTimeIds);
-    if (expRemErr) {
+    // Do NOT deactivate a one-time reminder that still has a live midnight-crossing Call 2 pending
+    const { data: pendingC2Rows, error: pendingC2Err } = await admin
+      .from("patient_ai_voice_call_runs")
+      .select("reminder_id")
+      .eq("call_stage", 2)
+      .eq("status", "scheduled")
+      .gte("scheduled_for", call2ExpiryCutoffIso)
+      .in("reminder_id", expiredOneTimeIds);
+    if (pendingC2Err) {
       dbErrors += 1;
-      console.error("[cron/patient-voice-calls] failed expiring one-time reminders", expRemErr.message);
+      console.error("[cron/patient-voice-calls] failed checking pending Call 2 before one-time expiry", pendingC2Err.message);
     } else {
-      oneTimeExpired = expiredOneTimeIds.length;
+      const protectedIds = new Set((pendingC2Rows ?? []).map((x: any) => String(x.reminder_id)));
+      const safeToExpireIds = expiredOneTimeIds.filter((id) => !protectedIds.has(id));
+      if (safeToExpireIds.length > 0) {
+        const { error: expRemErr } = await admin
+          .from("patient_ai_voice_reminders")
+          .update({ active: false, updated_at: nowIso })
+          .in("id", safeToExpireIds);
+        if (expRemErr) {
+          dbErrors += 1;
+          console.error("[cron/patient-voice-calls] failed expiring one-time reminders", expRemErr.message);
+        } else {
+          oneTimeExpired = safeToExpireIds.length;
+        }
+      }
     }
   }
 
@@ -214,8 +231,24 @@ export async function GET(request: Request) {
     const phoneMap = new Map((accounts ?? []).map((a: any) => [String(a.id), String(a.phone_e164)]));
     const ownerNameMap = new Map((accounts ?? []).map((a: any) => [String(a.id), String(a.full_name || "")]));
 
-    // Reserve in-memory family Call 1 counts per account:runDate to prevent concurrent batch overshoot
+    // Serialize family cap reservations per account:runDate via in-flight Promise chain
+    // so concurrent reminders in runInBatches never overshoot the 2/day cap.
     const familyCountCache = new Map<string, number>();
+    const familyCapLocks = new Map<string, Promise<void>>();
+    const withFamilyCapLock = async <T,>(key: string, fn: () => Promise<T>): Promise<T> => {
+      const prev = familyCapLocks.get(key) ?? Promise.resolve();
+      let release!: () => void;
+      const next = new Promise<void>((res) => {
+        release = res;
+      });
+      familyCapLocks.set(key, prev.then(() => next));
+      await prev;
+      try {
+        return await fn();
+      } finally {
+        release();
+      }
+    };
 
     await runInBatches(dueCall1, 25, async ({ rem, runDate, oneTimeDate }) => {
       const ownerPhone = phoneMap.get(String(rem.account_id));
@@ -253,83 +286,83 @@ export async function GET(request: Request) {
         if (!famRow || !famRow.phone_verified_at || famRow.opted_out_at) return;
         if (Number(walletRow?.total_recharged_paise ?? 0) <= 0) return;
 
-        // Check 2/day family cap BEFORE claiming last_triggered_date, scoped to family Call 1 runs
+        // Check & reserve 2/day family cap atomically per account:runDate BEFORE claiming last_triggered_date
         const cacheKey = `${rem.account_id}:${runDate}`;
-        let currentFamilyCount = familyCountCache.get(cacheKey);
-        if (currentFamilyCount === undefined) {
-          const { data: familyRems, error: famRemsErr } = await admin
-            .from("patient_ai_voice_reminders")
-            .select("id")
-            .eq("account_id", rem.account_id)
-            .not("target_family_member_id", "is", null);
-          if (famRemsErr) {
-            dbErrors += 1;
-            console.error("[cron/patient-voice-calls] failed loading family reminder ids", famRemsErr.message);
-            return;
-          }
-          const famRemIds = (familyRems ?? []).map((x: any) => String(x.id));
-          if (famRemIds.length === 0) {
-            currentFamilyCount = 0;
-          } else {
-            const { count: dailyCount, error: countErr } = await admin
-              .from("patient_ai_voice_call_runs")
-              .select("id", { count: "exact", head: true })
+        const allowed = await withFamilyCapLock(cacheKey, async () => {
+          let currentFamilyCount = familyCountCache.get(cacheKey);
+          if (currentFamilyCount === undefined) {
+            const { data: familyRems, error: famRemsErr } = await admin
+              .from("patient_ai_voice_reminders")
+              .select("id")
               .eq("account_id", rem.account_id)
-              .eq("run_date", runDate)
-              .eq("call_stage", 1)
-              .in("reminder_id", famRemIds)
-              .in("status", ["scheduled", "dialing", "answered", "confirmed", "snoozed"]);
-            if (countErr) {
+              .not("target_family_member_id", "is", null);
+            if (famRemsErr) {
               dbErrors += 1;
-              console.error("[cron/patient-voice-calls] family daily cap count failed", countErr.message);
-              return;
+              console.error("[cron/patient-voice-calls] failed loading family reminder ids", famRemsErr.message);
+              return false;
             }
-            currentFamilyCount = dailyCount ?? 0;
+            const famRemIds = (familyRems ?? []).map((x: any) => String(x.id));
+            if (famRemIds.length === 0) {
+              currentFamilyCount = 0;
+            } else {
+              const { count: dailyCount, error: countErr } = await admin
+                .from("patient_ai_voice_call_runs")
+                .select("id", { count: "exact", head: true })
+                .eq("account_id", rem.account_id)
+                .eq("run_date", runDate)
+                .eq("call_stage", 1)
+                .in("reminder_id", famRemIds)
+                .in("status", ["scheduled", "dialing", "answered", "confirmed", "snoozed", "missed", "opted_out"]);
+              if (countErr) {
+                dbErrors += 1;
+                console.error("[cron/patient-voice-calls] family daily cap count failed", countErr.message);
+                return false;
+              }
+              currentFamilyCount = dailyCount ?? 0;
+            }
+            familyCountCache.set(cacheKey, currentFamilyCount);
           }
-          familyCountCache.set(cacheKey, currentFamilyCount);
-        }
 
-        if (currentFamilyCount >= 2) {
-          familyCapSkipped += 1;
-          const { error: capLogErr } = await admin
-            .from("patient_ai_voice_call_runs")
-            .upsert(
-              {
-                reminder_id: rem.id,
-                account_id: rem.account_id,
-                run_date: runDate,
-                call_stage: 1,
-                scheduled_for: nowIso,
-                status: "skipped_daily_cap",
-              },
-              { onConflict: "reminder_id,run_date,call_stage", ignoreDuplicates: true }
-            );
-          if (capLogErr) {
-            dbErrors += 1;
-            console.error("[cron/patient-voice-calls] failed logging skipped_daily_cap", capLogErr.message);
+          if (currentFamilyCount >= 2) {
+            familyCapSkipped += 1;
+            const { error: capLogErr } = await admin
+              .from("patient_ai_voice_call_runs")
+              .upsert(
+                {
+                  reminder_id: rem.id,
+                  account_id: rem.account_id,
+                  run_date: runDate,
+                  call_stage: 1,
+                  scheduled_for: nowIso,
+                  status: "skipped_daily_cap",
+                },
+                { onConflict: "reminder_id,run_date,call_stage", ignoreDuplicates: true }
+              );
+            if (capLogErr) {
+              dbErrors += 1;
+              console.error("[cron/patient-voice-calls] failed logging skipped_daily_cap", capLogErr.message);
+            }
+            return false;
           }
-          return;
-        }
-        familyCountCache.set(cacheKey, currentFamilyCount + 1);
+          familyCountCache.set(cacheKey, currentFamilyCount + 1);
+          return true;
+        });
+        if (!allowed) return;
       }
 
       // Atomic CAS claim prevents concurrent cron-job.org / Vercel triggers from double-dialing Call 1
+      // Keep active=true until AFTER dispatch so dial.py server-side verification passes for one-time Call-1-only reminders!
       const claimPayload: Record<string, unknown> = {
-        last_triggered_date: istDate,
+        last_triggered_date: runDate,
         updated_at: new Date().toISOString(),
       };
-      if (runDate !== istDate) {
-        claimPayload.last_triggered_date = runDate;
-      }
-      // Auto-deactivate one-time reminders immediately if no Call 2 follow-up is pending
-      if (oneTimeDate && !rem.call_2_enabled) {
-        claimPayload.active = false;
-      }
 
       const { data: claimedRem, error: claimErr } = await admin
         .from("patient_ai_voice_reminders")
         .update(claimPayload)
         .eq("id", rem.id)
+        .eq("active", true)
+        .is("deleted_at", null)
         .or(`last_triggered_date.is.null,last_triggered_date.neq.${runDate}`)
         .select("id")
         .maybeSingle();
@@ -379,6 +412,18 @@ export async function GET(request: Request) {
         ownerDisplayName: isFamilyTarget ? (ownerNameMap.get(String(rem.account_id)) || rem.caller_display_name) : null,
         existingMetadata: (insertedRun.metadata as Record<string, unknown>) ?? {},
       });
+
+      // Auto-deactivate one-time reminders with no Call 2 AFTER dispatch completes
+      if (oneTimeDate && !rem.call_2_enabled) {
+        const { error: deactErr } = await admin
+          .from("patient_ai_voice_reminders")
+          .update({ active: false, updated_at: new Date().toISOString() })
+          .eq("id", rem.id);
+        if (deactErr) {
+          dbErrors += 1;
+          console.error("[cron/patient-voice-calls] one-time post-Call-1 deactivate failed", deactErr.message);
+        }
+      }
 
       if (res.status === "skipped_low_balance") lowBalanceSkipped += 1;
       else if (res.ok) call1Dispatched += 1;

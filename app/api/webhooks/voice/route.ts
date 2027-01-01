@@ -74,16 +74,30 @@ async function handlePatientReminderWebhook(
         return { ok: false, error: remErr.message };
       }
 
+      let cancelReminderIds = [String(runRow.reminder_id)];
       if (remRow?.target_family_member_id) {
+        // patient_family_members has no updated_at column in live schema
         const { error: famOptErr } = await supabaseAdmin
           .from("patient_family_members")
-          .update({ opted_out_at: nowIso, updated_at: nowIso })
+          .update({ opted_out_at: nowIso })
           .eq("id", remRow.target_family_member_id)
           .eq("account_id", runRow.account_id);
         if (famOptErr) {
           console.error("[Voice Webhook] family opt-out update failed:", famOptErr.message);
           return { ok: false, error: famOptErr.message };
         }
+        const { data: famRems, error: famRemsErr } = await supabaseAdmin
+          .from("patient_ai_voice_reminders")
+          .select("id")
+          .eq("account_id", runRow.account_id)
+          .eq("target_family_member_id", remRow.target_family_member_id);
+        if (famRemsErr) {
+          console.error("[Voice Webhook] family opt-out reminder lookup failed:", famRemsErr.message);
+          return { ok: false, error: famRemsErr.message };
+        }
+        cancelReminderIds = Array.from(
+          new Set([...cancelReminderIds, ...(famRems ?? []).map((r: any) => String(r.id))])
+        );
       } else if (remRow?.id) {
         const { error: selfOptErr } = await supabaseAdmin
           .from("patient_ai_voice_reminders")
@@ -99,7 +113,7 @@ async function handlePatientReminderWebhook(
       const { error: cancelC2Err } = await supabaseAdmin
         .from("patient_ai_voice_call_runs")
         .update({ status: "skipped_opted_out", updated_at: nowIso })
-        .eq("reminder_id", runRow.reminder_id)
+        .in("reminder_id", cancelReminderIds)
         .eq("call_stage", 2)
         .eq("status", "scheduled");
       if (cancelC2Err) {
