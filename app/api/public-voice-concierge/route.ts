@@ -19,6 +19,8 @@ export const dynamic = "force-dynamic";
 type HistoryTurn = { role?: string; text?: string };
 
 const MAX_CACHE_CLIPS = 200;
+const MAX_AUDIO_BYTES = 4 * 1024 * 1024; // 4 MB cap prevents STT/memory DoS
+const MAX_IP_RATE_ENTRIES = 500;
 const ttsAudioCache = new Map<string, string>();
 const ipRateWindows = new Map<string, { day: string; count: number; recentTs: number[] }>();
 let globalDailyTtsState = { day: todayIstDateKey(), count: 0 };
@@ -411,6 +413,13 @@ export async function POST(request: Request) {
     }
     freshRecord.count += 1;
     freshRecord.recentTs.push(now);
+    if (ipRateWindows.size >= MAX_IP_RATE_ENTRIES) {
+      for (const [k, v] of ipRateWindows.entries()) {
+        if (v.day !== today || ipRateWindows.size >= MAX_IP_RATE_ENTRIES) {
+          ipRateWindows.delete(k);
+        }
+      }
+    }
     ipRateWindows.set(ip, freshRecord);
 
     let question = "";
@@ -433,7 +442,14 @@ export async function POST(request: Request) {
       if (typedText) {
         question = typedText;
       } else if (audioBlob && typeof audioBlob === "object" && "arrayBuffer" in audioBlob) {
-        const sttText = await transcribeWithGroqWhisper(audioBlob as Blob);
+        const blob = audioBlob as Blob;
+        if (blob.size > MAX_AUDIO_BYTES) {
+          return NextResponse.json(
+            { ok: false, error: "Audio clip too large (max 4 MB)." },
+            { status: 413 }
+          );
+        }
+        const sttText = await transcribeWithGroqWhisper(blob);
         if (!sttText) {
           return NextResponse.json(
             { ok: false, error: "Could not hear clearly. Please speak again or type your question." },

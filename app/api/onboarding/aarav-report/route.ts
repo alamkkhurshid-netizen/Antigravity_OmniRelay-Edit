@@ -3,9 +3,17 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { getWorkspace } from "@/lib/workspace";
 import { escapeHtml, sendEmail } from "@/lib/email";
 import { fetchWithGeminiFallback } from "@/lib/ai/model-resolver";
+import { checkRateLimit } from "@/lib/rate-limit";
 
 export async function POST(req: NextRequest) {
   const { user, organization } = await getWorkspace();
+  if (!user || !organization?.id) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  const rl = checkRateLimit(`aarav_report:${user.id}`, 5, 60 * 60 * 1000);
+  if (!rl.success) {
+    return NextResponse.json({ error: "Too many report requests. Please wait." }, { status: 429 });
+  }
   const body = (await req.json().catch(() => ({}))) as {
     pathname?: string;
     messages?: Array<{ role?: string; text?: string }>;
