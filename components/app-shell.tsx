@@ -552,7 +552,7 @@ export function AppShell({
       {mobileNavOpen && (
         <button
           type="button"
-          className="fixed inset-0 z-40 bg-slate-950/40 backdrop-blur-[2px] lg:hidden cursor-pointer"
+          className="fixed inset-0 z-45 bg-slate-950/40 backdrop-blur-[2px] lg:hidden cursor-pointer"
           aria-label="Close navigation"
           onClick={() => setMobileNavOpen(false)}
         />
@@ -1200,7 +1200,7 @@ export function AppShell({
       </main>
 
       {/* Mobile Bottom Navigation Bar: Thumb-reach ergonomics for phone screens */}
-      <nav className="fixed bottom-0 inset-x-0 z-40 flex items-center justify-around border-t border-slate-200 bg-white/95 px-1 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] backdrop-blur-md shadow-[0_-4px_20px_rgba(15,23,42,0.06)] lg:hidden" aria-label="Mobile quick navigation">
+      <nav className="fixed bottom-0 inset-x-0 z-30 flex items-center justify-around border-t border-slate-200 bg-white/95 px-1 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] backdrop-blur-md shadow-[0_-4px_20px_rgba(15,23,42,0.06)] lg:hidden" aria-label="Mobile quick navigation">
         <Link href="/app" className={`flex min-h-[44px] min-w-[56px] flex-col items-center justify-center rounded-xl px-2 py-1 text-xs font-semibold transition-colors ${pathname === "/app" ? "text-[#2E37A4]" : "text-slate-600 hover:text-[#2E37A4]"}`}>
           <House className="size-5" />
           <span className="mt-0.5">Overview</span>

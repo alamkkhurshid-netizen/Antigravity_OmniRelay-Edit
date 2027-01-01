@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { ArrowRight, CheckCircle2, Clock, MessageSquare, ShieldCheck, Smartphone, Users } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { WorkspaceHero } from "@/components/workspace-hero";
+import { formatStatusLabel } from "@/lib/ui/format";
 
 type Settings = {
   enabled: boolean;
@@ -524,7 +525,7 @@ export function BookingConciergeWorkspace({
                     </div>
                     <div className="text-right space-y-0.5">
                       <span className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2.5 py-0.5 font-semibold text-[#2E37A4]">
-                        <CheckCircle2 className="size-3" /> {item.status}
+                        <CheckCircle2 className="size-3" aria-hidden="true" /> {formatStatusLabel(item.status)}
                       </span>
                       {item.status === "offered" && (
                         <strong className="flex items-center justify-end gap-1 text-amber-700">

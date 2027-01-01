@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { formatStatusLabel } from "@/lib/ui/format";
 
 export type CampaignItem = {
   id: string;
@@ -73,7 +74,7 @@ export function CampaignList({ campaigns, busy, error, onAction }: CampaignListP
                 <span>delivered</span>
               </div>
               <div className="campaign-ops">
-                <em>{c.status}</em>
+                <em>{formatStatusLabel(c.status)}</em>
                 {["scheduled", "running"].includes(c.status) && (
                   <button disabled={busy} onClick={() => onAction(c.id, "pause")}>
                     Pause

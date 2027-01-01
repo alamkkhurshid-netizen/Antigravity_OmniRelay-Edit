@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { formatStatusLabel } from "@/lib/ui/format";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -238,7 +239,7 @@ export function VoiceAuditPanel() {
               <div key={h.id} className="flex items-center justify-between text-xs rounded border px-2.5 py-1.5">
                 <div className="flex items-center gap-2">
                   <Badge variant="outline" className="text-xs">
-                    {h.status}
+                    {formatStatusLabel(h.status)}
                   </Badge>
                   <span className="font-medium">{h.title}</span>
                   {h.approved_via && <span className="text-muted-foreground">via {h.approved_via}</span>}

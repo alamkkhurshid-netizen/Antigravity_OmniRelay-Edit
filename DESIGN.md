@@ -12,14 +12,17 @@ Declarative design tokens and identity for Synthycon (clinic/hospital operations
 - **RHYTHM:** 2 (clear visual hierarchy between hero, proof, workflow, pricing, and workspace views)
 - **MOTION:** 1 (functional micro-transitions only; respect `prefers-reduced-motion: reduce`)
 
-## Color Tokens
-- **Primary Brand Teal:** `#199A8E` (buttons, active indicators, Care Pass accents)
-- **Deep Teal (Text/Hover):** `#0F766E` / `#148278` (meets WCAG AA contrast on white)
-- **Dark Navy Surface:** `#071426` / `#0B1F3A` (high-contrast wallet/hero headers & primary dark buttons)
-- **Soft Tint Surface:** `#E8F3F1` / `#F8FAFC` (subtle tinted containers, alternating sections)
-- **Borders:** `#E2E8F0` (slate-200) / `#E8F3F1`
-- **Body Text:** `#0F172A` (slate-900 primary), `#334155` (slate-700 secondary), `#475569` (slate-600 muted — avoid light grey on grey)
-- **Semantic States:** Emerald `#059669` (confirmed/active), Amber `#D97706` (pending/caution), Rose `#E11D48` (urgent/error/delete)
+## Color Tokens (Single Source of Truth)
+- **CRM Primary Action Indigo:** `#2E37A4` (hover `#232A82`, tint `#EEF0FA`) — workspace primary CTA buttons, active tabs, and focus rings (matches live `app/globals.css`).
+- **Brand Care Teal:** `#199A8E` (marketing/Care Pass accent) and **Deep Teal (Text/Buttons/WCAG AA):** `#0F766E` / `#148278` (5.47:1 on white).
+- **Dark Navy Surface:** `#071426` / `#0B1F3A` (high-contrast wallet/hero headers & primary dark buttons).
+- **Soft Tint Surface:** `#E8F3F1` / `#F8FAFC` (subtle tinted containers, alternating sections).
+- **Borders:** `#E2E8F0` (slate-200) / `#E8F3F1`.
+- **Body Text:** `#0F172A` (slate-900 primary), `#334155` (slate-700 secondary), `#475569` (slate-600 muted — never `text-slate-400` on light surfaces).
+- **Semantic States (compact badges/validation text — never full-width rainbow buttons):** Emerald `#047857` (5.33:1 on white for solid pills/buttons), Amber `#B45309` (5.02:1 on white), Rose `#BE123C` (6.10:1 on white).
+
+## Canonical Z-Index Ladder (App Workspace)
+- `z-20`: Sticky topbar · `z-30`: Critical banner & mobile bottom nav · `z-40`: Floating Copilot/Guide FAB & nudge (never covers open drawers) · `z-45`: Mobile nav backdrop · `z-50`: Mobile nav drawer & standalone `PatientDirectory` drawer · `z-60`: `AppointmentDrawer` · `z-[70]`: `PatientDirectory` consultation `drawerOnlyMode` & open Guide panel · `z-[80]`: Dropdown menus (`More Actions`) · `z-[85]`–`z-[90]`: Portaled nested modals (`RxConfirmSheet`, `AlertDialog`, `ClinicalModal`).
 
 ## Typography
 - Clean geometric/humanist sans loaded via Next.js font optimization (`font-sans`).

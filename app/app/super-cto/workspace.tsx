@@ -70,13 +70,13 @@ export function CtoWorkspace() {
 
       <div 
         ref={scrollRef}
-        className="flex-1 overflow-y-auto bg-slate-50 rounded-2xl border border-slate-200 p-6 space-y-6 shadow-inner"
+        className="flex-1 overflow-y-auto bg-slate-50 rounded-2xl border border-slate-200 p-6 pb-24 space-y-6 shadow-inner"
       >
         {messages.map((msg, i) => (
           <div key={i} className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}>
             <div className={`max-w-[85%] rounded-2xl p-5 shadow-sm ${
               msg.role === "user" 
-                ? "bg-blue-600 text-white rounded-br-none" 
+                ? "bg-[#2E37A4] text-white rounded-br-none" 
                 : "bg-white border border-slate-200 rounded-tl-none prose prose-slate max-w-none"
             }`}>
               <div className="font-bold text-xs uppercase tracking-wider mb-2 opacity-70">

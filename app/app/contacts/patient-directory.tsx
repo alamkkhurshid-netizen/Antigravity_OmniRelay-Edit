@@ -8,6 +8,7 @@ import {
 } from "./medicine-lookup";
 import { getPatientJourneyStatus } from "./patient-journey";
 import { compressMedicalImageForUpload } from "@/lib/patient/compress-image";
+import { formatIndianPhoneDisplay, formatStatusLabel } from "@/lib/ui/format";
 
 const ClinicalScanCropper = dynamic(
   () => import("@/components/ocr/clinical-scan-cropper").then((m) => m.ClinicalScanCropper),
@@ -923,7 +924,12 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
 
   useEffect(()=>{
     if(!activeId)return;
-    const onKey=(e:KeyboardEvent)=>{if(e.key==="Escape")closeActiveDrawer();};
+    const onKey=(e:KeyboardEvent)=>{
+      if(e.key!=="Escape"||e.defaultPrevented)return;
+      if(document.querySelector('[role="dialog"][aria-labelledby="rx-confirm-sheet-title"], [role="alertdialog"][data-state="open"], [role="menu"][data-state="open"]'))return;
+      e.preventDefault();
+      closeActiveDrawer();
+    };
     window.addEventListener("keydown",onKey);
     return()=>window.removeEventListener("keydown",onKey);
   },[activeId]);
@@ -1243,8 +1249,8 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
       </div>}
     </section>
   </main>}
-    {active&&<div className={`fixed inset-0 ${drawerOnlyMode?"z-[75]":"z-50"} flex justify-end bg-slate-950/55 backdrop-blur-xs`} role="presentation" onClick={closeActiveDrawer}>
-      <aside className="flex h-full w-full max-w-[780px] flex-col overflow-hidden border-l border-slate-200 bg-slate-50 shadow-2xl" onClick={(event)=>event.stopPropagation()}>
+    {active&&<div className={`fixed inset-0 ${drawerOnlyMode?"z-[70]":"z-50"} flex justify-end bg-slate-950/55 backdrop-blur-xs`} role="presentation" onClick={closeActiveDrawer}>
+      <aside role="dialog" aria-modal="true" aria-label={`Patient record for ${active.full_name}`} data-patient-drawer="true" className="flex h-full w-full max-w-[780px] flex-col overflow-hidden border-l border-slate-200 bg-slate-50 shadow-2xl" onClick={(event)=>event.stopPropagation()}>
         {/* Patient Drawer Header */}
         <header className="relative shrink-0 border-b border-slate-200 bg-white px-5 py-4 text-slate-900">
           <div className="flex flex-wrap items-start justify-between gap-3">
@@ -1254,9 +1260,9 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
                   {active.avatar_url?<img src={active.avatar_url} alt={`${active.full_name} profile`} width={48} height={48} className="size-full object-cover"/>:active.full_name.slice(0,1).toUpperCase()}
                 </i>
                 <div className="flex items-center gap-2 text-xs">
-                  <label className="cursor-pointer font-semibold text-[#2E37A4] hover:text-[#232a82]">
-                    {saving?"...":active.avatar_url?"Photo":"＋ Photo"}
-                    <input type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={uploadAvatar} disabled={saving}/>
+                  <label className="cursor-pointer rounded font-semibold text-[#2E37A4] hover:text-[#232a82] focus-within:outline-none focus-within:ring-2 focus-within:ring-[#2E37A4]">
+                    {saving?"...":active.avatar_url?"Photo":"+ Photo"}
+                    <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={uploadAvatar} disabled={saving}/>
                   </label>
                   {active.avatar_url&&<button type="button" onClick={removeAvatar} disabled={saving} className="font-semibold text-rose-600 hover:text-rose-700 cursor-pointer">Del</button>}
                 </div>
@@ -1270,9 +1276,9 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
                     {active.care_communications_consent?"✓ Care Consent":"No Care Consent"}
                   </span>
                 </div>
-                <h3 className="mt-1 truncate text-lg font-bold tracking-tight text-slate-900">{active.full_name}</h3>
-                <p className="text-xs text-slate-500">
-                  {active.phone||"No mobile"}
+                <h2 className="mt-1 truncate text-lg font-bold tracking-tight text-slate-900">{active.full_name}</h2>
+                <p className="text-xs text-slate-600">
+                  {active.phone ? formatIndianPhoneDisplay(active.phone) : "No mobile"}
                   {active.age!=null?` · ${active.age} yrs`:""}
                   {active.locality?` · ${active.locality}`:""}
                 </p>
@@ -1317,46 +1323,49 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
 
         {/* Sleek Navigation Tab Bar + At-a-Glance Care App Bar */}
         <div className="shrink-0 border-b border-slate-200 bg-white px-5 py-2 space-y-2">
-          <div className="flex items-center gap-1.5 overflow-x-auto">
+          <div role="tablist" aria-label="Patient chart tabs" className="flex items-center gap-1 overflow-x-auto">
             <button
+              role="tab"
+              aria-selected={!anySubForm&&drawerTab==="summary"}
               type="button"
               onClick={()=>openMode("none","summary")}
-              className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-3 text-xs font-bold transition cursor-pointer ${!anySubForm&&drawerTab==="summary"?"bg-[#0F766E] text-white shadow-2xs":"bg-teal-50 text-[#0F766E] hover:bg-teal-100"}`}
+              className={`inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border px-3 text-xs font-semibold transition cursor-pointer ${!anySubForm&&drawerTab==="summary"?"border-[#2E37A4]/30 bg-[#EEF0FA] text-[#2E37A4]":"border-transparent text-slate-600 hover:bg-slate-100 hover:text-slate-900"}`}
             >
-              <HeartPulse className="size-3.5"/> Care App Summary
+              <HeartPulse className="size-3.5" aria-hidden="true"/> Care Summary
             </button>
             <button
+              role="tab"
+              aria-selected={!anySubForm&&drawerTab==="chat"}
               type="button"
               onClick={()=>openMode("none","chat")}
-              className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-3 text-xs font-bold transition cursor-pointer ${!anySubForm&&drawerTab==="chat"?"bg-[#075E54] text-white shadow-2xs":"text-emerald-700 bg-emerald-50 hover:bg-emerald-100"}`}
+              className={`inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border px-3 text-xs font-semibold transition cursor-pointer ${!anySubForm&&drawerTab==="chat"?"border-[#2E37A4]/30 bg-[#EEF0FA] text-[#2E37A4]":"border-transparent text-slate-600 hover:bg-slate-100 hover:text-slate-900"}`}
             >
-              <MessageSquare className="size-3.5"/> Patient Chat
+              <MessageSquare className="size-3.5" aria-hidden="true"/> Patient Chat
             </button>
             <button
+              role="tab"
+              aria-selected={!anySubForm&&drawerTab==="overview"}
               type="button"
               onClick={()=>openMode("none","overview")}
-              className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-3 text-xs font-bold transition cursor-pointer ${!anySubForm&&drawerTab==="overview"?"bg-slate-900 text-white shadow-2xs":"text-slate-600 hover:bg-slate-100"}`}
+              className={`inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border px-3 text-xs font-semibold transition cursor-pointer ${!anySubForm&&drawerTab==="overview"?"border-[#2E37A4]/30 bg-[#EEF0FA] text-[#2E37A4]":"border-transparent text-slate-600 hover:bg-slate-100 hover:text-slate-900"}`}
             >
               Overview
             </button>
             <button
-              type="button"
-              onClick={()=>openMode("prescribe")}
-              className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-3 text-xs font-bold transition cursor-pointer ${prescribing?"bg-[#2E37A4] text-white shadow-2xs":"text-[#2E37A4] bg-sky-50 hover:bg-sky-100"}`}
-            >
-              <Plus className="size-3.5"/> Issue Rx
-            </button>
-            <button
+              role="tab"
+              aria-selected={!anySubForm&&drawerTab==="history"}
               type="button"
               onClick={()=>openMode("none","history")}
-              className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-3 text-xs font-bold transition cursor-pointer ${!anySubForm&&drawerTab==="history"?"bg-slate-900 text-white shadow-2xs":"text-slate-600 hover:bg-slate-100"}`}
+              className={`inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border px-3 text-xs font-semibold transition cursor-pointer ${!anySubForm&&drawerTab==="history"?"border-[#2E37A4]/30 bg-[#EEF0FA] text-[#2E37A4]":"border-transparent text-slate-600 hover:bg-slate-100 hover:text-slate-900"}`}
             >
               History &amp; Rx ({activePrescriptions.length+clinicalTimeline.length})
             </button>
             <button
+              role="tab"
+              aria-selected={!anySubForm&&drawerTab==="care"}
               type="button"
               onClick={()=>openMode("none","care")}
-              className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-3 text-xs font-bold transition cursor-pointer ${!anySubForm&&drawerTab==="care"?"bg-slate-900 text-white shadow-2xs":"text-slate-600 hover:bg-slate-100"}`}
+              className={`inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border px-3 text-xs font-semibold transition cursor-pointer ${!anySubForm&&drawerTab==="care"?"border-[#2E37A4]/30 bg-[#EEF0FA] text-[#2E37A4]":"border-transparent text-slate-600 hover:bg-slate-100 hover:text-slate-900"}`}
             >
               Plans ({activeFollowUps.length+activeCarePlans.length+voiceFollowups.length})
             </button>
@@ -1388,7 +1397,7 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
         </div>
 
         {/* Scrollable Drawer Body */}
-        <div className="flex-1 overflow-y-auto p-5 space-y-4">
+        <div className="flex-1 overflow-y-auto p-5 pb-24 space-y-4">
           {notice&&(
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-3.5 text-xs text-emerald-950 shadow-2xs">
               <div className="flex items-start gap-2 font-medium">
@@ -1411,7 +1420,7 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
                     type="button"
                     onClick={()=>sendRxViaWhatsapp()}
                     disabled={sendingRxWhatsapp}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white shadow-2xs hover:bg-emerald-700 disabled:opacity-50 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 px-3 py-1.5 text-xs font-bold text-white shadow-2xs hover:bg-emerald-800 disabled:opacity-50 cursor-pointer"
                   >
                     <Send className="size-3.5"/>
                     {sendingRxWhatsapp?"Sending WhatsApp…":(lastRxWhatsappSent?"Resend Rx on WhatsApp":"Send Rx on WhatsApp")}
@@ -2282,7 +2291,7 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
                 </div>
               </div>
 
-              <div className="flex-1 overflow-y-auto bg-[#EFEAE2] p-3 space-y-2">
+              <div className="flex-1 overflow-y-auto bg-[#EFEAE2] p-3 pb-24 space-y-2">
                 {!active.phone?(
                   <p className="text-xs text-slate-600 text-center py-10">Add a patient mobile number to enable Care App &amp; WhatsApp chat.</p>
                 ):crmChatLoading?(
@@ -2297,7 +2306,7 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
                         <div className={`max-w-[82%] rounded-2xl px-3 py-2 text-xs shadow-2xs ${isOutgoing?"bg-[#D9FDD3] text-slate-900 rounded-tr-none":"bg-white text-slate-900 rounded-tl-none"}`}>
                           {(m.chatScope||m.senderLabel)&&(
                             <div className="text-xs font-bold uppercase tracking-wide mb-0.5 text-[#2E37A4]">
-                              {m.senderLabel||(m.chatScope==="emergency"?"🚨 Emergency":m.chatScope==="doctor_direct"?"Doctor Direct":"Clinic Reception")}
+                              {m.senderLabel||(m.chatScope==="emergency"?"Emergency":m.chatScope==="doctor_direct"?"Doctor Direct":"Clinic Reception")}
                             </div>
                           )}
                           <p className="whitespace-pre-wrap leading-relaxed">{m.text}</p>
@@ -2306,8 +2315,8 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
                               View Attachment
                             </a>
                           )}
-                          <div className="mt-1 text-right text-xs text-slate-500">
-                            {new Date(m.timestamp).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})}
+                          <div className="mt-1 text-right text-xs text-slate-600">
+                            {new Intl.DateTimeFormat("en-IN",{timeZone:"Asia/Kolkata",hour:"2-digit",minute:"2-digit",hour12:true}).format(new Date(m.timestamp))}
                           </div>
                         </div>
                       </div>
@@ -2676,8 +2685,8 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
                     <div className="min-w-0 space-y-0.5">
                       <b className="text-slate-900">{dateLabel(item.due_at)}{item.vaccine_name?` · ${item.vaccine_name}`:""}{item.doctor_name?` · ${item.doctor_name}`:""}</b>
                       <span className="block text-slate-500">
-                        {item.followup_type.replaceAll("_"," ")} · {item.status}
-                        {item.ai_call_enabled?` · AI Call: ${item.ai_call_status||"pending"}${item.ai_call_attempts?` (${item.ai_call_attempts}/2)`:""}`:" · WhatsApp only"}
+                        {formatStatusLabel(item.followup_type)} · {formatStatusLabel(item.status)}
+                        {item.ai_call_enabled?` · AI Call: ${formatStatusLabel(item.ai_call_status||"pending")}${item.ai_call_attempts?` (${item.ai_call_attempts}/2)`:""}`:" · WhatsApp only"}
                         {item.preferred_language?` · ${item.preferred_language.toUpperCase()}`:""}
                       </span>
                       {Array.isArray(item.recommended_tests)&&item.recommended_tests.length>0&&(
@@ -2712,13 +2721,13 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
                 </div>
                 {activeCarePlans.map((item)=>(
                   <div key={item.id} className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50 p-3 text-xs">
-                    <div><b className="text-slate-900">{item.title}</b><span className="block text-slate-500">{item.plan_type.replaceAll("_"," ")} · {item.status}</span></div>
+                    <div><b className="text-slate-900">{item.title}</b><span className="block text-slate-600">{formatStatusLabel(item.plan_type)} · {formatStatusLabel(item.status)}</span></div>
                     {canManageFamily&&<div className="flex gap-1.5"><button type="button" disabled={saving} onClick={()=>updateCarePlan(item.id,"completed")} className="rounded-lg border border-emerald-200 bg-white px-2 py-1 font-bold text-emerald-700 cursor-pointer">Done</button><button type="button" disabled={saving} onClick={()=>updateCarePlan(item.id,"cancelled")} className="rounded-lg border border-slate-200 bg-white px-2 py-1 font-bold text-rose-600 cursor-pointer">Cancel</button></div>}
                   </div>
                 ))}
                 {activeTasks.map((item)=>(
                   <div key={item.id} className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50 p-3 text-xs">
-                    <div><b className="text-slate-900">{item.title}</b><span className="block text-slate-500">{item.task_type.replaceAll("_"," ")} · {item.priority}</span></div>
+                    <div><b className="text-slate-900">{item.title}</b><span className="block text-slate-600">{formatStatusLabel(item.task_type)} · {formatStatusLabel(item.priority)}</span></div>
                     <div className="flex gap-1.5"><button type="button" disabled={saving} onClick={()=>updateTask(item.id,"completed")} className="rounded-lg border border-emerald-200 bg-white px-2 py-1 font-bold text-emerald-700 cursor-pointer">Done</button><button type="button" disabled={saving} onClick={()=>updateTask(item.id,"cancelled")} className="rounded-lg border border-slate-200 bg-white px-2 py-1 font-bold text-rose-600 cursor-pointer">Cancel</button></div>
                   </div>
                 ))}
@@ -2728,7 +2737,7 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
                 <div><span className="text-xs font-bold uppercase tracking-wider text-slate-600">CONSENT AUDIT LOG</span><h4 className="text-sm font-bold text-slate-900">{activeConsentEvents.length} Recorded Decisions</h4></div>
                 {activeConsentEvents.length===0?<p className="text-xs text-slate-500">No consent decision recorded yet.</p>:activeConsentEvents.map((item)=>(
                   <div key={item.id} className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50 px-3 py-2 text-xs">
-                    <div><b className="text-slate-900">{item.consent_type==="marketing"?"Marketing":"Care reminders"}</b><span className="ml-2 text-slate-500">{dateLabel(item.captured_at)} · {item.source.replaceAll("_"," ")}</span></div>
+                    <div><b className="text-slate-900">{item.consent_type==="marketing"?"Marketing":"Care reminders"}</b><span className="ml-2 text-slate-600">{dateLabel(item.captured_at)} · {formatStatusLabel(item.source)}</span></div>
                     <span className={`rounded-full px-2 py-0.5 text-xs font-bold uppercase ${item.new_status?"bg-emerald-50 text-emerald-700":"bg-rose-50 text-rose-700"}`}>{item.new_status?"Allowed":"Withdrawn"}</span>
                   </div>
                 ))}

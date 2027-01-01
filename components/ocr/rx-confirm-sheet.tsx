@@ -8,7 +8,7 @@ import {
   Clock,
   Loader2,
   ShieldAlert,
-  Sparkles,
+  ShieldCheck,
   X,
 } from "lucide-react";
 import type { MedicineCandidateOption, ParsedMedicineItem } from "@/lib/ocr/types";
@@ -94,7 +94,10 @@ export function RxConfirmSheet({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-3 sm:p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-[85] flex items-center justify-center bg-slate-950/75 p-3 sm:p-4 backdrop-blur-xs"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="rx-confirm-sheet-title"
       onClick={onCancel}
     >
       <div
@@ -104,16 +107,16 @@ export function RxConfirmSheet({
         <header className="flex items-start justify-between gap-3 bg-[#071426] px-5 py-4 text-white">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1 rounded-full bg-teal-500/20 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-teal-300">
-                <Sparkles className="size-3" /> Mandatory Rx Verification
+              <span className="inline-flex items-center gap-1 rounded-full bg-teal-500/20 px-2.5 py-0.5 text-xs font-bold uppercase tracking-wide text-teal-200">
+                <ShieldCheck className="size-3" aria-hidden="true" /> Mandatory Rx Verification
               </span>
               {escalatedToPro && (
-                <span className="rounded-full bg-indigo-500/25 px-2 py-0.5 text-[10px] font-semibold text-indigo-200">
+                <span className="rounded-full bg-indigo-500/25 px-2 py-0.5 text-xs font-semibold text-indigo-100">
                   Deep Handwriting Pass{providerUsed ? ` · ${providerUsed}` : ""}
                 </span>
               )}
             </div>
-            <h3 className="mt-1 text-base font-extrabold">
+            <h3 id="rx-confirm-sheet-title" className="mt-1 text-base font-extrabold">
               {mode === "patient"
                 ? "Confirm Every Medicine Before Starting Alarms"
                 : "Verify Digitized Prescription Before Saving to Chart"}

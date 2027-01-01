@@ -8,6 +8,7 @@ import { STANDARD_TEMPLATES } from "@/app/api/integrations/templates/route";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { syncClinicStandardTemplates } from "@/lib/whatsapp/meta-template-sync";
 import { filterSpecsForPlan } from "@/lib/whatsapp/plan-templates";
+import { formatStatusLabel } from "@/lib/ui/format";
 import { MetaBillingStatusCard } from "@/components/whatsapp/MetaBillingStatusCard";
 
 export default async function IntegrationsPage() {
@@ -396,7 +397,7 @@ export default async function IntegrationsPage() {
               <span className={`inline-flex items-center rounded-md px-2 py-0.5 text-xs font-bold uppercase ${
                 item.status === "approved" ? "bg-emerald-50 text-emerald-800 border border-emerald-200" : "bg-slate-100 text-slate-700 border border-slate-200"
               }`}>
-                {item.status}
+                {formatStatusLabel(item.status)}
               </span>
             </article>
           ))}

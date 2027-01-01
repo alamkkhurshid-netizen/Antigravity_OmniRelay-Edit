@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { formatStatusLabel } from "@/lib/ui/format";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -305,7 +306,7 @@ export function FeedbackAnalyticsPanel() {
                   </div>
                   {(crossView.appointments || []).slice(0, 5).map((a: any) => (
                     <div key={a.id} className="text-xs border-b last:border-0 pb-1">
-                      <span className="font-medium">{a.status}</span> • {new Date(a.starts_at).toLocaleString()}
+                      <span className="font-medium">{formatStatusLabel(a.status)}</span> • {new Date(a.starts_at).toLocaleString()}
                       {a.notes && <div className="text-muted-foreground truncate">{a.notes}</div>}
                     </div>
                   ))}

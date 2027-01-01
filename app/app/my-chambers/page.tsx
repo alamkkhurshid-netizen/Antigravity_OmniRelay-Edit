@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { DoctorChambersInbox } from "@/components/network/doctor-chambers-inbox";
 import { DoctorChambersReports } from "@/components/network/doctor-chambers-reports";
+import { formatStatusLabel } from "@/lib/ui/format";
 
 export const dynamic = "force-dynamic";
 
@@ -182,7 +183,7 @@ export default async function MyChambersPage() {
                       </span>
                     )}
                     <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-xs font-bold uppercase">
-                      {appt.status}
+                      {formatStatusLabel(appt.status)}
                     </span>
                   </div>
                 </div>

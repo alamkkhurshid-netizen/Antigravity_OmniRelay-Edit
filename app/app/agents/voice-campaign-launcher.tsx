@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { formatStatusLabel } from "@/lib/ui/format";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -179,7 +180,7 @@ export function VoiceCampaignLauncher() {
         {result && (
           <div className="rounded-lg border bg-muted/20 p-3 text-xs space-y-1">
             <div className="font-semibold">
-              Status: <span className="uppercase">{result.status}</span>
+              Status: <span className="uppercase">{formatStatusLabel(result.status)}</span>
               {result.job_id ? ` • Job ${result.job_id}` : ""}
             </div>
             <div>

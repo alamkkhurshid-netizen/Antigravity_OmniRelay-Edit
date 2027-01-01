@@ -3,6 +3,7 @@ import QRCode from "qrcode";
 import { getWorkspace } from "@/lib/workspace";
 import { Brand } from "@/components/brand";
 import { PrintButton } from "./print-button";
+import { formatStatusLabel } from "@/lib/ui/format";
 import {
   buildIndianSigSentence,
   computeCourseEndLabel,
@@ -227,7 +228,7 @@ export default async function PrescriptionPage({ params }: { params: Promise<{ i
               <h1 className="text-2xl font-bold tracking-tight text-slate-900">Prescription</h1>
               {prescription.status && prescription.status !== "issued" && (
                 <span className="mt-1 inline-block rounded bg-amber-100 px-2 py-0.5 text-xs font-bold uppercase text-amber-800">
-                  {prescription.status}
+                  {formatStatusLabel(prescription.status)}
                 </span>
               )}
             </div>

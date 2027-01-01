@@ -2,7 +2,7 @@
 
 import { useState, useMemo } from "react";
 import Link from "next/link";
-import { ArrowUpRight, CheckCircle2, ShieldAlert, Sparkles, UserRoundCheck } from "lucide-react";
+import { ArrowUpRight, CheckCircle2, FileText, UserRoundCheck } from "lucide-react";
 import { ExceptionItem } from "@/app/app/action-centre/types";
 
 interface PriorityReviewQueueProps {
@@ -62,59 +62,64 @@ export function PriorityReviewQueue({
 
       {/* Linear-Style Filter Tabs */}
       {exceptions.length > 0 && (
-        <div className="flex items-center gap-1.5 overflow-x-auto border-b border-slate-100 bg-slate-50/50 px-4 py-2 text-xs">
+        <div role="group" aria-label="Filter queue by category" className="flex items-center gap-1.5 overflow-x-auto border-b border-slate-100 bg-slate-50/50 px-4 py-2 text-xs">
           <button
             type="button"
-            className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-semibold transition ${
-              activeTab === "all" ? "bg-white text-slate-900 shadow-2xs border border-slate-200" : "text-slate-500 hover:text-slate-800"
+            aria-pressed={activeTab === "all"}
+            className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-semibold transition cursor-pointer ${
+              activeTab === "all" ? "bg-white text-slate-900 shadow-2xs border border-slate-200" : "text-slate-600 hover:text-slate-900"
             }`}
             onClick={() => setActiveTab("all")}
           >
-            All <span className="text-xs opacity-70">({tabCounts.all})</span>
+            All <span className="text-xs text-slate-600">({tabCounts.all})</span>
           </button>
           {tabCounts.draft > 0 && (
             <button
               type="button"
-              className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-semibold transition ${
-                activeTab === "draft" ? "bg-white text-slate-900 shadow-2xs border border-slate-200" : "text-slate-500 hover:text-slate-800"
+              aria-pressed={activeTab === "draft"}
+              className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-semibold transition cursor-pointer ${
+                activeTab === "draft" ? "bg-white text-slate-900 shadow-2xs border border-slate-200" : "text-slate-600 hover:text-slate-900"
               }`}
               onClick={() => setActiveTab("draft")}
             >
-              <Sparkles className="size-3 text-teal-600" />
-              AI Drafts <span className="text-xs opacity-70">({tabCounts.draft})</span>
+              <FileText className="size-3 text-[#0F766E]" aria-hidden="true" />
+              AI Drafts <span className="text-xs text-slate-600">({tabCounts.draft})</span>
             </button>
           )}
           {tabCounts.booking > 0 && (
             <button
               type="button"
-              className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-semibold transition ${
-                activeTab === "booking" ? "bg-white text-slate-900 shadow-2xs border border-slate-200" : "text-slate-500 hover:text-slate-800"
+              aria-pressed={activeTab === "booking"}
+              className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-semibold transition cursor-pointer ${
+                activeTab === "booking" ? "bg-white text-slate-900 shadow-2xs border border-slate-200" : "text-slate-600 hover:text-slate-900"
               }`}
               onClick={() => setActiveTab("booking")}
             >
-              Bookings & Waitlist <span className="text-xs opacity-70">({tabCounts.booking})</span>
+              Bookings &amp; Waitlist <span className="text-xs text-slate-600">({tabCounts.booking})</span>
             </button>
           )}
           {tabCounts.task > 0 && (
             <button
               type="button"
-              className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-semibold transition ${
-                activeTab === "task" ? "bg-white text-slate-900 shadow-2xs border border-slate-200" : "text-slate-500 hover:text-slate-800"
+              aria-pressed={activeTab === "task"}
+              className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-semibold transition cursor-pointer ${
+                activeTab === "task" ? "bg-white text-slate-900 shadow-2xs border border-slate-200" : "text-slate-600 hover:text-slate-900"
               }`}
               onClick={() => setActiveTab("task")}
             >
-              Care Tasks <span className="text-xs opacity-70">({tabCounts.task})</span>
+              Care Tasks <span className="text-xs text-slate-600">({tabCounts.task})</span>
             </button>
           )}
           {tabCounts.system > 0 && (
             <button
               type="button"
-              className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-semibold transition ${
-                activeTab === "system" ? "bg-white text-slate-900 shadow-2xs border border-slate-200" : "text-slate-500 hover:text-slate-800"
+              aria-pressed={activeTab === "system"}
+              className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-semibold transition cursor-pointer ${
+                activeTab === "system" ? "bg-white text-slate-900 shadow-2xs border border-slate-200" : "text-slate-600 hover:text-slate-900"
               }`}
               onClick={() => setActiveTab("system")}
             >
-              Launch & Carrier <span className="text-xs opacity-70">({tabCounts.system})</span>
+              Launch &amp; Carrier <span className="text-xs text-slate-600">({tabCounts.system})</span>
             </button>
           )}
         </div>
@@ -157,22 +162,22 @@ export function PriorityReviewQueue({
                   {item.kind === "agent_draft" && item.impact_summary && (
                     <div className="mt-2 flex flex-wrap items-center gap-1.5">
                       {typeof item.impact_summary.count === "number" && (
-                        <span className="rounded-md border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[11px] font-bold text-[#2E37A4]">
+                        <span className="rounded-md border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-xs font-bold text-[#2E37A4]">
                           {item.impact_summary.count} affected
                         </span>
                       )}
                       {typeof item.impact_summary.revenueAtRiskInr === "number" && item.impact_summary.revenueAtRiskInr > 0 && (
-                        <span className="rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-800">
+                        <span className="rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-xs font-bold text-amber-800">
                           ₹{item.impact_summary.revenueAtRiskInr.toLocaleString("en-IN")} at risk
                         </span>
                       )}
                       {item.impact_summary.templateName && (
-                        <span className="rounded-md border border-teal-200 bg-teal-50 px-2 py-0.5 text-[11px] font-semibold text-[#0F766E]">
+                        <span className="rounded-md border border-teal-200 bg-teal-50 px-2 py-0.5 text-xs font-semibold text-[#0F766E]">
                           Template: {item.impact_summary.templateName}
                         </span>
                       )}
                       {(item.impact_summary.highlights ?? []).slice(0, 3).map((hl) => (
-                        <span key={hl} className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-medium text-slate-600">
+                        <span key={hl} className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-xs font-medium text-slate-600">
                           {hl}
                         </span>
                       ))}
@@ -194,17 +199,17 @@ export function PriorityReviewQueue({
                 </div>
 
                 {/* Actions */}
-                <nav className="flex flex-wrap items-center gap-2 sm:justify-end shrink-0">
+                <div role="group" aria-label={`Actions for ${item.name}`} className="flex flex-wrap items-center gap-2 sm:justify-end shrink-0">
                   {item.kind === "agent_draft" ? (
                     <>
-                      <button className={`${buttonBase} bg-emerald-600 text-white hover:bg-emerald-700`} type="button" onClick={() => resolveDraft(item,"approve")} disabled={working === item.id}>
+                      <button className={`${buttonBase} bg-[#2E37A4] text-white hover:bg-[#232a82]`} type="button" onClick={() => resolveDraft(item,"approve")} disabled={working === item.id}>
                         {working === item.id ? "Approving…" : "Approve"}
                       </button>
-                      <button className={`sandbox-step-discuss ${buttonBase} border border-slate-200 bg-white text-teal-700 hover:bg-slate-50`} type="button" onClick={() => resolveDraft(item,"edit")} disabled={working === item.id}>
+                      <button className={`sandbox-step-discuss ${buttonBase} border border-slate-200 bg-white text-slate-700 hover:bg-slate-50`} type="button" onClick={() => resolveDraft(item,"edit")} disabled={working === item.id}>
                         Discuss / Refine
                       </button>
-                      <button className={`${buttonBase} border border-slate-200 bg-white text-rose-600 hover:bg-rose-50`} type="button" onClick={() => resolveDraft(item,"reject")} disabled={working === item.id}>
-                        Reject & Train
+                      <button className={`${buttonBase} border border-slate-200 bg-white text-rose-700 hover:bg-rose-50`} type="button" onClick={() => resolveDraft(item,"reject")} disabled={working === item.id}>
+                        Reject &amp; Train
                       </button>
                     </>
                   ) : item.kind === "care_task" ? (
@@ -219,7 +224,7 @@ export function PriorityReviewQueue({
                           Start follow-up
                         </button>
                       )}
-                      {claimedByYou&&<button className={`${buttonBase} bg-emerald-600 text-white`} type="button" onClick={() => updateTask(item,"completed")} disabled={working === item.id}>
+                      {claimedByYou&&<button className={`${buttonBase} bg-[#2E37A4] text-white hover:bg-[#232a82]`} type="button" onClick={() => updateTask(item,"completed")} disabled={working === item.id}>
                           {working === item.id ? "Saving…" : "Complete"}
                         </button>}
                       {claimedByYou && (
@@ -227,8 +232,8 @@ export function PriorityReviewQueue({
                           Release
                         </button>
                       )}
-                      <Link className={`${buttonBase} bg-slate-900 text-white hover:bg-slate-800`} href={item.href}>
-                        Open <ArrowUpRight size={13}/>
+                      <Link className={`${buttonBase} border border-slate-200 bg-white text-slate-700 hover:bg-slate-50`} href={item.href}>
+                        Open <ArrowUpRight size={13} aria-hidden="true"/>
                       </Link>
                     </>
                   ) : item.kind === "carrier_recovery" ? (
@@ -240,10 +245,10 @@ export function PriorityReviewQueue({
                       )}
                       {claimedByYou && (
                         <>
-                          <button className={`${buttonBase} bg-emerald-600 text-white hover:bg-emerald-700`} type="button" onClick={() => resolveCarrierRecovery?.(item, "resolve")} disabled={working === item.id}>
+                          <button className={`${buttonBase} bg-[#2E37A4] text-white hover:bg-[#232a82]`} type="button" onClick={() => resolveCarrierRecovery?.(item, "resolve")} disabled={working === item.id}>
                             {working === item.id ? "Saving…" : "Mark contacted & resolve"}
                           </button>
-                          <button className={`${buttonBase} border border-slate-200 bg-white text-teal-700 hover:bg-slate-50`} type="button" onClick={() => resolveCarrierRecovery?.(item, "retry")} disabled={working === item.id}>
+                          <button className={`${buttonBase} border border-slate-200 bg-white text-slate-700 hover:bg-slate-50`} type="button" onClick={() => resolveCarrierRecovery?.(item, "retry")} disabled={working === item.id}>
                             Queue retry
                           </button>
                           <button className={`${buttonBase} border border-slate-200 bg-white text-slate-700 hover:bg-slate-50`} type="button" onClick={() => coordinate(item, "release")} disabled={working === item.id}>
@@ -252,17 +257,17 @@ export function PriorityReviewQueue({
                         </>
                       )}
                       {claimedByOther && (
-                        <span className="self-center text-xs italic text-slate-400">Claimed by colleague</span>
+                        <span className="self-center text-xs italic text-slate-600">Claimed by colleague</span>
                       )}
                     </>
                   ) : item.kind === "care_retry" || item.kind === "appointment_retry" ? (
-                    <button className={`${buttonBase} bg-slate-900 text-white hover:bg-slate-800`} type="button" onClick={() => retry(item)} disabled={working === item.id}>
+                    <button className={`${buttonBase} bg-[#2E37A4] text-white hover:bg-[#232a82]`} type="button" onClick={() => retry(item)} disabled={working === item.id}>
                       {working === item.id ? "Releasing…" : "Review & retry"}
                     </button>
                   ) : item.kind === "emergency_recipient" ? (
                     <>
                       <button
-                        className={`${buttonBase} bg-emerald-600 text-white hover:bg-emerald-700 font-bold`}
+                        className={`${buttonBase} bg-[#2E37A4] text-white hover:bg-[#232a82] font-bold`}
                         type="button"
                         onClick={() => resolveEmergencyRecipient?.(item)}
                         disabled={working === item.id}
@@ -270,7 +275,7 @@ export function PriorityReviewQueue({
                         {working === item.id ? "Resolving…" : "Mark contacted & resolve"}
                       </button>
                       <Link className={`${buttonBase} border border-slate-200 bg-white text-slate-700 hover:bg-slate-50`} href="/app/campaigns">
-                        Campaigns <ArrowUpRight size={13}/>
+                        Campaigns <ArrowUpRight size={13} aria-hidden="true"/>
                       </Link>
                     </>
                   ) : item.kind === "schedule_disruption" ? (
@@ -278,36 +283,36 @@ export function PriorityReviewQueue({
                       <button className={`${buttonBase} border border-slate-200 bg-white text-slate-700 hover:bg-slate-50`} type="button" onClick={() => coordinate(item,item.assignment?.assigned_to === currentUserId ? "review" : "claim")} disabled={working === item.id}>
                         {item.assignment?.assigned_to === currentUserId ? "Mark reviewed" : "Claim"}
                       </button>
-                      <Link className={`${buttonBase} border border-teal-200 bg-teal-50 text-teal-800 hover:bg-teal-100 font-bold`} href={item.href}>
-                        Broadcast notice →
+                      <Link className={`${buttonBase} border border-slate-200 bg-white text-slate-700 hover:bg-slate-50`} href={item.href}>
+                        Broadcast notice
                       </Link>
                       <button
-                        className={`${buttonBase} border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100`}
+                        className={`${buttonBase} border border-slate-200 bg-white text-rose-700 hover:bg-rose-50`}
                         type="button"
                         onClick={() => resolveScheduleDisruption?.(item)}
                         disabled={working === item.id}
                       >
                         {working === item.id ? "Clearing…" : "Clear disruption"}
                       </button>
-                      <Link className={`${buttonBase} bg-slate-900 text-white hover:bg-slate-800`} href="/app/appointments">
-                        Appointments <ArrowUpRight size={13}/>
+                      <Link className={`${buttonBase} border border-slate-200 bg-white text-slate-700 hover:bg-slate-50`} href="/app/appointments">
+                        Appointments <ArrowUpRight size={13} aria-hidden="true"/>
                       </Link>
                     </>
                   ) : item.id === "clinic-pilot-control" ? (
-                    <Link className={`${buttonBase} bg-emerald-600 text-white hover:bg-emerald-700 font-bold`} href="/app/readiness#pilot-control">
-                      Record Pilot GO Decision →
+                    <Link className={`${buttonBase} bg-[#2E37A4] text-white hover:bg-[#232a82] font-bold`} href="/app/readiness#pilot-control">
+                      Record Pilot GO Decision
                     </Link>
                   ) : (
                     <>
                       <button className={`${buttonBase} border border-slate-200 bg-white text-slate-700 hover:bg-slate-50`} type="button" onClick={() => coordinate(item,item.assignment?.assigned_to === currentUserId ? "review" : "claim")} disabled={working === item.id || item.kind === "blocked"}>
                         {item.assignment?.assigned_to === currentUserId ? "Mark reviewed" : "Claim"}
                       </button>
-                      <Link className={`${buttonBase} bg-slate-900 text-white hover:bg-slate-800`} href={item.href}>
-                        Open <ArrowUpRight size={13}/>
+                      <Link className={`${buttonBase} border border-slate-200 bg-white text-slate-700 hover:bg-slate-50`} href={item.href}>
+                        Open <ArrowUpRight size={13} aria-hidden="true"/>
                       </Link>
                     </>
                   )}
-                </nav>
+                </div>
               </article>
             );
           })}

@@ -5,15 +5,14 @@ import {
   AlertTriangle,
   ArrowUpRight,
   BookOpenCheck,
-  Bot,
   CheckCircle2,
   LifeBuoy,
   Loader2,
+  MessageSquare,
   Mic,
   PhoneCall,
   Send,
   ShieldCheck,
-  Sparkles,
   Square,
   Volume2,
   VolumeX,
@@ -61,7 +60,7 @@ type Message = {
 };
 
 const AARAV_FLIGHT_GREETING =
-  "Welcome aboard Synthycon! I'm Aarav, your Onboarding Manager. Over the next few minutes, I'll guide you through setting up your clinic branches, doctor roster, WhatsApp Cloud, and Maya AI Voice—ask me anything about onboarding anytime.";
+  "Welcome aboard Synthycon! I'm Aarav, your Onboarding Manager. Over the next few minutes, I'll guide you through setting up your clinic branches, doctor roster, WhatsApp Cloud, and Maya AI Voice. Ask me anything about onboarding anytime.";
 
 function AaravBubbleMark({ className = "size-6" }: { className?: string }) {
   return (
@@ -117,7 +116,7 @@ export function SynthyconGuide({
   const isOnboardingPage = Boolean(pathname?.startsWith("/onboarding"));
   const context = guideContextForPath(pathname);
   const supportHref = `mailto:${guideSupport.email}?subject=${encodeURIComponent(
-    isOnboardingPage ? "Synthycon Onboarding Help (Aarav Escalation)" : `Synthycon Guide support — ${context.title}`
+    isOnboardingPage ? "Synthycon Onboarding Help (Aarav Escalation)" : `Synthycon Guide support: ${context.title}`
   )}`;
 
   const [open, setOpen] = useState(false);
@@ -484,7 +483,7 @@ export function SynthyconGuide({
         if (unmountedRef.current || busy || recording) return;
         setNudgeCount((c) => c + 1);
         const nudgeText =
-          "Need a hand with this onboarding step? Ask Aarav anytime—I can explain fields, CSV columns, or WhatsApp & Voice setup.";
+          "Need a hand with this onboarding step? Ask Aarav anytime. I can explain fields, CSV columns, or WhatsApp & Voice setup.";
         setNudgeBubble(nudgeText);
         if (voiceSpeak) speakText(nudgeText);
       }, 60_000);
@@ -733,24 +732,40 @@ export function SynthyconGuide({
     }
   }
 
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      if (document.querySelector('[role="alertdialog"][data-state="open"], [data-patient-drawer="true"], [data-appointment-drawer="true"]')) {
+        return;
+      }
+      e.preventDefault();
+      flushAaravReport(guideMessages);
+      setOpen(false);
+      setTicketOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, guideMessages]);
+
   const activeSuggestions = mode === "copilot" ? COPILOT_STARTER_PROMPTS : context.suggestions;
 
   return (
     <>
       {isOnboardingPage && !open && nudgeBubble && (
-        <div className="fixed bottom-32 right-4 lg:bottom-16 z-[64] max-w-[270px] rounded-2xl border border-[#5438FF]/30 bg-white px-3.5 py-2.5 text-xs text-slate-800 shadow-lg">
+        <div className="fixed bottom-[calc(7.5rem+env(safe-area-inset-bottom))] right-4 lg:bottom-16 z-40 max-w-[270px] rounded-2xl border border-[#2E37A4]/30 bg-white px-3.5 py-2.5 text-xs text-slate-800 shadow-lg">
           <div className="flex items-start justify-between gap-2">
-            <span className="font-semibold text-[#5438FF]">Aarav · Onboarding Manager</span>
+            <span className="font-semibold text-[#2E37A4]">Aarav · Onboarding Manager</span>
             <button
               type="button"
               onClick={() => setNudgeBubble("")}
-              className="text-slate-400 hover:text-slate-600 cursor-pointer"
+              className="grid size-6 place-items-center rounded text-slate-600 hover:bg-slate-100 hover:text-slate-900 cursor-pointer"
               aria-label="Dismiss greeting"
             >
-              <X className="size-3.5" />
+              <X className="size-3.5" aria-hidden="true" />
             </button>
           </div>
-          <p className="mt-1 text-[11px] leading-snug text-slate-600">{nudgeBubble}</p>
+          <p className="mt-1 text-xs leading-snug text-slate-600">{nudgeBubble}</p>
           <div className="mt-2 flex items-center gap-2">
             <button
               type="button"
@@ -760,7 +775,7 @@ export function SynthyconGuide({
                 setOpen(true);
                 setNudgeBubble("");
               }}
-              className="rounded-lg bg-[#5438FF] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#4329e0] cursor-pointer"
+              className="rounded-lg bg-[#2E37A4] px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-[#232a82] cursor-pointer"
             >
               Hear Welcome &amp; Chat
             </button>
@@ -770,7 +785,7 @@ export function SynthyconGuide({
 
       <button
         type="button"
-        className="fixed bottom-20 right-4 z-[65] lg:bottom-4 flex items-center gap-2 rounded-full border border-slate-700/70 bg-slate-900/95 px-3.5 py-2 text-white shadow-lg transition-all duration-200 hover:-translate-y-0.5 hover:bg-slate-800 hover:shadow-xl cursor-pointer backdrop-blur-sm"
+        className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] right-4 z-40 lg:bottom-4 flex items-center gap-2 rounded-full border border-slate-700/70 bg-slate-900/95 px-3.5 py-2 text-white shadow-lg transition-all duration-200 hover:-translate-y-0.5 hover:bg-slate-800 hover:shadow-xl cursor-pointer backdrop-blur-sm"
         onClick={() => {
           setOpen(true);
           setNudgeBubble("");
@@ -781,7 +796,7 @@ export function SynthyconGuide({
           <AaravBubbleMark className="size-6 shrink-0" />
         ) : (
           <div className="grid size-6 place-items-center rounded-full bg-gradient-to-br from-[#2E37A4] to-[#0F766E]">
-            <Sparkles aria-hidden="true" className="size-3.5 text-white" />
+            <MessageSquare aria-hidden="true" className="size-3.5 text-white" />
           </div>
         )}
         <span className="text-xs font-bold tracking-tight">
@@ -833,7 +848,7 @@ export function SynthyconGuide({
               </button>
               <button
                 type="button"
-                className="grid size-8 place-items-center rounded-full text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
+                className="grid size-8 place-items-center rounded-full text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 cursor-pointer"
                 onClick={() => {
                   flushAaravReport(guideMessages);
                   setOpen(false);
@@ -851,14 +866,14 @@ export function SynthyconGuide({
               ) : (
                 <span className="grid size-10 shrink-0 place-items-center rounded-xl border border-indigo-100 bg-indigo-50 text-indigo-600">
                   {mode === "copilot" ? (
-                    <Bot aria-hidden="true" className="size-5 text-[#0F766E]" />
+                    <MessageSquare aria-hidden="true" className="size-5 text-[#0F766E]" />
                   ) : (
                     <BookOpenCheck aria-hidden="true" className="size-5" />
                   )}
                 </span>
               )}
               <div className="pr-14">
-                <span className="mb-0.5 block text-xs font-bold uppercase tracking-widest text-[#2E37A4]">
+                <span className="mb-0.5 block text-xs font-bold uppercase tracking-wider text-[#2E37A4]">
                   {isOnboardingPage
                     ? "Aarav · Onboarding Manager"
                     : mode === "copilot"
@@ -1041,8 +1056,8 @@ export function SynthyconGuide({
             <div className="flex-1 overflow-y-auto p-4 space-y-3 bg-slate-50/50" ref={threadRef} aria-live="polite">
               {messages.length === 0 && (
                 <div className="flex items-start gap-3 rounded-2xl bg-indigo-50 p-4 border border-indigo-100/50">
-                  <span className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-lg bg-indigo-500 text-white shadow-sm shadow-indigo-500/20">
-                    <Sparkles className="size-4" />
+                  <span className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-lg bg-[#2E37A4] text-white shadow-sm">
+                    <MessageSquare className="size-4" aria-hidden="true" />
                   </span>
                   <div>
                     <b className="mb-1 block text-sm font-bold text-indigo-900">
@@ -1215,7 +1230,7 @@ export function SynthyconGuide({
                           <button
                             type="button"
                             onClick={() => {
-                              setTicketSubject(`Guide coverage request — ${context.title}`);
+                              setTicketSubject(`Guide coverage request: ${context.title}`);
                               setTicketMessage(priorUserPrompt ? `Question asked: ${priorUserPrompt}` : "");
                               setTicketOpen(true);
                             }}
@@ -1279,7 +1294,7 @@ export function SynthyconGuide({
                   }
                   maxLength={800}
                   rows={1}
-                  className="w-full resize-none bg-transparent py-2.5 pl-3 pr-20 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none"
+                  className="w-full resize-none bg-transparent py-2.5 pl-3 pr-24 text-xs text-slate-900 placeholder:text-slate-500 focus:outline-none"
                   onKeyDown={(e) => {
                     if (e.key === "Enter" && !e.shiftKey) {
                       e.preventDefault();
@@ -1293,10 +1308,10 @@ export function SynthyconGuide({
                     disabled={busy || transcribing}
                     onClick={() => void toggleMicRecording()}
                     aria-label={recording ? "Stop voice recording" : "Speak voice command"}
-                    className={`grid size-7 place-items-center rounded-lg transition-colors cursor-pointer ${
+                    className={`grid min-h-[44px] min-w-[44px] lg:min-h-0 lg:min-w-0 lg:size-8 place-items-center rounded-lg transition-colors cursor-pointer ${
                       recording
-                        ? "bg-rose-600 text-white animate-pulse"
-                        : "bg-slate-200/80 text-slate-700 hover:bg-teal-600 hover:text-white"
+                        ? "bg-rose-700 text-white animate-pulse"
+                        : "bg-slate-200/80 text-slate-700 hover:bg-teal-700 hover:text-white"
                     } disabled:opacity-50`}
                   >
                     {recording ? <Square className="size-3" /> : <Mic className="size-3.5" />}
@@ -1305,7 +1320,7 @@ export function SynthyconGuide({
                     type="submit"
                     disabled={busy || transcribing || question.trim().length < 2}
                     aria-label="Ask Synthycon Guide"
-                    className="grid size-7 place-items-center rounded-lg bg-[#2E37A4] text-white transition-colors hover:bg-[#066d9c] disabled:bg-slate-200 disabled:text-slate-400 cursor-pointer"
+                    className="grid min-h-[44px] min-w-[44px] lg:min-h-0 lg:min-w-0 lg:size-8 place-items-center rounded-lg bg-[#2E37A4] text-white transition-colors hover:bg-[#232a82] disabled:bg-slate-200 disabled:text-slate-500 cursor-pointer"
                   >
                     <Send className="size-3.5 ml-0.5" />
                   </button>
@@ -1313,15 +1328,15 @@ export function SynthyconGuide({
               </form>
 
               {error && (
-                <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-medium text-rose-500" role="status">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-medium text-rose-700" role="alert">
                   <span>{error}</span>
                   {/upgrade|voice starter|pro growth/i.test(error) && (
                     <Link
                       href="/app/billing?plan=voice_starter"
                       onClick={() => setOpen(false)}
-                      className="rounded-md bg-[#2E37A4] px-2 py-0.5 text-[11px] font-bold text-white hover:bg-[#232a82]"
+                      className="inline-flex min-h-6 items-center rounded-md bg-[#2E37A4] px-2.5 py-1 text-xs font-bold text-white hover:bg-[#232a82]"
                     >
-                      Upgrade Plan →
+                      Upgrade Plan
                     </Link>
                   )}
                 </div>
@@ -1333,12 +1348,12 @@ export function SynthyconGuide({
                     <button
                       type="button"
                       onClick={() => {
-                        setTicketSubject(`Callback Request (+91 93304 83304) — Onboarding`);
+                        setTicketSubject(`Callback Request (+91 93304 83304): Onboarding`);
                         setTicketOpen(true);
                       }}
-                      className="inline-flex items-center gap-1 rounded-lg bg-[#5438FF] px-2.5 py-1 text-[11px] font-bold text-white hover:bg-[#4329e0] cursor-pointer"
+                      className="inline-flex min-h-8 items-center gap-1 rounded-lg bg-[#2E37A4] px-2.5 py-1 text-xs font-bold text-white hover:bg-[#232a82] cursor-pointer"
                     >
-                      <PhoneCall className="size-3" />
+                      <PhoneCall className="size-3" aria-hidden="true" />
                       <span>Call Me (Default)</span>
                     </button>
                     <a
@@ -1347,7 +1362,7 @@ export function SynthyconGuide({
                       )}`}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-emerald-700"
+                      className="inline-flex min-h-8 items-center gap-1 rounded-lg bg-emerald-700 px-2.5 py-1 text-xs font-bold text-white hover:bg-emerald-800"
                     >
                       <span>WhatsApp</span>
                     </a>

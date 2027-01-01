@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Clock, Phone, ShoppingBag, MessageCircle, MapPin } from "lucide-react";
+import { formatStatusLabel } from "@/lib/ui/format";
 
 export type RetailOrder = {
   id: string;
@@ -45,7 +46,7 @@ export function OrderCard({ order, onMoveNext, nextActionLabel, disabled }: { or
             order.payment_status === "cod" ? "bg-amber-100 text-amber-700" :
             "bg-slate-100 text-slate-600"
           }`}>
-            {order.payment_status}
+            {formatStatusLabel(order.payment_status)}
           </span>
         </div>
       </div>

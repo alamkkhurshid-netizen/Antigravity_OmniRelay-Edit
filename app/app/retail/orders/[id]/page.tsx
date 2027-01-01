@@ -4,6 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import { getWorkspace } from "@/lib/workspace";
 import { OrderDetailActions } from "./order-detail-actions";
 import { RetailOrderStatus } from "@/lib/retail/orders";
+import { formatStatusLabel } from "@/lib/ui/format";
 
 export default async function RetailOrderDetailPage({
   params,
@@ -66,7 +67,7 @@ export default async function RetailOrderDetailPage({
                 statusColors[order.status] || "bg-slate-100 text-slate-700 border-slate-200"
               }`}
             >
-              {order.status}
+              {formatStatusLabel(order.status)}
             </span>
           </div>
           <p className="mt-1 text-sm text-slate-500">
@@ -196,7 +197,7 @@ export default async function RetailOrderDetailPage({
               <div>
                 <p className="text-xs text-slate-500">Payment Status</p>
                 <span className="inline-flex items-center gap-1 mt-1 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-800 uppercase">
-                  <ShieldCheck className="size-3 text-emerald-600" /> {order.payment_status}
+                  <ShieldCheck className="size-3 text-emerald-600" aria-hidden="true" /> {formatStatusLabel(order.payment_status)}
                 </span>
               </div>
             </div>
@@ -215,7 +216,7 @@ export default async function RetailOrderDetailPage({
                 {timeline.map((evt, idx) => (
                   <div key={idx} className="relative">
                     <span className="absolute -left-[21px] top-1 size-2.5 rounded-full bg-indigo-500 ring-4 ring-white" />
-                    <p className="text-xs font-semibold text-slate-900 uppercase">{evt.status}</p>
+                    <p className="text-xs font-semibold text-slate-900 uppercase">{formatStatusLabel(evt.status)}</p>
                     <p className="text-xs text-slate-500">{evt.note}</p>
                     <p className="text-xs text-slate-400 mt-0.5">
                       {new Date(evt.timestamp).toLocaleString("en-IN", {

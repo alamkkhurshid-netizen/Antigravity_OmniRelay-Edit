@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { formatStatusLabel } from "@/lib/ui/format";
 import { BookingShare } from "./booking-share";
 import { WorkspaceHero } from "@/components/workspace-hero";
 import { NotificationOperations } from "@/components/appointments/notification-operations";
@@ -26,32 +27,42 @@ export function AppointmentManager({
 }) {
   const router = useRouter();
   const [startingConsultation, setStartingConsultation] = useState(false);
+  const [consultationError, setConsultationError] = useState<string | null>(null);
   const [consultationPayload, setConsultationPayload] = useState<any>(null);
   const [consultationAppointmentId, setConsultationAppointmentId] = useState<string | null>(null);
-
-  async function handleStartConsultation(appt: Appointment) {
-    if (startingConsultation) return;
-    setStartingConsultation(true);
-    try {
-      if (appt.status === "arrived") {
-        await state.updateStatus(appt.id, "in_consultation");
-      }
-      const res = await fetch(`/api/contacts/patient-drawer?appointmentId=${encodeURIComponent(appt.id)}`, {
-        cache: "no-store",
-      });
-      const json = await res.json().catch(() => null);
-      if (res.ok && json?.patients?.length) {
-        setConsultationAppointmentId(appt.id);
-        setConsultationPayload(json);
-      }
-    } finally {
-      setStartingConsultation(false);
-    }
-  }
 
   const state = useAppointments(
     organizationId, locations, services, resources, appointments, availability, exceptions, nowIso, providerDepartments
   );
+  const stateRef = useRef(state);
+  useEffect(() => {
+    stateRef.current = state;
+  });
+
+  async function handleStartConsultation(appt: Appointment) {
+    if (startingConsultation) return;
+    setStartingConsultation(true);
+    setConsultationError(null);
+    try {
+      const res = await fetch(`/api/contacts/patient-drawer?appointmentId=${encodeURIComponent(appt.id)}`, {
+        cache: "no-store",
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json?.patients?.length) {
+        setConsultationError(json?.error || "Could not load the patient chart for consultation. Please try again.");
+        return;
+      }
+      if (appt.status === "arrived") {
+        await state.updateStatus(appt.id, "in_consultation");
+      }
+      setConsultationAppointmentId(appt.id);
+      setConsultationPayload(json);
+    } catch {
+      setConsultationError("Network error while opening consultation. Please try again.");
+    } finally {
+      setStartingConsultation(false);
+    }
+  }
 
   useEffect(() => {
     function handleOpen(event: Event) {
@@ -59,19 +70,25 @@ export function AppointmentManager({
       if (!id) return;
       const match = appointments.find((item) => item.id === id);
       if (!match) return;
-      state.setActiveAppointment(match);
-      state.setRescheduling(false);
-      state.setRescheduleSlot("");
-      state.setRescheduleDate(match.starts_at.slice(0, 10));
+      stateRef.current.setActiveAppointment(match);
+      stateRef.current.setRescheduling(false);
+      stateRef.current.setRescheduleSlot("");
+      stateRef.current.setRescheduleDate(match.starts_at.slice(0, 10));
     }
     window.addEventListener("synthycon:open-appointment", handleOpen);
     return () => window.removeEventListener("synthycon:open-appointment", handleOpen);
-  }, [appointments, state]);
+  }, [appointments]);
 
   const ready = locations.length > 0 && services.length > 0 && resources.length > 0;
 
   return (
-    <section className="mx-auto grid max-w-7xl gap-5 pb-12">
+    <section className="mx-auto grid max-w-7xl gap-5 pb-24">
+      {consultationError && (
+        <div role="alert" className="flex items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-semibold text-rose-800">
+          <span>{consultationError}</span>
+          <button type="button" onClick={() => setConsultationError(null)} className="font-bold text-rose-700 hover:text-rose-950" aria-label="Dismiss consultation error">×</button>
+        </div>
+      )}
       <WorkspaceHero
         tag="OPERATIONS CALENDAR"
         title="Appointment Management"
@@ -143,7 +160,7 @@ export function AppointmentManager({
           </header>
           {exceptions.slice(0, 5).map((item) => (
             <article key={item.id}>
-              <i>{item.exception_type}</i>
+              <i>{formatStatusLabel(item.exception_type)}</i>
               <b>{new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" }).format(new Date(item.starts_at))} – {timeLabel(new Date(item.ends_at))}</b>
               <span>{resources.find((resource) => resource.id === item.resource_id)?.name ?? "All providers"} · {locations.find((location) => location.id === item.location_id)?.name ?? "All chambers"}</span>
               <small>{item.reason}</small>
