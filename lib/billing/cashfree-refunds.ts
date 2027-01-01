@@ -164,15 +164,27 @@ export async function processBookingRefundForAppointment(
   // Resolve gateway credentials (Direct BYO vs Platform EasySplit)
   let appId = process.env.CASHFREE_APP_ID || "";
   let secretKey = process.env.CASHFREE_SECRET_KEY || "";
+  let cashfreeBaseUrl = getCashfreeBaseUrl();
 
   if (settlementMode === "direct_byo") {
-    const { data: runtimeCfg } = await admin.rpc("get_clinic_payment_runtime_config", {
+    // Never fall back to platform Cashfree credentials for a direct_byo clinic
+    appId = "";
+    secretKey = "";
+    const { data: runtimeCfg, error: runtimeCfgErr } = await admin.rpc("get_clinic_payment_runtime_config", {
       p_organization_id: payRow.organization_id,
     });
-    const cfg = (runtimeCfg || {}) as Record<string, unknown>;
-    if (cfg.app_id && cfg.secret_key) {
-      appId = String(cfg.app_id);
-      secretKey = String(cfg.secret_key);
+    if (runtimeCfgErr) {
+      console.warn("[Cashfree Refund] Failed to load direct_byo runtime config:", runtimeCfgErr.message);
+    } else {
+      const cfg = (runtimeCfg || {}) as Record<string, unknown>;
+      if (cfg.public_key_id && cfg.secret_key) {
+        appId = String(cfg.public_key_id);
+        secretKey = String(cfg.secret_key);
+        cashfreeBaseUrl =
+          String(cfg.status || "").toLowerCase() === "test"
+            ? "https://sandbox.cashfree.com/pg"
+            : "https://api.cashfree.com/pg";
+      }
     }
   }
 
@@ -239,7 +251,7 @@ export async function processBookingRefundForAppointment(
 
   try {
     const cfRes = await fetch(
-      `${getCashfreeBaseUrl()}/orders/${encodeURIComponent(payRow.provider_order_id)}/refunds`,
+      `${cashfreeBaseUrl}/orders/${encodeURIComponent(payRow.provider_order_id)}/refunds`,
       {
         method: "POST",
         headers: {
@@ -274,10 +286,10 @@ export async function processBookingRefundForAppointment(
     }
 
     const cfStatus = String(cfJson.refund_status || "PENDING").toUpperCase();
-    const isInstantSuccess = cfStatus === "SUCCESS";
+    const isInstantSuccess = cfStatus === "SUCCESS" || cfStatus === "PROCESSED" || cfStatus === "COMPLETED";
     const providerRefundId = String(cfJson.cf_refund_id || cfRefundId);
 
-    await admin
+    const { error: refundUpdErr } = await admin
       .from("booking_refunds")
       .update({
         provider_refund_id: providerRefundId,
@@ -285,13 +297,19 @@ export async function processBookingRefundForAppointment(
         processed_at: isInstantSuccess ? new Date().toISOString() : null,
         updated_at: new Date().toISOString(),
       })
-      .eq("id", refundRow.id);
+      .eq("id", refundRow.id)
+      .eq("status", "processing");
+    if (refundUpdErr) {
+      console.warn("[Cashfree Refund] Post-dispatch booking_refunds update error:", refundUpdErr.message);
+    }
 
     if (isInstantSuccess) {
-      await Promise.all([
+      const [payUpd, apptUpd] = await Promise.all([
         admin.from("booking_payments").update({ status: "refunded", updated_at: new Date().toISOString() }).eq("id", payRow.id),
         admin.from("appointments").update({ payment_status: "refunded", updated_at: new Date().toISOString() }).eq("id", appointmentId),
       ]);
+      if (payUpd.error) console.warn("[Cashfree Refund] booking_payments update error:", payUpd.error.message);
+      if (apptUpd.error) console.warn("[Cashfree Refund] appointments update error:", apptUpd.error.message);
     }
 
     return {
