@@ -1401,18 +1401,21 @@ Deno.serve(async (req) => {
         await update("welcome",identityContext());
         return json({ok:false,error:error.message});
       }
-      let {error:completeError}=await db.rpc("complete_whatsapp_booking_handoff",{p_handoff_token:handoff.token,p_booking_reference:appointment.booking_reference,p_manage_token:appointment.manage_token});
+      let finalAppointment = appointment;
+      let {error:completeError}=await db.rpc("complete_whatsapp_booking_handoff",{p_handoff_token:handoff.token,p_booking_reference:finalAppointment.booking_reference,p_manage_token:finalAppointment.manage_token});
       if(completeError){
         const {data:recovered,error:recoveryError}=await db.rpc("create_whatsapp_handoff_appointment",{p_handoff_token:handoff.token,p_slug:context.slug,p_resource_id:context.resource.id,p_location_id:context.location.id,p_service_id:context.service.id,p_customer_name:context.patient_name,p_customer_phone:context.patient_phone,p_customer_email:"",p_starts_at:context.slot.starts_at,p_booking_contact_name:context.booking_contact_name,p_booking_contact_phone:context.booking_contact_phone,p_patient_relationship:context.patient_relationship,p_patient_date_of_birth:null,p_notes:"WhatsApp Booking Concierge",p_intake:{care_communications_consent:true,marketing_consent:false}});
         if(recoveryError||!recovered){await send("The appointment was created, but confirmation needs staff review.");return json({ok:false,error:recoveryError?.message??completeError.message});}
-        ({error:completeError}=await db.rpc("complete_whatsapp_booking_handoff",{p_handoff_token:handoff.token,p_booking_reference:recovered.booking_reference,p_manage_token:recovered.manage_token}));
+        finalAppointment = recovered;
+        ({error:completeError}=await db.rpc("complete_whatsapp_booking_handoff",{p_handoff_token:handoff.token,p_booking_reference:finalAppointment.booking_reference,p_manage_token:finalAppointment.manage_token}));
         if(completeError){await send("The appointment is safe, but confirmation needs staff review.");return json({ok:false,error:completeError.message});}
       }
 
       const doc = String(context.resource?.name ?? "Doctor").replace(/^dr\.?\s*/i, "Dr. ");
       const dept = context.department?.name ? ` · ${context.department.name}` : "";
       const timeStr = fullAppointment(context.slot.starts_at, chamberTimeZone(context));
-      const ref = appointment.booking_reference;
+      const finalApptId = finalAppointment?.appointment_id ?? finalAppointment?.id ?? null;
+      const ref = finalAppointment.booking_reference;
       const feePaise = context.fee_paise ?? (await getConsultationFee(context.resource?.id, context.location?.id, context.service?.id));
       const feeStr = `\n${formatConciergeFeeLine(feePaise, "pay_at_location", false)}`;
 
@@ -1460,20 +1463,20 @@ Deno.serve(async (req) => {
         "Reply 1, 2, or MENU anytime"
       );
 
-      if (appointment?.id) {
+      if (finalApptId) {
         runInBackground(
           postInternalNextApi(
             siteOrigin,
             "/api/appointments/notify-booking",
             message.organization_id,
-            String(appointment.id),
+            String(finalApptId),
             { action: "confirmed" }
           )
         );
       }
 
       context.managed_appointment = {
-        id: appointment.id,
+        id: finalApptId,
         starts_at: context.slot.starts_at,
         service_id: context.service.id,
         location_id: context.location?.id,
