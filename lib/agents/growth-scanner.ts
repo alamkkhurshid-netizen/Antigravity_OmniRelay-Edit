@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { validateZeroPhiReviewReply } from "@/lib/geo/zero-phi-reply";
+import { checkFeatureEntitlement } from "@/lib/billing/subscription";
 import {
   getClinicBookingUrl,
   istDateKey,
@@ -197,11 +198,13 @@ export async function runGrowthScanForOrg(
     missed_date: string;
   }> = [];
 
+  const seenWinbackPhones = new Set<string>();
   for (const appt of (missedAppts ?? []) as any[]) {
     const digits = String(appt.customer_phone ?? "").replace(/\D/g, "").slice(-10);
-    if (!digits || optOutDigits.has(digits) || upcomingPhones.has(digits)) continue;
+    if (!digits || seenWinbackPhones.has(digits) || optOutDigits.has(digits) || recentlyTouchedDigits.has(digits) || upcomingPhones.has(digits)) continue;
     const dedupeCheck = `missed_winback:${appt.id}:${appt.patient_id || appt.customer_phone}`;
     if (sentStageKeys.has(dedupeCheck)) continue;
+    seenWinbackPhones.add(digits);
 
     const doc = Array.isArray(appt.resource) ? appt.resource[0] : appt.resource;
     winbackList.push({
@@ -299,38 +302,42 @@ export async function runGrowthScanForOrg(
 
   // =========================================================================
   // GRW-4: WEEKLY AI SEARCH DRIFT (ai_visibility_audits -> GBP POST DRAFT)
+  // Strictly gated to clinics with `geo_ai_growth` entitlement.
   // =========================================================================
-  const { data: latestAudit } = await admin
-    .from("ai_visibility_audits")
-    .select("id, overall_mention_rate, readiness_score, city, specialty, summary_text, created_at")
-    .eq("organization_id", organizationId)
-    .eq("is_prospect", false)
-    .order("created_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
+  const geoEnt = await checkFeatureEntitlement(organizationId, "geo_ai_growth").catch(() => null);
+  if (geoEnt?.allowed) {
+    const { data: latestAudit } = await admin
+      .from("ai_visibility_audits")
+      .select("id, overall_mention_rate, readiness_score, city, specialty, summary_text, created_at")
+      .eq("organization_id", organizationId)
+      .eq("is_prospect", false)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
 
-  if (latestAudit && (Number(latestAudit.overall_mention_rate ?? 100) < 60 || Number(latestAudit.readiness_score ?? 100) < 75)) {
-    const res = await upsertDedupedAgentDraft(admin, {
-      organizationId,
-      agentRole: "growth_officer",
-      contextSource: `geo_audit:${latestAudit.id}`,
-      proposedAction: "growth_geo_visibility_post",
-      dedupeKey: `grw_geo_post_${weekKey}`,
-      draftPayload: {
-        text: `Weekly AI Visibility Radar scored ${latestAudit.overall_mention_rate ?? 0}% mention rate in ${latestAudit.city || "your city"}. Approve to queue a fresh Schema-friendly Google Business Profile clinic update post with direct Book Slot link.`,
-        post_summary: `${clinicName} — OPD & Specialist Consultations in ${latestAudit.city || "your area"}. Instant WhatsApp & online slot confirmation available.`,
-        cta_url: bookingUrl,
-        audit_id: latestAudit.id,
-      },
-      impactSummary: {
-        count: 1,
-        category: "growth",
-        headline: `GEO AI visibility boost draft (${latestAudit.overall_mention_rate ?? 0}% mention rate)`,
-      },
-    });
-    if (res.action === "created") {
-      draftsQueued++;
-      scenarios.push("GRW-4");
+    if (latestAudit && (Number(latestAudit.overall_mention_rate ?? 100) < 60 || Number(latestAudit.readiness_score ?? 100) < 75)) {
+      const res = await upsertDedupedAgentDraft(admin, {
+        organizationId,
+        agentRole: "growth_officer",
+        contextSource: `geo_audit:${latestAudit.id}`,
+        proposedAction: "growth_geo_visibility_post",
+        dedupeKey: `grw_geo_post_${weekKey}`,
+        draftPayload: {
+          text: `Weekly AI Visibility Radar scored ${latestAudit.overall_mention_rate ?? 0}% mention rate in ${latestAudit.city || "your city"}. Approve to queue a fresh Schema-friendly Google Business Profile clinic update post with direct Book Slot link.`,
+          post_summary: `${clinicName} — OPD & Specialist Consultations in ${latestAudit.city || "your area"}. Instant WhatsApp & online slot confirmation available.`,
+          cta_url: bookingUrl,
+          audit_id: latestAudit.id,
+        },
+        impactSummary: {
+          count: 1,
+          category: "growth",
+          headline: `GEO AI visibility boost draft (${latestAudit.overall_mention_rate ?? 0}% mention rate)`,
+        },
+      });
+      if (res.action === "created") {
+        draftsQueued++;
+        scenarios.push("GRW-4");
+      }
     }
   }
 
@@ -340,14 +347,23 @@ export async function runGrowthScanForOrg(
   const labMinIso = new Date(now.getTime() - 115 * 86400000).toISOString();
   const labMaxIso = new Date(now.getTime() - 80 * 86400000).toISOString();
 
-  const { data: oldAbnormalLabs } = await admin
-    .from("patient_documents")
-    .select("id, patient_id, title, created_at, abnormal_count, parsed_summary, patient:patient_profiles(full_name, phone, care_communications_consent)")
-    .eq("organization_id", organizationId)
-    .gt("abnormal_count", 0)
-    .gte("created_at", labMinIso)
-    .lte("created_at", labMaxIso)
-    .limit(50);
+  const [{ data: oldAbnormalLabs }, { data: recentRetests }] = await Promise.all([
+    admin
+      .from("patient_documents")
+      .select("id, patient_id, title, created_at, abnormal_count, parsed_summary, patient:patient_profiles(full_name, phone, care_communications_consent)")
+      .eq("organization_id", organizationId)
+      .gt("abnormal_count", 0)
+      .gte("created_at", labMinIso)
+      .lte("created_at", labMaxIso)
+      .limit(50),
+    admin
+      .from("patient_documents")
+      .select("patient_id")
+      .eq("organization_id", organizationId)
+      .gt("created_at", labMaxIso)
+      .limit(300),
+  ]);
+  const retestedPatientIds = new Set((recentRetests ?? []).map((r) => String(r.patient_id)));
 
   const labRecallList: Array<{
     source_id: string;
@@ -359,6 +375,7 @@ export async function runGrowthScanForOrg(
   }> = [];
 
   for (const doc of (oldAbnormalLabs ?? []) as any[]) {
+    if (retestedPatientIds.has(String(doc.patient_id))) continue;
     const pat = Array.isArray(doc.patient) ? doc.patient[0] : doc.patient;
     const digits = String(pat?.phone ?? "").replace(/\D/g, "").slice(-10);
     if (!digits || pat?.care_communications_consent === false || optOutDigits.has(digits)) continue;
@@ -456,15 +473,17 @@ export async function runGrowthScanForOrg(
       goal_title: string;
     }> = [];
 
+    const seenVitalsPhones = new Set<string>();
     for (const plan of activePlans as any[]) {
       const prof = Array.isArray(plan.patient) ? plan.patient[0] : plan.patient;
       const digits = String(prof?.phone ?? "").replace(/\D/g, "").slice(-10);
-      if (!digits || prof?.care_communications_consent === false || optOutDigits.has(digits)) continue;
-      if (recentlyTouchedDigits.has(digits)) continue;
+      if (!digits || seenVitalsPhones.has(digits) || prof?.care_communications_consent === false || optOutDigits.has(digits)) continue;
+      if (recentlyTouchedDigits.has(digits) || upcomingPatientIds.has(plan.patient_id) || upcomingPhones.has(digits)) continue;
       const accId = accountByDigits.get(digits);
       if (accId && activeAccountSet.has(accId)) continue;
       const dedupeCheck = `vitals_nudge:${plan.id}:${plan.patient_id}`;
       if (sentStageKeys.has(dedupeCheck)) continue;
+      seenVitalsPhones.add(digits);
 
       vitalsNudgeList.push({
         source_id: plan.id,

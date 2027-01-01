@@ -30,12 +30,15 @@ type StoredKycDoc = {
 };
 
 export async function GET() {
-  const { user, organization } = await getWorkspace();
+  const { user, organization, memberRole } = await getWorkspace();
   if (!user) {
     return NextResponse.json({ error: "Authentication required." }, { status: 401 });
   }
   if (!organization?.id) {
     return NextResponse.json({ error: "No active organization." }, { status: 400 });
+  }
+  if (!["owner", "admin"].includes(String(memberRole ?? "").toLowerCase())) {
+    return NextResponse.json({ error: "Only workspace owners or admins can view KYC documents." }, { status: 403 });
   }
 
   const admin = createAdminClient();
@@ -157,7 +160,7 @@ export async function POST(req: NextRequest) {
         {
           organization_id: organization.id,
           docs: nextDocs,
-          status: existing?.status === "approved" ? "approved" : existing?.status || "not_submitted",
+          status: existing?.status === "approved" ? "submitted" : existing?.status || "not_submitted",
           updated_at: nowIso,
         },
         { onConflict: "organization_id" }

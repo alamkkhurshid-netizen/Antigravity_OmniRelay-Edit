@@ -115,6 +115,25 @@ export async function GET(request: Request) {
 
       const isFamilyTarget = Boolean(rem.target_family_member_id && rem.target_phone_e164);
       if (isFamilyTarget) {
+        // TRAI window (09:00-20:59 IST) for third-party family member calls
+        if (ist.totalMinutes < 9 * 60 || ist.totalMinutes >= 21 * 60) return;
+
+        // Re-check family member opt-out status & account paid wallet status
+        const [{ data: famRow }, { data: walletRow }] = await Promise.all([
+          admin
+            .from("patient_family_members")
+            .select("opted_out_at, phone_verified_at")
+            .eq("id", rem.target_family_member_id)
+            .maybeSingle(),
+          admin
+            .from("patient_voice_wallets")
+            .select("total_recharged_paise")
+            .eq("account_id", rem.account_id)
+            .maybeSingle(),
+        ]);
+        if (!famRow || !famRow.phone_verified_at || famRow.opted_out_at) return;
+        if (Number(walletRow?.total_recharged_paise ?? 0) <= 0) return;
+
         const { count: dailyCount } = await admin
           .from("patient_ai_voice_call_runs")
           .select("id", { count: "exact", head: true })
@@ -192,6 +211,15 @@ export async function GET(request: Request) {
       if (!rem || !rem.active || !phoneE164) return;
 
       const isFamilyTarget = Boolean(rem.target_family_member_id && rem.target_phone_e164);
+      if (isFamilyTarget) {
+        if (ist.totalMinutes < 9 * 60 || ist.totalMinutes >= 21 * 60) return;
+        const { data: famRow } = await admin
+          .from("patient_family_members")
+          .select("opted_out_at, phone_verified_at")
+          .eq("id", rem.target_family_member_id)
+          .maybeSingle();
+        if (!famRow || !famRow.phone_verified_at || famRow.opted_out_at) return;
+      }
 
       // Atomic CAS claim prevents concurrent cron sweeps from double-dialing Call 2
       const { data: claimedCall2 } = await admin

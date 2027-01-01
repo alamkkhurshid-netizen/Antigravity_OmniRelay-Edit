@@ -4,6 +4,7 @@ import { isWorkerPaused, recordWorkerPauseAudit } from "@/lib/runtime-controls";
 import { timingSafeTokenEqual } from "@/lib/voice/security";
 import { runAiVisibilityAudit } from "@/lib/geo/audit-engine";
 import { runGrowthScanForOrg } from "@/lib/agents/growth-scanner";
+import { canRunAgentForOrg } from "@/lib/agents/entitlement";
 import { checkFeatureEntitlement } from "@/lib/billing/subscription";
 
 export async function GET(req: Request) {
@@ -34,25 +35,26 @@ export async function GET(req: Request) {
     const supabaseKey = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || "";
     const apiKey = process.env.GEMINI_API_KEY || "";
 
-    if (!systemToken || !phoneNumberId || !founderNumber || !supabaseKey || !apiKey) {
-      return NextResponse.json({ error: "Missing config" }, { status: 500 });
+    if (!supabaseKey) {
+      return NextResponse.json({ error: "Missing Supabase config" }, { status: 500 });
     }
 
     const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL || "", supabaseKey);
+    const sevenDaysAgoIso = new Date(Date.now() - 7 * 86400000).toISOString();
 
     console.log("[Growth Officer] Commencing weekly analytics aggregation...");
 
-    // 2. Aggregate Data Metrics
-    // Get total number of autonomous AI code patches
+    // 2. Aggregate Weekly Data Metrics (last 7 days)
     const { count: ctoFixesCount } = await supabase
       .from('ai_governance_queue')
       .select('*', { count: 'exact', head: true })
-      .eq('status', 'approved');
+      .eq('status', 'approved')
+      .gte('created_at', sevenDaysAgoIso);
 
-    // Get total number of AI customer support interactions (Action Centre Drafts)
     const { count: supportDraftsCount } = await supabase
       .from('ai_agent_drafts')
-      .select('*', { count: 'exact', head: true });
+      .select('*', { count: 'exact', head: true })
+      .gte('created_at', sevenDaysAgoIso);
 
     // 2.5 Weekly AI Visibility Radar Sweep for Geo-Audit Enabled Clinics (skip recently audited in last 6 days)
     let geoClinicsAudited = 0;
@@ -62,6 +64,7 @@ export async function GET(req: Request) {
         .from("organizations")
         .select("id, name, category")
         .eq("geo_audit_enabled", true)
+        .order("created_at", { ascending: true })
         .limit(25);
 
       for (const gOrg of geoOrgs ?? []) {
@@ -85,9 +88,10 @@ export async function GET(req: Request) {
           .maybeSingle();
 
         const addr = (loc?.address as Record<string, string> | null) ?? {};
+        if (!addr.city?.trim()) continue;
         const report = await runAiVisibilityAudit({
           clinicName: String(gOrg.name),
-          city: addr.city || "Kolkata",
+          city: addr.city.trim(),
           locality: addr.line1 || "",
           specialty: String(gOrg.category || "Specialty Clinic"),
           competitors: [],
@@ -117,14 +121,25 @@ export async function GET(req: Request) {
           engine_status: report.engineStatus,
           summary_text: report.summaryText,
         });
-        await runGrowthScanForOrg(supabase, String(gOrg.id)).catch(() => null);
+        const growthAccess = await canRunAgentForOrg(supabase, String(gOrg.id), "growth_officer_agent");
+        if (growthAccess.allowed) {
+          await runGrowthScanForOrg(supabase, String(gOrg.id)).catch(() => null);
+        }
         geoClinicsAudited += 1;
       }
     } catch (geoErr) {
       console.warn("[Growth Officer] Weekly GEO sweep skipped:", geoErr);
     }
 
-    // 3. Formulate the Strategy Prompt using live Gemini fallback resolver
+    // 3. Optional Founder Weekly Brief (skip cleanly if WA/Gemini env vars are unset)
+    if (!systemToken || !phoneNumberId || !founderNumber || !apiKey) {
+      return NextResponse.json({
+        status: "success",
+        geoClinicsAudited,
+        founderBriefSkipped: "Missing FOUNDER_WHATSAPP_NUMBER / WHATSAPP / GEMINI env vars",
+      });
+    }
+
     const { fetchWithGeminiFallback } = await import("@/lib/ai/model-resolver");
     const prompt = `
       You are the Synthycon "Growth & Strategy Officer" Agent.

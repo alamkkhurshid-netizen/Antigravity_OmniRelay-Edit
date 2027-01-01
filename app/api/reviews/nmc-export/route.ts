@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireClinicMember } from "@/lib/workspace";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { checkFeatureEntitlement } from "@/lib/billing/subscription";
 import { NO_STORE_HEADERS } from "@/lib/patient/security";
 import { isWithinIstQuietHours } from "@/lib/reviews/dispatcher";
 
@@ -21,6 +22,14 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: gate.error }, { status: gate.status, headers: NO_STORE_HEADERS });
   }
   const { organization } = gate;
+
+  const revEnt = await checkFeatureEntitlement(organization.id, "google_reviews_enabled").catch(() => null);
+  if (!revEnt?.allowed) {
+    return NextResponse.json(
+      { error: revEnt?.reason || "NMC/GEO compliance export requires Reviews & Growth access.", code: "UPGRADE_REQUIRED" },
+      { status: 402, headers: NO_STORE_HEADERS }
+    );
+  }
   const format = new URL(request.url).searchParams.get("format") || "json";
 
   const admin = createAdminClient();

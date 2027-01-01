@@ -791,7 +791,7 @@ export async function checkOrganizationQuota(
 
   const { data: ent } = await admin
     .from("entitlements")
-    .select("plan_id, status, max_workspaces, max_seats, conversations_quota")
+    .select("plan_id, status, trial_ends_at, grace_ends_at, max_workspaces, max_seats, conversations_quota")
     .eq("organization_id", organizationId)
     .maybeSingle();
 
@@ -804,6 +804,24 @@ export async function checkOrganizationQuota(
       limit: 0,
       planId: planKey,
       reason: "Workspace subscription is suspended or unprovisioned. Check Billing to reactivate.",
+    };
+  }
+  if (ent.status === "trialing" && ent.trial_ends_at && new Date(ent.trial_ends_at).getTime() < Date.now()) {
+    return {
+      allowed: false,
+      current: 0,
+      limit: 0,
+      planId: planKey,
+      reason: "Your 7-day free trial expired. Activate a subscription plan in Billing to continue.",
+    };
+  }
+  if (ent.status === "past_due" && ent.grace_ends_at && new Date(ent.grace_ends_at).getTime() < Date.now()) {
+    return {
+      allowed: false,
+      current: 0,
+      limit: 0,
+      planId: planKey,
+      reason: "Grace period ended for overdue invoice. Please renew in Billing to restore access.",
     };
   }
 

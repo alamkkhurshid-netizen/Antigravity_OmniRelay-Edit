@@ -189,7 +189,7 @@ export async function POST(request: Request) {
       phoneE164: targetPhone,
       reminder: rem,
       callStage: 1,
-      simulateSandbox: Boolean(body.simulateSandbox),
+      simulateSandbox: isLivePatientVoiceCallsEnabled() ? false : Boolean(body.simulateSandbox),
       ownerDisplayName: rem.target_family_member_id ? (account.full_name || rem.caller_display_name) : null,
     });
 
@@ -320,7 +320,30 @@ export async function PATCH(request: Request) {
   }
 
   const updates: Record<string, unknown> = { updated_at: new Date().toISOString() };
-  if (typeof body.active === "boolean") updates.active = body.active;
+  if (typeof body.active === "boolean") {
+    if (body.active === true) {
+      const { data: existingRem } = await admin
+        .from("patient_ai_voice_reminders")
+        .select("target_family_member_id")
+        .eq("id", id)
+        .eq("account_id", account.id)
+        .maybeSingle();
+      if (existingRem?.target_family_member_id) {
+        const { data: fam } = await admin
+          .from("patient_family_members")
+          .select("opted_out_at, full_name")
+          .eq("id", existingRem.target_family_member_id)
+          .maybeSingle();
+        if (fam?.opted_out_at) {
+          return NextResponse.json(
+            { error: `${fam.full_name || "Family member"} opted out of AI calls and cannot be reactivated.` },
+            { status: 400, headers: NO_STORE_HEADERS }
+          );
+        }
+      }
+    }
+    updates.active = body.active;
+  }
   if (typeof body.scheduleTime === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(body.scheduleTime)) {
     updates.schedule_time = body.scheduleTime;
   }

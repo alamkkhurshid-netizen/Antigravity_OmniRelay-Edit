@@ -145,18 +145,12 @@ export async function POST(request: Request) {
             { status: 403 }
           );
         }
-        const { data: claimed, error: claimErr } = await db
-          .from("network_doctors")
-          .update({
-            user_id: user.id,
-            claim_status: "claimed",
-            updated_at: new Date().toISOString(),
-          })
-          .eq("id", byReg.id)
-          .select("*")
-          .single();
-        if (claimErr) return NextResponse.json({ error: claimErr.message }, { status: 409 });
-        return NextResponse.json({ ok: true, doctor: claimed });
+        return NextResponse.json(
+          {
+            error: `Doctor ID ${regCode} already exists without a verified WhatsApp number. Ask your clinic admin to add your WhatsApp phone in Clinic Operations before claiming.`,
+          },
+          { status: 403 }
+        );
       }
     }
 
@@ -207,7 +201,10 @@ export async function POST(request: Request) {
 
     const otpCode = String(crypto.randomInt(100000, 1000000));
     const expiresAt = Date.now() + 10 * 60 * 1000;
-    const secret = process.env.SUPABASE_SECRET_KEY || process.env.SANDBOX_SIGNING_SECRET || "synthycon-reg-claim";
+    const secret = process.env.SUPABASE_SECRET_KEY || process.env.SANDBOX_SIGNING_SECRET;
+    if (!secret) {
+      return NextResponse.json({ error: "Server signing secret is not configured." }, { status: 500 });
+    }
     const sig = crypto
       .createHmac("sha256", secret)
       .update(`${user.id}:${doc.id}:${regCode}:${otpCode}:${expiresAt}`)
@@ -245,12 +242,17 @@ export async function POST(request: Request) {
     if (!Number.isFinite(expiresAt) || expiresAt < Date.now()) {
       return NextResponse.json({ error: "OTP expired. Please request a new code." }, { status: 400 });
     }
-    const secret = process.env.SUPABASE_SECRET_KEY || process.env.SANDBOX_SIGNING_SECRET || "synthycon-reg-claim";
+    const secret = process.env.SUPABASE_SECRET_KEY || process.env.SANDBOX_SIGNING_SECRET;
+    if (!secret) {
+      return NextResponse.json({ error: "Server signing secret is not configured." }, { status: 500 });
+    }
     const expectedSig = crypto
       .createHmac("sha256", secret)
       .update(`${user.id}:${docId}:${regCode}:${otp}:${expiresAt}`)
       .digest("hex");
-    if (sig !== expectedSig) {
+    const sigBuf = Buffer.from(sig, "utf8");
+    const expBuf = Buffer.from(expectedSig, "utf8");
+    if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
       return NextResponse.json({ error: "Invalid 6-digit OTP code." }, { status: 400 });
     }
 

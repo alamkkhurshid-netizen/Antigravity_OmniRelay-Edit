@@ -315,7 +315,7 @@ export async function runAbandonedBookingRecovery(admin: SupabaseClient) {
         "https://130.210.29.75.sslip.io"
       ).replace(/\/+$/, "");
       const voiceSecret = (process.env.VOICE_ENGINE_API_KEY || process.env.VOICE_SERVER_SECRET || "").trim();
-      await fetch(`${voiceAgentUrl}/api/outbound-booking-recovery`, {
+      const resp = await fetch(`${voiceAgentUrl}/api/outbound-booking-recovery`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -323,7 +323,7 @@ export async function runAbandonedBookingRecovery(admin: SupabaseClient) {
         },
         body: JSON.stringify({ organizationId: orgId, phone: rawPhone, sessionId: vc.id, source: "voice_dropoff" }),
       }).catch(() => null);
-      summary.voice_dropoff_voice_queued++;
+      if (resp?.ok) summary.voice_dropoff_voice_queued++;
     }
   }
 
@@ -351,6 +351,26 @@ export async function runAbandonedBookingRecovery(admin: SupabaseClient) {
       doctor_name: string | null;
       branch_name: string | null;
     }>) {
+      const voiceEnt = await checkFeatureEntitlement(offer.organization_id, "voice_ai_agent").catch(() => null);
+      if (!voiceEnt?.allowed) continue;
+
+      const last10 = String(offer.patient_phone || "").replace(/\D/g, "").slice(-10);
+      if (last10.length === 10) {
+        const { data: optedOut } = await admin
+          .from("communication_opt_outs")
+          .select("id")
+          .eq("organization_id", offer.organization_id)
+          .eq("channel", "whatsapp")
+          .in("scope", ["all", "care"])
+          .ilike("address", `%${last10}`)
+          .limit(1)
+          .maybeSingle();
+        if (optedOut?.id) {
+          await admin.from("slot_backfill_offers").update({ stage: 4 }).eq("id", offer.id);
+          continue;
+        }
+      }
+
       if (offer.resource_id) {
         const { data: taken } = await admin
           .from("appointments")
@@ -382,7 +402,7 @@ export async function runAbandonedBookingRecovery(admin: SupabaseClient) {
         "https://130.210.29.75.sslip.io"
       ).replace(/\/+$/, "");
       const voiceSecret = (process.env.VOICE_ENGINE_API_KEY || process.env.VOICE_SERVER_SECRET || "").trim();
-      await fetch(`${voiceAgentUrl}/api/outbound-booking-recovery`, {
+      const resp = await fetch(`${voiceAgentUrl}/api/outbound-booking-recovery`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -397,7 +417,7 @@ export async function runAbandonedBookingRecovery(admin: SupabaseClient) {
           source: "slot_backfill",
         }),
       }).catch(() => null);
-      summary.backfill_voice_queued++;
+      if (resp?.ok) summary.backfill_voice_queued++;
     }
   }
 

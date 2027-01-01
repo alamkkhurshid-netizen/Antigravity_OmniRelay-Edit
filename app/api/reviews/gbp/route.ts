@@ -17,6 +17,14 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: gate.error }, { status: gate.status, headers: NO_STORE_HEADERS });
   }
   const { organization } = gate;
+
+  const geoEnt = await checkFeatureEntitlement(organization.id, "geo_ai_growth").catch(() => null);
+  if (!geoEnt?.allowed) {
+    return NextResponse.json(
+      { error: geoEnt?.reason || "Google Business Profile AI Inbox requires the GEO add-on or Specialty Flagship plan.", code: "UPGRADE_REQUIRED" },
+      { status: 402, headers: NO_STORE_HEADERS }
+    );
+  }
   const admin = createAdminClient();
   const locationId = new URL(request.url).searchParams.get("locationId")?.trim() || "";
 

@@ -805,18 +805,22 @@ export async function resolveAgentDraft(
         .limit(1)
         .maybeSingle();
 
-      if (loc?.id && payload.post_summary) {
-        await admin.from("gbp_local_posts").insert({
-          organization_id: draft.organization_id,
-          location_id: loc.id,
-          topic_type: "STANDARD",
-          summary: String(payload.post_summary),
-          call_to_action_type: "BOOK",
-          call_to_action_url: String(payload.cta_url || "https://synthycon.com"),
-          scheduled_for: new Date().toISOString(),
-          status: "scheduled",
-          created_by: gate.user.id,
-        });
+      if (!loc?.id || !payload.post_summary) {
+        return await rollbackDraft("No active clinic location or post summary available to schedule GBP post.");
+      }
+      const { error: postErr } = await admin.from("gbp_local_posts").insert({
+        organization_id: draft.organization_id,
+        location_id: loc.id,
+        topic_type: "STANDARD",
+        summary: String(payload.post_summary),
+        call_to_action_type: "BOOK",
+        call_to_action_url: String(payload.cta_url || "https://synthycon.com"),
+        scheduled_for: new Date().toISOString(),
+        status: "scheduled",
+        created_by: gate.user.id,
+      });
+      if (postErr) {
+        return await rollbackDraft(`Could not schedule GBP post: ${postErr.message}`);
       }
       summaryMessage = "Scheduled Google Business Profile visibility update post.";
     }

@@ -16,6 +16,23 @@ export async function POST(req: Request) {
       .eq("id", organization.id)
       .single();
 
+    const { data: ent } = await supabase
+      .from("entitlements")
+      .select("status, trial_ends_at")
+      .eq("organization_id", organization.id)
+      .maybeSingle();
+
+    const inactive =
+      !ent ||
+      ["suspended", "cancelled", "expired"].includes(String(ent.status)) ||
+      (ent.status === "trialing" && ent.trial_ends_at && new Date(ent.trial_ends_at).getTime() < Date.now());
+    if (inactive) {
+      return NextResponse.json(
+        { success: false, error: "Workspace subscription is inactive or expired." },
+        { status: 402 }
+      );
+    }
+
     if (!orgData?.premium_support_agent_active) {
       return NextResponse.json(
         {
@@ -109,12 +126,17 @@ Return valid JSON only:
       draft_payload?: Record<string, unknown>;
     };
 
+    const ALLOWED_ROLES = new Set(["Customer Support"]);
+    const ALLOWED_ACTIONS = new Set(["send_whatsapp_message"]);
+    const safeRole = ALLOWED_ROLES.has(String(aiDecision.agent_role)) ? String(aiDecision.agent_role) : "Customer Support";
+    const safeAction = ALLOWED_ACTIONS.has(String(aiDecision.proposed_action)) ? String(aiDecision.proposed_action) : "send_whatsapp_message";
+
     const admin = createAdminClient();
     await admin.from("ai_agent_drafts").insert({
       organization_id: organization.id,
-      agent_role: aiDecision.agent_role || "Customer Support",
+      agent_role: safeRole,
       context_source: `${body.source ?? "whatsapp"}:${Date.now()}`,
-      proposed_action: aiDecision.proposed_action || "send_whatsapp_message",
+      proposed_action: safeAction,
       draft_payload: {
         ...(aiDecision.draft_payload ?? {}),
         recipient_phone: body.payload?.customer_phone || aiDecision.draft_payload?.recipient_phone,
