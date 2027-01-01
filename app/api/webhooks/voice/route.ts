@@ -450,21 +450,29 @@ export async function POST(req: NextRequest) {
       case "outbound.reminder_cancelled": {
         const apptId = data?.appointment_id;
         const followupId = data?.followup_id;
+        let didCancel = false;
+        let cancelFailureReason: string | null = null;
         if (apptId && apptId !== "app_default" && UUID_RE.test(String(apptId)) && orgId) {
           const { data: cancelRes, error: cancelErr } = await supabaseAdmin.rpc(
             "patient_cancel_appointment_atomic",
             {
               p_organization_id: orgId,
               p_appointment_id: String(apptId),
-              p_actor_type: "voice_agent",
+              p_actor_type: "customer",
               p_source: "outbound_voice_reminder",
               p_note: "[Voice AI Outbound] Patient cancelled slot during reminder call.",
             }
           );
-          const cancelObj = (cancelRes || {}) as { cancelled?: boolean; reason?: string };
+          const cancelObj = (cancelRes || {}) as {
+            cancelled?: boolean;
+            already_cancelled?: boolean;
+            reason?: string;
+          };
           if (cancelErr) {
+            cancelFailureReason = cancelErr.message;
             console.warn("[Voice Webhook] Cancel RPC blocked/failed:", cancelErr.message);
-          } else if (cancelObj.cancelled) {
+          } else if (cancelObj.cancelled === true) {
+            didCancel = true;
             await Promise.allSettled([
               processBookingRefundForAppointment(supabaseAdmin, String(apptId)),
               notifyStaffAndDoctorBookingEmail(supabaseAdmin, {
@@ -478,10 +486,12 @@ export async function POST(req: NextRequest) {
                 appointmentId: String(apptId),
               }),
             ]);
+          } else if (!cancelObj.already_cancelled) {
+            cancelFailureReason = cancelObj.reason || "cancel_rejected";
           }
         }
-        if (followupId && orgId) {
-          await supabaseAdmin
+        if (didCancel && followupId && UUID_RE.test(String(followupId)) && orgId) {
+          const { error: fuErr } = await supabaseAdmin
             .from("patient_followups")
             .update({
               status: "cancelled",
@@ -491,8 +501,11 @@ export async function POST(req: NextRequest) {
             })
             .eq("id", followupId)
             .eq("organization_id", orgId);
+          if (fuErr) {
+            console.warn("[Voice Webhook] Failed to update followup on cancel:", fuErr.message);
+          }
         }
-        if (orgId) {
+        if (didCancel && orgId) {
           await notifyOrgAdmins(supabaseAdmin, orgId, {
             notification_type: "task_updated",
             priority: "normal",
@@ -502,6 +515,17 @@ export async function POST(req: NextRequest) {
             entity_type: "voice_appointment_reminder",
             entity_id: apptId || null,
             escalation_level: 0,
+          });
+        } else if (cancelFailureReason && orgId) {
+          await notifyOrgAdmins(supabaseAdmin, orgId, {
+            notification_type: "serious_action",
+            priority: "high",
+            title: `Cancellation Blocked: ${data?.patient_name || "Patient"}`,
+            body: `Patient requested cancellation on reminder call, but appointment stayed active (${cancelFailureReason}). Please review with desk.`,
+            href: "/app/appointments",
+            entity_type: "voice_appointment_reminder",
+            entity_id: apptId || null,
+            escalation_level: 1,
           });
         }
         break;
