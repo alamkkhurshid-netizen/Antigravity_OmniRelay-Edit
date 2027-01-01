@@ -138,7 +138,7 @@ EXCEPTION WHEN exclusion_violation THEN
 END;
 $function$;
 
-﻿CREATE OR REPLACE FUNCTION public.book_express_slot(p_organization_id uuid, p_branch_id uuid DEFAULT NULL::uuid, p_resource_id uuid DEFAULT NULL::uuid, p_location_id uuid DEFAULT NULL::uuid, p_service_id uuid DEFAULT NULL::uuid, p_starts_at timestamp with time zone DEFAULT NULL::timestamp with time zone, p_customer_name text DEFAULT NULL::text, p_customer_phone text DEFAULT NULL::text, p_customer_age integer DEFAULT NULL::integer, p_patient_relationship text DEFAULT 'self'::text, p_payment_mode text DEFAULT 'pay_at_location'::text, p_conversation_id uuid DEFAULT NULL::uuid, p_allow_fall_forward boolean DEFAULT true, p_source text DEFAULT 'whatsapp'::text)
+CREATE OR REPLACE FUNCTION public.book_express_slot(p_organization_id uuid, p_branch_id uuid DEFAULT NULL::uuid, p_resource_id uuid DEFAULT NULL::uuid, p_location_id uuid DEFAULT NULL::uuid, p_service_id uuid DEFAULT NULL::uuid, p_starts_at timestamp with time zone DEFAULT NULL::timestamp with time zone, p_customer_name text DEFAULT NULL::text, p_customer_phone text DEFAULT NULL::text, p_customer_age integer DEFAULT NULL::integer, p_patient_relationship text DEFAULT 'self'::text, p_payment_mode text DEFAULT 'pay_at_location'::text, p_conversation_id uuid DEFAULT NULL::uuid, p_allow_fall_forward boolean DEFAULT true, p_source text DEFAULT 'whatsapp'::text)
  RETURNS jsonb
  LANGUAGE plpgsql
  SECURITY DEFINER
