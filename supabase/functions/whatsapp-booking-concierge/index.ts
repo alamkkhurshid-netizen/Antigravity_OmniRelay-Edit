@@ -1124,33 +1124,50 @@ Deno.serve(async (req) => {
       daysAhead = dow === 6 ? 7 : ((6 - dow + 7) % 7) || 1;
     }
     const targetIst = new Date(Date.UTC(nowIst.getUTCFullYear(), nowIst.getUTCMonth(), nowIst.getUTCDate() + daysAhead, 8, 30, 0) - istOffsetMs);
-    const endsAt = new Date(targetIst.getTime() + 30 * 60_000);
     const patientName = context.patient_profile?.full_name || context.booking_contact_name || "Valued Patient";
-    const pkgRef = `PKG-${crypto.randomUUID().slice(0, 6).toUpperCase()}`;
 
-    const insertPayload: Record<string, unknown> = {
-      organization_id: message.organization_id,
-      customer_name: patientName,
-      customer_phone: contactPhone,
-      starts_at: targetIst.toISOString(),
-      ends_at: endsAt.toISOString(),
-      status: "confirmed",
-      source: "whatsapp",
-      notes: `[1-Click WhatsApp Package] ${pkgInfo.name} (₹${pkgInfo.priceInr}) · Ref ${pkgRef}`,
-    };
-    if (defaultLoc?.id) insertPayload.location_id = defaultLoc.id;
-    if (defaultRes?.id) insertPayload.resource_id = defaultRes.id;
-    if (defaultSvc?.id) insertPayload.service_id = defaultSvc.id;
-
-    const { error: bookErr } = await db.from("appointments").insert(insertPayload);
-    if (bookErr) {
-      console.error("1-click package booking insert failed:", bookErr);
+    if (!defaultLoc?.id || !defaultRes?.id || !defaultSvc?.id) {
       await send(`We received your request for ${pkgInfo.name}. Our team at ${clinicName} will confirm your exact morning slot shortly.`);
       await update("welcome", identityContext());
-      return json({ ok: false, error: bookErr.message });
+      return json({ ok: false, error: "missing_booking_defaults" });
     }
 
-    const slotLabel = fullAppointment(targetIst.toISOString(), String(defaultLoc?.timezone || "Asia/Kolkata"));
+    const { data: bookRes, error: bookErr } = await db.rpc("book_express_slot", {
+      p_organization_id: message.organization_id,
+      p_branch_id: defaultLoc.id,
+      p_resource_id: defaultRes.id,
+      p_location_id: defaultLoc.id,
+      p_service_id: defaultSvc.id,
+      p_starts_at: targetIst.toISOString(),
+      p_customer_name: patientName,
+      p_customer_phone: contactPhone,
+      p_customer_age: null,
+      p_patient_relationship: "self",
+      p_payment_mode: "pay_at_location",
+      p_conversation_id: message.conversation_id,
+      p_allow_fall_forward: true,
+      p_source: "whatsapp",
+    });
+
+    const booked = (bookRes || {}) as {
+      ok?: boolean;
+      booking_reference?: string;
+      starts_at?: string;
+      message?: string;
+    };
+    if (bookErr || !booked.ok) {
+      console.error("1-click package booking RPC failed:", bookErr?.message || booked.message);
+      await send(
+        booked.message ||
+          `We received your request for ${pkgInfo.name}. Our team at ${clinicName} will confirm your exact morning slot shortly.`
+      );
+      await update("welcome", identityContext());
+      return json({ ok: false, error: bookErr?.message || booked.message || "pkg_booking_failed" });
+    }
+
+    const pkgRef = String(booked.booking_reference || `PKG-${crypto.randomUUID().slice(0, 6).toUpperCase()}`);
+    const bookedStartIso = String(booked.starts_at || targetIst.toISOString());
+    const slotLabel = fullAppointment(bookedStartIso, String(defaultLoc?.timezone || "Asia/Kolkata"));
     const prepNoteLine = pkgInfo.fastingNote || "Please arrive 10 minutes early for your appointment.";
     await sendButtons(
       `✅ *Package Slot Confirmed* — ${patientName}\n*${pkgInfo.name}* (${pkgInfo.priceInr}/-)\n${slotLabel}\n\nBooking Ref: ${pkgRef}\n\nNote: ${prepNoteLine}`,
