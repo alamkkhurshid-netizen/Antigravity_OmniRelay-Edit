@@ -71,14 +71,18 @@ export async function notifyRefundAdmins(
  */
 export async function processBookingRefundForAppointment(
   admin: SupabaseClient,
-  appointmentId: string
+  appointmentId: string,
+  expectedOrganizationId?: string
 ): Promise<RefundExecutionResult> {
-  const { data: payRow } = await admin
+  let payQuery = admin
     .from("booking_payments")
     .select("id, organization_id, appointment_id, provider, settlement_mode, settled_to_account, provider_order_id, provider_payment_id, amount_paise, status")
     .eq("appointment_id", appointmentId)
-    .in("status", ["paid", "refund_pending"])
-    .maybeSingle();
+    .in("status", ["paid", "refund_pending"]);
+  if (expectedOrganizationId) {
+    payQuery = payQuery.eq("organization_id", expectedOrganizationId);
+  }
+  const { data: payRow } = await payQuery.maybeSingle();
 
   if (!payRow) {
     return { handled: false, status: "skipped", message: "No paid online transaction for appointment." };
@@ -305,8 +309,8 @@ export async function processBookingRefundForAppointment(
 
     if (isInstantSuccess) {
       const [payUpd, apptUpd] = await Promise.all([
-        admin.from("booking_payments").update({ status: "refunded", updated_at: new Date().toISOString() }).eq("id", payRow.id),
-        admin.from("appointments").update({ payment_status: "refunded", updated_at: new Date().toISOString() }).eq("id", appointmentId),
+        admin.from("booking_payments").update({ status: "refunded", updated_at: new Date().toISOString() }).eq("id", payRow.id).eq("organization_id", payRow.organization_id),
+        admin.from("appointments").update({ payment_status: "refunded", updated_at: new Date().toISOString() }).eq("id", appointmentId).eq("organization_id", payRow.organization_id),
       ]);
       if (payUpd.error) console.warn("[Cashfree Refund] booking_payments update error:", payUpd.error.message);
       if (apptUpd.error) console.warn("[Cashfree Refund] appointments update error:", apptUpd.error.message);

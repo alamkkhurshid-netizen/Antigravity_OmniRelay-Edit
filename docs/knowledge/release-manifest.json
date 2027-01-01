@@ -11,14 +11,15 @@
         "Care Pass Voice Reminders R2",
         "Redesigned Appointment & Patient Drawers (e75d358)",
         "Anti-Slop CRM Hardening",
-        "Copilot Durable Replay Fail-Closed Guard"
+        "Copilot Durable Replay Fail-Closed Guard",
+        "Clinic Copilot 17 Extended Executable Actions (Dual GO)"
       ],
       "guide_articles": [
         "crm-2027-01-01-updates",
         "quick-actions-command-bar"
       ],
       "rag_impact": "guide_only",
-      "verified_by": ["typecheck", "tsx --test", "guide-coverage.test.mjs", "omni-relay-guide.test.mjs", "clinic-copilot.test.mjs", "knowledge:release-gate"]
+      "verified_by": ["typecheck", "npx tsx --test (45/45)", "Santa Method Round 3 Dual GO (code-reviewer + security-reviewer)", "knowledge:release-gate"]
     },
     {
       "id": "2026-12-27-jan1-production-release-remediation",

@@ -15,7 +15,27 @@ export type CopilotExecutableAction =
   | "approve_agent_draft"
   | "reject_agent_draft"
   | "dispatch_doctor_roster"
-  | "schedule_patient_followup";
+  | "schedule_patient_followup"
+  // Wave 1 (Tier 1 — Daily Clinic Execution)
+  | "bulk_reschedule_doctor_date"
+  | "create_appointment"
+  | "update_appointment_status"
+  | "manage_voice_reminder"
+  | "send_patient_message"
+  | "trigger_voice_call"
+  // Wave 2 (Tier 2 — Ops, Queue, Campaigns & Schedule)
+  | "decide_booking_request"
+  | "manage_care_task"
+  | "ops_recovery_action"
+  | "send_recall_or_review_campaign"
+  | "update_schedule_rule"
+  // Wave 3 (Tier 3 — Reviews, GEO, Vaccines, KB/Fees, Billing & Kill-Switches)
+  | "reply_gbp_review"
+  | "geo_or_report_action"
+  | "schedule_vaccine_followup"
+  | "upsert_knowledge_or_fee"
+  | "payment_or_refund_action"
+  | "toggle_service_control";
 
 export interface SignedCopilotProposalData {
   organizationId: string;
@@ -123,10 +143,27 @@ export function verifyCopilotProposal(params: {
   return { ok: true, data: parsed };
 }
 
+const MAX_CONSUMED_KEYS = 5000;
+
+function recordConsumedKey(replayKey: string, expiresAt: number): void {
+  if (consumedKeys.size >= MAX_CONSUMED_KEYS) {
+    const now = Date.now();
+    for (const [k, exp] of consumedKeys.entries()) {
+      if (exp < now) consumedKeys.delete(k);
+    }
+    if (consumedKeys.size >= MAX_CONSUMED_KEYS) {
+      const oldestKey = consumedKeys.keys().next().value;
+      if (oldestKey) consumedKeys.delete(oldestKey);
+    }
+  }
+  consumedKeys.set(replayKey, expiresAt);
+}
+
 export async function claimCopilotProposalAtomically(
   data: SignedCopilotProposalData,
   options?: { failClosed?: boolean }
 ): Promise<boolean> {
+  const failClosed = options?.failClosed ?? true;
   const replayKey = `${data.organizationId}:${data.idempotencyKey}`;
   if (consumedKeys.has(replayKey)) return false;
   try {
@@ -139,23 +176,26 @@ export async function claimCopilotProposalAtomically(
       p_action: data.actionType,
       p_expires_at: new Date(data.expiresAt).toISOString(),
     });
-    if (!error && claimed === false) return false;
     if (!error && claimed === true) {
-      consumedKeys.set(replayKey, data.expiresAt || Date.now() + PROPOSAL_TTL_MS);
+      recordConsumedKey(replayKey, data.expiresAt || Date.now() + PROPOSAL_TTL_MS);
       return true;
     }
+    if (!error && claimed === false) return false;
     if (error) {
       console.error("[CopilotProposal] Durable claim RPC error:", error.message);
-      if (options?.failClosed) return false;
+      if (failClosed) return false;
+    } else if (failClosed) {
+      console.error("[CopilotProposal] Durable claim RPC returned non-boolean value:", typeof claimed);
+      return false;
     }
   } catch (err) {
     console.error("[CopilotProposal] Durable claim exception:", err instanceof Error ? err.message : String(err));
-    if (options?.failClosed) return false;
+    if (failClosed) return false;
   }
-  consumedKeys.set(replayKey, data.expiresAt || Date.now() + PROPOSAL_TTL_MS);
+  recordConsumedKey(replayKey, data.expiresAt || Date.now() + PROPOSAL_TTL_MS);
   return true;
 }
 
 export function markCopilotProposalConsumed(organizationId: string, idempotencyKey: string) {
-  consumedKeys.set(`${organizationId}:${idempotencyKey}`, Date.now() + PROPOSAL_TTL_MS);
+  recordConsumedKey(`${organizationId}:${idempotencyKey}`, Date.now() + PROPOSAL_TTL_MS);
 }

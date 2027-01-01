@@ -14,6 +14,11 @@ import {
 } from "@/lib/quick-actions/engine";
 import { createKnowledgeEmbedding, vectorLiteral } from "@/lib/rag-embeddings";
 import { fetchPeriodSummary, type ReportGranularity } from "@/lib/reports/period-summary";
+import {
+  EXTENDED_COPILOT_TOOL_DECLARATIONS,
+  EXTENDED_COPILOT_TOOL_NAMES,
+  executeExtendedCopilotProposalTool,
+} from "@/lib/copilot/extended-tools";
 
 export interface CopilotActorContext {
   admin: SupabaseClient;
@@ -514,6 +519,7 @@ export const COPILOT_TOOL_DECLARATIONS = [
       required: ["patientId", "followUpDays"],
     },
   },
+  ...EXTENDED_COPILOT_TOOL_DECLARATIONS,
 ];
 
 export async function executeCopilotTool(
@@ -2241,6 +2247,10 @@ export async function executeCopilotTool(
         preview
       ),
     };
+  }
+
+  if (EXTENDED_COPILOT_TOOL_NAMES.has(toolName)) {
+    return executeExtendedCopilotProposalTool(ctx, entities, toolName, args);
   }
 
   return { output: { error: `Unknown tool: ${toolName}` } };

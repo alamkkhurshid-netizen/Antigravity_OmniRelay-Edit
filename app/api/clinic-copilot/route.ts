@@ -11,6 +11,12 @@ import {
   type CopilotPendingProposal,
 } from "@/lib/copilot/clinic-tools";
 import {
+  ADMIN_ONLY_EXTENDED_ACTIONS,
+  EXTENDED_EXECUTABLE_ACTIONS,
+  OWNER_ONLY_EXTENDED_ACTIONS,
+  executeConfirmedExtendedAction,
+} from "@/lib/copilot/extended-executors";
+import {
   claimCopilotProposalAtomically,
   markCopilotProposalConsumed,
   verifyCopilotProposal,
@@ -92,7 +98,7 @@ interface GeminiContent {
 
 export async function POST(request: Request) {
   try {
-    const { organization, user, isVisitingDoctorOnly, doctorProfile, memberRole } = await getWorkspace();
+    const { supabase: userSupabase, organization, user, isVisitingDoctorOnly, doctorProfile, memberRole } = await getWorkspace();
     if (!user) {
       return NextResponse.json({ error: "Sign in required." }, { status: 401 });
     }
@@ -150,18 +156,24 @@ export async function POST(request: Request) {
       }
 
       const { actionType, payload, idempotencyKey } = verification.data;
-      if (ADMIN_ONLY_COPILOT_ACTIONS.has(actionType) && !isOwnerOrAdmin) {
+      const isOwner = !isVisitingDoctorOnly && String(memberRole ?? "").toLowerCase() === "owner";
+      if (OWNER_ONLY_EXTENDED_ACTIONS.has(actionType) && !isOwner) {
+        return NextResponse.json(
+          { error: "Strictly Clinic Owner permission is required for this action." },
+          { status: 403 }
+        );
+      }
+      if ((ADMIN_ONLY_COPILOT_ACTIONS.has(actionType) || ADMIN_ONLY_EXTENDED_ACTIONS.has(actionType)) && !isOwnerOrAdmin) {
         return NextResponse.json(
           { error: "Clinic Owner or Admin permission is required for this action." },
           { status: 403 }
         );
       }
 
-      const claimed = await claimCopilotProposalAtomically(verification.data);
-      if (!claimed) {
+      if (actionType === "bulk_reschedule_doctor_date" && !isOwnerOrAdmin && !isVisitingDoctorOnly) {
         return NextResponse.json(
-          { error: "This confirmation card was already executed." },
-          { status: 409 }
+          { error: "Clinic Owner, Admin, or Visiting Doctor permission is required for bulk rescheduling." },
+          { status: 403 }
         );
       }
 
@@ -181,6 +193,16 @@ export async function POST(request: Request) {
         if (!doctorScopedId) {
           return NextResponse.json({ error: "Visiting doctor chamber link missing." }, { status: 403 });
         }
+      }
+
+      const claimed = await claimCopilotProposalAtomically(verification.data, {
+        failClosed: true,
+      });
+      if (!claimed) {
+        return NextResponse.json(
+          { error: "This confirmation card was already executed or replay protection is temporarily unavailable." },
+          { status: 409 }
+        );
       }
 
       // 1. Standard Quick Actions Execution
@@ -242,6 +264,7 @@ export async function POST(request: Request) {
           await admin
             .from("reminder_events")
             .update({ status: "cancelled", updated_at: nowIso })
+            .eq("organization_id", orgId)
             .eq("appointment_id", apptId)
             .eq("status", "scheduled");
 
@@ -527,6 +550,25 @@ export async function POST(request: Request) {
             summaryText: `Follow-up scheduled for ${patient.full_name}: ${autoRes.followupDeduplicated ? "Existing queue updated" : "Day N-1 AI Call queued"}${autoRes.reminderCreated ? " · WA queued" : ""}${autoRes.labReminderCreated ? " · Lab prep WA queued" : ""}.${warnNote}`,
           },
         });
+      }
+
+      if (EXTENDED_EXECUTABLE_ACTIONS.has(actionType)) {
+        const extRes = await executeConfirmedExtendedAction(
+          {
+            admin,
+            userSupabase,
+            organizationId: orgId,
+            organizationName: orgName,
+            userId: user.id,
+            isOwnerOrAdmin,
+            isOwner,
+            isVisitingDoctorOnly,
+            doctorScopedId,
+          },
+          actionType,
+          payload
+        );
+        return NextResponse.json(extRes.body, { status: extRes.status });
       }
 
       return NextResponse.json({ error: "Unsupported confirmed action type." }, { status: 400 });
