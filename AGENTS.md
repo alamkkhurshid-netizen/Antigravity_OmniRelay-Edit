@@ -32,3 +32,18 @@ Do NOT rely solely on file-regex tests (`assert.match` on source text). Before f
 ## 5. Token & Context Hygiene (No Full-Repo Scans)
 - Never scan the entire repository or run recursive searches across `node_modules/`, `.next/`, `dist/`, `build/`, `.turbo/`, `.vercel/`, `coverage/`, `*.tsbuildinfo`, or hidden directories (enforced via `.geminiignore`).
 - Rely on the session summary and only read the exact files and line ranges needed for the active task (`StartLine`/`EndLine` slices). Use targeted symbol searches inside specific subdirectories, or ask the user if context from an outside file is needed.
+
+<!-- antislop:start -->
+## antislop
+For UI, copy, people, mobile layout, code comments, or a pixel clone from a reference, read `antislop.md` (core) and then the skill for the task:
+- UI / visual: `skills/antislop-ui/SKILL.md`
+- Copy & text: `skills/antislop-copywriting/SKILL.md`
+- People: `skills/antislop-human/SKILL.md`
+- Mobile / responsive: `skills/antislop-layoutmobile/SKILL.md`
+- Code comments: `skills/antislop-code/SKILL.md`
+- Pixel clone or measured design spec: `skills/antislop-pixel/SKILL.md`
+Before starting UI, web, copy, or code comment work, follow the core's "Two Usage Modes" section in strict order: explicit session instruction first, then global preference, then ask. A session instruction always wins. For a resolved mode, say `antislop active: <mode> (session override).` or `antislop active: <mode> (global preference).` once before presenting findings or making edits, using the actual mode and source. Acknowledging the user's request without naming the source does not replace this notice. For a task with no UI, copy, interface, or comment surface, do not load or apply antislop and do not ask the mode question.
+Only an explicit choice of antislop during or after selects a session mode. A request to review, audit, or avoid file edits does not select a mode; read the global preference in that case. Another skill's mode does not select antislop's mode.
+If the mode is unresolved, ask during/after and end the response; wait for the answer before any UI review, planning, or concept. For read-only tasks, put the active-mode notice only at the start of the final answer, never in progress messages. For editing tasks, announce before the first edit and omit it from the final answer.
+To update antislop later: download `antislop.md` again, or run `npx antislop-ai --update` if it was installed as skill folders.
+<!-- antislop:end -->
