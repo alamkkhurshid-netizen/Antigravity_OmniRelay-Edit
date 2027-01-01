@@ -1,3 +1,4 @@
+import { randomUUID } from "crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { resolveClinicWhatsAppCredentials } from "@/lib/whatsapp/meta-template-sync";
 
@@ -59,7 +60,7 @@ export async function createExpressBookingPaymentLink(
 
     if (appId && secretKey) {
       const cfBase = runtime.status === "test" ? "https://sandbox.cashfree.com/pg" : "https://api.cashfree.com/pg";
-      const linkId = `LNK_${input.bookingReference}_${Date.now().toString(36).slice(-4)}`;
+      const linkId = `LNK_${input.bookingReference}_${randomUUID().slice(0, 8)}`;
       const amountInr = Number((Math.max(100, input.amountPaise) / 100).toFixed(2));
       const cleanPhone = input.customerPhone.replace(/\D/g, "").slice(-10) || "9999999999";
       // Cashfree Links enforces minimum expiry ~16 min ahead cleanly across accounts
@@ -92,6 +93,7 @@ export async function createExpressBookingPaymentLink(
               return_url: fallbackUrl,
             },
           }),
+          signal: AbortSignal.timeout(10000),
         });
         const cfJson = (await res.json().catch(() => null)) as {
           link_url?: string;
@@ -100,11 +102,20 @@ export async function createExpressBookingPaymentLink(
 
         if (res.ok && cfJson?.link_url) {
           const finalLinkId = cfJson.link_id || linkId;
-          await admin.rpc("attach_public_payment_order", {
+          const { error: attachErr } = await admin.rpc("attach_public_payment_order", {
             p_booking_reference: input.bookingReference,
             p_manage_token: input.manageToken,
             p_provider_order_id: finalLinkId,
           });
+          if (attachErr) {
+            console.warn("[BookingPaymentLink] attach_public_payment_order failed; falling back:", attachErr.message);
+            return {
+              paymentUrl: fallbackUrl,
+              providerOrderId: input.bookingReference,
+              gateway: runtime.provider || "cashfree",
+              isGatewayDirectLink: false,
+            };
+          }
           return {
             paymentUrl: cfJson.link_url,
             providerOrderId: finalLinkId,
@@ -188,6 +199,7 @@ export async function dispatchWhatsAppMessageForOrg(
             text: { preview_url: false, body: params.bodyText },
           }
     ),
+    signal: AbortSignal.timeout(10000),
   });
 
   if (!res.ok && interactivePayload) {
@@ -204,6 +216,7 @@ export async function dispatchWhatsAppMessageForOrg(
         type: "text",
         text: { preview_url: false, body: params.bodyText },
       }),
+      signal: AbortSignal.timeout(10000),
     });
   }
 
