@@ -13,6 +13,105 @@ import {
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+function resolvePatientReminderStatus(
+  dtmfOrIntent: string,
+  outcome: string,
+  durationSec: number
+): "confirmed" | "snoozed" | "opted_out" | "answered" | "missed" {
+  const dtmf = String(dtmfOrIntent || "").trim();
+  const norm = String(outcome || "").trim().toLowerCase();
+  if (dtmf === "9" || norm === "opted_out" || norm === "opt_out" || norm === "stop") {
+    return "opted_out";
+  }
+  if (dtmf === "1" || norm === "confirmed") return "confirmed";
+  if (dtmf === "2" || norm === "snoozed") return "snoozed";
+  return durationSec > 0 ? "answered" : "missed";
+}
+
+async function handlePatientReminderWebhook(
+  supabaseAdmin: ReturnType<typeof createAdminClient>,
+  callRunId: string,
+  durationSec: number,
+  dtmfOrIntent: string,
+  outcome: string
+): Promise<{ ok: boolean; error?: string }> {
+  const finalStatus = resolvePatientReminderStatus(dtmfOrIntent, outcome, durationSec);
+  const { error: debitErr } = await supabaseAdmin.rpc("debit_patient_voice_call_run", {
+    p_call_run_id: callRunId,
+    p_duration_seconds: durationSec,
+    p_dtmf_or_intent: dtmfOrIntent || null,
+    p_final_status: finalStatus,
+  });
+  if (debitErr) {
+    console.error("[Voice Webhook] debit_patient_voice_call_run failed:", {
+      callRunId,
+      finalStatus,
+      error: debitErr.message,
+    });
+    return { ok: false, error: debitErr.message };
+  }
+
+  if (finalStatus === "opted_out") {
+    const nowIso = new Date().toISOString();
+    const { data: runRow, error: runErr } = await supabaseAdmin
+      .from("patient_ai_voice_call_runs")
+      .select("reminder_id, account_id")
+      .eq("id", callRunId)
+      .maybeSingle();
+    if (runErr) {
+      console.error("[Voice Webhook] opt-out run lookup failed:", runErr.message);
+      return { ok: false, error: runErr.message };
+    }
+    if (runRow?.reminder_id && runRow?.account_id) {
+      const { data: remRow, error: remErr } = await supabaseAdmin
+        .from("patient_ai_voice_reminders")
+        .select("id, target_family_member_id")
+        .eq("id", runRow.reminder_id)
+        .eq("account_id", runRow.account_id)
+        .maybeSingle();
+      if (remErr) {
+        console.error("[Voice Webhook] opt-out reminder lookup failed:", remErr.message);
+        return { ok: false, error: remErr.message };
+      }
+
+      if (remRow?.target_family_member_id) {
+        const { error: famOptErr } = await supabaseAdmin
+          .from("patient_family_members")
+          .update({ opted_out_at: nowIso, updated_at: nowIso })
+          .eq("id", remRow.target_family_member_id)
+          .eq("account_id", runRow.account_id);
+        if (famOptErr) {
+          console.error("[Voice Webhook] family opt-out update failed:", famOptErr.message);
+          return { ok: false, error: famOptErr.message };
+        }
+      } else if (remRow?.id) {
+        const { error: selfOptErr } = await supabaseAdmin
+          .from("patient_ai_voice_reminders")
+          .update({ active: false, updated_at: nowIso })
+          .eq("id", remRow.id)
+          .eq("account_id", runRow.account_id);
+        if (selfOptErr) {
+          console.error("[Voice Webhook] self reminder opt-out pause failed:", selfOptErr.message);
+          return { ok: false, error: selfOptErr.message };
+        }
+      }
+
+      const { error: cancelC2Err } = await supabaseAdmin
+        .from("patient_ai_voice_call_runs")
+        .update({ status: "skipped_opted_out", updated_at: nowIso })
+        .eq("reminder_id", runRow.reminder_id)
+        .eq("call_stage", 2)
+        .eq("status", "scheduled");
+      if (cancelC2Err) {
+        console.error("[Voice Webhook] opt-out Call 2 cancel failed:", cancelC2Err.message);
+        return { ok: false, error: cancelC2Err.message };
+      }
+    }
+  }
+
+  return { ok: true };
+}
+
 /**
  * Fan out an `app_notifications` row to active workspace owners/admins (`recipient_user_id` is NOT NULL)
  * while sanitizing `entity_id` to a valid UUID (preserving non-UUID Call SIDs in `body`).
@@ -564,23 +663,22 @@ export async function POST(req: NextRequest) {
         const patientCallRunId = data?.patient_call_run_id || data?.appointment_id;
         const durationSec = Math.max(0, Number(data?.duration_seconds ?? 0));
         const dtmfIntent = String(data?.dtmf_or_intent || data?.intent || "");
-        const outcomeRaw = String(data?.outcome || "").toLowerCase();
-        const finalStatus =
-          dtmfIntent === "1" || outcomeRaw === "confirmed"
-            ? "confirmed"
-            : dtmfIntent === "2" || outcomeRaw === "snoozed"
-              ? "snoozed"
-              : durationSec > 0
-                ? "answered"
-                : "missed";
+        const outcomeRaw = String(data?.outcome || "");
 
-        if (patientCallRunId && /^[0-9a-f-]{36}$/i.test(String(patientCallRunId))) {
-          await supabaseAdmin.rpc("debit_patient_voice_call_run", {
-            p_call_run_id: String(patientCallRunId),
-            p_duration_seconds: durationSec,
-            p_dtmf_or_intent: dtmfIntent || null,
-            p_final_status: finalStatus,
-          });
+        if (patientCallRunId && UUID_RE.test(String(patientCallRunId))) {
+          const outcomeRes = await handlePatientReminderWebhook(
+            supabaseAdmin,
+            String(patientCallRunId),
+            durationSec,
+            dtmfIntent,
+            outcomeRaw
+          );
+          if (!outcomeRes.ok) {
+            return NextResponse.json(
+              { error: "Failed to persist reminder call outcome" },
+              { status: 500 }
+            );
+          }
         }
         break;
       }
@@ -588,22 +686,21 @@ export async function POST(req: NextRequest) {
       case "call.completed": {
         const patientRunId = data?.patient_call_run_id || data?.custom_context?.patient_call_run_id;
         const durationSec = Math.max(0, Number(data?.duration_seconds ?? 0));
-        if (patientRunId && /^[0-9a-f-]{36}$/i.test(String(patientRunId))) {
-          const outcomeNorm = String(data?.outcome || "").toLowerCase();
-          const pStatus =
-            outcomeNorm === "confirmed"
-              ? "confirmed"
-              : outcomeNorm === "snoozed"
-                ? "snoozed"
-                : durationSec > 0
-                  ? "answered"
-                  : "missed";
-          await supabaseAdmin.rpc("debit_patient_voice_call_run", {
-            p_call_run_id: String(patientRunId),
-            p_duration_seconds: durationSec,
-            p_dtmf_or_intent: String(data?.dtmf_or_intent || ""),
-            p_final_status: pStatus,
-          });
+        if (patientRunId && UUID_RE.test(String(patientRunId))) {
+          const dtmfIntent = String(data?.dtmf_or_intent || data?.intent || "");
+          const outcomeRes = await handlePatientReminderWebhook(
+            supabaseAdmin,
+            String(patientRunId),
+            durationSec,
+            dtmfIntent,
+            String(data?.outcome || "")
+          );
+          if (!outcomeRes.ok) {
+            return NextResponse.json(
+              { error: "Failed to persist reminder call completion" },
+              { status: 500 }
+            );
+          }
           break;
         }
 
