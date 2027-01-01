@@ -9,15 +9,40 @@ export async function triggerSlotOpenedBackfill(
   const now = new Date();
   const minFutureIso = new Date(now.getTime() + 60 * 60_000).toISOString();
 
-  const { data: cancelledAppt } = await admin
+  const { data: cancelledAppt, error: apptErr } = await admin
     .from("appointments")
-    .select("id, resource_id, location_id, starts_at, booking_resources(name), business_locations(name)")
+    .select("id, status, resource_id, location_id, starts_at, booking_resources(name), business_locations(name)")
     .eq("id", appointmentId)
     .eq("organization_id", organizationId)
     .maybeSingle();
 
-  if (!cancelledAppt?.starts_at || cancelledAppt.starts_at < minFutureIso) {
+  if (apptErr) {
+    return { sent: 0, skippedReason: "appointment_query_failed" };
+  }
+  if (!cancelledAppt || cancelledAppt.status !== "cancelled") {
+    return { sent: 0, skippedReason: "appointment_not_cancelled" };
+  }
+  if (!cancelledAppt.starts_at || cancelledAppt.starts_at < minFutureIso) {
     return { sent: 0, skippedReason: "slot_too_soon_or_missing" };
+  }
+
+  // Formal waitlist takes priority over general backfill broadcast
+  if (cancelledAppt.resource_id) {
+    const { data: waitOffer, error: waitErr } = await admin
+      .from("waitlist_offers")
+      .select("id")
+      .eq("organization_id", organizationId)
+      .eq("resource_id", cancelledAppt.resource_id)
+      .eq("starts_at", cancelledAppt.starts_at)
+      .eq("status", "pending")
+      .limit(1)
+      .maybeSingle();
+    if (waitErr) {
+      return { sent: 0, skippedReason: "waitlist_check_failed" };
+    }
+    if (waitOffer?.id) {
+      return { sent: 0, skippedReason: "waitlist_offer_pending" };
+    }
   }
 
   const docObj = Array.isArray(cancelledAppt.booking_resources)
@@ -43,44 +68,60 @@ export async function triggerSlotOpenedBackfill(
   const lookback24h = new Date(now.getTime() - 24 * 3600_000).toISOString();
   const lookback12h = new Date(now.getTime() - 12 * 3600_000).toISOString();
 
-  const [{ data: waSessions }, { data: voiceDrops }, { data: activeAppts }, { data: optOuts }, { data: recentOffers }] =
-    await Promise.all([
-      admin
-        .from("whatsapp_booking_sessions")
-        .select("id, context, state, conversation:conversations(contact_address)")
-        .eq("organization_id", organizationId)
-        .in("state", ["location", "express_date", "solo_date", "department", "express_doctor", "quick_name", "payment"])
-        .is("abandoned_recovered_at", null)
-        .gte("updated_at", lookback48h)
-        .order("updated_at", { ascending: false })
-        .limit(20),
-      admin
-        .from("voice_call_logs")
-        .select("id, contact_phone, outcome")
-        .eq("org_id", organizationId)
-        .eq("direction", "inbound")
-        .gte("duration_seconds", 35)
-        .neq("outcome", "appointment_booked")
-        .gte("created_at", lookback24h)
-        .order("created_at", { ascending: false })
-        .limit(15),
-      admin
-        .from("appointments")
-        .select("customer_phone")
-        .eq("organization_id", organizationId)
-        .or(`status.in.(arrived,in_consultation),and(status.in.(pending,payment_pending,confirmed),starts_at.gte.${now.toISOString()})`),
-      admin
-        .from("communication_opt_outs")
-        .select("address")
-        .eq("organization_id", organizationId)
-        .eq("channel", "whatsapp")
-        .in("scope", ["all", "care"]),
-      admin
-        .from("slot_backfill_offers")
-        .select("patient_phone")
-        .eq("organization_id", organizationId)
-        .gte("created_at", lookback12h),
-    ]);
+  const [
+    { data: waSessions, error: waErr },
+    { data: voiceDrops, error: voiceErr },
+    { data: activeAppts, error: activeErr },
+    { data: optOuts, error: optErr },
+    { data: recentOffers, error: offersErr },
+  ] = await Promise.all([
+    admin
+      .from("whatsapp_booking_sessions")
+      .select("id, context, state, conversation:conversations(contact_address)")
+      .eq("organization_id", organizationId)
+      .in("state", ["location", "express_date", "solo_date", "department", "express_doctor", "quick_name", "payment"])
+      .is("abandoned_recovered_at", null)
+      .gte("updated_at", lookback48h)
+      .order("updated_at", { ascending: false })
+      .limit(20),
+    admin
+      .from("voice_call_logs")
+      .select("id, contact_phone, outcome")
+      .eq("org_id", organizationId)
+      .eq("direction", "inbound")
+      .gte("duration_seconds", 35)
+      .neq("outcome", "appointment_booked")
+      .gte("created_at", lookback24h)
+      .order("created_at", { ascending: false })
+      .limit(15),
+    admin
+      .from("appointments")
+      .select("customer_phone")
+      .eq("organization_id", organizationId)
+      .or(`status.in.(arrived,in_consultation),and(status.in.(pending,payment_pending,confirmed),starts_at.gte.${now.toISOString()})`),
+    admin
+      .from("communication_opt_outs")
+      .select("address")
+      .eq("organization_id", organizationId)
+      .eq("channel", "whatsapp")
+      .in("scope", ["all", "care"]),
+    admin
+      .from("slot_backfill_offers")
+      .select("patient_phone")
+      .eq("organization_id", organizationId)
+      .gte("created_at", lookback12h),
+  ]);
+
+  if (waErr || voiceErr || activeErr || optErr || offersErr) {
+    console.warn("[Slot Backfill] Aborting due to query error:", {
+      waErr: waErr?.message,
+      voiceErr: voiceErr?.message,
+      activeErr: activeErr?.message,
+      optErr: optErr?.message,
+      offersErr: offersErr?.message,
+    });
+    return { sent: 0, skippedReason: "candidate_query_failed" };
+  }
 
   const blockedLast10 = new Set<string>();
   for (const row of activeAppts ?? []) {
@@ -122,6 +163,17 @@ export async function triggerSlotOpenedBackfill(
 
   let sent = 0;
   for (const phone of candidatePhones) {
+    const ok = await dispatchWhatsAppMessageForOrg(admin, {
+      organizationId,
+      recipientPhone: phone,
+      bodyText: `⚡ *Earlier Slot Opened*\n\nA slot with *${doctorName}* (${branchName}) just opened for *${slotLabel}*.\n\nTap *Express Book* below to confirm before it fills.`,
+      buttons: [{ id: "quick_booking", title: "⚡ Express Book" }],
+      footer: "Reply STOP to opt out of reminders",
+      source: "slot_backfill_stage1",
+    }).catch(() => false);
+
+    if (!ok) continue;
+
     const { error: insErr } = await admin.from("slot_backfill_offers").insert({
       organization_id: organizationId,
       cancelled_appointment_id: appointmentId,
@@ -134,18 +186,12 @@ export async function triggerSlotOpenedBackfill(
       stage: 1,
       wa_sent_at: now.toISOString(),
     });
-    if (insErr) continue;
+    if (insErr) {
+      console.warn("[Slot Backfill] Failed to persist sent offer:", insErr.message);
+      continue;
+    }
 
-    const ok = await dispatchWhatsAppMessageForOrg(admin, {
-      organizationId,
-      recipientPhone: phone,
-      bodyText: `⚡ *Earlier Slot Opened*\n\nA slot with *${doctorName}* (${branchName}) just opened for *${slotLabel}*.\n\nTap *Express Book* below to confirm before it fills.`,
-      buttons: [{ id: "quick_booking", title: "⚡ Express Book" }],
-      footer: "Reply STOP to opt out of reminders",
-      source: "slot_backfill_stage1",
-    }).catch(() => false);
-
-    if (ok) sent += 1;
+    sent += 1;
   }
 
   return { sent };

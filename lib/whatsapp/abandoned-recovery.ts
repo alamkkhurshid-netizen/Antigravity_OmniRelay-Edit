@@ -448,17 +448,28 @@ export async function runAbandonedBookingRecovery(admin: SupabaseClient) {
       }
 
       if (offer.resource_id) {
-        const { data: taken, error: takenErr } = await admin
-          .from("appointments")
-          .select("id")
-          .eq("organization_id", offer.organization_id)
-          .eq("resource_id", offer.resource_id)
-          .eq("starts_at", offer.slot_starts_at)
-          .in("status", BOOKED_APPOINTMENT_STATUSES)
-          .limit(1)
-          .maybeSingle();
-        if (takenErr) continue; // fail closed
-        if (taken?.id) {
+        const [{ data: taken, error: takenErr }, { data: waitOffer, error: waitErr }] = await Promise.all([
+          admin
+            .from("appointments")
+            .select("id")
+            .eq("organization_id", offer.organization_id)
+            .eq("resource_id", offer.resource_id)
+            .eq("starts_at", offer.slot_starts_at)
+            .in("status", BOOKED_APPOINTMENT_STATUSES)
+            .limit(1)
+            .maybeSingle(),
+          admin
+            .from("waitlist_offers")
+            .select("id")
+            .eq("organization_id", offer.organization_id)
+            .eq("resource_id", offer.resource_id)
+            .eq("starts_at", offer.slot_starts_at)
+            .eq("status", "pending")
+            .limit(1)
+            .maybeSingle(),
+        ]);
+        if (takenErr || waitErr) continue; // fail closed
+        if (taken?.id || waitOffer?.id) {
           await admin.from("slot_backfill_offers").update({ stage: 4 }).eq("id", offer.id);
           continue;
         }
