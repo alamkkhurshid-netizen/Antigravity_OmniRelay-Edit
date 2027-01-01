@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { loadOrgContactSuppression } from "./contact-guard";
+import { canRunAgentForOrg } from "./entitlement";
 import {
   formatIstShort,
   getClinicBookingUrl,
@@ -43,8 +44,22 @@ export async function runSilentReminderMaintenance(
   if (organizationId) q = q.eq("organization_id", organizationId);
 
   const { data: failedReminders } = await q;
-  const retryRows = (failedReminders ?? []).filter((r) => isTransientFailure(r.failure_reason));
-  if (retryRows.length === 0) return 0;
+  const candidateRows = (failedReminders ?? []).filter((r) => isTransientFailure(r.failure_reason));
+  if (candidateRows.length === 0) return 0;
+
+  let retryRows = candidateRows;
+  if (!organizationId) {
+    const distinctOrgIds = Array.from(new Set(candidateRows.map((r) => String(r.organization_id))));
+    const allowedOrgs = new Set<string>();
+    await Promise.all(
+      distinctOrgIds.map(async (oid) => {
+        const access = await canRunAgentForOrg(admin, oid, "admin_watchdog_agent");
+        if (access.allowed) allowedOrgs.add(oid);
+      })
+    );
+    retryRows = candidateRows.filter((r) => allowedOrgs.has(String(r.organization_id)));
+    if (retryRows.length === 0) return 0;
+  }
 
   const retryIds = retryRows.map((r) => r.id);
   const { error } = await admin

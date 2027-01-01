@@ -34,7 +34,7 @@ export async function loadOrgContactSuppression(
       .from("communication_opt_outs")
       .select("address")
       .eq("organization_id", organizationId)
-      .in("channel", ["whatsapp", "all"])
+      .eq("channel", "whatsapp")
       .in("scope", ["all", "care"]),
     admin
       .from("appointments")
@@ -60,6 +60,12 @@ export async function loadOrgContactSuppression(
       .gte("abandoned_followup_stage", 1)
       .gte("updated_at", cutoff24h),
   ]);
+
+  if (optOutsRes.error) console.warn("[contact-guard] optOuts error:", optOutsRes.error.message);
+  if (bookedRes.error) console.warn("[contact-guard] booked error:", bookedRes.error.message);
+  if (backfillRes.error) console.warn("[contact-guard] backfill error:", backfillRes.error.message);
+  if (voiceDropRes.error) console.warn("[contact-guard] voiceDrop error:", voiceDropRes.error.message);
+  if (waAbandRes.error) console.warn("[contact-guard] waAband error:", waAbandRes.error.message);
 
   const optedOut = new Set<string>();
   for (const r of optOutsRes.data ?? []) {

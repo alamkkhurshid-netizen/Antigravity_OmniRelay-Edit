@@ -288,6 +288,7 @@ export async function resolveAgentDraft(
     // -----------------------------------------------------------------------
     else if (draft.proposed_action === "admin_collision_reschedule") {
       const list = Array.isArray(payload.affected_patients) ? payload.affected_patients : [];
+      const suppression = await loadOrgContactSuppression(admin, draft.organization_id);
       const receipt = createExecutionReceipt();
       let callbackTasks = 0;
 
@@ -308,32 +309,48 @@ export async function resolveAgentDraft(
           }
         }
 
-        if (!item?.whatsapp_ready || !item?.patient_phone) {
+        const optedOutNow =
+          Boolean(item?.patient_phone) &&
+          suppression.isSuppressed(String(item.patient_phone), {
+            skipBooked: true,
+            skipAutoRecovered: true,
+            skipBackfill: true,
+          }) !== null;
+
+        if (!item?.whatsapp_ready || !item?.patient_phone || optedOutNow) {
+          const safeTitle = `Call to reschedule: ${String(item.patient_name || "Patient")}`.slice(0, 160);
+          let createdCareTask = false;
           if (item?.patient_id) {
-            await admin.from("patient_care_tasks").insert({
+            const { error: taskErr } = await admin.from("patient_care_tasks").insert({
               organization_id: draft.organization_id,
               patient_id: item.patient_id,
               appointment_id: item.appointment_id || null,
-              task_type: "care",
-              title: `Call to reschedule: ${String(item.patient_name || "Patient")}`,
+              task_type: "call",
+              title: safeTitle,
               details: `${item.doctor_name || "Doctor"} (${item.reason || "Schedule update"}) · ${formatIstShort(String(item.starts_at))} · Phone: ${item.patient_phone || "Missing"}`,
               priority: "high",
               status: "open",
               created_by: gate.user.id,
             });
-            callbackTasks++;
-          } else {
-            await admin.from("operational_events").insert({
+            if (!taskErr) {
+              createdCareTask = true;
+              callbackTasks++;
+            } else {
+              console.warn("[ADM-1] patient_care_tasks insert error:", taskErr.message);
+            }
+          }
+          if (!createdCareTask) {
+            const { error: evErr } = await admin.from("operational_events").insert({
               organization_id: draft.organization_id,
               event_source: "admin_agent_callback",
               severity: "warning",
               error_code: "non_whatsapp_collision_callback",
-              safe_message: `Call to reschedule ${String(item.patient_name || "Patient")} (${item.patient_phone || "no phone"}) for ${item.doctor_name || "Doctor"}.`,
+              safe_message: `Call to reschedule ${String(item.patient_name || "Patient")} (${item.patient_phone || "no phone"}) for ${item.doctor_name || "Doctor"}.`.slice(0, 480),
               metadata: { appointment_id: item.appointment_id || null },
             });
-            callbackTasks++;
+            if (!evErr) callbackTasks++;
           }
-          recordSkip(receipt, "routed_to_reception_callback");
+          recordSkip(receipt, optedOutNow ? "opted_out_routed_to_callback" : "routed_to_reception_callback");
           continue;
         }
 
@@ -412,7 +429,7 @@ export async function resolveAgentDraft(
         if (r.success) receipt.sent++;
         else recordFailure(receipt, r.error);
       }
-      if (receipt.attempted > 0 && receipt.sent === 0 && receipt.skipped === 0) {
+      if (receipt.attempted > 0 && receipt.sent === 0) {
         return await rollbackDraft("Could not dispatch same-day confirmation nudges. Check WhatsApp credentials/wallet.");
       }
       executionReceipt = receipt;
@@ -473,7 +490,7 @@ export async function resolveAgentDraft(
           recordFailure(receipt, r.error);
         }
       }
-      if (receipt.attempted > 0 && receipt.sent === 0 && receipt.skipped === 0) {
+      if (receipt.attempted > 0 && receipt.sent === 0) {
         return await rollbackDraft("Failed to deliver booking-resume templates.");
       }
       executionReceipt = receipt;
@@ -549,6 +566,9 @@ export async function resolveAgentDraft(
         } else {
           recordFailure(receipt, r.error);
         }
+      }
+      if (receipt.attempted > 0 && receipt.sent === 0) {
+        return await rollbackDraft("Failed to deliver waitlist slot offers. Check WABA credentials/wallet.");
       }
       executionReceipt = receipt;
       summaryMessage = formatReceiptSummary("Waitlist offers", receipt);
