@@ -15,7 +15,10 @@ import {
   notifyStaffAndDoctorBookingEmail,
   recordOnlineBookingPaymentAlerts,
 } from "@/lib/email/booking-notifications";
-import { processBookingRefundForAppointment } from "@/lib/billing/cashfree-refunds";
+import {
+  notifyRefundAdmins,
+  processBookingRefundForAppointment,
+} from "@/lib/billing/cashfree-refunds";
 
 export async function POST(request: Request) {
   try {
@@ -697,7 +700,7 @@ export async function POST(request: Request) {
       const bp = (bpConfirm || {}) as Record<string, any>;
       if (bp.refund_required === true) {
         const refundOutcome = await processBookingRefundForAppointment(adminSupabase, String(bp.appointment_id));
-        await adminSupabase.from("operational_events").insert({
+        const { error: lateOpErr } = await adminSupabase.from("operational_events").insert({
           organization_id: bookingPayOrder.organization_id,
           event_source: "booking_payment_webhook",
           severity: "critical",
@@ -705,16 +708,14 @@ export async function POST(request: Request) {
           safe_message: `Patient payment ${paymentId} arrived after 15-min hold expired and all near-term slots for ${bp.doctor_name || "doctor"} were booked. Refund status: ${refundOutcome.status}.`,
           metadata: { booking_reference: bp.booking_reference, payment_id: paymentId, order_id: orderId, refund: refundOutcome },
         });
-        await adminSupabase.from("app_notifications").insert({
-          organization_id: bookingPayOrder.organization_id,
-          notification_type: "serious_action",
-          priority: "high",
+        if (lateOpErr) {
+          console.error("[Billing Webhook] Failed to log late-payment operational_events:", lateOpErr.message);
+        }
+        await notifyRefundAdmins(adminSupabase, {
+          organizationId: bookingPayOrder.organization_id,
+          appointmentId: String(bookingPayOrder.appointment_id),
           title: `Refund ${refundOutcome.status === "manual_desk_required" ? "Action" : "Initiated"} (${bp.booking_reference || orderId})`,
           body: `Online payment arrived after hold expiry for ${bp.customer_name || "patient"} (${bp.customer_phone || ""}) with no open slot remaining. Status: ${refundOutcome.status}.`,
-          href: "/app/appointments",
-          entity_type: "appointment",
-          entity_id: bookingPayOrder.appointment_id,
-          escalation_level: 2,
         });
         if (bp.customer_phone) {
           await dispatchWhatsAppMessageForOrg(adminSupabase, {

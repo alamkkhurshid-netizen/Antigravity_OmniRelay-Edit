@@ -10,7 +10,7 @@ export interface RefundExecutionResult {
   message?: string;
 }
 
-async function notifyRefundAdmins(
+export async function notifyRefundAdmins(
   admin: SupabaseClient,
   params: {
     organizationId: string;
