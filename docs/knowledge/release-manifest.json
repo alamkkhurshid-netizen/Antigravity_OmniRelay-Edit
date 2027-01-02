@@ -1,7 +1,23 @@
 {
   "schema_version": 1,
-  "latest_release": "2027-01-02-copilot-slice4-calm-home",
+  "latest_release": "2027-01-02-cto-wave1-safety",
   "releases": [
+    {
+      "id": "2027-01-02-cto-wave1-safety",
+      "record": "docs/knowledge/releases/2027-01-02-cto-wave1-safety.md",
+      "guide_reviewed_on": "2027-01-02",
+      "product_areas": [
+        "Fail-Closed Doctor Leave & Reminder Cancellation Guard",
+        "Additive Active-Org Scope Helper & CARRIER_EXHAUSTION Instant Explainer",
+        "Prototype-Key Hardening & /app AI Home Floating Pill Clearance"
+      ],
+      "guide_articles": [
+        "crm-2027-01-01-updates",
+        "quick-actions-command-bar"
+      ],
+      "rag_impact": "guide_only",
+      "verified_by": ["typecheck (TSC_EXIT=0)", "tests/cto-wave1-safety.test.ts (9/9) + suite", "code-reviewer R2 GO + security-reviewer R4 GO", "knowledge:release-gate"]
+    },
     {
       "id": "2027-01-02-copilot-slice4-calm-home",
       "record": "docs/knowledge/releases/2027-01-02-copilot-slice4-calm-home.md",
