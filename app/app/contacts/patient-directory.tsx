@@ -1451,6 +1451,8 @@ export function PatientDirectory({patients,appointments,encounters,prescriptions
                 <label className={labelCls}>Visit date<input name="occurredAt" type="datetime-local" defaultValue={new Date(now-new Date(now).getTimezoneOffset()*60_000).toISOString().slice(0,16)} required className={inputCls}/></label>
               </div>
               <ConsultationVoiceRecorder
+                key={active.id}
+                encounterScopeKey={active.id}
                 patientName={active.full_name}
                 diagnosisHint={encounterDiagnosis}
                 transcript={encounterTranscript}

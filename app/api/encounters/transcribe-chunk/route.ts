@@ -65,6 +65,12 @@ export async function POST(request: Request) {
   }
 
   const formData = await request.formData().catch(() => null);
+  if (formData?.get("consentConfirmed") !== "true") {
+    return NextResponse.json(
+      { error: "Explicit patient verbal consent confirmation is required before transcribing audio." },
+      { status: 400, headers: NO_STORE_HEADERS },
+    );
+  }
   const audioEntry = formData?.get("audio");
   if (!(audioEntry instanceof Blob) || audioEntry.size === 0) {
     return NextResponse.json(
