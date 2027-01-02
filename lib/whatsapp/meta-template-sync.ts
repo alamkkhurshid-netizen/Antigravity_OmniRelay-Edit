@@ -1,6 +1,10 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { STANDARD_TEMPLATES } from "@/app/api/integrations/templates/route";
 import { filterSpecsForPlan } from "@/lib/whatsapp/plan-templates";
+import {
+  isValidMetaPhoneNumberId,
+  normalizeGraphVersion,
+} from "@/lib/assurance/protocol-guard";
 
 export type CanonicalTemplateStatus =
   | "draft"
@@ -67,9 +71,19 @@ export async function resolveClinicWhatsAppCredentials(
   ]);
 
   const extra = (addr?.extra as Record<string, unknown> | null) ?? {};
-  const phoneNumberId = String(addr?.address || conn?.external_phone_number_id || "").trim();
-  const wabaId = String(extra.waba_id || conn?.external_account_id || "").trim();
+  const phoneNumberId =
+    String(addr?.address ?? "").trim() || String(conn?.external_phone_number_id ?? "").trim();
+  const wabaId =
+    String(extra.waba_id ?? "").trim() || String(conn?.external_account_id ?? "").trim();
   if (!phoneNumberId || (requireWabaId && !wabaId)) return null;
+  if (!isValidMetaPhoneNumberId(phoneNumberId)) {
+    console.warn("[meta-template-sync] rejected invalid phoneNumberId format");
+    return null;
+  }
+  if (wabaId && !isValidMetaPhoneNumberId(wabaId)) {
+    console.warn("[meta-template-sync] rejected invalid wabaId format");
+    return null;
+  }
 
   let accessToken = "";
   try {
@@ -96,10 +110,11 @@ export async function resolveClinicWhatsAppCredentials(
   }
   if (!accessToken) return null;
 
-  const graphVersion =
-    typeof extra.graph_api_version === "string" && /^v\d+\.\d+$/.test(extra.graph_api_version.trim())
+  const graphVersion = normalizeGraphVersion(
+    typeof extra.graph_api_version === "string" && extra.graph_api_version.trim()
       ? extra.graph_api_version.trim()
-      : process.env.WHATSAPP_CLOUD_API_VERSION || "v24.0";
+      : process.env.WHATSAPP_CLOUD_API_VERSION
+  );
 
   return { wabaId, phoneNumberId, accessToken, graphVersion };
 }

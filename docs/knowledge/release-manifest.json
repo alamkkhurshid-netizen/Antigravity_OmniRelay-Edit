@@ -1,7 +1,23 @@
 {
   "schema_version": 1,
-  "latest_release": "2027-01-02-cto-wave6-wiring",
+  "latest_release": "2027-01-02-cto-wave7-hardening",
   "releases": [
+    {
+      "id": "2027-01-02-cto-wave7-hardening",
+      "record": "docs/knowledge/releases/2027-01-02-cto-wave7-hardening.md",
+      "guide_reviewed_on": "2027-01-02",
+      "product_areas": [
+        "Meta Credential Source Validation (phoneNumberId, wabaId, Graph Version)",
+        "Trim-Before-Coalesce Credential Fallback Hardening",
+        "Compact Mobile-Safe Trial & KYC AppShell Banners"
+      ],
+      "guide_articles": [
+        "crm-2027-01-01-updates",
+        "quick-actions-command-bar"
+      ],
+      "rag_impact": "guide_only",
+      "verified_by": ["typecheck (TSC_EXIT=0)", "tests/cto-wave1..wave7 (35/35)", "code-reviewer R2 GO + security-reviewer R2 GO", "knowledge:release-gate"]
+    },
     {
       "id": "2027-01-02-cto-wave6-wiring",
       "record": "docs/knowledge/releases/2027-01-02-cto-wave6-wiring.md",

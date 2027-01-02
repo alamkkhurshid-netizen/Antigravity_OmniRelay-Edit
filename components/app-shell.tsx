@@ -983,7 +983,7 @@ export function AppShell({
 
         {trialBanner && (
           <section
-            className={`mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-4 py-3 shadow-xs ${
+            className={`mb-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs shadow-2xs ${
               trialBanner.level === "expired" || trialBanner.level === "past_due"
                 ? "border-rose-200 bg-rose-50/95 text-rose-950"
                 : trialBanner.level === "cancelling"
@@ -992,32 +992,39 @@ export function AppShell({
             }`}
             role="status"
           >
-            <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <span
-                  className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider ${
-                    trialBanner.level === "expired" || trialBanner.level === "past_due"
-                      ? "bg-rose-600 text-white"
-                      : trialBanner.level === "cancelling"
-                        ? "bg-amber-600 text-white"
-                        : "bg-[#2E37A4] text-white"
-                  }`}
-                >
-                  {trialBanner.level === "past_due"
-                    ? "Payment Due"
-                    : trialBanner.level === "expired"
-                      ? "Action Needed"
-                      : trialBanner.level === "cancelling"
-                        ? "Auto-Debit Off"
-                        : "7-Day Trial"}
-                </span>
-                <b className="text-sm font-bold">{trialBanner.title}</b>
-              </div>
-              <p className="mt-0.5 text-xs leading-relaxed opacity-90">{trialBanner.detail}</p>
+            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+              <span
+                className={`inline-flex shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider ${
+                  trialBanner.level === "expired" || trialBanner.level === "past_due"
+                    ? "bg-rose-600 text-white"
+                    : trialBanner.level === "cancelling"
+                      ? "bg-amber-600 text-white"
+                      : "bg-[#2E37A4] text-white"
+                }`}
+              >
+                {trialBanner.level === "past_due"
+                  ? "Payment Due"
+                  : trialBanner.level === "expired"
+                    ? "Action Needed"
+                    : trialBanner.level === "cancelling"
+                      ? "Auto-Debit Off"
+                      : "7-Day Trial"}
+              </span>
+              <b className="min-w-0 break-words text-xs font-bold">{trialBanner.title}</b>
+              <span
+                className={`min-w-0 text-xs opacity-85 ${
+                  trialBanner.level === "past_due" || trialBanner.level === "expired"
+                    ? "w-full leading-snug md:w-auto md:truncate"
+                    : "truncate max-md:hidden"
+                }`}
+                title={trialBanner.detail}
+              >
+                {trialBanner.detail}
+              </span>
             </div>
             <Link
               href={trialBanner.href}
-              className={`shrink-0 rounded-xl px-4 py-2 text-xs font-bold text-white shadow-xs transition ${
+              className={`shrink-0 rounded-lg px-3 py-1.5 text-xs font-bold text-white shadow-2xs transition whitespace-nowrap ${
                 trialBanner.level === "expired" || trialBanner.level === "past_due"
                   ? "bg-rose-600 hover:bg-rose-700"
                   : trialBanner.level === "cancelling"
@@ -1075,29 +1082,36 @@ export function AppShell({
 
         {kycBanner && (
           <section
-            className={`mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-4 py-3 shadow-xs ${
+            className={`mb-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs shadow-2xs ${
               kycBanner.level === "critical"
                 ? "border-rose-200 bg-rose-50/95 text-rose-950"
                 : "border-teal-200 bg-teal-50/90 text-teal-950"
             }`}
             role="status"
           >
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-2">
-                <span
-                  className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
-                    kycBanner.level === "critical" ? "bg-rose-600 text-white" : "bg-[#0F766E] text-white"
-                  }`}
-                >
-                  KYC Compliance
-                </span>
-                <b className="text-sm font-bold">{kycBanner.title}</b>
-              </div>
-              <p className="mt-0.5 text-xs leading-relaxed opacity-90">{kycBanner.detail}</p>
+            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+              <span
+                className={`inline-flex shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider ${
+                  kycBanner.level === "critical" ? "bg-rose-600 text-white" : "bg-[#0F766E] text-white"
+                }`}
+              >
+                KYC Compliance
+              </span>
+              <b className="min-w-0 break-words text-xs font-bold">{kycBanner.title}</b>
+              <span
+                className={`min-w-0 text-xs opacity-85 ${
+                  kycBanner.level === "critical"
+                    ? "w-full leading-snug md:w-auto md:truncate"
+                    : "truncate max-md:hidden"
+                }`}
+                title={kycBanner.detail}
+              >
+                {kycBanner.detail}
+              </span>
             </div>
             <Link
               href={kycBanner.href}
-              className={`shrink-0 rounded-xl px-4 py-2 text-xs font-bold text-white shadow-xs transition ${
+              className={`shrink-0 rounded-lg px-3 py-1.5 text-xs font-bold text-white shadow-2xs transition whitespace-nowrap ${
                 kycBanner.level === "critical" ? "bg-rose-600 hover:bg-rose-700" : "bg-[#0F766E] hover:bg-[#0b5c55]"
               }`}
             >
