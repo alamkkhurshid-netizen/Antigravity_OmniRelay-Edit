@@ -1,7 +1,23 @@
 {
   "schema_version": 1,
-  "latest_release": "2027-01-02-cto-wave5-collect-arrive",
+  "latest_release": "2027-01-02-cto-wave6-wiring",
   "releases": [
+    {
+      "id": "2027-01-02-cto-wave6-wiring",
+      "record": "docs/knowledge/releases/2027-01-02-cto-wave6-wiring.md",
+      "guide_reviewed_on": "2027-01-02",
+      "product_areas": [
+        "Collect & Arrive Wired into AppointmentDrawer More Actions Menu",
+        "Authoritative Fee GET Endpoint with !canCollect Early Masking",
+        "Click/Escape Isolation, Fail-Closed Loading State & Router Refresh"
+      ],
+      "guide_articles": [
+        "crm-2027-01-01-updates",
+        "quick-actions-command-bar"
+      ],
+      "rag_impact": "guide_only",
+      "verified_by": ["typecheck (TSC_EXIT=0)", "tests/cto-wave1..wave6 (31/31)", "code-reviewer R2 GO + security-reviewer R2 GO", "knowledge:release-gate"]
+    },
     {
       "id": "2027-01-02-cto-wave5-collect-arrive",
       "record": "docs/knowledge/releases/2027-01-02-cto-wave5-collect-arrive.md",

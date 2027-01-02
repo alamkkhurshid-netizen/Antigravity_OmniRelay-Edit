@@ -11,7 +11,12 @@ interface CollectArriveSheetProps {
   patientLabel: string;
   feePaise: number | null;
   paymentStatus: string;
-  onCompleted: (result: { arrivalUpdated: boolean; paymentRecorded: boolean; message: string }) => void;
+  onCompleted: (result: {
+    appointmentId: string;
+    arrivalUpdated: boolean;
+    paymentRecorded: boolean;
+    message: string;
+  }) => void;
 }
 
 function formatExactInr(paise: number): string {
@@ -38,12 +43,32 @@ export function CollectArriveSheet({
   const onCloseRef = useRef(onClose);
   const busyRef = useRef(false);
   const submittingRef = useRef(false);
+  const mountedRef = useRef(true);
+  const activeIdRef = useRef(appointmentId);
 
-  const [method, setMethod] = useState<OfflineCollectionMethod>("cash");
+  // Fail-closed defaults: never enable Cash/UPI or expose fee before server GET confirms access.
+  const [method, setMethod] = useState<OfflineCollectionMethod>("none");
   const [utrRef, setUtrRef] = useState("");
   const [busy, setBusy] = useState(false);
+  const [loadingFee, setLoadingFee] = useState(false);
+  const [feeLoadError, setFeeLoadError] = useState("");
+  const [resolvedFeePaise, setResolvedFeePaise] = useState<number | null>(null);
+  const [resolvedPaymentStatus, setResolvedPaymentStatus] = useState<string>(paymentStatus);
+  const [depositDue, setDepositDue] = useState(false);
+  const [canCollect, setCanCollect] = useState(false);
   const [error, setError] = useState("");
   const [feedback, setFeedback] = useState<{ kind: "success" | "info"; text: string } | null>(null);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    activeIdRef.current = appointmentId;
+  }, [appointmentId]);
 
   useEffect(() => {
     onCloseRef.current = onClose;
@@ -61,11 +86,66 @@ export function CollectArriveSheet({
     setError("");
     setFeedback(null);
     setUtrRef("");
-    setMethod(paymentStatus === "paid" || feePaise === 0 ? "none" : "cash");
+    setFeeLoadError("");
+    setResolvedFeePaise(null);
+    setResolvedPaymentStatus(paymentStatus);
+    setDepositDue(false);
+    setCanCollect(false);
+    setMethod("none");
     closeBtnRef.current?.focus();
+
+    const controller = new AbortController();
+    setLoadingFee(true);
+    void fetch(`/api/appointments/collect-arrive?appointmentId=${encodeURIComponent(appointmentId)}`, {
+      cache: "no-store",
+      signal: controller.signal,
+    })
+      .then(async (res) => {
+        if (controller.signal.aborted) return;
+        const data = (await res.json().catch(() => null)) as {
+          ok?: boolean;
+          feePaise?: number | null;
+          canCollect?: boolean;
+          paymentStatus?: string | null;
+          depositPaidBalanceDue?: boolean;
+        } | null;
+        if (controller.signal.aborted) return;
+        if (!res.ok || !data?.ok) {
+          setFeeLoadError("Fee check failed. Arrive Only is still available.");
+          setCanCollect(false);
+          setMethod("none");
+          return;
+        }
+        const serverFee = typeof data.feePaise === "number" ? data.feePaise : null;
+        const serverCanCollect = Boolean(data.canCollect);
+        const serverDeposit = Boolean(data.depositPaidBalanceDue);
+        const serverPayStatus = typeof data.paymentStatus === "string" ? data.paymentStatus : "";
+        setResolvedFeePaise(serverFee);
+        setCanCollect(serverCanCollect);
+        setDepositDue(serverDeposit);
+        setResolvedPaymentStatus(serverPayStatus);
+
+        const canChargeOffline =
+          serverCanCollect &&
+          !serverDeposit &&
+          serverPayStatus !== "paid" &&
+          typeof serverFee === "number" &&
+          serverFee > 0;
+        setMethod(canChargeOffline ? "cash" : "none");
+      })
+      .catch((err) => {
+        if ((err as { name?: string })?.name === "AbortError" || controller.signal.aborted) return;
+        setFeeLoadError("Fee check failed. Arrive Only is still available.");
+        setCanCollect(false);
+        setMethod("none");
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoadingFee(false);
+      });
 
     const onKey = (ev: KeyboardEvent) => {
       if (ev.key === "Escape") {
+        ev.preventDefault();
         if (!busyRef.current) onCloseRef.current();
         return;
       }
@@ -89,6 +169,7 @@ export function CollectArriveSheet({
     };
     window.addEventListener("keydown", onKey);
     return () => {
+      controller.abort();
       window.removeEventListener("keydown", onKey);
       openerRef.current?.focus();
     };
@@ -98,16 +179,37 @@ export function CollectArriveSheet({
 
   if (!open) return null;
 
-  const displayFee =
-    typeof feePaise === "number" && feePaise > 0
-      ? formatExactInr(feePaise)
-      : feePaise === 0
-        ? "Complimentary (₹0)"
-        : "Not configured";
+  const feeReadyForOffline =
+    canCollect &&
+    !feeLoadError &&
+    !depositDue &&
+    resolvedPaymentStatus !== "paid" &&
+    typeof resolvedFeePaise === "number" &&
+    resolvedFeePaise > 0;
+
+  const displayFee = loadingFee
+    ? "Checking..."
+    : feeLoadError
+      ? "Unavailable"
+      : typeof resolvedFeePaise === "number" && resolvedFeePaise > 0
+        ? formatExactInr(resolvedFeePaise)
+        : resolvedFeePaise === 0
+          ? "Complimentary (₹0)"
+          : !canCollect
+            ? "Handled by Reception"
+            : "Not configured";
+
+  const submitDisabled =
+    busy ||
+    loadingFee ||
+    (method !== "none" && !feeReadyForOffline);
 
   async function handleSubmit(ev: React.FormEvent) {
     ev.preventDefault();
-    if (submittingRef.current || busyRef.current) return;
+    if (submittingRef.current || busyRef.current || loadingFee) return;
+    if (method !== "none" && !feeReadyForOffline) return;
+
+    const targetId = appointmentId;
     submittingRef.current = true;
     busyRef.current = true;
     setBusy(true);
@@ -118,7 +220,7 @@ export function CollectArriveSheet({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          appointmentId,
+          appointmentId: targetId,
           collectionMethod: method,
           utrRef: method === "upi" ? utrRef.trim() : "",
         }),
@@ -130,15 +232,16 @@ export function CollectArriveSheet({
         arrivalUpdated?: boolean;
         paymentRecorded?: boolean;
       };
+      if (!mountedRef.current || activeIdRef.current !== targetId) return;
+
       const arrivalUpdated = Boolean(data.arrivalUpdated);
       const paymentRecorded = Boolean(data.paymentRecorded);
 
       if (!res.ok || !data.ok) {
         const errMsg = data.error || "Could not complete check-in. Please try again.";
         setError(errMsg);
-        // Notify parent on partial write (e.g. payment saved before arrival error) so UI refreshes.
         if (paymentRecorded || arrivalUpdated) {
-          onCompleted({ arrivalUpdated, paymentRecorded, message: errMsg });
+          onCompleted({ appointmentId: targetId, arrivalUpdated, paymentRecorded, message: errMsg });
         }
         return;
       }
@@ -148,29 +251,35 @@ export function CollectArriveSheet({
         kind: arrivalUpdated || paymentRecorded ? "success" : "info",
         text: msg,
       });
-      onCompleted({ arrivalUpdated, paymentRecorded, message: msg });
+      onCompleted({ appointmentId: targetId, arrivalUpdated, paymentRecorded, message: msg });
     } catch {
-      setError("Network error while saving check-in. Please try again.");
+      if (mountedRef.current && activeIdRef.current === targetId) {
+        setError("Network error while saving check-in. Please try again.");
+      }
     } finally {
       submittingRef.current = false;
       busyRef.current = false;
-      setBusy(false);
+      if (mountedRef.current) setBusy(false);
     }
   }
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-[85] flex items-center justify-center bg-slate-950/45 p-4 backdrop-blur-xs"
       role="presentation"
       onClick={(ev) => {
+        // Stop bubbling so clicks inside this sheet never close the parent AppointmentDrawer backdrop.
+        ev.stopPropagation();
         if (ev.target === ev.currentTarget && !busy) onClose();
       }}
     >
       <div
         ref={dialogRef}
         role="dialog"
+        data-state={open ? "open" : "closed"}
         aria-modal="true"
         aria-labelledby={titleId}
+        onClick={(ev) => ev.stopPropagation()}
         className="w-full max-w-md rounded-2xl border border-slate-200 bg-white shadow-2xl overflow-hidden"
       >
         <header className="flex items-center justify-between gap-2 border-b border-slate-100 bg-slate-50/70 px-5 py-3.5">
@@ -198,28 +307,44 @@ export function CollectArriveSheet({
             <b className="font-bold text-slate-900 tabular-nums">{displayFee}</b>
           </div>
 
-          <fieldset disabled={busy} className="space-y-2 disabled:opacity-60">
+          {feeLoadError && (
+            <div role="alert" className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 font-medium text-amber-900">
+              {feeLoadError}
+            </div>
+          )}
+
+          {depositDue && (
+            <div role="note" className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 font-medium text-amber-900">
+              Online deposit already paid. Use Arrive Only and collect remaining balance separately.
+            </div>
+          )}
+
+          <fieldset disabled={busy || loadingFee} className="space-y-2 disabled:opacity-60">
             <legend className="font-semibold text-slate-700">Collection method</legend>
             <div className="grid grid-cols-3 gap-2">
               {([
                 ["cash", "Cash"],
                 ["upi", "UPI"],
                 ["none", "Arrive Only"],
-              ] as const).map(([val, label]) => (
-                <button
-                  key={val}
-                  type="button"
-                  onClick={() => setMethod(val)}
-                  aria-pressed={method === val}
-                  className={`h-10 rounded-xl border px-3 font-semibold transition cursor-pointer ${
-                    method === val
-                      ? "border-[#2E37A4] bg-[#EEF0FA] text-[#2E37A4]"
-                      : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-                  }`}
-                >
-                  {label}
-                </button>
-              ))}
+              ] as const).map(([val, label]) => {
+                const blocked = val !== "none" && !feeReadyForOffline;
+                return (
+                  <button
+                    key={val}
+                    type="button"
+                    disabled={blocked}
+                    onClick={() => setMethod(val)}
+                    aria-pressed={method === val}
+                    className={`h-10 rounded-xl border px-3 font-semibold transition cursor-pointer disabled:cursor-not-allowed disabled:opacity-45 ${
+                      method === val
+                        ? "border-[#2E37A4] bg-[#EEF0FA] text-[#2E37A4]"
+                        : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                    }`}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
             </div>
           </fieldset>
 
@@ -277,8 +402,8 @@ export function CollectArriveSheet({
             </button>
             <button
               type="submit"
-              disabled={busy}
-              className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#2E37A4] px-4 font-semibold text-white hover:bg-[#232a82] disabled:opacity-50 cursor-pointer"
+              disabled={submitDisabled}
+              className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#2E37A4] px-4 font-semibold text-white hover:bg-[#232a82] disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
             >
               {busy && <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />}
               {method === "none" ? "Mark Arrived" : `Record ${method.toUpperCase()} & Arrive`}

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { getWorkspace } from "@/lib/workspace";
 import { fetchActiveOrgScope } from "@/lib/workspace-scope";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -25,6 +26,199 @@ interface CollectArriveBody {
   appointmentId?: unknown;
   collectionMethod?: unknown;
   utrRef?: unknown;
+}
+
+interface BookingPayRow {
+  payment_mode?: string | null;
+  status?: string | null;
+  amount_paise?: number | null;
+}
+
+function selectAuthoritativePayment(rows: BookingPayRow[]): BookingPayRow | null {
+  for (const prio of PAYMENT_PRIORITY) {
+    const hit = rows.find((p) => String(p.status ?? "").toLowerCase() === prio);
+    if (hit) return hit;
+  }
+  return rows.length > 0 ? rows[0] : null;
+}
+
+async function resolveAuthoritativeFeePaise(params: {
+  admin: SupabaseClient;
+  orgId: string;
+  resourceId: string | null;
+  locationId: string | null;
+  serviceId: string | null;
+  baseServiceObj: unknown;
+}): Promise<{ ok: true; feePaise: number | null } | { ok: false; error: string }> {
+  const { admin, orgId, resourceId, locationId, serviceId, baseServiceObj } = params;
+  const serviceObj = Array.isArray(baseServiceObj) ? baseServiceObj[0] : baseServiceObj;
+  const rawBasePrice = (serviceObj as { price_paise?: unknown } | null)?.price_paise;
+  let feePaise: number | null =
+    typeof rawBasePrice === "number" && Number.isInteger(rawBasePrice) && rawBasePrice >= 0
+      ? rawBasePrice
+      : null;
+
+  if (resourceId && locationId && serviceId) {
+    const { data: assignRow, error: assignErr } = await admin
+      .from("provider_location_assignments")
+      .select("id")
+      .eq("organization_id", orgId)
+      .eq("resource_id", resourceId)
+      .eq("location_id", locationId)
+      .eq("active", true)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (assignErr) {
+      console.error("[collect-arrive] assignment price lookup failed:", assignErr.message);
+      return { ok: false, error: "Unable to verify chamber fee configuration." };
+    }
+    if (assignRow?.id) {
+      const { data: overrideRow, error: overrideErr } = await admin
+        .from("provider_location_services")
+        .select("price_paise")
+        .eq("organization_id", orgId)
+        .eq("assignment_id", assignRow.id)
+        .eq("service_id", serviceId)
+        .eq("active", true)
+        .order("updated_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (overrideErr) {
+        console.error("[collect-arrive] service override lookup failed:", overrideErr.message);
+        return { ok: false, error: "Unable to verify chamber fee override." };
+      }
+      if (
+        typeof overrideRow?.price_paise === "number" &&
+        Number.isInteger(overrideRow.price_paise) &&
+        overrideRow.price_paise >= 0
+      ) {
+        feePaise = overrideRow.price_paise;
+      }
+    }
+  }
+  return { ok: true, feePaise };
+}
+
+export async function GET(request: Request) {
+  const { supabase, user, organization, doctorProfile } = await getWorkspace();
+  if (!user) {
+    return NextResponse.json({ ok: false, error: "Authentication required." }, { status: 401, headers: NO_STORE_HEADERS });
+  }
+  if (!organization?.id) {
+    return NextResponse.json({ ok: false, error: "Active organization is required." }, { status: 403, headers: NO_STORE_HEADERS });
+  }
+
+  let scope;
+  try {
+    scope = await fetchActiveOrgScope({
+      supabase,
+      userId: user.id,
+      doctorProfileId: doctorProfile?.id ? String(doctorProfile.id) : null,
+      requestedOrgId: String(organization.id),
+    });
+  } catch {
+    return NextResponse.json({ ok: false, error: "Unable to verify workspace permissions right now." }, { status: 503, headers: NO_STORE_HEADERS });
+  }
+  if (!scope.ok || !scope.activeOrgId) {
+    return NextResponse.json({ ok: false, error: "Access denied for the active clinic." }, { status: 403, headers: NO_STORE_HEADERS });
+  }
+
+  const appointmentId = (new URL(request.url).searchParams.get("appointmentId") || "").trim();
+  if (!UUID_RE.test(appointmentId)) {
+    return NextResponse.json({ ok: false, error: "Valid appointmentId is required." }, { status: 400, headers: NO_STORE_HEADERS });
+  }
+
+  const orgId = scope.activeOrgId;
+  let admin;
+  try {
+    admin = createAdminClient();
+  } catch {
+    return NextResponse.json({ ok: false, error: "Database service unavailable right now." }, { status: 503, headers: NO_STORE_HEADERS });
+  }
+
+  const [orgRes, apptRes, payRes] = await Promise.all([
+    admin.from("organizations").select("extra").eq("id", orgId).maybeSingle(),
+    admin
+      .from("appointments")
+      .select("id, resource_id, location_id, service_id, payment_status, service:organization_services(price_paise)")
+      .eq("organization_id", orgId)
+      .eq("id", appointmentId)
+      .maybeSingle(),
+    admin
+      .from("booking_payments")
+      .select("payment_mode, status, amount_paise")
+      .eq("organization_id", orgId)
+      .eq("appointment_id", appointmentId)
+      .order("created_at", { ascending: false }),
+  ]);
+
+  if (orgRes.error || apptRes.error || payRes.error) {
+    console.error("[collect-arrive][GET] lookup failed:", orgRes.error?.message || apptRes.error?.message || payRes.error?.message);
+    return NextResponse.json({ ok: false, error: "Unable to load visit fee details." }, { status: 500, headers: NO_STORE_HEADERS });
+  }
+  const appt = apptRes.data;
+  if (!appt) {
+    return NextResponse.json({ ok: false, error: "Appointment not found in active clinic." }, { status: 404, headers: NO_STORE_HEADERS });
+  }
+
+  const apptResourceId = appt.resource_id ? String(appt.resource_id).trim().toLowerCase() : null;
+  const isAssignedDoctor = Boolean(
+    apptResourceId && scope.activeDoctorResourceIds.some((id) => id.trim().toLowerCase() === apptResourceId)
+  );
+  const isSoloDoctorOptIn = ((orgRes.data?.extra ?? {}) as Record<string, unknown>).solo_doctor_collection_enabled === true;
+  if (!scope.hasActiveStaffRoleInActiveOrg && !isAssignedDoctor) {
+    return NextResponse.json({ ok: false, error: "Access denied for this appointment." }, { status: 403, headers: NO_STORE_HEADERS });
+  }
+
+  const canCollect = scope.hasActiveStaffRoleInActiveOrg || (isAssignedDoctor && isSoloDoctorOptIn);
+  if (!canCollect) {
+    return NextResponse.json(
+      {
+        ok: true,
+        feePaise: null,
+        canCollect: false,
+        paymentStatus: null,
+        depositPaidBalanceDue: false,
+      },
+      { status: 200, headers: NO_STORE_HEADERS }
+    );
+  }
+
+  const feeRes = await resolveAuthoritativeFeePaise({
+    admin,
+    orgId,
+    resourceId: appt.resource_id ? String(appt.resource_id) : null,
+    locationId: appt.location_id ? String(appt.location_id) : null,
+    serviceId: appt.service_id ? String(appt.service_id) : null,
+    baseServiceObj: appt.service,
+  });
+  if (!feeRes.ok) {
+    return NextResponse.json({ ok: false, error: feeRes.error }, { status: 500, headers: NO_STORE_HEADERS });
+  }
+
+  const selectedPay = selectAuthoritativePayment((payRes.data ?? []) as BookingPayRow[]);
+  const depositPaidBalanceDue = Boolean(
+    selectedPay &&
+      String(selectedPay.payment_mode ?? "").toLowerCase() === "deposit_online" &&
+      String(selectedPay.status ?? "").toLowerCase() === "paid"
+  );
+  const selStatus = String(selectedPay?.status ?? "").toLowerCase();
+  const paymentStatus =
+    selectedPay && (PAYMENT_PRIORITY as readonly string[]).includes(selStatus)
+      ? selStatus
+      : String(appt.payment_status ?? "");
+
+  return NextResponse.json(
+    {
+      ok: true,
+      feePaise: feeRes.feePaise,
+      canCollect: true,
+      paymentStatus,
+      depositPaidBalanceDue,
+    },
+    { status: 200, headers: NO_STORE_HEADERS }
+  );
 }
 
 export async function POST(request: Request) {
@@ -117,11 +311,7 @@ export async function POST(request: Request) {
 
   // Fetch fresh organization setting, appointment, and ALL booking_payments rows for this visit.
   const [orgRes, apptRes, payRes] = await Promise.all([
-    admin
-      .from("organizations")
-      .select("extra")
-      .eq("id", orgId)
-      .maybeSingle(),
+    admin.from("organizations").select("extra").eq("id", orgId).maybeSingle(),
     admin
       .from("appointments")
       .select(
@@ -165,69 +355,53 @@ export async function POST(request: Request) {
       scope.activeDoctorResourceIds.some((id) => id.trim().toLowerCase() === apptResourceId)
   );
 
-  // Resolve authoritative fee: coalesce(provider_location_services.price_paise, organization_services.price_paise).
-  const serviceObj = Array.isArray(appt.service) ? appt.service[0] : appt.service;
-  let authoritativeFeePaise: number | null =
-    typeof (serviceObj as { price_paise?: unknown } | null)?.price_paise === "number"
-      ? (serviceObj as { price_paise: number }).price_paise
-      : null;
-
-  if (appt.resource_id && appt.location_id && appt.service_id) {
-    const { data: assignRow, error: assignErr } = await admin
-      .from("provider_location_assignments")
-      .select("id")
-      .eq("organization_id", orgId)
-      .eq("resource_id", appt.resource_id)
-      .eq("location_id", appt.location_id)
-      .limit(1)
-      .maybeSingle();
-    if (assignErr) {
-      console.error("[collect-arrive] assignment price lookup failed:", assignErr.message);
-      return NextResponse.json(
-        { ok: false, error: "Unable to verify chamber fee configuration." },
-        { status: 500, headers: NO_STORE_HEADERS }
-      );
-    }
-    if (assignRow?.id) {
-      const { data: overrideRow, error: overrideErr } = await admin
-        .from("provider_location_services")
-        .select("price_paise")
-        .eq("organization_id", orgId)
-        .eq("assignment_id", assignRow.id)
-        .eq("service_id", appt.service_id)
-        .eq("active", true)
-        .limit(1)
-        .maybeSingle();
-      if (overrideErr) {
-        console.error("[collect-arrive] service override lookup failed:", overrideErr.message);
-        return NextResponse.json(
-          { ok: false, error: "Unable to verify chamber fee override." },
-          { status: 500, headers: NO_STORE_HEADERS }
-        );
-      }
-      if (typeof overrideRow?.price_paise === "number") {
-        authoritativeFeePaise = overrideRow.price_paise;
-      }
-    }
+  // Enforce actor & collection RBAC BEFORE business 409 checks (prevents leaking fee/deposit state).
+  if (!scope.hasActiveStaffRoleInActiveOrg && !isAssignedDoctor) {
+    return NextResponse.json(
+      {
+        ok: false,
+        reason: "invalid_actor",
+        error: "Only clinic staff or the assigned doctor can update arrival.",
+        arrivalUpdated: false,
+        paymentRecorded: false,
+      },
+      { status: 403, headers: NO_STORE_HEADERS }
+    );
+  }
+  if (
+    collectionMethod !== "none" &&
+    !scope.hasActiveStaffRoleInActiveOrg &&
+    !(isAssignedDoctor && isSoloDoctorOptIn)
+  ) {
+    return NextResponse.json(
+      {
+        ok: false,
+        reason: "collection_not_permitted",
+        error: "Visit fee collection is handled by Reception unless Solo-Doctor collection is enabled.",
+        arrivalUpdated: false,
+        paymentRecorded: false,
+      },
+      { status: 403, headers: NO_STORE_HEADERS }
+    );
   }
 
-  // Prioritize active/refund/deposit rows across ALL booking_payments (never mask older holds).
-  const payments = (payRes.data ?? []) as Array<{
-    payment_mode?: string | null;
-    status?: string | null;
-    amount_paise?: number | null;
-  }>;
-  let selectedPay: (typeof payments)[number] | null = null;
-  for (const prio of PAYMENT_PRIORITY) {
-    const hit = payments.find((p) => String(p.status ?? "").toLowerCase() === prio);
-    if (hit) {
-      selectedPay = hit;
-      break;
-    }
+  const feeRes = await resolveAuthoritativeFeePaise({
+    admin,
+    orgId,
+    resourceId: appt.resource_id ? String(appt.resource_id) : null,
+    locationId: appt.location_id ? String(appt.location_id) : null,
+    serviceId: appt.service_id ? String(appt.service_id) : null,
+    baseServiceObj: appt.service,
+  });
+  if (!feeRes.ok) {
+    return NextResponse.json(
+      { ok: false, error: feeRes.error },
+      { status: 500, headers: NO_STORE_HEADERS }
+    );
   }
-  if (!selectedPay && payments.length > 0) {
-    selectedPay = payments[0];
-  }
+  const authoritativeFeePaise = feeRes.feePaise;
+
+  const selectedPay = selectAuthoritativePayment((payRes.data ?? []) as BookingPayRow[]);
 
   // Never collapse a paid deposit into fully paid; surface deposit-paid balance due honestly.
   if (

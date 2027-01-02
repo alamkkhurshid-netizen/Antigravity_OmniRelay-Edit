@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { AlertDialog, DropdownMenu } from "radix-ui";
 import {
   AlertCircle,
@@ -15,6 +16,7 @@ import {
   FileText,
   FlaskConical,
   FolderArchive,
+  IndianRupee,
   Loader2,
   MessageSquare,
   PhoneCall,
@@ -32,6 +34,7 @@ import {
 } from "lucide-react";
 import { compressMedicalImageForUpload } from "@/lib/patient/compress-image";
 import { LabSummaryCard } from "@/components/ocr/lab-summary-card";
+import { CollectArriveSheet } from "@/components/appointments/collect-arrive-sheet";
 import type { ParsedDocumentSummary } from "@/lib/ocr/types";
 import { formatDoctorName } from "@/lib/format-doctor-name";
 import {
@@ -147,10 +150,20 @@ export function AppointmentDrawer({
   busy, message
 }: AppointmentDrawerProps) {
   const titleId = useId();
+  const router = useRouter();
   const [activeTab, setActiveTab] = useState<DrawerTab>("details");
   const [cancelDialogOpen, setCancelDialogOpen] = useState(false);
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
+  const [collectArriveOpen, setCollectArriveOpen] = useState(false);
   const lastAppointmentIdRef = useRef(activeAppointment.id);
+  const drawerMountedRef = useRef(true);
+
+  useEffect(() => {
+    drawerMountedRef.current = true;
+    return () => {
+      drawerMountedRef.current = false;
+    };
+  }, []);
 
   const [voiceCallOpen, setVoiceCallOpen] = useState(false);
   const [voiceCallRole, setVoiceCallRole] = useState<"reminder" | "marketing">("reminder");
@@ -212,7 +225,7 @@ export function AppointmentDrawer({
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || e.defaultPrevented) return;
-      if (cancelDialogOpen || moreMenuOpen) return;
+      if (cancelDialogOpen || moreMenuOpen || collectArriveOpen) return;
       if (document.querySelector('[role="menu"][data-state="open"], [role="alertdialog"][data-state="open"], [role="dialog"][data-state="open"]:not([data-appointment-drawer="true"])')) {
         return;
       }
@@ -231,7 +244,7 @@ export function AppointmentDrawer({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [setActiveAppointment, cancelDialogOpen, moreMenuOpen, showUploadModal, voiceCallOpen]);
+  }, [setActiveAppointment, cancelDialogOpen, moreMenuOpen, collectArriveOpen, showUploadModal, voiceCallOpen]);
 
   // Reset per-patient state cleanly and abort any in-flight requests on appointment switch
   if (lastAppointmentIdRef.current !== activeAppointment.id) {
@@ -253,6 +266,7 @@ export function AppointmentDrawer({
     setDoctorReplyText("");
     setCancelDialogOpen(false);
     setMoreMenuOpen(false);
+    setCollectArriveOpen(false);
   }
 
   // Load Vault Documents (abort-safe + generation-guarded)
@@ -801,6 +815,16 @@ export function AppointmentDrawer({
                       sideOffset={6}
                       className="z-[80] min-w-[210px] rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl"
                     >
+                      {status === "confirmed" && (
+                        <DropdownMenu.Item
+                          disabled={busy}
+                          onSelect={() => setCollectArriveOpen(true)}
+                          className="flex min-h-[44px] lg:min-h-[36px] items-center gap-2 rounded-lg px-3 text-xs font-semibold text-slate-700 outline-none data-[highlighted]:bg-slate-100 data-[disabled]:opacity-50 cursor-pointer"
+                        >
+                          <IndianRupee className="size-3.5 text-slate-500" aria-hidden="true" />
+                          <span>Collect Fee &amp; Arrive</span>
+                        </DropdownMenu.Item>
+                      )}
                       {status === "confirmed" && onStartConsultation && (
                         <DropdownMenu.Item
                           disabled={busy || startingConsultation}
@@ -1701,6 +1725,27 @@ export function AppointmentDrawer({
           </AlertDialog.Content>
         </AlertDialog.Portal>
       </AlertDialog.Root>
+      <CollectArriveSheet
+        open={collectArriveOpen}
+        onClose={() => setCollectArriveOpen(false)}
+        appointmentId={activeAppointment.id}
+        patientLabel={activeAppointment.customer_name || "Patient"}
+        feePaise={null}
+        paymentStatus={activeAppointment.payment_status || ""}
+        onCompleted={(res) => {
+          if (!drawerMountedRef.current || lastAppointmentIdRef.current !== res.appointmentId) {
+            return;
+          }
+          if (res.arrivalUpdated || res.paymentRecorded) {
+            setActiveAppointment({
+              ...activeAppointment,
+              status: res.arrivalUpdated ? "arrived" : activeAppointment.status,
+              payment_status: res.paymentRecorded ? "paid" : activeAppointment.payment_status,
+            });
+            router.refresh();
+          }
+        }}
+      />
     </div>
   );
 }

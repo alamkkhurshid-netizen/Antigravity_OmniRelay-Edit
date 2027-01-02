@@ -39,7 +39,7 @@ test("CollectArriveSheet enforces focus trap, busyRef Escape guard, submittingRe
   assert.match(src, /ev\.key === "Tab"/);
   assert.match(src, /if \(!busyRef\.current\) onCloseRef\.current\(\)/);
   assert.match(src, /submittingRef\.current/);
-  assert.match(src, /<fieldset disabled=\{busy\}/);
+  assert.match(src, /<fieldset disabled=\{busy \|\| loadingFee\}/);
   assert.match(src, /if \(paymentRecorded \|\| arrivalUpdated\)/);
   assert.match(src, /two separate records/i);
   assert.doesNotMatch(src, /\bSparkles\b|\bBot\b|\u2014/);
