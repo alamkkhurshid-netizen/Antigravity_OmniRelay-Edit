@@ -1,7 +1,23 @@
 {
   "schema_version": 1,
-  "latest_release": "2027-01-02-copilot-slice3-workflow-engine",
+  "latest_release": "2027-01-02-copilot-slice4-calm-home",
   "releases": [
+    {
+      "id": "2027-01-02-copilot-slice4-calm-home",
+      "record": "docs/knowledge/releases/2027-01-02-copilot-slice4-calm-home.md",
+      "guide_reviewed_on": "2027-01-01",
+      "product_areas": [
+        "Calm Daylight AI Home Layout & Compact Desk Density Toggle",
+        "90-Day Scoped Memory Recall Drawer & Erasure API",
+        "User Preferences API & Hardened Weekly/Monthly Executive Reports"
+      ],
+      "guide_articles": [
+        "crm-2027-01-01-updates",
+        "quick-actions-command-bar"
+      ],
+      "rag_impact": "guide_only",
+      "verified_by": ["typecheck (TSC_EXIT=0)", "npx tsx --test (74/74)", "code-reviewer R2 GO + security-reviewer R2 GO", "knowledge:release-gate"]
+    },
     {
       "id": "2027-01-02-copilot-slice3-workflow-engine",
       "record": "docs/knowledge/releases/2027-01-02-copilot-slice3-workflow-engine.md",

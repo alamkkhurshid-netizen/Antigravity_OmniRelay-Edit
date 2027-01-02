@@ -138,19 +138,13 @@ export function buildExperienceAnalytics(rows: PatientFeedbackMetricRow[] = []):
       dEntry.ratingSum += r.rating;
       dEntry.ratingCnt++;
     }
-    if (r.action_note && (!dEntry.note || !isPos)) {
-      dEntry.note = String(r.action_note).slice(0, 140);
-    }
+    // Do NOT copy raw free-text action_note into Zero-PHI executive reports
     docMap.set(doc, dEntry);
 
     if (!isPos && Array.isArray(r.category_tags)) {
       for (const rawTag of r.category_tags) {
         const tag = String(rawTag || "").trim();
         if (tag) issueCounts.set(tag, (issueCounts.get(tag) ?? 0) + 1);
-      }
-      if (r.action_note && negativeQuotes.length < 5) {
-        const quote = String(r.action_note).trim();
-        if (quote && !negativeQuotes.includes(quote)) negativeQuotes.push(quote);
       }
     }
   }
@@ -185,9 +179,7 @@ export function buildExperienceAnalytics(rows: PatientFeedbackMetricRow[] = []):
         `Top operational bottleneck: "${topCategoryIssues[0].tag.replace(/_/g, " ")}" reported in ${topCategoryIssues[0].count} visit(s).`
       );
     }
-    for (const q of negativeQuotes.slice(0, 3)) {
-      keyPatientObservations.push(`Patient note: "${q}"`);
-    }
+    void negativeQuotes;
   }
 
   return {
@@ -311,8 +303,12 @@ function escapeReportHtml(raw: unknown): string {
     .replace(/'/g, "&#39;");
 }
 
-export function generateMonthlyReportHtml(metrics: MonthlyReportMetrics): string {
+export function generateMonthlyReportHtml(
+  metrics: MonthlyReportMetrics,
+  granularity: "weekly" | "monthly" = "monthly"
+): string {
   const esc = escapeReportHtml;
+  const periodTitle = granularity === "weekly" ? "Weekly" : "Monthly";
   const grossInr = (metrics.financials.grossRevenuePaise / 100).toLocaleString("en-IN");
   const onlineInr = (metrics.financials.onlineRevenuePaise / 100).toLocaleString("en-IN");
   const clinicPayInr = (metrics.financials.clinicPayRevenuePaise / 100).toLocaleString("en-IN");
@@ -322,7 +318,7 @@ export function generateMonthlyReportHtml(metrics: MonthlyReportMetrics): string
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>Synthycon Monthly Executive Report — ${esc(metrics.month)}</title>
+  <title>Synthycon ${periodTitle} Executive Report — ${esc(metrics.month)}</title>
   <style>
     @page { size: A4; margin: 20mm; }
     body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color: #1e293b; line-height: 1.5; margin: 0; padding: 24px; }
@@ -348,7 +344,7 @@ export function generateMonthlyReportHtml(metrics: MonthlyReportMetrics): string
 <body>
   <div class="header">
     <div>
-      <h1 class="title">Synthycon Monthly Executive Performance Report</h1>
+      <h1 class="title">Synthycon ${periodTitle} Executive Performance Report</h1>
       <div class="subtitle">${esc(metrics.organizationName)} · Reporting Period: ${esc(metrics.month)}</div>
     </div>
     <div style="text-align: right; font-size: 12px; color: #64748b;">
@@ -509,16 +505,23 @@ export function generateMonthlyReportHtml(metrics: MonthlyReportMetrics): string
 /**
  * Builds email subject and body for automated monthly delivery
  */
-export function generateMonthlyEmailSummary(metrics: MonthlyReportMetrics): {
+export function generateMonthlyEmailSummary(
+  metrics: MonthlyReportMetrics,
+  granularity: "weekly" | "monthly" = "monthly"
+): {
   subject: string;
   text: string;
   html: string;
 } {
+  const periodTitle = granularity === "weekly" ? "Weekly" : "Monthly";
+  const periodNoun = granularity === "weekly" ? "week" : "month";
+  const safeOrg = String(metrics.organizationName ?? "").replace(/[\r\n]+/g, " ").trim();
+  const safeMonth = String(metrics.month ?? "").replace(/[\r\n]+/g, " ").trim();
   const grossInr = (metrics.financials.grossRevenuePaise / 100).toLocaleString("en-IN");
-  const subject = `Synthycon Monthly Executive Report: ${metrics.organizationName} (${metrics.month})`;
+  const subject = `Synthycon ${periodTitle} Executive Report: ${safeOrg} (${safeMonth})`;
 
-  const text = `Synthycon Monthly Performance Report — ${metrics.month}
-Clinic: ${metrics.organizationName}
+  const text = `Synthycon ${periodTitle} Performance Report: ${safeMonth}
+Clinic: ${safeOrg}
 
 Summary Highlights:
 - Completed Consultations: ${metrics.funnel.completed} (${metrics.funnel.completionRate}% completion rate)
@@ -535,11 +538,11 @@ Log in to your Synthycon dashboard at /app/analytics to inspect interactive char
   const esc = escapeReportHtml;
   const html = `<div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; color: #1e293b; padding: 20px;">
   <div style="background: #0f766e; color: #fff; padding: 16px; border-radius: 8px 8px 0 0;">
-    <h2 style="margin: 0; font-size: 18px;">Synthycon Monthly Performance Report</h2>
+    <h2 style="margin: 0; font-size: 18px;">Synthycon ${periodTitle} Performance Report</h2>
     <div style="font-size: 13px; opacity: 0.9;">${esc(metrics.organizationName)} · ${esc(metrics.month)}</div>
   </div>
   <div style="border: 1px solid #e2e8f0; border-top: none; padding: 20px; border-radius: 0 0 8px 8px;">
-    <p style="font-size: 14px;">Here is your executive operational summary for the month of <strong>${esc(metrics.month)}</strong>:</p>
+    <p style="font-size: 14px;">Here is your executive operational summary for the ${periodNoun} of <strong>${esc(metrics.month)}</strong>:</p>
     <table style="width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 13px;">
       <tr style="border-bottom: 1px solid #e2e8f0;"><td style="padding: 8px 0;">Completed Consultations</td><td style="text-align: right; font-weight: bold;">${metrics.funnel.completed} (${metrics.funnel.completionRate}%)</td></tr>
       <tr style="border-bottom: 1px solid #e2e8f0;"><td style="padding: 8px 0;">Staff Hours Saved</td><td style="text-align: right; font-weight: bold; color: #0f766e;">${metrics.automation.staffHoursSaved} hrs</td></tr>
@@ -547,7 +550,7 @@ Log in to your Synthycon dashboard at /app/analytics to inspect interactive char
       <tr style="border-bottom: 1px solid #e2e8f0;"><td style="padding: 8px 0;">Avg Wait Time</td><td style="text-align: right; font-weight: bold;">${metrics.operations.avgWaitMinutes !== null ? `${metrics.operations.avgWaitMinutes} mins` : "Insufficient Data"}</td></tr>
       <tr style="border-bottom: 1px solid #e2e8f0;"><td style="padding: 8px 0;">Gross Collections</td><td style="text-align: right; font-weight: bold;">₹${grossInr}</td></tr>
     </table>
-    <h4 style="font-size: 13px; text-transform: uppercase; color: #64748b; margin-top: 20px;">Priorities for Next Month</h4>
+    <h4 style="font-size: 13px; text-transform: uppercase; color: #64748b; margin-top: 20px;">Priorities for Next ${periodTitle === "Weekly" ? "Week" : "Month"}</h4>
     <ul style="font-size: 13px; padding-left: 20px; line-height: 1.6;">
       ${metrics.operationalRecommendations.map((r) => `<li>${esc(r)}</li>`).join("")}
     </ul>
