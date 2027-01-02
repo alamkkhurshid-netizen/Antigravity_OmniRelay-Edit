@@ -422,6 +422,7 @@ export default async function DashboardPage() {
       userId={user.id}
       organizationId={organization.id}
       memberRole={resolvedRole}
+      isVisitingDoctorOnly={isVisitingDoctorOnly}
       copilotAllowed={copilotAllowed}
     >
     <ExecutiveDashboardSwitcher data={executiveData}>

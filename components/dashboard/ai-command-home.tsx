@@ -15,6 +15,7 @@ import {
   X,
 } from "lucide-react";
 import { AskCopilotButton } from "@/components/copilot/ask-copilot-button";
+import { GoalCardPanel, type GoalCardTab } from "@/components/copilot/goal-card-panel";
 import { dispatchAskCopilot } from "@/lib/copilot/ask-copilot-event";
 import type { MorningCommandSnapshot } from "@/lib/copilot/morning-snapshot";
 
@@ -25,6 +26,7 @@ interface AiCommandHomeProps {
   userId: string;
   organizationId: string;
   memberRole: string;
+  isVisitingDoctorOnly?: boolean;
   copilotAllowed: boolean;
   children: ReactNode;
 }
@@ -40,17 +42,19 @@ export function AiCommandHome({
   userId,
   organizationId,
   memberRole,
+  isVisitingDoctorOnly = false,
   copilotAllowed,
   children,
 }: AiCommandHomeProps) {
   const roleKey = String(memberRole || "member").toLowerCase();
-  const isOwnerOrAdmin = roleKey === "owner" || roleKey === "admin";
+  const isOwnerOrAdmin = !isVisitingDoctorOnly && (roleKey === "owner" || roleKey === "admin");
   const storageKey = `synthycon:landing-view:${userId}:${organizationId}:${roleKey}`;
   const defaultView: "ai" | "classic" = isOwnerOrAdmin ? "ai" : "classic";
 
   const [view, setView] = useState<"ai" | "classic">(defaultView);
   const [hydrated, setHydrated] = useState(false);
   const [prompt, setPrompt] = useState("");
+  const [goalCardTab, setGoalCardTab] = useState<GoalCardTab | null>(null);
 
   useEffect(() => {
     try {
@@ -380,16 +384,54 @@ export function AiCommandHome({
             Doctor Leave
           </Link>
           {isOwnerOrAdmin && (
-            <Link
-              href="/app/billing?action=topup&amount=1000&source=copilot"
-              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-            >
-              <Wallet className="size-3.5 text-[#0F766E]" aria-hidden="true" />
-              Recharge Wallet
-            </Link>
+            <>
+              <button
+                type="button"
+                aria-pressed={goalCardTab === "leave"}
+                aria-expanded={goalCardTab === "leave"}
+                onClick={() => setGoalCardTab((prev) => (prev === "leave" ? null : "leave"))}
+                className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition cursor-pointer ${
+                  goalCardTab === "leave"
+                    ? "border-[#2E37A4] bg-[#EEF0FA] text-[#2E37A4]"
+                    : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                }`}
+              >
+                <CalendarX className="size-3.5 text-[#2E37A4]" aria-hidden="true" />
+                Preview Leave
+              </button>
+              <button
+                type="button"
+                aria-pressed={goalCardTab === "broadcast"}
+                aria-expanded={goalCardTab === "broadcast"}
+                onClick={() => setGoalCardTab((prev) => (prev === "broadcast" ? null : "broadcast"))}
+                className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition cursor-pointer ${
+                  goalCardTab === "broadcast"
+                    ? "border-[#2E37A4] bg-[#EEF0FA] text-[#2E37A4]"
+                    : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                }`}
+              >
+                <Megaphone className="size-3.5 text-[#0F766E]" aria-hidden="true" />
+                Preview Broadcast
+              </button>
+              <Link
+                href="/app/billing?action=topup&amount=1000&source=copilot"
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                <Wallet className="size-3.5 text-[#0F766E]" aria-hidden="true" />
+                Recharge Wallet
+              </Link>
+            </>
           )}
         </div>
       </section>
+
+      {isOwnerOrAdmin && goalCardTab && (
+        <GoalCardPanel
+          initialTab={goalCardTab}
+          todayIstDateKey={snapshot.dateIst}
+          onClose={() => setGoalCardTab(null)}
+        />
+      )}
     </div>
   );
 }

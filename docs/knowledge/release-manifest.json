@@ -1,7 +1,23 @@
 {
   "schema_version": 1,
-  "latest_release": "2027-01-02-copilot-slice1-ai-home",
+  "latest_release": "2027-01-02-copilot-slice2-goal-previews",
   "releases": [
+    {
+      "id": "2027-01-02-copilot-slice2-goal-previews",
+      "record": "docs/knowledge/releases/2027-01-02-copilot-slice2-goal-previews.md",
+      "guide_reviewed_on": "2027-01-01",
+      "product_areas": [
+        "Read-Only P1 Doctor Leave Goal Card Preview (Union Math & Explicit Date)",
+        "Read-Only 5-Step Broadcast Preview (10 MB Policy, Quiet Hours & Zero-PHI Screen)",
+        "AI Command Home Preview Toggles & RBAC Goal-Preview Endpoint"
+      ],
+      "guide_articles": [
+        "crm-2027-01-01-updates",
+        "quick-actions-command-bar"
+      ],
+      "rag_impact": "guide_only",
+      "verified_by": ["typecheck (TSC_EXIT=0)", "npx tsx --test (66/66)", "code-reviewer R3 GO + security-reviewer R2 GO", "knowledge:release-gate"]
+    },
     {
       "id": "2027-01-02-copilot-slice1-ai-home",
       "record": "docs/knowledge/releases/2027-01-02-copilot-slice1-ai-home.md",
