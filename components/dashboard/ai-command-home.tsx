@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { AskCopilotButton } from "@/components/copilot/ask-copilot-button";
 import { GoalCardPanel, type GoalCardTab } from "@/components/copilot/goal-card-panel";
+import { MissionCardPanel } from "@/components/copilot/mission-card-panel";
 import { dispatchAskCopilot } from "@/lib/copilot/ask-copilot-event";
 import type { MorningCommandSnapshot } from "@/lib/copilot/morning-snapshot";
 
@@ -231,6 +232,8 @@ export function AiCommandHome({
           </div>
         </section>
       )}
+
+      {isOwnerOrAdmin && <MissionCardPanel />}
 
       {/* Structured Morning Schedule & Revenue Table (SQL-first, ₹0 LLM Cost) */}
       <section

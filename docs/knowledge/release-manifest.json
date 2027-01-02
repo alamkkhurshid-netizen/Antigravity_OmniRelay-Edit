@@ -1,7 +1,23 @@
 {
   "schema_version": 1,
-  "latest_release": "2027-01-02-copilot-slice2-goal-previews",
+  "latest_release": "2027-01-02-copilot-slice3-workflow-engine",
   "releases": [
+    {
+      "id": "2027-01-02-copilot-slice3-workflow-engine",
+      "record": "docs/knowledge/releases/2027-01-02-copilot-slice3-workflow-engine.md",
+      "guide_reviewed_on": "2027-01-01",
+      "product_areas": [
+        "Expand-Only 5-Table Copilot Workflow Migration (RLS + 4 Atomic RPCs)",
+        "D5 (08:00 IST Voice Deferral) & D6 (Reschedule-First Prepaid) Workflow Engine",
+        "CRON_SECRET Workflow Worker (Dry-Mode Default) & Mission Card API/UI"
+      ],
+      "guide_articles": [
+        "crm-2027-01-01-updates",
+        "quick-actions-command-bar"
+      ],
+      "rag_impact": "guide_only",
+      "verified_by": ["typecheck (TSC_EXIT=0)", "npx tsx --test (71/71)", "code-reviewer R3 GO + security-reviewer R3 GO", "knowledge:release-gate"]
+    },
     {
       "id": "2027-01-02-copilot-slice2-goal-previews",
       "record": "docs/knowledge/releases/2027-01-02-copilot-slice2-goal-previews.md",
