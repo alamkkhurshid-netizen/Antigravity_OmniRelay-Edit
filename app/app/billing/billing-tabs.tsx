@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { CreditCard, Layers3, ReceiptText, Wallet } from "lucide-react";
 
 type BillingTabKey = "overview" | "plans" | "usage" | "invoices";
@@ -23,6 +23,10 @@ export function BillingTabs({
   invoicesContent: ReactNode;
 }) {
   const [activeTab, setActiveTab] = useState<BillingTabKey>(defaultTab);
+
+  useEffect(() => {
+    setActiveTab(defaultTab);
+  }, [defaultTab]);
 
   const tabs: Array<{ key: BillingTabKey; label: string; icon: typeof Wallet; badge?: number }> = [
     { key: "overview", label: "Overview & Wallet", icon: Wallet },

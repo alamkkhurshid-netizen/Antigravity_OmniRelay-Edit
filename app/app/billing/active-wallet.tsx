@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CreditCard, Flame, MessageSquare, AlertTriangle, ShieldCheck } from "lucide-react";
 
@@ -9,17 +9,46 @@ type ActiveWalletProps = {
   tier: { tier_name: string; markup_percentage: number } | null;
   organizationId: string;
   isTest?: boolean;
+  initialAmount?: number;
+  highlightTopup?: boolean;
+  topupSource?: string;
 };
 
-export function ActiveWallet({ wallet, tier, organizationId, isTest = false }: ActiveWalletProps) {
+export function ActiveWallet({
+  wallet,
+  tier,
+  organizationId,
+  isTest = false,
+  initialAmount,
+  highlightTopup = false,
+  topupSource,
+}: ActiveWalletProps) {
   const router = useRouter();
-  const [amount, setAmount] = useState<number>(1000);
+  const minTopupInr = isTest ? 10 : 1000;
+  const resolvedInitial =
+    typeof initialAmount === "number" && Number.isFinite(initialAmount) && initialAmount >= minTopupInr && initialAmount <= 500000
+      ? Math.round(initialAmount)
+      : 1000;
+  const [amount, setAmount] = useState<number>(resolvedInitial);
   const [loading, setLoading] = useState(false);
-  const [notice, setNotice] = useState<{ text: string; isError: boolean } | null>(null);
+  const [notice, setNotice] = useState<{ text: string; tone: "error" | "info" } | null>(null);
+  const sectionRef = useRef<HTMLDivElement>(null);
 
   const balance = wallet ? wallet.balance_paise / 100 : 0;
   const isLow = balance < (wallet?.warning_threshold_paise || 50000) / 100;
-  const presetAmounts = isTest ? [10, 500, 600, 1000, 5000] : [500, 600, 1000, 5000];
+  const presetAmounts = isTest ? [10, 500, 1000, 5000] : [1000, 2000, 5000, 10000];
+
+  useEffect(() => {
+    if (typeof initialAmount === "number" && Number.isFinite(initialAmount) && initialAmount >= minTopupInr && initialAmount <= 500000) {
+      setAmount(Math.round(initialAmount));
+    }
+  }, [initialAmount, minTopupInr]);
+
+  useEffect(() => {
+    if (highlightTopup && sectionRef.current) {
+      sectionRef.current.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  }, [highlightTopup]);
 
   async function loadRazorpayScript(): Promise<void> {
     if ((window as unknown as { Razorpay?: unknown }).Razorpay) return;
@@ -56,7 +85,7 @@ export function ActiveWallet({ wallet, tier, organizationId, isTest = false }: A
       });
       const data = await res.json();
       if (!res.ok || data.error) {
-        setNotice({ text: data.error || "Failed to create top-up order.", isError: true });
+        setNotice({ text: data.error || "Failed to create top-up order.", tone: "error" });
         return;
       }
 
@@ -68,26 +97,28 @@ export function ActiveWallet({ wallet, tier, organizationId, isTest = false }: A
           }
         ).Cashfree;
         if (!CashfreeInit) {
-          setNotice({ text: "Cashfree checkout is unavailable. Please refresh.", isError: true });
+          setNotice({ text: "Cashfree checkout is unavailable. Please refresh.", tone: "error" });
           return;
         }
 
         const cf = CashfreeInit({ mode: data.mode || "production" });
-        cf.checkout({
-          paymentSessionId: data.payment_session_id,
-          redirectTarget: "_modal",
-        })
-          .then((result) => {
-            if (result?.error) {
-              setNotice({ text: "Payment checkout cancelled or returned an error.", isError: true });
-              return;
-            }
-            setNotice({ text: "Payment received! Refreshing your wallet balance...", isError: false });
-            router.refresh();
-          })
-          .catch((err) => {
-            setNotice({ text: err instanceof Error ? err.message : "Cashfree checkout failed.", isError: true });
+        try {
+          const result = await cf.checkout({
+            paymentSessionId: data.payment_session_id,
+            redirectTarget: "_modal",
           });
+          if (result?.error) {
+            setNotice({ text: "Payment checkout cancelled or returned an error.", tone: "error" });
+            return;
+          }
+          setNotice({
+            text: "Checkout closed: verifying payment via gateway webhook. Your wallet balance will update automatically once confirmed.",
+            tone: "info",
+          });
+          router.refresh();
+        } catch (err) {
+          setNotice({ text: err instanceof Error ? err.message : "Cashfree checkout failed.", tone: "error" });
+        }
         return;
       }
 
@@ -96,7 +127,7 @@ export function ActiveWallet({ wallet, tier, organizationId, isTest = false }: A
         window as unknown as { Razorpay?: new (opts: Record<string, unknown>) => { open: () => void } }
       ).Razorpay;
       if (!RazorpayConstructor) {
-        setNotice({ text: "Secure checkout is unavailable. Please refresh and try again.", isError: true });
+        setNotice({ text: "Secure checkout is unavailable. Please refresh and try again.", tone: "error" });
         return;
       }
 
@@ -109,20 +140,37 @@ export function ActiveWallet({ wallet, tier, organizationId, isTest = false }: A
         description: `Prepaid Wallet Top-up (₹${amount})`,
         theme: { color: "#2E37A4" },
         handler: () => {
-          setNotice({ text: "Payment received! Refreshing your wallet balance...", isError: false });
+          setNotice({
+            text: "Checkout closed: verifying payment via gateway webhook. Your wallet balance will update automatically once confirmed.",
+            tone: "info",
+          });
           router.refresh();
+        },
+        modal: {
+          ondismiss: () => setLoading(false),
         },
       });
       rzp.open();
     } catch (e) {
-      setNotice({ text: e instanceof Error ? e.message : "Top-up checkout failed.", isError: true });
+      setNotice({ text: e instanceof Error ? e.message : "Top-up checkout failed.", tone: "error" });
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
+    <div
+      id="wallet-topup-section"
+      ref={sectionRef}
+      className={`rounded-2xl border bg-white p-6 shadow-xs ${
+        highlightTopup ? "border-[#2E37A4] ring-2 ring-[#2E37A4]/20" : "border-slate-200"
+      }`}
+    >
+      {highlightTopup && topupSource === "copilot" && (
+        <div className="mb-4 rounded-xl border border-[#2E37A4]/20 bg-[#EEF0FA] px-4 py-2.5 text-xs font-semibold text-[#2E37A4]">
+          Ready for UPI recharge: ₹{amount.toLocaleString("en-IN")} is pre-selected (minimum ₹{minTopupInr.toLocaleString("en-IN")}). Click Add ₹{amount.toLocaleString("en-IN")} below to open checkout.
+        </div>
+      )}
       <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
         <div>
           <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
@@ -144,9 +192,9 @@ export function ActiveWallet({ wallet, tier, organizationId, isTest = false }: A
       {notice && (
         <div
           className={`mb-5 rounded-xl border px-4 py-2.5 text-xs font-semibold ${
-            notice.isError
+            notice.tone === "error"
               ? "border-rose-200 bg-rose-50 text-rose-800"
-              : "border-emerald-200 bg-emerald-50 text-emerald-800"
+              : "border-blue-200 bg-blue-50 text-blue-800"
           }`}
         >
           {notice.text}

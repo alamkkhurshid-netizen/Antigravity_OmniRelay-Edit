@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { AskCopilotButton } from "@/components/copilot/ask-copilot-button";
 
 
 
@@ -448,7 +449,7 @@ export function WhatsAppConnect({
                 href={waLink}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[#25D366] px-3.5 py-1.5 text-xs font-bold text-slate-950 shadow-xs transition hover:opacity-90"
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#25D366] px-3.5 text-xs font-bold text-slate-950 shadow-xs transition hover:opacity-90"
               >
                 Send &quot;Hi&quot; on WhatsApp ↗
               </a>
@@ -461,7 +462,20 @@ export function WhatsAppConnect({
             Inbound webhook verifies tenant routing and automatically promotes status to live.
           </p>
         </div>
-        <span className="inline-flex shrink-0 items-center rounded-md bg-emerald-600 px-2.5 py-1 text-xs font-bold text-white shadow-2xs">CONNECTED</span>
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <AskCopilotButton
+            payload={{
+              title: "WhatsApp channel is connected but not live",
+              message: "Meta registration completed with status CONNECTED and is waiting for an inbound test message.",
+              sourcePage: "/app/integrations",
+              alertCode: "whatsapp_not_live",
+              errorCode: "whatsapp_not_live",
+              eventSource: "whatsapp_connection",
+              destinationHref: "/app/integrations",
+            }}
+          />
+          <span className="inline-flex shrink-0 items-center rounded-md bg-emerald-600 px-2.5 py-1 text-xs font-bold text-white shadow-2xs">CONNECTED</span>
+        </div>
       </div>
     );
   }

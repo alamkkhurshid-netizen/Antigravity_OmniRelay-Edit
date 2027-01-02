@@ -1,7 +1,25 @@
 {
   "schema_version": 1,
-  "latest_release": "2027-01-02-copilot-page-context",
+  "latest_release": "2027-01-02-copilot-slice1-ai-home",
   "releases": [
+    {
+      "id": "2027-01-02-copilot-slice1-ai-home",
+      "record": "docs/knowledge/releases/2027-01-02-copilot-slice1-ai-home.md",
+      "guide_reviewed_on": "2027-01-01",
+      "product_areas": [
+        "AI-First /app Command Center & Classic CRM Toggle",
+        "Zero-LLM SQL Morning Schedule & Revenue Table",
+        "₹1,000 Prod Billing Minimum & QR Deep Link",
+        "Ask Copilot on Operations, Integrations & Error Boundary",
+        "Campaign 10 MB Upload Copy Alignment"
+      ],
+      "guide_articles": [
+        "crm-2027-01-01-updates",
+        "quick-actions-command-bar"
+      ],
+      "rag_impact": "guide_only",
+      "verified_by": ["typecheck (TSC_EXIT=0)", "npx tsx --test (58/58)", "knowledge:release-gate"]
+    },
     {
       "id": "2027-01-02-copilot-page-context",
       "record": "docs/knowledge/releases/2027-01-02-copilot-page-context.md",

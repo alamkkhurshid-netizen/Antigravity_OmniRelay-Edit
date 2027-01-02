@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getWorkspace } from "@/lib/workspace";
 import { RecoveryActions, type RecoverableIncident } from "./recovery-actions";
+import { AskCopilotButton } from "@/components/copilot/ask-copilot-button";
 import { failureCategoryLabel, whatsappFailure } from "@/lib/whatsapp-delivery";
 import { IncidentControl, type SecurityIncident } from "./incident-control";
 import { DataRightsControl, type DataRightRequest } from "./data-rights-control";
@@ -19,21 +20,22 @@ function stateOf(status: Status) {
 }
 
 export default async function OperationsPage() {
-  const { supabase, organization } = await getWorkspace();
+  const { supabase, organization, isVisitingDoctorOnly, memberRole } = await getWorkspace();
+  if (isVisitingDoctorOnly) redirect("/app/my-chambers");
   if (!organization) redirect("/onboarding");
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/login");
+  const canManage = ["owner", "admin"].includes(String(memberRole ?? "member").toLowerCase());
 
   const currentTime = currentEpochMilliseconds();
   const since = isoBeforeNow(24 * 60 * 60 * 1000);
-  const [{ data: messages }, { data: appointmentRuns }, { data: careRuns }, { data: connection }, { data: recoveries }, { data: securityIncidents }, { data: currentAgent }, {data:dataRequests}] = await Promise.all([
-    supabase.from("messages").select("id,conversation_id,direction,status,timestamp,content").eq("organization_id", organization.id).eq("direction", "outgoing").gte("timestamp", since).order("timestamp", { ascending: false }).limit(100),
+  const [{ data: messages }, { data: appointmentRuns }, { data: careRuns }, { data: connection }, { data: recoveries }, { data: securityIncidents }, {data:dataRequests}] = await Promise.all([
+    supabase.from("messages").select("id,conversation_id,direction,status,timestamp").eq("organization_id", organization.id).eq("direction", "outgoing").gte("timestamp", since).order("timestamp", { ascending: false }).limit(100),
     supabase.from("reminder_events").select("id,event_type,status,scheduled_for,attempts,max_attempts,failure_reason,next_attempt_at").eq("organization_id", organization.id).gte("scheduled_for", since).order("scheduled_for", { ascending: false }).limit(100),
     supabase.from("care_reminder_runs").select("id,status,scheduled_for,attempt_count,max_attempts,failure_reason,next_attempt_at").eq("organization_id", organization.id).gte("scheduled_for", since).order("scheduled_for", { ascending: false }).limit(100),
     supabase.from("channel_connections").select("status,display_name,display_address,last_verified_at").eq("organization_id", organization.id).eq("channel", "whatsapp").maybeSingle(),
     supabase.from("automation_recovery_events").select("id,job_kind,job_id,reason,created_at").eq("organization_id", organization.id).order("created_at", { ascending: false }).limit(20),
     supabase.from("security_incidents").select("id,reference,severity,category,status,title,safe_summary,containment_summary,resolution_summary,created_at,updated_at").eq("organization_id", organization.id).order("created_at", { ascending: false }).limit(50),
-    supabase.from("agents").select("extra").eq("organization_id", organization.id).eq("user_id", user.id).maybeSingle(),
     supabase.from("patient_data_requests").select("id,reference,request_type,status,request_summary,identity_method,identity_verified_at,retention_review,retention_reason,decision_summary,created_at,updated_at,patient_profiles(full_name)").eq("organization_id",organization.id).order("created_at",{ascending:false}).limit(100),
   ]);
 
@@ -51,14 +53,15 @@ export default async function OperationsPage() {
   const failedJobs = [...failedAppointmentJobs, ...failedCareJobs];
   const retryingJobs = [...(appointmentRuns ?? []), ...(careRuns ?? [])].filter((item) => ["scheduled", "approved", "processing"].includes(item.status) && item.next_attempt_at);
   const healthy = connection && ["test", "live"].includes(connection.status) && failedMessages.length === 0 && delayedMessages.length === 0;
+  const RETRY_EXHAUSTED_SAFE_SUMMARY = "The reminder worker exhausted its automatic delivery attempts.";
   const incidents = [
-    ...providerFailures.map(({ item, failure }) => ({ id: item.id, title: failure!.title, detail: failure!.action, at: item.timestamp, kind: "failed" })),
-    ...delayedMessages.map((item) => ({ id: item.id, title: "WhatsApp delivery delayed", detail: "The message has remained queued for more than five minutes.", at: item.timestamp, kind: "delayed" })),
-    ...failedJobs.map((item) => ({ id: item.id, title: "Reminder reached its retry limit", detail: item.failure_reason ?? "The reminder worker could not complete delivery.", at: item.scheduled_for, kind: "failed" })),
+    ...providerFailures.map(({ item, failure }) => ({ id: item.id, title: failure!.title, detail: failure!.action, at: item.timestamp, kind: "failed", errorCode: failure!.code, eventSource: "whatsapp_delivery" })),
+    ...delayedMessages.map((item) => ({ id: item.id, title: "WhatsApp delivery delayed", detail: "The message has remained queued for more than five minutes.", at: item.timestamp, kind: "delayed", errorCode: "delivery_delayed", eventSource: "whatsapp_delivery" })),
+    ...failedJobs.map((item) => ({ id: item.id, title: "Reminder reached its retry limit", detail: RETRY_EXHAUSTED_SAFE_SUMMARY, at: item.scheduled_for, kind: "failed", errorCode: "retry_exhausted", eventSource: "reminder_dispatch" })),
   ].sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime()).slice(0, 20);
   const recoverable: RecoverableIncident[] = [
-    ...failedAppointmentJobs.map((item) => ({ id: item.id, kind: "appointment_reminder" as const, title: "Appointment reminder exhausted", detail: item.failure_reason ?? "Automatic delivery attempts were exhausted.", at: item.scheduled_for })),
-    ...failedCareJobs.map((item) => ({ id: item.id, kind: "care_reminder" as const, title: "Care reminder exhausted", detail: item.failure_reason ?? "Automatic delivery attempts were exhausted.", at: item.scheduled_for })),
+    ...failedAppointmentJobs.map((item) => ({ id: item.id, kind: "appointment_reminder" as const, title: "Appointment reminder exhausted", detail: RETRY_EXHAUSTED_SAFE_SUMMARY, at: item.scheduled_for })),
+    ...failedCareJobs.map((item) => ({ id: item.id, kind: "care_reminder" as const, title: "Care reminder exhausted", detail: RETRY_EXHAUSTED_SAFE_SUMMARY, at: item.scheduled_for })),
   ].sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime());
 
   return <main className="flex flex-col gap-6">
@@ -78,12 +81,12 @@ export default async function OperationsPage() {
     
     <section className="p-6 bg-white border border-slate-200 rounded-2xl shadow-sm">
       <header className="flex flex-col md:flex-row md:items-center justify-between mb-6 border-b border-slate-100 pb-4"><div><span className="or-type-label text-[#1688d5] block mb-2">EXCEPTION QUEUE</span><h3 className="or-type-section text-slate-900">Items requiring staff review</h3></div><Link href="/app/conversations" className="text-[13px] font-bold text-[#2E37A4] hover:text-[#066494] transition-colors">Open WhatsApp inbox</Link></header>
-      {incidents.length ? <div className="flex flex-col gap-3">{incidents.map((item) => <article key={`${item.kind}-${item.id}`} className="flex items-center gap-4 p-4 rounded-xl border border-slate-100 hover:bg-slate-50 transition-colors"><i className={`flex-shrink-0 w-10 h-10 rounded-lg flex items-center justify-center not-italic font-bold text-lg ${item.kind === "failed" ? "bg-red-100 text-red-600" : "bg-amber-100 text-amber-600"}`}>{item.kind === "failed" ? "!" : "◷"}</i><div className="flex flex-col flex-1"><b className="text-[15px] text-slate-900">{item.title}</b><span className="text-[13px] text-slate-500 mt-1">{item.detail}</span></div><time className="text-[13px] font-medium text-slate-400 whitespace-nowrap">{new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" }).format(new Date(item.at))}</time></article>)}</div> : <div className="flex flex-col items-center justify-center py-10 text-center"><i className="w-12 h-12 rounded-full bg-teal-50 text-teal-500 flex items-center justify-center not-italic text-xl font-bold mb-4">✓</i><b className="text-[15px] text-slate-800">No unresolved delivery incidents</b><span className="text-[13px] text-slate-500 mt-2">Automatic retries and provider status updates are operating normally.</span></div>}
+      {incidents.length ? <div className="flex flex-col gap-3">{incidents.map((item) => <article key={`${item.kind}-${item.id}`} className="flex flex-wrap items-center gap-4 p-4 rounded-xl border border-slate-100 hover:bg-slate-50 transition-colors"><i className={`flex-shrink-0 w-10 h-10 rounded-lg flex items-center justify-center not-italic font-bold text-lg ${item.kind === "failed" ? "bg-red-100 text-red-600" : "bg-amber-100 text-amber-600"}`}>{item.kind === "failed" ? "!" : "◷"}</i><div className="flex flex-col flex-1 min-w-[200px]"><b className="text-[15px] text-slate-900">{item.title}</b><span className="text-[13px] text-slate-500 mt-1">{item.detail}</span></div><div className="flex items-center gap-3 shrink-0"><AskCopilotButton payload={{ title: item.title, message: item.detail, sourcePage: "/app/operations", alertCode: item.errorCode, errorCode: item.errorCode, eventSource: item.eventSource, destinationHref: "/app/operations" }} /><time className="text-[13px] font-medium text-slate-400 whitespace-nowrap">{new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" }).format(new Date(item.at))}</time></div></article>)}</div> : <div className="flex flex-col items-center justify-center py-10 text-center"><i className="w-12 h-12 rounded-full bg-teal-50 text-teal-500 flex items-center justify-center not-italic text-xl font-bold mb-4">✓</i><b className="text-[15px] text-slate-800">No unresolved delivery incidents</b><span className="text-[13px] text-slate-500 mt-2">Automatic retries and provider status updates are operating normally.</span></div>}
     </section>
     
     <RecoveryActions incidents={recoverable} recoveries={recoveries ?? []} />
-    <IncidentControl initialIncidents={(securityIncidents ?? []) as SecurityIncident[]} canManage={["owner", "admin"].includes(String(currentAgent?.extra?.role ?? "member"))} />
-    <DataRightsControl initialRequests={(dataRequests??[]) as DataRightRequest[]} canManage={["owner","admin"].includes(String(currentAgent?.extra?.role??"member"))}/>
+    <IncidentControl initialIncidents={(securityIncidents ?? []) as SecurityIncident[]} canManage={canManage} />
+    <DataRightsControl initialRequests={(dataRequests??[]) as DataRightRequest[]} canManage={canManage}/>
     
     <section className="p-6 bg-white border border-slate-200 rounded-2xl shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-6"><div><span className="or-type-label text-[#1688d5] block mb-2">RECOVERY AUDIT</span><h3 className="or-type-section text-slate-900">Recent manual releases</h3><span className="block text-[13px] text-slate-500 mt-2 max-w-xl">Every retry records the staff member, reason, job and time. Patient content is not copied into the audit log.</span></div><b className="or-type-stat text-slate-800">{recoveries?.length ?? 0}</b></section>
     

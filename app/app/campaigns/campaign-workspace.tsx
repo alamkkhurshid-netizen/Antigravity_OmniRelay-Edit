@@ -605,7 +605,7 @@ export function CampaignWorkspace({
               <span>📎</span> Media & Link Support
             </b>
             <p className="text-xs text-slate-600 leading-relaxed">
-              Campaigns support <strong>PDF brochures</strong> (up to 100MB), <strong>JPEG/PNG posters</strong> (up to 5MB), and <strong>clickable booking links</strong> directly inside the template.
+              Campaigns support <strong>PDF brochures</strong> and <strong>JPEG/PNG/WebP posters</strong> (up to <strong>10 MB</strong> each), plus <strong>clickable booking links</strong> directly inside the template.
             </p>
           </div>
         </div>
@@ -935,7 +935,7 @@ export function CampaignWorkspace({
                       {uploadingMedia ? "Uploading to secure cloud..." : "📂 Upload Image or PDF from Computer"}
                     </button>
                     <span className="text-xs text-slate-500 mt-0.5">
-                      JPEG, PNG or PDF (up to 10 MB)
+                      JPEG, PNG, WebP or PDF (up to 10 MB)
                     </span>
                   </div>
 

@@ -22,9 +22,11 @@ import {
   ExecutiveDashboardSwitcher,
   ExecutiveDashboardData,
 } from "@/components/dashboard/executive-dashboard-switcher";
+import { AiCommandHome } from "@/components/dashboard/ai-command-home";
+import { fetchMorningCommandSnapshot, type RawMorningAppointment } from "@/lib/copilot/morning-snapshot";
 
 export default async function DashboardPage() {
-  const { supabase, organization, user, isVisitingDoctorOnly } = await getWorkspace();
+  const { supabase, organization, user, isVisitingDoctorOnly, memberRole } = await getWorkspace();
   if (!user) redirect("/login");
   if (isVisitingDoctorOnly) redirect("/app/my-chambers");
 
@@ -72,6 +74,9 @@ export default async function DashboardPage() {
     apptDashboardQ = apptDashboardQ.in("location_id", branchScopeIds);
   }
 
+  const resolvedRole = String(memberRole ?? "member").toLowerCase();
+  const isAdminOrOwner = resolvedRole === "owner" || resolvedRole === "admin";
+
   const [
     { data: entitlements },
     { count: locationCount },
@@ -79,8 +84,8 @@ export default async function DashboardPage() {
     { count: serviceCount },
     { data: profile },
     { data: connection },
-    { count: pendingActionsCount },
-    { data: apptRows },
+    { count: pendingActionsCount, error: pendingActionsError },
+    { data: apptRows, error: apptRowsError },
     { data: voiceRows },
     { data: unreadNotifRows },
     { data: unreviewedDocRows },
@@ -136,6 +141,7 @@ export default async function DashboardPage() {
       .from("app_notifications")
       .select("id,title,body,notification_type,href,created_at")
       .eq("organization_id", organization.id)
+      .eq("recipient_user_id", user.id)
       .is("read_at", null)
       .order("created_at", { ascending: false })
       .limit(10),
@@ -359,9 +365,9 @@ export default async function DashboardPage() {
     organizationName: organization.name,
     todayBookingsCount: todayAppts.length,
     doctorsToday: Array.from(docCounts.values()).sort((a, b) => b.count - a.count),
-    totalRevenueTodayInr: onlineRevenueTodayInr + cashRevenueTodayInr,
-    cashRevenueTodayInr,
-    onlineRevenueTodayInr,
+    totalRevenueTodayInr: isAdminOrOwner ? onlineRevenueTodayInr + cashRevenueTodayInr : 0,
+    cashRevenueTodayInr: isAdminOrOwner ? cashRevenueTodayInr : 0,
+    onlineRevenueTodayInr: isAdminOrOwner ? onlineRevenueTodayInr : 0,
     alarmsCount: (unreviewedDocRows?.length ?? 0) + (unreadNotifRows?.length ?? 0),
     unreviewedReportsCount: unreviewedDocRows?.length ?? 0,
     unreadNotifsCount: unreadNotifRows?.length ?? 0,
@@ -388,7 +394,36 @@ export default async function DashboardPage() {
     },
   };
 
+  const copilotAllowed = Boolean(
+    entitlements?.plan_id &&
+      SAAS_PLANS[normalizePlanId(entitlements.plan_id)]?.features?.includes("clinic_copilot")
+  );
+  const morningSnapshot = await fetchMorningCommandSnapshot({
+    supabase,
+    organizationId: organization.id,
+    isAdminOrOwner,
+    todayAppts: (todayAppts ?? []) as RawMorningAppointment[],
+    appointmentsReadFailed: Boolean(apptRowsError),
+    whatsappStatus: isAdminOrOwner && connection?.status ? String(connection.status) : null,
+    pendingApprovalsCount: pendingActionsError ? null : (pendingActionsCount ?? 0),
+  });
+  const displayName = String(
+    (user.user_metadata as { full_name?: string; name?: string } | undefined)?.full_name ||
+      (user.user_metadata as { full_name?: string; name?: string } | undefined)?.name ||
+      user.email?.split("@")[0] ||
+      "Doctor"
+  );
+
   return (
+    <AiCommandHome
+      snapshot={morningSnapshot}
+      organizationName={organization.name}
+      userName={displayName}
+      userId={user.id}
+      organizationId={organization.id}
+      memberRole={resolvedRole}
+      copilotAllowed={copilotAllowed}
+    >
     <ExecutiveDashboardSwitcher data={executiveData}>
     <div className="mx-auto flex w-full max-w-7xl flex-col gap-4 pb-12 pt-1">
       {/* 1. GLOWING BLACK AI HERO BANNER (Preserved & Enhanced) */}
@@ -429,8 +464,8 @@ export default async function DashboardPage() {
         }
       />
 
-      {/* 1.5. MOAT PHASE 2: REVENUE & ROI HERO BANNER */}
-      <RoiHeroBanner metrics={roiMetrics} />
+      {/* 1.5. MOAT PHASE 2: REVENUE & ROI HERO BANNER (Admin/Owner only) */}
+      {isAdminOrOwner && <RoiHeroBanner metrics={roiMetrics} />}
 
       {/* 2. STAT CARDS (4-COLUMN COMPACT GRID WITH SIGNATURE TRADEMARK HIGHLIGHT) */}
       <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -476,17 +511,21 @@ export default async function DashboardPage() {
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold uppercase tracking-wider text-slate-500">Staff Attention</span>
             <div className={`grid size-7 place-items-center rounded-md transition ${
-              (pendingActionsCount ?? 0) > 0 ? "bg-rose-50 text-rose-600" : "bg-slate-100 text-slate-600 group-hover:bg-teal-50 group-hover:text-teal-700"
+              !pendingActionsError && (pendingActionsCount ?? 0) > 0 ? "bg-rose-50 text-rose-600" : "bg-slate-100 text-slate-600 group-hover:bg-teal-50 group-hover:text-teal-700"
             }`}>
               <CircleAlert className="size-3.5" />
             </div>
           </div>
           <div className="mt-3">
-            <span className={`text-2xl font-bold tracking-tight ${(pendingActionsCount ?? 0) > 0 ? "text-rose-600" : "text-slate-900"}`}>
-              {pendingActionsCount ?? 0}
+            <span className={`text-2xl font-bold tracking-tight ${!pendingActionsError && (pendingActionsCount ?? 0) > 0 ? "text-rose-600" : "text-slate-900"}`}>
+              {pendingActionsError ? "—" : (pendingActionsCount ?? 0)}
             </span>
             <p className="mt-0.5 text-xs text-slate-500">
-              {(pendingActionsCount ?? 0) > 0 ? "Urgent actions require review" : "All clinical queues clear"}
+              {pendingActionsError
+                ? "Temporarily unavailable"
+                : (pendingActionsCount ?? 0) > 0
+                  ? "Urgent actions require review"
+                  : "All clinical queues clear"}
             </p>
           </div>
         </Link>
@@ -647,5 +686,6 @@ export default async function DashboardPage() {
       </section>
     </div>
     </ExecutiveDashboardSwitcher>
+    </AiCommandHome>
   );
 }

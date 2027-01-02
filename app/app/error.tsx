@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { AlertCircle } from "lucide-react";
+import { AskCopilotButton } from "@/components/copilot/ask-copilot-button";
 
 export default function Error({
   error,
@@ -24,12 +25,23 @@ export default function Error({
         <p className="mb-6 text-sm text-slate-500">
           We encountered an error loading this workspace page. You can try refreshing the page or checking your connection.
         </p>
-        <button
-          onClick={() => reset()}
-          className="px-4 py-2 text-sm font-semibold text-white transition-colors rounded-xl bg-slate-900 hover:bg-slate-800"
-        >
-          Try again
-        </button>
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          <button
+            onClick={() => reset()}
+            className="inline-flex h-8 items-center justify-center px-4 text-xs font-semibold text-white transition-colors rounded-lg bg-[#2E37A4] hover:bg-[#232a82] cursor-pointer"
+          >
+            Try again
+          </button>
+          <AskCopilotButton
+            payload={{
+              title: "Workspace page error",
+              message: "A workspace page failed to load. Explain safe troubleshooting steps without exposing stack traces.",
+              sourcePage: "/app",
+              alertCode: "page_load_error",
+              destinationHref: "/app",
+            }}
+          />
+        </div>
       </div>
     </div>
   );

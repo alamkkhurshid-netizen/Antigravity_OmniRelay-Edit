@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { getWorkspace } from "@/lib/workspace";
+import { isCashfreeConfigured } from "@/lib/billing/cashfree";
 import { BillingWorkspace } from "./billing-workspace";
 import { OperationalWallet } from "./operational-wallet";
 import { BillingControls } from "./billing-controls";
@@ -17,10 +18,24 @@ export default async function BillingPage({
   const initialPlan = typeof query.plan === "string" ? query.plan : undefined;
   const initialGeoAddon = query.geo === "1" || query.geo === "true";
   const initialBranchCount = typeof query.branches === "string" ? Math.max(1, Math.min(25, Number(query.branches) || 1)) : 1;
+  const isTopupDeepLink = query.action === "topup";
+  const requestedTopupAmount = typeof query.amount === "string" ? Number(query.amount) : undefined;
+  const topupSource = typeof query.source === "string" ? query.source : undefined;
 
-  const { supabase, organization, isVisitingDoctorOnly } = await getWorkspace();
+  const { supabase, organization, isVisitingDoctorOnly, memberRole } = await getWorkspace();
   if (isVisitingDoctorOnly) redirect("/app/my-chambers");
   if (!organization) redirect("/onboarding");
+  const normalizedRole = String(memberRole ?? "member").toLowerCase();
+  if (normalizedRole !== "owner" && normalizedRole !== "admin") {
+    return (
+      <section className="mx-auto my-12 max-w-md rounded-xl border border-slate-200 bg-white p-8 text-center shadow-xs">
+        <h2 className="text-lg font-bold text-slate-900">Owner or admin access required</h2>
+        <p className="mt-2 text-xs text-slate-600 leading-relaxed">
+          Plans, invoices, and wallet top-ups can only be viewed or managed by clinic owners and admins.
+        </p>
+      </section>
+    );
+  }
   const [
     { data: entitlement }, 
     { data: plans }, 
@@ -62,8 +77,16 @@ export default async function BillingPage({
   const accessSubtitle=endLabel
     ? `${activePlanName} plan · automatic invoicing and workspace controls are active.`
     : `${activePlanName} plan · renewal cycle will reflect here once automatic checkout or tax invoicing is scheduled.`;
-  const defaultTab=(initialPlan||initialGeoAddon)?"plans":query.tab==="usage"?"usage":query.tab==="invoices"?"invoices":"overview";
-  const activeGateway = (process.env.PAYMENT_GATEWAY || (process.env.CASHFREE_APP_ID ? "cashfree" : "razorpay")).toLowerCase();
+  const defaultTab = isTopupDeepLink
+    ? "overview"
+    : (initialPlan || initialGeoAddon)
+      ? "plans"
+      : query.tab === "usage"
+        ? "usage"
+        : query.tab === "invoices"
+          ? "invoices"
+          : "overview";
+  const activeGateway = (process.env.PAYMENT_GATEWAY || (isCashfreeConfigured() ? "cashfree" : "razorpay")).toLowerCase();
   const isTestGateway = activeGateway === "cashfree"
     ? (process.env.CASHFREE_MODE || "production").toLowerCase() === "sandbox"
     : (process.env.RAZORPAY_KEY_ID ?? "").startsWith("rzp_test_");
@@ -116,6 +139,9 @@ export default async function BillingPage({
           tier={tier ?? null}
           organizationId={organization.id}
           isTest={isTestGateway}
+          initialAmount={requestedTopupAmount}
+          highlightTopup={isTopupDeepLink}
+          topupSource={topupSource}
         />
       }
       plansContent={
