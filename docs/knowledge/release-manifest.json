@@ -1,7 +1,23 @@
 {
   "schema_version": 1,
-  "latest_release": "2027-01-02-cto-wave4-consult-collect",
+  "latest_release": "2027-01-02-cto-wave5-collect-arrive",
   "releases": [
+    {
+      "id": "2027-01-02-cto-wave5-collect-arrive",
+      "record": "docs/knowledge/releases/2027-01-02-cto-wave5-collect-arrive.md",
+      "guide_reviewed_on": "2027-01-02",
+      "product_areas": [
+        "Schema-Safe Collect & Arrive API (CAS, Chamber Fee Override & audit_logs)",
+        "Accessible Reception-First Collect & Arrive Sheet",
+        "ConsultationVoiceRecorder Duplicate Cleanup & Catch Guard"
+      ],
+      "guide_articles": [
+        "crm-2027-01-01-updates",
+        "quick-actions-command-bar"
+      ],
+      "rag_impact": "guide_only",
+      "verified_by": ["typecheck (TSC_EXIT=0)", "tests/cto-wave1..wave5 (28/28)", "code-reviewer R2 GO + security-reviewer R2 GO", "knowledge:release-gate"]
+    },
     {
       "id": "2027-01-02-cto-wave4-consult-collect",
       "record": "docs/knowledge/releases/2027-01-02-cto-wave4-consult-collect.md",

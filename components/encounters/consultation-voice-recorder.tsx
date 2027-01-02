@@ -278,12 +278,6 @@ export function ConsultationVoiceRecorder({
     }
   }, [stopTimers]);
 
-  useEffect(() => {
-    return () => {
-      abortAndDetachRecorder();
-    };
-  }, [abortAndDetachRecorder]);
-
   async function startRecording() {
     setErr("");
     if (!consentConfirmedRef.current) {
@@ -336,7 +330,9 @@ export function ConsultationVoiceRecorder({
         }
       }, 1000);
     } catch {
-      setErr("Microphone permission denied or unavailable. Please allow mic access in browser settings.");
+      if (mountedRef.current && scopeKeyRef.current === capturedScope) {
+        setErr("Microphone permission denied or unavailable. Please allow mic access in browser settings.");
+      }
     }
   }
 
