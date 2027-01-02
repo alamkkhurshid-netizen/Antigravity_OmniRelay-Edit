@@ -409,33 +409,49 @@ export async function runQuickAction(params: {
   if (mode === "execute" && ctx.migrationReady) {
     const { data: existingRun } = await admin
       .from("quick_action_runs")
-      .select("id")
+      .select("id, result_summary")
       .eq("organization_id", organizationId)
       .eq("idempotency_key", idempotencyKey)
+      .order("created_at", { ascending: false })
+      .limit(1)
       .maybeSingle();
     if (existingRun?.id) {
-      return {
-        ok: true,
-        duplicateBlocked: true,
-        actionType,
-        clinicMode: ctx.clinicMode,
-        scopeSummary: `${targetDoctor.name} · ${targetDate}`,
-        totalAffected: 0,
-        whatsappReady: 0,
-        sessionFreeCount: 0,
-        templateRequiredCount: 0,
-        templateApproved: true,
-        templateName: null,
-        callbackNeededCount: 0,
-        callbacks: [],
-        warnings: ["This exact Quick Action was already applied less than 60 seconds ago."],
-        estimatedCostLabel: "₹0 (Duplicate guarded)",
-        waSent: 0,
-        waFailed: 0,
-        calendarUpdated: false,
-        liveQueueUpdated: false,
-        summaryText: "Duplicate action skipped within 60-second safety window.",
-      };
+      const priorSummary = existingRun.result_summary as
+        | { ok?: unknown; calendarUpdated?: unknown }
+        | null
+        | undefined;
+      const priorPartialAfterCalendar =
+        priorSummary?.calendarUpdated === true && priorSummary?.ok === false;
+      if (priorSummary?.ok !== false || priorSummary?.calendarUpdated === true) {
+        return {
+          ok: !priorPartialAfterCalendar,
+          duplicateBlocked: true,
+          actionType,
+          clinicMode: ctx.clinicMode,
+          scopeSummary: `${targetDoctor.name} · ${targetDate}`,
+          totalAffected: 0,
+          whatsappReady: 0,
+          sessionFreeCount: 0,
+          templateRequiredCount: 0,
+          templateApproved: true,
+          templateName: null,
+          callbackNeededCount: 0,
+          callbacks: [],
+          warnings: [
+            priorPartialAfterCalendar
+              ? "Prior run already blocked booking slots and updated appointments, but reminder cancellation failed. Review pending reminders manually instead of re-running."
+              : "This exact Quick Action was already applied less than 60 seconds ago.",
+          ],
+          estimatedCostLabel: "₹0 (Duplicate guarded)",
+          waSent: 0,
+          waFailed: 0,
+          calendarUpdated: Boolean(priorSummary?.calendarUpdated),
+          liveQueueUpdated: false,
+          summaryText: priorPartialAfterCalendar
+            ? "Duplicate halted: prior run partially completed after blocking slots. Cancel pending reminders manually."
+            : "Duplicate action skipped within 60-second safety window.",
+        };
+      }
     }
   }
 
@@ -453,8 +469,10 @@ export async function runQuickAction(params: {
           idempotency_key: idempotencyKey,
           request_payload: payload,
           result_summary: {
+            ok: res.ok,
             summaryText: res.summaryText,
             warnings: res.warnings,
+            calendarUpdated: res.calendarUpdated,
           },
           affected_count: res.totalAffected,
           wa_sent_count: res.waSent,
@@ -752,6 +770,9 @@ export async function runQuickAction(params: {
         created_by: userId,
       });
       calendarUpdated = !exErr;
+      if (exErr) {
+        console.error("[quick-actions] schedule_exceptions insert failed:", exErr.message);
+      }
     } else if (actionType === "clinic_closure") {
       // Multi-branch closure with no single branch: insert one holiday exception per active branch
       const exRows = ctx.locations.map((loc) => ({
@@ -768,68 +789,132 @@ export async function runQuickAction(params: {
       if (exRows.length > 0) {
         const { error: exErr } = await admin.from("schedule_exceptions").insert(exRows);
         calendarUpdated = !exErr;
+        if (exErr) {
+          console.error("[quick-actions] multi-branch schedule_exceptions insert failed:", exErr.message);
+        }
       }
+    }
+
+    const scopeLabel = `${isWholeClinic ? "clinic" : targetDoctor.name} on ${targetDate} (${shift.replace("_", " ")})`;
+    const actionWarnings = [...warnings];
+
+    // Fail closed BEFORE mutating appointments, cancelling reminders, or sending WhatsApp notices.
+    if (!calendarUpdated) {
+      actionWarnings.push(
+        "Calendar block could not be saved. No appointments were changed, no reminders were cancelled, and no WhatsApp notices were sent. Please retry or check schedule exceptions."
+      );
+      const failResult: QuickActionExecuteResult = {
+        ...preview,
+        warnings: actionWarnings,
+        ok: false,
+        waSent: 0,
+        waFailed: 0,
+        calendarUpdated: false,
+        liveQueueUpdated: false,
+        summaryText: `Action halted: could NOT block booking slots for ${scopeLabel}. No appointments, reminders, or WhatsApp messages were changed.`,
+      };
+      try {
+        await admin.from("activity_logs").insert({
+          organization_id: organizationId,
+          actor_user_id: userId,
+          action: `quick_action.${actionType}.blocked_calendar_failed`,
+          entity_type: "quick_action",
+          details: { ok: false, summary: failResult.summaryText },
+        });
+      } catch {
+        // Non-blocking audit log failure on halted action
+      }
+      return failResult;
     }
 
     const affectedIds = mapped.map((m) => m.id);
+    let reminderCancelFailed = false;
     if (affectedIds.length > 0) {
-      const [{ error: updErr }] = await Promise.all([
-        admin
-          .from("appointments")
-          .update({ status: "rescheduling_required", updated_at: new Date().toISOString() })
-          .in("id", affectedIds),
-        admin
-          .from("reminder_events")
-          .update({ status: "cancelled", updated_at: new Date().toISOString() })
-          .in("appointment_id", affectedIds)
-          .eq("status", "scheduled"),
-      ]);
+      // Update appointments FIRST so a failed appointment write never cancels active reminders.
+      const { error: updErr } = await admin
+        .from("appointments")
+        .update({ status: "rescheduling_required", updated_at: new Date().toISOString() })
+        .eq("organization_id", organizationId)
+        .in("id", affectedIds);
       if (updErr) {
-        throw new Error(`Failed to update affected appointments: ${updErr.message}`);
+        throw new Error("Failed to update affected appointments.");
+      }
+
+      const { error: remErr } = await admin
+        .from("reminder_events")
+        .update({ status: "cancelled", updated_at: new Date().toISOString() })
+        .eq("organization_id", organizationId)
+        .in("appointment_id", affectedIds)
+        .eq("status", "scheduled");
+      if (remErr) {
+        reminderCancelFailed = true;
+        console.error("[quick-actions] reminder_events cancel failed:", remErr.message);
       }
     }
 
+    if (reminderCancelFailed) {
+      actionWarnings.push(
+        "Scheduled reminders could not be cancelled automatically. Review pending reminders for the affected appointments immediately."
+      );
+    }
+
+    const isDryRun = process.env.COPILOT_QUICK_ACTION_DRY_RUN === "true";
     let waSent = 0;
     let waFailed = 0;
-    for (const r of ready24h) {
-      const item = mapped.find((m) => m.id === r.id);
-      const msg = `Important update from ${organizationName}: ${item?.doctorName || targetDoctor.name} schedule on ${r.timeLabel} needs rescheduling (${reason}). Rebook conveniently: ${bookingUrl}`;
-      const res = await sendSessionTextWhatsApp({
-        admin,
-        organizationId,
-        recipientPhone: String(r.phone),
-        messageText: msg,
-      });
-      if (res.success) waSent++;
-      else waFailed++;
+    if (isDryRun) {
+      actionWarnings.push("Dry-run mode active: WhatsApp patient notices were skipped.");
+    } else {
+      for (const r of ready24h) {
+        const item = mapped.find((m) => m.id === r.id);
+        const msg = `Important update from ${organizationName}: ${item?.doctorName || targetDoctor.name} schedule on ${r.timeLabel} needs rescheduling (${reason}). Rebook conveniently: ${bookingUrl}`;
+        const res = await sendSessionTextWhatsApp({
+          admin,
+          organizationId,
+          recipientPhone: String(r.phone),
+          messageText: msg,
+        });
+        if (res.success) waSent++;
+        else waFailed++;
+      }
+      for (const r of readyTpl) {
+        const item = mapped.find((m) => m.id === r.id);
+        const res = await sendApprovedWhatsAppTemplate({
+          admin,
+          organizationId,
+          recipientPhone: String(r.phone),
+          templateName: tpl.name || "omnirelay_emergency_notice",
+          bodyParams: [
+            r.name,
+            organizationName,
+            `${item?.doctorName || targetDoctor.name} (${reason})`,
+            `${r.timeLabel}. Rebook: ${bookingUrl}`,
+          ],
+          category: "utility",
+        });
+        if (res.success) waSent++;
+        else waFailed++;
+      }
+      if (waFailed > 0) {
+        actionWarnings.push(`${waFailed} WhatsApp notice(s) failed to send. Follow up manually from the callback list.`);
+      }
     }
-    for (const r of readyTpl) {
-      const item = mapped.find((m) => m.id === r.id);
-      const res = await sendApprovedWhatsAppTemplate({
-        admin,
-        organizationId,
-        recipientPhone: String(r.phone),
-        templateName: tpl.name || "omnirelay_emergency_notice",
-        bodyParams: [
-          r.name,
-          organizationName,
-          `${item?.doctorName || targetDoctor.name} (${reason})`,
-          `${r.timeLabel}. Rebook: ${bookingUrl}`,
-        ],
-        category: "utility",
-      });
-      if (res.success) waSent++;
-      else waFailed++;
-    }
+
+    const waSummary = isDryRun
+      ? "WhatsApp notices skipped (dry-run mode)"
+      : `notified ${waSent} via WhatsApp${waFailed > 0 ? ` (${waFailed} failed)` : ""}`;
+    const summaryText = reminderCancelFailed
+      ? `Partial failure: blocked booking slots for ${scopeLabel} and marked ${affectedIds.length} booking(s) for reschedule, ${waSummary}, but failed to cancel old reminders. Check reminders manually.`
+      : `Blocked booking slots for ${scopeLabel}. Marked ${affectedIds.length} booking(s) for reschedule, ${waSummary}; ${callbacks.length} need callback.`;
 
     const result: QuickActionExecuteResult = {
       ...preview,
-      ok: true,
+      warnings: actionWarnings,
+      ok: !reminderCancelFailed,
       waSent,
       waFailed,
       calendarUpdated,
       liveQueueUpdated: false,
-      summaryText: `Blocked booking slots for ${isWholeClinic ? "clinic" : targetDoctor.name} on ${targetDate} (${shift.replace("_", " ")}). Marked ${affectedIds.length} booking(s) for reschedule, notified ${waSent} via WhatsApp; ${callbacks.length} need callback.`,
+      summaryText,
     };
     await recordRunAudit(result);
     return result;

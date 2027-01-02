@@ -70,6 +70,18 @@ const EXTRA_KNOWN_ERRORS: Record<string, Omit<KnownErrorExplanation, "code">> = 
     ],
     suggestedPath: "/app/billing",
   },
+  carrier_exhaustion: {
+    category: "Voice Carrier",
+    title: "Outbound call cascade exhausted across Exotel and Plivo",
+    meaning: "The system tried calling the patient through both configured voice carriers (Exotel and Plivo), and neither completed the call.",
+    impact: "Automated outbound voice calls for those items paused. Follow up manually or retry after checking carrier health and wallet balance.",
+    steps: [
+      "Open /app/operations to view the affected call items and exact carrier failure reason.",
+      "Check /app/billing for wallet balance and confirm Exotel/Plivo credentials in /app/integrations.",
+      "Follow up manually on urgent patient items, then retry only eligible calls.",
+    ],
+    suggestedPath: "/app/operations",
+  },
 };
 
 const CATEGORY_DEFAULT_PATH: Record<string, string> = {
@@ -112,9 +124,12 @@ export function lookupKnownOperationalError(
   const src = String(eventSource ?? "").trim().toLowerCase();
   if (!code) return null;
 
-  const extra = EXTRA_KNOWN_ERRORS[code.toLowerCase()];
-  if (extra) {
-    return { code, ...extra };
+  const extraKey = code.toLowerCase();
+  if (Object.prototype.hasOwnProperty.call(EXTRA_KNOWN_ERRORS, extraKey)) {
+    const extra = EXTRA_KNOWN_ERRORS[extraKey];
+    if (extra) {
+      return { code, ...extra };
+    }
   }
 
   // Numeric Meta WhatsApp Cloud API error codes (e.g. 131026, 131047, 132001, 190, 10, 200, 100)
@@ -210,6 +225,18 @@ export function tryInstantAlertExplanation(params: {
   // 3. Exact familiar UI alert sentence typed/pasted without the numeric code
   if (/whatsapp could not deliver to (?:the|this) recipient/i.test(question)) {
     const hit = lookupKnownOperationalError("whatsapp_delivery", "131026");
+    if (hit) {
+      return {
+        replyText: formatInstantErrorReply(hit),
+        code: hit.code,
+        suggestedPath: hit.suggestedPath,
+      };
+    }
+  }
+
+  // 4. Voice carrier cascade exhaustion (Exotel/Plivo)
+  if (/carrier[_\s-]*exhaustion|outbound call cascade exhausted/i.test(question)) {
+    const hit = lookupKnownOperationalError("voice_carrier_recovery", "CARRIER_EXHAUSTION");
     if (hit) {
       return {
         replyText: formatInstantErrorReply(hit),

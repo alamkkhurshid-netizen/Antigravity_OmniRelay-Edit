@@ -76,6 +76,17 @@ export function AiCommandHome({
     }
   }, [storageKey, densityKey]);
 
+  // Mirror AI Home active state on <html> so lazy-loaded SynthyconGuide reads it immediately even if mounted late
+  useEffect(() => {
+    const active = hydrated && view === "ai";
+    document.documentElement.dataset.aiHomeActive = active ? "true" : "false";
+    window.dispatchEvent(new CustomEvent("synthycon:ai-home-state", { detail: { active } }));
+    return () => {
+      document.documentElement.dataset.aiHomeActive = "false";
+      window.dispatchEvent(new CustomEvent("synthycon:ai-home-state", { detail: { active: false } }));
+    };
+  }, [hydrated, view]);
+
   function switchView(next: "ai" | "classic") {
     setView(next);
     try {

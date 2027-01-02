@@ -234,6 +234,8 @@ export async function POST(request: Request) {
           mode: "execute",
           payload: { ...payload, idempotencyKey },
         })) as QuickActionExecuteResult;
+        // Confirmation tokens are intentionally single-use (already claimed atomically above).
+        // A halted/failed execution requires a fresh preview confirmation card before retrying.
         markCopilotProposalConsumed(orgId, idempotencyKey);
         return NextResponse.json({ ok: executed.ok, result: executed });
       }

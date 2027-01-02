@@ -46,7 +46,8 @@ export function whatsappFailure(status: DeliveryStatus): WhatsAppFailure | null 
     detail: rawDetail || "Meta returned a delivery error that needs staff review.",
     action: "Check the connected account and approved template, then retry only after resolving the cause.",
   };
-  return { code, ...(mapped[code] ?? fallback) };
+  const matched = Object.prototype.hasOwnProperty.call(mapped, code) ? mapped[code] : undefined;
+  return { code, ...(matched ?? fallback) };
 }
 
 export function failureCategoryLabel(category: WhatsAppFailure["category"]) {

@@ -126,6 +126,17 @@ export function SynthyconGuide({
   )}`;
 
   const [open, setOpen] = useState(false);
+  const [aiHomeActive, setAiHomeActive] = useState(false);
+  useEffect(() => {
+    const handler = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ active?: boolean }>).detail;
+      setAiHomeActive(Boolean(detail?.active));
+    };
+    window.addEventListener("synthycon:ai-home-state", handler);
+    setAiHomeActive(document.documentElement.dataset.aiHomeActive === "true");
+    return () => window.removeEventListener("synthycon:ai-home-state", handler);
+  }, []);
+  const hideFloatingPill = aiHomeActive && pathname === "/app";
   const [mode, setMode] = useState<"copilot" | "guide">(!guideOnly && copilotAllowed ? "copilot" : "guide");
   const [voiceSpeak, setVoiceSpeak] = useState(isOnboardingPage);
   const [voiceLang, setVoiceLang] = useState<"English" | "Hindi">("English");
@@ -857,6 +868,7 @@ export function SynthyconGuide({
         </div>
       )}
 
+      {!hideFloatingPill && (
       <button
         type="button"
         className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] right-4 z-40 lg:bottom-4 flex items-center gap-2 rounded-full border border-slate-700/70 bg-slate-900/95 px-3.5 py-2 text-white shadow-lg transition-all duration-200 hover:-translate-y-0.5 hover:bg-slate-800 hover:shadow-xl cursor-pointer backdrop-blur-sm"
@@ -881,6 +893,7 @@ export function SynthyconGuide({
               : "AI Copilot & Guide"}
         </span>
       </button>
+      )}
 
       {open && (
         <aside
