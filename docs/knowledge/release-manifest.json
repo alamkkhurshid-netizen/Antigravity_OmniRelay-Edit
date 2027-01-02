@@ -1,7 +1,23 @@
 {
   "schema_version": 1,
-  "latest_release": "2027-01-02-cto-wave2-protocol-guard",
+  "latest_release": "2027-01-02-cto-wave3-shell",
   "releases": [
+    {
+      "id": "2027-01-02-cto-wave3-shell",
+      "record": "docs/knowledge/releases/2027-01-02-cto-wave3-shell.md",
+      "guide_reviewed_on": "2027-01-02",
+      "product_areas": [
+        "Typed 28-Action Preview-First Automations Catalog Modal",
+        "AI Home Top-Ribbon Doctor Filter & 4 Clickable KPIs",
+        "Honest Draft/Handoff/Link/Unavailable Action Badges & Focus Trap"
+      ],
+      "guide_articles": [
+        "crm-2027-01-01-updates",
+        "quick-actions-command-bar"
+      ],
+      "rag_impact": "guide_only",
+      "verified_by": ["typecheck (TSC_EXIT=0)", "tests/cto-wave1+wave2+wave3 (19/19)", "code-reviewer R2 GO + security-reviewer R2 GO", "knowledge:release-gate"]
+    },
     {
       "id": "2027-01-02-cto-wave2-protocol-guard",
       "record": "docs/knowledge/releases/2027-01-02-cto-wave2-protocol-guard.md",

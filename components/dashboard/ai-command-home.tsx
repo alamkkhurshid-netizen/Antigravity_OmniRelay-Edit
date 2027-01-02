@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import {
   AlertTriangle,
   ArrowUpRight,
   Clock,
   LayoutDashboard,
+  ListChecks,
   MessageSquare,
   Send,
   Wallet,
@@ -16,6 +17,11 @@ import { AskCopilotButton } from "@/components/copilot/ask-copilot-button";
 import { GoalCardPanel, type GoalCardTab } from "@/components/copilot/goal-card-panel";
 import { MissionCardPanel } from "@/components/copilot/mission-card-panel";
 import { MemoryDrawer } from "@/components/copilot/memory-drawer";
+import { ActionsCatalogModal } from "@/components/copilot/actions-catalog-modal";
+import {
+  filterCatalogActionsForRole,
+  type CopilotCatalogAction,
+} from "@/lib/copilot/actions-catalog";
 import { dispatchAskCopilot } from "@/lib/copilot/ask-copilot-event";
 import type { MorningCommandSnapshot } from "@/lib/copilot/morning-snapshot";
 
@@ -58,6 +64,11 @@ export function AiCommandHome({
   const [prompt, setPrompt] = useState("");
   const [goalCardTab, setGoalCardTab] = useState<GoalCardTab | null>(null);
   const [memoryOpen, setMemoryOpen] = useState(false);
+  const [catalogOpen, setCatalogOpen] = useState(false);
+  const [selectedDoctor, setSelectedDoctor] = useState<string>("__all__");
+  const [kpiFilter, setKpiFilter] = useState<"all" | "online" | "clinic" | "review">("all");
+  const attentionRef = useRef<HTMLElement | null>(null);
+  const scheduleRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     try {
@@ -139,6 +150,68 @@ export function AiCommandHome({
   const visibleAttentionItems = snapshot.attentionItems.slice(0, 3);
   const hasLowWallet = visibleAttentionItems.some((i) => i.kind === "wallet_low");
 
+  const availableActionsCount = useMemo(
+    () => filterCatalogActionsForRole({ role: roleKey, isVisitingDoctorOnly }).length,
+    [roleKey, isVisitingDoctorOnly]
+  );
+
+  const doctorOptions = useMemo(
+    () => snapshot.doctors.map((d) => d.doctorName),
+    [snapshot.doctors]
+  );
+  const activeDoctorName =
+    selectedDoctor !== "__all__" && doctorOptions.includes(selectedDoctor)
+      ? selectedDoctor
+      : "__all__";
+
+  const scopedDoctors = useMemo(() => {
+    const byDoc =
+      activeDoctorName === "__all__"
+        ? snapshot.doctors
+        : snapshot.doctors.filter((d) => d.doctorName === activeDoctorName);
+    if (kpiFilter === "online") return byDoc.filter((d) => d.onlinePaidCount > 0);
+    if (kpiFilter === "clinic") return byDoc.filter((d) => d.payAtClinicCount > 0);
+    return byDoc;
+  }, [snapshot.doctors, activeDoctorName, kpiFilter]);
+
+  const scopedTotals = useMemo(() => {
+    if (activeDoctorName === "__all__") return snapshot.totals;
+    const match = snapshot.doctors.find((d) => d.doctorName === activeDoctorName);
+    if (!match) return snapshot.totals;
+    return {
+      booked: match.booked,
+      completed: match.completed,
+      onlinePaidCount: match.onlinePaidCount,
+      onlinePaidInr: match.onlinePaidInr,
+      payAtClinicCount: match.payAtClinicCount,
+      payAtClinicExpectedInr: match.payAtClinicExpectedInr,
+      collectedInClinicInr: match.collectedInClinicInr,
+      pendingInr: match.pendingInr,
+      refundedInr: match.refundedInr,
+      estimatedTotalInr: match.estimatedTotalInr,
+    };
+  }, [snapshot.doctors, snapshot.totals, activeDoctorName]);
+
+  function handleKpiClick(next: "all" | "online" | "clinic" | "review") {
+    setKpiFilter((prev) => (prev === next && next !== "all" ? "all" : next));
+    if (next === "review") {
+      attentionRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    } else {
+      scheduleRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+  }
+
+  function handleSelectCatalogAction(action: CopilotCatalogAction) {
+    if (action.behavior === "unavailable") return;
+    setCatalogOpen(false);
+    if (action.inlineGoalTab && isOwnerOrAdmin) {
+      setGoalCardTab(action.inlineGoalTab);
+      return;
+    }
+    if (!copilotAllowed) return;
+    sendPrompt(action.promptTemplate);
+  }
+
   if (!hydrated && !isOwnerOrAdmin) {
     return <>{children}</>;
   }
@@ -184,6 +257,29 @@ export function AiCommandHome({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {doctorOptions.length > 0 && (
+            <select
+              value={activeDoctorName}
+              onChange={(e) => setSelectedDoctor(e.target.value)}
+              aria-label="Filter dashboard by doctor"
+              className="h-9 max-w-[190px] rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 focus:border-[#2E37A4] focus:outline-none focus:ring-2 focus:ring-[#2E37A4]/25 cursor-pointer"
+            >
+              <option value="__all__">All Doctors</option>
+              {doctorOptions.map((doc) => (
+                <option key={doc} value={doc}>
+                  {doc}
+                </option>
+              ))}
+            </select>
+          )}
+          <button
+            type="button"
+            onClick={() => setCatalogOpen(true)}
+            className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 cursor-pointer whitespace-nowrap"
+          >
+            <ListChecks className="size-3.5 text-slate-500" aria-hidden="true" />
+            Actions ({availableActionsCount})
+          </button>
           <button
             type="button"
             onClick={toggleDensity}
@@ -227,12 +323,27 @@ export function AiCommandHome({
         </div>
       )}
 
-      {/* 2. Conditional Attention Strip (hidden when everything is healthy) */}
-      {snapshot.attentionItems.length > 0 && (
+      {/* 2. Conditional Attention Strip (shows clear empty message when user clicks Needs Review) */}
+      {(snapshot.attentionItems.length > 0 || (kpiFilter === "review" && !hasNonApptReadError)) && (
         <section
+          ref={attentionRef}
           aria-label="Items needing attention"
-          className={`rounded-xl border border-slate-200/90 bg-white ${cardPad} shadow-2xs`}
+          className={`rounded-xl border bg-white ${cardPad} shadow-2xs ${
+            kpiFilter === "review" ? "border-[#2E37A4]" : "border-slate-200/90"
+          }`}
         >
+          {snapshot.attentionItems.length === 0 ? (
+            <div className="flex items-center justify-between gap-2 text-xs text-slate-700">
+              <span>All clear: 0 items need review right now.</span>
+              <button
+                type="button"
+                onClick={() => setKpiFilter("all")}
+                className="inline-flex h-7 items-center rounded-lg border border-slate-200 bg-white px-2.5 font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
+              >
+                Dismiss
+              </button>
+            </div>
+          ) : (
           <div className="flex flex-col gap-2">
             {visibleAttentionItems.map((item) => (
               <article
@@ -276,18 +387,33 @@ export function AiCommandHome({
               </article>
             ))}
           </div>
+          )}
         </section>
       )}
 
-      {/* 3. 4 Calm KPI Stat Cards (SQL-first, 0 LLM cost, no rainbow fills) */}
+      {/* 3. 4 Clickable KPI Stat Cards (SQL-first, 0 LLM cost, no rainbow fills) */}
       <section aria-label="Today's key numbers" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <div className={`rounded-xl border border-slate-200/90 bg-white ${cardPad} shadow-2xs`}>
+        <button
+          type="button"
+          onClick={() => handleKpiClick("all")}
+          aria-pressed={kpiFilter === "all"}
+          className={`rounded-xl border bg-white text-left transition ${cardPad} shadow-2xs hover:border-slate-300 cursor-pointer ${
+            kpiFilter === "all" ? "border-[#2E37A4] ring-1 ring-[#2E37A4]/20" : "border-slate-200/90"
+          }`}
+        >
           <span className="block text-xs font-semibold text-slate-600">Booked Today</span>
           <b className="mt-1 block text-2xl font-bold tabular-nums text-slate-900">
-            {hasAppointmentsReadError ? "N/A" : snapshot.totals.booked}
+            {hasAppointmentsReadError ? "N/A" : scopedTotals.booked}
           </b>
-        </div>
-        <div className={`rounded-xl border border-slate-200/90 bg-white ${cardPad} shadow-2xs`}>
+        </button>
+        <button
+          type="button"
+          onClick={() => handleKpiClick("online")}
+          aria-pressed={kpiFilter === "online"}
+          className={`rounded-xl border bg-white text-left transition ${cardPad} shadow-2xs hover:border-slate-300 cursor-pointer ${
+            kpiFilter === "online" ? "border-[#2E37A4] ring-1 ring-[#2E37A4]/20" : "border-slate-200/90"
+          }`}
+        >
           <span className="block text-xs font-semibold text-slate-600">
             {isOwnerOrAdmin ? "Online Paid" : "Online Visits"}
           </span>
@@ -295,11 +421,18 @@ export function AiCommandHome({
             {hasAppointmentsReadError
               ? "N/A"
               : isOwnerOrAdmin
-                ? formatInr(snapshot.totals.onlinePaidInr)
-                : snapshot.totals.onlinePaidCount}
+                ? formatInr(scopedTotals.onlinePaidInr)
+                : scopedTotals.onlinePaidCount}
           </b>
-        </div>
-        <div className={`rounded-xl border border-slate-200/90 bg-white ${cardPad} shadow-2xs`}>
+        </button>
+        <button
+          type="button"
+          onClick={() => handleKpiClick("clinic")}
+          aria-pressed={kpiFilter === "clinic"}
+          className={`rounded-xl border bg-white text-left transition ${cardPad} shadow-2xs hover:border-slate-300 cursor-pointer ${
+            kpiFilter === "clinic" ? "border-[#2E37A4] ring-1 ring-[#2E37A4]/20" : "border-slate-200/90"
+          }`}
+        >
           <span className="block text-xs font-semibold text-slate-600">
             {isOwnerOrAdmin ? "Pay at Clinic" : "Clinic Visits"}
           </span>
@@ -307,18 +440,25 @@ export function AiCommandHome({
             {hasAppointmentsReadError
               ? "N/A"
               : isOwnerOrAdmin
-                ? formatInr(snapshot.totals.payAtClinicExpectedInr)
-                : snapshot.totals.payAtClinicCount}
+                ? formatInr(scopedTotals.payAtClinicExpectedInr)
+                : scopedTotals.payAtClinicCount}
           </b>
-        </div>
-        <div className={`rounded-xl border border-slate-200/90 bg-white ${cardPad} shadow-2xs`}>
+        </button>
+        <button
+          type="button"
+          onClick={() => handleKpiClick("review")}
+          aria-pressed={kpiFilter === "review"}
+          className={`rounded-xl border bg-white text-left transition ${cardPad} shadow-2xs hover:border-slate-300 cursor-pointer ${
+            kpiFilter === "review" ? "border-[#2E37A4] ring-1 ring-[#2E37A4]/20" : "border-slate-200/90"
+          }`}
+        >
           <span className="block text-xs font-semibold text-slate-600">Needs Review</span>
           <b className="mt-1 block text-2xl font-bold tabular-nums text-slate-900">
             {hasNonApptReadError && snapshot.attentionItems.length === 0
               ? "N/A"
               : `${snapshot.attentionItems.length}${hasNonApptReadError ? "+" : ""}`}
           </b>
-        </div>
+        </button>
       </section>
 
       {/* 4. Active Mission Strip (renders only when durable runs exist) */}
@@ -326,11 +466,26 @@ export function AiCommandHome({
 
       {/* 5. Calm Doctor Schedule Table */}
       <section
+        ref={scheduleRef}
         aria-label={isOwnerOrAdmin ? "Today's doctor schedule and revenue" : "Today's doctor schedule"}
         className="overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-2xs"
       >
         <header className={`flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-slate-50/70 ${cellPad}`}>
-          <h2 className="text-sm font-bold text-slate-900">Today&apos;s Schedule</h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-sm font-bold text-slate-900">
+              {activeDoctorName === "__all__" ? "Today's Schedule" : `${activeDoctorName} · Schedule`}
+            </h2>
+            {(kpiFilter === "online" || kpiFilter === "clinic") && (
+              <button
+                type="button"
+                onClick={() => setKpiFilter("all")}
+                className="inline-flex h-6 items-center gap-1 rounded-full border border-[#2E37A4]/30 bg-[#EEF0FA] px-2 text-[11px] font-semibold text-[#2E37A4] cursor-pointer"
+              >
+                {kpiFilter === "online" ? "Online Paid filter" : "Pay at Clinic filter"}
+                <X className="size-3" aria-hidden="true" />
+              </button>
+            )}
+          </div>
           <Link
             href="/app/appointments"
             className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50"
@@ -343,11 +498,19 @@ export function AiCommandHome({
           <div className="p-6 text-center text-xs font-medium text-amber-800">
             Schedule could not be loaded right now. Please refresh or open Classic CRM.
           </div>
-        ) : snapshot.doctors.length === 0 ? (
+        ) : scopedDoctors.length === 0 ? (
           <div className="p-6 text-center">
-            <b className="block text-sm font-bold text-slate-900">No active appointments booked for today yet</b>
+            <b className="block text-sm font-bold text-slate-900">
+              {kpiFilter === "online"
+                ? "No online-paid visits matching this filter yet"
+                : kpiFilter === "clinic"
+                  ? "No pay-at-clinic visits matching this filter yet"
+                  : "No active appointments booked for today yet"}
+            </b>
             <span className="mt-1 block text-xs text-slate-600">
-              New WhatsApp, web, and walk-in bookings will appear here automatically.
+              {kpiFilter !== "all"
+                ? "Clear the filter chip above to view all scheduled doctors."
+                : "New WhatsApp, web, and walk-in bookings will appear here automatically."}
             </span>
           </div>
         ) : (
@@ -363,7 +526,7 @@ export function AiCommandHome({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-slate-800">
-                {snapshot.doctors.map((row) => (
+                {scopedDoctors.map((row) => (
                   <tr key={row.doctorName} className="hover:bg-slate-50/70">
                     <td className={cellPad + " font-semibold text-slate-900"}>{row.doctorName}</td>
                     <td className={cellPad + " text-right tabular-nums"}>
@@ -389,11 +552,11 @@ export function AiCommandHome({
           </div>
         )}
 
-        {isOwnerOrAdmin && !hasAppointmentsReadError && (snapshot.totals.payAtClinicExpectedInr > 0 || snapshot.totals.refundedInr > 0) && (
+        {isOwnerOrAdmin && !hasAppointmentsReadError && (scopedTotals.payAtClinicExpectedInr > 0 || scopedTotals.refundedInr > 0) && (
           <div className="border-t border-slate-100 bg-slate-50/50 px-4 py-2 text-xs text-slate-600">
-            {snapshot.totals.refundedInr > 0 && `Refunded today: ${formatInr(snapshot.totals.refundedInr)} · `}
-            Collected in-clinic: {formatInr(snapshot.totals.collectedInClinicInr)} · Pending:{" "}
-            {formatInr(snapshot.totals.pendingInr)}
+            {scopedTotals.refundedInr > 0 && `Refunded today: ${formatInr(scopedTotals.refundedInr)} · `}
+            Collected in-clinic: {formatInr(scopedTotals.collectedInClinicInr)} · Pending:{" "}
+            {formatInr(scopedTotals.pendingInr)}
           </div>
         )}
       </section>
@@ -486,6 +649,16 @@ export function AiCommandHome({
           </p>
         )}
       </section>
+
+      <ActionsCatalogModal
+        open={catalogOpen}
+        onClose={() => setCatalogOpen(false)}
+        role={roleKey}
+        isVisitingDoctorOnly={isVisitingDoctorOnly}
+        canOpenInlineGoals={isOwnerOrAdmin}
+        copilotAllowed={copilotAllowed}
+        onSelectAction={handleSelectCatalogAction}
+      />
 
       <MemoryDrawer
         open={memoryOpen}
